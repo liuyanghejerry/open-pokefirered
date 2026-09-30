@@ -832,6 +832,13 @@ class Game:
                 self.d.press("up" if prompt["qty"] < qty else "down")
                 self.step(4)
                 continue
+            if shop.get("sell"):
+                # The SELL tab is not the buy list (its rows are the bag's):
+                # a counter visit that sold first (M1044) leaves the tab
+                # flipped, so it is flipped back before the rows are walked.
+                self.d.press("right")
+                self.step(6)
+                continue
             stock = shop.get("stock")
             if stock is None:
                 raise AssertionError("no shop is open")
@@ -850,6 +857,88 @@ class Game:
                 f"bought {gained}x{item}, wanted {qty} (money {money0} -> "
                 f"{self.st()['money']})")
         return gained
+
+    def shop_sell(self, item, qty=None, tries=400):
+        """Sell from the *open* mart list (FRLG's other tab — L/R flips
+        BUY/SELL, `ShopMenu`'s `sell`).  The SELL list is the bag's own
+        sellable rows (priced, non-key items, `ShopMenu::sellable`'s filter —
+        the two tables are the same items.json, so the driver can compute the
+        row count and stop *before* the trailing CANCEL row: A on that one
+        closes the counter, M1044's first attempt at it proved).  The cursor is
+        pinned at the top (UP saturates at row 0, `field_use_item`'s own
+        trick), then walked down with A — each row's prompt names its item, so
+        a row that is not the target is backed out of with B and the walk goes
+        on.  `qty` `None` sells the whole stack; the proof is the money the
+        clerk paid and the row the bag lost."""
+        money0, have0 = self.st()["money"], self.bag_count(item)
+        rows = [r.rpartition("x")[0] for r in self.st()["bag"]
+                if POCKETS[pocket_of(r.rpartition("x")[0])] != "KEY_ITEMS"
+                and item_price(r.rpartition("x")[0]) > 0]
+        require(item in rows,
+                f"{item} is not on the counter's SELL list: {rows}")
+        for _ in range(tries):            # the tab first
+            shop = self.st().get("shop") or {}
+            if shop.get("await_ack"):
+                self.tap("a")
+                continue
+            if shop.get("sell"):
+                break
+            self.d.press("right")         # BUY -> SELL
+            self.step(6)
+        else:
+            raise AssertionError("the counter never switched to SELL")
+        for _ in range(len(rows) + 2):    # pin the cursor at the top
+            self.d.press("up")
+            self.step(3)
+        for _ in range(len(rows)):
+            if self.bag_count(item) < have0:
+                break
+            self.tap("a")                 # open the highlighted row
+            prompt = None
+            for _ in range(40):
+                self.step(3)
+                shop = self.st().get("shop") or {}
+                if shop.get("await_ack"):
+                    self.tap("a")
+                    continue
+                if shop.get("prompt"):
+                    prompt = shop["prompt"]
+                    break
+            if prompt is None:
+                continue
+            if prompt.get("item") != item:
+                self.d.press("b")         # the wrong row: out, one row down
+                self.step(6)
+                self.d.press("down")
+                self.step(6)
+                continue
+            want = prompt["max"] if qty is None else qty
+            for _ in range(tries):
+                shop = self.st().get("shop") or {}
+                p = shop.get("prompt")
+                if shop.get("await_ack"):
+                    self.tap("a")         # the payout's receipt
+                    continue
+                if p is None:
+                    break                 # the sale went through
+                if p["confirm"]:
+                    self.tap("a")         # YES pays the half price
+                    continue
+                if p["qty"] != want:
+                    self.d.press("up" if p["qty"] < want else "down")
+                    self.step(4)
+                    continue
+                self.tap("a")             # lock the amount: "…Okay?"
+            else:
+                raise AssertionError(f"{item}'s SELL dialogue never finished: "
+                                     f"{self.st().get('shop')}")
+            if self.bag_count(item) < have0:
+                break
+        paid = self.st()["money"] - money0
+        require(self.bag_count(item) < have0 and paid > 0,
+                f"{item} was not sold: money {money0} -> {self.st()['money']}, "
+                f"bag {self.st()['bag']}")
+        return paid
 
     def field_use_item(self, item, slot=0, tries=200):
         """Use a bag item from the *field*: START -> BAG (row 2 of the start

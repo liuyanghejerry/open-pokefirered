@@ -63,6 +63,8 @@ Milestones:
                   Mart, and Silph Co.'s eleven floors — the CARD KEY on 5F, the
                   7F rival, GIOVANNI on 11F and the PRESIDENT's MASTER BALL;
                   the street's eight Rockets scatter
+  m21_marsh_badge Saffron Gym: the warp-pad maze, the seven psychics down and
+                  SABRINA beaten — the MARSH BADGE (and her TM04)
 
 Exit 0 only when every milestone is reached. Wild battles are fought with
 real A taps; a whiteout consumes a retry and the run replans from the map
@@ -108,6 +110,8 @@ MILESTONES = [
     ("m19_poke_flute", "the Pokémon Tower: the 6F ghost calmed, Mr. FUJI rescued, the POKé FLUTE"),
     ("m20_silph_co", "Silph Co.'s eleven floors: the CARD KEY, the 7F rival, GIOVANNI — "
                      "Saffron's rockets scatter"),
+    ("m21_marsh_badge", "Saffron Gym: the warp-pad maze, the seven psychics, SABRINA — "
+                        "the Marsh Badge + TM04"),
 ]
 
 # `--from`'s "no checkpoint at all" marker: the segment opens a new game (the
@@ -171,6 +175,14 @@ SUB_BOUNDARIES = {
         ("m20c_rival", "Silph Co.'s 7F: the rival beaten in the west pocket"),
         ("m20d_giovanni", "Silph Co.'s 11F: GIOVANNI down, the MASTER BALL in "
                           "the bag — the rockets scattered"),
+    ],
+    "m21_marsh_badge": [
+        ("m21a_kit", "Saffron's own Center and Mart: the gym's kit in the bag, "
+                     "on the city's street"),
+        ("m21b_trainers", "the gym's rooms walked: the seven psychics down, "
+                          "back out on Saffron's street"),
+        ("m21c_ring", "the pads crossed a second time: in SABRINA's room, at "
+                      "her own doorway (the fight still ahead)"),
     ],
 }
 
@@ -3692,39 +3704,68 @@ def dex_tables():
     return _DEX_TABLES
 
 
-def best_move(g, foe):
+# Gen 3's physical/special split is by **type** (Gen 4 moved it onto the
+# move): these are the types that read the Attack/Defense pair, everything
+# else reads Sp.Atk/Sp.Def.
+PHYSICAL_TYPES = frozenset((
+    "TYPE_NORMAL", "TYPE_FIGHTING", "TYPE_FLYING", "TYPE_POISON", "TYPE_GROUND",
+    "TYPE_ROCK", "TYPE_BUG", "TYPE_GHOST", "TYPE_STEEL",
+))
+
+
+def best_move(g, foe, style=None):
     """The strongest of the lead's moves against `foe`, off the cartridge's own
     tables: power × the type chart (with STAB when the move shares the lead's
     type) × accuracy. A player picks their answer to the mon in front; the
     driver's mash-A default is slot 0 — SCRATCH — which is what turned Route 9's
     four-mon parties into ~60 HP apiece. Returns None when the foe is unknown
-    (the caller falls back to the default pick)."""
+    (the caller falls back to the default pick).
+
+    `style` narrows the pick to one half of Gen 3's split ("physical" /
+    "special", the *type* table above): the boss prelude's X ATTACK moves the
+    **Attack** stage, so a special move leaves it unspent — m21 measured the
+    cost on SABRINA's ALAKAZAM (nine bottles spent on EMBER where the boosted
+    CUT hits for twice as much, §4-1c). `style=None` is the old pick, and a
+    style that leaves no move at all falls back to it."""
     t = dex_tables()
     lead = g.st()["party"][0]
     f = t["species"].get(foe or "") if foe else None
     if not f:
         return None
-    best, score = None, -1
-    for name in lead["moves"]:
-        m = t["moves"].get(name)
-        if not m or not m.get("power"):
-            continue
-        mult = 10
-        for defend in f["types"]:
-            mult = mult * t["chart"].get((m["move_type"], defend), 10) // 10
-        if m["move_type"] in t["species"].get(lead["sp"], {}).get("types", []):
-            mult = mult * 15 // 10            # STAB
-        value = m["power"] * mult * m.get("accuracy", 100)
-        if value > score:
-            best, score = name, value
-    return best
+
+    def pick(only=None):
+        best, score = None, -1
+        for name in lead["moves"]:
+            m = t["moves"].get(name)
+            if not m or not m.get("power"):
+                continue
+            if only == "physical" and m["move_type"] not in PHYSICAL_TYPES:
+                continue
+            if only == "special" and m["move_type"] in PHYSICAL_TYPES:
+                continue
+            mult = 10
+            for defend in f["types"]:
+                mult = mult * t["chart"].get((m["move_type"], defend), 10) // 10
+            if m["move_type"] in t["species"].get(lead["sp"], {}).get("types", []):
+                mult = mult * 15 // 10            # STAB
+            value = m["power"] * mult * m.get("accuracy", 100)
+            if value > score:
+                best, score = name, value
+        return best
+
+    return (pick(style) or pick()) if style else pick()
 
 
-def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False):
+def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
+                style=None):
     """Play a road battle the way a player does: every turn take the lead's
     best answer to the mon in front (`best_move`), and drink when the bar drops
     under `floor`. `fight()` takes a *script* of picks and cannot follow a
     four-mon trainer party; this re-asks the tables each turn.
+
+    `style` rides through to `best_move` (M1044): a caller that has just
+    stacked a *physical* stage (the X ATTACK prelude) wants the fight swung
+    with the half of the split that stage pays for.
 
     `lead_only` spends the bottle on the **lead** alone (the active mon is the
     lead when the HP bar the debug state carries is the lead's `max`): a boss
@@ -3758,14 +3799,25 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False):
             if phase != "moves":
                 retry = 0
             lead = (st.get("party") or [{}])[0]
-            if (item is not None and phase == "menu" and b.get("hp", 0) > 0
-                    and b["hp"] * 100 < b.get("max", 1) * 100 * floor
+            # The battle's own `hp` reading can fall to 0 while the mon is
+            # alive: M1044's Sabrina fight read `hp 0 / max 143` for the whole
+            # stretch after her second mon switched in — VENOMOTH's own entry
+            # — with the lead's party row still at 143.  A driver that only
+            # read the battle field then never drank again (two bottles spent,
+            # the fight lost at the third mon, eight in the bag).  When the
+            # box is the lead's (`max` matches) the party row is the same mon,
+            # and the larger of the two readings is the live one.
+            hp = b.get("hp", 0)
+            if hp == 0 and b.get("max") == lead.get("max"):
+                hp = lead.get("hp", 0)
+            if (item is not None and phase == "menu" and hp > 0
+                    and hp * 100 < b.get("max", 1) * 100 * floor
                     and g.bag_count(item) > 0
                     and (not lead_only or b.get("max") == lead.get("max"))):
                 g.use_item_in_battle(item)
                 continue
             if phase == "moves":
-                pick = best_move(g, b.get("foe"))
+                pick = best_move(g, b.get("foe"), style=style)
                 known = st["party"][0]["moves"]
                 idx = next((i for i, m in enumerate(known) if m == pick), None)
                 fresh = g.battle_state()
@@ -4415,10 +4467,17 @@ def lavender_mart(g, super_potions=2):
 # `FLAG_HIDE_SAFFRON_ROCKETS` bodies, which only Silph Co.'s Giovanni clears),
 # and `SaffronCity_EventScript_RocketGrunt3` stands on (46,13) — the gym door's
 # only approach tile (the layout's own walls fence the door's other three
-# sides).  The leg's walk therefore ends at the door and proves the block
-# instead of stepping around it; the Marsh Badge is the slice that first
-# rescues Mr. Fuji (`FLAG_RESCUED_MR_FUJI`, Silph Co. unblocked) and clears
-# Silph Co.
+# sides).  So *this* leg's walk ends at the door; the Marsh Badge is the slice
+# that first rescues Mr. Fuji (`FLAG_RESCUED_MR_FUJI`, Silph Co. unblocked) and
+# clears Silph Co.
+#
+# The door's own walk is one helper (`saffron_gym_door`) and its two states
+# are read off `FLAG_HIDE_SAFFRON_ROCKETS` (M1044): while the rockets hold the
+# city the walk proves the block, and once GIOVANNI's defeat has scattered them
+# the same helper walks the door — in through the entry mat, the pad maze to
+# SABRINA's doorway and back out, the way `m21`'s own lane walks it.  Asserting
+# the guard's presence *unconditionally* was m17's own moment only, and m20 is
+# what makes that assertion a stale story fact.
 CELADON_MANSION_DOOR = (30, 11)       # CeladonCity w3 -> Condominiums 1F w1
 CELADON_EAST_LANE = (59, 13)          # the city's own row to Route 7
 ROUTE7_GATE_DOOR = (15, 10)           # Route7 w1 -> the gate house w0
@@ -4584,14 +4643,29 @@ def gate_to_saffron(g, item=ROAD_POTION):
 
 
 def saffron_gym_door(g, item=ROAD_POTION):
-    """Walk Saffron's streets to the gym's own door and read the story gate
-    off the map.  The door (46,12) is `SaffronCity` w3; the layout walls its
-    left/right/north neighbours, so (46,13) is the only tile a player can
-    enter it from — and a Rocket body stands there
-    (`SaffronCity_EventScript_RocketGrunt3`, one of the eight
-    `FLAG_HIDE_SAFFRON_ROCKETS` grunts until Silph Co. is cleared).  The walk
-    proves both halves: the street is walkable with the Rockets out, and the
-    door is what the story guards, not a driver's detour."""
+    """Walk Saffron's streets to the gym's own door and read the door's own
+    story off the map.  The door (46,12) is `SaffronCity` w3; the layout walls
+    its left/right/north neighbours, so (46,13) is the only tile a player can
+    enter it from.
+
+    The story has two states and the walk reads the one that is on the field
+    (M1044):
+
+      * **the city is Rocket-held** (m17's own moment): a Rocket body stands
+        on (46,13) — `SaffronCity_EventScript_RocketGrunt3`, one of the eight
+        `FLAG_HIDE_SAFFRON_ROCKETS` grunts — and the door is what the story
+        guards, so the walk proves the block: the guard is the body on the
+        door's only approach and the tile is not reachable with him there;
+      * **Silph Co. is cleared** (GIOVANNI's defeat, m20 — the flag the
+        cartridge's own `SilphCo_11F` script sets): the eight street Rockets
+        are gone and the door is a door.  The walk then *crosses* it — in
+        through the entry mat (14,23), the pad maze to SABRINA's own doorway
+        and back out to the street — no battle, because the badge belongs to
+        the leg that walks the gym (`m21`, whose lane these helpers are).
+
+    The block assertions are therefore read against the flag, not against the
+    guard's presence: what is stale after m20 is the *assertion* "the Rocket
+    is there", and the walk says what the field says."""
     walk(g, SAFFRON_GYM_APPROACH[0], SAFFRON_GYM_APPROACH[1] + 1, tries=1600,
          item=item)
     st = g.st()
@@ -4601,10 +4675,28 @@ def saffron_gym_door(g, item=ROAD_POTION):
     require(SAFFRON_GYM_DOOR in warps,
             f"the gym door {SAFFRON_GYM_DOOR} is not a warp any more: {warps}")
     guard = g.npc_at(*SAFFRON_GYM_APPROACH)
+    if "FLAG_HIDE_SAFFRON_ROCKETS" in st["flags"]:
+        # the story let the door go: it is a door now, and the walk is the way
+        # in (m21's own half of the gym)
+        require(guard is None,
+                f"the rockets' own flag is up and a body still holds the gym "
+                f"door's approach: {guard.get('script')!r} at "
+                f"{SAFFRON_GYM_APPROACH}")
+        print(f"  [saffron] the gym door at {SAFFRON_GYM_DOOR}: the rockets "
+              f"scattered (FLAG_HIDE_SAFFRON_ROCKETS) — the door opens",
+              flush=True)
+        gym_walkthrough(g, item)
+        st = g.st()
+        require(st["map"] == "SaffronCity"
+                and (st["x"], st["y"]) == (SAFFRON_GYM_APPROACH[0],
+                                           SAFFRON_GYM_APPROACH[1] + 1),
+                f"the gym's own walkthrough did not come back to the street: "
+                f"{g.pos()}")
+        return st
     require(guard is not None,
-            f"the gym's approach {SAFFRON_GYM_APPROACH} is empty — the story "
-            f"gate moved (Silph Co. cleared?); the Marsh Badge slice has to "
-            f"walk in now")
+            f"the gym's approach {SAFFRON_GYM_APPROACH} is empty while the "
+            f"rockets' own flag is down — the story gate moved without the "
+            f"flag that owns it (Silph Co. cleared?)")
     require(guard.get("script") == "SaffronCity_EventScript_RocketGrunt3",
             f"the gym's approach is held by {guard.get('script')!r}, not the "
             f"Rocket guard the cartridge puts there")
@@ -6748,15 +6840,23 @@ def silph_field(g, item=None, mark=None, lead_only=True):
     return hideout_field(g, silph_kit(g, item), mark, lead_only=lead_only)
 
 
-def silph_boss(g, item=None, mark=None, boost=4):
+def silph_boss(g, item=None, mark=None, boost=4, boosted_style=None):
     """A boss room's fight (7F's rival, 11F's GIOVANNI): the X-item prelude
     first — three X ATTACKs on the fight's own first menu (`boss_boost`; the
     rival's PIDGEOT opens with FEATHERDANCE, -2 stages, so +3 is what keeps the
     lead above neutral once it lands) —
     and then the road loop, with the bottles kept for the lead.  The scene
     boxes riding in front of the battle are paged out here too, so the leg's
-    own walk only has to press onto the trigger row."""
+    own walk only has to press onto the trigger row.
+
+    `boosted_style` is what the prelude's own stages buy (M1044): when the X
+    ATTACK actually went in, the fight's move picks narrow to that half of the
+    split (`best_move`'s `style`) — m20's rooms keep the default (`None`, the
+    pick they were measured with), so its archives stay the state they were
+    captured from."""
     boosted = False
+    x_stacked = False
+    style = None
     for _ in range(600):
         st = g.st()
         if mark is not None and g.whiteouts > mark:
@@ -6793,6 +6893,7 @@ def silph_boss(g, item=None, mark=None, boost=4):
                     except (Whiteout, AssertionError):
                         pass
                 n_x = g.bag_count("X_ATTACK")
+                x_stacked = False
                 if n_x > 0:
                     # three while the hoard is deep, two once it is not: the
                     # ring is still ahead (M1043's leg10 reached Giovanni with
@@ -6800,6 +6901,7 @@ def silph_boss(g, item=None, mark=None, boost=4):
                     try:
                         boss_boost(g, times=min(boost, 3 if n_x >= 6 else 2),
                                    mark=mark)
+                        x_stacked = True
                     except Whiteout:
                         raise
                     except AssertionError as e:
@@ -6823,8 +6925,10 @@ def silph_boss(g, item=None, mark=None, boost=4):
                           "goes in bare", flush=True)
                 boosted = True
                 continue
+            if boosted_style and x_stacked:
+                style = boosted_style
             road_battle(g, item=silph_kit(g, item), floor=0.6, max_iters=8000,
-                        lead_only=True)
+                        lead_only=True, style=style)
             continue
         if st["mode"] == "dialog":
             g.interact()
@@ -7126,11 +7230,15 @@ def saffron_center(g, item=ROAD_POTION):
     return g.st()
 
 
-def saffron_mart(g, hyper_potions=12, revives=2, item=ROAD_POTION):
+def saffron_mart(g, hyper_potions=12, revives=2, item=ROAD_POTION, sell=()):
     """Saffron's own shelf (door (40,21), the clerk behind the (2,3) counter):
     the city's late stock is HYPER_POTION and REVIVE — m19's tail spent the
     bag's last bottle, and `ROAD_POTION`'s own pick walks HYPER first.  Only
-    tops up what is missing, so a ladder re-run does not buy a second shelf."""
+    tops up what is missing, so a ladder re-run does not buy a second shelf.
+
+    `sell` is the counter's other tab (M1044): the named bag rows are sold
+    before anything is bought, which is where the gym trip's own purse comes
+    from (the same clerk, the same visit)."""
     for _ in range(10):
         st = g.st()
         m = st["map"]
@@ -7147,9 +7255,14 @@ def saffron_mart(g, hyper_potions=12, revives=2, item=ROAD_POTION):
         else:
             raise Replan(f"m20 cannot reach Saffron's mart from {g.pos()}")
     require(g.st()["map"] == "SaffronCity_Mart", f"the mart door: {g.pos()}")
+    pending = [n for n in sell if g.bag_count(n)]
     if (g.bag_count("HYPER_POTION") >= hyper_potions
-            and g.bag_count("REVIVE") >= revives):
-        return g.st()
+            and g.bag_count("REVIVE") >= revives and not pending):
+        # A visit with nothing to do still *leaves* the counter: M1044's ring
+        # asked for a top-up the bag already had and the old early return left
+        # the player standing at the clerk (the next hop read `inside the
+        # Mart` and the leg's `Replan` came out of it).
+        return leave_mart(g)
     # Only what the purse affords: a whiteout halves it (`paid ¥N as the prize
     # money`), so a ladder's second errand buys the remainder instead of dying
     # on a count the money cannot pay for.
@@ -7158,6 +7271,12 @@ def saffron_mart(g, hyper_potions=12, revives=2, item=ROAD_POTION):
     g.d.press("a")
     g.step(8)
     g.wait("shop_open", 600)
+    for name in sell:
+        if g.bag_count(name) == 0:
+            continue
+        paid = g.shop_sell(name)
+        print(f"  [saffron] the counter paid ¥{paid} for {name}: money "
+              f"{g.st()['money']}, bag {g.st()['bag']}", flush=True)
     money = g.st()["money"]
     n = min(max(0, hyper_potions - g.bag_count("HYPER_POTION")),
             money // item_price("HYPER_POTION"))
@@ -7177,9 +7296,19 @@ def saffron_mart(g, hyper_potions=12, revives=2, item=ROAD_POTION):
     require(g.st()["mode"] == "overworld", f"still in the shop: {g.st()['mode']}")
     bottles = (g.bag_count("HYPER_POTION") + g.bag_count("SUPER_POTION")
                + g.bag_count("POTION"))
-    require(bottles >= 6 or g.st()["money"] < item_price("HYPER_POTION"),
+    # A visit that only *sold* (M1044's `sell=` errand: the gym's kit raises its
+    # purse first and buys on the next pass) asks for no bottles, so the
+    # building's own rule only holds when this call wanted some.
+    require(hyper_potions <= 0 or bottles >= 6
+            or g.st()["money"] < item_price("HYPER_POTION"),
             f"the bag holds no bottles for the building while the purse can "
             f"still pay: money {g.st()['money']}, bag {g.st()['bag']}")
+    return leave_mart(g)
+
+
+def leave_mart(g):
+    """The counter's own way out (door (40,21), the (4,6) mat): the shop and
+    the aisle, then the press that hands the street back."""
     g.nav_to(4, 6, tries=60)
     g.face("down")
     g.d.press("down")
@@ -7467,6 +7596,592 @@ def m20_silph_co(g, ev, resume=None):
     ev("m20", st)
 
 
+# ── m21: Saffron Gym — the pad maze, the seven psychics, SABRINA ────────
+#
+# m20's own last flag (`FLAG_HIDE_SAFFRON_ROCKETS`) is the gym door's key, and
+# the room behind it is the cartridge's warp-pad puzzle: nine little rooms in a
+# 3x3, joined only by pairs of standing warps (`SaffronCity_Gym/events.json`'s
+# 30 pads, each one's `dest_warp_id` resolving to its partner on the same map),
+# plus the three entry mats on row 23 that walk back out to Saffron's (46,12).
+# The pad graph and every walking lane below are solved offline off the port's
+# own assets with the same rules the driver's `nav` uses (collision +
+# behaviours + the warp table): `/tmp/m1044/probe/gym_route.py`.
+#
+# The route: the door lands the player on (14,23) (Saffron w3's
+# `dest_warp_id 1`), B3's east mouth is the (18,20) pad to C3, and SABRINA's
+# room (B2) hangs off A1's (0,7) pad alone — so a gym that fights its seven
+# trainers walks the rooms in one sweep (C3 -> C2 -> C1 -> A1 -> A2 -> A3 ->
+# B1 -> A1) and then enters her room; the party's own bottles are what the
+# sweep spends, so the lane leaves the building, heals and restocks, and comes
+# back for her (the capture's own state: m20's tail leaves the bag with no
+# bottle at all and the lead at 0 HP).
+#
+# Every trainer faces down with sight 3, so the *first tile of his own row* is
+# what a walk into the room crosses; the sight ritual is the fight, and the
+# save's own trainer count (`defeated_trainers.len()`) is the proof it
+# happened.  A beaten trainer keeps his tile but not his line (M568), so the
+# same walk on a ladder's second attempt is silent — the leg's own set of
+# fired rows is what the "seven were really fought" assertion reads.
+GYM_ENTRY_LANDING = (14, 23)        # SaffronCity w3 -> the gym's w1 entry mat
+GYM_SABRINA = (14, 11)              # the leader's own tile
+GYM_SABRINA_STAND = (14, 12)        # the tile south of her (the talk stand)
+# The way out is the *middle* mat: (13..15,23) all carry `SaffronCity` warps in
+# the map data, but only (14,23)'s metatile has a warp behaviour (0x65 — the
+# side two read 0), and the port (like the ROM's own `GetWarpEventAtPosition`
+# gate) fires a warp only on a tile whose behaviour says so.  m21's first walk
+# found it the hard way: the press onto (15,23) stood the player on the mat and
+# nothing happened.
+GYM_DOOR_MAT = GYM_ENTRY_LANDING     # (14,23) -> SaffronCity (46,12)
+GYM_DOOR_MAT_STAND = (14, 22)
+# (`name`, the trainer's own tile, the first tile of his sight row).
+GYM_TRAINER_ROWS = (
+    ("PSYCHIC_CAMERON", (24, 18), (24, 21)),
+    ("PSYCHIC_TYRON", (24, 10), (24, 12)),
+    ("PSYCHIC_JOHAN", (24, 2), (24, 4)),
+    ("PSYCHIC_PRESTON", (4, 2), (4, 4)),
+    ("CHANNELER_STACY", (4, 10), (4, 13)),
+    ("CHANNELER_TASHA", (4, 18), (4, 21)),
+    ("CHANNELER_AMANDA", (14, 2), (14, 5)),
+)
+# The lane's own rows, in the order the walk crosses them: ("walk", x, y) one
+# walk of the room, ("pad", approach, press, landing) the step onto a pad (the
+# approach tile plus the press *is* the pad), ("fight", row, name) the walk
+# into a trainer's own row, ("out", approach, press) the walk out through the
+# entry mats.  Every pad's `dest_warp_id` and landing is verified offline.
+GYM_TO_SABRINA = (
+    ("walk", (17, 20), "the (18,20) pad's own side"),
+    ("pad", (17, 20), "right", (28, 23), "the (18,20) pad -> C3 (28,23)"),
+    ("walk", (28, 21), "the (28,20) pad's own side"),
+    ("pad", (28, 21), "up", (28, 12), "the (28,20) pad -> C2 (28,12)"),
+    ("walk", (28, 14), "C2: south, below TYRON's own row"),
+    ("walk", (21, 14), "C2: west along row 14 (his body blocks row 10)"),
+    ("walk", (21, 12), "the (20,12) pad's own side"),
+    ("pad", (21, 12), "left", (20, 4), "the (20,12) pad -> C1 (20,4)"),
+    ("walk", (20, 6), "the (20,7) pad's own side"),
+    ("pad", (20, 6), "down", (0, 4), "the (20,7) pad -> A1 (0,4)"),
+    ("walk", (0, 6), "the (0,7) pad's own side"),
+    ("pad", (0, 6), "down", (18, 15), "the (0,7) pad -> B2 (18,15)"),
+    ("walk", (14, 12), "SABRINA's own talk stand (she is at (14,11))"),
+)
+# The seven trainers' sweep — **cheap rooms first** (m21's own measurement: the
+# sweep is what the lead survives on, and PRESTON/STACY's one-mon rooms are
+# what carries it up a level before JOHAN's four and CAMERON's three): A1's two
+# rooms first, then A2/A3/B1, then back up through C1/C2/C3 on the way out —
+# JOHAN's, TYRON's and CAMERON's rows are only walked then.  Every lane row is
+# solved offline so each walk crosses the row it is *meant* to cross
+# (`/tmp/m1044/probe/gym_tour.py`, which flags any walk that crosses an
+# unfought trainer's line).
+GYM_TOUR = (
+    ("walk", (17, 20), "the (18,20) pad's own side"),
+    ("pad", (17, 20), "right", (28, 23), "the (18,20) pad -> C3 (28,23)"),
+    ("walk", (28, 21), "the (28,20) pad's own side (clear of CAMERON's x24 row)"),
+    ("pad", (28, 21), "up", (28, 12), "the (28,20) pad -> C2 (28,12)"),
+    ("walk", (28, 14), "C2: south, below TYRON's own row"),
+    ("walk", (21, 14), "C2: west along row 14 (his body blocks row 10)"),
+    ("walk", (21, 12), "the (20,12) pad's own side"),
+    ("pad", (21, 12), "left", (20, 4), "the (20,12) pad -> C1 (20,4)"),
+    ("walk", (20, 6), "the (20,7) pad's own side (clear of JOHAN's x24 row)"),
+    ("pad", (20, 6), "down", (0, 4), "the (20,7) pad -> A1 (0,4)"),
+    ("fight", (4, 4), "PSYCHIC_PRESTON"),
+    ("walk", (7, 7), "the (8,7) pad's own side"),
+    ("pad", (7, 7), "right", (0, 15), "the (8,7) pad -> A2 (0,15)"),
+    ("fight", (4, 13), "CHANNELER_STACY"),
+    ("walk", (7, 15), "the (8,15) pad's own side"),
+    ("pad", (7, 15), "right", (8, 23), "the (8,15) pad -> A3 (8,23)"),
+    ("fight", (4, 21), "CHANNELER_TASHA"),
+    ("walk", (1, 23), "the (0,23) pad's own side"),
+    ("pad", (1, 23), "left", (16, 7), "the (0,23) pad -> B1 (16,7)"),
+    ("fight", (14, 5), "CHANNELER_AMANDA"),
+    ("walk", (16, 5), "the (16,4) pad's own side"),
+    ("pad", (16, 5), "up", (8, 4), "the (16,4) pad -> A1 (8,4)"),
+    ("walk", (0, 5), "A1: the (0,4) pad's own side"),
+    ("pad", (0, 5), "up", (20, 7), "the (0,4) pad -> C1 (20,7)"),
+    ("fight", (24, 5), "PSYCHIC_JOHAN"),
+    ("walk", (20, 5), "C1: the (20,4) pad's own side"),
+    ("pad", (20, 5), "up", (20, 12), "the (20,4) pad -> C2 (20,12)"),
+    ("fight", (24, 12), "PSYCHIC_TYRON"),
+    ("walk", (27, 12), "the (28,12) pad's own side"),
+    ("pad", (27, 12), "right", (28, 20), "the (28,12) pad -> C3 (28,20)"),
+    ("fight", (24, 21), "PSYCHIC_CAMERON"),
+    ("walk", (28, 22), "the (28,23) pad's own side"),
+    ("pad", (28, 22), "down", (18, 20), "the (28,23) pad -> B3 (18,20)"),
+    ("walk", GYM_DOOR_MAT_STAND, "the middle mat's own row"),
+    ("out", GYM_DOOR_MAT_STAND, "down", "the (14,23) mat -> Saffron (46,12)"),
+)
+# ... and the way out, from A1 or from SABRINA's room: the pads run backwards
+# (A1 -> A2 -> A3 -> C3 -> B3) and the entry mats hand the street back.
+GYM_OUT_OF_A1 = (
+    ("walk", (7, 7), "the (8,7) pad's own side"),
+    ("pad", (7, 7), "right", (0, 15), "the (8,7) pad -> A2 (0,15)"),
+    ("walk", (7, 15), "the (8,15) pad's own side"),
+    ("pad", (7, 15), "right", (8, 23), "the (8,15) pad -> A3 (8,23)"),
+    ("walk", (7, 20), "the (8,20) pad's own side"),
+    ("pad", (7, 20), "right", (20, 23), "the (8,20) pad -> C3 (20,23)"),
+    ("walk", (28, 22), "the (28,23) pad's own side"),
+    ("pad", (28, 22), "down", (18, 20), "the (28,23) pad -> B3 (18,20)"),
+    ("walk", GYM_DOOR_MAT_STAND, "the middle mat's own row"),
+    ("out", GYM_DOOR_MAT_STAND, "down", "the (14,23) mat -> Saffron (46,12)"),
+)
+GYM_OUT_OF_B2 = (
+    ("walk", (17, 15), "the (18,15) pad's own side"),
+    ("pad", (17, 15), "right", (0, 7), "the (18,15) pad -> A1 (0,7)"),
+) + GYM_OUT_OF_A1
+
+
+# What the gym's kit sells when the purse cannot buy the trip, in order: the
+# Nugget m12 handed over is vendor trash, and beyond it the TMs this party will
+# never teach (TM19's GIGA DRAIN, TM03's WATER PULSE, TM28's DIG — the bag has
+# two) are what a player with an empty purse parts with before a leader fight.
+# (The Moon Stone is *not* on the counter: the port's own item table prices it
+# at 0, and `ShopMenu::sellable` lists priced, non-key rows only — M1044's
+# first attempt at the retry's sale found that out.)
+GYM_SELL_ORDER = ("NUGGET", "TM19", "TM03", "TM28", "TM34", "TM39")
+# The X items the leader's fight wants in the bag: `silph_boss` stacks three
+# X ATTACKs while the hoard is >= 6 deep (M1043 §8.2's own rule), and three
+# stages (x2.5) is what makes her ALAKAZAM a two-hit mon instead of a
+# five-bottle grind.  Only Celadon's 5F shelf sells them, so the top-up is a
+# detour — and it is skipped outright when the bag is already deep enough.
+GYM_X_ITEMS = 6
+# ... and the bottles the trip will not trade away for them.
+GYM_MIN_BOTTLES = 4
+
+
+def the_x_items(g, item=ROAD_POTION):
+    """Top the X ATTACK hoard up to `GYM_X_ITEMS` (the shelf is Celadon's own
+    — `celadon_x_items` walks there and back), but never at the bottles' own
+    cost: a purse that cannot pay for both keeps the bottles (`GYM_MIN_BOTTLES`
+    is the trip's floor).  Idempotent: a hoard already deep enough — or a purse
+    that cannot reach the shelf — walks nothing."""
+    if g.bag_count("X_ATTACK") >= GYM_X_ITEMS:
+        return g.st()
+    short = (GYM_X_ITEMS - g.bag_count("X_ATTACK")) * item_price("X_ATTACK")
+    floor = GYM_MIN_BOTTLES * item_price("HYPER_POTION")
+    if g.st()["money"] - short < floor:
+        print(f"  [gym] the X-item shelf is out of reach: X_ATTACK "
+              f"x{g.bag_count('X_ATTACK')}, money {g.st()['money']} (the "
+              f"bottles' own floor is {floor})", flush=True)
+        return g.st()
+    st = celadon_x_items(g, count=GYM_X_ITEMS, guards=0, item=item)
+    print(f"  [gym] the X-item shelf: X_ATTACK x{g.bag_count('X_ATTACK')}, "
+          f"money {st['money']}", flush=True)
+    return st
+
+
+def gym_kit(g, item=None):
+    """The bottle the gym's fights drink: the building's own (`silph_kit`) —
+    m20's tail leaves the bag dry and the leg's first errand is the Mart."""
+    return silph_kit(g, item)
+
+
+def gym_field(g, item=None, mark=None, lead_only=True):
+    """The gym's own field loop (`hideout_field`): a step's battle is played
+    with the lead's best answer and the bottles stay on the lead — the
+    alternates are L13..23 and the gym's own mons are L31..43."""
+    return hideout_field(g, gym_kit(g, item), mark, lead_only=lead_only)
+
+
+def gym_step(g, x, y, item=None, mark=None, tries=8):
+    """One walk of the gym's rooms (or of Saffron's streets, `saffron_gym_enter`'s
+    own walk in).  The rooms' corridors *are* the sight rows — the seven psychics
+    face down the room they stand in — so the walk goes straight through them
+    (`avoid=False`): the fights are the road.  `nav_to`'s own battle handling
+    is out (`fight=False`) and the field plays them, so the bottles stay on
+    the lead (`walk`'s handler uses `road_battle`'s defaults, which M1043
+    §4.2 measured letting the alternates drink)."""
+    for _ in range(tries):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["mode"] == "overworld" and (st["x"], st["y"]) == (x, y):
+            return st
+        spray_repel(g)
+        try:
+            s = g.nav_to(x, y, tries=40, item=None, fight=False)
+        except Whiteout:
+            raise
+        except AssertionError as e:
+            raise AssertionError(f"the gym's walk to ({x}, {y}) never came: "
+                                 f"{g.pos()} ({e})")
+        if g.in_battle_chain(s):
+            gym_field(g, item, mark)
+    raise AssertionError(f"the gym's walk to ({x}, {y}) never came: "
+                         f"{g.pos()} ({g.st()['mode']})")
+
+
+def gym_pad(g, frm, press, landing, item=None, mark=None):
+    """One of the gym's pads: the tile the walk *steps onto* is the ride (a
+    standing warp, `is_standing_warp`'s 0x60..0x6F), so the walk goes to `frm`
+    (the free tile beside it), faces and presses onto the pad, and the landing
+    is the proof.  Idempotent: already standing on the landing walks nothing."""
+    for _ in range(30):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        require(st["map"] == "SaffronCity_Gym",
+                f"the gym's own floor: {g.pos()}")
+        if (st["x"], st["y"]) == landing and not st.get("moving"):
+            return st
+        gym_step(g, *frm, item=item, mark=mark)
+        g.face(press)
+        g.d.press(press)
+        for _ in range(60):
+            g.step(4)
+            st = gym_field(g, item, mark)
+            if (st["x"], st["y"]) == landing and not st.get("moving"):
+                return st
+    raise AssertionError(f"the gym's pad at {frm} (press {press}) never landed "
+                         f"{landing}: {g.pos()}, the tile pressed onto reads "
+                         f"{g.grid()['grid'][frm[1]][frm[0]]!r}")
+
+
+def gym_fight(g, row, who, item=None, mark=None):
+    """Walk into `who`'s own sight row and let the field fight the ritual the
+    sight starts.  True when this walk is what fought him, False when his row
+    is silent because he is already down (a beaten trainer keeps his tile but
+    not his line — M568, so a ladder's second attempt and a resumed segment
+    both walk these rows again with the fight behind them).  The save's own
+    trainer count is what says the battle happened."""
+    for _ in range(20):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        before = st["trainers"]
+        gym_step(g, *row, item=item, mark=mark)
+        # the sight ritual fires a beat *after* the step lands: the row is
+        # waited out (and fought) before it is read as silent
+        for _ in range(30):
+            st = gym_field(g, item, mark)
+            if st["trainers"] > before:
+                print(f"  [gym] {who} is down: trainers {st['trainers']}, "
+                      f"party {[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+                      flush=True)
+                return True
+            if not g.in_battle_chain(st) and not st.get("script"):
+                break
+        g.step(16)
+        st = gym_field(g, item, mark)
+        if st["trainers"] > before:
+            print(f"  [gym] {who} is down: trainers {st['trainers']}, "
+                  f"party {[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+                  flush=True)
+            return True
+        if (st["x"], st["y"]) == tuple(row) and not st.get("moving"):
+            print(f"  [gym] {who}'s row {row} is already silent (he is down)",
+                  flush=True)
+            return False
+    raise AssertionError(f"the {who} row {row} never came: {g.pos()} "
+                         f"trainers {g.st()['trainers']}")
+
+
+def gym_out(g, item=None, mark=None):
+    """The way out of the gym's own front room: stand on the entry mats' row
+    and press down onto (15,23) — one of the three mats that walk back to
+    Saffron's (46,12), the gym door's own tile — then `step_off_warp`'s press
+    down to (46,13)."""
+    for _ in range(20):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["map"] == "SaffronCity":
+            return step_off_warp(g)
+        require(st["map"] == "SaffronCity_Gym", f"the gym's own floor: {g.pos()}")
+        gym_step(g, *GYM_DOOR_MAT_STAND, item=item, mark=mark)
+        g.face("down")
+        g.d.press("down")
+        for _ in range(60):
+            g.step(4)
+            st = gym_field(g, item, mark)
+            if st["map"] == "SaffronCity":
+                return step_off_warp(g)
+    raise AssertionError(f"the gym's own door never gave the street back: "
+                         f"{g.pos()}")
+
+
+def gym_lane(g, lane, item=None, mark=None):
+    """Walk one of the gym's own lanes, every row in the order the route
+    crosses it.  Returns the rows that fired a fight (the caller's proof the
+    seven psychics were really fought)."""
+    fired = []
+    for row in lane:
+        if row[0] == "walk":
+            gym_step(g, row[1][0], row[1][1], item=item, mark=mark)
+        elif row[0] == "pad":
+            gym_pad(g, row[1], row[2], row[3], item=item, mark=mark)
+        elif row[0] == "fight":
+            if gym_fight(g, row[1], row[2], item=item, mark=mark):
+                fired.append(row[2])
+        elif row[0] == "out":
+            gym_out(g, item=item, mark=mark)
+        else:
+            raise AssertionError(f"unknown gym lane row {row!r}")
+    gym_field(g, item, mark)
+    return fired
+
+
+def saffron_gym_enter(g, item=None, mark=None):
+    """Saffron's street to the gym's own floor: the door's approach (46,13) —
+    the Rocket's own tile while the city is Rocket-held, empty once m20's
+    GIOVANNI is down — the press up, the entry mat (14,23) and off it.
+    Idempotent: a player already inside walks nothing."""
+    for _ in range(12):
+        st = g.st()
+        m = st["map"]
+        if m == "SaffronCity_Gym":
+            return step_off_warp(g)
+        if m == "SaffronCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "SaffronCity":
+            gym_step(g, SAFFRON_GYM_APPROACH[0], SAFFRON_GYM_APPROACH[1],
+                     item=item, mark=mark)
+            g.face("up")
+            g.d.press("up")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m21 cannot reach Saffron's gym from {g.pos()}")
+    require(g.st()["map"] == "SaffronCity_Gym",
+            f"the gym's own door never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def gym_walkthrough(g, item=ROAD_POTION):
+    """The gym door's own walk, for the helper m17 owns (`saffron_gym_door`'s
+    open state — the rockets scattered, the Marsh Badge slice's lane): in
+    through the entry mat, across the pads to SABRINA's doorway, and back out
+    to Saffron's street below the door.  No battle is fought (her room is only
+    *reached*) — the badge is `m21`'s own."""
+    for _ in range(8):
+        st = g.st()
+        m = st["map"]
+        if m == "SaffronCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m in ("SaffronCity", "SaffronCity_Gym"):
+            saffron_gym_enter(g, item)
+            gym_lane(g, GYM_TO_SABRINA, item=item)
+            st = g.st()
+            require(st["map"] == "SaffronCity_Gym"
+                    and (st["x"], st["y"]) == GYM_SABRINA_STAND,
+                    f"SABRINA's own doorway never came: {g.pos()}")
+            print(f"  [gym] the pad maze crossed: at SABRINA's own doorway "
+                  f"({GYM_SABRINA_STAND}), her tile {GYM_SABRINA} — "
+                  f"trainers {st['trainers']}", flush=True)
+            gym_lane(g, GYM_OUT_OF_B2, item=item)
+            st = g.st()
+            if st["map"] == "SaffronCity":
+                walk(g, SAFFRON_GYM_APPROACH[0], SAFFRON_GYM_APPROACH[1] + 1,
+                     tries=900, item=item)
+                return g.st()
+        else:
+            raise Replan(f"m17 cannot walk the gym from {g.pos()}")
+    raise AssertionError(f"the gym's own walkthrough never came back: {g.pos()}")
+
+
+def m21_marsh_badge(g, ev, resume=None):
+    """Saffron Gym: the pad maze, the seven psychics and the MARSH BADGE.
+
+    The leg starts where m20 left the player — Saffron's street with the
+    Rockets scattered — and the street state is the reason for its own shape:
+    m20's tail leaves the bag with **no bottle at all** and the lead at 0 HP,
+    so the first errand is the city's own Center and Mart (`m21a_kit`), the
+    second is the gym's eight fights (`m21b_trainers` — the sweep that fights
+    every one of the room's seven trainers on the way to SABRINA's room), and
+    because that sweep is what spends the bottles, the lane walks *out* again,
+    heals and restocks (`m21c_ring`) and comes back for the leader herself: her
+    room hangs off A1's (0,7) pad alone, so the second entry is the short lane
+    straight to her doorway, and the X-item prelude m20 measured
+    (`boss_boost` — X ATTACK's stages are what out-run her ALAKAZUM L43's
+    RECOVER) is spent on her fight alone.  GIOVANNI's own flag
+    (`FLAG_HIDE_SAFFRON_ROCKETS`) is what opened the door; her defeat writes
+    `FLAG_BADGE06_GET`, `FLAG_DEFEATED_SABRINA` and the cartridge's TM04
+    (`FLAG_GOT_TM04_FROM_SABRINA`).
+
+    The rooms are the pad graph (`GYM_TOUR` / `GYM_TO_SABRINA`), every hop's
+    landing verified, and the trainers are fought by walking into their own
+    sight rows — their `trainerbattle_single`, the way the cartridge hands
+    them over.  The way out is the pads run backwards (`GYM_OUT_OF_B2`), the
+    entry mats' own door and the Center's heal after it."""
+    item = road_item(g)
+    trainers0 = g.st()["trainers"]
+    fought = set()
+    resumed_past = (resume is not None
+                    and boundary_index(resume) >= boundary_index("m21b_trainers"))
+
+    def the_kit():
+        # A segment can hand this leg a purse that spent itself in m20's own
+        # rooms (M1044's parallel: money 9312 and an empty bag after the
+        # building), so the kit is *computed*, not assumed: heal, then sell
+        # down the reserve only as far as the bottle target needs, then spend
+        # what is left on the X items the leader's fight is stacked with.
+        saffron_center(g, item)
+        want = 8                      # bottles the eight-fight trip wants
+        sell, purse = [], g.st()["money"]
+        for name in GYM_SELL_ORDER:
+            if purse // item_price("HYPER_POTION") >= want:
+                break
+            have = g.bag_count(name)
+            if have:
+                # the counter pays half (`ShopMenu`'s own `price / 2`) and the
+                # whole stack goes, so the *simulated* purse is what decides
+                # how far down the reserve the visit has to go
+                sell.append(name)
+                purse += item_price(name) // 2 * have
+        if sell:
+            print(f"  [gym] the purse is short of {want} bottles — selling "
+                  f"{list(sell)}", flush=True)
+            # the sale happens at the counter (the same visit), and the
+            # bottles are bought on the next pass — after the X items, which
+            # the leader's fight is the one that wants
+            saffron_mart(g, hyper_potions=0, revives=0, item=item,
+                         sell=tuple(sell))
+        the_x_items(g, item)
+        saffron_mart(g, hyper_potions=want, revives=0, item=item)
+        st = g.st()
+        print(f"  [gym] the city's own kit: money {st['money']}, bag "
+              f"{st['bag'][-5:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+        at_boundary(g, "m21a_kit")
+
+    def the_trainers():
+        # in, the seven rooms' sweep (the lane's own last row is the way back
+        # out through the entry mats — the bottles the sweep spends are what
+        # the leader's own trip re-buys)
+        saffron_gym_enter(g, item, mark)
+        fought.update(gym_lane(g, GYM_TOUR, item=item, mark=mark))
+        st = g.st()
+        require(st["map"] == "SaffronCity",
+                f"the gym's own street never came back: {g.pos()}")
+        # The proof is the **save's own trainer count**, not this pass's rows:
+        # a ladder's first attempt can faint mid-sweep (the count is already
+        # up — M1044's capture: four rows fought, a whiteout in JOHAN's, three
+        # more on the retry), and what has to hold is that the seven went down
+        # *somewhere* in this leg.  The rows this pass fired are the report;
+        # the count is the assertion.
+        require(st["trainers"] >= trainers0 + len(GYM_TRAINER_ROWS)
+                or resumed_past,
+                f"the gym's own seven psychics were really fought: trainers "
+                f"{trainers0} -> {st['trainers']} (want "
+                f"+{len(GYM_TRAINER_ROWS)}); this pass fired "
+                f"{sorted(fought)} (resumed past the sweep: {resumed_past})")
+        at_boundary(g, "m21b_trainers")
+
+    def the_ring():
+        # the leader's own trip: the Center again (the sweep's attrition is
+        # what it heals), the Mart's top-up out of the sweep's own prize money
+        # and the X-item shelf — her fight is the one the prelude is for
+        saffron_center(g, item)
+        saffron_mart(g, hyper_potions=8, revives=0, item=item)
+        the_x_items(g, item)
+        st = g.st()
+        print(f"  [gym] the leader's own kit: money {st['money']}, bag "
+              f"{st['bag'][-5:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+        saffron_gym_enter(g, item, mark)
+        gym_lane(g, GYM_TO_SABRINA, item=item, mark=mark)
+        st = g.st()
+        require(st["map"] == "SaffronCity_Gym"
+                and (st["x"], st["y"]) == GYM_SABRINA_STAND,
+                f"SABRINA's own doorway never came: {g.pos()}")
+        at_boundary(g, "m21c_ring")
+
+    def the_badge():
+        for _ in range(30):
+            st = g.st()
+            if mark is not None and g.whiteouts > mark:
+                raise Whiteout(g.last_whiteout)
+            if "FLAG_BADGE06_GET" in st["flags"]:
+                break
+            if g.in_battle_chain(st):
+                # her own room: the X-item prelude (the rival's FEATHERDANCE
+                # lesson, one gym later — GUARD_SPEC where the bag has one)
+                # and then the road loop with the bottles kept for the lead
+                silph_boss(g, item, mark, boosted_style="physical")
+                continue
+            if clear_prompts(g):
+                continue
+            require(g.npc_at(*GYM_SABRINA) is not None,
+                    f"SABRINA is not in her room: {g.pos()}")
+            gym_step(g, *GYM_SABRINA_STAND, item=item, mark=mark)
+            g.face("up")
+            g.d.press("a")
+            g.step(10)
+        st = g.st()
+        require("FLAG_BADGE06_GET" in st["flags"],
+                f"the MARSH BADGE never came: {g.pos()} "
+                f"{[f for f in st['flags'] if 'BADGE' in f]}")
+        page_scene(g)
+        # out of her room, down the pads, out of the door, and the Center's
+        # own heal — a player's own last errand of a gym
+        gym_lane(g, GYM_OUT_OF_B2, item=item, mark=mark)
+        st = g.st()
+        require(st["map"] == "SaffronCity",
+                f"the gym's own street never came back: {g.pos()}")
+        saffron_center(g, item)
+        st = g.st()
+        walk(g, SAFFRON_GYM_APPROACH[0], SAFFRON_GYM_APPROACH[1] + 1,
+             tries=1600, item=item)
+
+    parts = [("m21a_kit", the_kit), ("m21b_trainers", the_trainers),
+             ("m21c_ring", the_ring)]
+    mark = g.whiteouts
+    # Five tries, not three: the leader's fight is the one this leg cannot
+    # stack away — her ALAKAZAM's RECOVER/CALM_MIND and VENOMOTH's SUPERSONIC
+    # are dice the driver does not control (M1044's legs: won with four
+    # bottles once, lost with nine the next).  Each retry re-heals at the
+    # Center and re-arms out of the reserve the kit kept, so the ladder is
+    # strictly better than the dice it replaces.
+    attempts = 5
+    for attempt in range(1, attempts + 1):
+        try:
+            mark = g.whiteouts
+            for part in leg_parts(resume, parts, "m21_marsh_badge"):
+                part()
+                if g.whiteouts > mark:
+                    raise Whiteout(g.last_whiteout)
+            the_badge()
+            break
+        except (Whiteout, Replan) as e:
+            if attempt == attempts:
+                raise
+            print(f"  [gym] attempt {attempt}/{attempts}: {e} — back onto the "
+                  f"road", flush=True)
+            # a wake-up lands at Saffron's Center (the leg's own heal): when
+            # the segment booted past a part the wake-up still has to walk it
+            # (the M1041 §5.8 rule, m20's own ladder)
+            if resume is not None and g.st()["map"] != "SaffronCity_Gym":
+                edge = boundary_index(resume)
+                for sid, fn in parts:
+                    if boundary_index(sid) > edge:
+                        break
+                    fn()
+    st = g.st()
+    require(st["map"] == "SaffronCity", f"off Saffron's streets: {g.pos()}")
+    require("FLAG_DEFEATED_SABRINA" in st["flags"],
+            f"SABRINA's own defeat flag: "
+            f"{[f for f in st['flags'] if 'SABRINA' in f]}")
+    require("FLAG_BADGE06_GET" in st["flags"], "FLAG_BADGE06_GET (Marsh Badge)")
+    require("FLAG_GOT_TM04_FROM_SABRINA" in st["flags"]
+            or "TM04" in st["flags"],
+            f"the TM04 hand-over's own flag: "
+            f"{[f for f in st['flags'] if 'TM0' in f]}")
+    require(g.bag_count("TM04") == 1, f"TM04 in the bag: {st['bag']}")
+    require("FLAG_BADGE04_GET" in st["flags"],
+            "the Rainbow Badge still stands")
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 5,
+            f"five badges (KOGA's own is the story's to give): "
+            f"{[f for f in st['flags'] if 'BADGE' in f]}")
+    require(st["trainers"] > trainers0,
+            f"the gym's trainers were really fought ({trainers0} -> "
+            f"{st['trainers']})")
+    require((st["x"], st["y"]) == (SAFFRON_GYM_APPROACH[0],
+                                   SAFFRON_GYM_APPROACH[1] + 1),
+            f"not in front of the gym door: {g.pos()}")
+    print(f"  [gym] the MARSH BADGE: money {st['money']}, bag {st['bag'][-4:]}, "
+          f"trainers {st['trainers']}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    ev("m21", st)
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -7689,6 +8404,7 @@ MILESTONE_FNS = {
     "m18_silph_scope": m18_silph_scope,
     "m19_poke_flute": m19_poke_flute,
     "m20_silph_co": m20_silph_co,
+    "m21_marsh_badge": m21_marsh_badge,
 }
 
 
