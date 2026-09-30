@@ -5024,14 +5024,42 @@ def hideout_stair(g, frm, press, dest, landing, item=ROAD_POTION, mark=None):
 
 def hideout_lane(g, lane, item=ROAD_POTION, mark=None):
     """Walk one of the hideout's lanes: hops and stairs in the order a player
-    walks them, every landing verified."""
-    for entry in lane:
+    walks them, every landing verified.
+
+    A hop's own landing can be *occupied*: B2F's `Grunt` is a
+    `MOVEMENT_TYPE_LOOK_AROUND` whose home tile is (20,6), and a sight line
+    walks him toward the player — he then stays where he stopped (his row is
+    `trainerbattle_single` + a box + `end`, no `removeobject`, and a beaten
+    trainer keeps his tile in the port too, M568).  A raw press cannot walk
+    through an object and `nav_to` will not path *onto* one (M1042: the first
+    version of this fix aimed the walk at the occupied tile and the lane died
+    with `nav_to(21,6) failed after 40 replans`), so that hop **and the one
+    after it** are replaced by a `walk` to the next landing — the corridor's
+    rows are wide enough for the one tile around, which is what a player does:
+    (22,6) -> (22,5) -> (21,5) instead of (22,6) -> (21,6) -> (21,5)."""
+    idx = 0
+    while idx < len(lane):
+        entry = lane[idx]
         if entry[0] == "warp":
             _, tile, press, dest, landing = entry
             hideout_stair(g, tile, press, dest, landing, item, mark)
         else:
             _, frm, press, landing = entry
+            nxt = lane[idx + 1] if idx + 1 < len(lane) else None
+            if (nxt is not None and nxt[0] == "hop" and nxt[1] == landing
+                    and g.npc_at(*landing) is not None):
+                after = nxt[3]
+                walk(g, after[0], after[1], tries=40, item=item)
+                st = hideout_field(g, item, mark)
+                npcs = [(n.get("x"), n.get("y"), n.get("script")) for n in g.d.npcs()]
+                require((st["x"], st["y"]) == after and not st.get("moving"),
+                        f"the lane's hop {frm} -> {landing} is held by an NPC "
+                        f"and the way around to {after} never came: {g.pos()}; "
+                        f"npcs {npcs}")
+                idx += 2
+                continue
             hideout_hop(g, frm, press, landing, item, mark)
+        idx += 1
     return hideout_field(g, item, mark)
 
 
@@ -6291,14 +6319,24 @@ def m19_poke_flute(g, ev, resume=None):
             "the town's own world-map flag (its `OnTransition`)")
     require("marowak_calmed" in st["flags"],
             "the 6F ghost's own flag (the SILPH SCOPE's branch was taken)")
-    # NOTE (M1041): the Tower's Fuji is a *hand-written* port branch
-    # (`game.rs:77290`), not the ROM's `PokemonTower_7F_EventScript_MrFuji`,
-    # and that branch clears `FLAG_HIDE_POKEHOUSE_FUJI` but never sets
-    # `FLAG_RESCUED_MR_FUJI` / `FLAG_HIDE_TOWER_FUJI` (nor runs the row's
-    # `famechecker`).  The rescue's own proof here is the *gift* the house's
-    # Fuji hands over — his script *does* run (M778, the ROM's own) — plus the
-    # Tower's ghost flag.  The gap (and the two NPCs that read the missing
-    # flag) is in `docs/regression-m1041/notes.md` §5.
+    # M1042: the Tower's Fuji runs his own row now (`PokemonTower_7F_EventScript_
+    # MrFuji`, `crates/firered-app/src/game.rs`): the three flags it writes are
+    # the state the whole town reads.  `FLAG_HIDE_TOWER_FUJI` takes him off the
+    # Tower's 7F (the M1041 §5 gap: walking back up found him there again),
+    # `FLAG_HIDE_POKEHOUSE_FUJI` puts him in the house, and
+    # `FLAG_RESCUED_MR_FUJI` is what Saffron's door guard
+    # (`SaffronCity_OnTransition` + `…DoorGuardGrunt`), Lavender's CooltrainerF
+    # and the house's Youngster branch on — the flag the port used to answer
+    # with its own `marowak_calmed` spelling.
+    require("FLAG_RESCUED_MR_FUJI" in st["flags"],
+            f"Mr. FUJI's rescue flag (the Tower row's own `setflag`): "
+            f"{[f for f in st['flags'] if 'FUJI' in f]}")
+    require("FLAG_HIDE_TOWER_FUJI" in st["flags"],
+            f"the Tower's own Fuji is off its floor: "
+            f"{[f for f in st['flags'] if 'FUJI' in f]}")
+    require("FLAG_HIDE_POKEHOUSE_FUJI" not in st["flags"],
+            f"the house's Fuji is there (the row's `clearflag`): "
+            f"{[f for f in st['flags'] if 'FUJI' in f]}")
     require("FLAG_GOT_POKE_FLUTE" in st["flags"]
             and "poke_flute" in st["flags"],
             f"the door guard's own key (Mr. FUJI's rescue): "

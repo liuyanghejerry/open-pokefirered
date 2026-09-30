@@ -886,13 +886,18 @@ pub static BRANCHES: &[Branch] = &[
     },
     Branch {
         script: "LavenderTown_House1_EventScript_CooltrainerF",
-        cond: Cond::FlagSet("marowak_calmed"),
+        // `goto_if_set FLAG_RESCUED_MR_FUJI` (House1/scripts.inc:7) — the ROM
+        // flag Mr. FUJI's own Tower row raises (M1042). The port read its
+        // `marowak_calmed` stand-in here until the row really set it.
+        cond: Cond::FlagSet("FLAG_RESCUED_MR_FUJI"),
         label: "LavenderTown_House1_Text_GhostOfPokemonTowerIsGone",
         text: "The ghost of POKéMON TOWER is\\ngone!\\pSomeone must have soothed its\\nrestless spirit!$",
     },
     Branch {
         script: "LavenderTown_VolunteerPokemonHouse_EventScript_Youngster",
-        cond: Cond::FlagSet("marowak_calmed"),
+        // `goto_if_set FLAG_RESCUED_MR_FUJI` (VolunteerPokemonHouse/scripts.inc:
+        // 42), same flag as the row above.
+        cond: Cond::FlagSet("FLAG_RESCUED_MR_FUJI"),
         label: "LavenderTown_VolunteerPokemonHouse_Text_MrFujiWasPrayingForCubonesMother",
         text: "MR. FUJI had been praying alone\\nfor CUBONE's mother.$",
     },
@@ -1255,7 +1260,12 @@ pub static BRANCHES: &[Branch] = &[
     },
     Branch {
         script: "SaffronCity_EventScript_DoorGuardGrunt",
-        cond: Cond::FlagSet("marowak_calmed"),
+        // `goto_if_set FLAG_RESCUED_MR_FUJI, …DoorGuardAsleep`
+        // (SaffronCity/scripts.inc:42) — the same flag the map's own
+        // `OnTransition` reads to decide where he stands (M1042). The port
+        // read its `marowak_calmed` stand-in here, which is one flag early: the
+        // ghost is calmed on the Tower's *6F*, Fuji is rescued on 7F.
+        cond: Cond::FlagSet("FLAG_RESCUED_MR_FUJI"),
         label: "SaffronCity_Text_HesTakingASnooze",
         text: "…\\nSnore…\\pHah! He's taking a snooze!$",
     },
