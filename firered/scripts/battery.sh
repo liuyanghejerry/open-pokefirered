@@ -137,10 +137,10 @@ est_for() {
         web_check)  echo 20 ;;
         content)    echo 60 ;;
         oracle)     echo 420 ;;
-        # The measured wall clock is ~290 s (M1033: 10 segments, 288.2 s at
+        # The measured wall clock is ~332 s (M1041: 10 segments, 332.2 s at
         # --jobs 8); the estimate is the plan's own worst atomic step
-        # (m10b_caught -> m10c_grind, 502 s in the capture), not the run.
-        playthrough) echo 540 ;;
+        # (m10b_caught -> m10c_grind, 505 s in the M1041 capture), not the run.
+        playthrough) echo 560 ;;
         playthrough_full) echo 1740 ;;
         boot)       echo 30 ;;
         title)      echo 40 ;;

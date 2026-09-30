@@ -8,7 +8,7 @@
       "species": "CHARIZARD",
       "level": 40,
       "max_hp": 116,
-      "hp": 0,
+      "hp": 35,
       "attack": 77,
       "defense": 72,
       "speed": 105,
@@ -29,7 +29,7 @@
         ],
         [
           "EMBER",
-          16
+          21
         ],
         [
           "METAL_CLAW",
@@ -37,7 +37,7 @@
         ]
       ],
       "status": "Poison",
-      "exp": 58322,
+      "exp": 57467,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 203,
+      "friendship": 205,
       "ivs": [
         0,
         0,
@@ -69,11 +69,11 @@
       "egg_steps": 0,
       "evs": [
         36,
-        57,
+        56,
         52,
         202,
         45,
-        6
+        5
       ],
       "pp_ups": [
         0,
@@ -126,7 +126,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 105,
+      "friendship": 106,
       "ivs": [
         13,
         1,
@@ -204,7 +204,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 127,
+      "friendship": 128,
       "ivs": [
         22,
         18,
@@ -282,7 +282,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 146,
+      "friendship": 147,
       "ivs": [
         17,
         19,
@@ -384,6 +384,10 @@
       [
         "LIFT_KEY",
         1
+      ],
+      [
+        "MOON_STONE",
+        1
       ]
     ],
     "kind": "Field"
@@ -455,13 +459,11 @@
     "BEAUTY_TAMIA",
     "BEAUTY_LORI",
     "TEAM_ROCKET_GRUNT_7",
-    "TEAM_ROCKET_GRUNT_18",
-    "TEAM_ROCKET_GRUNT_8",
-    "TEAM_ROCKET_GRUNT_12"
+    "TEAM_ROCKET_GRUNT_18"
   ],
   "picked_items": [],
   "ledges_hopped": 5,
-  "money": 16164,
+  "money": 14788,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -677,7 +679,8 @@
     "opened_rocket_hideout",
     "FLAG_WORLD_MAP_ROCKET_HIDEOUT_B1F",
     "FLAG_CAN_USE_ROCKET_HIDEOUT_LIFT",
-    "FLAG_HIDE_LIFT_KEY"
+    "FLAG_HIDE_LIFT_KEY",
+    "FLAG_HIDE_ROCKET_HIDEOUT_B2F_MOON_STONE"
   ],
   "game_stats": [
     [
@@ -758,6 +761,7 @@
     "FLAG_HIDE_RESORT_GORGEOUS_INSIDE_SELPHY",
     "FLAG_HIDE_RESORT_GORGEOUS_SELPHY",
     "FLAG_HIDE_RIVAL_IN_LAB",
+    "FLAG_HIDE_ROCKET_HIDEOUT_B2F_MOON_STONE",
     "FLAG_HIDE_ROCK_TUNNEL_1F_REPEL",
     "FLAG_HIDE_ROUTE_22_RIVAL",
     "FLAG_HIDE_SAFFRON_CITY_POKECENTER_SABRINA_JOURNALS",
@@ -893,7 +897,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      2
+      4
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -924,9 +928,9 @@
   "battle_anim": true,
   "frame_type": 0,
   "dynamic_warp_origin": [
-    "RocketHideout_B1F",
-    24,
-    26
+    "RocketHideout_B2F",
+    28,
+    17
   ],
   "boulder_moves": [],
   "smashed_rocks": [],
@@ -1018,8 +1022,8 @@
     7,
     4
   ],
-  "total_steps": 15572,
-  "play_frames": 2272169,
+  "total_steps": 15619,
+  "play_frames": 2269548,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

@@ -55,6 +55,10 @@ Milestones:
   m17_saffron_city the TEA in Celadon's Condominiums; Route 7's gate house: Saffron
   m18_silph_scope the Game Corner's poster, the Rocket Hideout's arrows + the
                   Lift Key, the lift to B4F and GIOVANNI: the SILPH SCOPE
+  m19_poke_flute  the hideout's own way out, Celadon -> Route 7 -> the
+                  Underground Path -> Route 8 -> Lavender: the Tower's seven
+                  floors, the 6F ghost calmed under the SILPH SCOPE, Mr. FUJI
+                  rescued and the POKé FLUTE
 
 Exit 0 only when every milestone is reached. Wild battles are fought with
 real A taps; a whiteout consumes a retry and the run replans from the map
@@ -97,6 +101,7 @@ MILESTONES = [
     ("m16_rainbow_badge", "Route 8's Underground Path: Celadon Gym, ERIKA, the Rainbow Badge + TM19"),
     ("m17_saffron_city", "Celadon's Condominiums: the TEA; Route 7's gate house: Saffron City"),
     ("m18_silph_scope", "the Rocket Hideout: the poster's switch, the arrows, the Lift Key, GIOVANNI's SILPH SCOPE"),
+    ("m19_poke_flute", "the Pokémon Tower: the 6F ghost calmed, Mr. FUJI rescued, the POKé FLUTE"),
 ]
 
 # `--from`'s "no checkpoint at all" marker: the segment opens a new game (the
@@ -143,6 +148,14 @@ SUB_BOUNDARIES = {
                             "the switch pushed"),
         ("m18b_lift_key", "the hideout's B4F west half: the LIFT KEY in the bag"),
         ("m18c_lift", "the car's B4F landing: B4F's east half, the door grunts ahead"),
+    ],
+    "m19_poke_flute": [
+        ("m19a_out", "out of the Rocket Hideout: Celadon's own street, the Game "
+                     "Corner door behind the player"),
+        ("m19b_lavender", "Route 7, the Underground Path and Route 8 walked: "
+                          "Lavender Town, healed and ready for the Tower"),
+        ("m19c_tower", "the Tower's own 6F: the ghost Marowak still holds the "
+                       "7F stair (the SILPH SCOPE in the bag)"),
     ],
 }
 
@@ -5614,14 +5627,13 @@ def m18_silph_scope(g, ev, resume=None):
     trainers0 = g.st()["trainers"]
     attempts = 3
     st = None
+    parts = [("m18a_gamecorner", road_to_poster),
+             ("m18b_lift_key", down_to_the_lift_key),
+             ("m18c_lift", back_to_the_lift)]
     for attempt in range(1, attempts + 1):
         try:
             mark = g.whiteouts
-            for part in leg_parts(
-                    resume, [("m18a_gamecorner", road_to_poster),
-                             ("m18b_lift_key", down_to_the_lift_key),
-                             ("m18c_lift", back_to_the_lift)],
-                    "m18_silph_scope"):
+            for part in leg_parts(resume, parts, "m18_silph_scope"):
                 part()
                 if g.whiteouts > mark:
                     # a lost battle walked the player to the last Centre: the
@@ -5644,6 +5656,25 @@ def m18_silph_scope(g, ev, resume=None):
                 raise
             print(f"  [hideout] attempt {attempt}/{attempts}: {e} — "
                   f"back to the road", flush=True)
+        # The wake-up is a Poké Center, and a segment resuming at one of the
+        # leg's own sub-boundaries skipped the parts that own the road back
+        # *in* (`leg_parts`): the lane still owed would then be walked in
+        # whatever map the wake-up left the player in — M1041's seg10 walked
+        # `HIDEOUT_BACK`'s own first hop inside Celadon's Center ("the right
+        # press at (3,3) never landed on (4,3)", '#' ahead).  So the ladder
+        # walks the parts *up to its own resume edge* (all idempotent, and the
+        # capture never re-saves a boundary it has already taken), which puts
+        # the player exactly where that edge expects them — B4F's west half
+        # for `m18b_lift_key`, its east half for `m18c_lift`.  Walking *past*
+        # the edge would leave them on the wrong side of B4F's two halves
+        # (only the car connects them) and the part still owed would then have
+        # no path to its own lane (`(17,15) -> (3,3)` has none).
+        if resume is not None and not g.st()["map"].startswith("RocketHideout_"):
+            edge = boundary_index(resume)
+            for sid, fn in parts:
+                if boundary_index(sid) > edge:
+                    break
+                fn()
     st = g.st()
     require(st["map"] == "RocketHideout_B4F", f"off the hideout's floor: {g.pos()}")
     require("FLAG_WORLD_MAP_ROCKET_HIDEOUT_B1F" in st["flags"],
@@ -5670,6 +5701,627 @@ def m18_silph_scope(g, ev, resume=None):
           f"party {[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
           flush=True)
     ev("m18", st)
+
+
+# ── m19: the Pokémon Tower, Mr. FUJI and the POKé FLUTE ─────────────────
+#
+# m18's archive leaves the player on RocketHideout_B4F (20,4) with the SILPH
+# SCOPE, which is the cartridge's own key to Lavender's Tower: 6F's ghost
+# Marowak only opens its battle with the Scope in the bag
+# (`PokemonTower_6F_EventScript_MarowakGhost`; `game.rs`'s `marowak_calmed`).
+# Without it the block's own box says "The SILPH SCOPE would reveal it..." and
+# walks the player back up the stair — the negative the app's own
+# `tower_ghost_scope_and_flute` test pins.  The POKé FLUTE Mr. FUJI gives in
+# the town's Volunteer House is what wakes the two sleeping Snorlax on later
+# legs (Route 12/16), so this is the last errand before Saffron's Silph Co.
+#
+# The walk: out of the hideout (the car down to B1F, then B1F's (20..21,
+# 19..21) passage north — Grunt5's fall in m18's tail is what opened it), the
+# Game Corner, Celadon, Route 7's own west door into the Underground Path, the
+# tunnel east under Saffron, Route 8, and Lavender Town.  Then the town's
+# Center and the Tower: 1F's (18,9) stair and every floor's own after it (2F's
+# sits behind the rival's walk-on row, which 2F's own shape makes
+# unavoidable), 6F's ghost, and 7F — the three Rockets who hold Mr. FUJI, then
+# his own box, which warps the player into the Volunteer House where the flute
+# is given.
+LAVENDER_CENTER_DOOR = (6, 5)           # LavenderTown w1 -> the Pokémon Center
+TOWER_DOOR = (18, 6)                    # LavenderTown w0 -> PokemonTower_1F (11,18)
+TOWER_RIVAL_BODY = (16, 5)              # 2F: the rival himself
+TOWER_RIVAL_CORNER = (18, 6)            # 2F: the row-6 corner clear of both his rows
+TOWER_GHOST_STAND = (12, 15)            # 6F: above the ghost's own (12,16) row
+TOWER_GHOST_ROWS = ((11, 15), (12, 16))  # 6F: the two tiles the ghost's row fires on
+TOWER_FUJI = (11, 4)                    # 7F: Mr. FUJI's own tile
+TOWER_FUJI_STAND = (11, 5)              # the corridor tile that faces him
+HOUSE_FUJI = (3, 3)                     # the Volunteer House's Mr. FUJI
+HOUSE_FUJI_STAND = (3, 4)
+# The tower's stairwell, floor by floor: the floor the stair starts on, the
+# tile a player stands on to take it, the press that takes it, and where it
+# lands.  Every stair is a standing warp (0x6C..0x6F) — the step onto it is
+# the ride, like the hideout's own stairwell.  The approach is *not* always
+# the tile below: the driver's own BFS plans over the port's grid, which marks
+# warp tiles unwalkable (`NAV_BLOCKED`'s 'w'), and 2F's (4,11) pocket is only
+# reachable *through* its own stair — so that one is taken from above.
+TOWER_STAIRS = [
+    ("PokemonTower_1F", (18, 10), "up", "PokemonTower_2F", (18, 10)),
+    ("PokemonTower_2F", (4, 9), "down", "PokemonTower_3F", (4, 10)),
+    ("PokemonTower_3F", (18, 11), "up", "PokemonTower_4F", (18, 10)),
+    ("PokemonTower_4F", (4, 11), "up", "PokemonTower_5F", (4, 10)),
+    ("PokemonTower_5F", (18, 11), "up", "PokemonTower_6F", (18, 10)),
+]
+# 6F's own stair up to 7F ((11,16)): its approach is the (11,15) tile above
+# it, which is also one of the ghost's two rows (the other, (12,16), is beside
+# it) — so the ghost has to be dealt with first either way.
+TOWER_TOP_APPROACH = (11, 15)
+# 7F's three Rockets: their own tile, the tile a player talks to them from and
+# the facing that takes.  Their sight lines cross the x11 corridor, so the
+# walk up usually starts the fights on its own.
+TOWER_GRUNTS = (((9, 6), (10, 6), "left"),
+                ((9, 10), (10, 10), "left"),
+                ((13, 8), (12, 8), "right"))
+
+
+def tower_floor(map_name):
+    """`PokemonTower_4F` -> 4 (the tower's floors are 1F..7F)."""
+    return int(map_name[len("PokemonTower_"):-1])
+
+
+def tower_kit(g, item=None):
+    """The bottle the tower's fights drink: the caller's own if the bag still
+    holds it, else whatever `road_item` picks.  The checkpoint this leg starts
+    from carries POTIONs and no SUPER_POTIONs (`ROAD_POTION` is the latter) —
+    and a name the bag does not hold is a road fight that goes unhealed."""
+    if item and g.bag_count(item):
+        return item
+    return road_item(g)
+
+
+def tower_field(g, item=None, mark=None):
+    """The tower's own field loop — the hideout's own (`hideout_field`), which
+    is generic: it fights whatever a step starts with `road_battle` (this leg's
+    measure for the tower's Channelers, the 2F rival and 7F's Rockets, M1037
+    §5.6), pages the windows out and raises `Whiteout` when the party fainted
+    under it.  The name is this leg's: what a reader of m19 wants is the
+    tower's field."""
+    return hideout_field(g, tower_kit(g, item), mark)
+
+
+def tower_step(g, x, y, item=None, mark=None, tries=8):
+    """One walk of the tower's corridors, with the leg's own hand on the
+    fights: the driver's `walk` (nav_to with `fight=False`) stops at every
+    sight line and wild mon it starts and takes it with `road_battle`, and
+    `avoid=False` skips the sight-cone detour — the tower's corridors are what
+    the cones cover, so the battle *is* the road.  Idempotent, so a segment
+    booting at a boundary walks the same road again."""
+    for _ in range(tries):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["mode"] == "overworld" and (st["x"], st["y"]) == (x, y):
+            return st
+        walk(g, x, y, tries=40, item=tower_kit(g, item), avoid=False)
+    raise AssertionError(f"the tower walk to ({x}, {y}) never came: "
+                         f"{g.pos()} ({g.st()['mode']})")
+
+
+def tower_gate(g, item=ROAD_POTION):
+    """Lavender Town's own Tower door: (18,6) is the town's w0, entered from
+    the (18,7) tile below it, and it hands the player to 1F's (11,18) mat."""
+    for _ in range(8):
+        st = g.st()
+        if st["map"].startswith("PokemonTower_"):
+            return st
+        if st["map"] == "LavenderTown_PokemonCenter_1F":
+            leave_center(g)
+        elif st["map"] == "LavenderTown":
+            enter_warp(g, TOWER_DOOR, "up", "PokemonTower_1F", item=item)
+        else:
+            raise Replan(f"m19 cannot reach the Tower from {g.pos()}")
+    require(g.st()["map"] == "PokemonTower_1F",
+            f"the Tower's own 1F never came: {g.pos()}")
+    return g.st()
+
+
+def tower_stair(g, approach, press, dest, landing, item=ROAD_POTION, mark=None):
+    """One of the tower's staircases: walk to `approach`, `press` onto the
+    stair (a standing warp — the step *is* the ride), and check both the map
+    and the landing."""
+    stair = (approach[0], approach[1] + {"up": 1, "down": -1}[press])
+    for _ in range(30):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["map"] == dest:
+            break
+        tower_step(g, *approach, item=item, mark=mark)
+        g.face(press)
+        g.d.press(press)
+        g.step(16)
+        tower_field(g, item, mark)
+    st = g.st()
+    require(st["map"] == dest,
+            f"the {stair} stair never reached {dest}: {g.pos()}")
+    require((st["x"], st["y"]) == landing,
+            f"the {stair} stair landed at {g.pos()}, not {dest} {landing}")
+    return st
+
+
+def tower_rival(g, item=ROAD_POTION, mark=None):
+    """2F's own gate: the rival waits beside his row and his two walk-on tiles
+    ((17,5) and (16,6)) are the *only* way between 2F's east hall and its west
+    stairwell — the room's shape makes the fight part of the walk.  His row's
+    box plays first (the exclamation, his walk-in, the intro), then
+    `tower_field`'s `road_battle` takes the four-mon team.  His defeat's own
+    `removeobject` is the idempotence: a resumed run finds his tile empty."""
+    st = g.st()
+    require(st["map"] == "PokemonTower_2F",
+            f"m19 is not on the tower's 2F: {g.pos()}")
+    if g.npc_at(*TOWER_RIVAL_BODY) is None:
+        print("  [tower] 2F's rival is already off the floor", flush=True)
+        return st
+    for _ in range(30):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if g.npc_at(*TOWER_RIVAL_BODY) is None:
+            break
+        if (st["x"], st["y"]) != TOWER_RIVAL_CORNER:
+            tower_step(g, *TOWER_RIVAL_CORNER, item=item, mark=mark)
+            continue
+        # two tiles west is the (16,6) row: a press is one tile, so press
+        # twice (the scene locks the field the moment the row fires, and the
+        # rest of the presses are dropped)
+        g.face("left")
+        for _ in range(2):
+            g.d.press("left")
+            g.step(20)
+        tower_field(g, item, mark)
+    st = g.st()
+    require(g.npc_at(*TOWER_RIVAL_BODY) is None,
+            f"the tower's rival is still on 2F: {g.pos()} "
+            f"trainers {st['trainers']}")
+    print(f"  [tower] the 2F rival is down: trainers {st['trainers']}, "
+          f"money {st['money']}", flush=True)
+    return st
+
+
+def tower_climb(g, item=ROAD_POTION, mark=None):
+    """Every stair from the floor the player stands on up to 6F, in order: the
+    town's own gate first when the town is still under them, then the five
+    staircases (2F's behind the rival).  Idempotent — a floor already behind
+    the player is skipped — which is what both the leg's ladder and a segment
+    booting at the tower's own boundary need."""
+    if g.st()["map"] == "LavenderTown":
+        tower_gate(g, item)
+    st = g.st()
+    require(st["map"].startswith("PokemonTower_"),
+            f"m19 is not in the Tower: {g.pos()}")
+    here = tower_floor(st["map"])
+    for frm, approach, press, dest, landing in TOWER_STAIRS:
+        if tower_floor(frm) < here:
+            continue
+        require(g.st()["map"] == frm,
+                f"the Tower's stairwell is off its own floor: {g.pos()} "
+                f"(the walk wants {frm})")
+        if frm == "PokemonTower_2F":
+            tower_rival(g, item, mark)
+        tower_stair(g, approach, press, dest, landing, item, mark)
+        here = tower_floor(dest)
+    require(g.st()["map"] == "PokemonTower_6F",
+            f"the Tower's 6F never came: {g.pos()}")
+    return g.st()
+
+
+def tower_purify(g, item=None, mark=None):
+    """5F's own purified zone — the Tower's only heal, and where a whiteout
+    inside the seven floors wakes the player (its 3x3 of rows 8..10 runs
+    `HealPlayerParty`, and the (9,8) row re-arms it).  The leg takes the trip
+    down only when the lead cannot carry what is ahead (`party_fit`, M1037's
+    own measure): a fit party walks nothing at all, so the good dice keep the
+    short road.
+
+    Returns whether the walk down happened — the caller owes the climb back
+    up."""
+    if party_fit(g.st(), 0.6):
+        return False
+    if tower_floor(g.st()["map"]) > 5:
+        # 6F's own down-stair: its (18,10) tile, entered from (18,9) above
+        tower_stair(g, (18, 9), "down", "PokemonTower_5F", (18, 10), item, mark)
+    before = [(m["sp"], m["hp"]) for m in g.st()["party"]]
+    # (9,8) first: the zone's own re-arm row (its second trigger sets
+    # VAR_TEMP_1 back to 0), then a free tile inside the 3x3 — (11,9) is the
+    # Cleanse Tag ball's own tile and the driver's BFS will not walk onto it
+    tower_step(g, 9, 8, item=item, mark=mark)
+    tower_step(g, 11, 8, item=item, mark=mark)
+    st = tower_field(g, item, mark)
+    print(f"  [tower] 5F's purified zone: {before} -> "
+          f"{[(m['sp'], m['hp']) for m in st['party']]}", flush=True)
+    return True
+
+
+def tower_ghost(g, item=ROAD_POTION, mark=None):
+    """6F's own gate, and the SILPH SCOPE's proof.
+
+    The ghost's two rows sit on (11,15) and (12,16) — the only tiles that
+    reach the 7F stair at (11,16) (its one other neighbour, (11,17), is a
+    dead-end pocket only the stair itself opens) — so the block is on the
+    leg's own path.  With the Scope in the bag the row is
+    `setwildbattle SPECIES_MAROWAK, 30` + `StartMarowakBattle`, and the port's
+    executor answers it with `story_battle = "marowak_calmed"`; without it the
+    box refuses and walks the player back.  The fight is read here (the
+    MAROWAK L30 it must be), then taken with `road_battle`."""
+    st = g.st()
+    require(st["map"] == "PokemonTower_6F",
+            f"m19 is not on the tower's 6F: {g.pos()}")
+    if "marowak_calmed" in st["flags"]:
+        print("  [tower] 6F's ghost is already calmed", flush=True)
+        return st
+    require(g.bag_count("SILPH_SCOPE") == 1,
+            f"the ghost's own key is not in the bag: {st['bag']}")
+    # The two rows are the ghost's own; the *walk* to the stand tile routes
+    # around them (`extra_blocked`), or the trigger fires inside the walk and
+    # `road_battle` takes the fight with nothing left to read the foe from —
+    # (12,15) is still reachable that way (12,14 -> 12,15).
+    for _ in range(30):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if "marowak_calmed" in st["flags"]:
+            break
+        if g.in_battle_chain(st):
+            road_battle(g, item=tower_kit(g, item), floor=0.6)
+            continue
+        if (st["x"], st["y"]) == TOWER_GHOST_STAND:
+            break
+        g.nav_to(*TOWER_GHOST_STAND, tries=40, item=tower_kit(g, item),
+                 fight=False, extra_blocked=TOWER_GHOST_ROWS)
+    foe = None
+    for _ in range(60):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if "marowak_calmed" in st["flags"]:
+            break
+        if g.in_battle_chain(st):
+            # The battle screen is not up yet on the first read (the mode is
+            # the encounter's own opening, where the debug state carries no
+            # `battle` object at all): wait for the *battle* screen before
+            # reading, or the foe's name is gone by the time `road_battle` has
+            # the fight (the assertion below is what pins MAROWAK L30).
+            for _ in range(200):
+                if g.st()["mode"] in ("battle", "dbattle"):
+                    break
+                g.step(2)
+            b = g.battle_state()
+            if b.get("foe"):
+                foe = (b.get("foe"), b.get("foe_lv"))
+            else:
+                print(f"  [tower] the ghost's own row reads "
+                      f"{g.st()['mode']} with no foe named: "
+                      f"{json.dumps(g.battle_state())[:200]}", flush=True)
+            road_battle(g, item=tower_kit(g, item), floor=0.6)
+            continue
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        if st["mode"] == "menu":
+            g.d.press("b")
+            g.step(6)
+            continue
+        if st.get("script") or st.get("locked") or st["mode"] == "warp":
+            g.step(8)
+            continue
+        if (st["x"], st["y"]) != TOWER_GHOST_STAND:
+            tower_step(g, *TOWER_GHOST_STAND, item=item, mark=mark)
+            continue
+        g.face("down")
+        g.d.press("down")
+        g.step(16)
+    st = g.st()
+    require("marowak_calmed" in st["flags"],
+            f"the 6F ghost was never calmed: {g.pos()} "
+            f"{[f for f in st['flags'] if 'marowak' in f]}")
+    require(foe == ("MAROWAK", 30),
+            f"the ghost's own fight was {foe}, not MAROWAK L30")
+    print(f"  [tower] 6F's ghost is calmed ({foe[0]} L{foe[1]}, the SILPH "
+          f"SCOPE in the bag): dex {st['dex']}, bag {st['bag']}", flush=True)
+    return st
+
+
+def tower_seven(g, item=ROAD_POTION, mark=None):
+    """7F: the three Rockets who hold Mr. FUJI, then his own box.  The grunts
+    stand off the x11 corridor with their sight lines across it, so the walk
+    up usually starts the fights; one the walk did not catch is *talked* to
+    (the Game Corner guard's own pattern — a couple of the port's movement
+    types do not fire a sight line, M1038 §8.1).  Mr. FUJI's script then warps
+    the player into the Volunteer House, and the map change is the proof."""
+    st = g.st()
+    require(st["map"] == "PokemonTower_7F",
+            f"m19 is not on the tower's 7F: {g.pos()}")
+    fought = 0
+    for body, stand, face in TOWER_GRUNTS:
+        before = g.st()["trainers"]
+        for _ in range(12):
+            st = tower_field(g, item, mark)
+            if st["trainers"] > before:
+                # his defeat is counted: the tile check below is only a hint
+                # (a sight line walks him off his own tile before the battle)
+                fought += 1
+                break
+            if g.npc_at(*body) is None:
+                break
+            tower_step(g, *stand, item=item, mark=mark)
+            g.face(face)
+            g.d.press("a")
+            g.step(12)
+    st = tower_field(g, item, mark)
+    require(all(g.npc_at(*b) is None for b, _, _ in TOWER_GRUNTS),
+            f"7F's Rockets still stand: "
+            f"{[(b, g.npc_at(*b)) for b, _, _ in TOWER_GRUNTS]}")
+    print(f"  [tower] 7F's Rockets are down ({fought} of them fought here): "
+          f"trainers {st['trainers']}, money {st['money']}", flush=True)
+    for _ in range(20):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["map"] == "LavenderTown_VolunteerPokemonHouse":
+            break
+        require(g.npc_at(*TOWER_FUJI) is not None,
+                f"Mr. FUJI is not on 7F: {g.pos()}")
+        tower_step(g, *TOWER_FUJI_STAND, item=item, mark=mark)
+        g.face("up")
+        g.d.press("a")
+        g.step(12)
+        tower_field(g, item, mark)
+    require(g.st()["map"] == "LavenderTown_VolunteerPokemonHouse",
+            f"Mr. FUJI's own escort never came: {g.pos()}")
+    print("  [tower] Mr. FUJI is out of the Tower (the house at (4,7))",
+          flush=True)
+    return g.st()
+
+
+def house_flute(g, item=ROAD_POTION, mark=None):
+    """The Volunteer House: Mr. FUJI (3,3) gives the one-time POKé FLUTE
+    (`FLAG_GOT_POKE_FLUTE`), and the walk out of the house's own mat (4,7)
+    lands the player back in the town — where the leg (and its archive)
+    ends."""
+    st = g.st()
+    require(st["map"] == "LavenderTown_VolunteerPokemonHouse",
+            f"m19 is not in the Volunteer House: {g.pos()}")
+    for _ in range(20):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if g.bag_count("POKE_FLUTE"):
+            break
+        require(g.npc_at(*HOUSE_FUJI) is not None,
+                f"Mr. FUJI is not in his own house: {g.pos()}")
+        tower_step(g, *HOUSE_FUJI_STAND, item=item, mark=mark)
+        g.face("up")
+        g.d.press("a")
+        g.step(12)
+        tower_field(g, item, mark)
+    require(g.bag_count("POKE_FLUTE") == 1,
+            f"the POKé FLUTE never came: bag {g.st()['bag']}")
+    st = g.st()
+    print(f"  [tower] the POKé FLUTE: money {st['money']}, bag {st['bag']}, "
+          f"party {[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+          flush=True)
+    take_door(g, (4, 6), "down", "LavenderTown", item=item)
+    require(g.st()["map"] == "LavenderTown",
+            f"the house's own door never came: {g.pos()}")
+    return g.st()
+
+
+def route8_to_lavender(g, item=ROAD_POTION):
+    """Route 8's own east seam: the road's rows 9..11 at x71 are the town's
+    connection (Lavender's (0, y) column), so the hop is the road east to
+    (70,10) and one press east off it — m16's `lavender_to_route8` is the same
+    seam walked the other way."""
+    for _ in range(10):
+        m = g.st()["map"]
+        if m == "LavenderTown":
+            return step_off_warp(g)
+        if m == "Route8":
+            # `avoid=False`: the road's own trainers fence the lane (the
+            # sight-cone detour spent 900 replans and crossed anyway), so the
+            # walk fights its way east
+            walk(g, 70, 10, tries=900, item=item, avoid=False)
+            for _ in range(3):
+                if g.st()["map"] != "Route8":
+                    break
+                g.face("right")
+                g.d.press("right")
+                g.step(24)
+                g.wait("control_ready", 600, must=False)
+        elif m == "Route8_WestEntrance":
+            # the gate house beside the door, not the tunnel: a player who
+            # wandered in walks back out onto the road
+            take_door(g, (6, 7), "down", "Route8", item=item)
+        else:
+            raise Replan(f"m19 cannot reach Lavender from {g.pos()}")
+    require(g.st()["map"] == "LavenderTown",
+            f"Lavender never came: {g.pos()}")
+    return g.st()
+
+
+def celadon_to_lavender(g, item=None, hops=90):
+    """Celadon to Lavender the short way — the one this leg's own map writes:
+    Route 7's east lane, the road's own west door (7,14) into the Underground
+    Path's west entrance, the tunnel east (the 80-wide corridor under
+    Saffron), the east entrance out onto Route 8, and the road's own east seam
+    into town.  m15's `road_to_lavender` is the long way round (Cerulean, Rock
+    Tunnel); every hop here is idempotent, so the leg's whiteout ladder can
+    call it again from wherever the game woke the player."""
+    for _ in range(hops):
+        item = item or road_item(g)
+        m = g.st()["map"]
+        if m == "LavenderTown":
+            return g.st()
+        if m == "LavenderTown_PokemonCenter_1F":
+            leave_center(g)
+        elif m in ("CeladonCity", "CeladonCity_PokemonCenter_1F"):
+            celadon_to_route7(g, item)
+        elif m == "Route7":
+            take_door(g, (7, 15), "up", "UndergroundPath_WestEntrance",
+                      item=item)
+        elif m == "UndergroundPath_WestEntrance":
+            take_door(g, (7, 5), "up", "UndergroundPath_EastWestTunnel",
+                      item=item)
+        elif m == "UndergroundPath_EastWestTunnel":
+            take_door(g, (75, 3), "right", "UndergroundPath_EastEntrance",
+                      item=item)
+        elif m == "UndergroundPath_EastEntrance":
+            take_door(g, (6, 7), "down", "Route8", item=item)
+        elif m == "Route8":
+            route8_to_lavender(g, item)
+        else:
+            raise Replan(f"m19 has no road from {g.pos()}")
+    raise AssertionError(f"Lavender never came: {g.pos()}")
+
+
+def m19_poke_flute(g, ev, resume=None):
+    """The Pokémon Tower: the 6F ghost calmed under the SILPH SCOPE, Mr. FUJI
+    rescued and the POKé FLUTE in the bag.
+
+    The leg is the Scope's own errand — m18's prize is what makes the Tower's
+    ghost fightable and Mr. FUJI reachable, and the flute is what opens
+    Routes 12/16's Snorlax and, behind them, the rest of the save file.  It
+    starts on B4F (m18's own archive): the car down to B1F, the (20..21,
+    19..21) passage north that Grunt5's fall opened, the Game Corner, Celadon
+    (its Center first — the road's own attrition), Route 7, the Underground
+    Path under Saffron, Route 8, Lavender Town, its Center, and then the Tower
+    floor by floor.  2F's rival row is on the only road between the floor's
+    landing and its west stair; 6F's ghost holds the 7F stair; 7F is the three
+    Rockets and Mr. FUJI, whose own box walks the player into the Volunteer
+    House for the flute.
+
+    M1041 splits the leg at three of its own edges (`SUB_BOUNDARIES`): the
+    hideout's own exit door (`m19a_out`, back in Celadon), the town's own map
+    (`m19b_lavender`, healed and ready for the Tower) and the Tower's own 6F
+    (`m19c_tower`, the ghost still ahead) — so no segment carries more than
+    one of the walk's four long stretches."""
+    def out_of_the_hideout():
+        if g.st()["map"].startswith("RocketHideout_"):
+            hideout_lift(g, "B1F")
+            b1f_to_gamecorner(g)
+            gamecorner_to_celadon(g)
+        at_boundary(g, "m19a_out")
+
+    def to_lavender():
+        # Idempotent, and *aware of where the ladder can wake the player*: the
+        # Tower's own 5F carries a heal (its purified zone, the map's
+        # `…_EventScript_PurifiedZone`), so a whiteout inside the Tower wakes
+        # them five floors up rather than in the town — the road is already
+        # behind them then, and only the boundary is still owed (the capture's
+        # hook keeps the first crossing's archive, so re-crossing is safe).
+        st = g.st()
+        if not (st["map"].startswith("PokemonTower_")
+                or st["map"] == "LavenderTown_VolunteerPokemonHouse"):
+            celadon_center(g)
+            celadon_to_lavender(g)
+        at_boundary(g, "m19b_lavender")
+
+    def up_the_tower():
+        if g.st()["map"] in ("LavenderTown", "LavenderTown_PokemonCenter_1F"):
+            heal_at_center(g, LAVENDER_CENTER_DOOR, "up",
+                           "LavenderTown_PokemonCenter_1F", stand=(7, 4))
+            leave_center(g)
+            # the town's own shelf before the Tower: seven floors of trainers
+            # on one lead want a bottle the bag actually holds (m16 stocked
+            # here for the same reason; the checkpoint's bag carries POTIONs
+            # and nothing stronger)
+            lavender_mart(g, super_potions=5)
+            st = g.st()
+            print(f"  [tower] the Tower's own kit: bag {st['bag']}, party "
+                  f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+                  flush=True)
+        tower_climb(g, mark=mark)
+        at_boundary(g, "m19c_tower")
+
+    def the_ghost_and_the_flute():
+        # `tower_climb` is the ladder's own road back (a whiteout wakes the
+        # player at 5F's purified zone, or a segment boots at the 6F edge the
+        # boundary saved): it is idempotent, so whatever floor they are on is
+        # where the climb resumes.
+        tower_climb(g, mark=mark)
+        # the Tower's own heal twice: once before the ghost and once before
+        # 7F's three Rockets (each is a zero-cost no-op while the lead is fit)
+        if tower_purify(g, mark=mark):
+            tower_climb(g, mark=mark)
+        tower_ghost(g, mark=mark)
+        if tower_purify(g, mark=mark):
+            tower_climb(g, mark=mark)
+        tower_stair(g, TOWER_TOP_APPROACH, "down", "PokemonTower_7F",
+                    (11, 16), None, mark)
+        tower_seven(g, mark=mark)
+        house_flute(g, mark=mark)
+
+    st = g.st()
+    trainers0, dex0 = st["trainers"], st["dex"][0]
+    attempts = 3
+    for attempt in range(1, attempts + 1):
+        try:
+            mark = g.whiteouts
+            for part in leg_parts(
+                    resume, [("m19a_out", out_of_the_hideout),
+                             ("m19b_lavender", to_lavender),
+                             ("m19c_tower", up_the_tower)],
+                    "m19_poke_flute"):
+                part()
+                if g.whiteouts > mark:
+                    raise Whiteout(g.last_whiteout)
+            the_ghost_and_the_flute()
+            # the errand is done: a player heals before leaving the town, and
+            # so does the checkpoint — the next leg (Silph Co.) starts from
+            # *this* archive's party, and three fainted members are a state
+            # no segment can fix on its own
+            heal_at_center(g, LAVENDER_CENTER_DOOR, "up",
+                           "LavenderTown_PokemonCenter_1F", stand=(7, 4))
+            leave_center(g)
+            break
+        except (Whiteout, Replan) as e:
+            if attempt == attempts:
+                raise
+            print(f"  [tower] attempt {attempt}/{attempts}: {e} — "
+                  f"back onto the road", flush=True)
+    st = g.st()
+    require(st["map"] == "LavenderTown",
+            f"the town's own map never came back: {g.pos()}")
+    require("FLAG_WORLD_MAP_LAVENDER_TOWN" in st["flags"],
+            "the town's own world-map flag (its `OnTransition`)")
+    require("marowak_calmed" in st["flags"],
+            "the 6F ghost's own flag (the SILPH SCOPE's branch was taken)")
+    # NOTE (M1041): the Tower's Fuji is a *hand-written* port branch
+    # (`game.rs:77290`), not the ROM's `PokemonTower_7F_EventScript_MrFuji`,
+    # and that branch clears `FLAG_HIDE_POKEHOUSE_FUJI` but never sets
+    # `FLAG_RESCUED_MR_FUJI` / `FLAG_HIDE_TOWER_FUJI` (nor runs the row's
+    # `famechecker`).  The rescue's own proof here is the *gift* the house's
+    # Fuji hands over — his script *does* run (M778, the ROM's own) — plus the
+    # Tower's ghost flag.  The gap (and the two NPCs that read the missing
+    # flag) is in `docs/regression-m1041/notes.md` §5.
+    require("FLAG_GOT_POKE_FLUTE" in st["flags"]
+            and "poke_flute" in st["flags"],
+            f"the door guard's own key (Mr. FUJI's rescue): "
+            f"{[f for f in st['flags'] if 'FLUTE' in f or 'FUJI' in f]}")
+    require(g.bag_count("POKE_FLUTE") == 1, f"the POKé FLUTE: {st['bag']}")
+    require(g.bag_count("SILPH_SCOPE") == 1,
+            f"the SILPH SCOPE still rides: {st['bag']}")
+    require("FLAG_BADGE04_GET" in st["flags"], "the Rainbow Badge still stands")
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 4,
+            f"four badges (the fifth is the story's to give): "
+            f"{[f for f in st['flags'] if 'BADGE' in f]}")
+    require(st["trainers"] > trainers0,
+            f"the Tower's trainers were really fought "
+            f"({trainers0} -> {st['trainers']})")
+    require(st["dex"][0] > dex0,
+            f"the ghost's own dex entry (MAROWAK was unveiled): "
+            f"{dex0} -> {st['dex'][0]}")
+    print(f"  [tower] the POKé FLUTE: money {st['money']}, bag {st['bag']}, "
+          f"trainers {st['trainers']}, dex {st['dex']}, "
+          f"party {[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+          flush=True)
+    ev("m19", st)
 
 
 def engine_commit():
@@ -5892,6 +6544,7 @@ MILESTONE_FNS = {
     "m16_rainbow_badge": m16_rainbow_badge,
     "m17_saffron_city": m17_saffron_city,
     "m18_silph_scope": m18_silph_scope,
+    "m19_poke_flute": m19_poke_flute,
 }
 
 
