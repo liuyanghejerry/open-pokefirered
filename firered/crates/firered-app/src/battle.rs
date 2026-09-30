@@ -10361,12 +10361,17 @@ impl Battle {
                     } else {
                         b.player_cursed
                     };
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                        dyn_power: None,
-                    });
                     if target_cursed {
+                        steps.push(used_line(b, attacker_is_player, &mv_name));
                         steps.push(Step::ShowText("But it failed!".into()));
                     } else {
+                        // `BattleScript_GhostCurse` (data/battle_scripts_1.s:
+                        // 1507-1526): `cursetarget BattleScript_ButItFailed`
+                        // (:1516) sits ahead of :1523's `attackanimation`, so
+                        // only the curse that lands animates.
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                            dyn_power: None,
+                        });
                         if attacker_is_player {
                             b.enemy_cursed = true;
                         } else {
@@ -10390,15 +10395,20 @@ impl Battle {
                     let speed_ok = stages_self.modify(StatKind::Speed, -1);
                     let atk_ok = stages_self.modify(StatKind::Attack, 1);
                     let def_ok = stages_self.modify(StatKind::Defense, 1);
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                        dyn_power: None,
-                    });
                     if speed_ok || atk_ok || def_ok {
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                            dyn_power: None,
+                        });
                         steps.push(Step::StatChange {
                             is_player_target: is_player_self,
                             text: "Its Speed fell and its Attack and Defense rose!".into(),
                         });
                     } else {
+                        // `BattleScript_EffectCurse` (data/battle_scripts_1.s:
+                        // 1478-1489): the `jumpifstat … BattleScript_ButItFailed`
+                        // at :1485 is ahead of `BattleScript_CurseTrySpeed`'s
+                        // `attackanimation` (:1489).
+                        steps.push(used_line(b, attacker_is_player, &mv_name));
                         steps.push(Step::ShowText("But it failed!".into()));
                     }
                 }
@@ -10407,26 +10417,33 @@ impl Battle {
             // WISH: two turns later the side's mon heals half its max HP.
             if matches!(move_effect(&mv), MoveEffect::Wish) {
                 let t = if attacker_is_player { &mut b.player_wish } else { &mut b.enemy_wish };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if *t == 0 {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     *t = 2;
                     steps.push(Step::ShowText("It made a wish!".into()));
                 } else {
+                    // `BattleScript_EffectWish` (:2357 `trywish 0,
+                    // BattleScript_ButItFailed`) turns the move away ahead of
+                    // :2358's `attackanimation`.
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
             }
             // SKILL_SWAP: swap the abilities (fails if either is NONE).
             if matches!(move_effect(&mv), MoveEffect::SkillSwap) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if b.player.ability.is_some() && b.enemy.ability.is_some() {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     std::mem::swap(&mut b.player.ability, &mut b.enemy.ability);
                     steps.push(Step::ShowText("The two mons swapped abilities!".into()));
                 } else {
+                    // `BattleScript_EffectSkillSwap` (:2497
+                    // `tryswapabilities BattleScript_ButItFailed` < :2498).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -10438,10 +10455,10 @@ impl Battle {
                 } else {
                     (b.enemy.ability.clone(), b.player.ability.clone())
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if target_ability.is_some() && target_ability != self_ability {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     if attacker_is_player {
                         b.player.ability = target_ability;
                     } else {
@@ -10449,6 +10466,9 @@ impl Battle {
                     }
                     steps.push(Step::ShowText("It copied its foe's ability!".into()));
                 } else {
+                    // `BattleScript_EffectRolePlay` (:2346
+                    // `trycopyability BattleScript_ButItFailed` < :2347).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -10464,23 +10484,32 @@ impl Battle {
                     (b.player.ability.clone(), b.player.display_name().to_string())
                 };
                 if abilities::suction_cups(def_ability.as_deref()) {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
-                        dyn_power: None,
-                    });
+                    // `BattleScript_AbilityPreventsPhasingOut` (data/
+                    // battle_scripts_1.s:4073-4077) is a bare `printstring` —
+                    // no `attackanimation` anywhere on this exit.
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText(format!(
                         "{def_name} anchors itself with SUCTION CUPS!"
                     )));
                     return;
                 }
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if !b.is_trainer {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("The foe fled from battle!".into()));
                     steps.push(Step::End(BattleOutcome::Ran));
                 } else if b.enemy_queue.is_empty() {
+                    // `BattleScript_EffectRoar` (:596-603): the whole script is
+                    // `accuracycheck … BattleScript_ButItFailed` (:601) and
+                    // `forcerandomswitch BattleScript_ButItFailed` (:603) —
+                    // no `attackanimation` on the turn-away trip.
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 } else {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     // SPIKES: the fresh switch-in is billed on the way in
                     // (Cmd_switchineffects, src/battle_script_commands.c:4961-5000),
                     // and `tryfaintmon_spikes` walks the trainer's queue behind
@@ -10560,18 +10589,21 @@ impl Battle {
             // PERISH_SONG: both sides get a 3-turn countdown (SOUNDPROOF
             // sides are skipped; an already-sung side fails).
             if matches!(move_effect(&mv), MoveEffect::PerishSong) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 let p_silent = b.player.ability.as_deref() == Some("SOUNDPROOF");
                 let e_silent = b.enemy.ability.as_deref() == Some("SOUNDPROOF");
                 let p_set = !p_silent && b.player_perish == 0;
                 let e_set = !e_silent && b.enemy_perish == 0;
                 if p_set && e_set {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     b.player_perish = 3;
                     b.enemy_perish = 3;
                     steps.push(Step::ShowText("All mons will faint in three turns!".into()));
                 } else {
+                    // `BattleScript_EffectPerishSong` (:1567
+                    // `trysetperishsong BattleScript_ButItFailed` < :1568).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -10617,14 +10649,17 @@ impl Battle {
                 } else {
                     b.player.type_ids.clone()
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 let me = if attacker_is_player { &mut b.player } else { &mut b.enemy };
                 if !foe_types.is_empty() {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     me.type_ids = foe_types;
                     steps.push(Step::ShowText("It transformed into the foe's type!".into()));
                 } else {
+                    // `BattleScript_EffectConversion` (:662
+                    // `tryconversiontypechange BattleScript_ButItFailed` < :663).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -10672,10 +10707,10 @@ impl Battle {
                 } else {
                     &mut b.enemy_water_sport
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if *t == 0 {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     *t = 5;
                     steps.push(Step::ShowText(if electric {
                         "A MUD SPORT was raised!".into()
@@ -10683,6 +10718,9 @@ impl Battle {
                         "A WATER SPORT was raised!".into()
                     }));
                 } else {
+                    // `BattleScript_EffectWaterSport` (:2625
+                    // `settypebasedhalvers BattleScript_ButItFailed` < :2626).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -10690,13 +10728,16 @@ impl Battle {
             // IMPRISON: the user's known moves are barred to the foe.
             if matches!(move_effect(&mv), MoveEffect::Imprison) {
                 let f = if attacker_is_player { &mut b.player_imprison } else { &mut b.enemy_imprison };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if !*f {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     *f = true;
                     steps.push(Step::ShowText("It imprisoned the foe's moves!".into()));
                 } else {
+                    // `BattleScript_EffectImprison` (:2508
+                    // `tryimprison BattleScript_ButItFailed` < :2509).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -10704,13 +10745,17 @@ impl Battle {
             // SNATCH: arm the steal for this turn.
             if matches!(move_effect(&mv), MoveEffect::Snatch) {
                 let c = if attacker_is_player { &mut b.player_snatch } else { &mut b.enemy_snatch };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if !*c {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     *c = true;
                     steps.push(Step::ShowText("It waited for a move to SNATCH!".into()));
                 } else {
+                    // `BattleScript_EffectSnatch` (:2540
+                    // `trysetsnatch BattleScript_ButItFailedAtkStringPpReduce`
+                    // < :2543).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -10718,13 +10763,17 @@ impl Battle {
             // MAGIC_COAT: arm the deflect for this turn.
             if matches!(move_effect(&mv), MoveEffect::MagicCoat) {
                 let c = if attacker_is_player { &mut b.player_magic_coat } else { &mut b.enemy_magic_coat };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if !*c {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     *c = true;
                     steps.push(Step::ShowText("It prepared a MAGIC COAT!".into()));
                 } else {
+                    // `BattleScript_EffectMagicCoat` (:2389
+                    // `trysetmagiccoat BattleScript_ButItFailedAtkStringPpReduce`
+                    // < :2392).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -10760,15 +10809,18 @@ impl Battle {
             // TRICK: swap the held items (STICKY_HOLD blocks; a double
             // empty pair fails, decomp tryswapitems).
             if matches!(move_effect(&mv), MoveEffect::Trick) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 let sticky = b.player.ability.as_deref() == Some("STICKY_HOLD")
                     || b.enemy.ability.as_deref() == Some("STICKY_HOLD");
                 if !sticky && (b.player.held_item.is_some() || b.enemy.held_item.is_some()) {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     std::mem::swap(&mut b.player.held_item, &mut b.enemy.held_item);
                     steps.push(Step::ShowText("The two mons swapped items!".into()));
                 } else {
+                    // `BattleScript_EffectTrick` (:2330-2332 all three jumps
+                    // target `BattleScript_ButItFailed`, `< :2333`).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -10821,10 +10873,10 @@ impl Battle {
             // REFRESH: cure own poison/burn/paralysis (fails when clean).
             if matches!(move_effect(&mv), MoveEffect::Refresh) {
                 let status = if attacker_is_player { b.player_status } else { b.enemy_status };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if matches!(status, StatusCondition::Poison | StatusCondition::Burn | StatusCondition::Paralysis) {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     if attacker_is_player {
                         b.player_status = StatusCondition::None;
                     } else {
@@ -10832,6 +10884,10 @@ impl Battle {
                     }
                     steps.push(Step::ShowText("It was refreshed!".into()));
                 } else {
+                    // `BattleScript_EffectRefresh` (:2519
+                    // `cureifburnedparalysedorpoisoned BattleScript_ButItFailed`
+                    // < :2520).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -10839,13 +10895,16 @@ impl Battle {
             // INGRAIN: recover 1/16 max at each turn end (fail when rooted).
             if matches!(move_effect(&mv), MoveEffect::Ingrain) {
                 let root = if attacker_is_player { &mut b.player_ingrain } else { &mut b.enemy_ingrain };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if !*root {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     *root = true;
                     steps.push(Step::ShowText("It planted its roots!".into()));
                 } else {
+                    // `BattleScript_EffectIngrain` (:2376
+                    // `trysetroots BattleScript_ButItFailed` < :2377).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -10944,13 +11003,16 @@ impl Battle {
             // TORMENT: the target may not repeat its previous move.
             if matches!(move_effect(&mv), MoveEffect::Torment) {
                 let t = if attacker_is_player { &mut b.enemy_tormented } else { &mut b.player_tormented };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if !*t {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     *t = true;
                     steps.push(Step::ShowText("The foe was subjected to a torment!".into()));
                 } else {
+                    // `BattleScript_EffectTorment` (:2140
+                    // `settorment BattleScript_ButItFailed` < :2141).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -10962,15 +11024,21 @@ impl Battle {
                 } else {
                     (b.player.moves.last().cloned(), &mut b.player_disabled)
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 match (last_move, slot.is_none()) {
                     (Some((name, pp)), true) if pp > 0 => {
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                            dyn_power: None,
+                        });
                         *slot = Some((name, 2 + b.rng.next(4) as u8));
                         steps.push(Step::ShowText("The foe's move was disabled!".into()));
                     }
-                    _ => steps.push(Step::ShowText("But it failed!".into())),
+                    _ => {
+                        // `BattleScript_EffectDisable` (:1184
+                        // `disablelastusedattack BattleScript_ButItFailed`
+                        // < :1185).
+                        steps.push(used_line(b, attacker_is_player, &mv_name));
+                        steps.push(Step::ShowText("But it failed!".into()));
+                    }
                 }
                 return;
             }
@@ -10982,17 +11050,22 @@ impl Battle {
                 } else {
                     (b.player.moves.last().cloned(), &mut b.player_encore)
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 match (last_move, slot.is_none()) {
                     (Some((name, pp)), true)
                         if pp > 0 && name != "ENCORE" && name != "MIRROR_MOVE" && name != "STRUGGLE" =>
                     {
+                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                            dyn_power: None,
+                        });
                         *slot = Some((name, 3 + b.rng.next(4) as u8));
                         steps.push(Step::ShowText("The foe got an ENCORE!".into()));
                     }
-                    _ => steps.push(Step::ShowText("But it failed!".into())),
+                    _ => {
+                        // `BattleScript_EffectEncore` (:1228
+                        // `trysetencore BattleScript_ButItFailed` < :1229).
+                        steps.push(used_line(b, attacker_is_player, &mv_name));
+                        steps.push(Step::ShowText("But it failed!".into()));
+                    }
                 }
                 return;
             }
@@ -11027,10 +11100,10 @@ impl Battle {
                 } else {
                     (matches!(b.player_status, StatusCondition::Sleep(_)), b.player_sub > 0, b.player_nightmare)
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if sleeping && !subbed && !already {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     if attacker_is_player {
                         b.enemy_nightmare = true;
                     } else {
@@ -11045,6 +11118,11 @@ impl Battle {
                     };
                     steps.push(Step::ShowText(format!("{who} fell into a NIGHTMARE!")));
                 } else {
+                    // `BattleScript_EffectNightmare` (:1459/:1460/:1462 all jump
+                    // to `BattleScript_ButItFailed`, ahead of
+                    // `BattleScript_NightmareWorked`'s `attackanimation`
+                    // (:1464)).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -11091,13 +11169,16 @@ impl Battle {
                 } else {
                     (&mut b.enemy_stages, &b.player_stages)
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if *mine != *theirs {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     *mine = *theirs;
                     steps.push(Step::ShowText("It copied the foe's stat changes!".into()));
                 } else {
+                    // `BattleScript_EffectPsychUp` (:1790 `copyfoestats
+                    // BattleScript_ButItFailed` < :1791).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -11121,13 +11202,16 @@ impl Battle {
                 } else {
                     (&mut b.enemy.held_item, &mut b.enemy_last_consumed)
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if held.is_none() && last.is_some() {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     *held = last.take();
                     steps.push(Step::ShowText("It recycled the item!".into()));
                 } else {
+                    // `BattleScript_EffectRecycle` (:2402
+                    // `tryrecycleitem BattleScript_ButItFailed` < :2403).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -11135,13 +11219,16 @@ impl Battle {
             // GRUDGE: arm the revenge flag (fails if already armed).
             if matches!(move_effect(&mv), MoveEffect::Grudge) {
                 let armed = if attacker_is_player { &mut b.player_grudge } else { &mut b.enemy_grudge };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if !*armed {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     *armed = true;
                     steps.push(Step::ShowText("The foe wants to bear a grudge!".into()));
                 } else {
+                    // `BattleScript_EffectGrudge` (:2531
+                    // `trysetgrudge BattleScript_ButItFailed` < :2532).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -11225,10 +11312,10 @@ impl Battle {
                 } else {
                     (b.player_status, b.player_yawn, b.player_safeguard > 0)
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if target_status.is_none() && target_yawned == 0 && !safeguarded {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     if attacker_is_player {
                         b.enemy_yawn = 2;
                     } else {
@@ -11236,6 +11323,9 @@ impl Battle {
                     }
                     steps.push(Step::ShowText("It became drowsy!".into()));
                 } else {
+                    // `BattleScript_EffectYawn` (:2452/:2454/:2455/:2456 — every
+                    // gate jumps to `BattleScript_ButItFailed`, `< :2457`).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -11255,14 +11345,20 @@ impl Battle {
                 };
                 let a = guard.is_none() && target_stages.modify(StatKind::Attack, -2);
                 let s2 = guard.is_none() && target_stages.modify(StatKind::SpAtk, -2);
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if let Some(text) = guard {
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText(text));
                 } else if a || s2 {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("The foe's Attack and Sp. Atk fell!".into()));
                 } else {
+                    // `BattleScript_EffectMemento` (:2204 `trymemento
+                    // BattleScript_ButItFailed` < :2206); the stat-drop guard
+                    // exit (`BattleScript_AbilityNoStatLoss`, :4079-4084) is a
+                    // bare print too.
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 if attacker_is_player {
@@ -11348,13 +11444,16 @@ impl Battle {
             // TAUNT: the target can't use non-damaging moves for 2 turns.
             if matches!(move_effect(&mv), MoveEffect::Taunt) {
                 let t = if attacker_is_player { &mut b.enemy_taunted } else { &mut b.player_taunted };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if *t == 0 {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     *t = 2;
                     steps.push(Step::ShowText("The foe fell for the taunt!".into()));
                 } else {
+                    // `BattleScript_EffectTaunt` (:2307 `accuracycheck`, :2308
+                    // `settaunt`, both `BattleScript_ButItFailed`, `< :2309`).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -11396,12 +11495,16 @@ impl Battle {
                     applied = reduced != *pp;
                     *pp = reduced;
                 }
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if applied {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     steps.push(Step::ShowText("The foe's last move was PP-reduced!".into()));
                 } else {
+                    // `BattleScript_EffectSpite` (:1349 `accuracycheck` and
+                    // :1350 `tryspiteppreduce`, both `BattleScript_ButItFailed`,
+                    // `< :1351`'s `attackanimation`).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -11427,9 +11530,6 @@ impl Battle {
             // Transformed, and the move must not already be on the moveset.
             // The copied PP is `min(the move's own PP, 5)`.
             if matches!(move_effect(&mv), MoveEffect::Mimic) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 let last = if attacker_is_player {
                     b.enemy_last_move.clone()
                 } else {
@@ -11444,6 +11544,11 @@ impl Battle {
                     name != "NONE" && !firered_data::battle::mimic_forbidden(name) && !transformed
                 });
                 let Some(copy) = copy else {
+                    // `BattleScript_EffectMimic` (:1134 `jumpifstatus2`, :1135
+                    // `accuracycheck`, :1136 `mimicattackcopy` — the first two
+                    // and this one target `BattleScript_ButItFailed`, all ahead
+                    // of :1137's `attackanimation`).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                     return;
                 };
@@ -11451,13 +11556,23 @@ impl Battle {
                     .move_(&copy)
                     .map(|m| m.pp.min(5))
                     .unwrap_or(5);
+                // The ROM's two `T1_READ_PTR` jumps out of `Cmd_mimicattackcopy`
+                // (src/battle_script_commands.c:7518-7548) both land on
+                // `BattleScript_ButItFailed`, which is ahead of :1137's
+                // `attackanimation` — every way MIMIC can fail prints and stops.
+                let failed_used = used_line(b, attacker_is_player, &mv_name);
                 let own = if attacker_is_player { &mut b.player.moves } else { &mut b.enemy.moves };
                 if own.iter().any(|(n, _)| *n == copy) {
-                    // Already knows it: the ROM bails out of the copy.
+                    // Already knows it: `Cmd_mimicattackcopy` takes the same
+                    // failure exit, so nothing animates here either.
+                    steps.push(failed_used);
                     steps.push(Step::ShowText("But it failed!".into()));
                     return;
                 }
                 if let Some(slot) = own.iter_mut().position(|(n, _)| *n == mv_name) {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     own[slot] = (copy.clone(), pp);
                     steps.push(Step::ShowText("learned the move!".into()));
                     if mv_name == "SKETCH" && attacker_is_player {
@@ -11468,6 +11583,7 @@ impl Battle {
                         steps.push(Step::ShowText("SKETCH was learned permanently!".into()));
                     }
                 } else {
+                    steps.push(failed_used);
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -11483,9 +11599,10 @@ impl Battle {
                     });
                     steps.push(Step::ShowText("The two mons shared their pain!".into()));
                 } else {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                        dyn_power: None,
-                    });
+                    // `BattleScript_EffectPainSplit` (:1239 `accuracycheck` and
+                    // :1240 `painsplitdmgcalc`, both `BattleScript_ButItFailed`,
+                    // `< :1241`'s `attackanimation`).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -11501,10 +11618,10 @@ impl Battle {
                     (&mut b.enemy.hp, b.enemy.max_hp, &mut b.enemy_stages, name)
                 };
                 let half = (max_hp / 2).max(1);
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 if *hp > half && stages.attack < 6 {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     *hp -= half;
                     stages.attack = 6;
                     steps.push(Step::ShowText(format!(
@@ -11512,6 +11629,9 @@ impl Battle {
                         name
                     )));
                 } else {
+                    // `BattleScript_EffectBellyDrum` (:1776 `maxattackhalvehp
+                    // BattleScript_ButItFailed` < :1778).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 }
                 return;
@@ -11598,17 +11718,20 @@ impl Battle {
             // type (decomp Cmd_settypetoterrain + sTerrainToType); fails
             // if it already has it.
             if matches!(move_effect(&mv), MoveEffect::Camouflage) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 let t = pokedex
                     .type_id(firered_data::battle::camouflage_type(b.terrain))
                     .unwrap_or(0);
                 let types =
                     if attacker_is_player { b.player.type_ids.clone() } else { b.enemy.type_ids.clone() };
                 if types.contains(&t) {
+                    // `BattleScript_EffectCamouflage` (:2794
+                    // `settypetoterrain BattleScript_ButItFailed` < :2795).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 } else {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     if attacker_is_player {
                         b.player.type_ids = vec![t];
                     } else {
@@ -11628,9 +11751,6 @@ impl Battle {
             // Cmd_settypetorandomresistance); fails if it has never been
             // hit or no resisting type is left.
             if matches!(move_effect(&mv), MoveEffect::Conversion2) {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 let incoming =
                     if attacker_is_player { b.player_last_hit_type } else { b.enemy_last_hit_type };
                 let owned =
@@ -11642,8 +11762,15 @@ impl Battle {
                     .filter(|t| !owned.contains(t))
                     .collect();
                 if candidates.is_empty() {
+                    // `BattleScript_EffectConversion2` (:1275
+                    // `settypetorandomresistance BattleScript_ButItFailed`
+                    // < :1276).
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("But it failed!".into()));
                 } else {
+                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                        dyn_power: None,
+                    });
                     let t = candidates[b.rng.next(candidates.len() as u32) as usize];
                     if attacker_is_player {
                         b.player.type_ids = vec![t];
@@ -11743,9 +11870,10 @@ impl Battle {
                     b.player.ability.as_deref()
                 };
                 if !mv.target_user && is_sound_move(&mv_name) && defender_ability == Some("SOUNDPROOF") {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
-                        dyn_power: None,
-                    });
+                    // `BattleScript_SoundproofProtected` (:4121-4127):
+                    // `attackstring`, `ppreduce`, a bare `printstring` — no
+                    // `attackanimation`.
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText("The soundproof blocked it!".into()));
                     return;
                 }
@@ -11772,9 +11900,9 @@ impl Battle {
                     None
                 };
                 if let Some(holder) = holder {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
-                        dyn_power: None,
-                    });
+                    // `BattleScript_DampStopsExplosion` (:4035-4039) is a bare
+                    // `printstring`; nothing animates.
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText(format!(
                         "{holder}'s DAMP prevents {atk_mon_name} from using {mv_name}!"
                     )));
@@ -11790,9 +11918,9 @@ impl Battle {
                     (b.player.ability.as_deref(), b.player.display_name().to_string())
                 };
                 if abilities::blocks_ohko(def_ability) {
-                    steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
-                        dyn_power: None,
-                    });
+                    // `BattleScript_SturdyPreventsOHKO` (:4029-4033): a bare
+                    // `printstring`, no `attackanimation`.
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText(format!("{def_name} was protected by STURDY!")));
                     return;
                 }
@@ -12420,10 +12548,17 @@ impl Battle {
                     if ok {
                         riders.push(Step::ShowText("It put in a substitute!".into()));
                     } else {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                            dyn_power: None,
-                        });
-                        riders.push(Step::ShowText("It failed to make a substitute!".into()));
+                        // `BattleScript_EffectSubstitute` (:1082-1094): the
+                        // failure value falls past `setsubstitute` (:1088) and
+                        // `jumpifbyte …, BattleScript_SubstituteAnim` (:1089)
+                        // into `BattleScript_SubstituteString`, so the
+                        // `attackanimation` at :1092-1094 never runs. The exit
+                        // has to leave here: the damage pipeline's own
+                        // `Step::Attack` (below the match) is what would open
+                        // the gate.
+                        steps.push(used_line(b, attacker_is_player, &mv_name));
+                        steps.push(Step::ShowText("It failed to make a substitute!".into()));
+                        return;
                     }
                     (0, 10, false, false)
                 }
@@ -26271,6 +26406,346 @@ mod tests {
         plan_player_move(&mut b, &d, &c, "SPIKES");
         assert_eq!(b.player_spikes, 3, "the fourth layer is refused");
         assert_fails_without_a_strike(&mut b, &d, &c, "SPIKES", true, "But it failed!");
+    }
+
+    // ── M1047: the rest of the "fails before the animation" family ─────────
+    //
+    // A 20-line rescan of `strike_inner` turned up 35 more exits with the
+    // shape M1046 fixed: a `Step::Attack` on a branch the ROM reaches
+    // **before** its script's `attackanimation`. Every one below was checked
+    // against data/battle_scripts_1.s first (the line numbers are in each
+    // test's doc); nothing here opens the strike chain (`StrikeBeat::Anim`).
+    // The ones the rescan also found but the ROM **does** animate (STOCKPILE,
+    // MIST, SAFEGUARD, REFLECT/LIGHT_SCREEN, TRANSFORM pick their failure
+    // string from a table after the animation; RAGE and DESTINY_BOND have no
+    // failure exit at all) keep their `Step::Attack`.
+
+    /// CURSE, both halves. Ghost users: `BattleScript_GhostCurse`
+    /// (:1507-1526), `cursetarget BattleScript_ButItFailed` (:1516) ahead of
+    /// :1523's `attackanimation`. Everyone else: `BattleScript_EffectCurse`
+    /// (:1478-1489), the `jumpifstat … BattleScript_ButItFailed` at :1485
+    /// ahead of `BattleScript_CurseTrySpeed` (:1486-1489).
+    #[test]
+    fn a_failed_curse_prints_and_ends_its_beat() {
+        let d = dex();
+        let c = chart();
+        // Ghost user, target already cursed.
+        let party = vec![Mon::new(&d, "GASTLY", 30, &["CURSE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 5);
+        b.enemy_cursed = true;
+        plan_player_move(&mut b, &d, &c, "CURSE");
+        assert_fails_without_a_strike(&mut b, &d, &c, "CURSE", true, "But it failed!");
+
+        // Non-ghost user: every stage it would move is already at its bound.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["CURSE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 6);
+        b.player_stages.attack = 6;
+        b.player_stages.defense = 6;
+        b.player_stages.speed = -6;
+        plan_player_move(&mut b, &d, &c, "CURSE");
+        assert_fails_without_a_strike(&mut b, &d, &c, "CURSE", true, "But it failed!");
+    }
+
+    /// The "already armed" exits. The ROM's gate command jumps to
+    /// `BattleScript_ButItFailed` with the flag up, ahead of the script's
+    /// `attackanimation`: IMPRISON (:2508 < :2509), INGRAIN (:2376 < :2377),
+    /// GRUDGE (:2531 < :2532), TORMENT (:2140 < :2141), TAUNT
+    /// (:2308 < :2309) and the MUD/WATER SPORT raise (:2625 < :2626).
+    ///
+    /// SNATCH (:2540 < :2543) and MAGIC_COAT (:2389 < :2392) carry the same
+    /// fix but cannot be reached from a test: their arm is a per-turn flag
+    /// `clear_turn_flags` wipes at the top of every turn, so a single battle
+    /// never finds it already up (M1047 §4).
+    #[test]
+    fn an_already_armed_move_prints_and_ends_its_beat() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["IMPRISON"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 5);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player_imprison = true;
+        plan_player_move(&mut b, &d, &c, "IMPRISON");
+        assert_fails_without_a_strike(&mut b, &d, &c, "IMPRISON", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["INGRAIN"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 6);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player_ingrain = true;
+        plan_player_move(&mut b, &d, &c, "INGRAIN");
+        assert_fails_without_a_strike(&mut b, &d, &c, "INGRAIN", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["GRUDGE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 7);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player_grudge = true;
+        plan_player_move(&mut b, &d, &c, "GRUDGE");
+        assert_fails_without_a_strike(&mut b, &d, &c, "GRUDGE", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["TORMENT"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 8);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.enemy_tormented = true;
+        plan_player_move(&mut b, &d, &c, "TORMENT");
+        assert_fails_without_a_strike(&mut b, &d, &c, "TORMENT", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["TAUNT"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 9);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.enemy_taunted = 2;
+        plan_player_move(&mut b, &d, &c, "TAUNT");
+        assert_fails_without_a_strike(&mut b, &d, &c, "TAUNT", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["MUD_SPORT"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 10);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player_mud_sport = 5;
+        plan_player_move(&mut b, &d, &c, "MUD_SPORT");
+        assert_fails_without_a_strike(&mut b, &d, &c, "MUD_SPORT", true, "But it failed!");
+    }
+
+    /// The exits whose gate finds nothing to work on. Each ROM gate command
+    /// jumps to `BattleScript_ButItFailed` before the script's
+    /// `attackanimation`: WISH (:2357 < :2358), PERISH_SONG (:1567 < :1568),
+    /// SKILL_SWAP (:2497 < :2498), ROLE_PLAY (:2346 < :2347), CONVERSION2
+    /// (:1275 < :1276), MIMIC (:1134-1136 < :1137), SPITE (:1350 < :1351),
+    /// DISABLE (:1184 < :1185), ENCORE (:1228 < :1229), RECYCLE
+    /// (:2402 < :2403), PSYCH_UP (:1790 < :1791), NIGHTMARE (:1459-1462,
+    /// ahead of `BattleScript_NightmareWorked`'s :1464), YAWN (:2452-2456
+    /// < :2457), PAIN_SPLIT (:1240 < :1241), BELLY_DRUM (:1776 < :1778),
+    /// TRICK (:2330-2332 < :2333), CAMOUFLAGE (:2794 < :2795), MEMENTO
+    /// (:2204 < :2206) and SUBSTITUTE's failed rider (the failure value falls
+    /// past `jumpifbyte …, BattleScript_SubstituteAnim` at :1089, so :1092's
+    /// `attackanimation` never runs).
+    #[test]
+    fn a_move_with_nothing_to_work_on_prints_and_ends_its_beat() {
+        let d = dex();
+        let c = chart();
+        // The foe is asleep in every case but NIGHTMARE's and YAWN's own:
+        // most of these gates read a flag the foe's *own* action would move
+        // first (CONVERSION2 wants no last-hit type, MIMIC no recorded move),
+        // and a sleeping foe is what M1046's tests use for a still target.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["WISH"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 5);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player_wish = 2;
+        plan_player_move(&mut b, &d, &c, "WISH");
+        assert_fails_without_a_strike(&mut b, &d, &c, "WISH", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["PERISH_SONG"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 6);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player_perish = 1;
+        plan_player_move(&mut b, &d, &c, "PERISH_SONG");
+        assert_fails_without_a_strike(&mut b, &d, &c, "PERISH_SONG", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["SKILL_SWAP"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 7);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player.ability = None;
+        plan_player_move(&mut b, &d, &c, "SKILL_SWAP");
+        assert_fails_without_a_strike(&mut b, &d, &c, "SKILL_SWAP", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["ROLE_PLAY"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 8);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.enemy.ability = None;
+        plan_player_move(&mut b, &d, &c, "ROLE_PLAY");
+        assert_fails_without_a_strike(&mut b, &d, &c, "ROLE_PLAY", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["CONVERSION_2"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 9);
+        b.enemy_status = StatusCondition::Sleep(3);
+        assert!(b.player_last_hit_type.is_none(), "never hit — nothing to resist");
+        plan_player_move(&mut b, &d, &c, "CONVERSION_2");
+        assert_fails_without_a_strike(&mut b, &d, &c, "CONVERSION_2", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["MIMIC"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 10);
+        b.enemy_status = StatusCondition::Sleep(3);
+        assert!(b.enemy_last_move.is_none(), "the foe has not moved yet");
+        plan_player_move(&mut b, &d, &c, "MIMIC");
+        assert_fails_without_a_strike(&mut b, &d, &c, "MIMIC", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["SPITE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 11);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.enemy.moves = vec![("TACKLE".into(), 0)]; // nothing left to cut
+        plan_player_move(&mut b, &d, &c, "SPITE");
+        assert_fails_without_a_strike(&mut b, &d, &c, "SPITE", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["DISABLE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 12);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.enemy_disabled = Some(("TACKLE".into(), 3));
+        plan_player_move(&mut b, &d, &c, "DISABLE");
+        assert_fails_without_a_strike(&mut b, &d, &c, "DISABLE", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["ENCORE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 13);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.enemy_encore = Some(("TACKLE".into(), 3));
+        plan_player_move(&mut b, &d, &c, "ENCORE");
+        assert_fails_without_a_strike(&mut b, &d, &c, "ENCORE", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["RECYCLE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 14);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player.held_item = Some("POTION".into());
+        plan_player_move(&mut b, &d, &c, "RECYCLE");
+        assert_fails_without_a_strike(&mut b, &d, &c, "RECYCLE", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["PSYCH_UP"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 15);
+        b.enemy_status = StatusCondition::Sleep(3);
+        assert_eq!(
+            b.player_stages.attack, b.enemy_stages.attack,
+            "no stat changes to copy"
+        );
+        plan_player_move(&mut b, &d, &c, "PSYCH_UP");
+        assert_fails_without_a_strike(&mut b, &d, &c, "PSYCH_UP", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["NIGHTMARE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 16);
+        assert!(
+            b.enemy_status == StatusCondition::None,
+            "the target is awake — this is the failing path"
+        );
+        plan_player_move(&mut b, &d, &c, "NIGHTMARE");
+        assert_fails_without_a_strike(&mut b, &d, &c, "NIGHTMARE", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["YAWN"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 17);
+        b.enemy_status = StatusCondition::Burn; // already statused — YAWN is refused
+        plan_player_move(&mut b, &d, &c, "YAWN");
+        assert_fails_without_a_strike(&mut b, &d, &c, "YAWN", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["PAIN_SPLIT"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 18);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.enemy.hp = b.player.hp; // the two are already level
+        plan_player_move(&mut b, &d, &c, "PAIN_SPLIT");
+        assert_fails_without_a_strike(&mut b, &d, &c, "PAIN_SPLIT", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["BELLY_DRUM"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 19);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player.hp = 1; // too little left to halve
+        plan_player_move(&mut b, &d, &c, "BELLY_DRUM");
+        assert_fails_without_a_strike(&mut b, &d, &c, "BELLY_DRUM", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["TRICK"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 20);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player.held_item = None;
+        b.enemy.held_item = None;
+        plan_player_move(&mut b, &d, &c, "TRICK");
+        assert_fails_without_a_strike(&mut b, &d, &c, "TRICK", true, "But it failed!");
+
+        // CAMOUFLAGE: the default arena is grass, so a GRASS user is unchanged.
+        let party = vec![Mon::new(&d, "ODDISH", 30, &["CAMOUFLAGE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 21);
+        b.enemy_status = StatusCondition::Sleep(3);
+        assert_eq!(b.terrain, firered_data::battle::TERRAIN_GRASS, "the arena's own terrain");
+        b.player.type_ids = vec![d.type_id("TYPE_GRASS").unwrap()];
+        plan_player_move(&mut b, &d, &c, "CAMOUFLAGE");
+        assert_fails_without_a_strike(&mut b, &d, &c, "CAMOUFLAGE", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["MEMENTO"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 22);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.enemy_stages.attack = -6; // the ROM's `Cmd_trymemento` fails on a
+        b.enemy_stages.sp_atk = -6; // target already at both floors
+        plan_player_move(&mut b, &d, &c, "MEMENTO");
+        assert_fails_without_a_strike(&mut b, &d, &c, "MEMENTO", true, "But it failed!");
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["SUBSTITUTE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 23);
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player.hp = 1; // less than the quarter the doll costs
+        plan_player_move(&mut b, &d, &c, "SUBSTITUTE");
+        assert_fails_without_a_strike(
+            &mut b,
+            &d,
+            &c,
+            "SUBSTITUTE",
+            true,
+            "It failed to make a substitute!",
+        );
+    }
+
+    /// CONVERSION's own gate, on its own because it needs the *target* to have
+    /// no types at all (`BattleScript_EffectConversion`, :662
+    /// `tryconversiontypechange BattleScript_ButItFailed` < :663).
+    #[test]
+    fn a_failed_conversion_prints_and_ends_its_beat() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["CONVERSION"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 5);
+        b.enemy.type_ids.clear();
+        plan_player_move(&mut b, &d, &c, "CONVERSION");
+        assert_fails_without_a_strike(&mut b, &d, &c, "CONVERSION", true, "But it failed!");
+    }
+
+    /// The ability guards, which the ROM answers with a bare `printstring`
+    /// instead of the move's animation: SOUNDPROOF
+    /// (`BattleScript_SoundproofProtected`, :4121-4127), DAMP
+    /// (`BattleScript_DampStopsExplosion`, :4035-4039), STURDY
+    /// (`BattleScript_SturdyPreventsOHKO`, :4029-4033) and ROAR against
+    /// SUCTION_CUPS (`BattleScript_AbilityPreventsPhasingOut`, :4073-4077) —
+    /// plus ROAR's own `forcerandomswitch BattleScript_ButItFailed` (:603),
+    /// which has no animation anywhere in `BattleScript_EffectRoar`
+    /// (:596-603).
+    #[test]
+    fn an_ability_guard_prints_and_ends_its_beat() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["HYPER_VOICE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 5);
+        b.enemy.ability = Some("SOUNDPROOF".into());
+        plan_player_move(&mut b, &d, &c, "HYPER_VOICE");
+        assert_fails_without_a_strike(
+            &mut b,
+            &d,
+            &c,
+            "HYPER_VOICE",
+            true,
+            "The soundproof blocked it!",
+        );
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["SELF_DESTRUCT"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 6);
+        b.enemy.ability = Some("DAMP".into());
+        let damp_line = format!(
+            "{}'s DAMP prevents {} from using SELF_DESTRUCT!",
+            b.enemy.display_name(),
+            b.player.display_name()
+        );
+        plan_player_move(&mut b, &d, &c, "SELF_DESTRUCT");
+        assert_fails_without_a_strike(&mut b, &d, &c, "SELF_DESTRUCT", true, &damp_line);
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["FISSURE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 7);
+        b.enemy.ability = Some("STURDY".into());
+        let sturdy_line = format!("{} was protected by STURDY!", b.enemy.display_name());
+        plan_player_move(&mut b, &d, &c, "FISSURE");
+        assert_fails_without_a_strike(&mut b, &d, &c, "FISSURE", true, &sturdy_line);
+
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["ROAR"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 8);
+        b.enemy.ability = Some("SUCTION_CUPS".into());
+        let anchor_line =
+            format!("{} anchors itself with SUCTION CUPS!", b.enemy.display_name());
+        plan_player_move(&mut b, &d, &c, "ROAR");
+        assert_fails_without_a_strike(&mut b, &d, &c, "ROAR", true, &anchor_line);
+
+        // A trainer whose queue is empty: nothing to drag in.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["ROAR"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 9);
+        b.is_trainer = true;
+        assert!(b.enemy_queue.is_empty(), "no backup on the bench");
+        plan_player_move(&mut b, &d, &c, "ROAR");
+        assert_fails_without_a_strike(&mut b, &d, &c, "ROAR", true, "But it failed!");
     }
 
     /// M1045 (M1044 §4-0c): the delayed FUTURE_SIGHT hit must run the
