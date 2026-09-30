@@ -31,7 +31,7 @@ python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoint
 # 线性跑:权威门(整表 ~27-29 分钟;`--until` 可以只跑到一半)
 python3 scripts/playthrough_frlg.py --output /tmp/frlg-first-clear
 # 重抓检查点集(一次带 --checkpoints 的线性跑,写 scripts/playthrough-checkpoints/:
-# 17 个里程碑 + 8 个子边界,共 25 个档 + manifest.json)
+# 18 个里程碑 + 11 个子边界,共 29 个档 + manifest.json)
 python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints \
     --output /tmp/frlg-capture
 ```
@@ -215,10 +215,13 @@ m14_thunder_badge 枯叶道馆:砍树开路 + 垃圾桶机关 + LT. SURGE,橙色
 m15_rock_tunnel 6 号路地下通道→华蓝→**9 号路的两个跳台**→岩山洞(梯子三连)→紫堇镇
 m16_rainbow_badge 8 号路→地下通道东西道→7 号路→彩虹市道馆:树篱砍树 + ERIKA,彩虹徽章 + TM19
 m17_saffron_city 彩虹市康居大楼 1F 拿**茶**→7 号路东门(守卫把茶喝掉)→**萨哈市**(道馆门口被火箭队锁着,见 §3.1)
+m18_silph_scope 回彩虹市:游戏厅海报背后的开关→**火箭队地下室 B1F..B4F**(箭阵 spin tile)→**Lift Key**→电梯→B4F 的 **GIOVANNI**→**SILPH SCOPE**
 ```
-(共 17 个,现在是 **17/17**(战数/白屏见本节末那行实测);每段的配方与资源账在
+(共 18 个,现在是 **18/18**:线性抓档那趟 18/18 / 459 战 / 18 白屏 / 1799.5 s,检查点集
+**29 档** = 18 里程碑 + 11 子边界;分段并行 10 段全绿、322.3 s —— 见 §3.1 的 M1037 行与
+`docs/regression-m1037/notes.md` §8。每段的配方与资源账在
 `docs/regression-m1016/notes.md` §1/§3 与 `docs/regression-m1018/notes.md` §1/§3,
-m17 在 `docs/regression-m1033/notes.md` §1。
+m17 在 `docs/regression-m1033/notes.md` §1、m18 在 `docs/regression-m1037/notes.md` §1。
 里程碑清单是 `playthrough_frlg.py` 的 `MILESTONES` 表,文档与它不一致时以表为准。)
 
 - 导航:Python BFS(walkability 网格来自 `get_map`,单一真源是 Rust 碰撞
@@ -238,7 +241,7 @@ M1025 又把三条长腿在**段内**切开(见下面的"子边界"),于是段�
 里程碑:
 
 ```
-scripts/playthrough-checkpoints/     # 25 个档:17 个 <milestone>.json + 8 个子边界 + manifest.json
+scripts/playthrough-checkpoints/     # 29 个档:18 个 <milestone>.json + 11 个子边界 + manifest.json
 python3 scripts/playthrough_parallel.py --jobs 8 --output /tmp/frlg-parallel
    └─ 每段一个子进程: playthrough_frlg.py --checkpoints <库> --from <切点> --until <切点>
 ```
@@ -296,6 +299,24 @@ m10 那一段 799.3 s)—— 16 段里 15 段都在它跑完前结束了,`--jobs
 **16/16 全绿、墙钟 276.0 s(4.6 分,最慢段 275.4 s)**;线性抓档那趟 **16/16、452 战 /
 17 白屏、1544.9 s**(M1024 是 1790.9 s)。逐段账、manifest 的 sha256 diff 与坑见
 `docs/regression-m1025/notes.md`。
+
+**实测(M1037,2026-09-30)**:**18/18 全绿**、`--plan auto` 切成 **10 段**、`--jobs 8` 下
+整场 **322.3 s(5.4 分,最慢段 321.7 s = seg08_m13_captain_hm01)**、`sum_segment_seconds`
+1285.7 s、`battles 508 / whiteouts 7`(求和,RNG 不同相,只报不断言);检查点集 **29 档**
+(18 里程碑 + 11 子边界,引擎 `b442a606`,线性抓档那趟 **18/18、459 战 / 18 白屏、1799.5 s**)。
+**m18 的尾巴(M1037 续)**:`--from m18c_lift --until m18_silph_scope` 在段跑里曾经**确定性红**
+——那份档的队长 CHARIZARD L40 是 **0 HP**(包里没有 REVIVE),段自己的骰子下 B4F 东的门卫 +
+Giovanni 必输;改法是**只动 `m18c_lift` 之后**(`b4f_kit`:队伍不合格就"下电梯 → 游戏厅 →
+彩虹中心治疗 → 原路回来",合格时零开销),**不需要重抓**,两次单跑 **PASS(37.6 s / 37.8 s)**、
+并行 10 段里的 `seg10` **36.3 s 绿**。配方/根因/原始输出见
+`docs/regression-m1037/notes.md` §8。
+
+**原待办(M1037 首片,已由父代理完成)**:m18 的**检查点重抓**(`playthrough_frlg.py --checkpoints
+scripts/playthrough-checkpoints --output …`,~30–35 分钟)与 `playthrough_parallel.py
+--jobs 8 --budget 240` 的 **18/18** 尚**未跑**(会话时间不够,作业单允许留到下一片);
+m18 的三个子边界(游戏厅后门 / Lift Key / 电梯到 B4F 东)没有档时 `--plan auto` 切不开,
+所以下一片的第一件事就是重抓。m18 自己的配方、十趟调试的红点与四处驱动教训见
+`docs/regression-m1037/notes.md`。
 
 **实测(M1033,2026-09-30)**:m17(茶 → 7 号路城门 → **萨哈市**;道馆门口的火箭队是
 **原作的封锁**,沼泽徽章要等清掉西尔佛公司——见 `docs/regression-m1033/notes.md` §1.4/§5)
