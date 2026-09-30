@@ -110,7 +110,7 @@ M922 是当前覆盖面里的孤例。
 | `web_check` | `cargo check -p firered-web` |
 | `content` | `content_regression.py`(37/37) |
 | `oracle` | `visual_oracle.py` **全 79 场景**、严格模式、**逐张 0 px**。八张逐帧（seq）窗口：`battle_oak_page` —— **M1014**：第一场战斗里原作插的那页大木教程 `gText_InflictingDamageIsKey`（"OAK: Inflicting damage on the foe / is the key to any battle."）的**前 40 帧** —— 场地窗换上来、第一个字一起落的那一帧起，每字 4 帧的打字机。原作那一页挂在**敌箱血条落位**那一拍上（`BATTLE_TYPE_FIRST_BATTLE` 把两侧控制器交给 `battle_controller_opponent.c`/`oak_old_man.c` 的那套钩子：src/battle_controller_opponent.c:298-311 → `PrintOakText_InflictingDamageIsKey`，src/battle_controller_oak_old_man.c:719），端口原来整段没有、M1014 按同一台状态机实现（4 步 6 帧的暗场 → 换窗 → 打字机 → 等按键 → 往回提亮）；两侧到达这一页的**绝对帧不同**（前面那一串拍 M1009 量过对不上），窗口锚在这一页**自己的第一张画**上（ROM = 选招那一拍 + 224 帧，端口 = `battle.oak_page.t == 35`，换窗那一帧），40 帧逐帧 **0 px**；`battle_transition` —— 野生遇敌的战斗切换整条 **83 帧**（`Task_Intro` 的 32 帧灰闪 + 链条的交接帧 + `B_TRANSITION_WHITE_BARS_FADE` 的 51 帧：六条白条扫过各自的 27 行、整片调色板变白、`WhiteBarsFade_End` 变黑到全黑），该场景逐帧 **0 px**（两条排除带 1154 px 盖住窗外那两块场地动画 —— 带内原始残差 0..217 px/帧，见 §5；M1006 顺带把灰闪的混合对象、body 的三个一帧时钟、亮度寄存器的行映射与算式一起收了，见 `docs/regression-m1006/notes.md`）；`battle_turn` —— 剧情第一场战斗（研究所对手战）的**一个回合**里唯一逐帧 1:1 的那一段（M1009；**M1023 窗口 20 → 23 帧**：`Cmd_end` 的 monbg 闸接上后 SCRATCH 端口 25 → 28 帧、真机 29，窗口改锚成端口 5..27 = 真机 115..137，新增三帧逐像素 0 px）：出手那一拍的**招式动画可见画面**（SCRATCH 的爪痕第一笔落在敌怪立绘上到动画最后一帧），两侧的锚都是各自"动画第一张画了东西的画面"（ROM = 选招那一拍 + 115 帧，端口 = `battle.anim.frame == 5`），**23 帧逐帧 0 px**；整条回合（M1009 当时端口 192 帧 / ROM 1139 帧）**对不上**，原因是端口不打字（回合消息整行上屏，ROM 每字 4 帧 + 换行 3 帧）、端口的拍长是常数 60 帧、第一场战斗的 Oak 教程页端口没有、且两侧随机流不同相 —— **前三条 M1014 已收**：回合的每一行都走端口自己的打印机（第一个字与窗框同帧、之后每字 `per_char` 帧、换行多 `per_char - 1` 帧，与真机逐字同拍）、每拍的余量改成脚本自己的 `waitmessage B_WAIT_TIME_LONG`（64 帧，`Cmd_waitmessage` 从打印机结束那一帧起数；按键是 `canABSpeedUpPrint`，只把打字结束掉、不推进脚本）、招式动画改成等这一行打完才建（`attackstring` 的 printer 占着这一侧控制器），教程页也补上了（下一条）（这一回合 ROM 打 5 点、端口打 4 点，ROM 的 SQUIRTLE 用 TAIL WHIP、端口用学招表给的 TACKLE —— M1009 当时是 STRUGGLE，M1010 修上了）—— 逐帧账与归类见 `docs/regression-m1009/notes.md`；M1009 顺带量实一个 data 侧 bug（**M1010 已修**，见 `docs/regression-m1010/notes.md`）：训练家表里 `.moves` 为空的栏（1754 只怪里的 1341 只，76.5 %）在端口里一条招都没有、只会放 STRUGGLE —— 这一回合 ROM 的 SQUIRTLE 用 TAIL WHIP、端口用 STRUGGLE 就是它；M1010 按 `CreateNPCTrainerParty` 的默认招式结构语义落地（空 `.moves` ⇒ `GiveMonInitialMoveset` 的学招表尾四条，与 `start_wild_battle` 对野生怪同一个尺），并把那次"一带上就红"的 playthrough 修在驱动侧（白屏/资源账，断言未放宽）—— 那条"尾四条"随后被 M1011 换成原作的**真规则**（`GiveBoxMonInitialMoveset`：表序逐条给、已经会了就跳过、四槽满了挤掉第一槽 ⇒ 末尾四条**去重**后的行；训练家 1341 条空栏里旧尺写错 83 条 6.2 %，真机值见 `docs/regression-m1011/notes.md` §1）；**`battle_transition_slice`（M1012，目前 parked、不在 `SCENES` 里）** —— 同一场 1 号道路野生遇敌的**另一支 row**：同一张图、同一个落点、同一条走路的存盘，只把队伍从空/濒死换成一只 **L10 的怪** （`route1_slice.ss1`，setup 里 `set_level 0 10 560` + `put_party_mon`），`GetWildBattleTransition` 的 `enemyLevel < GetSumOfPlayerPartyLevel(1)` 于是成立，ROM 自己挑出 `B_TRANSITION_SLICE`（探针读到 `Task_BattleTransition.data[1]` 从 9 变 **8**）—— 也就是**正常练度**下最常见的野生切换；窗口 **72 帧** = 32 帧灰闪 + 交接帧 + `Slice_Main` 的 37 帧 + End 的两帧（`Slice_Main` 写 `buffers[0]`、`VBlankCB_Slice` 的 `DmaCopy16` 下一帧才搬到 HBlank 回调与 `WIN0H` DMA 面前），行 1..159 在两条排除带外逐帧 **0 px**（第 0 行另有 44..147 px 的重画残余，见 notes §5.4）；行账（屏上第 y 行读缓冲第 y-1 行；第 0 行的 `WIN0H` = 上一帧的 row-159 窗口值 0 px 失配、`BGxHOFS` = 本帧的 `DISPLAY_WIDTH - tEffectX` 26 帧 err 0.0）与它的两笔遗留见 `docs/regression-m1012/notes.md`。它**还没进严格门控**：唯一超判决线的是第 69 帧 1280 px（ROM 最后两个 `Slice_Main` 各上屏两帧、端口一帧），其余 36 个 body 帧 21..147 px 在线下、32 帧灰闪 0 px；按"不为变绿放宽阈值"的规矩先用 `--scenes bedroom,battle_transition_slice` 单跑，残差与证据（行账：屏上第 y 行读缓冲第 y-1 行 0.121 % vs 35.1 %；第 0 行的窗口 0 px 失配、内容 26 帧 err 0.0）在 §1/§5 里；`battle_transition_trainer` —— **训练家**那半边（M1007）：研究所对手战（剧情第一场训练家战）的整条开场 **109 帧** = 32 帧灰闪 + 链条交接帧 + `B_TRANSITION_ANGLED_WIPES` 的 76 帧（七条斜扫把各自收完每条扫描线的窗口，最后一条 `TryEnd` 的 `FadeScreenBlack`），两侧都从**真正的剧情链**驱到同一步；带外 **87 帧逐像素 0 px、22 帧各 2 px**（那 2 px 是场地那一格图块自己的账，见 `docs/regression-m1007/notes.md` §2.3），因此留**判决级**（最差帧 0.0052 %，两条排除带只盖两位 RNG 驱动的助手）；M1007 顺带把训练家侧的**链条交接帧**补齐（M1006 §5.1 的遗留，量实：不加时 body 早一帧、整段 89 825 px）、把 `AngledWipesState::visible` 的行映射改成读 `y-1`（M1006 §2.3 那笔行账，改前每行的收边早 1 px 的 x、整段 39 898 px）；`battle_throw` —— 玩家送出场整条 **161 帧**（t=0 球在手／立绘走出去 → 抛出 → 落地释放 → 白爆发粒子 → 显形 → 两只血条框落位 → 暗场 → 换窗与旁白），M1005 登记并逐帧 **0 px**（此前是 parked 探针，M963–M967 收到 271 px；最后的 45 px 是托盘精灵的**混合对象**、226 px 是白爆发粒子的**时钟**，见 `docs/regression-m1005/notes.md`）；`field_grass` —— 走路→转向→走进高草的 40 帧（M996 建场景，M997 补上原作 `UpdateGrassFieldEffectSubpriority` 的重排遍历，M1001 补 NPC 侧两条遗留，M1002 收掉最后两处相位账后**逐帧 0 px** 并挂精确表，见 `docs/regression-m996/notes.md`、`m997/`、`m1001/`、`m1002/`）；`field_bump` —— 卧室里顶着墙连踏两个撞墙 beat 的 73 帧（M999，逐帧 **0 px**，把 M998 的"腿跨 beat 携带"钉在像素上）；`field_npc_rank` —— 玩家与 NPC 精灵框重叠时的绘制名次 136 帧（M1004，逐帧 **0 px**，把 `SortSprites` 的 `(oam.priority, subpriority)` 升序钉住，见 `docs/regression-m1004/notes.md`）。`summary_flip` 于 M1003 归零并进精确表（`docs/regression-m1003/notes.md`）；`battle_move_anim_pound` —— **M1017** 挂上的**单帧钉**（POUND 的"抖动族"：`AnimTask_ShakeMon` 的 **0/+amp 半波**，锚在动画自己的第 7 帧 —— 真机 `gSprites[].x2 = +3` 的那一段，端口同帧同值），整条可比窗口（端口帧 0..13）**0 px**；它跨过一帧就是 hit splat 自己的一帧相位，所以**不进**逐帧表（探针与逐帧表见 `docs/regression-m1017/notes.md`） |
-| `playthrough` | **分段并行**(M1024/M1025):`playthrough_parallel.py --jobs 8 --budget 240` 按 `scripts/playthrough-checkpoints/` 的检查点(里程碑 + 子边界,`--plan auto`)把 19 个里程碑切成若干段,每段一个 `playthrough_frlg.py --from <档> --until <mid>` 子进程,各自 debug 端口 / 输出目录 / `play.json`,跑完把 `status`(全段 pass 才 pass)、`milestones`(按表拼回)、`battles`/`whiteouts`(求和)、`wall_seconds`(取最慢段)合成一份与线性跑同形的 `first-clear-report.json`(另有 `segments.json` 逐段表)。**门控只认 19/19 与逐段退出码**:RNG 不在存档里,分段跑的随机流与线性跑**不同相**,`battles`/`whiteouts` 不会等于线性抓档那趟的数(报出,不断言) |
+| `playthrough` | **分段并行**(M1024/M1025):`playthrough_parallel.py --jobs 8 --budget 240` 按 `scripts/playthrough-checkpoints/` 的检查点(里程碑 + 子边界,`--plan auto`)把 21 个里程碑切成若干段,每段一个 `playthrough_frlg.py --from <档> --until <mid>` 子进程,各自 debug 端口 / 输出目录 / `play.json`,跑完把 `status`(全段 pass 才 pass)、`milestones`(按表拼回)、`battles`/`whiteouts`(求和)、`wall_seconds`(取最慢段)合成一份与线性跑同形的 `first-clear-report.json`(另有 `segments.json` 逐段表)。**门控只认 21/21 与逐段退出码**:RNG 不在存档里,分段跑的随机流与线性跑**不同相**,`battles`/`whiteouts` 不会等于线性抓档那趟的数(报出,不断言) |
 | `playthrough_full` | `playthrough_frlg.py` 线性跑全表(**19/19**,m01–m19),~32 分钟,**权威门**(一个进程、一套随机流、一条叙事;分段跑能过的段它应当也能过,反之不保证)。偶发跑;检查点集的重抓就是这条命令加 `--checkpoints scripts/playthrough-checkpoints` |
 | `boot` / `title` / `menu` / `field_move` / `level_up` / `dex` | 六个 ROM 逐帧对照 |
 | `evolution` | `evolution_compare.py`(M865):进化过场**全场景**逐帧对照(入口 16 帧 + "What? …is evolving!" 页 + 白闪保持段 + 收尾页 = 0 px 门控;旋转段精灵面的相位差只报)。用 M863/M864 探针的 ROM 帧(`--rom`,默认 `/tmp/m863-rom`,可用 `$EVO_ROM` 覆盖);电池带 `--capture`,缺帧就现抓一次(~27 秒,见上)|
@@ -218,15 +218,19 @@ m17_saffron_city 彩虹市康居大楼 1F 拿**茶**→7 号路东门(守卫把�
 m18_silph_scope 回彩虹市:游戏厅海报背后的开关→**火箭队地下室 B1F..B4F**(箭阵 spin tile)→**Lift Key**→电梯→B4F 的 **GIOVANNI**→**SILPH SCOPE**
 m19_poke_flute  出地下室→7 号路→地下通道→8 号路→紫堇:**宝可梦塔 1F..7F**(2F 的对手战、**6F 的幽灵要 SILPH SCOPE 才打得动**)→7F 的三个火箭队员→富士→**POKé FLUTE**
 m20_silph_co  紫堇→8 号路→城门房→萨哈市(中心 + 商店)→**彩虹百货 5F 的 X 物品**→**西尔佛公司 1F..11F**(Card Key、3F/9F/11F 的卡钥匙门、9F 的免费床、**7F 的对手战**、**11F 的 GIOVANNI**)→社长的 MASTER BALL→出楼(街上八个火箭队消失、市民回来)—— **M1043 已绿**:两次单腿 **PASS(71.7 / 71.6 s)**、抓档 **38 档**、并行 **20/20**,见 `docs/regression-m1043/notes.md` §8
+m21_marsh_badge 萨哈市→**道馆大门(火箭队没了之后才开)**→**传送阵迷宫**(两趟:七个训练家一趟、SABRINA 一趟)→SABRINA 击败→**沼泽徽章 + TM04**—— **M1044 已绿**:单腿 **PASS ×2**、抓档 **21/21 / 42 档**、并行 **21/21**,见 `docs/regression-m1044/notes.md` §1/§3
 ```
-(共 **20** 个(`MILESTONES` 的**表**:m01..m20)。**门控是 20/20** —— M1043 的 m20 已绿(两次单腿
-PASS、抓档 **38 档**、并行 **20/20**),数字见 §3.1 的 M1043 行与 `docs/regression-m1043/notes.md`
-§8。上一版(19 个里程碑)是:线性抓档那趟 19/19 / 484 战 / 17 白屏 / 1911.1 s,检查点集
+(共 **21** 个(`MILESTONES` 的**表**:m01..m21)。**门控是 21/21** —— M1044 的 m21:单腿
+**PASS ×2**、线性抓档 **21/21 / 42 档**、并行 **21/21**(第一趟 20/21 的红线在 §3.1 的 M1044
+行里),数字见 §3.1 与 `docs/regression-m1044/notes.md` §3。
+上一版(20 个里程碑)是:两次单腿 PASS(71.7 / 71.6 s)、抓档 **38 档** = 20 里程碑 + 18 子边界、
+并行 **20/20** —— 见 §3.1 的 M1043 行与 `docs/regression-m1043/notes.md` §8。再上一版
+(19 个里程碑)是:线性抓档那趟 19/19 / 484 战 / 17 白屏 / 1911.1 s,检查点集
 **33 档** = 19 里程碑 + 14 子边界;分段并行 10 段全绿、**332.2 s** —— 见 §3.1 的 M1041 行与
 `docs/regression-m1041/notes.md` §6。每段的配方与资源账在
 `docs/regression-m1016/notes.md` §1/§3 与 `docs/regression-m1018/notes.md` §1/§3,
 m17 在 `docs/regression-m1033/notes.md` §1、m18 在 `docs/regression-m1037/notes.md` §1、
-m19 在 `docs/regression-m1041/notes.md` §1。
+m19 在 `docs/regression-m1041/notes.md` §1、m21 在 `docs/regression-m1044/notes.md` §1。
 里程碑清单是 `playthrough_frlg.py` 的 `MILESTONES` 表,文档与它不一致时以表为准。)
 
 - 导航:Python BFS(walkability 网格来自 `get_map`,单一真源是 Rust 碰撞
@@ -332,6 +336,25 @@ MASTER BALL → 出楼清火箭队)写进表之后,`--plan auto` 切成 **11 段
 驱动侧——白屏醒在 9F 时"回大路"那一件被队伍状态判据跳过(修:`or st["map"] == "SilphCo_9F"`),
 以及战斗背包的口袋视图在**数量 1** 时读不到 X ATTACK(修:把 X 物品的采买量提到 13,
 并让兜底路径"不带 prelude 照打")——见 `docs/regression-m1043/notes.md` §8.5。第二趟 20/20。
+
+**实测(M1044,2026-10-01)**:m21(萨哈道馆:传送阵迷宫 → 七个训练家 → SABRINA → 沼泽徽章 +
+TM04)写进表之后,线性抓档那趟 **21/21、501 战 / 20 白屏、1778.5 s**、检查点集 **42 档**
+(21 里程碑 + 21 子边界,**38 个旧档逐字节不变**),m21 的 3 个子边界
+(`m21a_kit` / `m21b_trainers` / `m21c_ring`)就是它自己的三段(买药 / 七场 / 领队);
+可执行文件侧 m21 单腿 **PASS ×4(40.2 / 39.4 / 84.6 / 84.5 s,各 8 战)**;
+负例(m17 的档冒充 m20 起点)**exit 1**(火箭队还堵着门口)。
+`--plan auto` 切成 **8 段**、`--jobs 8` 下**第一趟 20/21**:`seg08_m21_marsh_badge`
+(`m19a_out → m21`,180.8 s)红在 **SABRINA 战**上 —— 队长被她的 ALAKAZAM 打掉、白屏把钱
+清零(4 徽章时罚金吃掉整包),重试两趟都没有药了。**六处改动之后第二趟 8 段全绿、21/21、
+exit 0**(整场 276.8 s,`seg08` 156.2 s;交付树上第三趟再跑也是 **21/21**,317.6 s):那是**端口侧
+一处读数**(战斗里的"我方 HP"在换人那一帧起被读成 0 ⇒ 驱动剩下的药一瓶都不喝,
+M1044 §3.3-1/§4-0c)**加上**驱动侧五处
+(叠 3 发 X ATTACK、只出物攻半、按需卖道具的采买、mart 早退要走出店、`shop_sell` 不走
+CANCEL 行)。账见 `docs/regression-m1044/notes.md` §3.3/§4。
+本片的配方、传送阵逐跳表、SABRINA 的战斗账与**三处端口/地图事实**见
+`docs/regression-m1044/notes.md` §1/§4:其中第一条是**端口侧的挂死**(`DREAM EATER` 打
+醒着的目标时 `move_anim` 不结束,喂 A 8000 次都不动),本片在驱动侧回避、根因留给端口。
+`docs/regression-m1044/notes.md` §3 是抓档/并行的逐项数字。
 
 **实测(M1042,2026-09-30)**:修的是 M1041 §5 报出的**保真缺口**(塔顶富士的手写分支缺
 `FLAG_HIDE_TOWER_FUJI` / `FLAG_RESCUED_MR_FUJI`),于是 **m19 的终点状态变了** ——
