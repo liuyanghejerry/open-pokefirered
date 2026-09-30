@@ -455,6 +455,22 @@ def sprite_step(m, env):
     if k == "confetti":
         m[1] += 1
         return m[1] < 31
+    if k == "rock":
+        # [kind, base, acc, accel, hold, y2] — AnimRockTomb_Step: while the
+        # accumulator is non-zero the call writes `y2 = base + acc` and then
+        # steps it by the acceleration (which grows by one every call, so the
+        # rock falls 3, 4, 5 … px a call and lands `args[1] + 11` below its
+        # base), clamping it to 0 once it crosses; from then on the call only
+        # counts the hold down.
+        if m[2] != 0:
+            m[5] = m[1] + m[2]
+            m[2] += m[3]
+            m[3] += 1
+            if m[2] > 0:
+                m[2] = 0
+            return True
+        m[4] -= 1
+        return m[4] != 0
     if k == "voltorb":
         # [kind, state, gate, step, x] — AnimVoltTackleOrbSlide_Step, with the
         # creation frame's own call folded into the state `sprite_machine`
@@ -989,6 +1005,19 @@ def sprite_machine(env, template, argv):
         # side carries into its `["count", n]` is the same `args[4]` the
         # `...ToOffset` entry above uses.
         return ["count", max(arg(4), 1)]
+    if template == "gRockTombRockSpriteTemplate":
+        # AnimRockTomb / _Step (battle_anim_rock.c:715-744): the parabola's
+        # base is args[1] (`data[2]`), the launch speed args[2] (`data[3]`
+        # starts at its negation), the acceleration 3 (`data[0]`) and args[3]
+        # the landed rock's hold (`data[1]`).  The creation frame's chained
+        # call already runs the first step, so the state starts one call in.
+        base = arg(1)
+        acc = -arg(2)
+        y2 = base + acc
+        acc += 3
+        if acc > 0:
+            acc = 0
+        return ["rock", base, acc, 4, arg(3), y2]
     return ["fixed", sprite_lifetime(template), 0]
 
 
