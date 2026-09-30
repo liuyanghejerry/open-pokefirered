@@ -255,15 +255,30 @@ SPECIALS = frozenset(
 
 # Macro invocations that are *not* commands: `msgbox` shorthands the maps
 # define for themselves are expanded by `macros()` below.
+#
+# An invocation that carries **no comma at all** is split on whitespace
+# instead, which is how the assembler reads it. The decomp leans on that:
+# `call_if_not_defeated TRAINER_TEAM_ROCKET_GRUNT_12
+# RocketHideout_B1F_EventScript_SetBarrier` (data/maps/RocketHideout_B1F/
+# scripts.inc:7) has no comma and is still two arguments — the ROM itself says
+# so (`60 6a 01` = `checktrainerflag 0x016a` then `07 00 33 12 16 08` =
+# `call_if FALSE, 0x08161233`, that pointer being the barrier's own first
+# `setmetatile`). Reading it as one argument is what kept B1F's barrier out of
+# the port (M1038). `data/scripts/pkmn_center_nurse.inc:8` (`case 1
+# EventScript_PkmnCenterNurse_Goodbye`) is the other such line the corpus has.
 MACRO_ARG_SPLIT = re.compile(r",\s*")
+MACRO_ARG_BLANKS = re.compile(r"\s+")
 
 
 def split_args(rest: str):
-    """`A, B, C` -> ['A', 'B', 'C'] (tokens only; none of the macros embed
-    commas inside quotes)."""
+    """`A, B, C` -> ['A', 'B', 'C'], and a comma-less `A B` -> ['A', 'B']
+    (tokens only; the corpus puts no quoted string in an argument position, so
+    nothing here has to keep a space or a comma inside one token)."""
     rest = rest.strip()
     if not rest:
         return []
+    if "," not in rest:
+        return [a for a in MACRO_ARG_BLANKS.split(rest) if a]
     return [a.strip() for a in MACRO_ARG_SPLIT.split(rest) if a.strip()]
 
 
@@ -364,9 +379,10 @@ def case_macro(args):
 
 
 def split_arity(args, want: int):
-    """The assembler reads a macro invocation's arguments split on commas *and*
-    whitespace, so `case 1 EventScript_X` (a missing comma in the decomp, e.g.
-    `data/scripts/pkmn_center_nurse.inc:8`) is two arguments, not one."""
+    """Fold a multi-word argument back into one token, or split it, until the
+    list has `want` entries. `split_args` already reads a comma-less
+    invocation the way the assembler does (whitespace), so this is the safety
+    net for a macro that arrives with too few or too many tokens."""
     out = []
     for a in args:
         parts = a.split(None, 1)

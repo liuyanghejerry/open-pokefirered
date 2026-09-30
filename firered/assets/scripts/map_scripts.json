@@ -14679,7 +14679,8 @@
      [
       "call_if_not_defeated",
       [
-       "TRAINER_TEAM_ROCKET_GRUNT_12 RocketHideout_B1F_EventScript_SetBarrier"
+       "TRAINER_TEAM_ROCKET_GRUNT_12",
+       "RocketHideout_B1F_EventScript_SetBarrier"
       ]
      ],
      [
