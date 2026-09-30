@@ -1578,6 +1578,36 @@ enum SpriteMachine {
         /// in `sprite->y2`.
         y2: i32,
     },
+    /// `AnimRockTomb` / `AnimRockTomb_Step` (battle_anim_rock.c:715-744): ROCK
+    /// TOMB's four falling rocks.  `Cmd_createsprite` plants each of them on
+    /// the target's own `X_2`/`Y_PIC_OFFSET` (src/battle_anim.c:397-400) and
+    /// the init callback only writes `x2` = args[0]; args[1] is *not* a
+    /// placement — the ROM parks it in `data[2]` as the parabola's base y,
+    /// `data[3]` launches from `-args[2]`, `data[0]` accelerates it by 3, 4,
+    /// 5 … a call and `data[1]` = args[3] is how many calls the landed rock
+    /// then stays up.  The creation frame's own call (`CreateSpriteAndAnimate`
+    /// chains an `AnimateSprite` behind the init) already runs the first
+    /// `…_Step`, so `sprite_machine` seeds the state one call in.
+    RockTomb {
+        /// data[2]: the base y the parabola rides on (args[1]).
+        base: i32,
+        /// data[3]: the running offset — `y2 = base + acc` while it is *not*
+        /// zero (s16 like the ROM's own `data[]`).
+        acc: i32,
+        /// data[0]: the per-call acceleration, `++`'d every parabola call.
+        accel: i32,
+        /// data[1]: the frames counted down once `acc` has been clamped to 0;
+        /// the call that takes it to 0 destroys the sprite.
+        hold: i32,
+        /// `sprite->y2` as the last parabola call left it (the hold leaves it
+        /// where the clamp put it).
+        y2: i32,
+        /// The placement the init callback leaves: `sprite->x` is the raw
+        /// `X_2` the renderer's anchor already supplies, `sprite->y` the raw
+        /// `Y_PIC_OFFSET` — with args[0] riding `x2` and args[1] only entering
+        /// through `y2`, i.e. `(args[0], 0)` here.
+        init: (i16, i16),
+    },
 }
 
 impl SpriteMachine {
@@ -2104,6 +2134,24 @@ impl SpriteMachine {
                     true
                 }
             }
+            // AnimRockTomb_Step: the parabola while `data[3]` is non-zero
+            // (each call writes `y2` and then steps the accumulator by the
+            // acceleration, which itself grows), the hold's countdown after
+            // it has been clamped.
+            SpriteMachine::RockTomb { base, acc, accel, hold, y2, .. } => {
+                if *acc != 0 {
+                    *y2 = *base + *acc;
+                    *acc += *accel;
+                    *accel += 1;
+                    if *acc > 0 {
+                        *acc = 0;
+                    }
+                    true
+                } else {
+                    *hold -= 1;
+                    *hold != 0
+                }
+            }
         }
     }
 
@@ -2132,6 +2180,10 @@ impl SpriteMachine {
             SpriteMachine::SleepLetterZ { init, .. } => Some(*init),
             SpriteMachine::YawnCloud { init, .. } => Some(*init),
             SpriteMachine::WishStar { init, .. } => Some(*init),
+            // The rock keeps the raw createsprite placement (the target's
+            // `X_2`/`Y_PIC_OFFSET`) with args[0] on top and args[1] kept out —
+            // it is the parabola's base, not a y offset.
+            SpriteMachine::RockTomb { init, .. } => Some(*init),
             _ => None,
         }
     }
@@ -4275,6 +4327,10 @@ impl<'a> MoveAnim<'a> {
             SpriteMachine::SleepLetterZ { x2, y2, .. } => (*x2, *y2),
             SpriteMachine::WishStar { x2, y2, .. } => (*x2, *y2),
             SpriteMachine::MiniStar { y2, .. } => (0, *y2),
+            // The rock's `x2` is args[0], which the renderer already carries as
+            // the sprite's own `x` (the placement above): only `y2` — the
+            // parabola `AnimRockTomb_Step` writes — rides here.
+            SpriteMachine::RockTomb { y2, .. } => (0, *y2),
             // The orb walks its own absolute x (the sprite's `x` is the
             // attacker's `X_2`, i.e. the anchor the renderer adds).
             SpriteMachine::VoltOrbSlide { x, start_x, .. } => (*x - *start_x, 0),
@@ -6058,6 +6114,35 @@ impl<'a> MoveAnim<'a> {
                     -30,
                 ))
             }
+            // AnimRockTomb / _Step (battle_anim_rock.c:715-744): ROCK TOMB's
+            // four rocks.  `Cmd_createsprite` plants each on the target's own
+            // `X_2`/`Y_PIC_OFFSET` (src/battle_anim.c:397-400), the callback
+            // adds only args[0] (`x2`) — args[1] is the parabola's *base*
+            // (`data[2]`), so the sprite's own y stays on the picture offset —
+            // and args[2] is the launch speed with args[4] the anim frame
+            // (`StartSpriteAnim`, 0 in all four calls: the port's first
+            // variant, which the renderer already picks).  The creation frame
+            // runs the first step (`CreateSpriteAndAnimate`'s chained
+            // `AnimateSprite` — the ROM's own `gSprites` dump has `data[0]`
+            // 4, `data[3]` -61 and `y2 = args[1] - args[2]` on it), so the
+            // state below starts one call in.
+            "gRockTombRockSpriteTemplate" => {
+                let base = arg(1);
+                let mut acc = -arg(2);
+                let y2 = base + acc;
+                acc += 3;
+                if acc > 0 {
+                    acc = 0;
+                }
+                SpriteMachine::RockTomb {
+                    base,
+                    acc,
+                    accel: 4,
+                    hold: arg(3),
+                    y2,
+                    init: (arg(0) as i16, 0),
+                }
+            }
             other => {
                 let _ = other;
                 self.last_sprite_default = true;
@@ -7469,6 +7554,95 @@ mod tests {
         assert!(seen[50].is_none(), "the 51st call destroys it");
         assert_eq!(spawn_end_frame(
             r#"["createsprite","gStringWrapSpriteTemplate",1,2,6,10]"#), 52);
+    }
+
+    /// `AnimRockTomb` / `AnimRockTomb_Step` (battle_anim_rock.c:715-744): ROCK
+    /// TOMB's four rocks fall their own parabola.  `Cmd_createsprite` plants
+    /// each on the target's `X_2`/`Y_PIC_OFFSET`; the init adds args[0] to `x2`
+    /// and parks args[1] in `data[2]` as the parabola's base (it is *not* a y
+    /// offset — the one that used to ride the sprite's placement), args[2] is
+    /// the launch speed and args[3] the landed rock's hold.  Every value below
+    /// is the ROM's own `gSprites` dump of the move (M1039,
+    /// `/tmp/m1039/probe/rom/ROCK_TOMB.sprites.tsv`), frame for frame.
+    #[test]
+    fn rock_tomb_rocks_fall_on_their_own_parabola() {
+        // The script's four `createsprite gRockTombRockSpriteTemplate, ANIM_TARGET, 2, …`
+        // calls: (args[0], args[1], args[2], args[3]).
+        let argv = [
+            (20, 12, 64, 114),
+            (-20, 12, 64, 98),
+            (3, 6, 64, 82),
+            (-3, 13, 64, 66),
+        ];
+        // y2 on the creation frame and the nine calls after it; the tenth step
+        // clamps the accumulator at `args[1] + 11`, which the rock then holds.
+        let parabola = [
+            [-52, -49, -45, -40, -34, -27, -19, -10, 0, 11],
+            [-52, -49, -45, -40, -34, -27, -19, -10, 0, 11],
+            [-58, -55, -51, -46, -40, -33, -25, -16, -6, 5],
+            [-51, -48, -44, -39, -33, -26, -18, -9, 1, 12],
+        ];
+        // The ROM's creation and last in-use frame per rock: the sprite lives
+        // `args[3] + 9` frames (ten parabola calls plus the hold's countdown).
+        let frames = [(26u32, 148u32), (46, 152), (66, 156), (86, 160)];
+
+        let d = MoveAnimsDb::shared();
+        let mut a = MoveAnim::new(d, "ROCK_TOMB", true, false, 0).unwrap();
+        let mut live: Vec<Option<(u32, i32, i32, i32, Vec<i32>)>> = vec![None; 4];
+        let mut done: Vec<Option<(u32, u32, Vec<i32>)>> = vec![None; 4];
+        let mut ended = [false; 4];
+        // The animation runs 163 frames now: the last rock dies on tick 161 and
+        // the script's closing gate opens one frame later (M1035/M1036).
+        while !a.is_done() && a.frame < 400 {
+            a.tick();
+            for sp in a.sprites() {
+                if sp.template != "gRockTombRockSpriteTemplate" {
+                    continue;
+                }
+                let i = argv
+                    .iter()
+                    .position(|v| v.0 == sp.x as i32)
+                    .expect("the four rocks carry distinct args[0]");
+                let (x, y) = (MoveAnim::offset(sp).0, MoveAnim::offset(sp).1);
+                assert_eq!(x, 0, "x2 rides the sprite's own x here");
+                assert_eq!((sp.x, sp.y), (argv[i].0 as i16, 0), "the raw X_2/Y_PIC_OFFSET placement");
+                match &mut live[i] {
+                    Some((first, _, _, _, ys)) => {
+                        assert_eq!(a.frame, *first + ys.len() as u32, "no gap in the run");
+                        ys.push(y);
+                    }
+                    None => live[i] = Some((a.frame, sp.x as i32, sp.y as i32, 0, vec![y])),
+                }
+            }
+            for i in 0..4 {
+                if let Some(entry) = &live[i] {
+                    if !ended[i] && a.sprites().iter().all(|s| argv[i].0 != s.x as i32) {
+                        ended[i] = true;
+                        done[i] = Some((entry.0, a.frame - 1, entry.4.clone()));
+                    }
+                }
+            }
+        }
+        for i in 0..4 {
+            let (first, last, ys) = done[i].as_ref().expect("the rock ran its course");
+            assert_eq!((*first, *last), frames[i], "rock {i}: creation/last in-use frame");
+            assert_eq!(
+                &ys[..10],
+                &parabola[i],
+                "rock {i}: the parabola's ten calls (ROM dump)"
+            );
+            assert!(
+                ys[10..].iter().all(|v| *v == parabola[i][9]),
+                "rock {i}: the landed rock holds y2 = {} for the rest of its {} calls",
+                parabola[i][9],
+                ys.len() - 10
+            );
+            assert_eq!(
+                ys.len() as u32,
+                argv[i].3 + 9,
+                "rock {i}: `args[3] + 9` calls — ten of parabola and args[3] of hold"
+            );
+        }
     }
 
     /// M1035 step 0 (temporary): the port's own per-frame script timeline for
