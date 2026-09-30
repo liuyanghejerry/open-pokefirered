@@ -3,19 +3,21 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1012，2026-09-29）**：
+**当前状态（M1048，2026-10-01）**：
 **本文件自 M592 起不再逐轮追加** —— M593 起的逐里程碑记录在
 `docs/regression-mNNN/notes.md`（每片一目录，含原作依据、逐帧账、门控数字与遗留）。
 本节数字以最新一片为准。
 
-* **单测**：app **1470** passed / 0 failed / 10 ignored、data **319** passed。
-* **视觉 oracle**：**77 场景、严格模式、逐张 0 px**（唯一非零是 `battle_transition_trainer`
-  的 **2 px** 老账），另有 **7 张逐帧（seq）窗口**在严格门控里（`field_grass` / `field_bump` /
-  `field_npc_rank` / `battle_throw` / `battle_turn` / `battle_transition` /
-  `battle_transition_trainer`），再加一张 **parked** 的 `battle_transition_slice`
-  （可 `--scenes` 单跑，残差见 `docs/regression-m1012/notes.md`）；校准 3/3。
-* **内容回归 37/37**；**playthrough 13/13**（m01–m13、**431 战 / 16 白屏**、约 24 分钟）。
-* **电池 21 阶段全过**（最近一轮 49 分 4 秒，证据 `/tmp/m1012/battery/`）。
+* **单测**：app **1532** passed / 0 failed / 11 ignored、data **322** passed。
+* **视觉 oracle**：**79 场景、严格模式、逐张 0 px**（唯一非零是 `battle_transition_trainer`
+  的 **2 px** 老账，`worst_frame` 73），其中 **20 张逐帧（seq）窗口、共 1496 帧**；
+  校准 3/3。
+* **内容回归 37/37**；**playthrough 21/21**（m01–m21、8 段 8 并、**506 战 / 10 白屏**
+  （并行段各自的骰子，只报不断言）、墙钟 **325 s**；检查点 **42 档**）。
+* **电池 21 阶段全过**（最近一轮 30 分 59 秒，证据 `/tmp/m1048/battery/`）。
+* **网页版**：https://liuyanghejerry.github.io/open-pokefirered/ —— 用
+  `make -C crates/firered-web deploy` 发布当前工作树的 release（流程见
+  `crates/firered-web/README.md`；普通代码改动不自动发布）。
 * **脚本覆盖**（`scripts/verify_script_coverage.py`）：对象脚本 **1233/1250 runnable**
   （146 条命令）、地图脚本 **183/209 runnable**、触发器 **476/491 runnable**
   （Trainer Tower 7/8）；runnable 脚本能引到 **1650** 条台词标签，其中 **108** 条仍由
@@ -38,7 +40,19 @@
 * **口径提示**：`docs/FIDELITY_AUDIT.md` 里的百分比是 M367/M570 时代的审计口径，
   `GAP_ANALYSIS.md` 更早；**现状以上面这几条门控数字为准**。
 
-**M993–M1012 这一段做了什么（从 M592 的断面到这里）**：NPC 与玩家的移动工程全族对齐
+**M1013–M1048 这一段做了什么**：连续游玩从 m13 推到 **m21**（发电厂取回部件 → 火箭队
+游戏厅 → 宝可梦塔富士 → 西尔佛公司清场 → 萨哈道馆"沼泽徽章"，累计五枚徽章），检查点
+21 → **42 档**，并给 playthrough 加了**分段并行**（构造存档、每段独立跑，线性 29.8 分 →
+13.6 分，长腿再切细到墙钟约 5 分半；M1024/M1025）；配招规则**全路径统一**（礼物 /
+游戏内交换 / 漫游者与训练家、野生同一口径：跳过已会招式、满四槽替换最早一槽，M1013）；
+战斗侧补上**完整回合的消息与节奏**（大木教程页、打字机、拍长，M1014）与**"动画之前就
+失败"的支路** 39 处（RECOVER/REST/SWALLOW 族；M1046/M1047），并把 **FUTURE_SIGHT /
+DOOM_DESIRE** 落到实处（用招时预算伤害 + 计数 3 + 落地那一拍，M1048）；招式动画把
+**立绘位移/旋转/椭圆轨迹、地形 y 通道、滑步族、手脚本体模板族**接上屏（逐招像素账从
+−50% 级别收到 0 px，M1020–M1034），visualtask 两批 12 个进了门控第 4 层（M1019/M1027）；
+塔顶富士的 `FLAG_HIDE_TOWER_FUJI` / `FLAG_RESCUED_MR_FUJI` 改成读 ROM 旗标（M1042）。
+
+**再往前，M993–M1012 这一段（从 M592 的断面到 M1012）**：NPC 与玩家的移动工程全族对齐
 （视线/漫游/走步循环/出生停靠/原地踏步姿势/速度表、玩家侧转向 beat、撞墙踏步的腿跨
 beat 携带、自行车三档与坡道状态机）；玩家与 NPC 重叠时的绘制名次改按 `SortSprites`；
 高草晃动从零实现（M995）并补齐笔画顺序、NPC 侧与两处相位账；战斗侧把**送出场整条
