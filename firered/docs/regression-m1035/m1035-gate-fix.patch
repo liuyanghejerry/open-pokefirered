@@ -1,0 +1,361 @@
+diff --git a/firered/crates/firered-app/src/move_anim.rs b/firered/crates/firered-app/src/move_anim.rs
+index 39d945cc..40c2047f 100644
+--- a/firered/crates/firered-app/src/move_anim.rs
++++ b/firered/crates/firered-app/src/move_anim.rs
+@@ -3544,6 +3544,20 @@ enum Callback {
+     WaitFrames,
+ }
+ 
++/// The counters the script's own gates read, snapshotted before the frame's
++/// sprite/task callbacks run (see [`MoveAnim::gates`]).
++#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
++pub struct GateCounters {
++    /// `gAnimVisualTaskCount`'s task half.
++    pub visual_tasks: usize,
++    /// The same counter's sprite half (the `createsprite` sprites).
++    pub counted_sprites: usize,
++    /// `gAnimSoundTaskCount`.
++    pub sound_tasks: usize,
++    /// `sMonAnimTaskIdArray[0..1]`'s "still live" bits (`monbg`).
++    pub mon_bg: [bool; 2],
++}
++
+ /// Interpreter over one move's animation command stream.
+ pub struct MoveAnim<'a> {
+     db: &'a MoveAnimsDb,
+@@ -3653,6 +3667,27 @@ pub struct MoveAnim<'a> {
+     pub sprites: Vec<AnimSprite>,
+     visual_tasks: Vec<LiveTask>,
+     sound_tasks: Vec<SoundTask>,
++    /// What the script's own gates see this frame — the counters as of the
++    /// **end of the previous one**.
++    ///
++    /// The ROM runs the two halves of a frame in two different callbacks:
++    /// the anim script in `gMain.callback1` (`BattleMainCB1` →
++    /// `gBattleMainFunc` + the battler controllers → `gAnimScriptCallback`,
++    /// src/battle_main.c:2204-2209, battle_controller_player.c:2355) and
++    /// every sprite/task callback in `callback2` (`BattleMainCB2` →
++    /// `AnimateSprites` + `RunTasks`, :1447-1455; `main.c` calls callback1
++    /// before callback2).  So `gAnimVisualTaskCount` / `gAnimSoundTaskCount`
++    /// are read by the script a frame *before* the death it gates on has
++    /// happened in that same frame — M1035 measured it on ROCK_TOMB: the
++    /// terrain task's last body call runs in frame 25 (`gAnimVisualTaskCount`
++    /// 1 → 0 across that frame) and the script's `waitforvisualfinish` only
++    /// lets go on frame 26.  The port used to hand the script the counts the
++    /// same frame's `tick_tasks` had just left, which released every counted
++    /// gate one frame early.  What the counters gain *this* frame is still
++    /// visible (the script's own `createvisualtask`/`createsprite` bump them
++    /// in place), so only the callbacks' deaths are deferred — see
++    /// [`MoveAnim::gate_view`].
++    deferred_deaths: GateCounters,
+     /// `gMPlayInfo_SE1` / `gMPlayInfo_SE2` (`IsSEPlaying`, src/sound.c:612-619):
+     /// the frame each player's current cue runs out of *sequence*. The port
+     /// reads a cue's own pattern off the rendered SE table
+@@ -3769,7 +3804,7 @@ impl<'a> MoveAnim<'a> {
+             sprites: Vec::new(),
+             visual_tasks: Vec::new(),
+             sound_tasks: Vec::new(),
+-            se_until: [0, 0],
++            deferred_deaths: GateCounters::default(),            se_until: [0, 0],
+             se_wait: 0,
+             mon_bg_task: [false, false],
+             clear_mon_bg: None,
+@@ -4197,6 +4232,27 @@ impl<'a> MoveAnim<'a> {
+         self.sprites.iter().any(|sp| sp.counted)
+     }
+ 
++    /// The counters the script's own gates (`waitforvisualfinish`, `end`,
++    /// `waitsound`) read this frame: the live counts plus whatever the
++    /// frame's sprite/task callbacks have just destroyed, which the script
++    /// must not see yet (see [`MoveAnim::deferred_deaths`]).
++    fn gate_view(&self) -> GateCounters {
++        GateCounters {
++            visual_tasks: self.visual_tasks.len() + self.deferred_deaths.visual_tasks,
++            counted_sprites: self
++                .sprites
++                .iter()
++                .filter(|s| s.counted)
++                .count()
++                + self.deferred_deaths.counted_sprites,
++            sound_tasks: self.sound_tasks.len() + self.deferred_deaths.sound_tasks,
++            // `sMonAnimTaskIdArray` is released by `Task_ClearMonBg`, whose
++            // own run counter the port models in `tick` (M1023 pinned the
++            // release frame against the probe), so it is not deferred here.
++            mon_bg: self.mon_bg_task,
++        }
++    }
++
+     /// `sprite->x2` / `y2` as the sprite's own callback left them: several
+     /// templates drift away from their anchor (`AnimRoarNoiseLine_Step`
+     /// accumulates in data[6..7], the music notes and the flying sand keep
+@@ -4307,6 +4363,10 @@ impl<'a> MoveAnim<'a> {
+ 
+         // Task/sprite callbacks run before the script callback this frame;
+         // the palette-fade singleton ticks once per frame.
++        // The script's gates see the counters the frame's own callbacks have
++        // not touched yet (see `deferred_deaths`): reset the tick's tally
++        // before `tick_tasks` fills it in.
++        self.deferred_deaths = GateCounters::default();
+         self.tick_tasks();
+         // `Task_ClearMonBg` (src/battle_anim.c:792-813): created by
+         // `clearmonbg`, the first run only counts and the work — releasing the
+@@ -4382,6 +4442,7 @@ impl<'a> MoveAnim<'a> {
+                 target_slot,
+                 rng: &mut rng,
+             };
++            let mut dead_sprites = 0usize;
+             self.sprites.retain_mut(|s| {
+                 // The callback runs first and sees the affine runner's flag as
+                 // of the previous frame (`AnimateSprites` calls them in that
+@@ -4397,13 +4458,20 @@ impl<'a> MoveAnim<'a> {
+                         affine.tick();
+                     }
+                     s.age += 1;
++                } else if s.counted {
++                    // `DestroyAnimSprite` takes it out of
++                    // `gAnimVisualTaskCount` — a death the script's own gates
++                    // do not see until the next frame (`gates`).
++                    dead_sprites += 1;
+                 }
+                 alive
+             });
++            self.deferred_deaths.counted_sprites += dead_sprites;
+ 
+             // Visual tasks: a shake task that is still alive this frame is
+             // logged with the offset it left on its sprite.
+             let mut shake_events: Vec<FxEvent> = Vec::new();
++            let mut dead_tasks = 0usize;
+             self.visual_tasks.retain_mut(|t| {
+                 let alive = t.machine.step(&mut ctx);
+                 if alive {
+@@ -4420,9 +4488,12 @@ impl<'a> MoveAnim<'a> {
+                             });
+                         }
+                     }
++                } else {
++                    dead_tasks += 1;
+                 }
+                 alive
+             });
++            self.deferred_deaths.visual_tasks += dead_tasks;
+             self.fx_log.extend(shake_events);
+         }
+         self.palette_fade = fade;
+@@ -4463,7 +4534,9 @@ impl<'a> MoveAnim<'a> {
+             self.play_se(ev.song, ev.frame);
+         }
+         self.sfx_log.extend(due);
++        let before = self.sound_tasks.len();
+         self.sound_tasks.retain(|st| !st.done());
++        self.deferred_deaths.sound_tasks += before - self.sound_tasks.len();
+     }
+ 
+     // ----- command execution (one command per call) -----
+@@ -4501,7 +4574,13 @@ impl<'a> MoveAnim<'a> {
+                 self.pc += 1;
+             }
+             "waitforvisualfinish" => {
+-                if self.visual_tasks.is_empty() && !self.counted_sprite_alive() {
++                // Cmd_waitforvisualfinish (src/battle_anim.c:436-447) re-reads
++                // `gAnimVisualTaskCount` every frame it is blocked (it leaves
++                // `sAnimFramesToWait = 1` and the callback stays
++                // `RunAnimScriptCommand`), but the count it reads is the one
++                // the *previous* frame left (M1035's frame table).
++                let counts = self.gate_view();
++                if counts.visual_tasks == 0 && counts.counted_sprites == 0 {
+                     self.pc += 1;
+                     self.wait = 0;
+                 } else {
+@@ -4540,11 +4619,12 @@ impl<'a> MoveAnim<'a> {
+                 // Cmd_end (src/battle_anim.c:466-513): the visual tasks, the
+                 // sound ones and the `monbg` copies' own live tasks first,
+                 // then whatever SE is still playing.
+-                let tasks_done = self.visual_tasks.is_empty()
+-                    && !self.counted_sprite_alive()
+-                    && self.sound_tasks.is_empty()
+-                    && !self.mon_bg_task[0]
+-                    && !self.mon_bg_task[1];
++                let counts = self.gate_view();
++                let tasks_done = counts.visual_tasks == 0
++                    && counts.counted_sprites == 0
++                    && counts.sound_tasks == 0
++                    && !counts.mon_bg[0]
++                    && !counts.mon_bg[1];
+                 if self.se_wait_step(tasks_done) {
+                     self.wait = 1;
+                 } else {
+@@ -4794,8 +4874,9 @@ impl<'a> MoveAnim<'a> {
+             }
+             "waitsound" => {
+                 // Cmd_waitsound (src/battle_anim.c:1526-1553): the *sound* task
+-                // count first, then the same SE drain `end` does.
+-                if self.se_wait_step(self.sound_tasks.is_empty()) {
++                // count first, then the same SE drain `end` does.  The count is
++                // the previous frame's (see `gates`).
++                if self.se_wait_step(self.gate_view().sound_tasks == 0) {
+                     self.wait = 1;
+                 } else {
+                     self.pc += 1;
+@@ -7361,6 +7442,65 @@ mod tests {
+             r#"["createsprite","gStringWrapSpriteTemplate",1,2,6,10]"#), 51);
+     }
+ 
++    /// M1035 step 0 (temporary): the port's own per-frame script timeline for
++    /// one move, printed as the same columns the ROM's `endgates` probe
++    /// writes (`sBattleAnimScriptPtr` / `sAnimFramesToWait` /
++    /// `gAnimScriptCallback` / `gAnimVisualTaskCount`), so the two tables can
++    /// be diffed line by line.
++    ///
++    /// Run with `cargo test -p firered-app --lib m1035_trace -- --nocapture`.
++    #[test]
++    fn m1035_trace() {
++        let name = std::env::var("M1035_MOVE").unwrap_or_else(|_| "ROCK_TOMB".into());
++        for mv in name.split(',') {
++            let d = MoveAnimsDb::shared();
++            let mut a = MoveAnim::new(d, mv, true, false, 0).unwrap();
++            println!("== {mv}");
++            println!("frame\tpc\top\twait\tcb\ttasks\tsprites\tcounted\tsum");
++            for _ in 0..240 {
++                if a.is_done() {
++                    break;
++                }
++                let before = a.spawn_log.len();
++                a.tick();
++                let op = a.entry.get(a.pc).map(|c| c.op()).unwrap_or("END");
++                let counted = a.sprites.iter().filter(|s| s.counted).count();
++                let spawned: Vec<String> = a.spawn_log[before..]
++                    .iter()
++                    .map(|s| format!("{}:{}", s.kind, s.name))
++                    .collect();
++                let live: Vec<String> = a
++                    .sprites
++                    .iter()
++                    .map(|s| {
++                        let (dx, dy) = MoveAnim::offset(s);
++                        format!("{}@{}({},{})d({},{})", s.template, s.age, s.x, s.y, dx, dy)
++                    })
++                    .collect();
++                println!(
++                    "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\tspawn={}",
++                    a.frame,
++                    a.pc,
++                    op,
++                    a.wait,
++                    match a.callback {
++                        Callback::Run => "Run",
++                        Callback::WaitFrames => "WAIT",
++                    },
++                    a.visual_tasks.len(),
++                    a.sprites.len(),
++                    counted,
++                    a.visual_tasks.len() + counted,
++                    spawned.join("+"),
++                );
++                if !live.is_empty() {
++                    println!("    live {}", live.join(" "));
++                }
++            }
++            println!("== {mv} done at frame {}", a.frame);
++        }
++    }
++
+     #[test]
+     fn waitforvisualfinish_polls_until_tasks_clear() {
+         // One hit splat spawned at frame 1: `args[3] = 0` is the eight-frame
+diff --git a/firered/scripts/move_animation_differential.py b/firered/scripts/move_animation_differential.py
+index 86b29a6f..fb8de39b 100644
+--- a/firered/scripts/move_animation_differential.py
++++ b/firered/scripts/move_animation_differential.py
+@@ -1285,6 +1285,7 @@ class PyInterpreter:
+         visual_tasks = []  # [machine, lifetime_estimate]
+         sound_tasks = []   # dicts: {next, interval, remaining}
+         sfx = []
++        deferred = [0, 0, 0]  # M1035: the tick's callback deaths (see gate_view)
+         se_until = [0, 0]  # M876: gMPlayInfo_SE1/SE2, the frame each runs out
+         se_wait = 0        # sSoundAnimFramesToWait
+         mon_bg = [False]   # sMonAnimTaskIdArray[0]: the monbg copy is live
+@@ -1353,13 +1354,21 @@ class PyInterpreter:
+                 fade[0].update()
+             if env["hw_fade"][0] is not None:
+                 env["hw_fade"][0].tick()
+-            sprites = [s for s in sprites if sprite_step(s[0], env)]
++            keep = []
++            for s in sprites:
++                if sprite_step(s[0], env):
++                    keep.append(s)
++                elif s[4]:
++                    # DestroyAnimSprite's gAnimVisualTaskCount-- (M1035): the
++                    # script's own gates only see it on the *next* frame.
++                    deferred[0] += 1
++            sprites = keep
+             keep = []
+             for t in visual_tasks:
+                 if task_step(t[0], env):
+                     keep.append(t)
+-                elif t[0][0] == "shake":
+-                    pass
++                else:
++                    deferred[1] += 1
+             visual_tasks = keep
+             # sprites a task created this frame first step next frame
+             sprites.extend(env.pop("spawned", []))
+@@ -1369,7 +1378,18 @@ class PyInterpreter:
+                     play_se(st["song"], st["next"])
+                     st["remaining"] -= 1
+                     st["next"] += st["interval"]
++            before = len(sound_tasks)
+             sound_tasks = [s for s in sound_tasks if s["remaining"] > 0]
++            deferred[2] += before - len(sound_tasks)
++
++        def gate_view():
++            """The counters the script's own gates read this frame (M1035):
++            the live ones plus the deaths the frame's callbacks have already
++            applied — the ROM runs the script in `callback1`, before
++            `AnimateSprites`/`RunTasks` in `callback2`."""
++            return (len(visual_tasks) + deferred[1],
++                    sum(1 for s in sprites if s[4]) + deferred[0],
++                    len(sound_tasks) + deferred[2])
+ 
+         def exec_one():
+             nonlocal pc, wait, callback, active, cur_tag, entry_name, stream, se_wait, se_until
+@@ -1446,7 +1466,8 @@ class PyInterpreter:
+                 callback = "wait"
+                 pc += 1
+             elif op == "waitforvisualfinish":
+-                if not visual_tasks and not any(s[4] for s in sprites):
++                counts = gate_view()
++                if counts[0] == 0 and counts[1] == 0:
+                     pc += 1
+                     wait = 0
+                 else:
+@@ -1468,17 +1489,18 @@ class PyInterpreter:
+                     wait = 1
+             elif op == "end":
+                 # Cmd_end: the task counts first, then the SE drain (M876).
++                counts = gate_view()
+                 if se_wait_step(
+-                    not visual_tasks
+-                    and not any(s[4] for s in sprites)
+-                    and not sound_tasks
++                    counts[0] == 0
++                    and counts[1] == 0
++                    and counts[2] == 0
+                     and not mon_bg[0]
+                 ):
+                     wait = 1
+                 else:
+                     active = False
+             elif op == "waitsound":
+-                if se_wait_step(not sound_tasks):
++                if se_wait_step(gate_view()[2] == 0):
+                     wait = 1
+                 else:
+                     pc += 1
+@@ -1566,6 +1588,7 @@ class PyInterpreter:
+ 
+         while active and frame < max_frames:
+             frame += 1
++            deferred[0] = deferred[1] = deferred[2] = 0
+             tick_tasks()
+             if callback == "wait":
+                 if wait <= 0:
