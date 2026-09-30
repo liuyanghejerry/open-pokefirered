@@ -3544,6 +3544,23 @@ enum Callback {
     WaitFrames,
 }
 
+/// One frame's worth of the counters the script's own gates read.  It is both
+/// the *view* [`MoveAnim::gate_view`] hands the script (the live lists plus the
+/// deaths the frame's own callbacks have just applied, which the script must
+/// not see yet — see [`MoveAnim::deferred_deaths`]) and the tally of those
+/// deferred deaths itself, so the two can be added apart.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub struct GateCounters {
+    /// `gAnimVisualTaskCount`'s task half.
+    pub visual_tasks: usize,
+    /// The same counter's sprite half (the `createsprite` sprites).
+    pub counted_sprites: usize,
+    /// `gAnimSoundTaskCount`.
+    pub sound_tasks: usize,
+    /// `sMonAnimTaskIdArray[0..1]`'s "still live" bits (`monbg`).
+    pub mon_bg: [bool; 2],
+}
+
 /// Interpreter over one move's animation command stream.
 pub struct MoveAnim<'a> {
     db: &'a MoveAnimsDb,
@@ -3653,6 +3670,27 @@ pub struct MoveAnim<'a> {
     pub sprites: Vec<AnimSprite>,
     visual_tasks: Vec<LiveTask>,
     sound_tasks: Vec<SoundTask>,
+    /// What the script's own gates see this frame — the counters as of the
+    /// **end of the previous one**.
+    ///
+    /// The ROM runs the two halves of a frame in two different callbacks:
+    /// the anim script in `gMain.callback1` (`BattleMainCB1` →
+    /// `gBattleMainFunc` + the battler controllers → `gAnimScriptCallback`,
+    /// src/battle_main.c:2204-2209, battle_controller_player.c:2355) and
+    /// every sprite/task callback in `callback2` (`BattleMainCB2` →
+    /// `AnimateSprites` + `RunTasks`, :1447-1455; `main.c` calls callback1
+    /// before callback2).  So `gAnimVisualTaskCount` / `gAnimSoundTaskCount`
+    /// are read by the script a frame *before* the death it gates on has
+    /// happened in that same frame — M1035 measured it on ROCK_TOMB: the
+    /// terrain task's last body call runs in frame 25 (`gAnimVisualTaskCount`
+    /// 1 → 0 across that frame) and the script's `waitforvisualfinish` only
+    /// lets go on frame 26.  The port used to hand the script the counts the
+    /// same frame's `tick_tasks` had just left, which released every counted
+    /// gate one frame early.  What the counters gain *this* frame is still
+    /// visible (the script's own `createvisualtask`/`createsprite` bump them
+    /// in place), so only the callbacks' deaths are deferred — see
+    /// [`MoveAnim::gate_view`].
+    deferred_deaths: GateCounters,
     /// `gMPlayInfo_SE1` / `gMPlayInfo_SE2` (`IsSEPlaying`, src/sound.c:612-619):
     /// the frame each player's current cue runs out of *sequence*. The port
     /// reads a cue's own pattern off the rendered SE table
@@ -3769,6 +3807,7 @@ impl<'a> MoveAnim<'a> {
             sprites: Vec::new(),
             visual_tasks: Vec::new(),
             sound_tasks: Vec::new(),
+            deferred_deaths: GateCounters::default(),
             se_until: [0, 0],
             se_wait: 0,
             mon_bg_task: [false, false],
@@ -4192,9 +4231,33 @@ impl<'a> MoveAnim<'a> {
     /// one `Cmd_createsprite` made.  A sprite a *callback* made with
     /// `CreateSpriteAndAnimate` — `AnimWishStar_Step`'s mini twinkling stars —
     /// is in `gSprites` but never in the count, so `waitforvisualfinish` and
-    /// `end` cannot see it.
+    /// `end` cannot see it.  The gates themselves read that half through
+    /// [`MoveAnim::gate_view`] (M1035); only the tests ask this question
+    /// directly now.
+    #[cfg(test)]
     fn counted_sprite_alive(&self) -> bool {
         self.sprites.iter().any(|sp| sp.counted)
+    }
+
+    /// The counters the script's own gates (`waitforvisualfinish`, `end`,
+    /// `waitsound`) read this frame: the live counts plus whatever the
+    /// frame's sprite/task callbacks have just destroyed, which the script
+    /// must not see yet (see [`MoveAnim::deferred_deaths`]).
+    fn gate_view(&self) -> GateCounters {
+        GateCounters {
+            visual_tasks: self.visual_tasks.len() + self.deferred_deaths.visual_tasks,
+            counted_sprites: self
+                .sprites
+                .iter()
+                .filter(|s| s.counted)
+                .count()
+                + self.deferred_deaths.counted_sprites,
+            sound_tasks: self.sound_tasks.len() + self.deferred_deaths.sound_tasks,
+            // `sMonAnimTaskIdArray` is released by `Task_ClearMonBg`, whose
+            // own run counter the port models in `tick` (M1023 pinned the
+            // release frame against the probe), so it is not deferred here.
+            mon_bg: self.mon_bg_task,
+        }
     }
 
     /// `sprite->x2` / `y2` as the sprite's own callback left them: several
@@ -4307,6 +4370,10 @@ impl<'a> MoveAnim<'a> {
 
         // Task/sprite callbacks run before the script callback this frame;
         // the palette-fade singleton ticks once per frame.
+        // The script's gates see the counters the frame's own callbacks have
+        // not touched yet (see `deferred_deaths`): reset the tick's tally
+        // before `tick_tasks` fills it in.
+        self.deferred_deaths = GateCounters::default();
         self.tick_tasks();
         // `Task_ClearMonBg` (src/battle_anim.c:792-813): created by
         // `clearmonbg`, the first run only counts and the work — releasing the
@@ -4382,6 +4449,7 @@ impl<'a> MoveAnim<'a> {
                 target_slot,
                 rng: &mut rng,
             };
+            let mut dead_sprites = 0usize;
             self.sprites.retain_mut(|s| {
                 // The callback runs first and sees the affine runner's flag as
                 // of the previous frame (`AnimateSprites` calls them in that
@@ -4397,13 +4465,20 @@ impl<'a> MoveAnim<'a> {
                         affine.tick();
                     }
                     s.age += 1;
+                } else if s.counted {
+                    // `DestroyAnimSprite` takes it out of
+                    // `gAnimVisualTaskCount` — a death the script's own gates
+                    // do not see until the next frame (`gates`).
+                    dead_sprites += 1;
                 }
                 alive
             });
+            self.deferred_deaths.counted_sprites += dead_sprites;
 
             // Visual tasks: a shake task that is still alive this frame is
             // logged with the offset it left on its sprite.
             let mut shake_events: Vec<FxEvent> = Vec::new();
+            let mut dead_tasks = 0usize;
             self.visual_tasks.retain_mut(|t| {
                 let alive = t.machine.step(&mut ctx);
                 if alive {
@@ -4420,9 +4495,12 @@ impl<'a> MoveAnim<'a> {
                             });
                         }
                     }
+                } else {
+                    dead_tasks += 1;
                 }
                 alive
             });
+            self.deferred_deaths.visual_tasks += dead_tasks;
             self.fx_log.extend(shake_events);
         }
         self.palette_fade = fade;
@@ -4463,7 +4541,9 @@ impl<'a> MoveAnim<'a> {
             self.play_se(ev.song, ev.frame);
         }
         self.sfx_log.extend(due);
+        let before = self.sound_tasks.len();
         self.sound_tasks.retain(|st| !st.done());
+        self.deferred_deaths.sound_tasks += before - self.sound_tasks.len();
     }
 
     // ----- command execution (one command per call) -----
@@ -4501,7 +4581,13 @@ impl<'a> MoveAnim<'a> {
                 self.pc += 1;
             }
             "waitforvisualfinish" => {
-                if self.visual_tasks.is_empty() && !self.counted_sprite_alive() {
+                // Cmd_waitforvisualfinish (src/battle_anim.c:436-447) re-reads
+                // `gAnimVisualTaskCount` every frame it is blocked (it leaves
+                // `sAnimFramesToWait = 1` and the callback stays
+                // `RunAnimScriptCommand`), but the count it reads is the one
+                // the *previous* frame left (M1035's frame table).
+                let counts = self.gate_view();
+                if counts.visual_tasks == 0 && counts.counted_sprites == 0 {
                     self.pc += 1;
                     self.wait = 0;
                 } else {
@@ -4540,11 +4626,12 @@ impl<'a> MoveAnim<'a> {
                 // Cmd_end (src/battle_anim.c:466-513): the visual tasks, the
                 // sound ones and the `monbg` copies' own live tasks first,
                 // then whatever SE is still playing.
-                let tasks_done = self.visual_tasks.is_empty()
-                    && !self.counted_sprite_alive()
-                    && self.sound_tasks.is_empty()
-                    && !self.mon_bg_task[0]
-                    && !self.mon_bg_task[1];
+                let counts = self.gate_view();
+                let tasks_done = counts.visual_tasks == 0
+                    && counts.counted_sprites == 0
+                    && counts.sound_tasks == 0
+                    && !counts.mon_bg[0]
+                    && !counts.mon_bg[1];
                 if self.se_wait_step(tasks_done) {
                     self.wait = 1;
                 } else {
@@ -4794,8 +4881,9 @@ impl<'a> MoveAnim<'a> {
             }
             "waitsound" => {
                 // Cmd_waitsound (src/battle_anim.c:1526-1553): the *sound* task
-                // count first, then the same SE drain `end` does.
-                if self.se_wait_step(self.sound_tasks.is_empty()) {
+                // count first, then the same SE drain `end` does.  The count is
+                // the previous frame's (see `gates`).
+                if self.se_wait_step(self.gate_view().sound_tasks == 0) {
                     self.wait = 1;
                 } else {
                     self.pc += 1;
@@ -5630,7 +5718,21 @@ impl<'a> MoveAnim<'a> {
             // the target's centre.  args[2] is the "duration" operand that
             // InitAnimLinearTranslationWithSpeed turns into a per-frame speed
             // (|dx| << 8) / args[2] in data[0] — and AnimTranslateLinear
-            // counts *that* down, so the sprite lives speed+1 calls.
+            // counts *that* down.
+            //
+            // The ROM runs the sprite's own callback on its creation frame too
+            // (`CreateSpriteAndAnimate` hands it straight to that frame's
+            // `AnimateSprites`, M1031 §1.5), so its `data[0]` already reads one
+            // less there; this machine's first step is the frame *after* the
+            // creation, so the countdown starts one lower to land on the same
+            // frame.  M1036's probe of STRING_SHOT's own `gSprites` is the
+            // measurement: every thread's in-use run is exactly 42 frames with
+            // `d0` walking 41 → 0 (slot 3: frames 36..77, gone at 78; the 104px
+            // / 512 gap and speed), where the un-shifted count left the port's
+            // sprite alive one frame long — and the ROM's own
+            // `gAnimVisualTaskCount` (0 at f129, the script's next command on
+            // f130) is what the `battle_move_anim_stringshot` oracle scene
+            // gates.
             "gWebThreadSpriteTemplate" => {
                 let a = *self.anchor(ANIM_ATTACKER);
                 let t = *self.anchor(ANIM_TARGET);
@@ -5640,8 +5742,9 @@ impl<'a> MoveAnim<'a> {
                     a.coord_x() + arg(0)
                 };
                 let duration = arg(2).max(1);
+                let calls = ((t.coord_x() - init_x).abs() << 8) / duration;
                 SpriteMachine::Countdown {
-                    left: ((t.coord_x() - init_x).abs() << 8) / duration,
+                    left: (calls - 1).max(0),
                 }
             }
             // AnimEyeSparkle_Step (battle_anim_effects_2.c:1027-1031): dies
@@ -6841,7 +6944,10 @@ mod tests {
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 200);
         assert_eq!(sfx, vec![(1, 0, 63), (12, 0, 63), (23, 0, 63)]);
-        assert_eq!(frames, 23, "end waits for the sound task to finish");
+        assert_eq!(
+            frames, 24,
+            "end waits for the sound task, and reads its count a frame late (M1035)"
+        );
     }
 
     #[test]
@@ -6850,7 +6956,7 @@ mod tests {
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 200);
         assert_eq!(sfx, vec![(7, 0, -64)]);
-        assert_eq!(frames, 7);
+        assert_eq!(frames, 8, "the task's own SE lands at 7, `end` a frame on (M1035)");
     }
 
     /// M876 / `Cmd_end`'s SE tail (src/battle_anim.c:479-490): once the tasks
@@ -6916,7 +7022,9 @@ mod tests {
     #[test]
     fn a_running_task_restarts_the_se_countdown() {
         // The eye sparkle lives 22 frames; the 207-frame earthquake cue runs
-        // past it, so the halt's 90 start once the sprite is gone.
+        // past it, so the halt's 90 start once the sprite is gone — on the
+        // frame after it, which is when `end`'s gate first reads the count the
+        // previous frame left (M1035).
         let d = db(
             r#"{"E":[["playse",227],["createsprite","gEyeSparkleSpriteTemplate",0,2,0,0],["end"]]}"#,
         );
@@ -6926,7 +7034,7 @@ mod tests {
             frames > 91 && frames < 207,
             "the halt is pushed past the plain 90 (got {frames})"
         );
-        assert_eq!(frames, 112, "22 frames of sprite, then the 90-frame halt");
+        assert_eq!(frames, 113, "22 frames of sprite, then the 90-frame halt");
     }
 
     /// `Cmd_waitsound` (src/battle_anim.c:1526-1553) watches the *sound* task
@@ -7017,9 +7125,10 @@ mod tests {
     #[test]
     fn hit_splat_lives_for_its_affine_animation() {
         // (variant, the scale the creation frame leaves, visible frames, the
-        // trailing SE's frame = the destroy call).
+        // frame the trailing SE lands on — one past the destroy call, because
+        // the poll behind it reads the counts the frame before (M1035)).
         for (variant, scale, life, end) in
-            [(0, 0x100, 10, 11), (1, 216, 11, 12), (2, 176, 11, 12), (3, 128, 11, 12)]
+            [(0, 0x100, 10, 12), (1, 216, 11, 13), (2, 176, 11, 13), (3, 128, 11, 13)]
         {
             let d = db(&format!(
                 r#"{{"E":[["createsprite","gBasicHitSplatSpriteTemplate",0,2,0,0,1,{variant}],
@@ -7191,8 +7300,9 @@ mod tests {
     #[test]
     fn persistent_splat_stays_up_for_args4() {
         // Variant 0's affine is ten frames (eight held + the END call), the
-        // swap is one more, then the timer's `args[4]` calls.
-        for (timer, end) in [(0, 11), (1, 12), (8, 19)] {
+        // swap is one more, then the timer's `args[4]` calls — and the SE
+        // lands on the frame after the dissolve, when the poll sees it (M1035).
+        for (timer, end) in [(0, 12), (1, 13), (8, 20)] {
             let d = db(&format!(
                 r#"{{"E":[["createsprite","gPersistHitSplatSpriteTemplate",0,2,-10,-8,1,0,{timer}],
                               ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}"#));
@@ -7236,7 +7346,7 @@ mod tests {
         assert!(a.sprites().is_empty());
         assert!(!a.spawn_log[0].default_lifetime, "not a fallback any more");
         assert_eq!(spawn_end_frame(
-            r#"["createsprite","gCrossImpactSpriteTemplate",0,3,0,0,1,20]"#), 22);
+            r#"["createsprite","gCrossImpactSpriteTemplate",0,3,0,0,1,20]"#), 23);
         // args[2] picks the battler and the art is the cross impact's own.
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         a.tick();
@@ -7282,10 +7392,10 @@ mod tests {
         assert_eq!(sp.side, ANIM_TARGET, "the script flags ANIM_TARGET");
         assert_eq!(sp.kind, SpriteKind::Particle);
         // `args[2] = 6` calls in all — the creation frame's own included — and
-        // then the call that finds the counter 0 destroys it: the SE lands on
-        // frame 7.
+        // then the call that finds the counter 0 destroys it: the poll behind
+        // it reads the count the frame before (M1035), so the SE lands on 8.
         assert_eq!(spawn_end_frame(
-            r#"["createsprite","gSleepPowderParticleSpriteTemplate",1,2,-30,-22,6,512,64,64]"#), 7);
+            r#"["createsprite","gSleepPowderParticleSpriteTemplate",1,2,-30,-22,6,512,64,64]"#), 8);
 
         // A negative speed floors through the s16 shift (the ROM's `>> 8`).
         let d = db(r#"{"E":[["createsprite","gPoisonPowderParticleSpriteTemplate",1,2,0,0,4,-512,64,64],
@@ -7358,7 +7468,68 @@ mod tests {
         assert!(seen[49].is_some(), "up on its 50th frame");
         assert!(seen[50].is_none(), "the 51st call destroys it");
         assert_eq!(spawn_end_frame(
-            r#"["createsprite","gStringWrapSpriteTemplate",1,2,6,10]"#), 51);
+            r#"["createsprite","gStringWrapSpriteTemplate",1,2,6,10]"#), 52);
+    }
+
+    /// M1035 step 0 (temporary): the port's own per-frame script timeline for
+    /// one move, printed as the same columns the ROM's `endgates` probe
+    /// writes (`sBattleAnimScriptPtr` / `sAnimFramesToWait` /
+    /// `gAnimScriptCallback` / `gAnimVisualTaskCount`), so the two tables can
+    /// be diffed line by line.
+    ///
+    /// Run with
+    /// `cargo test -p firered-app --lib m1035_trace -- --ignored --nocapture`.
+    #[ignore = "M1035 diagnostic: prints a 240-frame timeline; run it with --ignored"]
+    #[test]
+    fn m1035_trace() {
+        let name = std::env::var("M1035_MOVE").unwrap_or_else(|_| "ROCK_TOMB".into());
+        for mv in name.split(',') {
+            let d = MoveAnimsDb::shared();
+            let mut a = MoveAnim::new(d, mv, true, false, 0).unwrap();
+            println!("== {mv}");
+            println!("frame\tpc\top\twait\tcb\ttasks\tsprites\tcounted\tsum");
+            for _ in 0..240 {
+                if a.is_done() {
+                    break;
+                }
+                let before = a.spawn_log.len();
+                a.tick();
+                let op = a.entry.get(a.pc).map(|c| c.op()).unwrap_or("END");
+                let counted = a.sprites.iter().filter(|s| s.counted).count();
+                let spawned: Vec<String> = a.spawn_log[before..]
+                    .iter()
+                    .map(|s| format!("{}:{}", s.kind, s.name))
+                    .collect();
+                let live: Vec<String> = a
+                    .sprites
+                    .iter()
+                    .map(|s| {
+                        let (dx, dy) = MoveAnim::offset(s);
+                        format!("{}@{}({},{})d({},{})", s.template, s.age, s.x, s.y, dx, dy)
+                    })
+                    .collect();
+                println!(
+                    "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\tspawn={}",
+                    a.frame,
+                    a.pc,
+                    op,
+                    a.wait,
+                    match a.callback {
+                        Callback::Run => "Run",
+                        Callback::WaitFrames => "WAIT",
+                    },
+                    a.visual_tasks.len(),
+                    a.sprites.len(),
+                    counted,
+                    a.visual_tasks.len() + counted,
+                    spawned.join("+"),
+                );
+                if !live.is_empty() {
+                    println!("    live {}", live.join(" "));
+                }
+            }
+            println!("== {mv} done at frame {}", a.frame);
+        }
     }
 
     #[test]
@@ -7371,8 +7542,10 @@ mod tests {
         );
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 100);
-        assert_eq!(sfx, vec![(11, 0, 63)], "splat spawned at 1, gone at 11");
-        assert_eq!(frames, 11);
+        // The splat is gone on its eleventh frame; the poll's own frame reads
+        // the count the frame before it ran (M1035), so the SE lands on 12.
+        assert_eq!(sfx, vec![(12, 0, 63)], "splat spawned at 1, gone at 11, released at 12");
+        assert_eq!(frames, 12);
     }
 
     /// M877 / `AnimTask_HorizontalShake` (battle_anim_ground.c:555-640): the
@@ -7404,9 +7577,9 @@ mod tests {
         // The task's own life: the frame it is created on, 2 frames per write
         // of the 50-write opening phase, 8 frames per amplitude step (13 down
         // to 0 is 12 of them — the opening phase's own `tHorizOffset--` is the
-        // first), and the restoring frame.  `waitforvisualfinish` and `end`
-        // ride the last one.
-        assert_eq!(frames, 1 + 100 + 96 + 1);
+        // first), the restoring frame, and the poll's own frame behind it —
+        // `waitforvisualfinish` reads the counters the frame before (M1035).
+        assert_eq!(frames, 1 + 100 + 96 + 1 + 1);
         assert_eq!(a.terrain_x(), 0, "and the scroll is back where it started");
     }
 
@@ -7562,8 +7735,10 @@ mod tests {
         );
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 100);
-        assert_eq!(sfx[0].0, 15, "fade 0→8 clears after 15 updates, dead at 15");
-        assert_eq!(frames, 15);
+        // The sprite dies with the fade on its fifteenth frame; the poll's own
+        // frame reads the count the frame before (M1035), so the SE lands on 16.
+        assert_eq!(sfx[0].0, 16, "fade 0→8 clears after 15 updates, the SE at 16");
+        assert_eq!(frames, 16);
     }
 
     /// M875 / `UnpackSelectedBattlePalettes` (battle_anim_normal.c:320-330):
@@ -7703,40 +7878,43 @@ mod tests {
     #[test]
     fn lunge_sprite_lives_two_legs() {
         // DoHorizontalLunge(args[0]=8): 8 frames out, reversed, 8 back,
-        // destroyed on the following step -> poll clears at T+18.
+        // destroyed on the following step -> the poll releases a frame later
+        // (M1035), at T+19.
         let d = db(
             r#"{"E":[["createsprite","gHorizontalLungeSpriteTemplate",0,0,8,2,0],["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#,
         );
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 200);
-        assert_eq!(sfx[0].0, 19, "2*8+2 = 18 frames, free at 19");
-        assert_eq!(frames, 19);
+        assert_eq!(sfx[0].0, 20, "2*8+2 = 18 frames, free at 20");
+        assert_eq!(frames, 20);
     }
 
     #[test]
     fn fist_foot_counts_args2() {
         // AnimBasicFistOrFoot: WaitAnimForDuration(data[0]=args[2]=10) ->
-        // destroyed on the step finding the counter 0 (T+11).
+        // destroyed on the step finding the counter 0 (T+11), the poll's own
+        // frame a frame behind it (M1035).
         let d = db(
             r#"{"E":[["createsprite","gFistFootSpriteTemplate",0,2,0,0,10,1,0],["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#,
         );
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 200);
-        assert_eq!(sfx[0].0, 12);
-        assert_eq!(frames, 12);
+        assert_eq!(sfx[0].0, 13);
+        assert_eq!(frames, 13);
     }
 
     #[test]
     fn blend_battle_anim_pal_is_args_driven() {
         // delay args[1]=0, start args[2]=0, target args[3]=4: destroyed on
-        // the step finding y == 4 (|4-0| frames after the init step).
+        // the step finding y == 4 (|4-0| frames after the init step) and the
+        // poll's own frame behind it (M1035).
         let d = db(
             r#"{"E":[["createvisualtask","AnimTask_BlendBattleAnimPal",2,1,0,0,4,0],["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#,
         );
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         let (frames, sfx) = run(&mut a, 200);
-        assert_eq!(sfx[0].0, 5);
-        assert_eq!(frames, 5);
+        assert_eq!(sfx[0].0, 6);
+        assert_eq!(frames, 6);
     }
 
     #[test]
@@ -7827,10 +8005,12 @@ mod tests {
             guard += 1;
         }
         // created on frame 1: the write at 1 is clobbered in the same frame,
-        // then amp on 3,4 and 7,8, and the task dies on 11 writing 0.
-        assert_eq!(written, vec![0, 0, 3, 3, 0, 0, 3, 3, 0, 0, 0]);
-        assert_eq!(drawn, vec![0, 0, 0, 3, 3, 0, 0, 3, 3, 0, 0]);
-        assert_eq!(a.frame, 11, "the task's own life bounds the animation");
+        // then amp on 3,4 and 7,8, and the task dies on 11 writing 0 — the
+        // twelfth entry is the script's own poll frame, which only sees the
+        // death on the next frame (M1035) and writes nothing.
+        assert_eq!(written, vec![0, 0, 3, 3, 0, 0, 3, 3, 0, 0, 0, 0]);
+        assert_eq!(drawn, vec![0, 0, 0, 3, 3, 0, 0, 3, 3, 0, 0, 0]);
+        assert_eq!(a.frame, 12, "the task's own life + the script's own poll frame");
 
         // ShakeMon2 is the *full* square wave: +amp then -amp, never 0.  The
         // ROM reads (POISON STING, amp 2, repeats 5) -2 -2 +2 +2 -2 -2 +2 +2
@@ -7847,8 +8027,8 @@ mod tests {
             drawn.push(a.mon_shake().0);
             guard += 1;
         }
-        assert_eq!(written, vec![-2, -2, 2, 2, -2, -2, 2, 2, 0]);
-        assert_eq!(drawn, vec![0, -2, -2, 2, 2, -2, -2, 2, 2]);
+        assert_eq!(written, vec![-2, -2, 2, 2, -2, -2, 2, 2, 0, 0]);
+        assert_eq!(drawn, vec![0, -2, -2, 2, 2, -2, -2, 2, 2, 0]);
     }
 
     /// M1021: the same field's **vertical** half, frame for frame.  The tasks
@@ -7874,10 +8054,10 @@ mod tests {
             xs.push(a.live_mon_shake().0);
             guard += 1;
         }
-        assert_eq!(written, vec![0, 0, 3, 3, 0, 0, 3, 3, 0, 0, 0]);
-        assert_eq!(drawn, vec![0, 0, 0, 3, 3, 0, 0, 3, 3, 0, 0]);
+        assert_eq!(written, vec![0, 0, 3, 3, 0, 0, 3, 3, 0, 0, 0, 0]);
+        assert_eq!(drawn, vec![0, 0, 0, 3, 3, 0, 0, 3, 3, 0, 0, 0]);
         assert!(xs.iter().all(|&x| x == 0), "an amp_x of 0 never moves x");
-        assert_eq!(a.frame, 11, "the task's own life bounds the animation");
+        assert_eq!(a.frame, 12, "the task's own life + the script's own poll frame");
 
         // `ShakeMonInPlace` walks ±2·amp around what the sprite already carries
         // on both axes too (the x series here is the one the test above pins).
@@ -7893,8 +8073,8 @@ mod tests {
             drawn.push(a.mon_shake().1);
             guard += 1;
         }
-        assert_eq!(written, vec![-2, 2, 2, -2, -2, 0]);
-        assert_eq!(drawn, vec![0, -2, 2, 2, -2, -2]);
+        assert_eq!(written, vec![-2, 2, 2, -2, -2, 0, 0]);
+        assert_eq!(drawn, vec![0, -2, 2, 2, -2, -2, 0]);
     }
 
     /// `AnimTask_ShakeMon2`'s full square wave on both axes at once: with
@@ -7925,7 +8105,7 @@ mod tests {
             frames += 1;
             guard += 1;
         }
-        assert_eq!(frames, 9, "five repeats, one write a frame, plus the clear");
+        assert_eq!(frames, 10, "five repeats, one write a frame, plus the clear");
         assert_eq!(a.live_mon_shake(), (0, 0, 0, 0), "cleared on the last write");
     }
 
@@ -7979,6 +8159,7 @@ mod tests {
                 (-17, 11),
                 (-24, 6),
                 (0, 0), // the dying call: `(-17, 11)` written, then cleared
+                (0, 0), // the script's own poll frame: nothing writes it (M1035)
             ],
             "the live `x2`/`y2` writes — the ROM probe's own six pairs, bounded \
              by the invisible opening call and the clear"
@@ -7993,10 +8174,11 @@ mod tests {
                 (0, 12),
                 (-17, 11),
                 (-24, 6),
+                (0, 0),
             ],
             "and the screen takes every one of them a frame later"
         );
-        assert_eq!(a.frame, 7, "the task's own life bounds the animation");
+        assert_eq!(a.frame, 8, "the task's own life + the script's own poll frame");
         assert_eq!(
             (a.live_mon_shake().2, a.live_mon_shake().3),
             (0, 0),
@@ -8004,8 +8186,8 @@ mod tests {
         );
         assert_eq!(
             (a.mon_shake().2, a.mon_shake().3),
-            (-24, 6),
-            "…and the frame it drew was still the previous write's"
+            (0, 0),
+            "…and the frame the script ends on drew that clear"
         );
     }
 
@@ -8045,13 +8227,14 @@ mod tests {
         };
         let (player_x, player_y) = xs(&respect, true);
         let (foe_x, foe_y) = xs(&respect, false);
-        assert_eq!(player_x, vec![16, 24, 16, 0, -17, -24, 0]);
+        // Seven writes and the script's own poll frame behind the task (M1035).
+        assert_eq!(player_x, vec![16, 24, 16, 0, -17, -24, 0, 0]);
         // The mirror is on the *amplitude* before the `>> 8`, so the two paths
         // are not each other's exact negation: `(-24 * 181) >> 8` floors to
         // -17 where `-(24 * 181 >> 8)` would be -16.
-        assert_eq!(foe_x, vec![-17, -24, -17, 0, 16, 24, 0]);
+        assert_eq!(foe_x, vec![-17, -24, -17, 0, 16, 24, 0, 0]);
         assert_eq!(foe_y, player_y, "only the width is mirrored");
-        assert_eq!(player_y, vec![2, 6, 11, 12, 11, 6, 0]);
+        assert_eq!(player_y, vec![2, 6, 11, 12, 11, 6, 0, 0]);
 
         let (plain_x, _) = xs(&plain, false);
         assert_eq!(plain_x, player_x, "the plain task never mirrors");
@@ -8078,13 +8261,15 @@ mod tests {
             guard += 1;
         }
         // 64 calls: the creation frame's two, then one a frame, the last of
-        // them the one that destroys the task.
-        assert_eq!(xs.len(), 63);
-        assert_eq!(a.frame, 63);
+        // them the one that destroys the task — plus the script's own poll
+        // frame, which only sees the death on the next one (M1035).
+        assert_eq!(xs.len(), 64);
+        assert_eq!(a.frame, 64);
         assert_eq!(xs[31], 0, "the first lap's wrap lands on the origin");
         assert_ne!(xs[30], 0, "…and the write before it is still off it");
         assert_eq!(xs[32..62], xs[0..30], "the second lap repeats the first");
         assert_eq!(xs[62], 0, "the 64th call clears the sprite and dies");
+        assert_eq!(xs[63], 0, "and the poll frame behind it writes nothing");
     }
 
     /// Two shake tasks on the same sprite write *one* field, like the ROM's
@@ -8144,8 +8329,8 @@ mod tests {
             drawn.push(a.mon_shake().0);
             guard += 1;
         }
-        assert_eq!(written, vec![-2, 2, 2, -2, -2, 0]);
-        assert_eq!(drawn, vec![0, -2, 2, 2, -2, -2]);
+        assert_eq!(written, vec![-2, 2, 2, -2, -2, 0, 0]);
+        assert_eq!(drawn, vec![0, -2, 2, 2, -2, -2, 0]);
     }
 
     /// `AnimTask_Splash` (MUD_SPORT): one hop is 38 body calls — eight frames
@@ -8177,13 +8362,16 @@ mod tests {
         assert_eq!(hop.len(), 38);
         assert_eq!(&dy[..38], &hop[..], "the first hop");
         assert_eq!(&dy[38..76], &hop[..], "the second hop repeats it");
-        assert_eq!(dy.len(), 76, "two hops and the script is out");
-        assert_eq!(a.frame, 76, "38 calls a hop, created on the first frame");
+        // …plus the `waitforvisualfinish` poll frame that sees the last call's
+        // death (M1035).
+        assert_eq!(dy.len(), 77, "two hops, and the script a frame behind");
+        assert_eq!(a.frame, 77, "38 calls a hop, created on the first frame");
     }
 
     /// `AnimTask_Splash` with a hop count of 0 destroys itself inside its own
     /// init, and the hop count is what bounds the task: six hops (MUD_SPORT's
-    /// own call) is 228 frames of the script held open by `end`.
+    /// own call) is 228 frames of the task, and the script's own `end` rides
+    /// the poll frame that reads the last call's death (M1035) — 229.
     #[test]
     fn anim_task_splash_ends_after_the_last_hop() {
         let d = db(
@@ -8195,7 +8383,7 @@ mod tests {
             a.tick();
             guard += 1;
         }
-        assert_eq!(a.frame, 228, "6 hops x 38 frames");
+        assert_eq!(a.frame, 229, "6 hops x 38 frames, + the poll frame");
         assert_eq!(a.live_mon_shake().3, 0, "the last END clears y2");
         assert!(a.visual_tasks.is_empty(), "and the task is gone");
 
@@ -8280,15 +8468,21 @@ mod tests {
         assert_eq!(a.visual_tasks.len(), 1, "still on the list");
 
         // The tenth toggle is the one that empties `tNumShakes`: it restores
-        // both registers in the same call it destroys itself in — and the
-        // script's `waitforvisualfinish` passes in that same frame, so the
-        // second task is created right behind it.
+        // both registers in the same call it destroys itself in.  The script's
+        // `waitforvisualfinish` only sees that death on the next frame (M1035:
+        // the poll reads the counter the frame before it ran), so the second
+        // task is created one frame behind it.
         a.tick();
         assert_eq!(a.terrain_x(), 0, "the tenth toggle restores the scroll");
+        assert!(
+            a.visual_tasks.is_empty(),
+            "the script's wait has not seen the death yet"
+        );
+        a.tick();
         assert_eq!(
             a.visual_tasks.len(),
             1,
-            "the script's wait passed the same frame"
+            "the wait passes a frame on, and the second task is created behind it"
         );
 
         // The vertical half: `[0, 2, 3, 1]` puts the register on `-2` with its
@@ -8314,6 +8508,9 @@ mod tests {
         );
         assert_eq!(xs, vec![0; 5], "yOffset-only shakes leave the scroll alone");
         assert!(a.visual_tasks.is_empty());
+        // The same one-frame lag on this side's gate: `end` lands on the poll
+        // frame behind the destroying call.
+        a.tick();
         assert!(a.is_done(), "and the script's own end rides the last call");
     }
 
@@ -8380,16 +8577,22 @@ mod tests {
             Some(-768),
             "the screen still carries the write of the frame before"
         );
-        assert!(!a.tick(), "the script's own end lands on that same tick");
-        // And the channel stops there: `tick` returns early once the script
-        // ended (M1020 §3.5), so the snapshot keeps the last write the *task*
-        // made rather than the reset it is not around to see.  The battle drops
-        // the animation on this very frame (`!MoveAnim::tick()`), so nothing
-        // renders through it — the frame after the walk is the upright sprite.
-        assert_eq!(a.drawn_mon_rotation().0, Some(-768), "frozen at the end");
+        assert!(
+            !a.tick(),
+            "the script's own end lands on the frame after the last call"
+        );
+        // The poll sees the task's death only on this frame (M1035: it reads
+        // the counters the frame before it ran), so the channel draws the reset
+        // the sixth call wrote — and the battle drops the animation on this
+        // very frame (`!MoveAnim::tick()`), so nothing renders through it.
+        assert_eq!(
+            a.drawn_mon_rotation().0,
+            Some(0),
+            "the frame it ends on drew the reset"
+        );
         assert!(a.visual_tasks.is_empty(), "six calls: two legs of three");
         assert!(a.is_done(), "the script's own wait passes with it");
-        assert_eq!(a.frame, 6);
+        assert_eq!(a.frame, 7);
 
         // The mirror: with the named battler on the player's side the step
         // keeps its sign and the tilt runs the other way.  The same call with
@@ -8481,8 +8684,15 @@ mod tests {
             "the screen carries the write of the frame before"
         );
         assert!(a.visual_tasks.is_empty(), "twelve calls: two legs of six");
-        assert!(a.is_done(), "the script's own wait passes with the last call");
-        assert_eq!(a.frame, 12, "the task's first call is its creation frame");
+        // The destroy lands in this frame's task pass; the poll behind it reads
+        // the count the frame before (M1035), so `end` follows one frame on.
+        assert!(!a.is_done(), "the wait has not seen the death yet");
+        a.tick();
+        assert!(a.is_done(), "the script's own wait passes with it");
+        assert_eq!(
+            a.frame, 13,
+            "the task's first call is its creation frame, the script's end the one behind it"
+        );
         assert_eq!(
             a.mon_rotation().0,
             Some(0),
@@ -8588,8 +8798,14 @@ mod tests {
         // leaving it tilted.  (The `delay` swaps the callback back on the
         // frame before the creation, so the first call lands two frames on.)
         a.tick();
-        assert!(a.visual_tasks.is_empty(), "the wait's own last frame");
+        assert!(a.visual_tasks.is_empty(), "the delay's own last countdown");
         a.tick();
+        assert!(a.visual_tasks.is_empty(), "the wait's own last frame");
+        // The first `waitforvisualfinish` released a frame later than the task
+        // (M1035), so the `delay` — and everything behind it — is a frame on
+        // too: the second task is created here, with its first call.
+        a.tick();
+        assert_eq!(a.visual_tasks.len(), 1, "the second task's own frame");
         let mut rots = vec![a.mon_rotation().1];
         let mut ys = vec![a.live_mon_shake().3];
         for _ in 0..7 {
@@ -8624,7 +8840,12 @@ mod tests {
             (Some(0), 0),
             "the reset squares the sprite again"
         );
-        assert!(a.is_done(), "the script's own end lands with the last call");
+        assert!(!a.is_done(), "the poll has not seen the death yet");
+        a.tick();
+        assert!(
+            a.is_done(),
+            "the script's own end lands the frame after the last call"
+        );
     }
 
     /// `AnimTask_ElectricBolt` (`ElectricBolt`): THUNDER_SHOCK's falling bolt
@@ -8647,8 +8868,13 @@ mod tests {
         }
         a.tick();
         assert!(a.visual_tasks.is_empty(), "the eleventh call destroys it");
+        // The destroy lands in the frame's task pass, and the script's own
+        // poll reads the count as of the frame before (M1035): `end` follows
+        // on the twelfth.
+        assert!(!a.is_done(), "the poll has not seen the death yet");
+        a.tick();
         assert!(a.is_done(), "and the script's own end follows it");
-        assert_eq!(a.frame, 11);
+        assert_eq!(a.frame, 12);
         assert!(
             a.sprites().is_empty(),
             "the five segments' sheet is outside the asset table (M1020 §3.3), \
@@ -8862,7 +9088,7 @@ mod tests {
     /// frames, and Step4 (destroy on its first step) for anything else.
     #[test]
     fn bow_mon_variant_lifetimes() {
-        for (variant, end_frame) in [(0, 14), (1, 8), (2, 14), (3, 2)] {
+        for (variant, end_frame) in [(0, 15), (1, 9), (2, 15), (3, 3)] {
             let got = spawn_end_frame(&format!(
                 r#"["createsprite","gBowMonSpriteTemplate",0,2,{variant}]"#
             ));
@@ -8881,7 +9107,7 @@ mod tests {
         let short = spawn_end_frame(
             r#"["createsprite","gAbsorptionOrbSpriteTemplate",0,2,0,0,0,10]"#,
         );
-        assert_eq!((short, long), (12, 32), "args[3] sets the orb's life");
+        assert_eq!((short, long), (13, 33), "args[3] sets the orb's life, + the poll frame");
     }
 
     /// AnimTask_ShakeTargetBasedOnMovePowerOrDmg_Step
@@ -8896,7 +9122,7 @@ mod tests {
         let packed = spawn_end_frame(
             r#"["createvisualtask","AnimTask_ShakeTargetBasedOnMovePowerOrDmg",2,0,0,4,1,0]"#,
         );
-        assert_eq!((spaced, packed), (21, 5));
+        assert_eq!((spaced, packed), (22, 6));
     }
 
     /// AnimTask_MetallicShine_Step (src/battle_anim_dark.c:833-862):
@@ -8905,7 +9131,7 @@ mod tests {
     #[test]
     fn metallic_shine_is_three_sweeps() {
         let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_MetallicShine",2,0,0,0,0]"#);
-        assert_eq!(frames, 97, "3 x 32 frames");
+        assert_eq!(frames, 98, "3 x 32 frames, + the poll frame behind the last");
     }
 
     /// AnimTask_BlendSpriteColor_Step2 (src/battle_anim_utility_funcs.c:184-215):
@@ -8920,7 +9146,7 @@ mod tests {
         );
         let particle =
             spawn_end_frame(r#"["createvisualtask","AnimTask_BlendParticle",2,1,2,0,4,0]"#);
-        assert_eq!((exclude, particle), (15, 15));
+        assert_eq!((exclude, particle), (16, 16));
     }
 
     /// The runner's own clock (M866): a `duration`-carrying frame adds its
@@ -9055,7 +9281,7 @@ mod tests {
     #[test]
     fn grow_and_shrink_runs_its_affine_table() {
         let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_GrowAndShrink",2]"#);
-        assert_eq!(frames, 50, "12 + 24 + 12 affine frames");
+        assert_eq!(frames, 51, "12 + 24 + 12 affine frames, + the poll frame");
     }
 
     /// sDeepInhaleAffineAnimCmds (src/battle_anim_effects_3.c:768-776):
@@ -9063,7 +9289,7 @@ mod tests {
     #[test]
     fn deep_inhale_runs_its_affine_table() {
         let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_DeepInhale",2,0]"#);
-        assert_eq!(frames, 66, "4 + 16 + 4 + 24 + 16 affine frames");
+        assert_eq!(frames, 67, "4 + 16 + 4 + 24 + 16 affine frames, + the poll frame");
     }
 
     /// AnimTask_StretchTargetUp (src/battle_anim_effects_2.c): the first step
@@ -9072,7 +9298,7 @@ mod tests {
     #[test]
     fn stretch_target_up_runs_its_affine_table() {
         let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_StretchTargetUp",2]"#);
-        assert_eq!(frames, 23, "1 prep frame + 20 affine frames + 1");
+        assert_eq!(frames, 24, "1 prep frame + 20 affine frames + 1, + the poll frame");
     }
 
     /// AnimTask_WindUpLunge_Step1/Step2 (src/battle_anim_mon_movement.c:579-620):
@@ -9086,7 +9312,7 @@ mod tests {
         let held_only = spawn_end_frame(
             r#"["createvisualtask","AnimTask_WindUpLunge",2,0,1,2,10,0,0,7]"#,
         );
-        assert_eq!((legs_3_4_6, held_only), (14, 18));
+        assert_eq!((legs_3_4_6, held_only), (15, 19));
     }
 
     /// AnimTask_PainSplitMovement (src/battle_anim_effects_3.c:2914-2969):
@@ -9095,7 +9321,7 @@ mod tests {
     fn pain_split_movement_counts_to_thirteen() {
         let frames =
             spawn_end_frame(r#"["createvisualtask","AnimTask_PainSplitMovement",2,0,0]"#);
-        assert_eq!(frames, 15, "1 facing frame + 13 counted frames");
+        assert_eq!(frames, 16, "1 facing frame + 13 counted frames, + the poll frame");
     }
 
     /// StartMonScrollingBgMask / UpdateMonScrollingBgMask
@@ -9106,7 +9332,7 @@ mod tests {
     fn status_cleared_effect_runs_the_scrolling_mask() {
         let frames =
             spawn_end_frame(r#"["createvisualtask","AnimTask_StatusClearedEffect",2,0]"#);
-        assert_eq!(frames, 91, "30 + 30 + 30 mask frames");
+        assert_eq!(frames, 92, "30 + 30 + 30 mask frames, + the poll frame");
     }
 
     /// AnimTask_MoveSeismicTossBg (src/battle_anim_rock.c): data[0] counts to
@@ -9114,7 +9340,7 @@ mod tests {
     #[test]
     fn move_seismic_toss_bg_counts_to_120() {
         let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_MoveSeismicTossBg",2]"#);
-        assert_eq!(frames, 122, "120 counted frames + the call that sees 120");
+        assert_eq!(frames, 123, "120 counted frames + the call that sees 120, + the poll frame");
     }
 
     /// AnimTask_ShakeTargetInPattern (src/battle_anim_fire.c:1254-1286):
@@ -9126,7 +9352,7 @@ mod tests {
         );
         let one =
             spawn_end_frame(r#"["createvisualtask","AnimTask_ShakeTargetInPattern",2,1,3,0,0]"#);
-        assert_eq!((seven, one), (8, 2));
+        assert_eq!((seven, one), (9, 3));
     }
 
     /// The tasks whose decomp init does its side effect and then calls
@@ -9185,11 +9411,11 @@ mod tests {
     #[test]
     fn slide_off_screen_walks_the_target_off() {
         let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_SlideOffScreen",2,1,2]"#);
-        assert_eq!(frames, 50, "176 + 2*49 > 272");
+        assert_eq!(frames, 51, "176 + 2*49 > 272, + the poll frame");
         // The player's own slot (x = 72) sliding the other way needs 27
         // steps: 72 - 4*27 = -36 < -32.
         let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_SlideOffScreen",2,0,-4]"#);
-        assert_eq!(frames, 28, "72 - 4*27 < -32");
+        assert_eq!(frames, 29, "72 - 4*27 < -32, + the poll frame");
     }
 
     /// The partner cases need a visible partner and anything else is
@@ -9212,7 +9438,7 @@ mod tests {
         let frames = spawn_end_frame(
             r#"["createsprite","gWavyMusicNotesSpriteTemplate",1,2,7,1,0]"#,
         );
-        assert_eq!(frames, 75, "x = (72 << 4) + 40n > 256 << 4 at n = 74");
+        assert_eq!(frames, 76, "x = (72 << 4) + 40n > 256 << 4 at n = 74, + the poll frame");
     }
 
     /// M857 / AnimTranslateStinger (battle_anim_bug.c:350-388): Poison Sting's
@@ -9260,7 +9486,7 @@ mod tests {
         );
         assert!(path[21].is_none(), "destroyed on the twenty-second call");
         assert_eq!(spawn_end_frame(
-            r#"["createsprite","gLinearStingerSpriteTemplate",1,2,20,0,-8,0,20]"#), 22);
+            r#"["createsprite","gLinearStingerSpriteTemplate",1,2,20,0,-8,0,20]"#), 23);
     }
 
     /// M857 / AnimWaterGunDroplet (battle_anim_water.c:769-777): the droplet
@@ -9295,7 +9521,7 @@ mod tests {
         assert_eq!(path[55].unwrap().2, (0, 55), "the swap frame holds it");
         assert!(path[56].is_none(), "…and the next call destroys it");
         assert_eq!(spawn_end_frame(
-            r#"["createsprite","gWaterGunDropletSpriteTemplate",0,2,0,-15,0,15,55]"#), 57);
+            r#"["createsprite","gWaterGunDropletSpriteTemplate",0,2,0,-15,0,15,55]"#), 58);
     }
 
     /// M870 / AnimJumpKick → AnimSlideHandOrFootToTarget → AnimTravelDiagonally
@@ -9337,7 +9563,7 @@ mod tests {
         );
         assert!(path[11].is_none(), "destroyed on the twelfth call");
         assert_eq!(spawn_end_frame(
-            r#"["createsprite","gJumpKickSpriteTemplate",0,2,-16,8,0,0,10,1,1,1]"#), 12);
+            r#"["createsprite","gJumpKickSpriteTemplate",0,2,-16,8,0,0,10,1,1,1]"#), 13);
     }
 
     /// M1028 / `gKarateChopSpriteTemplate` (battle_anim_fight.c:88-97): KARATE
@@ -9384,8 +9610,8 @@ mod tests {
         assert!(path[11].is_none(), "destroyed on the twelfth call");
         assert_eq!(
             spawn_end_frame(spawn),
-            12,
-            "eleven frames up — the ROM's chop sprite lives f7–f17 (M1026 §7.7)"
+            13,
+            "eleven frames up — the ROM's chop sprite lives f7–f17 (M1026 §7.7) — + the poll frame"
         );
         // The enemy attacking mirrors args[0] the same way (SetAnimSpriteInitialXOffset
         // already flips a positive offset toward the other battler), and the chop's
@@ -9469,7 +9695,7 @@ mod tests {
             "the second swap call"
         );
         assert!(path[51].is_none(), "destroyed on the fifty-second call");
-        assert_eq!(spawn_end_frame(spawn), 52);
+        assert_eq!(spawn_end_frame(spawn), 53);
         // The right hand: 20 px the other way, hflipped, same lifetime.
         let right =
             r#"["createsprite","gCrossChopHandSpriteTemplate",0,2,0,0,1]"#;
@@ -9490,7 +9716,7 @@ mod tests {
         // thirty calls land on +19 rather than +20.
         assert_eq!((sp.x as i32 + ox, sp.y as i32 + oy), (19, -20));
         assert_eq!((sp.variant, sp.flip), (3, (true, false)));
-        assert_eq!(spawn_end_frame(right), 52);
+        assert_eq!(spawn_end_frame(right), 53);
     }
 
     /// M1028 / AnimFistOrFootRandomPos / `…_Step` (battle_anim_fight.c:457-510):
@@ -9530,11 +9756,11 @@ mod tests {
         assert_eq!(path[19].unwrap().2, up.2);
         assert!(path[20].is_none(), "destroyed on the twenty-first call");
         assert!(a.sprites().is_empty());
-        assert_eq!(spawn_end_frame(spawn), 21);
+        assert_eq!(spawn_end_frame(spawn), 22);
         // THRASH's own args: a ten-call fist at a random spot on the target.
         assert_eq!(
             spawn_end_frame(r#"["createsprite","gFistFootRandomPosSpriteTemplate",1,3,1,10,0]"#),
-            11
+            12
         );
     }
 
@@ -9583,7 +9809,7 @@ mod tests {
              (25, 0), (30, 0), (35, 0), (40, 0)]
         );
         assert!(path[8].is_none(), "destroyed on the ninth call (the ROM's f15)");
-        assert_eq!(spawn_end_frame(spawn), 9, "eight frames up — the ROM's f7…f14");
+        assert_eq!(spawn_end_frame(spawn), 10, "eight frames up — the ROM's f7…f14, the poll one behind");
         // ROLLING KICK's args (48 px over ten calls) show the same walk's
         // truncation: `|48| << 8 / 10` is 1228, so the tenth call lands on 47
         // rather than 48 — `4 9 14 19 23 28 33 38 43 47`, the ROM's own slot 18
@@ -9608,7 +9834,7 @@ mod tests {
         }
         assert_eq!(xs, vec![4, 9, 14, 19, 23, 28, 33, 38, 43, 47]);
         assert_eq!(gone_at, Some(10), "ten calls up, destroyed on the eleventh");
-        assert_eq!(spawn_end_frame(rolling), 11);
+        assert_eq!(spawn_end_frame(rolling), 12);
         // A foe attacker negates args[2] (:552-553): the same 40 px walk runs
         // the other way, and `SetAnimSpriteInitialXOffset` already flips the
         // placement toward its target.
@@ -9675,7 +9901,7 @@ mod tests {
         );
         assert!(path[25].is_none(), "the END's own callback is the one that finds it");
         assert_eq!(spawn_end_frame(
-            r#"["createsprite","gEndureEnergySpriteTemplate",0,2,0,-24,26,2]"#), 26);
+            r#"["createsprite","gEndureEnergySpriteTemplate",0,2,0,-24,26,2]"#), 27);
     }
 
     /// M870 / SlideMonToOffsetAndBack (battle_anim_mon_movement.c:529-566):
@@ -9741,7 +9967,7 @@ mod tests {
         assert_eq!(&ys[..8], &[14, 28, 42, 57, 71, 85, 99, 99]);
         assert_eq!(ys[8], 0, "the end call snaps the sub-pixel back");
         assert_eq!(spawn_end_frame(
-            r#"["createsprite","gSlideMonToOffsetAndBackSpriteTemplate",0,2,0,100,0,0,7,1]"#), 9);
+            r#"["createsprite","gSlideMonToOffsetAndBackSpriteTemplate",0,2,0,100,0,0,7,1]"#), 10);
     }
 
     /// M857 / AnimThrowProjectile (battle_anim_mons.c:1463-1480): Water Gun's
@@ -9770,7 +9996,7 @@ mod tests {
         assert_eq!(path[19].unwrap().2.1, -25 + -23);
         assert!(path[40].is_none(), "destroyed on the forty-first call");
         assert_eq!(spawn_end_frame(
-            r#"["createsprite","gWaterGunProjectileSpriteTemplate",0,2,20,0,0,0,40,-25]"#), 41);
+            r#"["createsprite","gWaterGunProjectileSpriteTemplate",0,2,20,0,0,0,40,-25]"#), 42);
     }
 
     /// The M571 regression: with the note sprites modelled, GRASS_WHISTLE's
@@ -9791,12 +10017,16 @@ mod tests {
     /// *sequence* is 200 frames long (the WAV stops at 1.56 s = 94); the old
     /// waveform-length model left the animation at 180 and this test passed
     /// against the model rather than the ROM (M876 §5 listed "180 / 真机 220").
+    ///
+    /// M1036: 220 — the ROM's own number.  The closing `waitforvisualfinish`
+    /// reads its counters as of the frame before it ran (M1035, the gate patch
+    /// this片 landed), which is exactly the frame the old port was short.
     #[test]
     fn grass_whistle_runs_its_notes_out() {
         let db = MoveAnimsDb::shared();
         let mut anim = MoveAnim::new(db, "GRASS_WHISTLE", true, false, 0).unwrap();
         let (frames, _) = run(&mut anim, 2000);
-        assert_eq!(frames, 219);
+        assert_eq!(frames, 220);
         assert!(
             anim.sprites.is_empty(),
             "every note must have flown off screen"
@@ -9840,7 +10070,7 @@ mod tests {
             );
         }
         assert_eq!(most, 7, "one rock per sEruptionLaunchRockSpeeds entry");
-        assert_eq!(a.frame, 80, "75 squash frames, then the rocks fly out");
+        assert_eq!(a.frame, 81, "75 squash frames, then the rocks fly out, + the poll frame");
         assert!(a.sprites.is_empty(), "and every rock is gone");
     }
     /// M572 bolt framework: AnimTask_VoltTackleBolt (battle_anim_electric.c:
@@ -9864,7 +10094,7 @@ mod tests {
             );
         }
         assert_eq!(most, 11, "eleven 16px steps from 72 to 248");
-        assert_eq!(a.frame, 20, "six frames of pairs + thirteen bolt frames");
+        assert_eq!(a.frame, 21, "six frames of pairs + thirteen bolt frames, + the poll frame");
         assert!(a.sprites.is_empty(), "every bolt is gone");
     }
 
@@ -9874,29 +10104,31 @@ mod tests {
     #[test]
     fn volt_tackle_bolt_off_screen_variant() {
         let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_VoltTackleBolt",5,1]"#);
-        assert_eq!(frames, 23, "seventeen calls = nine frames, + thirteen");
+        assert_eq!(frames, 24, "seventeen calls = nine frames, + thirteen, + the poll frame");
     }
     /// M572 unlocked a batch of sprite callbacks the anchor model made
     /// readable: each row spawns the template alone and waits it out, so the
-    /// number is the ported lifetime plus the spawn frame.
+    /// number is the ported lifetime plus the spawn frame — and, since M1035,
+    /// plus the `waitforvisualfinish` poll frame that reads the count the
+    /// frame before it ran.
     #[test]
     fn m572_unlocked_sprite_templates_hold_their_tables() {
         for (spawn, frames) in [
             // sAnim_SpinningSparkle: 5 x 3 frames + the end-observing step.
-            (r#"["createsprite","gSpinningSparkleSpriteTemplate",1,2,0,0]"#, 17),
+            (r#"["createsprite","gSpinningSparkleSpriteTemplate",1,2,0,0]"#, 18),
             // AnimWallSparkle: one position frame + 5+5+5+5 + the end step.
-            (r#"["createsprite","gSpecialScreenSparkleSpriteTemplate",1,2,0,0,0,0]"#, 22),
+            (r#"["createsprite","gSpecialScreenSparkleSpriteTemplate",1,2,0,0,0,0]"#, 23),
             // AnimMagentaHeart: destroyed on its 60th callback.
-            (r#"["createsprite","gMagentaHeartSpriteTemplate",1,2,0,0]"#, 61),
+            (r#"["createsprite","gMagentaHeartSpriteTemplate",1,2,0,0]"#, 62),
             // AnimNeedleArmSpike_Step: data[0] = args[4] then one more call.
-            (r#"["createsprite","gNeedleArmSpikeSpriteTemplate",1,2,0,0,0,0,10]"#, 12),
-            (r#"["createsprite","gNeedleArmSpikeSpriteTemplate",1,2,0,0,0,0,30]"#, 32),
+            (r#"["createsprite","gNeedleArmSpikeSpriteTemplate",1,2,0,0,0,0,10]"#, 13),
+            (r#"["createsprite","gNeedleArmSpikeSpriteTemplate",1,2,0,0,0,0,30]"#, 33),
             // AnimSmallBubblePair_Step: the args[2] counter runs out.
-            (r#"["createsprite","gSmallBubblePairSpriteTemplate",1,2,0,0,10,0]"#, 12),
+            (r#"["createsprite","gSmallBubblePairSpriteTemplate",1,2,0,0,10,0]"#, 13),
             // AnimSparklingStars: data[0] = args[5] drives the translation.
-            (r#"["createsprite","gSparklingStarsSpriteTemplate",1,2,0,0,0,0,0,10,0,0]"#, 12),
+            (r#"["createsprite","gSparklingStarsSpriteTemplate",1,2,0,0,0,0,0,10,0,0]"#, 13),
             // AnimBreathPuff: data[0] = 52.
-            (r#"["createsprite","gBreathPuffSpriteTemplate",1,2,0,0,0]"#, 54),
+            (r#"["createsprite","gBreathPuffSpriteTemplate",1,2,0,0,0]"#, 55),
         ] {
             let got = spawn_end_frame(spawn);
             assert_eq!(got, frames, "{spawn}");
@@ -9921,7 +10153,7 @@ mod tests {
     /// that finds it idle, so it outlives the fade by a frame.
     #[test]
     fn hardware_fade_task_holds_until_the_fade_ends() {
-        for (operands, frames) in [("248,3,0,10,0", 43), ("248,3,10,0,1", 43), ("248,0,0,16,0", 19)]
+        for (operands, frames) in [("248,3,0,10,0", 44), ("248,3,10,0,1", 44), ("248,0,0,16,0", 20)]
         {
             let got = spawn_end_frame(&format!(
                 r#"["createvisualtask","AnimTask_HardwarePaletteFade",2,{operands}]"#
@@ -9939,12 +10171,12 @@ mod tests {
         let nine = spawn_end_frame(
             r#"["createsprite","gFlyingSandCrescentSpriteTemplate",0,40,10,2304,96,1]"#,
         );
-        assert_eq!(nine, 39);
+        assert_eq!(nine, 40);
         // 2816/256 = 11px a frame: 31 frames.
         let eleven = spawn_end_frame(
             r#"["createsprite","gFlyingSandCrescentSpriteTemplate",0,40,0,2816,96,0]"#,
         );
-        assert_eq!(eleven, 32);
+        assert_eq!(eleven, 33);
     }
     /// M582's batch: the residual head of the M572 ranking.  Each row spawns
     /// the template/task alone and waits it out, so the number is the ported
@@ -9953,30 +10185,32 @@ mod tests {
     fn m582_batch_holds_its_ported_lifetimes() {
         for (spawn, frames) in [
             // AnimTranslateWebThread: |dx| << 8 / args[2] = 42 frames for the
-            // 104px gap and args[2] = 512.
+            // 104px gap and args[2] = 512 — the ROM's own `d0` walks 41 → 0
+            // over the 42 frames its creation frame already counted (M1036's
+            // dump of STRING_SHOT's `gSprites`).
             (r#"["createsprite","gWebThreadSpriteTemplate",1,2,20,0,512,20,1]"#, 44),
             // AnimEyeSparkle_Step: the 20-frame table + the end step.
-            (r#"["createsprite","gEyeSparkleSpriteTemplate",1,2,0,0]"#, 22),
+            (r#"["createsprite","gEyeSparkleSpriteTemplate",1,2,0,0]"#, 23),
             // AnimBubbleEffect_Step: sAffineAnim_Bubble's 0 + 20 frames.
-            (r#"["createsprite","gWaterBubbleSpriteTemplate",1,2,0,0,0]"#, 22),
+            (r#"["createsprite","gWaterBubbleSpriteTemplate",1,2,0,0,0]"#, 23),
             // AnimRockFragment: data[0] = args[4] then the linear countdown.
-            (r#"["createsprite","gRockFragmentSpriteTemplate",1,2,0,0,0,0,12,0]"#, 14),
+            (r#"["createsprite","gRockFragmentSpriteTemplate",1,2,0,0,0,0,12,0]"#, 15),
             // AnimLargeFlame_Step: destroyed on the args[2]th call.
-            (r#"["createsprite","gLargeFlameScatterSpriteTemplate",1,2,0,0,20,0,0,0]"#, 21),
+            (r#"["createsprite","gLargeFlameScatterSpriteTemplate",1,2,0,0,20,0,0,0]"#, 22),
             // AnimHornHit_Step: data[1] counts args[2] down.
-            (r#"["createsprite","gHornHitSpriteTemplate",1,2,0,0,10]"#, 11),
+            (r#"["createsprite","gHornHitSpriteTemplate",1,2,0,0,10]"#, 12),
             // sStretchAttackerAffineAnimCmds: 8 frames + the end step.
-            (r#"["createvisualtask","AnimTask_AttackerStretchAndDisappear",2]"#, 10),
+            (r#"["createvisualtask","AnimTask_AttackerStretchAndDisappear",2]"#, 11),
             // DefenseCurlDeformMonAffineAnimCmds: 16 frames, one prep call first.
-            (r#"["createvisualtask","AnimTask_DefenseCurlDeformMon",5]"#, 19),
+            (r#"["createvisualtask","AnimTask_DefenseCurlDeformMon",5]"#, 20),
             // sSlackOffSquishAffineAnimCmds: 56 frames + the end step.
-            (r#"["createvisualtask","AnimTask_SlackOffSquish",2,0]"#, 58),
+            (r#"["createvisualtask","AnimTask_SlackOffSquish",2,0]"#, 59),
             // AnimTask_ShakeAndSinkMon runs its first step in the init and
             // dies on the args[4]th.
-            (r#"["createvisualtask","AnimTask_ShakeAndSinkMon",5,0,2,0,96,30]"#, 30),
+            (r#"["createvisualtask","AnimTask_ShakeAndSinkMon",5,0,2,0,96,30]"#, 31),
             // AnimTask_AttackerFadeFromInvisible: 16 blend steps of a0+1 calls.
-            (r#"["createvisualtask","AnimTask_AttackerFadeFromInvisible",5,1]"#, 33),
-            (r#"["createvisualtask","AnimTask_AttackerFadeFromInvisible",5,3]"#, 65),
+            (r#"["createvisualtask","AnimTask_AttackerFadeFromInvisible",5,1]"#, 34),
+            (r#"["createvisualtask","AnimTask_AttackerFadeFromInvisible",5,3]"#, 66),
         ] {
             let got = spawn_end_frame(spawn);
             assert_eq!(got, frames, "{spawn}");
@@ -10017,7 +10251,7 @@ mod tests {
         // one after it does not.
         assert!(path[60].is_some(), "up on its sixty-first call");
         assert!(path[61].is_none(), "the stored DestroyAnimSprite lands next");
-        assert_eq!(spawn_end_frame(s), 62);
+        assert_eq!(spawn_end_frame(s), 63);
         // The same-args copy of a foe attacker walks the initial offset the
         // other way — the sign is `SetAnimSpriteInitialXOffset`'s, not the
         // argv's — while the sprite itself stays on the attacker's anchor.
@@ -10066,7 +10300,7 @@ mod tests {
         assert_eq!(path[39].unwrap().0, 83);
         assert!(path[39].is_some(), "still up on its fortieth call");
         assert!(path[40].is_none(), "the call that finds data[0] empty destroys");
-        assert_eq!(spawn_end_frame(s), 41);
+        assert_eq!(spawn_end_frame(s), 42);
     }
 
     /// M894 / AnimVoltTackleOrbSlide (battle_anim_electric.c:900-926): the orb
@@ -10094,7 +10328,7 @@ mod tests {
         // (u16)(72 + 16m + 80) > 400 on the sixteenth slide, i.e. call 57.
         assert!(drift[55].is_some(), "up on its 56th call");
         assert!(drift[56].is_none(), "destroyed on the 57th");
-        assert_eq!(spawn_end_frame(r#"["createsprite","gVoltTackleOrbSlideSpriteTemplate",0,1]"#), 57);
+        assert_eq!(spawn_end_frame(r#"["createsprite","gVoltTackleOrbSlideSpriteTemplate",0,1]"#), 58);
         // A foe's orb slides the other way and dies off the *left* edge: its
         // x wraps the u16 on the seventeenth slide (176 - 272 = -96).
         let mut b = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
@@ -10140,7 +10374,7 @@ mod tests {
         assert_eq!(&xs[9..], &[1, 2, 2]);
         assert!(seen[59].is_some(), "up on its sixtieth call");
         assert!(seen[60].is_none(), "the 61st destroys it");
-        assert_eq!(spawn_end_frame(s), 61);
+        assert_eq!(spawn_end_frame(s), 62);
     }
 
     /// M894 / AnimYawnCloud (battle_anim_effects_3.c:3459-3486): the cloud
@@ -10195,7 +10429,7 @@ mod tests {
         assert!(seen[64].unwrap().1, "the third count leaves it invisible");
         assert!(seen[64].is_some(), "up on its 65th call");
         assert!(seen[65].is_none(), "destroyed on the 66th");
-        assert_eq!(spawn_end_frame(s), 66);
+        assert_eq!(spawn_end_frame(s), 67);
     }
 
     /// M894 / AnimWishStar (battle_anim_effects_3.c:2077-2113): the star enters
@@ -10247,7 +10481,7 @@ mod tests {
         assert_eq!(starlets, [0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4]);
         assert!(seen[63].is_some(), "up on its 64th call");
         assert!(seen[64].is_none(), "destroyed on the 65th");
-        assert_eq!(spawn_end_frame(s), 65);
+        assert_eq!(spawn_end_frame(s), 66);
         // A foe attacker's star enters from the left edge and crosses the
         // *right* one: `16 + x2` passes 304 on the same sixty-fifth call the
         // player's own sum wraps on.
@@ -10323,7 +10557,7 @@ mod tests {
         // `data[0]` empty only installs the stored callback, and the destroy
         // runs on the call after it — the mon keeps the 20 px in between.
         assert_eq!(spawn_end_frame(
-            r#"["createsprite","gSlideMonToOffsetSpriteTemplate",0,2,0,20,0,0,4]"#), 6);
+            r#"["createsprite","gSlideMonToOffsetSpriteTemplate",0,2,0,20,0,0,4]"#), 7);
         assert!(!a.spawn_log[0].default_lifetime, "a ported callback");
     }
 
@@ -10388,7 +10622,7 @@ mod tests {
         // axes and destroys the sprite, so the animation is one call shorter
         // than `...ToOffset`'s stored-callback tail.
         assert_eq!(spawn_end_frame(
-            r#"["createsprite","gSlideMonToOriginalPosSpriteTemplate",0,2,0,0,5]"#), 6);
+            r#"["createsprite","gSlideMonToOriginalPosSpriteTemplate",0,2,0,0,5]"#), 7);
         // LOW_KICK's `[0, 1, 4]` names the x axis alone: the y half keeps a
         // zero step (and so rides `data[6]`), and the end call leaves it —
         // only x2 is cleared.
