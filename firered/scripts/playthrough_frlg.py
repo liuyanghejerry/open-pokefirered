@@ -65,6 +65,10 @@ Milestones:
                   the street's eight Rockets scatter
   m21_marsh_badge Saffron Gym: the warp-pad maze, the seven psychics down and
                   SABRINA beaten — the MARSH BADGE (and her TM04)
+  m22_surf_hm     Route 12's SNORLAX, the land road to Fuchsia, the Safari
+                  Zone's ¥500 ticket and the Secret House's HM03
+  m23_soul_badge  the zone walked back out, Fuchsia healed and restocked;
+                  Fuchsia Gym's invisible-wall maze: KOGA — the SOUL BADGE + TM06
 
 Exit 0 only when every milestone is reached. Wild battles are fought with
 real A taps; a whiteout consumes a retry and the run replans from the map
@@ -115,6 +119,9 @@ MILESTONES = [
     ("m22_surf_hm", "Route 12's sleeping SNORLAX woken with the POKé FLUTE and beaten; "
                     "the land road (Route 13/14/15) to Fuchsia City; the Safari Zone's "
                     "¥500 ticket and the Secret House's HM03"),
+    ("m23_soul_badge", "the Safari Zone walked back out, Fuchsia City healed and "
+                       "restocked; Fuchsia Gym's invisible-wall maze walked: "
+                       "KOGA beaten — the Soul Badge + TM06"),
 ]
 
 # `--from`'s "no checkpoint at all" marker: the segment opens a new game (the
@@ -199,6 +206,15 @@ SUB_BOUNDARIES = {
         ("m22d_safari", "the ¥500 paid at the Safari Zone's counter, the "
                         "Center and West areas crossed: the Secret House's own "
                         "floor, the attendant's HM03 still ahead"),
+    ],
+    "m23_soul_badge": [
+        ("m23a_out", "the zone's four areas walked backwards (West -> North -> "
+                     "East -> Center) and the ticket closed at the house: back "
+                     "on Fuchsia's own street, the Center and Mart still ahead"),
+        ("m23b_kit", "Fuchsia's Center and Mart taken: healed and restocked, "
+                     "back on the city's street"),
+        ("m23c_maze", "the gym's invisible-wall maze walked: KOGA's own "
+                      "doorway (7,14), the leader's fight still ahead"),
     ],
 }
 
@@ -8862,6 +8878,444 @@ def m22_surf_hm(g, ev, resume=None):
     ev("m22", st)
 
 
+# ── m23: the Safari Zone's own way out, Fuchsia's Gym, KOGA ─────────────
+#
+# m22 left the player in the zone's Secret House with HM03 in the bag and the
+# visit's own clock at 306 steps, and the cartridge's way out is the way in:
+# the four areas walked backwards (WEST -> NORTH -> EAST -> CENTER through the
+# same four mouths m22 entered by) and the CENTER's exit mats into the house —
+# the warp the port's `exit_safari` hangs the ticket's bookkeeping on.  The
+# visit's counter is this leg's own clock: the walk back is ~290 of the 306,
+# so the ticket can run out on the last stretch, and the port's answer to that
+# is its notice banner alone (`game.rs`'s step hook) where the cartridge's
+# `SafariZone_EventScript_TimesUp` would `setwarp` the player into the house
+# (`pret:data/scripts/safari_zone.inc:8-29`).  Nothing here depends on which:
+# the exit warp is what ends the visit, and the banner holds no input.
+#
+# The house itself has a port gap this leg has to walk around: the cartridge
+# walks an exiting player *down through the counter row* under a script
+# (`FuchsiaCity_SafariZone_Entrance`'s OnFrame `ExitWarpIn`/`ExitEarly`), while
+# the port lands them above it with the row already re-armed — so the driver
+# answers the attendant's question NO (`safari_house_out`, the ROM's own
+# "Okay. Please come again!") and walks the aisle out.  Named in the notes as
+# the gap it is, not fixed here.
+#
+# Then the city: Fuchsia's Center (25,31) and Mart (11,15) — the gym behind
+# the door is six trainers and a leader whose mons run L31..43, so the leg
+# heals and restocks first.
+#
+# The gym itself is the story's famous one: the floor is drawn as a maze of
+# **invisible walls** — secondary metatile 642, byte-identical to the
+# cartridge's `LAYOUT_FUCHSIA_CITY_GYM` (collision 1 against the floor's 641,
+# eight pixels of art between them).  The ROM has no "walls appear" mechanic
+# (M1051's spec §1: no tileset animation, no coord events, no script — the
+# generic `PlayerNotOnBikeCollide` turn-and-thud is all a bump gets), and the
+# port reads the same `map.bin` collision bits, so nothing here is special
+# cased: the walk is a plain BFS over that grid, (7,21) -> (7,14) being 51
+# steps (U4 R5 U15 L2 D5 L D3 L7 D2 R2 D2 R3 through the maze's own gaps).
+# The room's six trainers face down their corridors (KIRK at (11,11) looks
+# right along x=13, the only north lane), so the sight cones close every
+# detour: the walk goes straight through and fights what the cones start —
+# the maze is at least one battle by construction.  KOGA stands at (7,13) on
+# his own mat: face north from (7,14), press A, and his four mons (Koffing
+# 37 / Muk 39 / Koffing 37 / Weezing 43, two HYPER POTIONs and a FULL HEAL in
+# his own bag) are the leg's last coin.  The win writes FLAG_DEFEATED_KOGA,
+# the SOUL BADGE (`FLAG_BADGE05_GET` — the fifth badge by number, the sixth
+# in the bag: m21 already took BADGE06) and TM06
+# (`FLAG_GOT_TM06_FROM_KOGA`, `FuchsiaCity_Gym/scripts.inc:12-29`).
+SAFARI_HOUSE_OUT_STAND = (4, 8)      # the Secret House's own door mats (3..5,9)
+SAFARI_WEST_NORTH_STAND = (31, 6)    # WEST: the mouth row (30..32,5) -> NORTH
+SAFARI_NORTH_EAST_STAND = (47, 32)   # NORTH: the mouth (48,31..33) -> EAST
+SAFARI_EAST_CENTER_STAND = (9, 27)   # EAST: the mouth (8,26..28) -> CENTER
+SAFARI_CENTER_OUT_STAND = (26, 29)   # CENTER: the exit mats (25..27,30) -> the house
+SAFARI_HOUSE_OUT_AISLE = (4, 6)      # the entrance house's own door aisle
+FUCHSIA_CENTER_DOOR = (25, 31)       # FuchsiaCity w6 -> its own Center
+FUCHSIA_MART_DOOR = (11, 15)         # FuchsiaCity w2 -> its own Mart
+FUCHSIA_GYM_DOOR_STAND = (9, 33)     # the gym door (9,32)'s only approach
+KOGA_STAND = (7, 14)                 # the tile in front of KOGA
+KOGA = (7, 13)                       # the leader's own mat
+
+
+def safari_house_out(g, item=None):
+    """The entrance house's own way out once a visit has ended — the aisle
+    crosses the counter row, and that row asks again.
+
+    The row ((3..5,3), `…_EventScript_EntryTriggerMid`) is armed whenever no
+    visit is running, and stepping onto it raises the attendant's question
+    ("For just ¥500, you can play the SAFARI GAME.") — which is *not* what a
+    player who just exited sees: the cartridge's exit walks them down through
+    the row under a script (`FuchsiaCity_SafariZone_Entrance`'s OnFrame
+    `ExitWarpIn`/`ExitEarly`/`ExitWalkIn`, and `SafariZone_EventScript_Exit`'s
+    own `setwarp … 4, 1` + `ExitSafariMode`, `data/scripts/safari_zone.inc:8-29`),
+    so the box never opens for them.  The port's exit is the bookkeeping alone
+    (`exit_safari`, M1050's own note), so the driver answers the question the
+    way a player leaving the house means it — **NO**, the ROM's own "Okay.
+    Please come again!" (`…_EventScript_AskEnterSafariZone`), which backs them
+    one tile south of the row — and walks the aisle out.  This is a named port
+    gap being walked around, not an engine behavior added here (the notes have
+    the "what is missing / where the ROM writes it" row)."""
+    for _ in range(6):
+        st = g.st()
+        if st["map"] != "FuchsiaCity_SafariZone_Entrance":
+            return st
+        if st["safari"][0]:
+            raise Replan(f"the visit is still open at the house: {st['safari']}")
+        if (st["x"], st["y"]) != (4, 2):
+            # the gate's own landing (4,1) and the aisle above the row
+            g.nav_to(4, 2, tries=60, item=item)
+            continue
+        # cross the counter row itself: the box it raises is the attendant's
+        # entry question, a `MSGBOX_YESNO` whose answer is the *cursor*
+        # (`dchoice_live` / `dchoice_cursor` — a plain A takes row 0)
+        purse = st["money"]
+        g.face("down")
+        g.d.press("down")
+        answered = False
+        for _ in range(300):
+            st = g.st()
+            if st.get("dchoice_live"):
+                for _ in range(8):
+                    cur = g.st().get("dchoice_cursor", 0)
+                    if cur == 1:
+                        break
+                    g.d.press("down" if cur < 1 else "up")
+                    g.step(6)
+                g.d.press("a")              # NO: "Okay. Please come again!"
+                g.step(10)
+                answered = True
+                continue
+            if st["mode"] == "dialog":
+                g.tap("a")
+                continue
+            if answered and (st["x"], st["y"]) == (4, 4) and not st.get("moving"):
+                break
+            g.step(4)
+        st = g.st()
+        require((st["x"], st["y"]) == (4, 4),
+                f"the counter's own NO never backed the player off the row: "
+                f"{g.pos()}")
+        require(st["money"] == purse,
+                f"the house charged a second ticket on the way out: "
+                f"money {purse} -> {st['money']}")
+        walk(g, *SAFARI_HOUSE_OUT_AISLE, tries=400, item=item)
+        take_door(g, SAFARI_HOUSE_OUT_AISLE, "down", "FuchsiaCity", item=item)
+        return g.st()
+    raise AssertionError(f"the house's own aisle never came out: {g.pos()}")
+
+
+def safari_leave(g, item=None):
+    """The zone's own way out — m22's four-area walk backwards: the Secret
+    House's mats, WEST -> NORTH -> EAST -> CENTER through the same four mouths
+    m22 entered by (every hop `elev_aware`: the WEST area's halves meet only on
+    the elevation cliffs), and the CENTER's exit mats into the entrance house,
+    the warp that ends the visit.  Idempotent: a player already on Fuchsia's
+    street walks nothing, and a wake-up at the city's Center (the leg's own
+    heal) leaves the Center and finds the visit already over."""
+    for _ in range(20):
+        st = g.st()
+        m = st["map"]
+        if m == "FuchsiaCity":
+            return step_off_warp(g)
+        if m == "FuchsiaCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "FuchsiaCity_SafariZone_Entrance":
+            safari_house_out(g, item)
+        elif m == "SafariZone_SecretHouse":
+            take_door(g, SAFARI_HOUSE_OUT_STAND, "down", "SafariZone_West",
+                      item=item)
+        elif m == "SafariZone_West":
+            step_off_warp(g)
+            walk(g, *SAFARI_WEST_NORTH_STAND, tries=900, item=item,
+                 elev_aware=True)
+            take_door(g, SAFARI_WEST_NORTH_STAND, "up", "SafariZone_North",
+                      item=item, elev_aware=True)
+        elif m == "SafariZone_North":
+            step_off_warp(g)
+            walk(g, *SAFARI_NORTH_EAST_STAND, tries=1200, item=item,
+                 elev_aware=True)
+            take_door(g, SAFARI_NORTH_EAST_STAND, "right", "SafariZone_East",
+                      item=item, elev_aware=True)
+        elif m == "SafariZone_East":
+            step_off_warp(g)
+            walk(g, *SAFARI_EAST_CENTER_STAND, tries=1200, item=item,
+                 elev_aware=True)
+            take_door(g, SAFARI_EAST_CENTER_STAND, "left", "SafariZone_Center",
+                      item=item, elev_aware=True)
+        elif m == "SafariZone_Center":
+            step_off_warp(g)
+            walk(g, *SAFARI_CENTER_OUT_STAND, tries=900, item=item,
+                 elev_aware=True)
+            take_door(g, SAFARI_CENTER_OUT_STAND, "down",
+                      "FuchsiaCity_SafariZone_Entrance", item=item,
+                      elev_aware=True)
+        else:
+            raise Replan(f"m23 cannot leave the Safari Zone from {g.pos()}")
+    require(g.st()["map"] == "FuchsiaCity",
+            f"the zone's own exit never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def fuchsia_center(g, item=None):
+    """Fuchsia's own Center (door (25,31)): the heal the gym's six fights want
+    (`saffron_center`'s shape, one city later).  Only from the city or the
+    Center itself, so a resumed segment that boots elsewhere says so."""
+    st = g.st()
+    if st["map"] in ("FuchsiaCity", "FuchsiaCity_PokemonCenter_1F"):
+        heal_at_center(g, FUCHSIA_CENTER_DOOR, "up",
+                       "FuchsiaCity_PokemonCenter_1F", stand=(7, 4))
+        leave_center(g)
+    return g.st()
+
+
+def fuchsia_mart(g, super_potions=8, revives=1, item=None):
+    """Fuchsia's own shelf (door (11,15), the clerk behind the (2,3) counter —
+    the layout every Mart shares): ULTRA_BALL, GREAT_BALL, SUPER_POTION,
+    REVIVE, FULL_HEAL, MAX_REPEL.  Only what is missing is bought, so a
+    ladder's second pass tops the bag up instead of buying a second shelf."""
+    for _ in range(10):
+        st = g.st()
+        m = st["map"]
+        if m == "FuchsiaCity_Mart":
+            break
+        if m == "FuchsiaCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "FuchsiaCity":
+            walk(g, FUCHSIA_MART_DOOR[0], FUCHSIA_MART_DOOR[1] + 1,
+                 tries=900, item=item)
+            g.face("up")
+            g.d.press("up")
+            g.step(20)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m23 cannot reach Fuchsia's mart from {g.pos()}")
+    require(g.st()["map"] == "FuchsiaCity_Mart", f"the mart door: {g.pos()}")
+    if (g.bag_count("SUPER_POTION") >= super_potions
+            and g.bag_count("REVIVE") >= revives):
+        # a visit with nothing to buy still *leaves* the counter (M1044's rule)
+        st = g.st()
+    else:
+        g.nav_to(2, 5, tries=60)
+        g.face("up")
+        g.d.press("a")
+        g.step(8)
+        g.wait("shop_open", 600)
+        money = g.st()["money"]
+        n = min(max(0, super_potions - g.bag_count("SUPER_POTION")),
+                money // item_price("SUPER_POTION"))
+        if n:
+            g.shop_buy("SUPER_POTION", n)
+        n = min(max(0, revives - g.bag_count("REVIVE")),
+                g.st()["money"] // item_price("REVIVE"))
+        if n:
+            g.shop_buy("REVIVE", n)
+        for _ in range(8):
+            if g.st()["mode"] == "overworld":
+                break
+            if g.st()["mode"] == "dialog":
+                g.interact()
+            else:
+                g.d.press("b")
+                g.step(6)
+        require(g.st()["mode"] == "overworld",
+                f"still in the shop: {g.st()['mode']}")
+    g.nav_to(4, 6, tries=60)
+    g.face("down")
+    g.d.press("down")
+    g.step(20)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "FuchsiaCity", f"the mart exit: {g.pos()}")
+    return g.st()
+
+
+def fuchsia_gym_enter(g, item=None, mark=None):
+    """Fuchsia's street to the gym's own floor: the door at (9,32), whose only
+    approach is the tile below it (9,33), and the landing (7,21) — stepped off
+    (it is the exit mat row).  Idempotent."""
+    for _ in range(12):
+        st = g.st()
+        m = st["map"]
+        if m == "FuchsiaCity_Gym":
+            return step_off_warp(g)
+        if m == "FuchsiaCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "FuchsiaCity":
+            walk(g, *FUCHSIA_GYM_DOOR_STAND, tries=900, item=item)
+            g.face("up")
+            g.d.press("up")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m23 cannot reach Fuchsia's gym from {g.pos()}")
+    require(g.st()["map"] == "FuchsiaCity_Gym",
+            f"the gym's own door never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def fuchsia_gym_maze(g, item=None, mark=None):
+    """The gym's own floor, (7,21) to KOGA's doorway (7,14).
+
+    The walls are invisible (metatile 642: collision 1, behavior 0, eight
+    pixels from the floor's own art) and the port reads them off the same
+    `map.bin` the cartridge ships, so the walk needs no special case — but the
+    room's six trainers' sight cones do close every route *around* them (KIRK's
+    own looks right along x=13, the only north lane), so the walk goes straight
+    through (`avoid=False`) and fights what the cones start: the maze is at
+    least one battle by construction.  Idempotent: a player already at the
+    doorway walks nothing."""
+    for _ in range(20):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        require(st["map"] == "FuchsiaCity_Gym",
+                f"the gym's own floor: {g.pos()}")
+        if (st["x"], st["y"]) == KOGA_STAND and not st.get("moving"):
+            return st
+        walk(g, *KOGA_STAND, tries=1200, item=item, avoid=False)
+    raise AssertionError(
+        f"the maze never reached KOGA's doorway {KOGA_STAND}: {g.pos()}")
+
+
+def koga_battle(g, item=None, mark=None):
+    """The leader's own mat: face north at (7,14) and press A — the
+    cartridge's `trainerbattle_single` (KOGA's four mons and the two HYPER
+    POTIONs + FULL HEAL in his own bag) and then the victory script's chain
+    (`FLAG_DEFEATED_KOGA`, the badge, the TM06 handout).  Returns when the
+    badge flag is up and the field is back."""
+    for _ in range(60):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if "FLAG_BADGE05_GET" in st["flags"]:
+            break
+        if g.in_battle_chain(st):
+            road_battle(g, item=item, lead_only=True)
+            continue
+        if clear_prompts(g):
+            continue
+        require(g.npc_at(*KOGA) is not None,
+                f"KOGA is not on his own mat: {g.pos()}")
+        walk(g, *KOGA_STAND, tries=600, item=item, avoid=False)
+        g.face("up")
+        g.d.press("a")
+        g.step(10)
+    require("FLAG_BADGE05_GET" in g.st()["flags"],
+            f"the SOUL BADGE never came: {g.pos()} "
+            f"{[f for f in g.st()['flags'] if 'BADGE' in f]}")
+    return page_scene(g)
+
+
+def m23_soul_badge(g, ev, resume=None):
+    """Fuchsia Gym: the invisible-wall maze and KOGA — the SOUL BADGE.
+
+    It starts where m22's tail left the player (the Secret House, HM03 in the
+    bag, the visit's clock at 306 steps) and its three parts are its own
+    sub-boundaries: the zone walked backwards with the ticket closed
+    (`m23a_out` — Fuchsia's street, the house behind), the city's Center and
+    Mart (`m23b_kit`, which is what the gym's six fights are paid for out of),
+    and the gym's maze walked to KOGA's doorway (`m23c_maze`).  The leader
+    himself is the leg's tail, past that edge: his fight and the cartridge's
+    own victory chain leave the player on his mat with the badge and TM06.
+    """
+    item = road_item(g)
+    trainers0 = g.st()["trainers"]
+
+    def the_out():
+        safari_leave(g, item)
+        st = g.st()
+        require(st["map"] == "FuchsiaCity",
+                f"the zone's own exit never came: {g.pos()}")
+        require(st["safari"][0] == 0,
+                f"the visit is over at the house: {st['safari']}")
+        print(f"  [gym] out of the zone: safari {st['safari']}, money "
+              f"{st['money']}, bag {st['bag'][-4:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+        at_boundary(g, "m23a_out")
+
+    def the_kit():
+        fuchsia_center(g, item)
+        fuchsia_mart(g, super_potions=8, revives=1, item=item)
+        st = g.st()
+        require(st["map"] == "FuchsiaCity", f"off the city's street: {g.pos()}")
+        print(f"  [gym] the city's own kit: money {st['money']}, bag "
+              f"{st['bag'][-5:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+        at_boundary(g, "m23b_kit")
+
+    def the_maze():
+        fuchsia_gym_enter(g, item, mark)
+        fuchsia_gym_maze(g, item, mark)
+        st = g.st()
+        require(st["map"] == "FuchsiaCity_Gym"
+                and (st["x"], st["y"]) == KOGA_STAND,
+                f"KOGA's own doorway never came: {g.pos()}")
+        print(f"  [gym] the invisible walls walked: trainers {trainers0} -> "
+              f"{st['trainers']}, bag {st['bag'][-4:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+        at_boundary(g, "m23c_maze")
+
+    parts = [("m23a_out", the_out), ("m23b_kit", the_kit),
+             ("m23c_maze", the_maze)]
+    attempts = 4
+    for attempt in range(1, attempts + 1):
+        try:
+            mark = g.whiteouts
+            for part in leg_parts(resume, parts, "m23_soul_badge"):
+                part()
+                if g.whiteouts > mark:
+                    raise Whiteout(g.last_whiteout)
+            koga_battle(g, item, mark)
+            break
+        except (Whiteout, Replan) as e:
+            if attempt == attempts:
+                raise
+            print(f"  [gym] attempt {attempt}/{attempts}: {e} — back onto the "
+                  f"road", flush=True)
+            # a wake-up lands at the city's Center (the leg's own heal): when
+            # the segment booted past a part the wake-up still has to walk it
+            # (the M1041 §5.8 rule m21/m22's ladders use)
+            if resume is not None:
+                edge = boundary_index(resume)
+                for sid, fn in parts:
+                    if boundary_index(sid) > edge:
+                        break
+                    try:
+                        fn()
+                    except (Whiteout, Replan) as skip:
+                        print(f"  [gym] {sid} is already behind the party: "
+                              f"{skip}", flush=True)
+                        break
+    st = g.st()
+    require(st["map"] == "FuchsiaCity_Gym", f"the gym's own floor: {g.pos()}")
+    require("FLAG_DEFEATED_KOGA" in st["flags"],
+            f"KOGA's own defeat flag: "
+            f"{[f for f in st['flags'] if 'KOGA' in f]}")
+    require("FLAG_BADGE05_GET" in st["flags"], "FLAG_BADGE05_GET (Soul Badge)")
+    require("FLAG_GOT_TM06_FROM_KOGA" in st["flags"],
+            f"the TM06 hand-over's own flag: "
+            f"{[f for f in st['flags'] if 'TM0' in f]}")
+    require(g.bag_count("TM06") == 1, f"TM06 in the bag: {st['bag']}")
+    beaten = g.cmd(cmd="get_flags")["defeated_trainers"]
+    require("LEADER_KOGA" in beaten,
+            f"KOGA is not among the beaten trainers: {beaten}")
+    require("FLAG_HIDE_FAME_CHECKER_KOGA_JOURNAL" not in st["flags"],
+            "KOGA's victory script clears the Fame Checker journal's hide flag")
+    require(st["safari"][0] == 0,
+            f"the visit was closed on the way out: {st['safari']}")
+    require(st["trainers"] > trainers0,
+            f"the gym's own trainers were really fought ({trainers0} -> "
+            f"{st['trainers']})")
+    require("FLAG_BADGE06_GET" in st["flags"], "the Marsh Badge still stands")
+    # Five were already in the bag (BADGE01..04 and m21's BADGE06); SOUL is
+    # the fifth *number*, the sixth badge.
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 6,
+            f"six badges: {[f for f in st['flags'] if 'BADGE' in f]}")
+    print(f"  [gym] the SOUL BADGE: money {st['money']}, bag {st['bag'][-5:]}, "
+          f"trainers {st['trainers']}, safari {st['safari']}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    ev("m23", st)
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -9086,6 +9540,7 @@ MILESTONE_FNS = {
     "m20_silph_co": m20_silph_co,
     "m21_marsh_badge": m21_marsh_badge,
     "m22_surf_hm": m22_surf_hm,
+    "m23_soul_badge": m23_soul_badge,
 }
 
 
