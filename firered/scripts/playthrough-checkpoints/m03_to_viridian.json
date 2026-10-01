@@ -250,6 +250,10 @@
   ],
   "vars": [
     [
+      "VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE",
+      0
+    ],
+    [
       "VAR_MAP_SCENE_PALLET_TOWN_OAK",
       1
     ],

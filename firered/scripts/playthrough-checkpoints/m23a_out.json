@@ -950,6 +950,10 @@
       1
     ],
     [
+      "VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE",
+      0
+    ],
+    [
       "VAR_MAP_SCENE_MT_MOON_B2F",
       1
     ],
@@ -1039,7 +1043,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      2
+      4
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1047,7 +1051,7 @@
     ],
     [
       "VAR_RESULT",
-      4
+      1
     ],
     [
       "VAR_STARTER_MON",
@@ -1164,8 +1168,8 @@
     7,
     4
   ],
-  "total_steps": 21540,
-  "play_frames": 2796233,
+  "total_steps": 21542,
+  "play_frames": 2796274,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [
