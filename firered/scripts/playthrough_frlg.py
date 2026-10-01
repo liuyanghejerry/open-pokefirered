@@ -77,6 +77,13 @@ Milestones:
                   the gym unlocked with the SECRET KEY and its six quiz doors
                   answered (door 1's wrong answer fought off against QUINN);
                   BLAINE beaten — the Volcano Badge + TM38
+  m26_earth_badge BILL's island scene answered no, Cinnabar's Center/Mart
+                  taken; the land road home — Route 21's two halves surfed
+                  north, Pallet Town and Route 1 walked: Viridian City, healed
+                  and restocked; the gym's door (badges 2..7) and its ArrowPad
+                  room solved — the middle lane, BLACK BELT TAKASHI's column
+                  and the way round his vacated row-2 seat; GIOVANNI beaten —
+                  the Earth Badge (the eighth) + TM26
 
 Exit 0 only when every milestone is reached. Wild battles are fought with
 real A taps; a whiteout consumes a retry and the run replans from the map
@@ -142,6 +149,14 @@ MILESTONES = [
                           "answered — door 1's wrong answer fought off against "
                           "QUINN; BLAINE beaten: the Volcano Badge (the seventh) "
                           "+ TM38"),
+    ("m26_earth_badge", "BILL's island scene answered no and Cinnabar's Center/"
+                        "Mart taken; Route 21's two halves surfed north and "
+                        "Route 1 walked: Viridian City, healed and restocked; the "
+                        "gym's door (badges 2..7) walked through and its ArrowPad "
+                        "room solved — the right-hand lane, the middle room, "
+                        "BLACK BELT TAKASHI's own column and the way round his "
+                        "vacated row-2 seat; GIOVANNI beaten: the Earth Badge "
+                        "(the eighth) + TM26"),
 ]
 
 # `--from`'s "no checkpoint at all" marker: the segment opens a new game (the
@@ -266,6 +281,23 @@ SUB_BOUNDARIES = {
                       "door 1's wrong answer fought off against QUINN, the "
                       "other five right — at BLAINE's own mat (5,5); his "
                       "fight is the leg's tail"),
+    ],
+    "m26_earth_badge": [
+        ("m26a_viridian", "BILL's Cinnabar scene played out and answered no, "
+                          "the island's Center and Mart taken (the last shelf "
+                          "with HYPER POTIONs on it); Route 21 South and "
+                          "North surfed north and Pallet Town's shore and "
+                          "grass crossed, Route 1's lane walked: Viridian "
+                          "City, healed and restocked at its own Center and "
+                          "Mart, on the city's street"),
+        ("m26b_gym", "the gym's door walked through (badges 2..7 unlocked it "
+                     "at the map's own OnTransition) and the ArrowPad room's "
+                     "lane solved — the right-hand wall, the middle room, the "
+                     "x=10 column's own watch walked into BLACK BELT TAKASHI's "
+                     "sight and fought, the way round his vacated row-2 seat "
+                     "by the (19,14)/(19,2) pads, and row 2's corridor west "
+                     "through the seat itself: GIOVANNI's own doorway (2,3); "
+                     "the leader's fight is the leg's tail"),
     ],
 }
 
@@ -10901,21 +10933,29 @@ def cinnabar_gym_quizzes(g, item=None, mark=None):
     return g.st()
 
 
-def cinnabar_gym_leave(g, item=None):
+def cinnabar_gym_leave(g, item=None, unseen=False):
     """The gym's own exit row ((24..26,23), a standing warp): the mat walked to
     and the press south — `leave_fuchsia_gym`'s shape, one gym later.  The
     door is a mat, not a lock: the SECRET KEY stays in the bag and the six
     quiz doors' own flags keep the way back in open (the map's OnLoad replays
-    them)."""
+    them).
+
+    `unseen=True` hands the landing back **as it is** (M1059's m26): the
+    island's own `MAP_SCRIPT_ON_FRAME_TABLE` row starts BILL's cutscene the
+    moment the player is back on the street, and `step_off_warp` would page
+    that scene's boxes on its way off the door — including its `MSGBOX_YESNO`,
+    whose cursor sits on YES (the walk then sails to One Island on its own).
+    A caller that wants the scene takes the tile and reads it."""
     for _ in range(8):
         st = g.st()
         m = st["map"]
         if m == "CinnabarIsland":
-            return step_off_warp(g)
+            return g.st() if unseen else step_off_warp(g)
         if m == "CinnabarIsland_PokemonCenter_1F":
             leave_center(g)
         elif m == "CinnabarIsland_Gym":
-            step_off_warp(g)
+            if not unseen:
+                step_off_warp(g)
             g.nav_to(25, 22, tries=600, item=item)
             g.face("down")
             g.d.press("down")
@@ -10925,7 +10965,7 @@ def cinnabar_gym_leave(g, item=None):
             raise Replan(f"m25 cannot leave Cinnabar's gym from {g.pos()}")
     require(g.st()["map"] == "CinnabarIsland",
             f"the gym's own exit row never came: {g.pos()}")
-    return step_off_warp(g)
+    return g.st() if unseen else step_off_warp(g)
 
 
 def blaine_battle(g, item=None, mark=None, boost=True):
@@ -11095,6 +11135,702 @@ def m25_volcano_badge(g, ev, resume=None):
           f"{st['bag'][-5:]}, trainers {st['trainers']}, party "
           f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
     ev("m25", st)
+
+
+# ── M1059: Viridian's own gym (the ArrowPad room, the eighth badge) ─────
+#
+# Two maps carry m26: the road home and the last gym.  The road is the
+# **land** one — Cinnabar's north channel (`Route21_South`'s map connection,
+# the water at x=2..4 of Cinnabar's own row 0) surfed north through Route 21's
+# two halves to Pallet Town, then Route 1 back to Viridian.  The ferry the
+# work order asked about does not exist for this trip: Cinnabar's own harbor
+# object (`LOCALID_CINNABAR_SEAGALLOP`) is BILL's One Island boat, and the
+# script that owns it (`CinnabarIsland_EventScript_SailToOneIsland`) only ever
+# sails to One Island (`setvar VAR_0x8006, SEAGALLOP_ONE_ISLAND`) — there is no
+# route to Viridian or Vermilion from Cinnabar at all.  The boat's *scene* is
+# on the way, though, and cannot be skipped: BLAINE's victory script sets
+# `VAR_MAP_SCENE_CINNABAR_ISLAND = 1` and clears `FLAG_HIDE_CINNABAR_BILL`, and
+# the island's own `MAP_SCRIPT_ON_FRAME_TABLE` row runs
+# `CinnabarIsland_EventScript_BillScene` the moment the player steps back onto
+# the island (scripts.inc:15-16, :44-51).  The leg takes the scene's "no"
+# branch (the player has a gym to beat): BILL walks into the Poké Center and
+# `VAR_MAP_SCENE_CINNABAR_ISLAND` becomes 2, which is the state the island
+# opens with from then on (his Center scene is the post-game Sevii trip).
+#
+# Viridian's gym is the ArrowPad room: one floor of `MB_SPIN_*` tiles
+# (`data/layouts/ViridianCity_Gym`, the same tileset family as the Rocket
+# Hideout's) and eight trainers whose sight cones own the only lanes.  Its
+# door is Viridian's own coord event (map.json: `(36,11)`,
+# `VAR_MAP_SCENE_VIRIDIAN_CITY_GYM_DOOR == 0` ->
+# `ViridianCity_EventScript_GymDoorLocked`), and the var is armed by the map's
+# `OnTransition` row (`…_TryUnlockGym`, scripts.inc:10, :29-37): the door
+# opens once badges **2..7** stand — BADGE01 is deliberately not asked for,
+# the one badge check in Kanto that skips the Boulder Badge.  By m26 all seven
+# stand, so the door is already unlocked and this leg walks through it.
+#
+# The lane itself (scripts.inc's objects + the layout's metatiles, both read
+# tile by tile in docs/regression-m1059/notes.md §3): the entrance row's two
+# ArrowPads sling the player west, the right-hand wall lane runs north to the
+# middle room, and the only way to the leader's room is the x=10 column off
+# row 6 — BLACK BELT TAKASHI's own watch (`(10,2)` facing down, sight 3, so
+# (10,3)..(10,5) are his).  He walks up to the player who trips his eyes
+# (`TrainerApproachPlayer`, src/trainer_see.c:246-253, and
+# `TrainerSeeFunc_PrepareToEngage`'s `OverrideTemplateCoordsForObjectEvent`
+# parks him where he stopped), which is what makes him the room's own gate:
+# beaten, he stands at (10,4) and blocks the column, but the tile he *left*
+# (`(10,2)`, the row-2 corridor's own seat) is what the long way round uses —
+# back down to the entrance, up the right-hand ArrowPad at (19,14) to the top
+# of the room, west along the ArrowPad at (19,2) (`MB_SPIN_LEFT`, whose stop
+# tile is the (11,2) `MB_STOP_SPINNING`), and then west along row 2 through
+# the vacated (10,2), the x=7 column down, row 6 west and up into GIOVANNI's
+# room.  That is the route the room was built around (`readable in the pads'
+# stop tiles alone), and the leg walks it: the ArrowPads' own chain is one
+# forced step per tile in the port (see §4 of the notes for the ROM's longer
+# ride and what the port does instead).
+VIRIDIAN_CENTER_DOOR = (26, 26)          # the Center's own warp, from below
+VIRIDIAN_MART_DOOR = (36, 19)            # the Mart's own warp, from below
+VIRIDIAN_GYM_DOOR = (36, 10)             # the gym's warp (the locked doorstep)
+VIRIDIAN_GYM_STAND = (36, 11)            # ...and the tile that faces it
+GIOVANNI = (2, 2)                        # the leader's own mat
+GIOVANNI_STAND = (2, 3)                  # ...faced from its south tile
+# The lane in: entrance mat -> the right-hand wall -> the middle room -> the
+# x=15/16 gap up to row 7 -> row 6 west -> the x=10 column's foot.
+VIRIDIAN_GYM_IN = [
+    (17, 21), (17, 15), (16, 15), (15, 15), (14, 15), (14, 14), (13, 13),
+    (13, 10), (15, 10), (15, 6), (12, 6), (12, 7), (10, 7), (10, 6),
+]
+VIRIDIAN_GYM_SIGHT = (10, 5)             # the tile TAKASHI's eyes cover
+VIRIDIAN_GYM_COLUMN = (10, 3)            # the column's top, beside his seat
+# The long way round after he has moved: back down the lane, out to the
+# entrance row and up the right-hand wall's own ArrowPad.
+VIRIDIAN_GYM_BACK = [
+    (10, 7), (12, 7), (12, 6), (15, 6), (15, 10), (13, 10), (13, 13),
+    (14, 14), (14, 21), (19, 21), (19, 15),
+]
+VIRIDIAN_GYM_PAD_UP = (19, 14)           # MB_SPIN_UP: the ride to (19,3)
+VIRIDIAN_GYM_PAD_ROW2 = (19, 2)          # MB_SPIN_LEFT: the ride to (11,2)
+# ...and the row-2 walk behind him, the x=7 column and the room.
+VIRIDIAN_GYM_ROW2 = [
+    (11, 2), (9, 2), (7, 2), (7, 3), (7, 6), (1, 6), (1, 3), GIOVANNI_STAND,
+]
+# The same room reached *from the column's own top*: with TAKASHI beaten and
+# back on his map-data seat (10,2) — a fresh map load, i.e. a ladder pass that
+# re-enters the gym after a whiteout — the column's (10,3)..(10,7) are free,
+# so row 3's corridor west is the lane (no row-2 detour: the seat itself is
+# occupied again).
+VIRIDIAN_GYM_BEHIND = [
+    (10, 3), (9, 3), (7, 3), (7, 6), (1, 6), (1, 3), GIOVANNI_STAND,
+]
+ROUTE21_SURF_LEAD = (3, 1)               # Cinnabar's channel, above the shore
+ROUTE21_SOUTH_NORTH = (3, 1)             # Route 21 South's own north gate
+ROUTE21_NORTH_GATE = (8, 1)              # Route 21 North's gate to Pallet's sea
+PALLET_SHORE = (8, 10)                   # ...where the sea meets Pallet's grass
+PALLET_NORTH = (12, 2)                   # Pallet's own Route 1 exit
+ROUTE1_NORTH = (11, 2)                   # Route 1's gate to Viridian
+
+
+def bill_island_scene(g, item=None):
+    """BILL's Cinnabar Island scene, answered **no**.
+
+    The scene is the island's own `MAP_SCRIPT_ON_FRAME_TABLE` row, so it
+    starts by itself the moment the player is back on the island with
+    `VAR_MAP_SCENE_CINNABAR_ISLAND == 1` (BLAINE's victory script left it
+    there).  It is a `lockall` cutscene: the "!" beat, BILL's walk-up, two
+    boxes, the `MSGBOX_YESNO` ("Do you feel like coming with me?") and one of
+    two branches.  The player's answer here is NO — the boat only goes to One
+    Island (`CinnabarIsland_EventScript_SailToOneIsland`'s own
+    `SEAGALLOP_ONE_ISLAND`) and the Earth Badge is the errand; the decline
+    branch walks BILL into the Poké Center (`…_BillExitToPokeCenter`), clears
+    `FLAG_HIDE_CINNABAR_POKECENTER_BILL` and leaves
+    `VAR_MAP_SCENE_CINNABAR_ISLAND = 2`, which is the island's steady state
+    from then on.  Returns the boxes it saw, for the caller's own assertion.
+
+    A ladder pass that comes back here with the scene already played (the
+    whiteout wake-up puts the party on Viridian's own street, so this is the
+    first pass' own state) finds the field quiet and walks on: the row only
+    fires while the var reads 1."""
+    for _ in range(8):
+        st = g.st()
+        if st["map"] == "CinnabarIsland":
+            break
+        if st["map"] == "CinnabarIsland_PokemonCenter_1F":
+            leave_center(g)
+            continue
+        require(st["map"] == "CinnabarIsland_Gym",
+                f"m26 cannot reach Cinnabar's street from {g.pos()}")
+        cinnabar_gym_leave(g, item, unseen=True)
+    require(g.st()["map"] == "CinnabarIsland",
+            f"the island's own street never came: {g.pos()}")
+    # The row starts the scene a few frames after the landing: give it its
+    # beat, then read it.  A pass whose earlier attempt already answered it
+    # has no scene to read (the decline left the var at 2).
+    started = False
+    for _ in range(30):
+        st = g.st()
+        if st["locked"] or st["script"]:
+            started = True
+            break
+        g.step(10)
+    if not started:
+        print(f"  [island] BILL's own scene is already played — "
+              f"{g.pos()}", flush=True)
+        return ""
+    texts = []
+    for _ in range(600):
+        st = g.st()
+        for t in st.get("dtext") or []:
+            if t not in texts:
+                texts.append(t)
+        # The scene's own end: the island is the player's again, no lock, no
+        # script, and every box it opened has been read.
+        if (st["mode"] == "overworld" and not st["locked"]
+                and not st["script"] and texts):
+            break
+        if st.get("dchoice_live"):
+            # One ISLAND? -> NO is the second row (`MSGBOX_YESNO`'s grid:
+            # YES on top, NO below).
+            for _ in range(6):
+                cur = g.st().get("dchoice_cursor", 0)
+                if cur == 1:
+                    break
+                g.d.press("down" if cur < 1 else "up")
+                g.step(6)
+            g.d.press("a")
+            g.step(10)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        g.step(6)
+    text = " ".join(" ".join(texts).split())
+    require(g.st()["map"] == "CinnabarIsland",
+            f"BILL's scene was answered YES — the boat sailed to One Island: "
+            f"{g.pos()}")
+    require("too busy" in text,
+            f"BILL's own scene never took its decline branch: {text[:160]!r}")
+    require("FLAG_HIDE_CINNABAR_POKECENTER_BILL" not in g.st()["flags"],
+            "the decline walks BILL into the Poké Center "
+            "(clearflag FLAG_HIDE_CINNABAR_POKECENTER_BILL)")
+    print(f"  [island] BILL's own scene: {len(texts)} boxes, declined — "
+          f"{g.pos()}", flush=True)
+    return text
+
+
+def route21_cross(g, item=None, mark=None):
+    """Cinnabar's north channel north: the land road home.
+
+    The island's own sea at (2..4, 0..4) is the `Route21_South` connection's
+    water (Cinnabar's map.json: `{map: MAP_ROUTE21_SOUTH, direction: up}`), so
+    the crossing is a surf and then a plain edge walk: Route 21 South's whole
+    length (its own north gate is the (2..4, 0) water), Route 21 North's, and
+    Pallet Town's south sea at (7..10, 17..19).  The water is the ROM's — a
+    surfer walks it; the land parts are the walking lanes."""
+    for _ in range(20):
+        st = g.st()
+        m = st["map"]
+        if m == "PalletTown":
+            return st
+        if m == "CinnabarIsland_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "CinnabarIsland":
+            walk(g, 5, 4, tries=900, item=item)
+            surf_water(g, facing="left")
+            walk(g, *ROUTE21_SURF_LEAD, tries=900, item=item, water=True,
+                 elev_aware=True)
+            walk_to_map(g, "up", "Route21_South", presses=12, item=item)
+        elif m == "Route21_South":
+            walk(g, *ROUTE21_SOUTH_NORTH, tries=1600, item=item, water=True,
+                 elev_aware=True)
+            walk_to_map(g, "up", "Route21_North", presses=10, item=item)
+        elif m == "Route21_North":
+            # (8,1) is the gate: Route 21 North's own row 0 is water at
+            # x=7..10 only, and Pallet's (7..10, 19) is that sea.
+            walk(g, *ROUTE21_NORTH_GATE, tries=2400, item=item, water=True,
+                 elev_aware=True)
+            walk_to_map(g, "up", "PalletTown", presses=10, item=item)
+        else:
+            raise Replan(f"m26 cannot reach Pallet Town from {g.pos()}")
+    require(g.st()["map"] == "PalletTown",
+            f"Pallet Town's own shore never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def pallet_to_viridian(g, item=None, mark=None):
+    """Pallet Town's grass and Route 1's lane: the sea's shore to Viridian's
+    own street (Route 1's north edge lands at Viridian (23,39)).  Idempotent
+    — a resumed route walks on from wherever the player stands."""
+    for _ in range(20):
+        st = g.st()
+        m = st["map"]
+        if m == "ViridianCity":
+            return step_off_warp(g)
+        if m == "ViridianCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "PalletTown":
+            walk(g, *PALLET_SHORE, tries=1200, item=item, water=True,
+                 elev_aware=True)
+            walk(g, *PALLET_NORTH, tries=900, item=item, elev_aware=True)
+            walk_to_map(g, "up", "Route1", presses=10, item=item)
+        elif m == "Route1":
+            walk(g, *ROUTE1_NORTH, tries=2000, item=item, elev_aware=True)
+            walk_to_map(g, "up", "ViridianCity", presses=10, item=item)
+        else:
+            raise Replan(f"m26 cannot reach Viridian City from {g.pos()}")
+    require(g.st()["map"] == "ViridianCity",
+            f"Viridian's own street never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def viridian_center(g, item=None):
+    """Viridian's own Center (door (26,26)): the heal the gym's lane wants."""
+    st = g.st()
+    if st["map"] in ("ViridianCity", "ViridianCity_PokemonCenter_1F"):
+        heal_at_center(g, VIRIDIAN_CENTER_DOOR, "up",
+                       "ViridianCity_PokemonCenter_1F", stand=(7, 4))
+        leave_center(g)
+    return g.st()
+
+
+def viridian_mart(g, potions=0, antidotes=0, item=None):
+    """Viridian's own shelf (door (36,19), the clerk behind the (2,3)
+    counter).  It is the *early* stock — POKé BALL, POTION, ANTIDOTE,
+    PARALYZE HEAL (`ViridianCity_Mart_Items`, scripts.inc:65-70) — because the
+    city's shop never grew with the story: the bottles the eighth badge is
+    won with are bought on Cinnabar before the crossing.  Only what is missing
+    is bought, so a resumed leg walks the counter once.  The layout is every
+    Mart's (`LAYOUT_MART`): in at (4,7), the counter's own row faced from
+    (2,5), out again down the (4,6) mat."""
+    for _ in range(10):
+        st = g.st()
+        m = st["map"]
+        if m == "ViridianCity_Mart":
+            break
+        if m == "ViridianCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "ViridianCity":
+            walk(g, VIRIDIAN_MART_DOOR[0], VIRIDIAN_MART_DOOR[1] + 1,
+                 tries=900, item=item)
+            g.face("up")
+            g.d.press("up")
+            g.step(20)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m26 cannot reach Viridian's Mart from {g.pos()}")
+    require(g.st()["map"] == "ViridianCity_Mart",
+            f"Viridian's own shelf never came: {g.pos()}")
+    wants = [(name, want) for name, want in (("POTION", potions),
+                                             ("ANTIDOTE", antidotes))
+             if want > g.bag_count(name)]
+    if wants:
+        g.nav_to(2, 5, tries=60)
+        g.face("up")
+        g.d.press("a")
+        g.step(8)
+        g.wait("shop_open", 600)
+        for name, want in wants:
+            n = min(want - g.bag_count(name), g.st()["money"] // item_price(name))
+            if n > 0:
+                g.shop_buy(name, qty=n)
+        for _ in range(8):
+            if g.st()["mode"] == "overworld":
+                break
+            if g.st()["mode"] == "dialog":
+                g.interact()
+            else:
+                g.d.press("b")
+                g.step(6)
+        require(g.st()["mode"] == "overworld",
+                f"still at Viridian's counter: {g.st()['mode']}")
+    g.nav_to(4, 6, tries=60)
+    g.face("down")
+    g.d.press("down")
+    g.step(20)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "ViridianCity",
+            f"Viridian's Mart door never gave the street back: {g.pos()}")
+    return g.st()
+
+
+def viridian_gym_enter(g, item=None, mark=None):
+    """Viridian's street to the gym's own floor: the door at (36,10) walked
+    into from (36,11).  The doorstep is a coord event, but with badges 2..7 in
+    hand the map's own `OnTransition` has pushed
+    `VAR_MAP_SCENE_VIRIDIAN_CITY_GYM_DOOR` to 1 and the row never fires
+    (`ViridianCity/scripts.inc:10, :29-37` — the one badge gate in Kanto that
+    does *not* ask for BADGE01).  The landing is the warp row (16..18,22), the
+    middle tile of which is the ArrowPad exit; it is stepped off
+    (`step_off_warp`: a standing tile is not a tile to stand on)."""
+    for _ in range(12):
+        st = g.st()
+        m = st["map"]
+        if m == "ViridianCity_Gym":
+            return step_off_warp(g)
+        if m == "ViridianCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "ViridianCity":
+            walk(g, *VIRIDIAN_GYM_STAND, tries=1200, item=item)
+            g.face("up")
+            g.d.press("up")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m26 cannot reach Viridian's gym from {g.pos()}")
+    require(g.st()["map"] == "ViridianCity_Gym",
+            f"the gym's own door never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def viridian_lane(g, route, item=None, mark=None):
+    """Walk one of the gym's own lanes (`VIRIDIAN_GYM_*`'s waypoint rows),
+    fighting whatever the lanes' sight cones hand over.
+
+    `avoid=False`: the gym's cones are the room — the walk goes *through*
+    them on purpose (TAKASHI's column, WARREN's row) instead of stepping
+    around them, which is what vacates the row-2 seat the long way round
+    needs.  A battle interrupts the hop: `road_battle` plays it out and the
+    next waypoint re-plans from wherever the fight left the player."""
+    for wp in route:
+        s = g.nav_to(*wp, tries=60, item=None, fight=False)
+        while g.in_battle_chain(s) or g.st()["mode"] in ("sight", "trainer_intro"):
+            if not g.in_battle_chain(s):
+                g.wait("battle", 600, must=False)
+                s = g.st()
+                if not g.in_battle_chain(s):
+                    break
+            if mark is not None and g.whiteouts > mark:
+                raise Whiteout(g.last_whiteout)
+            print(f"  [gym] a lane's own trainer at {g.pos()}", flush=True)
+            road_battle(g, item=item, floor=0.6)
+            s = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+    return g.st()
+
+
+def viridian_takashi(g, item=None, mark=None):
+    """BLACK BELT TAKASHI's own watch, the gym's one forced fight.
+
+    He stands on row 2 at (10,2) facing down with sight 3, so the x=10
+    column's (10,3)..(10,5) are his eyes and the column is the only way into
+    the leader's half of the room.  The walk up it trips his sight
+    (`CheckForTrainersWantingBattle` -> `CheckTrainer`,
+    src/trainer_see.c:105-120), he walks down to the tile next to the player
+    (`TrainerApproachPlayer(approachDistance - 1)`, :246-253) and the fight
+    starts; `TrainerSeeFunc_PrepareToEngage`'s `OverrideTemplateCoords…`
+    (:2628-2638) is what parks him at (10,4) afterwards — the proof below is
+    that tile, read back off the NPC snapshot.  Returns his new tile."""
+    walk(g, 10, 7, tries=900, item=item, avoid=False)
+    walk(g, *VIRIDIAN_GYM_SIGHT, tries=900, item=item, avoid=False)
+    for _ in range(60):
+        st = g.st()
+        if g.in_battle_chain(st):
+            break
+        if st["mode"] in ("sight", "trainer_intro"):
+            g.step(20)
+            continue
+        if (st["x"], st["y"]) != VIRIDIAN_GYM_SIGHT or st["script"]:
+            g.step(10)
+            continue
+        break
+    for _ in range(20):
+        st = g.st()
+        if g.in_battle_chain(st):
+            road_battle(g, item=item, floor=0.6)
+            continue
+        if st["script"] or st["locked"]:
+            g.step(10)
+            continue
+        break
+    if mark is not None and g.whiteouts > mark:
+        raise Whiteout(g.last_whiteout)
+    beaten = g.cmd(cmd="get_flags")["defeated_trainers"]
+    require("BLACK_BELT_TAKASHI" in beaten,
+            f"the column's own watch never fought: {beaten[-4:]}")
+    tile = None
+    for n in g.d.npcs():
+        if n.get("trainer") == "BLACK_BELT_TAKASHI":
+            tile = (n["x"], n["y"])
+    require(tile is not None,
+            f"TAKASHI left the room instead of stopping beside the player: "
+            f"{g.pos()}")
+    require(tile != (10, 2),
+            f"TAKASHI never walked off his own seat (10,2): the row-2 way "
+            f"round would stay shut — he is at {tile}")
+    print(f"  [gym] TAKASHI's own watch: he stands at {tile} now, the "
+          f"column's (10,4) is his — row 2's seat is open", flush=True)
+    return tile
+
+
+def viridian_pads(g, item=None, mark=None):
+    """The long way round: the entrance's own right-hand ArrowPad up, the
+    row-2 ArrowPad west, and the row-2 corridor behind the man.
+
+    (19,14) is `MB_SPIN_UP` and (19,2) is `MB_SPIN_LEFT`; their stop tiles
+    are (19,3) and (11,2) (`MB_STOP_SPINNING`), which is the room's own
+    signposting — a ride that ended anywhere else would leave the stop tiles
+    with nothing to stop.  The port takes one forced step per pad (see the
+    notes' §4): the walk below rides one tile and *walks* the rest, which the
+    closed-loop `nav_to` does on its own — both behaviours land the player on
+    the same tile, so the lane reads the same either way."""
+    walk(g, 19, 15, tries=1200, item=item, avoid=False)
+    # the pad itself: the press is the step in, the ride is the port's
+    g.face("up")
+    g.d.press("up")
+    for _ in range(30):
+        g.step(6)
+        st = g.st()
+        if not st["moving"] and not g.in_battle_chain(st) and \
+                (st["x"], st["y"]) != (19, 15):
+            break
+    walk(g, 19, 3, tries=600, item=item, avoid=False)
+    require((g.st()["x"], g.st()["y"]) == (19, 3),
+            f"the top of the right-hand pad never came: {g.pos()}")
+    walk(g, *VIRIDIAN_GYM_PAD_ROW2, tries=600, item=item, avoid=False)
+    # the ride west (one tile in the port, the stop tile in the ROM): the
+    # lane's own way on is the row-2 walk either way
+    if (g.st()["x"], g.st()["y"]) == (19, 2):
+        g.face("left")
+        g.d.press("left")
+        for _ in range(30):
+            g.step(6)
+            st = g.st()
+            if not st["moving"] and not g.in_battle_chain(st):
+                break
+    viridian_lane(g, VIRIDIAN_GYM_ROW2, item, mark)
+    return g.st()
+
+
+def viridian_gym_to_giovanni(g, item=None, mark=None):
+    """The gym's own lane, entrance to the leader's doorway.
+
+    Two shapes, and which one is the right one is the room's own state read
+    off TAKASHI: while he is still on his seat the lane has to fight him (the
+    only way in is his column), and afterwards he is standing *in* it, so the
+    way on is the pads and row 2 (`VIRIDIAN_GYM_PAD_*`).  A ladder pass (a
+    whiteout put the party back on the street) re-enters the room with him
+    already beaten and standing on his own map-data seat (10,2) again — the
+    port re-spawns the room's objects per map load, the ROM keeps his moved
+    template (see the notes §4.2) — and then his sight is off
+    (`GetTrainerFlagFromScriptPointer` skips the beaten), so the column walks
+    straight past him to (10,3) and row 3's corridor west is the lane
+    (`VIRIDIAN_GYM_BEHIND`)."""
+    beaten = ("BLACK_BELT_TAKASHI"
+              in g.cmd(cmd="get_flags")["defeated_trainers"])
+    viridian_lane(g, VIRIDIAN_GYM_IN, item, mark)
+    if not beaten:
+        viridian_takashi(g, item, mark)
+        # his own tile is the column's (10,4) now: back down the lane
+        viridian_lane(g, VIRIDIAN_GYM_BACK, item, mark)
+        viridian_pads(g, item, mark)
+    else:
+        walk(g, *VIRIDIAN_GYM_COLUMN, tries=900, item=item, avoid=False)
+        viridian_lane(g, VIRIDIAN_GYM_BEHIND, item, mark)
+    st = g.st()
+    require(st["map"] == "ViridianCity_Gym"
+            and (st["x"], st["y"]) == GIOVANNI_STAND,
+            f"GIOVANNI's own doorway never came: {g.pos()}")
+    return st
+
+
+def giovanni_battle(g, item=None, mark=None):
+    """The leader's own mat, faced from (2,3) — the cartridge's
+    `trainerbattle_single` (`ViridianCity_Gym_EventScript_Giovanni`, NO_MUSIC)
+    and then the victory script's chain: `DefeatedGiovanni` sets
+    `FLAG_DEFEATED_LEADER_GIOVANNI`, `FLAG_BADGE08_GET`, the Route 22 scene var
+    and the eight gym trainers' flags, then `goto GiveTM26` — the badge
+    explanation, the TM26 hand-over and `FLAG_GOT_TM26_FROM_GIOVANNI` all run
+    as the *defeat script's* own boxes, straight after the battle.  The
+    victory script's tail is the `goto_if_unset FLAG_GOT_TM26_FROM_GIOVANNI`
+    re-entry (a player who talked to him again gets the box then), so the leg
+    takes it as a second pass when the first one was interrupted.  Returns the
+    texts of the whole scene."""
+    texts = []
+    for _ in range(160):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        for t in st.get("dtext") or []:
+            if t not in texts:
+                texts.append(t)
+        if ("FLAG_BADGE08_GET" in st["flags"]
+                and "FLAG_GOT_TM26_FROM_GIOVANNI" in st["flags"]
+                and not st["script"] and not st["locked"]
+                and st["mode"] == "overworld"):
+            break
+        if g.in_battle_chain(st):
+            road_battle(g, item=item, floor=0.65, lead_only=True)
+            continue
+        if clear_prompts(g):
+            continue
+        if (st["x"], st["y"]) != GIOVANNI_STAND:
+            want = g.npc_at(*GIOVANNI)
+            require(want is not None,
+                    f"GIOVANNI is not on his own mat: {g.pos()}")
+            walk(g, *GIOVANNI_STAND, tries=900, item=item, avoid=False)
+            continue
+        if st["mode"] == "overworld" and not st["script"] and not st["locked"]:
+            # the mat's own press: the cartridge's `trainerbattle_single`
+            # (his four-move intro), or — once the badge is his but the TM26
+            # box was cut short — the `goto_if_unset` re-entry's own box
+            g.face("up")
+            g.d.press("a")
+            g.step(16)
+            continue
+        g.step(8)
+    return " ".join(" ".join(texts).split())
+
+
+def m26_earth_badge(g, ev, resume=None):
+    """Viridian's own city and gym: the eighth badge — the EARTH BADGE.
+
+    It starts where m25 left the player (Cinnabar's gym floor, the Volcano
+    Badge and TM38 in hand) and its two sub-boundaries are its own edges: the
+    road home (`m26a_viridian` — BILL's island scene answered no, the
+    island's Center and Mart taken, Route 21's two halves surfed north and
+    Route 1 walked: Viridian City, healed and restocked), and the gym's own
+    lane (`m26b_gym` — the door unlocked by badges 2..7, the right-hand lane,
+    the middle room, BLACK BELT TAKASHI's column and the long way round his
+    vacated row-2 seat: GIOVANNI's own doorway).  The leader's fight is the
+    leg's tail: five ground mons led by two RHYHORNs whose ROCK BLAST is four
+    times against the party's own CHARIZARD, so the Cinnabar shelf's HYPER
+    POTIONs are the leg's kit and the first turn's answer each time is
+    METAL CLAW."""
+    trainers0 = g.st()["trainers"]
+
+    def the_road():
+        if g.st()["map"].startswith("ViridianCity"):
+            # A ladder pass whose whiteout put the party down at Viridian's
+            # own Center (the leg's last heal point): the road home is behind
+            # it — the heal and the restock below are the whole errand.  Step
+            # out of the Center first: the gate below wants the *street*, and
+            # a whiteout wakes the player inside it (M1059's second capture
+            # died exactly here).
+            print(f"  [gym] the road home is already walked ({g.pos()})",
+                  flush=True)
+            leave_center(g)
+        else:
+            bill_island_scene(g)
+            st = g.st()
+            require(st["map"] == "CinnabarIsland",
+                    f"off Cinnabar's own street: {g.pos()}")
+            require("FLAG_GOT_TM38_FROM_BLAINE" in st["flags"],
+                    "the Volcano Badge's own TM flag stands")
+            cinnabar_center(g, road_item(g))
+            # the last shelf before the sea: Cinnabar's own stock (the top of
+            # the range — HYPER POTION and REVIVE) is what the eighth badge's
+            # five ground mons cost, and the room's own lane (WARREN +
+            # TAKASHI) drinks from the same bag on the way in; Viridian's
+            # counter never grew past POTIONs.  The player buys the shelf out:
+            # the money the badge's own purse leaves behind pays for six.
+            cinnabar_mart(g, super_potions=0, hyper_potions=6, revives=0,
+                          item=road_item(g))
+            st = g.st()
+            require(st["money"] >= 0, f"the kit was paid for: {st['money']}")
+            route21_cross(g, road_item(g), mark)
+            pallet_to_viridian(g, road_item(g), mark)
+        st = g.st()
+        require(st["map"] == "ViridianCity",
+                f"Viridian's own street: {g.pos()}")
+        # the door's own gate: badges 2..7 unlock it (BADGE01 is not asked
+        # for), which is the var the map's OnTransition moved on the way in
+        require(all(f in st["flags"]
+                    for f in ("FLAG_BADGE02_GET", "FLAG_BADGE03_GET",
+                              "FLAG_BADGE04_GET", "FLAG_BADGE05_GET",
+                              "FLAG_BADGE06_GET", "FLAG_BADGE07_GET")),
+                f"the door's own six badges stand: "
+                f"{[f for f in st['flags'] if 'BADGE' in f]}")
+        viridian_center(g, road_item(g))
+        viridian_mart(g, potions=3, antidotes=1, item=road_item(g))
+        st = g.st()
+        require(any(m["hp"] > 0 for m in st["party"]),
+                f"the party never came back: {st['party']}")
+        print(f"  [gym] Viridian's own kit: money {st['money']}, bag "
+              f"{st['bag'][-5:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+              flush=True)
+        at_boundary(g, "m26a_viridian")
+
+    def the_gym():
+        item = road_item(g)
+        viridian_gym_enter(g, item, mark)
+        viridian_gym_to_giovanni(g, item, mark)
+        st = g.st()
+        require(st["map"] == "ViridianCity_Gym"
+                and (st["x"], st["y"]) == GIOVANNI_STAND,
+                f"GIOVANNI's own doorway never came: {g.pos()}")
+        require(g.npc_at(*GIOVANNI) is not None,
+                "GIOVANNI is not on his own mat")
+        print(f"  [gym] the lane walked: trainers {trainers0} -> "
+              f"{st['trainers']}, bag {st['bag'][-4:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+              flush=True)
+        at_boundary(g, "m26b_gym")
+
+    parts = [("m26a_viridian", the_road), ("m26b_gym", the_gym)]
+    attempts = 4
+    for attempt in range(1, attempts + 1):
+        try:
+            mark = g.whiteouts
+            for part in leg_parts(resume, parts, "m26_earth_badge"):
+                part()
+                if g.whiteouts > mark:
+                    raise Whiteout(g.last_whiteout)
+            # The tail: the leader himself, then the badge's own chain.
+            item = road_item(g)
+            giovanni_battle(g, item, mark)
+            break
+        except (Whiteout, Replan) as e:
+            if attempt == attempts:
+                raise
+            print(f"  [gym] attempt {attempt}/{attempts}: {e} — back onto the "
+                  f"road", flush=True)
+            if resume is not None:
+                edge = boundary_index(resume)
+                for sid, fn in parts:
+                    if boundary_index(sid) > edge:
+                        break
+                    try:
+                        fn()
+                    except (Whiteout, Replan) as skip:
+                        print(f"  [gym] {sid} is already behind the party: "
+                              f"{skip}", flush=True)
+                        break
+    st = g.st()
+    require(st["map"] == "ViridianCity_Gym", f"the gym's own floor: {g.pos()}")
+    require("FLAG_DEFEATED_LEADER_GIOVANNI" in st["flags"],
+            f"GIOVANNI's own defeat flag: "
+            f"{[f for f in st['flags'] if 'GIOVANNI' in f]}")
+    require("FLAG_BADGE08_GET" in st["flags"], "FLAG_BADGE08_GET (Earth Badge)")
+    require("FLAG_GOT_TM26_FROM_GIOVANNI" in st["flags"],
+            f"the TM26 hand-over's own flag: "
+            f"{[f for f in st['flags'] if 'TM26' in f]}")
+    require(g.bag_count("TM26") == 1, f"TM26 in the bag: {st['bag']}")
+    beaten = g.cmd(cmd="get_flags")["defeated_trainers"]
+    require("LEADER_GIOVANNI" in beaten,
+            f"GIOVANNI is not among the beaten trainers: {beaten[-4:]}")
+    # The victory script's own tail: `set_gym_trainers 8`'s `settrainerflag`
+    # rows (the Vs Seeker's bookkeeping, `sTrainerFlags`) fold into the port's
+    # trainer count, and `DefeatedGiovanni`'s first `setflag` takes Kanto's
+    # remaining rockets off the map.  `VAR_MAP_SCENE_ROUTE22`'s own 3 is the
+    # room's third hand-over — the port keeps it in the var layer, which the
+    # debug state does not carry; the Rust test
+    # `viridian_gym_awards_the_earth_badge_and_opens_route22` pins it.
+    require("FLAG_BADGE07_GET" in st["flags"], "the Volcano Badge still stands")
+    # Seven were in the bag (BADGE01..07); EARTH is the eighth.
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 8,
+            f"eight badges: {[f for f in st['flags'] if 'BADGE' in f]}")
+    require(st["trainers"] > trainers0,
+            f"the gym's own trainers were really fought ({trainers0} -> "
+            f"{st['trainers']})")
+    # The room's own aftermath: the rockets' hide flag (Kanto's misc rockets
+    # are gone) and the leader's own exit (`removeobject` after the boxes).
+    require("FLAG_HIDE_MISC_KANTO_ROCKETS" in st["flags"],
+            "the rockets' own hide flag (DefeatedGiovanni's first setflag)")
+    print(f"  [gym] the EARTH BADGE: money {st['money']}, bag "
+          f"{st['bag'][-5:]}, trainers {st['trainers']}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    ev("m26", st)
 
 
 def engine_commit():
@@ -11324,6 +12060,7 @@ MILESTONE_FNS = {
     "m23_soul_badge": m23_soul_badge,
     "m24_secret_key": m24_secret_key,
     "m25_volcano_badge": m25_volcano_badge,
+    "m26_earth_badge": m26_earth_badge,
 }
 
 

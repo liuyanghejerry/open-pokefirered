@@ -10,7 +10,8 @@
 
 * **单测**：app **1550** passed / 0 failed / 11 ignored（M1055 加 5 条：Surf 的帧数、水面遇敌表、
   大宅的石像状态机、B3F 的方向性挡格；M1056 加 1 条：每个循环都自带回绕点；M1057 加 3 条：
-  IMPRISON 只锁共享招的两支、大宅 B1F 的"出路=开关的另一态"、红莲馆员没有视线）、
+  IMPRISON 只锁共享招的两支、大宅 B1F 的"出路=开关的另一态"、红莲馆员没有视线；M1059 加 3 条：
+  常磐馆门的六枚判据、旋转箭头房的两条走位、GIOVANNI 的胜利链）、
   data **322** passed。
 * **音频**（M1056）：91 首 BGM 全部 **13379 Hz / 6-bit BFP**（ROM 自己的混音率；原先 52 首停在
   8000 Hz 16-bit、17 首低到 6000–12000 Hz），总量 **63,721,632 B（60.77 MiB）= 64 MiB 闸门的
@@ -21,12 +22,12 @@
   校准 3/3。
 * **内容回归 39/39**（M1054 加 `safari-zone-exit-scene`——狩猎地带的出园戏；M1055 加
   `pokemon-mansion-statue-switches`——大宅四层石像的开关状态机与 SECRET KEY）；
-  **playthrough 25/25**（m01–m25、15 段、**592 战 / 16 白屏**（并行段各自的骰子，只报
-  不断言）、墙钟 **328.1 s**；检查点 **60 档**（M1057 抓的那份 = 25 里程碑 + 35 子边界）；
-  切点钉在 `scripts/playthrough-plan.json`）。线性权威门最近一次实测（M1057）**25/25、
-  556 战 / 22 白屏、2343.0 s（39 分 3 秒）**；
-  本片的单腿 m24_secret_key → m25_volcano_badge **PASS（110.9 s、2 战、3 白屏）**。
-* **电池 22 阶段全过**（最近一轮 **31 分 15 秒、exit 0**，证据 `/tmp/m1057/battery/`；
+  **playthrough 26/26**（m01–m26、16 段、**603 战 / 16 白屏**（并行段各自的骰子，只报
+  不断言）、墙钟 **340.7 s**；检查点 **63 档**（M1059 抓的那份 = 26 里程碑 + 37 子边界）；
+  切点钉在 `scripts/playthrough-plan.json`）。线性权威门最近一次实测（M1059）**26/26、
+  567 战 / 24 白屏、2546.6 s（42 分 27 秒）**；
+  本片的单腿 m25_volcano_badge → m26_earth_badge **PASS（33.6 s、11 战、0 白屏）**。
+* **电池 22 阶段全过**（最近一轮 **30 分 45 秒、exit 0**，证据 `/tmp/m1059/battery/`；
   M1056 起多了一档秒级的 `bgm_audit`：91 首逐首 rate/位深/循环点/前奏 + 总量 ≤64 MiB）。
 * **网页版**：https://liuyanghejerry.github.io/open-pokefirered/ —— 用
   `make -C crates/firered-web deploy` 发布当前工作树的 release（流程见
