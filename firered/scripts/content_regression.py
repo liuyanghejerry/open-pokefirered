@@ -2284,6 +2284,149 @@ def cycling_road_gate(s):
     s.observe("riding out of the gate")
 
 
+@case("safari-zone-exit-scene")
+def safari_exit_scene(s):
+    """The Safari Zone's own way out (M1054), against the pinned
+    `FuchsiaCity_SafariZone_Entrance/scripts.inc` — the counter row's ask
+    (`AskEnterSafariZone`, :100-134) and the three OnFrame rows the house arms
+    on `VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE` (`:6-9`; `ExitEarly`
+    :40-52 with its `…_ReturnToSafariZone` :54-61) — and
+    `data/scripts/safari_zone.inc` (`Exit`/`TimesUp`, :7-12/:24-29).
+
+    One continuous visit: the row takes the ¥500 and hands over the visit, the
+    gate warps into CENTER, walking back onto the exit mats raises the
+    *early-leave* question — NO puts the player back on the mat with the visit
+    still open, YES returns the SAFARI BALLs and walks them down through the
+    counter row — and the walk out afterwards crosses that row silently (the
+    scene holds the field, so `ProcessPlayerFieldInput` never runs for its own
+    `applymovement`; the amount of money in the purse is the proof)."""
+    g = s.g
+    g.cmd(cmd="set_money", amount=3000)
+    g.cmd(cmd="warp", map="FuchsiaCity_SafariZone_Entrance", x=4, y=4)
+    g.step(20)
+    g.wait("control_ready", 300)
+
+    def text():
+        return " ".join(g.st().get("dtext") or [])
+
+    def until_choice(what, budget=600):
+        """Page the box's own pages out until the YES/NO row is live — one A
+        per page (`interact` would answer the row it finds)."""
+        for _ in range(budget):
+            st = g.st()
+            if st.get("dchoice_live"):
+                return st
+            if st["mode"] == "dialog":
+                g.tap("a")
+                continue
+            g.step(4)
+        raise AssertionError(f"{what}: no question came up ({g.pos()}, {g.st()['mode']})")
+
+    def answer(row):
+        """Walk the live YES/NO cursor to `row` and press A."""
+        for _ in range(12):
+            st = g.st()
+            if not st.get("dchoice_live"):
+                break
+            cur = st.get("dchoice_cursor", 0)
+            if cur == row:
+                g.d.press("a")
+                g.step(8)
+                return
+            g.d.press("down" if cur < row else "up")
+            g.step(6)
+        raise AssertionError("the live YES/NO row went away before the answer")
+
+    def settle(what, stop, budget=1200):
+        """Page the scene's own boxes out (its walks run in between)."""
+        for _ in range(budget):
+            st = g.st()
+            if stop(st):
+                return st
+            if st["mode"] == "dialog":
+                g.interact()
+                continue
+            if st.get("script") or st.get("locked"):
+                g.step(6)
+                continue
+            g.step(4)
+        raise AssertionError(f"{what}: never finished ({g.pos()}, {g.st()['mode']})")
+
+    def walk_through(approach, direction, expect_map, what):
+        """Stand on `approach`, face `direction`, step into the mouth."""
+        if g.pos()[0] != expect_map:
+            g.nav_to(*approach)
+        g.face(direction)
+        g.d.press(direction)
+        for _ in range(60):
+            if g.st()["map"] == expect_map:
+                return g.st()
+            g.step(10)
+        raise AssertionError(f"{what}: never reached {expect_map} ({g.pos()})")
+
+    # 1) The counter row: ¥500 -> 30 SAFARI BALLs + the 600-step visit.
+    g.face("up")
+    g.d.press("up")
+    st = until_choice("the counter row's ask")
+    require("SAFARI GAME" in text(), f"the counter's ask: {text()!r}")
+    require(st.get("dchoice") == ["YES", "NO"], f"choice row: {st.get('dchoice')!r}")
+    s.observe("the counter row asks")
+    answer(0)  # YES
+    settle("the receipt", lambda st: st["safari"][0] and st["mode"] == "overworld")
+    st = g.st()
+    require(st["safari"][0] and st["safari"][1] == 600,
+            f"the visit never started: safari {st['safari']}")
+    require(st["money"] == 2500, f"the ¥500 ticket: money {st['money']}")
+    require(s.qty("SAFARI_BALL") == 30, f"the 30 SAFARI BALLs: {st['bag']}")
+    s.observe("the visit is paid")
+
+    # 2) The gate (4,1) into the ZONE — the landing is CENTER's own exit mat.
+    st = walk_through((4, 2), "up", "SafariZone_Center", "the house's own gate")
+    require((st["x"], st["y"]) == (26, 30),
+            f"the gate's own landing: ({st['x']},{st['y']})")
+    require(st["safari"][0], "the visit is still open on the mat")
+    s.observe("in the ZONE")
+
+    # 3) Back onto the mat: with steps left the house asks whether the player
+    #    really means to leave (`ExitEarly`). NO -> `ReturnToSafariZone`.
+    st = walk_through((26, 29), "down", "FuchsiaCity_SafariZone_Entrance",
+                      "the CENTER's exit mats")
+    require((st["x"], st["y"]) == (4, 1), f"the mats' landing: ({st['x']},{st['y']})")
+    until_choice("the early-leave ask")
+    require("SAFARI ZONE early" in text(), f"the early-leave ask: {text()!r}")
+    s.observe("the early-leave ask")
+    answer(1)  # NO
+    st = settle("the walk back into the ZONE",
+                lambda st: st["map"] == "SafariZone_Center" and st["mode"] == "overworld")
+    require((st["x"], st["y"]) == (26, 30), f"back on the mat: ({st['x']},{st['y']})")
+    require(st["safari"][0], "a NO never ends the visit")
+    require(s.qty("SAFARI_BALL") == 30, f"the balls stay: {st['bag']}")
+    s.observe("NO: back in the ZONE")
+
+    # 4) Again, and YES this time: "Please return any SAFARI BALLS you may
+    #    have left.", the walk down through the counter row, ExitSafariMode.
+    st = walk_through((26, 29), "down", "FuchsiaCity_SafariZone_Entrance",
+                      "the CENTER's exit mats (second time)")
+    until_choice("the early-leave ask (second time)")
+    require("SAFARI ZONE early" in text(), f"the second ask: {text()!r}")
+    answer(0)  # YES
+    settle("the exit scene", lambda st: not st["safari"][0] and st["mode"] == "overworld")
+    st = g.st()
+    require((st["x"], st["y"]) == (4, 3),
+            f"the scene's own walk (`Movement_Exit`): ({st['x']},{st['y']})")
+    require(s.qty("SAFARI_BALL") == 0,
+            f"`ExitSafariMode` returns the balls: {st['bag']}")
+    require(st["money"] == 2500, f"no second ticket: money {st['money']}")
+    s.observe("YES: the visit is settled")
+
+    # 5) Out through the front door: the counter row is behind the player and
+    #    the ask never comes back (a second ¥500 would show up here).
+    st = walk_through((4, 6), "down", "FuchsiaCity", "the house's front door")
+    require(st["money"] == 2500, f"the row asked for the fee again: money {st['money']}")
+    require(not st.get("dchoice_live"), "no question on the way out")
+    s.observe("out in Fuchsia City")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--only", help="comma-separated case IDs")

@@ -3,20 +3,21 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1053，2026-10-01）**：
+**当前状态（M1054，2026-10-01）**：
 **本文件自 M592 起不再逐轮追加** —— M593 起的逐里程碑记录在
 `docs/regression-mNNN/notes.md`（每片一目录，含原作依据、逐帧账、门控数字与遗留）。
 本节数字以最新一片为准。
 
-* **单测**：app **1536** passed / 0 failed / 11 ignored、data **322** passed。
+* **单测**：app **1541** passed / 0 failed / 11 ignored、data **322** passed。
 * **视觉 oracle**：**79 场景、严格模式、逐张 0 px**（唯一非零是 `battle_transition_trainer`
   的 **2 px** 老账，`worst_frame` 73），其中 **20 张逐帧（seq）窗口、共 1496 帧**；
   校准 3/3。
-* **内容回归 37/37**；**playthrough 23/23**（m01–m23、13 段、**578 战 / 14 白屏**
-  （并行段各自的骰子，只报不断言）、墙钟 **272.5 s**；检查点 **51 档**；切点钉在
-  `scripts/playthrough-plan.json`）。线性权威门本片实测 **23/23、537 战 / 22 白屏、
-  2148.4 s**。
-* **电池 21 阶段全过**（最近一轮 **31 分 29 秒、exit 0**，证据 `/tmp/m1051/battery/`）。
+* **内容回归 38/38**（M1054 加 `safari-zone-exit-scene`——狩猎地带的出园戏）；
+  **playthrough 23/23**（m01–m23、13 段、**579 战 / 13 白屏**（并行段各自的骰子，只报
+  不断言）、墙钟 **273.7 s**；检查点 **51 档**（M1053 抓的那份，本片一个字节没动）；
+  切点钉在 `scripts/playthrough-plan.json`）。线性权威门最近一次实测（M1053）**23/23、
+  537 战 / 22 白屏、2148.4 s**；本片的单腿 m22_surf_hm → m23_soul_badge **PASS 30.8 s**。
+* **电池 21 阶段全过**（最近一轮 **30 分 42 秒、exit 0**，证据 `/tmp/m1054/battery/`）。
 * **网页版**：https://liuyanghejerry.github.io/open-pokefirered/ —— 用
   `make -C crates/firered-web deploy` 发布当前工作树的 release（流程见
   `crates/firered-web/README.md`；普通代码改动不自动发布）。

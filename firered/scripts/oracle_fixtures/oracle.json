@@ -50,6 +50,14 @@
     {
       "fixture": "FuchsiaCity_WardensHouse_text.inc",
       "sha256": "39cc51f7ddbbd74cca63c9986c8f5aba5d7f20a5052bc084b4525d8aa4923f5d"
+    },
+    {
+      "fixture": "FuchsiaCity_SafariZone_Entrance_scripts.inc",
+      "sha256": "81d9958f74f5472787991815a4b3ef1b2d407d8ac3d50edbe77df78d8807ea81"
+    },
+    {
+      "fixture": "SafariZone_scripts.inc",
+      "sha256": "a48e6288c87788a8c9c073dc2ed1af68a17406e553e794941ea9d9f6de27b958"
     }
   ]
 }
