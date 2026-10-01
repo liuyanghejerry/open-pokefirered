@@ -10,5 +10,6 @@
   {"from": "m17_saffron_city", "until": "m20a_saffron"},
   {"from": "m20a_saffron",     "until": "m21a_kit"},
   {"from": "m21a_kit",         "until": "m22b_snorlax"},
-  {"from": "m22b_snorlax",     "until": "m22_surf_hm"}
+  {"from": "m22b_snorlax",     "until": "m22_surf_hm"},
+  {"from": "m22_surf_hm",      "until": "m23_soul_badge"}
 ]

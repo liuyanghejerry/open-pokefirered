@@ -49396,6 +49396,99 @@ mod tests {
         assert!(g.money > 3000, "prize paid");
     }
 
+    /// Fuchsia Gym's invisible walls are **collision, and nothing else**
+    /// (M1053): the room is drawn as a maze whose wall metatile (642 —
+    /// secondary index 2) carries collision 1 and behavior 0 against the
+    /// floor's 641, tile-identical to the cartridge's `LAYOUT_FUCHSIA_CITY_GYM`
+    /// with no tileset animation, coord event or script anywhere (M1051's spec
+    /// §1), so the only thing a bump gets is the generic blocked step.
+    ///
+    /// This drives the maze's own route from the door's landing (7,21) to
+    /// KOGA's doorway (7,14) — 53 steps, the six trainers' tiles still walked
+    /// around (a beaten trainer keeps his tile but not his line, M568) — and
+    /// then pins a wall the route runs beside: blocked, plain behavior, and
+    /// the step into it spent on the spot.
+    #[test]
+    fn fuchsia_city_gym_maze_is_collision_only() {
+        let mut g = game_on("FuchsiaCity_Gym", 7, 21);
+        for tid in ["JUGGLER_KAYDEN", "JUGGLER_SHAWN", "JUGGLER_KIRK", "TAMER_EDGAR",
+                    "TAMER_PHIL", "JUGGLER_NATE"] {
+            g.defeated_trainers.push(tid.to_string());
+        }
+        // lean on the d-pad until the tile changes, exactly one tile per move
+        // (the driver's own walkers do): a bare 16-frame hold is a knife edge
+        // — the tail of the step before can eat it (one refused `D` at
+        // (4,13) in the first draft of this test).
+        let walk_one = |g: &mut FireRedGame, dir: GbButton| {
+            let before = g.actor.tile();
+            let want = match dir {
+                GbButton::Up => (0, -1),
+                GbButton::Down => (0, 1),
+                GbButton::Left => (-1, 0),
+                _ => (1, 0),
+            };
+            for _ in 0..3 {
+                step(g, dir, STEP);
+                let after = g.actor.tile();
+                if after != before {
+                    assert_eq!(
+                        (after.0 - before.0, after.1 - before.1),
+                        want,
+                        "one tile per press from {before:?}",
+                    );
+                    return;
+                }
+            }
+            panic!("the step towards {want:?} from {before:?} never moved");
+        };
+        let route = "UUUURRRRRRUUUUUUUUUUUULUUULLDDDDDLDDDLLLLLLLDDRRDDRRR";
+        for mv in route.chars() {
+            let dir = match mv {
+                'U' => GbButton::Up,
+                'D' => GbButton::Down,
+                'L' => GbButton::Left,
+                _ => GbButton::Right,
+            };
+            walk_one(&mut g, dir);
+            assert!(g.battle.is_none(), "the maze is a plain walk: {:?}", g.actor.tile());
+        }
+        assert_eq!(g.actor.tile(), (7, 14), "the maze's own 53 steps");
+        // KOGA stands one tile north of the doorway: face him and press A —
+        // both the turn's own beat (M994, the driver's `face` waits it out)
+        // and the walk's last step are still settling, so lean on the pad and
+        // give the field its frames back before the talk
+        for _ in 0..40 {
+            g.update(&InputState::new());
+        }
+        for _ in 0..8 {
+            if g.actor.facing() == Direction::Up {
+                break;
+            }
+            press(&mut g, GbButton::Up);
+        }
+        assert_eq!(g.actor.facing(), Direction::Up, "facing KOGA's tile");
+        for _ in 0..40 {
+            g.update(&InputState::new());
+        }
+        press(&mut g, GbButton::A);
+        pump_trainer_intro(&mut g);
+        assert_eq!(
+            g.battle.as_ref().and_then(|b| b.trainer_id.as_deref()),
+            Some("LEADER_KOGA"),
+        );
+        // the wall beside the route's own top corridor: collision, and nothing
+        // else — bounded, plain behavior, the metatile the spec names
+        g.teleport(9, 10);
+        assert!(!g.map.is_blocked(9, 10), "the corridor itself is floor");
+        assert!(g.map.is_blocked(10, 10), "the invisible wall blocks");
+        assert_eq!(g.map.behavior_at(10, 10), 0, "MB_NORMAL: nothing to reveal");
+        assert_eq!(GameMap::block_metatile_id(g.map.block_at(10, 10)), 642);
+        for _ in 0..3 {
+            step(&mut g, GbButton::Right, STEP);
+        }
+        assert_eq!(g.actor.tile(), (9, 10), "the bump is the blocked step");
+    }
+
     /// Kanto Mid-west: Lavender -> Route8 -> Saffron (west gate) -> Route7 ->
     /// Celadon City; Erika battle.
     #[test]
