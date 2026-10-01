@@ -51725,9 +51725,21 @@ mod tests {
         let credits = firered_data::sfx::music_for(e.id).expect("and it has a loop");
         assert_eq!(credits.id, firered_data::sfx::MUS_CREDITS);
         assert!(credits.loop_seconds > 249.0, "one loop is the whole piece");
+        // M1056 put the whole set on the ROM's own mixer rate, the finale
+        // included — and it is still by far the biggest render in it.
+        assert_eq!(
+            (credits.rate, credits.bits),
+            (13379, 6),
+            "the finale is on the ROM's own band"
+        );
+        let biggest = firered_data::sfx::music_loops()
+            .iter()
+            .max_by_key(|m| m.bytes)
+            .expect("the set is not empty");
+        assert_eq!(biggest.label, "mus_credits", "the finale is the set's biggest file");
         assert!(
-            credits.bytes > 7_000_000,
-            "the finale is the set's biggest file: {} bytes",
+            credits.bytes > 5_000_000,
+            "…and it is a four-minute piece: {} bytes",
             credits.bytes
         );
         assert_eq!(g.actor.tile(), (11, 14), "the player ran six tiles off");

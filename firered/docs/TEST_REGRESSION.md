@@ -76,7 +76,7 @@ M922 是当前覆盖面里的孤例。
 * **`playthrough_full` 不在默认阶段表里**(`DEFAULT_SKIP`):分段并行的
   `playthrough` 已经把同 19 个里程碑跑一遍(~5.5 分钟 vs ~32 分钟),线性那条是
   想跑就跑的**权威门** —— `bash scripts/battery.sh --only playthrough_full`。
-  (默认表 21 个阶段,预计 ~28 分钟。)
+  (默认表 22 个阶段,预计 ~28 分钟。)
 * **提交前跑全量**。这条规矩是从 M859 的账上来的:全量 oracle 从 M683 起
   没人整跑过,`field_party` / `field_party_menu` 两个场景红了八个里程碑
   (M848 之后)才被发现,另外三处红也是那一次才浮出来的
@@ -120,6 +120,7 @@ M922 是当前覆盖面里的孤例。
 | `coverage` / `coverage_calibrate` | `verify_script_coverage.py`(含 `--calibrate`) |
 | `story_text` / `pokemon_data` / `trainers_data` / `field_moves_table` | 四份语料/数据核对 |
 | `move_anim` | `move_animation_differential.py --selftest`(四层：跨实现帧数 / decomp 一致性 / SFX / **visualtask 覆盖 vs 冻结基线**，见 `docs/regression-m1019/notes.md`) |
+| `bgm_audit` | `scripts/bgm_audit.py`（M1056 起进电池：91 首逐首 rate/位深/循环点/前奏 + 总量 ≤64 MiB，秒级、不依赖 mGBA/ROM，见 `docs/regression-m1056/notes.md`） |
 | `blocking` | `blocking_dependencies.py --out <out>/blocking_dependencies.md`(报表) |
 
 ## 1. 架构:命令驱动的 TCP debug server

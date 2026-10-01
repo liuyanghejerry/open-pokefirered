@@ -46,6 +46,11 @@ struct Voice {
     channels: u16,
     /// A music loop rewinds instead of ending.
     looping: bool,
+    /// The sample a music loop rewinds to (`assets/bgm/index.json`'s
+    /// `loop_start_frame`, M1056): the ROM's `GOTO`/`PATT` target — 0 while the
+    /// file starts at the sequence's `[` marker, the intro's own length if the
+    /// file carries an intro too. Only read while [`Self::looping`].
+    loop_start: u32,
     /// The song id this voice was started for (0 when the caller had none):
     /// `m4aSongNumStop(id)` frees exactly these voices (M556).
     song: u16,
@@ -202,6 +207,7 @@ impl Mixer {
             player,
             channels,
             looping: false,
+            loop_start: 0,
             song: 0,
             reverse,
             hold,
@@ -216,6 +222,10 @@ impl Mixer {
     /// the player is restarted, so whatever it was playing is cut — the
     /// overworld's map-music change waits for that stop before starting the
     /// next song (`MapMusicMain` case 6, src/sound.c:88-97).
+    ///
+    /// `loop_start` is the sample the voice rewinds to at the end of the file
+    /// (M1056) — the index's `loop_start_frame`, which is where the sequence's
+    /// `[` marker (`PATT`/`GOTO`) sits inside the render.
     pub fn play_music(
         &mut self,
         pcm: &'static [u8],
@@ -223,10 +233,12 @@ impl Mixer {
         device_rate: u32,
         source_rate: u32,
         channels: u16,
+        loop_start: u32,
     ) {
         self.play(pcm, volume, 0, BGM_PLAYER, device_rate, source_rate, channels);
         if let Some(v) = self.voices.last_mut() {
             v.looping = true;
+            v.loop_start = loop_start;
         }
     }
 
@@ -372,7 +384,15 @@ impl Mixer {
                 v.pos += v.step;
                 if v.pos >= end {
                     if v.looping {
-                        v.pos -= end;
+                        // The sequence's `GOTO`/`PATT` jumps back to the `[`
+                        // marker, which is `loop_start` samples into the file
+                        // (M1056). `0` — the whole set today — rewinds to the
+                        // file's own start, which is what the render's wrapped
+                        // tail was written for; an intro-carrying file rewinds
+                        // past it instead.
+                        let at = v.loop_start as f32;
+                        let back = if at > 0.0 && at < end { at } else { 0.0 };
+                        v.pos = v.pos - end + back;
                     } else {
                         return false;
                     }
@@ -645,7 +665,8 @@ impl AudioOut {
     }
 
     /// Play one `MUS_*` id's rendered loop, if it has one (M528). The loop
-    /// replaces whatever the BGM player was playing.
+    /// replaces whatever the BGM player was playing, and rewinds to the index's
+    /// `loop_start_frame` rather than to sample 0 (M1056).
     pub fn play_music_id(&self, id: u16) -> bool {
         let Some(loop_) = sfx::music_for(id) else { return false };
         let Some(pcm) = sfx::music_wav(&loop_.label) else { return false };
@@ -656,6 +677,7 @@ impl AudioOut {
             self.device_rate,
             loop_.rate,
             loop_.channels,
+            loop_.loop_start_frame,
         );
         true
     }
@@ -715,22 +737,22 @@ impl AudioOut {
 mod tests {
     use super::*;
 
-    /// M747's 8-bit rungs gave way to M800's BFP codec, but the point stands:
-    /// a song the size cap pushed off the 16-bit top rung decodes from the
-    /// payload its *header* names — nothing is special-cased per song.
+    /// M747's 8-bit rungs gave way to M800's BFP codec, and M1056 put the whole
+    /// BGM set on it — but the point stands: an asset decodes from the payload
+    /// its *header* names, nothing is special-cased per song.
     #[test]
     fn a_capped_music_asset_decodes_as_the_table_reads_it() {
-        let capped = firered_data::sfx::music_loops()
+        let bfp = firered_data::sfx::music_loops()
             .iter()
             .find(|m| m.bits == 6)
-            .expect("the capped songs are on the BFP rung");
+            .expect("the BFP rung is what the whole set is on");
         assert!(
-            capped.rate >= 4000,
+            bfp.rate >= 4000,
             "{} is at {} Hz",
-            capped.label,
-            capped.rate
+            bfp.label,
+            bfp.rate
         );
-        let pcm = firered_data::sfx::music_wav(&capped.label).expect("its own asset");
+        let pcm = firered_data::sfx::music_wav(&bfp.label).expect("its own asset");
         let decoded = decode(pcm).expect("the decoder takes it");
         let table = firered_data::sfx::parse_wav(pcm).expect("the header parses");
         assert_eq!(table.bits, 6, "the header says how deep it is");
@@ -739,17 +761,17 @@ mod tests {
             table.samples as usize * table.channels as usize,
             "one 16-bit sample a frame and channel after decoding"
         );
-        // …and a 16-bit one still decodes by the straight read (a cry is the
-        // 8-bit path's other user, the BGM at the top rung is this one).
-        let sixteen_bit = firered_data::sfx::music_loops()
-            .iter()
-            .find(|m| m.bits == 16)
-            .expect("the top rung is 16-bit");
-        let pcm = firered_data::sfx::music_wav(&sixteen_bit.label).expect("its own asset");
+        // …and a real 16-bit asset still decodes by the straight read (M1056
+        // left none in the BGM set — every song is BFP now — so this is the SE
+        // bank's own 16-bit mono path, the one `se_select` plays through).
+        let pcm = firered_data::sfx::wav("se_select").expect("se_select is rendered");
         let decoded = decode(pcm).expect("the decoder takes it");
+        let table = firered_data::sfx::parse_wav(pcm).expect("the header parses");
+        assert_eq!(table.bits, 16);
         assert_eq!(
             decoded.len(),
-            firered_data::sfx::parse_wav(pcm).unwrap().samples as usize * 2
+            table.samples as usize * table.channels as usize,
+            "one 16-bit sample a frame and channel"
         );
     }
 
@@ -905,6 +927,64 @@ mod tests {
         assert!(out.play_music_id(firered_data::sfx::MUS_VS_WILD));
         assert_eq!(out.active_voices(), 1, "the BGM player was restarted");
         assert!(out.music_playing());
+    }
+
+    /// A stereo 16-bit WAV with `intro` then `loop_` as its frames (M1056's
+    /// loop-point test needs a file whose two halves are tellable apart).
+    fn stereo_wav(intro: &[i16], loop_: &[i16], rate: u32) -> &'static [u8] {
+        let mut payload = Vec::new();
+        for v in intro.iter().chain(loop_.iter()) {
+            for _ in 0..2 {
+                payload.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        let mut out = Vec::new();
+        out.extend_from_slice(b"RIFF");
+        out.extend_from_slice(&(36 + payload.len() as u32).to_le_bytes());
+        out.extend_from_slice(b"WAVEfmt ");
+        out.extend_from_slice(&16u32.to_le_bytes());
+        out.extend_from_slice(&1u16.to_le_bytes());
+        out.extend_from_slice(&2u16.to_le_bytes());
+        out.extend_from_slice(&rate.to_le_bytes());
+        out.extend_from_slice(&(rate * 4).to_le_bytes());
+        out.extend_from_slice(&4u16.to_le_bytes());
+        out.extend_from_slice(&16u16.to_le_bytes());
+        out.extend_from_slice(b"data");
+        out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        out.extend_from_slice(&payload);
+        Box::leak(out.into_boxed_slice())
+    }
+
+    /// M1056: a music loop rewinds to the index's `loop_start_frame`, not to
+    /// sample 0 — the ROM's `GOTO`/`PATT` back to the `[` marker. The file's
+    /// intro (positive frames here) plays once and never returns; the loop
+    /// (negative) repeats. A file that starts at its loop point (`0`, which is
+    /// every song in today's set) rewinds to its own first sample, exactly as
+    /// the render's wrapped tail was written for.
+    #[test]
+    fn a_music_loop_rewinds_to_the_indexs_loop_point() {
+        let rate = 13379;
+        // One value a *frame*: `stereo_wav` writes each one to both channels.
+        let intro = vec![16000i16; 8];
+        let loop_ = vec![-16000i16; 8];
+        let pcm = stereo_wav(&intro, &loop_, rate);
+        let mut m = Mixer::default();
+        m.play_music(pcm, 127, rate, rate, 2, 8);
+        let mut heard = Vec::new();
+        for _ in 0..40 {
+            heard.push(m.next_frame().0);
+        }
+        // The gain clamps i16 to ±1, so the sign is what tells the regions apart.
+        assert!(heard[..8].iter().all(|v| *v > 0.0), "the intro plays first");
+        assert!(
+            heard[8..].iter().all(|v| *v < 0.0),
+            "…and the loop repeats from sample 8, without the intro again"
+        );
+        // The whole set's own case: `loop_start_frame == 0` rewinds to sample 0.
+        let mut m = Mixer::default();
+        m.play_music(pcm, 127, rate, rate, 2, 0);
+        let heard: Vec<f32> = (0..24).map(|_| m.next_frame().0).collect();
+        assert!(heard[16] > 0.0, "the file restarts at its first sample");
     }
 
     /// M529: a cry plays the species' own sample with the mode's pitch (the

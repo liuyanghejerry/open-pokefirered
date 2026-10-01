@@ -8,8 +8,12 @@
 `docs/regression-mNNN/notes.md`（每片一目录，含原作依据、逐帧账、门控数字与遗留）。
 本节数字以最新一片为准。
 
-* **单测**：app **1546** passed / 0 failed / 11 ignored（M1055 加 5 条：Surf 的帧数、水面遇敌表、
-  大宅的石像状态机、B3F 的方向性挡格）、data **322** passed。
+* **单测**：app **1547** passed / 0 failed / 11 ignored（M1055 加 5 条：Surf 的帧数、水面遇敌表、
+  大宅的石像状态机、B3F 的方向性挡格；M1056 加 1 条：每个循环都自带回绕点）、data **322** passed。
+* **音频**（M1056）：91 首 BGM 全部 **13379 Hz / 6-bit BFP**（ROM 自己的混音率；原先 52 首停在
+  8000 Hz 16-bit、17 首低到 6000–12000 Hz），总量 **63,721,632 B（60.77 MiB）= 64 MiB 闸门的
+  95.0%**（+1.00 MB）；**56 首的前奏仍被丢**（279.9 s，装不下，账见
+  `docs/regression-m1056/notes.md` §3）；`scripts/bgm_audit.py` 已进电池当门。
 * **视觉 oracle**：**79 场景、严格模式、逐张 0 px**（唯一非零是 `battle_transition_trainer`
   的 **2 px** 老账，`worst_frame` 73），其中 **20 张逐帧（seq）窗口、共 1496 帧**；
   校准 3/3。
@@ -20,7 +24,8 @@
   切点钉在 `scripts/playthrough-plan.json`）。线性权威门最近一次实测（M1055）**24/24、
   554 战 / 22 白屏、2162.6 s（36 分 3 秒）**；
   本片的单腿 m23_soul_badge → m24_secret_key **PASS ×2（55.9 / 46.3 s、11 战、0 白屏）**。
-* **电池 21 阶段全过**（最近一轮 **31 分 44 秒、exit 0**，证据 `/tmp/m1055/battery/`）。
+* **电池 22 阶段全过**（最近一轮 **30 分 19 秒、exit 0**，证据 `/tmp/m1056/battery/`；
+  M1056 起多了一档秒级的 `bgm_audit`：91 首逐首 rate/位深/循环点/前奏 + 总量 ≤64 MiB）。
 * **网页版**：https://liuyanghejerry.github.io/open-pokefirered/ —— 用
   `make -C crates/firered-web deploy` 发布当前工作树的 release（流程见
   `crates/firered-web/README.md`；普通代码改动不自动发布）。

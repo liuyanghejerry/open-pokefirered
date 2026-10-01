@@ -654,13 +654,17 @@ M379/M380 之后战斗视觉的已知缺口：
   （`assets/bgm/`，立体声；全部 multi-track + CC7/CC10 + keysplit +
   programmable wave + 噪声鼓组 + `[`/`]` 循环点，尾巴回绕成无缝循环）。
   BGM 按玩家实际遇到的顺序选曲，每首只渲一个循环：先用 `midi_parse` 算长度，
-  再从 `BGM_RATE_LADDER`（8000→2000 Hz）里取**满足单首 ≤ 1 MB 的最高采样率**，
-  整集闸门 64 MB——91 首合计 **59.2 MB**（M573 补上结局曲：`mus_credits` 的
-  249 s 循环就是全曲，默认 1 MB 闸门会把它压到 ~1.5 kHz，故单独给 8 MB 上限，
-  取到阶梯顶档 **8 kHz 立体声 7.6 MiB**；`skipped` 名单已空），
-  最长的常磐森林（105 s）压到 2000 Hz、月见山 2500 Hz、训练家战 3000 Hz、
-  紫苑镇 3000 Hz（取舍见 `docs/regression-m554/notes.md` §1 与
-  `regression-m555/notes.md` §1）。
+  再**先要带宽、后要深度**（M1056）：BFP 阶梯（13379→4000 Hz，1.625 B/帧）
+  优先，它的顶档正是 ROM 自己的混音率 13379 Hz、而且比 8 kHz/16-bit 还小
+  （21.7 KB/s 对 32.0 KB/s），16-bit 阶梯（8000→2000 Hz，4 B/帧）只作兜底——
+  91 首都落在 **13379 Hz / 6-bit BFP**，整集 **63.7 MB**（60.8 MiB，
+  占 64 MB 闸门 95%），单曲默认上限 3 MB，结局曲仍用 M573 给的 8 MB
+  （249 s 全曲 5.2 MB，比它 8 kHz/16-bit 的 7.6 MiB 还小 2.4 MB）。
+  每首 `[`→`]` 的循环里前奏不渲（56 首共 282 s，64 MB 装不下循环 + 前奏，
+  体积账见 `docs/regression-m1056/notes.md`）。逐首的 rate/深度/字节/循环点见
+  `assets/bgm/index.json`，整集自检是 `scripts/bgm_audit.py`；
+  阶梯的历代取舍见 `docs/regression-m554/notes.md`、`m747/notes.md`、
+  `m797/notes.md`、`m947/notes.md`。
   SE 的集合是三条并集：app 的每个 `SE_*` 调用点、ROM 的 C 代码 `PlaySE` 到的
   每个 id、ROM 的脚本 `playse` 到的每个 id（另加招式脚本的全部 70 个音）；
   索引在 `assets/sfx/index.json`、表由 `write_sfx_gen` 生成。唯一会循环的
