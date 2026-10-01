@@ -112,6 +112,9 @@ MILESTONES = [
                      "Saffron's rockets scatter"),
     ("m21_marsh_badge", "Saffron Gym: the warp-pad maze, the seven psychics, SABRINA — "
                         "the Marsh Badge + TM04"),
+    ("m22_surf_hm", "Route 12's sleeping SNORLAX woken with the POKé FLUTE and beaten; "
+                    "the land road (Route 13/14/15) to Fuchsia City; the Safari Zone's "
+                    "¥500 ticket and the Secret House's HM03"),
 ]
 
 # `--from`'s "no checkpoint at all" marker: the segment opens a new game (the
@@ -183,6 +186,19 @@ SUB_BOUNDARIES = {
                           "back out on Saffron's street"),
         ("m21c_ring", "the pads crossed a second time: in SABRINA's room, at "
                       "her own doorway (the fight still ahead)"),
+    ],
+    "m22_surf_hm": [
+        ("m22a_route12", "Saffron's gate house and Route 8 walked: Lavender "
+                         "Town (healed, the road's own kit), then Route 12's "
+                         "north gate — at the sleeping SNORLAX's row"),
+        ("m22b_snorlax", "the POKé FLUTE played and the L30 beast beaten: the "
+                         "road south of it is open"),
+        ("m22c_fuchsia", "Route 12's second half, Route 13's west lane, Route "
+                         "14's descent and Route 15's west end walked: Fuchsia "
+                         "City, healed at its own Center"),
+        ("m22d_safari", "the ¥500 paid at the Safari Zone's counter, the "
+                        "Center and West areas crossed: the Secret House's own "
+                        "floor, the attendant's HM03 still ahead"),
     ],
 }
 
@@ -3267,7 +3283,8 @@ def hop_ledge(g, launch, land, item=ROAD_POTION):
         f"the ledge from {launch} never landed at {land}: {g.pos()}")
 
 
-def take_door(g, approach, direction, expect_map, item=ROAD_POTION, tries=4):
+def take_door(g, approach, direction, expect_map, item=ROAD_POTION, tries=4,
+              elev_aware=False):
     """Step onto a door/standing-warp tile the way the map has it: walk to the
     approach tile, face the mouth, press, wait the fade out, and let the map
     change be the proof. Idempotent, so a whiteout ladder can call it again.
@@ -3292,7 +3309,7 @@ def take_door(g, approach, direction, expect_map, item=ROAD_POTION, tries=4):
             continue
         # the approach is a real walk through the room: its trainers are the
         # cave's own, and they are fought with the leg's move pick (`walk`)
-        walk(g, *approach, tries=500, item=item)
+        walk(g, *approach, tries=500, item=item, elev_aware=elev_aware)
         for _ in range(12):
             if not clear_prompts(g):
                 break
@@ -3796,6 +3813,17 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                 g.d.press("a")
                 g.step(4)
                 continue
+            if phase == "menu" and (st.get("safari") or [0])[0]:
+                # The Safari Zone's own battle has no FIGHT: its menu is BALL /
+                # BAIT / ROCK / RUN (`gText_SafariZoneMenu`, the port's
+                # `battle_controller_safari`), and the road wants none of the
+                # first three — the 30 balls are the visit's own budget and
+                # running out ends the visit (`B_OUTCOME_NO_SAFARI_BALLS`), so
+                # the answer is the menu's bottom-right RUN (cursor 3).
+                g.battle_menu_to(3)
+                g.d.press("a")
+                g.step(12)
+                continue
             if phase != "moves":
                 retry = 0
             lead = (st.get("party") or [{}])[0]
@@ -3873,7 +3901,7 @@ def cure_poison(g):
     return False
 
 
-def walk(g, x, y, tries=400, item=None, avoid=True):
+def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False):
     """`nav_to` with the leg's own battle handling: the walk stops at every
     battle (`fight=False`) and `road_battle` plays it with the lead's best move.
     The sight cones (`sight_tiles`) are stepped around — the stretch legs are
@@ -3885,6 +3913,11 @@ def walk(g, x, y, tries=400, item=None, avoid=True):
     alternative — letting a poisoned lead carry the party through Rock Tunnel's
     ~265 tiles — is what emptied the bag on every crossing the dev ladder
     tried.
+
+    `elev_aware` goes to `nav_to`/`bfs`: on maps whose halves are separated by
+    elevation cliffs (the Safari Zone's four areas) the plan must see them, or
+    the walk learns a refused cliff tile per replan and burns the visit's own
+    step budget (M1050).
     """
     for _ in range(40):
         # the walk keeps its own repel up: the road's grass and the cave's
@@ -3895,7 +3928,8 @@ def walk(g, x, y, tries=400, item=None, avoid=True):
         fought = False
         try:
             s = g.nav_to(x, y, tries=tries, item=None, fight=False,
-                         extra_blocked=(sight_tiles(g) if avoid else frozenset()))
+                         extra_blocked=(sight_tiles(g) if avoid else frozenset()),
+                         elev_aware=elev_aware)
         except Whiteout:
             # a faint is the ladder's business, not a plan-stale walk's
             raise
@@ -7516,7 +7550,13 @@ def m20_silph_co(g, ev, resume=None):
              ("m20c_rival", the_rival),
              ("m20d_giovanni", giovanni)]
     mark = g.whiteouts
-    attempts = 3
+    # The climb's own dice: the segment runs the same save with a different
+    # stream than the linear capture, and 11F's boardroom (Giovanni) has wiped
+    # a segment's party three times running at (2,17) — the capture's own run
+    # passed on its dice, so the ladder (not the state) is what gave out
+    # (M1050 §7).  Six attempts is the headroom the other ladder of this size
+    # uses (m21's is 5, m17's 3).
+    attempts = 6
     for attempt in range(1, attempts + 1):
         try:
             mark = g.whiteouts
@@ -8182,6 +8222,646 @@ def m21_marsh_badge(g, ev, resume=None):
     ev("m21", st)
 
 
+# ── m22: the POKé FLUTE's own road (Route 12's SNORLAX -> HM03) ─────────
+#
+# m19 spent the Tower on the flute and m20/m21 left it in the bag: the two
+# sleeping SNORLAX (Route 12 south of Lavender, Route 16 west of Celadon) are
+# what it was for, and each one fences a land road to Fuchsia — Route 16's the
+# Cycling Road's, Route 12's the Silence Bridge's.  This leg takes the bridge:
+# Saffron's own gate house back onto Route 8, Lavender Town (Center and Mart —
+# m21's tail left the party healed but the *bag* without a bottle), the town's
+# south seam onto Route 12, and then the map's own quirk: the strip below
+# Lavender is fenced off from the rest of Route 12 by the inlet (`Route12`'s
+# rows 16..21 are walls and water at every x the strip reaches), so the road
+# crosses through its own north gate house (`Route12_NorthEntrance_1F`'s two
+# doors) before it can reach the beast at (14,70) — the soul corridor at row 69
+# is `(14,69)` alone, which is what makes the SNORLAX a roadblock.  Talking to
+# it opens the cartridge's own question (`Want to use the POKé FLUTE?`), and
+# YES throws the player into the L30 wild battle; the beast is flagged off the
+# map *before* the fight, so the road south is open the moment control comes
+# back.  Then the second half of Route 12, Route 13's own west lane, Route 14's
+# descent and Route 15's west end (through its pass-through gate house — the
+# ledge at row 9 fences the road's own two halves) into Fuchsia City.
+#
+# The Safari Zone's house is on Fuchsia's north side (`FuchsiaCity`'s (24,5)):
+# the counter row asks the ¥500 (30 SAFARI BALLS, 600 steps — `EnterSafariMode`,
+# the port's `try_enter_safari`), the house's own inner gate drops the player
+# into the CENTER area's exit mats, and HM03 waits in the WEST area's Secret
+# House — its attendant hands it over for `FLAG_GOT_HM03`.  The zone's own
+# battles (no FIGHT, `SAFARI_BALL` only) are the piece the road does *not*
+# want, so the walk keeps to the grass-free floor the BFS prefers and the leg's
+# own run is the measurement of how far that holds.
+#
+# The WEST area is cut in two by **elevation cliffs** (M370's layer): the
+# plateau at rows 12..25 sits at elevation 4 against the ground's 3, and the
+# only crossings `IsElevationMismatchAt` lets through are the two elevation-0
+# stair tiles `(29,23)/(30,23)` and `(14,26)/(15,26)` (both inside the eastern
+# half).  The Secret House's own northwest region hangs off the NORTH area's
+# **western** mouth alone — `North`'s `(10,34)/(11,34)` into WEST
+# `(30,5)/(31,5)`; the eastern mouth `(21,34)` lands at `(38,5)` and cannot
+# reach `(12,8)` at all (the engine's own BFS: `game.rs`'s
+# `safari_west_cliffs_leave_one_mouth`).  The zone's walks run `elev_aware`
+# (M1050): the collision-only grid plans straight over the cliffs, learns one
+# refused tile per replan and stalls forever (M1049's 11-tile thrash).
+SAFFRON_GATE_DOOR = (58, 27)         # SaffronCity w10 -> Route8_WestEntrance w1
+SAFFRON_GATE_STAND = (57, 27)        # the door's own step (the mouth faces east)
+GATE_HOUSE_ROUTE8_STAND = (10, 5)    # the house's east door (11,5) -> Route8 (7,10)
+LAVENDER_SOUTH_SEAM = (11, 19)       # LavenderTown's south lane -> Route12 (11,0)
+ROUTE12_GATE_DOOR = (14, 15)         # Route12 w1 -> Route12_NorthEntrance_1F
+ROUTE12_GATE_STAND = (14, 14)        # the tile above the gate's own door
+ROUTE12_GATE_OUT = (5, 10)           # the house's south door (5,11) -> Route12 (14,21)
+ROUTE12_GATE_LANDING = (14, 21)      # the house's own mat, on Route12's south half
+ROUTE12_SNORLAX = (14, 70)           # the sleeping beast
+ROUTE12_SNORLAX_STAND = (14, 69)     # the tile above it (row 69's only floor)
+ROUTE12_SOUTH_SEAM = (14, 118)       # Route12's last floor before Route13 (62,0)
+ROUTE13_WEST_SEAM = (1, 11)          # Route13's west edge (0,11) -> Route14 (23,11)
+ROUTE14_SOUTH_SEAM = (1, 52)         # Route14's west column -> Route15 (71,12)
+ROUTE15_EAST_STAND = (17, 11)        # the road's own gate house mouth (16,11)
+ROUTE15_EAST_GATE = (2, 6)           # the house's west door (1,6) -> Route15 (9,11)
+ROUTE15_WEST_SEAM = (1, 11)          # Route15's west edge (0,11) -> Fuchsia (47,21)
+FUCHSIA_SAFARI_DOOR_STAND = (24, 6)  # FuchsiaCity w0 (24,5): the Safari house
+SAFARI_COUNTER_STAND = (4, 4)        # the entrance house's trigger row is y=3
+SAFARI_INNER_STAND = (4, 2)          # the house's own gate (4,1) -> the Center
+SAFARI_EAST_STAND = (42, 16)         # the CENTER's east mouth (43,16) -> the EAST area
+SAFARI_NORTH_STAND = (9, 10)         # the EAST area's north mouth (8,10) -> the NORTH area
+SAFARI_WEST_STAND = (11, 33)         # the NORTH area's *western* mouth (11,34) -> WEST (31,5)
+SAFARI_HOUSE_DOOR_STAND = (12, 8)    # the WEST area's Secret House door (12,7)
+SAFARI_ATTENDANT = (6, 5)            # the HM03 giver
+SAFARI_ATTENDANT_STAND = (6, 6)      # the tile below him
+
+
+def saffron_to_lavender(g, item=None, hops=90):
+    """Saffron to Lavender the short way — the mirror of m20's own
+    `lavender_to_saffron`: the city's west door (58,27) into the Route 8 gate
+    house, the guard row crossed east, the house's road door (11,5), and then
+    Route 8 itself east (`route8_to_lavender` walks the lane its own way — the
+    road's trainers fence it, so it fights through).  Every hop is idempotent,
+    so the leg's whiteout ladder can call it again from wherever the game woke
+    the player."""
+    for _ in range(hops):
+        item = item or road_item(g)
+        m = g.st()["map"]
+        if m == "LavenderTown":
+            return step_off_warp(g)
+        if m in ("SaffronCity_PokemonCenter_1F", "LavenderTown_PokemonCenter_1F"):
+            leave_center(g)
+        elif m == "SaffronCity":
+            take_door(g, SAFFRON_GATE_STAND, "right", "Route8_WestEntrance",
+                      item=item)
+        elif m == "Route8_WestEntrance":
+            walk(g, *GATE_HOUSE_ROUTE8_STAND, tries=700, item=item)
+            page_scene(g)
+            take_door(g, GATE_HOUSE_ROUTE8_STAND, "right", "Route8", item=item)
+        elif m == "Route8":
+            route8_to_lavender(g, item)
+        else:
+            raise Replan(f"m22 cannot reach Lavender from {g.pos()}")
+    require(g.st()["map"] == "LavenderTown", f"Lavender never came: {g.pos()}")
+    return g.st()
+
+
+def lavender_to_route12(g, item=None, hops=60):
+    """Lavender's south seam onto Route 12: the town's own (11,19) lane, the
+    press off it, and the strip's short walk south to the gate house's door
+    (`ROUTE12_GATE_STAND`) — the strip itself is dead ground (the inlet fences
+    it off from the rest of the map), so this helper stops at the door and the
+    crossing is `route12_gate_bypass`'s.  Idempotent."""
+    for _ in range(hops):
+        item = item or road_item(g)
+        st = g.st()
+        m = st["map"]
+        if m == "Route12":
+            return st
+        if m == "LavenderTown_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "LavenderTown":
+            walk(g, *LAVENDER_SOUTH_SEAM, tries=400, item=item)
+            walk_to_map(g, "down", "Route12", presses=8, item=item)
+            step_off_warp(g)
+        elif m == "Route12_NorthEntrance_1F":
+            # a ladder's wake-up can drop the player in the house: the road
+            # out is its own south door
+            walk(g, *ROUTE12_GATE_OUT, tries=400, item=item)
+            take_door(g, ROUTE12_GATE_OUT, "down", "Route12", item=item)
+        else:
+            raise Replan(f"m22 cannot reach Route 12 from {g.pos()}")
+    require(g.st()["map"] == "Route12", f"Route 12 never came: {g.pos()}")
+    return g.st()
+
+
+def route12_gate_bypass(g, item=None):
+    """Route 12's own gate house, crossed the way the map writes it: the strip
+    below Lavender is separated from the rest of the road by the inlet (rows
+    16..21 are walls and water across every x the strip reaches), and the only
+    floor between the halves is `Route12_NorthEntrance_1F`'s two doors —
+    (14,15) north, (14,21) south.  Idempotent: a player already south of the
+    house (y >= the south landing) walks nothing."""
+    for _ in range(8):
+        st = g.st()
+        if st["map"] == "Route12" and st["y"] >= ROUTE12_GATE_LANDING[1]:
+            return st
+        if st["map"] == "Route12":
+            take_door(g, ROUTE12_GATE_STAND, "down",
+                      "Route12_NorthEntrance_1F", item=item)
+        elif st["map"] == "Route12_NorthEntrance_1F":
+            walk(g, *ROUTE12_GATE_OUT, tries=400, item=item)
+            take_door(g, ROUTE12_GATE_OUT, "down", "Route12", item=item)
+        else:
+            raise Replan(f"m22 cannot cross Route 12's gate from {g.pos()}")
+    require(g.st()["map"] == "Route12"
+            and g.st()["y"] >= ROUTE12_GATE_LANDING[1],
+            f"the gate house never put the player south of it: {g.pos()}")
+    return g.st()
+
+
+def route12_snorlax(g, item=None, mark=None):
+    """The sleeping beast and the flute the Tower's errand was for.  A player
+    walks down the strip's own corridor to the tile above it — row 69 is
+    `(14,69)` alone, the beast's body blocks the only floor south — faces it
+    and presses A: the cartridge's question (`Want to use the POKé FLUTE?`)
+    goes up, YES plays the tune, and the L30 wild SNORLAX starts.  The port
+    flags the beast off the map *before* the fight (`snorlax_answer`), so the
+    proof of the open road is the object's absence plus the BFS through its
+    tile; the fight itself is the road's own battle loop (`road_battle`).
+    Idempotent: a resumed segment finds its own flag and walks nothing."""
+    st = g.st()
+    if "FLAG_HIDE_ROUTE_12_SNORLAX" in st["flags"] and g.npc_at(*ROUTE12_SNORLAX) is None:
+        print("  [road] the beast's own flag is already up — the road is open",
+              flush=True)
+        return st
+    require(g.bag_count("POKE_FLUTE") > 0
+            or "FLAG_GOT_POKE_FLUTE" in st["flags"],
+            f"the flute is not in the bag: {st['bag'][-5:]}")
+    walk(g, *ROUTE12_SNORLAX_STAND, tries=1200, item=item)
+    require(g.npc_at(*ROUTE12_SNORLAX) is not None,
+            f"the sleeping SNORLAX is not on {ROUTE12_SNORLAX}: {g.pos()}")
+    for _ in range(80):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if g.in_battle_chain(st):
+            break
+        if st.get("mchoice"):
+            g.tap("a")                      # YES: play the flute
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if (st["x"], st["y"]) != ROUTE12_SNORLAX_STAND:
+            walk(g, *ROUTE12_SNORLAX_STAND, tries=400, item=item)
+        g.face("down")
+        g.d.press("a")
+        g.step(10)
+    require(g.in_battle_chain(g.st()),
+            f"the flute's own battle never came: {g.pos()}")
+    b = g.st().get("battle") or {}
+    foe = b.get("foe")
+    if isinstance(foe, dict):
+        require(foe.get("sp") == "SNORLAX",
+                f"the wild battle in front of the flute is not the beast: {foe}")
+    road_battle(g, item=item)
+    for _ in range(300):
+        st = g.st()
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if clear_prompts(g):
+            continue
+        break
+    st = g.st()
+    require("FLAG_HIDE_ROUTE_12_SNORLAX" in st["flags"],
+            f"the beast's own hide flag is not up: "
+            f"{[f for f in st['flags'] if 'SNORLAX' in f]}")
+    return st
+
+
+def route12_strip_out(g, item=None):
+    """Route 12's dead strip north to Lavender's own seam (the strip's rows
+    0..15 and the town's (11..12,19) are the map's connection) — the only road
+    between the beast's half and the town, since the strip is fenced off from
+    the rest of Route 12.  Idempotent."""
+    for _ in range(6):
+        m = g.st()["map"]
+        if m == "LavenderTown":
+            return step_off_warp(g)
+        if m == "LavenderTown_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "Route12":
+            walk(g, 11, 1, tries=500, item=item)
+            walk_to_map(g, "up", "LavenderTown", presses=8, item=item)
+        else:
+            raise Replan(f"m22 cannot reach Lavender from {g.pos()}")
+    require(g.st()["map"] == "LavenderTown", f"Lavender never came: {g.pos()}")
+    return g.st()
+
+
+def route12_strip_in(g, item=None):
+    """Lavender's seam back down onto Route 12's strip (the town's (11,19)
+    lane, the press off it).  Idempotent."""
+    for _ in range(6):
+        st = g.st()
+        if st["map"] == "Route12":
+            return step_off_warp(g)
+        if st["map"] == "LavenderTown_PokemonCenter_1F":
+            leave_center(g)
+        elif st["map"] == "LavenderTown":
+            walk(g, *LAVENDER_SOUTH_SEAM, tries=400, item=item)
+            walk_to_map(g, "down", "Route12", presses=8, item=item)
+        else:
+            raise Replan(f"m22 cannot reach Route 12 from {g.pos()}")
+    require(g.st()["map"] == "Route12", f"Route 12 never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def lavender_pit_stop(g, potions=8):
+    """Lavender's own Center and Mart, in the order a player takes them: the
+    heal the road re-arms on, then the shelf the road's bottles come off."""
+    heal_at_center(g, (6, 5), "up", "LavenderTown_PokemonCenter_1F",
+                   stand=(7, 4), nurse_dir="up")
+    lavender_mart(g, super_potions=potions)
+
+
+def route12_beast_reload(g, item=None, kit=None):
+    """The road out of the beast's own half, and the port gap it has to walk
+    around (named in the notes, not fixed here): the hand-written
+    `snorlax_interact` raises the hide flag but leaves the object on the
+    *current* map instance — the cartridge's own `removeobject VAR_LAST_TALKED`
+    (`Route12_OnResume` -> `TryRemoveSnorlax`) is what takes the body off the
+    field, and the port only re-spawns a map's objects on a map load.  So the
+    beast's body still fences row 69 until Route 12 reloads, and the gate house
+    (the strip's only crossing) is the player's own way round: the south door
+    in, the north door out (one load), and — when `kit` is given — the strip
+    climbed back to Lavender for the Center and the Mart the long road wants,
+    then down again and through the house to the south half (a second load).
+    Neither load spawns the beast, so the road south is open when this
+    returns."""
+    take_door(g, (ROUTE12_GATE_LANDING[0], ROUTE12_GATE_LANDING[1] + 1), "up",
+              "Route12_NorthEntrance_1F", item=item)
+    walk(g, 5, 2, tries=500, item=item)
+    take_door(g, (5, 2), "up", "Route12", item=item)
+    st = g.st()
+    require(st["map"] == "Route12" and st["y"] < ROUTE12_GATE_LANDING[1],
+            f"the strip's own load never came: {g.pos()}")
+    if kit is not None:
+        route12_strip_out(g, item)
+        kit()
+        route12_strip_in(g, item)
+    route12_gate_bypass(g, item)
+    st = g.st()
+    require(g.npc_at(*ROUTE12_SNORLAX) is None,
+            f"the beast is still on the map after the reload: {g.pos()}")
+    require(reachable(g, (ROUTE12_SNORLAX[0], ROUTE12_SNORLAX[1] + 1),
+                      npcs=True),
+            f"the road south of the beast is still closed: {g.pos()}")
+    return st
+
+
+def road_to_fuchsia(g, item=None, hops=200):
+    """Route 12's second half south, Route 13's own west lane, Route 14's
+    descent and Route 15's west end: the land road Fuchsia City sits at the end
+    of.  Route 15's own halves are fenced apart by its gate house and its row-9
+    ledge, so the road crosses *through* the house (16,11) -> (1,6) -> (9,11)
+    the way the map writes it.  Every hop is idempotent, so the leg's whiteout
+    ladder can call it again from wherever the game woke the player."""
+    for _ in range(hops):
+        item = item or road_item(g)
+        st = g.st()
+        m = st["map"]
+        if m == "FuchsiaCity":
+            return st
+        if m == "FuchsiaCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "Route12":
+            walk(g, *ROUTE12_SOUTH_SEAM, tries=1600, item=item)
+            walk_to_map(g, "down", "Route13", presses=8, item=item)
+        elif m == "Route13":
+            walk(g, *ROUTE13_WEST_SEAM, tries=1600, item=item)
+            walk_to_map(g, "left", "Route14", presses=8, item=item)
+        elif m == "Route14":
+            walk(g, *ROUTE14_SOUTH_SEAM, tries=1600, item=item)
+            walk_to_map(g, "left", "Route15", presses=8, item=item)
+        elif m == "Route15":
+            # the road's own two halves: the east part (x >= 16) has the gate
+            # house's mouth, the west pocket (x <= 9) has the city's edge — the
+            # house is the only floor between them (its row-9 ledge is a
+            # one-way hop down), so which half the player stands on decides the
+            # step
+            if st["x"] >= 16:
+                walk(g, *ROUTE15_EAST_STAND, tries=1600, item=item)
+                take_door(g, ROUTE15_EAST_STAND, "left",
+                          "Route15_WestEntrance_1F", item=item)
+            else:
+                walk(g, *ROUTE15_WEST_SEAM, tries=900, item=item)
+                walk_to_map(g, "left", "FuchsiaCity", presses=8, item=item)
+        elif m == "Route15_WestEntrance_1F":
+            walk(g, *ROUTE15_EAST_GATE, tries=500, item=item)
+            take_door(g, ROUTE15_EAST_GATE, "left", "Route15", item=item)
+        else:
+            raise Replan(f"m22 cannot reach Fuchsia from {g.pos()}")
+    require(g.st()["map"] == "FuchsiaCity", f"Fuchsia never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def safari_enter(g, item=None, mark=None):
+    """Fuchsia's Safari Zone house (`FuchsiaCity`'s (24,5)) and the ¥500: the
+    counter row (4,3) lands the cartridge's own ask ("For just ¥500, you can
+    play the SAFARI GAME."), YES moves the purse and the house hands over 30
+    `SAFARI_BALL`s and the 600-step visit (`try_enter_safari`, the port's
+    `safari` state).  The house's inner gate (4,1) is the way in — the warp
+    carries the fee too, so a player who never answered the counter still pays
+    at the mat."""
+    if g.st()["map"] == "FuchsiaCity_PokemonCenter_1F":
+        # a resumed segment can boot at the city's Center (the leg's own heal
+        # is what re-arms the respawn): the door's walk-out is the first step
+        leave_center(g)
+    take_door(g, FUCHSIA_SAFARI_DOOR_STAND, "up",
+              "FuchsiaCity_SafariZone_Entrance", item=item)
+    st = g.st()
+    require(st["map"] == "FuchsiaCity_SafariZone_Entrance",
+            f"the Safari house's own door never came: {g.pos()}")
+    if st["safari"][0]:
+        # a resumed segment booted inside the paid visit: the ticket is the
+        # archive's own state, not this pass's errand
+        take_door(g, SAFARI_INNER_STAND, "up", "SafariZone_Center", item=item)
+        return g.st()
+    mark_ticket = st["money"]
+    for _ in range(80):
+        st = g.st()
+        if st["safari"][0]:
+            break
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st.get("mchoice"):
+            g.tap("a")                      # YES
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if (st["x"], st["y"]) != SAFARI_COUNTER_STAND:
+            walk(g, *SAFARI_COUNTER_STAND, tries=300, item=item)
+        g.face("up")
+        g.d.press("up")                     # onto the trigger row (4,3)
+        g.step(12)
+    st = g.st()
+    require(st["safari"][0],
+            f"the ¥500 never left the purse (money {st['money']}): {g.pos()}")
+    require(st["money"] <= mark_ticket - 500,
+            f"the ticket's own ¥500: money {mark_ticket} -> {st['money']}")
+    require(g.bag_count("SAFARI_BALL") >= 30,
+            f"the 30 SAFARI BALLs: {st['bag'][-5:]}")
+    page_scene(g)
+    take_door(g, SAFARI_INNER_STAND, "up", "SafariZone_Center", item=item)
+    st = g.st()
+    require(st["map"] == "SafariZone_Center",
+            f"the zone's own CENTER never came: {g.pos()}")
+    return st
+
+
+def safari_walk(g, item=None, mark=None):
+    """The zone's own road from the CENTER area to the Secret House.
+
+    The road is the map's, not the short line it looks like on paper: the
+    CENTER area's west mouth (8,17..19) sits in a pocket the area's own lake
+    fences off from the entry (the layout — byte-identical to the cartridge's
+    `LAYOUT_SAFARI_ZONE_CENTER` — leaves no floor across rows 13..20 at any x
+    the entry's own component reaches), so the walk the BFS finds is the long
+    way the map writes: east into the EAST area (`Center`'s (43,16)), north
+    through the NORTH area (`East`'s (8,10)), west into the WEST area through
+    the NORTH area's **western** mouth (`North`'s (10,34)/(11,34), landing at
+    `(30,5)/(31,5)`) and then the Secret House's own door (12,7).  That mouth
+    is the only one that reaches the house: the WEST area's two halves meet
+    only at elevation cliffs (see the m22 header), and `North`'s eastern mouth
+    (21,34) lands in the far half.  Each landing is a warp tile and is stepped
+    off.  Every hop runs `elev_aware` so the plan sees those cliffs (M1050),
+    and `walk`'s BFS prefers the grass-free floor — the grass here is what the
+    road does not want, a step of it can open a safari battle (the road's own
+    `road_battle` answers those with the menu's RUN row; see its safari
+    branch)."""
+    st = g.st()
+    require(st["map"] == "SafariZone_Center",
+            f"the zone's own CENTER: {g.pos()}")
+    step_off_warp(g)
+    walk(g, *SAFARI_EAST_STAND, tries=900, item=item, elev_aware=True)
+    take_door(g, SAFARI_EAST_STAND, "right", "SafariZone_East", item=item,
+              elev_aware=True)
+    st = g.st()
+    require(st["map"] == "SafariZone_East",
+            f"the zone's own EAST area never came: {g.pos()}")
+    step_off_warp(g)
+    walk(g, *SAFARI_NORTH_STAND, tries=1200, item=item, elev_aware=True)
+    take_door(g, SAFARI_NORTH_STAND, "left", "SafariZone_North", item=item,
+              elev_aware=True)
+    st = g.st()
+    require(st["map"] == "SafariZone_North",
+            f"the zone's own NORTH area never came: {g.pos()}")
+    step_off_warp(g)
+    walk(g, *SAFARI_WEST_STAND, tries=1200, item=item, elev_aware=True)
+    take_door(g, SAFARI_WEST_STAND, "down", "SafariZone_West", item=item,
+              elev_aware=True)
+    st = g.st()
+    require(st["map"] == "SafariZone_West",
+            f"the zone's own WEST area never came: {g.pos()}")
+    step_off_warp(g)
+    walk(g, *SAFARI_HOUSE_DOOR_STAND, tries=1200, item=item, elev_aware=True)
+    take_door(g, SAFARI_HOUSE_DOOR_STAND, "up", "SafariZone_SecretHouse",
+              item=item, elev_aware=True)
+    st = g.st()
+    require(st["map"] == "SafariZone_SecretHouse",
+            f"the SECRET HOUSE's own door never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def safari_hm03(g, item=None, mark=None):
+    """The Secret House's attendant and HM03: the tile below him (6,6), the A,
+    and the corpus's own `giveitem_msg` scene (`FLAG_GOT_HM03`)."""
+    st = g.st()
+    if g.bag_count("HM03"):
+        return st
+    step_off_warp(g)
+    walk(g, *SAFARI_ATTENDANT_STAND, tries=500, item=item)
+    for _ in range(120):
+        st = g.st()
+        if g.bag_count("HM03"):
+            break
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if (st["x"], st["y"]) != SAFARI_ATTENDANT_STAND:
+            walk(g, *SAFARI_ATTENDANT_STAND, tries=300, item=item)
+        g.face("up")
+        g.d.press("a")
+        g.step(10)
+    require(g.bag_count("HM03") == 1, f"HM03 never came: {g.st()['bag'][-6:]}")
+    for _ in range(200):
+        st = g.st()
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if clear_prompts(g):
+            continue
+        break
+    return g.st()
+
+
+def m22_surf_hm(g, ev, resume=None):
+    """Route 12's SNORLAX, the land road to Fuchsia and the Safari Zone's HM03.
+
+    It starts where m21 left the player — Saffron's street, five badges, the
+    POKé FLUTE in the bag — and its own shape is the story's: the flute's two
+    beasts fence the two land roads, Route 12's is the one this leg takes
+    (Route 16's road wants the Bicycle and starts in Celadon), and HM03 waits
+    behind the Safari Zone's ¥500 ticket.  The four parts are the leg's own
+    sub-boundaries: the road to the beast's row (`m22a_route12`), the flute and
+    the L30 fight (`m22b_snorlax`), the road south and its city heal
+    (`m22c_fuchsia`, which pays for itself out of the road's own prize money),
+    and the zone's own four-area walk (`m22d_safari`) — the Secret House's
+    attendant and HM03 are the leg's tail, past that edge."""
+    item = road_item(g)
+    trainers0 = g.st()["trainers"]
+
+    def to_route12():
+        saffron_to_lavender(g, item)
+        st = g.st()
+        require(st["map"] == "LavenderTown",
+                f"the Route 8 walk never reached Lavender: {g.pos()}")
+        # the town's own kit: m21's tail left the bag without a bottle, and the
+        # road ahead (Route 8's trainers, the Silence Bridge, 13/14/15) is the
+        # longest land walk so far
+        lavender_mart(g, super_potions=4)
+        heal_at_center(g, (6, 5), "up", "LavenderTown_PokemonCenter_1F",
+                       stand=(7, 4), nurse_dir="up")
+        lavender_to_route12(g, item)
+        route12_gate_bypass(g, item)
+        walk(g, *ROUTE12_SNORLAX_STAND, tries=1200, item=item)
+        st = g.st()
+        print(f"  [road] the beast's own row: money {st['money']}, bag "
+              f"{st['bag'][-4:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+        at_boundary(g, "m22a_route12")
+
+    def the_beast():
+        before = g.st()["money"]
+        route12_snorlax(g, item, mark)
+        # the road's own pit stop, taken after the reload: Lavender's Center is
+        # the last heal before Fuchsia (the beast's half fences the town off
+        # behind the gate house) and the beast's own prize money is what the
+        # long walk's shelf comes off
+        route12_beast_reload(g, item, kit=lambda: lavender_pit_stop(g, 8))
+        st = g.st()
+        print(f"  [road] the SNORLAX woke and fell: money {before} -> "
+              f"{st['money']}, trainers {trainers0} -> {st['trainers']}, bag "
+              f"{st['bag'][-4:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+        at_boundary(g, "m22b_snorlax")
+
+    def to_fuchsia():
+        road_to_fuchsia(g, item)
+        st = g.st()
+        require(st["map"] == "FuchsiaCity",
+                f"the road never reached Fuchsia: {g.pos()}")
+        heal_at_center(g, (25, 31), "up", "FuchsiaCity_PokemonCenter_1F",
+                       stand=(7, 4), nurse_dir="up")
+        # the heal lands *inside* the Center and the safari is across the
+        # city: the door's own walk-out (the m20/m21 `saffron_center` shape)
+        leave_center(g)
+        st = g.st()
+        print(f"  [road] Fuchsia's own Center: money {st['money']}, bag "
+              f"{st['bag'][-4:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+        at_boundary(g, "m22c_fuchsia")
+
+    def the_safari():
+        mark_safari = g.st()["money"]
+        safari_enter(g, item, mark)
+        st = g.st()
+        print(f"  [safari] the ticket: money {mark_safari} -> {st['money']}, "
+              f"safari {st['safari']}, bag {st['bag'][-4:]}", flush=True)
+        safari_walk(g, item, mark)
+        st = g.st()
+        print(f"  [safari] the Secret House: safari {st['safari']}, bag "
+              f"{st['bag'][-4:]}", flush=True)
+        at_boundary(g, "m22d_safari")
+
+    parts = [("m22a_route12", to_route12), ("m22b_snorlax", the_beast),
+             ("m22c_fuchsia", to_fuchsia), ("m22d_safari", the_safari)]
+    attempts = 3
+    for attempt in range(1, attempts + 1):
+        try:
+            mark = g.whiteouts
+            for part in leg_parts(resume, parts, "m22_surf_hm"):
+                part()
+                if g.whiteouts > mark:
+                    raise Whiteout(g.last_whiteout)
+            # The leg's own tail (M1050): the Secret House's attendant.  It
+            # sits *after* the `m22d_safari` edge, so the edge is a real cut —
+            # a segment resuming there has the errand left to run — and the
+            # milestone's own state is one save apart from the edge's (the
+            # capture's "did the archive move" checks are what says so).
+            safari_hm03(g, item, mark)
+            st = g.st()
+            print(f"  [safari] HM03: bag {st['bag'][-4:]}, "
+                  f"safari {st['safari']}, party "
+                  f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+                  flush=True)
+            break
+        except (Whiteout, Replan) as e:
+            if attempt == attempts:
+                raise
+            print(f"  [road] attempt {attempt}/{attempts}: {e} — back onto the "
+                  f"road", flush=True)
+            # a wake-up lands at the last Center the road used: when the
+            # segment booted past a part the wake-up still has to walk it (the
+            # M1041 §5.8 rule m20/m21's ladders use).  A part that cannot reach
+            # its own ground from where the game woke the player is *skipped* —
+            # the parts are idempotent and map-guarded, and the next part
+            # re-plans and fails loudly if the road really is broken.
+            if resume is not None:
+                edge = boundary_index(resume)
+                for sid, fn in parts:
+                    if boundary_index(sid) > edge:
+                        break
+                    try:
+                        fn()
+                    except (Whiteout, Replan) as skip:
+                        print(f"  [road] {sid} is already behind the party: "
+                              f"{skip}", flush=True)
+                        break
+    st = g.st()
+    require(st["map"] == "SafariZone_SecretHouse",
+            f"the Secret House is not where the leg ended: {g.pos()}")
+    require("FLAG_GOT_HM03" in st["flags"],
+            f"HM03's own flag: {[f for f in st['flags'] if 'HM03' in f]}")
+    require(g.bag_count("HM03") == 1, f"HM03 in the bag: {st['bag'][-6:]}")
+    require("FLAG_HIDE_ROUTE_12_SNORLAX" in st["flags"],
+            "the Route 12 beast is off its road")
+    require("woke_up_route12_snorlax" in st["flags"],
+            f"the flute's own wake-up marker: "
+            f"{[f for f in st['flags'] if 'SNORLAX' in f]}")
+    require(st["safari"][0] == 1,
+            f"the visit is still open (the ticket's own state): {st['safari']}")
+    require(st["safari"][1] < 600,
+            f"the zone's own steps were really spent: {st['safari']}")
+    require(g.bag_count("SAFARI_BALL") > 0,
+            f"the attendant's own 30 balls: {st['bag'][-6:]}")
+    require("FLAG_BADGE06_GET" in st["flags"], "the Marsh Badge still stands")
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 5,
+            f"five badges (KOGA's own is the story's to give): "
+            f"{[f for f in st['flags'] if 'BADGE' in f]}")
+    # The road's own trainers: the linear run (and any segment whose parts
+    # still have the road ahead) must have really fought them.  A segment
+    # resuming at `m22c_fuchsia`/`m22d_safari` has only the safari errand left,
+    # where no trainer is due — `trainers0` is that segment's own boot state.
+    if resume is None or boundary_index(resume) < boundary_index(
+            "m22c_fuchsia"):
+        require(st["trainers"] > trainers0,
+                f"the road's own trainers were really fought ({trainers0} -> "
+                f"{st['trainers']})")
+    print(f"  [safari] HM03 SURF: money {st['money']}, bag {st['bag'][-5:]}, "
+          f"trainers {st['trainers']}, safari {st['safari']}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    ev("m22", st)
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -8405,6 +9085,7 @@ MILESTONE_FNS = {
     "m19_poke_flute": m19_poke_flute,
     "m20_silph_co": m20_silph_co,
     "m21_marsh_badge": m21_marsh_badge,
+    "m22_surf_hm": m22_surf_hm,
 }
 
 

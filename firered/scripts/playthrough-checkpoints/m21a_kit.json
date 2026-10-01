@@ -37,7 +37,7 @@
         ]
       ],
       "status": null,
-      "exp": 104763,
+      "exp": 105504,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 219,
+      "friendship": 221,
       "ivs": [
         0,
         0,
@@ -69,7 +69,7 @@
       "egg_steps": 0,
       "evs": [
         45,
-        68,
+        69,
         76,
         222,
         76,
@@ -126,7 +126,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 116,
+      "friendship": 118,
       "ivs": [
         13,
         1,
@@ -204,7 +204,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 140,
+      "friendship": 142,
       "ivs": [
         22,
         18,
@@ -282,7 +282,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 156,
+      "friendship": 158,
       "ivs": [
         17,
         19,
@@ -395,7 +395,7 @@
       ],
       [
         "X_ATTACK",
-        2
+        6
       ],
       [
         "CARD_KEY",
@@ -407,7 +407,7 @@
       ],
       [
         "HYPER_POTION",
-        10
+        8
       ]
     ],
     "kind": "Field"
@@ -510,7 +510,7 @@
   ],
   "picked_items": [],
   "ledges_hopped": 5,
-  "money": 1016,
+  "money": 1416,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -1007,7 +1007,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      4
+      2
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1132,8 +1132,8 @@
     7,
     4
   ],
-  "total_steps": 18314,
-  "play_frames": 2474442,
+  "total_steps": 18702,
+  "play_frames": 2478262,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

@@ -1,10 +1,10 @@
 {
   "kind": "playthrough-checkpoints",
-  "engine_commit": "e604a45989674ffdf593343b560df0ed278cf532",
-  "captured_at": "2026-10-01T01:17:23+08:00",
+  "engine_commit": "f7a0b7f8f8628631fb05dea684d7f04c95a6dc42",
+  "captured_at": "2026-10-01T09:39:40+08:00",
   "captured_from": "/Users/liuyanghe02/develop/open-pokefirered/firered",
-  "command": "python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --output /tmp/m1044/capture-linear",
-  "capture_output": "/tmp/m1044/capture-linear",
+  "command": "python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --output /tmp/m1050/capture-linear2",
+  "capture_output": "/tmp/m1050/capture-linear2",
   "status": "pass",
   "segment_run": [
     "m01_boot",
@@ -27,11 +27,12 @@
     "m18_silph_scope",
     "m19_poke_flute",
     "m20_silph_co",
-    "m21_marsh_badge"
+    "m21_marsh_badge",
+    "m22_surf_hm"
   ],
-  "wall_seconds": 1778.5,
-  "battles": 501,
-  "whiteouts": 20,
+  "wall_seconds": 2284.5,
+  "battles": 521,
+  "whiteouts": 21,
   "checkpoints": [
     {
       "id": "m01_boot",
@@ -41,8 +42,8 @@
       "map": "PalletTown_PlayersHouse_2F",
       "x": 6,
       "y": 6,
-      "wall_seconds": 1.9,
-      "leg_seconds": 1.9
+      "wall_seconds": 2.2,
+      "leg_seconds": 2.2
     },
     {
       "id": "m02_starter",
@@ -52,8 +53,8 @@
       "map": "PalletTown_ProfessorOaksLab",
       "x": 6,
       "y": 8,
-      "wall_seconds": 6.9,
-      "leg_seconds": 5.0
+      "wall_seconds": 8.0,
+      "leg_seconds": 5.8
     },
     {
       "id": "m03_to_viridian",
@@ -63,8 +64,8 @@
       "map": "ViridianCity",
       "x": 24,
       "y": 39,
-      "wall_seconds": 17.0,
-      "leg_seconds": 10.1
+      "wall_seconds": 19.6,
+      "leg_seconds": 11.6
     },
     {
       "id": "m04_parcel",
@@ -74,8 +75,8 @@
       "map": "ViridianCity_Mart",
       "x": 4,
       "y": 3,
-      "wall_seconds": 17.9,
-      "leg_seconds": 0.9
+      "wall_seconds": 20.6,
+      "leg_seconds": 1.0
     },
     {
       "id": "m05_dex",
@@ -85,8 +86,8 @@
       "map": "PalletTown_ProfessorOaksLab",
       "x": 6,
       "y": 4,
-      "wall_seconds": 22.9,
-      "leg_seconds": 5.0
+      "wall_seconds": 27.3,
+      "leg_seconds": 6.7
     },
     {
       "id": "m06_forest",
@@ -96,8 +97,8 @@
       "map": "PewterCity",
       "x": 15,
       "y": 18,
-      "wall_seconds": 204.0,
-      "leg_seconds": 181.1
+      "wall_seconds": 235.2,
+      "leg_seconds": 207.9
     },
     {
       "id": "m07a_grind",
@@ -107,8 +108,8 @@
       "map": "PewterCity",
       "x": 17,
       "y": 25,
-      "wall_seconds": 266.0,
-      "leg_seconds": 62.0
+      "wall_seconds": 306.4,
+      "leg_seconds": 71.2
     },
     {
       "id": "m07_boulder",
@@ -118,8 +119,8 @@
       "map": "PewterCity_Gym",
       "x": 6,
       "y": 6,
-      "wall_seconds": 272.2,
-      "leg_seconds": 6.2
+      "wall_seconds": 313.6,
+      "leg_seconds": 7.2
     },
     {
       "id": "m08_route3",
@@ -129,374 +130,429 @@
       "map": "MtMoon_1F",
       "x": 18,
       "y": 37,
-      "wall_seconds": 314.7,
-      "leg_seconds": 42.5
+      "wall_seconds": 362.2,
+      "leg_seconds": 48.6
     },
     {
       "id": "m09_cerulean",
       "file": "m09_cerulean.json",
       "bytes": 13160,
-      "sha256": "65c66ba45e67f52e03519bcb2fd4947a119a09d00a6218c9b29f5247f7a7ee51",
+      "sha256": "6623959803f6c779a6af8acb9d65db839ac6f1e78f6e42b98787d9cb2a8577c3",
       "map": "CeruleanCity",
       "x": 0,
       "y": 20,
-      "wall_seconds": 439.7,
-      "leg_seconds": 125.0
+      "wall_seconds": 500.1,
+      "leg_seconds": 137.9
     },
     {
       "id": "m11a_grind",
       "file": "m11a_grind.json",
       "bytes": 13226,
-      "sha256": "14aaeb024a02ace57f6ab919711f0f1b8b23aeb81e5600078011e54bf8ffa2db",
+      "sha256": "8ea4c6f81d251f805ad33d6d383b6d499e07fcd328b28723fd79cf340c47a249",
       "map": "Route4",
       "x": 76,
       "y": 12,
-      "wall_seconds": 483.2,
-      "leg_seconds": 43.5
+      "wall_seconds": 549.0,
+      "leg_seconds": 48.9
     },
     {
       "id": "m11b_trainee",
       "file": "m11b_trainee.json",
       "bytes": 14539,
-      "sha256": "55d3b1b73094386995e0ff6e0eb8667e132ce9bc9ea6b65a0d8a5effd18b1deb",
+      "sha256": "321d1bb45eabe7eed0ff64bcc6571d32e29cb080d4d7d12a735378106e39fa54",
       "map": "Route4",
       "x": 76,
       "y": 12,
-      "wall_seconds": 669.3,
-      "leg_seconds": 186.1
+      "wall_seconds": 759.0,
+      "leg_seconds": 210.0
     },
     {
       "id": "m11_rival",
       "file": "m11_rival.json",
       "bytes": 14844,
-      "sha256": "9370eeab8f9c6bb91eceb63d27628246b110d2f1d298985928c71b7512e5df17",
+      "sha256": "9f07d8c1eccd42d32a6ae2849ccc1e523ce53f4a499e558a48370f621f775385",
       "map": "CeruleanCity",
       "x": 23,
       "y": 6,
-      "wall_seconds": 677.4,
-      "leg_seconds": 8.1
+      "wall_seconds": 768.0,
+      "leg_seconds": 9.0
     },
     {
       "id": "m10a_kit",
       "file": "m10a_kit.json",
       "bytes": 14773,
-      "sha256": "3f8d9080fd055c69654183c11f6c4d7e571b7837d15cde003c64e6ac75481a37",
+      "sha256": "4fe3fe23b82b80de00cb62a0e30684c985cf7723ba38b5d1b3c2e451a7a8416c",
       "map": "Route24",
       "x": 11,
       "y": 39,
-      "wall_seconds": 681.0,
-      "leg_seconds": 3.6
+      "wall_seconds": 772.3,
+      "leg_seconds": 4.3
     },
     {
       "id": "m10b_caught",
       "file": "m10b_caught.json",
       "bytes": 16625,
-      "sha256": "36fda2a8a45cc8ff988cbd3db5fc80e47724fa7b4d1bbaa7abcb4d96de36753e",
+      "sha256": "0212651af8c55288e1bea676fb005863251600bef74c955518120d7be23b2b8c",
       "map": "Route24",
       "x": 4,
       "y": 28,
-      "wall_seconds": 708.2,
-      "leg_seconds": 27.2
+      "wall_seconds": 803.1,
+      "leg_seconds": 30.8
     },
     {
       "id": "m10c_grind",
       "file": "m10c_grind.json",
       "bytes": 16626,
-      "sha256": "e8e29f7018ceb3aa853c8241cacdc7fafdf11a134b725f050b11e83ec3fbbc80",
+      "sha256": "544407de5f58a1ab540983c356cefa2d7ed2541bc7feacc37daa83debce17b25",
       "map": "Route24",
       "x": 11,
       "y": 39,
-      "wall_seconds": 1136.7,
-      "leg_seconds": 428.5
+      "wall_seconds": 1281.1,
+      "leg_seconds": 478.0
     },
     {
       "id": "m10d_ready",
       "file": "m10d_ready.json",
       "bytes": 16690,
-      "sha256": "cf8aa15eace67c929dc8faed85c76dbd5c3489f93f18f85fec83f1e4af2b6f80",
+      "sha256": "b6b3aea17dfc1b6994935f297815b7cfb4f2ee2865447e670a9fca852b5f72eb",
       "map": "CeruleanCity",
       "x": 23,
       "y": 0,
-      "wall_seconds": 1270.2,
-      "leg_seconds": 133.5
+      "wall_seconds": 1429.2,
+      "leg_seconds": 148.1
     },
     {
       "id": "m10_cascade",
       "file": "m10_cascade.json",
       "bytes": 17090,
-      "sha256": "36c7c28d75b693f28ca667c2ab0cb7dbde545dc1c0e6814300e3ac65a05635cb",
+      "sha256": "51b5ae84bcccfb713b68e7bc9ef252337eb0b21a9f0a804b3ecf4b536c66a05e",
       "map": "CeruleanCity_Gym",
       "x": 8,
       "y": 7,
-      "wall_seconds": 1288.1,
-      "leg_seconds": 17.9
+      "wall_seconds": 1449.2,
+      "leg_seconds": 20.0
     },
     {
       "id": "m12_bill_ticket",
       "file": "m12_bill_ticket.json",
       "bytes": 17928,
-      "sha256": "430be50cd29f80b75521ed9946fcd88b1576563ebd63f161750c45df880c849b",
+      "sha256": "40d7b1b1f821db0a1aa1e740e9364b0ddfed0d152af0d39d3a30e986048eeca9",
       "map": "Route25_SeaCottage",
       "x": 7,
       "y": 6,
-      "wall_seconds": 1336.9,
-      "leg_seconds": 48.8
+      "wall_seconds": 1504.9,
+      "leg_seconds": 55.7
     },
     {
       "id": "m13_captain_hm01",
       "file": "m13_captain_hm01.json",
       "bytes": 19091,
-      "sha256": "01a1480c5fd1a281ad9b284e86e7f9d6e57f8fc9751e1a9d78873e00c42ed87a",
+      "sha256": "5f757da129d2725c63c285231a0b007fc5a08589b92beb81d7a1471becdf2197",
       "map": "SSAnne_CaptainsOffice",
       "x": 5,
       "y": 5,
-      "wall_seconds": 1369.7,
-      "leg_seconds": 32.8
+      "wall_seconds": 1542.0,
+      "leg_seconds": 37.1
     },
     {
       "id": "m14_thunder_badge",
       "file": "m14_thunder_badge.json",
       "bytes": 19533,
-      "sha256": "dbb6d2a968e55eb9f0b0ce7cfdea5ed2142e1bb4e88d17a9e590b073867780ad",
+      "sha256": "624ba9b58e7245efa8465c3450ec1488b51e28272facf8731843b71061e3f0d9",
       "map": "VermilionCity_Gym",
       "x": 5,
       "y": 3,
-      "wall_seconds": 1385.7,
-      "leg_seconds": 16.0
+      "wall_seconds": 1559.9,
+      "leg_seconds": 17.9
     },
     {
       "id": "m15a_cerulean",
       "file": "m15a_cerulean.json",
       "bytes": 19668,
-      "sha256": "b05fa24f28877a1adcf6e8fc49df424f32bc9ea164106feb91722e0808cbf3c7",
+      "sha256": "8c684544b1fffbac7b6f3673a7f6bd5c512a37e192730274ffda702fd20c19dd",
       "map": "CeruleanCity",
       "x": 29,
       "y": 28,
-      "wall_seconds": 1397.0,
-      "leg_seconds": 11.3
+      "wall_seconds": 1572.7,
+      "leg_seconds": 12.8
     },
     {
       "id": "m15_rock_tunnel",
       "file": "m15_rock_tunnel.json",
       "bytes": 20583,
-      "sha256": "9172f4a24a3e8b3df6d77e4db83f1ce93272da52709b2985997e80afab140afe",
+      "sha256": "04331a501ab367bae15f581b38e62687057f9edd412c0917fde0b053a6d532e3",
       "map": "LavenderTown",
       "x": 6,
       "y": 5,
-      "wall_seconds": 1503.3,
-      "leg_seconds": 106.3
+      "wall_seconds": 1692.8,
+      "leg_seconds": 120.1
     },
     {
       "id": "m16_rainbow_badge",
       "file": "m16_rainbow_badge.json",
       "bytes": 21290,
-      "sha256": "dd66d6ace35654d7b2d4db40db3f77e4572da786d7d772da126bece19bdcb44b",
+      "sha256": "e2a407f31eb7b25f844e672aa30848614f7cbe16422516cc1268b2d97631e5e2",
       "map": "CeladonCity_Gym",
       "x": 6,
       "y": 5,
-      "wall_seconds": 1541.5,
-      "leg_seconds": 38.2
+      "wall_seconds": 1736.0,
+      "leg_seconds": 43.2
     },
     {
       "id": "m17_saffron_city",
       "file": "m17_saffron_city.json",
       "bytes": 21446,
-      "sha256": "8a5f83421300b750c64787e1822a316aa99de5fba9c0fae1610ad0776e7e1c4a",
+      "sha256": "ac2625c426a7f11592454737664066f555069e5af364f6f48145de73bb2ba89e",
       "map": "SaffronCity",
       "x": 46,
       "y": 14,
-      "wall_seconds": 1548.8,
-      "leg_seconds": 7.3
+      "wall_seconds": 1744.1,
+      "leg_seconds": 8.1
     },
     {
       "id": "m18a_gamecorner",
       "file": "m18a_gamecorner.json",
       "bytes": 21585,
-      "sha256": "3856f6181514ced25548a2fc18d9dbc848e1bbbb73c8380d9e6babeb2d769989",
+      "sha256": "59be7f773c40c4cc0f2e114985f2d4d5e3c94dda2e9157a3fe0b3b8c5d5ce324",
       "map": "CeladonCity_GameCorner",
       "x": 11,
       "y": 2,
-      "wall_seconds": 1554.0,
-      "leg_seconds": 5.2
+      "wall_seconds": 1749.8,
+      "leg_seconds": 5.7
     },
     {
       "id": "m18b_lift_key",
       "file": "m18b_lift_key.json",
       "bytes": 21817,
-      "sha256": "03093a6693389cd568612af9c78c62849494e5e5c8e851ab652c471e40cbcd2b",
+      "sha256": "c993a3b058597899013d9a258d047c2e07db1d6235c778e779defd2c9e35c6c8",
       "map": "RocketHideout_B4F",
       "x": 3,
       "y": 3,
-      "wall_seconds": 1558.9,
-      "leg_seconds": 4.9
+      "wall_seconds": 1755.2,
+      "leg_seconds": 5.4
     },
     {
       "id": "m18c_lift",
       "file": "m18c_lift.json",
       "bytes": 22052,
-      "sha256": "ea85120a9552a58e954d2a6aee19f54ce46d4f4ac3aa075942b60b3a9e088705",
+      "sha256": "7e1ed921c62084c5ae47283232cb6a55f23e0a5237ccdab3be864e6befe019a4",
       "map": "RocketHideout_B4F",
       "x": 17,
       "y": 15,
-      "wall_seconds": 1565.1,
-      "leg_seconds": 6.2
+      "wall_seconds": 1762.3,
+      "leg_seconds": 7.1
     },
     {
       "id": "m18_silph_scope",
       "file": "m18_silph_scope.json",
       "bytes": 22242,
-      "sha256": "a506f73e683be5f184fec09422abdb0f0ef9d09f7a779aef8e79d62ebb4cd5ac",
+      "sha256": "68ade449b8bac7c5b08f9738087eb94450f7fa0b526286969dea7ab89044f36b",
       "map": "RocketHideout_B4F",
       "x": 20,
       "y": 4,
-      "wall_seconds": 1605.0,
-      "leg_seconds": 39.9
+      "wall_seconds": 1807.9,
+      "leg_seconds": 45.6
     },
     {
       "id": "m19a_out",
       "file": "m19a_out.json",
       "bytes": 22237,
-      "sha256": "12f9ee6d9d50bcd6909b542f358431cf97e124d6e571286f2cb5229ff5476a5e",
+      "sha256": "5b78d74870236a152e2f7070ebe87a3259ad8fe6bd4626ab07ecf42435eb626d",
       "map": "CeladonCity",
       "x": 34,
       "y": 22,
-      "wall_seconds": 1607.5,
-      "leg_seconds": 2.5
+      "wall_seconds": 1810.8,
+      "leg_seconds": 2.9
     },
     {
       "id": "m19b_lavender",
       "file": "m19b_lavender.json",
       "bytes": 22303,
-      "sha256": "d71e8e42d124bea1809591e4034429b364d140dcdc3988ae6411d45ccbcb71d5",
+      "sha256": "0153407b8f9a65ec61213f0bb4d612db5809af604fb08c4644eb3e3f2a4ed550",
       "map": "LavenderTown",
       "x": 0,
       "y": 10,
-      "wall_seconds": 1615.0,
-      "leg_seconds": 7.5
+      "wall_seconds": 1819.4,
+      "leg_seconds": 8.6
     },
     {
       "id": "m19c_tower",
       "file": "m19c_tower.json",
       "bytes": 22656,
-      "sha256": "b1c893ed218a64a3626352ef4aad3904f18ff2e15e03b8c53759cad6a172776c",
+      "sha256": "119ceebfa058de6c1af760e9b7723dfeb8c29cfd8ed03f24d8d8483debe8665e",
       "map": "PokemonTower_6F",
       "x": 18,
       "y": 10,
-      "wall_seconds": 1631.3,
-      "leg_seconds": 16.3
+      "wall_seconds": 1837.8,
+      "leg_seconds": 18.4
     },
     {
       "id": "m19_poke_flute",
       "file": "m19_poke_flute.json",
       "bytes": 23328,
-      "sha256": "fb9e8ce9349ae6e764631c79ad6b6e92d6e60a98bd1dee822ba525258234c9e3",
+      "sha256": "1c49c220d9dc04565f4dc00cf25f8078fd3b10f1c902f1125dda7cb31d2c5156",
       "map": "LavenderTown",
       "x": 6,
       "y": 5,
-      "wall_seconds": 1647.6,
-      "leg_seconds": 16.3
+      "wall_seconds": 1856.5,
+      "leg_seconds": 18.7
     },
     {
       "id": "m20a_saffron",
       "file": "m20a_saffron.json",
       "bytes": 23598,
-      "sha256": "ae236fc15056f44a58bb62eccc72e936f9c0457289c154f894bd3d4e233ab341",
+      "sha256": "59113790d6a5cf2addfeaa9cb448b10f3bdb4861e3e2f0101b98c6933e25ac1b",
       "map": "SaffronCity",
       "x": 8,
       "y": 28,
-      "wall_seconds": 1663.8,
-      "leg_seconds": 16.2
+      "wall_seconds": 1874.8,
+      "leg_seconds": 18.3
     },
     {
       "id": "m20b_cardkey",
       "file": "m20b_cardkey.json",
       "bytes": 23824,
-      "sha256": "502845648216c3ca20e418cdc600a79cb72c93bd07740880495541bb3fcc8940",
+      "sha256": "4b0fb206964dc00e56db872cb7a4d0765a10781e7f4d4da96ee509ea5893bb0e",
       "map": "SilphCo_5F",
       "x": 21,
       "y": 21,
-      "wall_seconds": 1668.5,
-      "leg_seconds": 4.7
+      "wall_seconds": 1880.3,
+      "leg_seconds": 5.5
     },
     {
       "id": "m20c_rival",
       "file": "m20c_rival.json",
-      "bytes": 24097,
-      "sha256": "ae8ab04fd40d2747df877fcde1fac95479b9ebe02953c9ccd12633c2e1a337ff",
+      "bytes": 24096,
+      "sha256": "56041f12b886a17a128efaa3c6bc16107430cd80a6939ab4a842f7fb8e4a1030",
       "map": "SilphCo_7F",
       "x": 2,
       "y": 4,
-      "wall_seconds": 1697.8,
-      "leg_seconds": 29.3
+      "wall_seconds": 1913.7,
+      "leg_seconds": 33.4
     },
     {
       "id": "m20d_giovanni",
       "file": "m20d_giovanni.json",
       "bytes": 24418,
-      "sha256": "90c72faff71674e844b67230211d615af50b2379f1828ff75ea119e9715911ac",
+      "sha256": "e74b010ba124ec9e9e159c98cf829a563945a0220e3b5b49be350c36a57c26dd",
       "map": "SilphCo_11F",
       "x": 9,
       "y": 10,
-      "wall_seconds": 1724.5,
-      "leg_seconds": 26.7
+      "wall_seconds": 1944.0,
+      "leg_seconds": 30.3
     },
     {
       "id": "m20_silph_co",
       "file": "m20_silph_co.json",
       "bytes": 24419,
-      "sha256": "0cc59d402eb1ba2c24db17b9dc0ac4b395b0619b99780225716a680339fad8bc",
+      "sha256": "118148ccdf954bd34d7a8e27a43ee8017e5dc069c644ef860a3beadbd950a302",
       "map": "SaffronCity",
       "x": 33,
       "y": 31,
-      "wall_seconds": 1727.7,
-      "leg_seconds": 3.2
+      "wall_seconds": 1947.8,
+      "leg_seconds": 3.8
     },
     {
       "id": "m21a_kit",
       "file": "m21a_kit.json",
-      "bytes": 24441,
-      "sha256": "7421bf0089b82a4b1657be0f50a9d793d506ff7d4a183e36feafeb5023402851",
+      "bytes": 24440,
+      "sha256": "f9e77a427c5c7f4a05ad44a213e5e8a7ff805d3c2c7ec26ed7c0f2a8a1f0cb5c",
       "map": "SaffronCity",
       "x": 40,
       "y": 21,
-      "wall_seconds": 1730.7,
-      "leg_seconds": 3.0
+      "wall_seconds": 1963.3,
+      "leg_seconds": 15.5
     },
     {
       "id": "m21b_trainers",
       "file": "m21b_trainers.json",
-      "bytes": 24578,
-      "sha256": "da4398d8840d28ccb6b1c52a562967a8d9881ca507574e15e062126b819e0e37",
+      "bytes": 24457,
+      "sha256": "3ef21db41ed3b79694d6a682754833e7f6f1ac863f0806f83dfd3faaef4eb443",
       "map": "SaffronCity",
       "x": 46,
       "y": 13,
-      "wall_seconds": 1764.1,
-      "leg_seconds": 33.4
+      "wall_seconds": 2002.4,
+      "leg_seconds": 39.1
     },
     {
       "id": "m21c_ring",
       "file": "m21c_ring.json",
-      "bytes": 24631,
-      "sha256": "248bfa6b1ac4e1e90b13c09ee4707d73e02a5b8c25bb1551a5ab5e33e2733845",
+      "bytes": 24460,
+      "sha256": "927f0f325867d309bb8ba4dda7b668c0516519baf067c396055401b5777f476d",
       "map": "SaffronCity_Gym",
       "x": 14,
       "y": 12,
-      "wall_seconds": 1769.4,
-      "leg_seconds": 5.3
+      "wall_seconds": 2008.4,
+      "leg_seconds": 6.0
     },
     {
       "id": "m21_marsh_badge",
       "file": "m21_marsh_badge.json",
-      "bytes": 24713,
-      "sha256": "d4571676f50dd330335f248a07281722a3c9c1af8aa015ad688e0c9a3eb750f7",
+      "bytes": 24545,
+      "sha256": "43905bf804ab16733521052017143994c65e162acec6b4163263f01ed01443d0",
       "map": "SaffronCity",
       "x": 46,
       "y": 14,
-      "wall_seconds": 1778.5,
-      "leg_seconds": 9.1
+      "wall_seconds": 2034.9,
+      "leg_seconds": 26.5
+    },
+    {
+      "id": "m22a_route12",
+      "file": "m22a_route12.json",
+      "bytes": 24892,
+      "sha256": "14df991c4f9ff7b3dc359bca3576f067996bb3078e1fb5d2ec9712b68fea209b",
+      "map": "Route12",
+      "x": 14,
+      "y": 69,
+      "wall_seconds": 2102.8,
+      "leg_seconds": 67.9
+    },
+    {
+      "id": "m22b_snorlax",
+      "file": "m22b_snorlax.json",
+      "bytes": 25005,
+      "sha256": "6d5def319a9832960e0224607ab910c0fc6c00e08d34a911b161dcad58a56bcf",
+      "map": "Route12",
+      "x": 14,
+      "y": 22,
+      "wall_seconds": 2125.0,
+      "leg_seconds": 22.2
+    },
+    {
+      "id": "m22c_fuchsia",
+      "file": "m22c_fuchsia.json",
+      "bytes": 25524,
+      "sha256": "9ff7eb7980a48ce7c9c30de9825727ce1bd45ee84b18b1bf9eaa33d55084fac8",
+      "map": "FuchsiaCity",
+      "x": 25,
+      "y": 31,
+      "wall_seconds": 2272.2,
+      "leg_seconds": 147.2
+    },
+    {
+      "id": "m22d_safari",
+      "file": "m22d_safari.json",
+      "bytes": 25672,
+      "sha256": "d6f0763985cae045128a4848e5c8aa046c8280295240b728e561d99b4ee93fb3",
+      "map": "SafariZone_SecretHouse",
+      "x": 4,
+      "y": 8,
+      "wall_seconds": 2284.0,
+      "leg_seconds": 11.8
+    },
+    {
+      "id": "m22_surf_hm",
+      "file": "m22_surf_hm.json",
+      "bytes": 25757,
+      "sha256": "967581b401316fe041e6b3a7e5d6f87fd91fdb3112b03daca03d3e50302cba8c",
+      "map": "SafariZone_SecretHouse",
+      "x": 6,
+      "y": 6,
+      "wall_seconds": 2284.4,
+      "leg_seconds": 0.4
     }
   ],
-  "checkpoint_count": 42,
+  "checkpoint_count": 47,
   "resume_one": "python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --from <MID> --until <MID> --output <empty dir>",
   "resume_parallel": "python3 scripts/playthrough_parallel.py --checkpoints scripts/playthrough-checkpoints --jobs 4 --output <empty dir>",
   "recapture_when": [

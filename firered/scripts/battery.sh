@@ -41,6 +41,10 @@
 # capture's own leg times say a segment would pass `--budget 240`: the M1024
 # wall clock was the longest *milestone* (m10: 799 s of an 800 s run), the
 # budgeted plan's is the budget plus queueing (~4-5 min at `--jobs 8`).
+# M1050 pins the cuts in `scripts/playthrough-plan.json`: the auto shape plus
+# one more cut at `m20a_saffron`, because Silph's climb (rival + GIOVANNI) is a
+# dice ladder — from `m17_saffron_city` a segment burns every retry it is given,
+# from the kit's own boundary it passes on its first (M1050 §6).
 # `playthrough_full` is the old linear walk
 # of the whole table — the authoritative gate, ~27-29 min, kept for the runs
 # that want one process's dice and one process's story (the checkpoint set's own
@@ -109,7 +113,7 @@ desc_for() {
         web_check)  echo "firered-web 编译检查" ;;
         content)    echo "内容回归（37/37）" ;;
         oracle)     echo "视觉 oracle：全 79 场景，严格模式（含 battle_move_anim_pound 的单帧钉与 field_grass / field_bump / field_npc_rank / battle_throw / battle_turn / battle_oak_page / battle_transition / battle_transition_trainer 八张逐帧窗口；battle_transition_slice 目前 parked，可 --scenes 单跑，见 docs/regression-m1012）" ;;
-        playthrough) echo "主线里程碑通关（分段并行：--plan auto 按检查点+子边界切段、每段 ≤240 s 估计，各段从 scripts/playthrough-checkpoints/ 的档起跑；M1024/M1025）" ;;
+        playthrough) echo "主线里程碑通关（分段并行：--plan scripts/playthrough-plan.json 的固定切点，每段 ≤240 s 估计，各段从 scripts/playthrough-checkpoints/ 的档起跑；M1024/M1025/M1050）" ;;
         playthrough_full) echo "主线里程碑通关（线性跑，权威门，~27–29 分钟；RNG 相位与分段跑不同）" ;;
         boot)       echo "开机画面逐帧对照" ;;
         title)      echo "标题屏对照（settled/settled_single_frame 是报表，不门控）" ;;
@@ -140,10 +144,11 @@ est_for() {
         # The measured wall clock is ~330 s (M1041: 10 segments, 332.2 s;
         # M1043: 11 segments, 287.8 s — where the plan cuts moved, so the run
         # is whatever its slowest segment costs); the estimate is the plan's own
-        # worst atomic step (m10b_caught -> m10c_grind, 498 s in the M1043
+        # worst atomic step (m10b_caught -> m10c_grind, 478 s in the M1050
         # recapture), not the run.
         playthrough) echo 560 ;;
-        playthrough_full) echo 1740 ;;
+        # M1050's recapture (m22 in the table): 22/22, 2284.5 s.
+        playthrough_full) echo 2300 ;;
         boot)       echo 30 ;;
         title)      echo 40 ;;
         menu)       echo 60 ;;
@@ -179,6 +184,7 @@ run_stage() {
             # the emulator, but the oracle side owns the one shared
             # `tools/mgba/visual_script.txt` and the stages stay serial.
             python3 scripts/playthrough_parallel.py --jobs 8 --budget 240 \
+                --plan scripts/playthrough-plan.json \
                 --output "$OUT/playthrough" ;;
         playthrough_full) python3 scripts/playthrough_frlg.py --output "$OUT/playthrough_full" ;;
         boot)        python3 scripts/boot_compare.py --output "$OUT/boot" ;;

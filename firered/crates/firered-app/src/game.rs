@@ -15396,11 +15396,25 @@ money: 3000,
             }
             rows.push(row);
         }
+        // The elevation layer (M370's `IsElevationMismatchAt` rule), one hex
+        // digit per tile, rows in `grid`'s own order.  A driver that plans on
+        // collision alone cannot see the cliffs the engine refuses: at
+        // SafariZone_West's plateau it keeps finding the same 61-tile line
+        // through an unsatisfiable 4 -> 3 step, learns one cliff tile per
+        // replan and never converges (M1049's 11-tile stall, M1050's fix).
+        let elev_rows: Vec<String> = (0..h)
+            .map(|y| {
+                (0..w)
+                    .map(|x| format!("{:x}", self.map.elevation_at(x, y)))
+                    .collect()
+            })
+            .collect();
         json!({
             "map": self.map.name(),
             "w": w,
             "h": h,
             "grid": rows,
+            "elev": elev_rows,
             "warps": self.events.warps.iter().map(|wp| json!({
                 "x": wp.x, "y": wp.y, "dest": wp.dest_map_name,
             })).collect::<Vec<_>>(),
@@ -41240,6 +41254,67 @@ mod tests {
         assert_eq!(g.map.elevation_at(3, 5), 3, "the floor is 3");
         assert!(!collide_at(&g, 2, 6), "0 -> 4 is allowed");
         assert!(!collide_at(&g, 3, 5), "0 -> 3 is allowed");
+    }
+
+    /// M1050: SafariZone_West's northwest region (the Secret House, the Gold
+    /// Teeth, TM32) is sealed off from the rest of the map by real elevation
+    /// cliffs — the only way up is the two elevation-0 stair tiles — and the
+    /// region's one mouth is the North area's **western** warp (30,5)/(31,5).
+    /// A driver whose grid lacks the elevation layer believes (38,5) — the
+    /// North area's *eastern* mouth — can reach (12,8), plans a 61-tile line
+    /// through an unsatisfiable 4 -> 3 step and thrashes (M1049's stall).
+    /// Pin the map fact, the engine's own verdict on the exact tiles, and the
+    /// snapshot's new elevation layer.
+    #[test]
+    fn safari_west_cliffs_leave_one_mouth() {
+        let mut g = game_on("SafariZone_West", 38, 5);
+        let snap = g.debug_map_snapshot();
+        let elev: Vec<&str> = snap["elev"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r.as_str().unwrap())
+            .collect();
+        let at = |x: usize, y: usize| -> u8 { u8::from_str_radix(&elev[y][x..x + 1], 16).unwrap() };
+        assert_eq!((at(19, 11), at(19, 12)), (3, 4), "the plateau's north cliff");
+        assert_eq!((at(30, 20), at(30, 19)), (4, 3), "the south cliff");
+        assert_eq!((at(29, 23), at(14, 26)), (0, 0), "the two stair tiles");
+        assert_eq!((at(38, 5), at(12, 8)), (3, 3), "both mouths are ground level");
+        // The engine refuses the cliff step and opens the stairs.
+        g.teleport(19, 11);
+        assert!(collide_at(&g, 19, 12), "3 -> 4 is a cliff");
+        g.teleport(30, 19);
+        assert!(collide_at(&g, 30, 20), "3 -> 4 is a cliff again");
+        g.teleport(29, 24);
+        assert!(!collide_at(&g, 29, 23), "3 -> 0 is the stair");
+        g.teleport(29, 23);
+        assert!(!collide_at(&g, 29, 22), "0 -> 4 is the stair's top");
+        // Connectivity: only the western mouth reaches the Secret House.
+        let flood = |start: (i32, i32)| {
+            let mut seen = std::collections::HashSet::new();
+            let mut q = std::collections::VecDeque::from([start]);
+            seen.insert(start);
+            while let Some((x, y)) = q.pop_front() {
+                for (dx, dy) in [(0i32, -1i32), (0, 1), (-1, 0), (1, 0)] {
+                    let to = (x + dx, y + dy);
+                    if !(0..g.map.map_width() as i32).contains(&to.0)
+                        || !(0..g.map.map_height() as i32).contains(&to.1)
+                        || seen.contains(&to)
+                        || !elevation_step_ok(&g, (x, y), to)
+                    {
+                        continue;
+                    }
+                    seen.insert(to);
+                    q.push_back(to);
+                }
+            }
+            seen
+        };
+        let east = flood((38, 5));
+        assert!(east.contains(&(19, 12)), "the eastern mouth reaches the plateau");
+        assert!(!east.contains(&(12, 8)), "…but never the Secret House");
+        let west = flood((30, 5));
+        assert!(west.contains(&(12, 8)), "the western mouth is the way in");
     }
 
     /// One-way metatiles (0x30..=0x37): the Fan Club counter blocks the
