@@ -361,6 +361,14 @@ def sprite_step(m, env):
     """One sprite-callback step; returns False when DestroyAnimSprite fired.
     Machine forms mirror move_anim.rs SpriteMachine."""
     k = m[0]
+    if k == "redx":
+        # [kind, timer, age] — AnimRedX_Step (battle_anim_psychic.c:781-787):
+        # the destroy check reads data[1] before it advances, so the sprite is
+        # up `timer` frames and the (timer + 1)th call ends it (M1051).
+        if m[2] == m[1]:
+            return False
+        m[2] += 1
+        return True
     if k == "erock":
         alive = rock_step(m[1])
         if not alive:
@@ -1018,6 +1026,16 @@ def sprite_machine(env, template, argv):
         if acc > 0:
             acc = 0
         return ["rock", base, acc, 4, arg(3), y2]
+    if template == "gRedXSpriteTemplate":
+        # AnimRedX / _Step (battle_anim_psychic.c:781-800, M1051): data[0] =
+        # args[1] is the call the X dies on, data[1] counts the calls, and the
+        # blink (`invisible = data[1] & 1` over the last ten) does not change
+        # the lifetime.  The state starts one call in, the way the Rust side's
+        # `sprite_machine` seeds `red_x_step`: the sprite is *drawn* on the
+        # frame the script creates it (this model's `tick_tasks` runs before
+        # `exec_one`, so its own first step would land a frame late) — ROCK
+        # TOMB's total went 162 → 173, the ROM's own 173.
+        return ["redx", arg(1), 1]
     return ["fixed", sprite_lifetime(template), 0]
 
 

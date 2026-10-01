@@ -1703,6 +1703,23 @@ enum SpriteMachine {
         /// through `y2`, i.e. `(args[0], 0)` here.
         init: (i16, i16),
     },
+    /// `AnimRedX` / `AnimRedX_Step` (src/battle_anim_psychic.c:781-800):
+    /// `gRedXSpriteTemplate`, the red X IMPRISON stamps on its user and ROCK
+    /// TOMB leaves over its target.  The init callback only re-places the
+    /// sprite when args[0] is 0 (the attacker's own `X_2`/`Y_PIC_OFFSET`;
+    /// `Cmd_createsprite` plants every sprite on the *animation target*,
+    /// src/battle_anim.c:397-400) and parks args[1] in `data[0]`; the step then
+    /// blinks `invisible` on `data[1] & 1` over the last ten calls and destroys
+    /// the sprite when `data[1] == data[0]`, so it is on screen `args[1]` frames
+    /// and the call after them destroys it (M1051).
+    RedX {
+        /// data[0]: args[1], the call the sprite dies on.
+        timer: i32,
+        /// data[1]: the call counter, 0 on the creation frame's own call.
+        age: i32,
+        /// `sprite->invisible` as the last step left it.
+        hidden: bool,
+    },
 }
 
 impl SpriteMachine {
@@ -2083,6 +2100,7 @@ impl SpriteMachine {
                 }
                 *age <= 60
             }
+            SpriteMachine::RedX { timer, age, hidden } => red_x_step(timer, age, hidden),
             SpriteMachine::Fixed { total, age } => {
                 *age += 1;
                 *age < *total
@@ -2282,6 +2300,12 @@ impl SpriteMachine {
             // `X_2`/`Y_PIC_OFFSET`) with args[0] on top and args[1] kept out —
             // it is the parabola's base, not a y offset.
             SpriteMachine::RockTomb { init, .. } => Some(*init),
+            // `AnimRedX` writes neither of the argv into the placement: it
+            // either keeps the createsprite one (the target's own `X_2`/
+            // `Y_PIC_OFFSET`) or moves the sprite onto the *attacker's*, both
+            // of which are pure anchor choices here (the `anchor_override`
+            // below), leaving no offset of its own.
+            SpriteMachine::RedX { .. } => Some((0, 0)),
             _ => None,
         }
     }
@@ -4229,6 +4253,7 @@ impl<'a> MoveAnim<'a> {
             SpriteMachine::StringWrap { hidden: true, .. }
                 | SpriteMachine::YawnCloud { hidden: true, .. }
                 | SpriteMachine::MiniStar { hidden: true, .. }
+                | SpriteMachine::RedX { hidden: true, .. }
         )
     }
 
@@ -5170,6 +5195,18 @@ impl<'a> MoveAnim<'a> {
         let anchor_override = match template.as_str() {
             "gLinearStingerSpriteTemplate" => Some(ANIM_ATTACKER),
             "gWaterGunDropletSpriteTemplate" => Some(ANIM_TARGET),
+            // `AnimRedX` moves its sprite onto args[0]'s battler when that is
+            // 0 and leaves it on the createsprite placement — the animation
+            // *target* — otherwise (battle_anim_psychic.c:790-793).  Both
+            // placements are `X_2`/`Y_PIC_OFFSET`, so the choice is the anchor
+            // alone: IMPRISON's `…, ANIM_ATTACKER, 5, ANIM_ATTACKER, 40`
+            // stamps the X on the user, ROCK_TOMB's `…, ANIM_TARGET, 5,
+            // ANIM_TARGET, 50` leaves it over the target (M1051).
+            "gRedXSpriteTemplate" => Some(if argv.first() == Some(&0) {
+                ANIM_ATTACKER
+            } else {
+                ANIM_TARGET
+            }),
             // AnimEndureEnergy places its sprite on args[0]'s battler
             // (battle_anim_effects_1.c:4812-4826).
             "gEndureEnergySpriteTemplate" => Some(if argv.first() == Some(&0) {
@@ -5988,6 +6025,29 @@ impl<'a> MoveAnim<'a> {
             // AnimWallSparkle (battle_anim_psychic.c:538-570): one position
             // frame, then the 5+5+5+5-frame sAnim_SpecialScreenSparkle.
             "gSpecialScreenSparkleSpriteTemplate" => SpriteMachine::Fixed { total: 21, age: 0 },
+            // AnimRedX / _Step (battle_anim_psychic.c:781-800): data[0] =
+            // args[1] is the call the X dies on and data[1] counts from 0.
+            // args[0] only picks the anchor (above), so nothing of the argv
+            // reaches the sprite's position.
+            //
+            // The state starts one call in: the init callback only swaps the
+            // callback, but the X's first *visible* frame already carries the
+            // first step — ROCK TOMB's ROM-vs-port pixel diff has the X solid
+            // from the frame it appears on, and blinking with the ROM's own
+            // phase (`data[1] & 1`) from `args[1] - 9` on (M1051; with the
+            // step left for the next frame the whole X trail lands one frame
+            // late, 1 905 px a frame).
+            "gRedXSpriteTemplate" => {
+                let mut m = SpriteMachine::RedX {
+                    timer: arg(1),
+                    age: 0,
+                    hidden: false,
+                };
+                if let SpriteMachine::RedX { timer, age, hidden } = &mut m {
+                    let _ = red_x_step(timer, age, hidden);
+                }
+                m
+            }
             // AnimMagentaHeart (battle_anim_effects_2.c:3083-3094):
             // destroyed on the 60th callback.
             "gMagentaHeartSpriteTemplate" => SpriteMachine::Fixed { total: 60, age: 0 },
@@ -6898,6 +6958,25 @@ impl<'a> MoveAnim<'a> {
     }
 }
 
+/// `AnimRedX_Step` (src/battle_anim_psychic.c:781-787): one callback of the
+/// red X.  The blink covers the calls *after* the tenth from the end and the
+/// destroy check reads the counter before it advances, so the sprite is up
+/// for `args[1]` frames and the call that takes `data[1]` to `data[0]`
+/// destroys it.  Returns false when the callback destroyed the sprite.
+/// Shared with `sprite_machine`'s seeding: the call on a frame's *first* pass
+/// over the sprite is the same callback the ROM runs on the frame the X first
+/// shows up (M1051's ROCK TOMB pixel diff).
+fn red_x_step(timer: &i32, age: &mut i32, hidden: &mut bool) -> bool {
+    if *age > *timer - 10 {
+        *hidden = *age & 1 == 1;
+    }
+    if *age == *timer {
+        return false;
+    }
+    *age += 1;
+    true
+}
+
 fn sprite_kind(template: &str) -> SpriteKind {
     if template.contains("HitSplat")
         || template.contains("Splat")
@@ -7785,6 +7864,90 @@ mod tests {
                 "rock {i}: `args[3] + 9` calls — ten of parabola and args[3] of hold"
             );
         }
+    }
+
+    /// The frames `gRedXSpriteTemplate` is in `gSprites` for `move_name`'s own
+    /// script: `hidden` per frame from its creation frame on, the anchor its
+    /// callback settled on, its `x`/`y` on that first frame, and whether the
+    /// lifetime came from the declared fallback instead of its own callback.
+    fn red_x_run(move_name: &str, attacker_is_player: bool) -> (Vec<bool>, i32, (i16, i16), bool) {
+        let d = MoveAnimsDb::shared();
+        let mut a = MoveAnim::new(d, move_name, attacker_is_player, !attacker_is_player, 0)
+            .unwrap_or_else(|| panic!("{move_name} has a script"));
+        let mut frames: Vec<bool> = Vec::new();
+        let mut first: Option<(i32, (i16, i16), bool)> = None;
+        while !a.is_done() && a.frame < 400 {
+            a.tick();
+            match a.sprites().iter().find(|sp| sp.template == "gRedXSpriteTemplate") {
+                Some(sp) => {
+                    if first.is_none() {
+                        first = Some((
+                            sp.anchor_override.unwrap_or(sp.side),
+                            (sp.x, sp.y),
+                            sp.default_lifetime,
+                        ));
+                    }
+                    frames.push(MoveAnim::sprite_hidden(sp));
+                }
+                None if first.is_some() => break,
+                None => {}
+            }
+        }
+        let (anchor, xy, default_lifetime) = first.expect("the red X appears");
+        (frames, anchor, xy, default_lifetime)
+    }
+
+    /// M1051 / `AnimRedX` / `AnimRedX_Step` (battle_anim_psychic.c:781-800):
+    /// `gRedXSpriteTemplate` — the red X IMPRISON stamps on its user and ROCK
+    /// TOMB leaves over its target — is on screen `args[1]` frames (the
+    /// `args[1] + 1`th call runs the destroy), blinks `invisible` on
+    /// `data[1] & 1` over the call window `data[1] > data[0] - 10`, and takes
+    /// *neither* argv into its placement: args[0] only picks the anchor and
+    /// args[1] is the lifetime.  The two scripts are
+    /// data/battle_anim_scripts.s:3924 (IMPRISON, `…, ANIM_ATTACKER, 5,
+    /// ANIM_ATTACKER, 40`) and :9312 (ROCK TOMB, `…, ANIM_TARGET, 5,
+    /// ANIM_TARGET, 50`).
+    ///
+    /// The frame count and the blink's phase are the ROM's own, read off the
+    /// `--monprobe` sprite table (`/tmp/m1051/probe/rom/*.sprites.tsv`) and off
+    /// the frame-by-frame pixel diff the sweep builds from it: ROCK TOMB's X is
+    /// solid through rom 163, blinks hidden/visible on rom 164/165 …, and is
+    /// gone from rom 172 — 50 frames, the solid head 42 of them.
+    #[test]
+    fn the_red_x_lives_as_long_as_its_timer() {
+        // ROCK TOMB: args[1] = 50 frames, left on the target the createsprite
+        // named (args[0] = ANIM_TARGET is not 0).
+        let (rock, rock_anchor, rock_xy, rock_default) = red_x_run("ROCK_TOMB", true);
+        assert_eq!(rock.len(), 50, "args[1] = 50 frames; the 51st call destroys it");
+        assert_eq!(rock_anchor, ANIM_TARGET, "left on the createsprite placement");
+        assert_eq!(rock_xy, (0, 0), "neither argv is an offset");
+        assert!(!rock_default, "its own callback, not the 25-frame fallback");
+        // `data[1] > 50 - 10` is false through the call with data[1] = 40 (the
+        // sprite's 41st frame), so the blink covers the nine calls still up
+        // after it, `invisible = data[1] & 1`: the odd calls vanish.
+        assert!(rock[..41].iter().all(|h| !h), "solid until data[1] = 40");
+        assert_eq!(
+            rock[41..],
+            [true, false, true, false, true, false, true, false, true],
+            "then every odd call from data[1] = 41 on"
+        );
+        // IMPRISON: args[1] = 40 frames, re-placed on the *animation's
+        // attacker* (args[0] = ANIM_ATTACKER = 0 moves it there).
+        let (imp, imp_anchor, imp_xy, imp_default) = red_x_run("IMPRISON", true);
+        assert_eq!(imp.len(), 40, "args[1] = 40 frames");
+        assert_eq!(imp_anchor, ANIM_ATTACKER, "args[0] = 0 re-places it on the user");
+        assert_eq!(imp_xy, (0, 0), "neither argv is an offset");
+        assert!(!imp_default, "its own callback, not the fallback");
+        assert!(imp[..31].iter().all(|h| !h), "solid until data[1] = 30");
+        assert_eq!(
+            imp[31..],
+            [true, false, true, false, true, false, true, false, true],
+            "the same window, shifted by the shorter timer"
+        );
+        // A foe attacker gets its own anchor without the script changing.
+        let (foe_imp, foe_anchor, _, _) = red_x_run("IMPRISON", false);
+        assert_eq!(foe_anchor, ANIM_ATTACKER, "the attacker's own X_2/Y_PIC_OFFSET");
+        assert_eq!(foe_imp.len(), 40, "the lifetime is the timer's alone");
     }
 
     /// M1035 step 0 (temporary): the port's own per-frame script timeline for

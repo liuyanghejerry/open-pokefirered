@@ -3015,6 +3015,8 @@ pub struct Battle {
     /// A PROTECT/DETECT shield active this turn (strike is absorbed).
     player_protect: bool,
     enemy_protect: bool,
+    /// `gBattleCommunication[MISS_TYPE] == B_MSG_PROTECTED` (M1051): the
+    /// strike this script is about to run was turned aside by the shield, so
     /// Consecutive protect-family uses (gDisableStructs.protectUses): each
     /// success halves the next one's odds, and a non-protect move resets it.
     player_protect_uses: u8,
@@ -6338,6 +6340,12 @@ impl Battle {
                 // not-very-effective one with its own line, and a plain hit
                 // leaves the "used MOVE!" box up untouched.
                 self.strike_result = if *missed {
+                    // `Cmd_resultmessage` answers a `MOVE_RESULT_MISSED`
+                    // strike with `sText_AttackMissed` ("…'s\nattack missed!",
+                    // src/battle_message.c:65).  The shield's own line is not
+                    // here: the ROM's protected strike leaves the script at
+                    // `BattleScript_PrintMoveMissed` and plans its page where
+                    // the shield is detected (M1051 §4.1).
                     Some(vec![format!("{}'s", name), "attack missed!".into()])
                 } else if *eff_x10 == 0 {
                     let defender = if *attacker_is_player { self.foe_name() } else { self.player.display_name().to_string() };
@@ -12021,10 +12029,27 @@ impl Battle {
             let defender_protected =
                 if attacker_is_player { b.enemy_protect } else { b.player_protect };
             if defender_protected && mv.protect_affected && !mv.target_user {
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: true,
-                    dyn_power: None,
-                });
-                steps.push(Step::ShowText("The attack was shielded!".into()));
+                // `Cmd_attackcanceler` (src/battle_script_commands.c:896-906)
+                // marks the strike `MOVE_RESULT_MISSED` and
+                // `gBattleCommunication[MISS_TYPE] = B_MSG_PROTECTED`, then
+                // only steps its own command.  `accuracycheck` hands the PC to
+                // `JumpIfMoveFailed`'s *failure* address, because
+                // `MOVE_RESULT_MISSED` is one of `MOVE_RESULT_NO_EFFECT`'s own
+                // bits (include/constants/battle.h:203) — so the script lands on
+                // `BattleScript_PrintMoveMissed` (data/battle_scripts_1.s:
+                // 276-285): `attackstring` → `ppreduce` (above) → pause →
+                // `resultmessage` → `waitmessage`, and **never reaches
+                // `attackanimation`**.  "X used MOVE!" then
+                // `sText_PkmnProtectedItself` ("{defender}\nprotected itself!",
+                // src/battle_message.c:66) — the shield shows no move animation
+                // (the counter-evidence is M1051 §4.1).
+                let defender = if attacker_is_player {
+                    b.foe_name()
+                } else {
+                    b.player.display_name().to_string()
+                };
+                steps.push(used_line(b, attacker_is_player, &mv_name));
+                steps.push(Step::ShowTextPage(defender, "protected itself!".to_string()));
                 return;
             }
             // Riders (stat/status effects) collected here, appended after the
@@ -29239,8 +29264,55 @@ mod tests {
         );
     }
 
+    /// Drive one planned turn with no input and collect every distinct box
+    /// content it puts up, plus how many frames the strike's animation was up
+    /// (M1051): the shield's line is `resultmessage`'s own, so it lives in the
+    /// box rather than in the plan's `Step` list.
+    fn turn_pages(
+        d: &Pokedex,
+        c: &TypeChart,
+        b: &mut Battle,
+        steps: Vec<Step>,
+    ) -> (Vec<Vec<String>>, usize, Vec<String>) {
+        b.script = steps;
+        b.script_pos = 0;
+        b.phase = BattlePhase::Resolving { t: 0 };
+        b.apply_step_text();
+        let mut idle = InputState::new();
+        let mut pages: Vec<Vec<String>> = Vec::new();
+        let mut anim_frames = 0usize;
+        let mut anim_labels: Vec<String> = Vec::new();
+        for _ in 0..2400 {
+            idle.begin_frame();
+            b.update(d, c, &idle);
+            if let Some(anim) = b.move_anim.as_ref() {
+                anim_frames += 1;
+                let label = anim.script_label().to_string();
+                if anim_labels.last() != Some(&label) {
+                    anim_labels.push(label);
+                }
+            }
+            if pages.last() != Some(&b.message) {
+                pages.push(b.message.clone());
+            }
+            if matches!(b.phase, BattlePhase::Menu) {
+                break;
+            }
+        }
+        (pages, anim_frames, anim_labels)
+    }
+
     /// PROTECT (Gen3): the shield fires first (+4 priority); the incoming
     /// strike is absorbed with no damage, and the next turn is unprotected.
+    ///
+    /// M1051: a shielded strike is the *miss channel* with a different string —
+    /// `Cmd_attackcanceler` (src/battle_script_commands.c:896-906) sets
+    /// `MOVE_RESULT_MISSED` plus `MISS_TYPE = B_MSG_PROTECTED`, and the script
+    /// runs on, so the port keeps the strike's `Step::Attack` (its own beats,
+    /// animation included) and only `resultmessage` changes: the defender's
+    /// `sText_PkmnProtectedItself` ("{B_DEF_NAME_WITH_PREFIX}\nprotected
+    /// itself!", src/battle_message.c:66) instead of `sText_AttackMissed`
+    /// (:65).  The old port-invented "The attack was shielded!" line is gone.
     #[test]
     fn protect_shields_one_turn() {
         let d = dex();
@@ -29249,18 +29321,48 @@ mod tests {
         let mut b = Battle::new(&d, party, "PIDGEY", 24, 6);
         b.enemy.moves = vec![("QUICK_ATTACK".to_string(), 30)];
         let before = b.player.hp;
+        let pp_before = b.enemy.moves[0].1;
         let steps = b.plan_turn(&d, &c, "PROTECT");
         assert!(
-            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("shielded"))),
-            "shield message"
+            !steps.iter().any(|s| matches!(s, Step::Attack { move_name, .. }
+                if move_name == "QUICK_ATTACK")),
+            "the shielded strike plays no animation: the ROM's script left at \
+             `BattleScript_PrintMoveMissed` (M1051 §4.1)"
+        );
+        assert!(
+            !steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("shielded"))),
+            "no port-invented shield line"
         );
         assert_eq!(b.player.hp, before, "no damage while protected");
+        assert_eq!(b.enemy.moves[0].1, pp_before - 1, "the shielded strike still pays its PP");
+        // Frame by frame: "used MOVE!" → pause → the shield's own page.  The
+        // ROM's protected strike never reaches `attackanimation`.
+        // Frame by frame: "…used PROTECT!" → PROTECT's own shield → "PIDGEY
+        // used QUICK_ATTACK!" → "…protected itself!".  The blocked strike never
+        // opens an animation of its own (the ROM's script left at
+        // `BattleScript_PrintMoveMissed`, M1051 §4.1) — the turn's only label
+        // is the player's own PROTECT.
+        let (pages, _anim_frames, anim_labels) = turn_pages(&d, &c, &mut b, steps);
         assert!(
-            !steps.iter().any(|s| matches!(
-                s,
-                Step::Attack { damage: 0, .. } if false
-            )),
-            "tackle suppressed"
+            anim_labels.iter().any(|l| l.contains("PROTECT")),
+            "the shield's own animation runs: {anim_labels:?}"
+        );
+        assert!(
+            !anim_labels.iter().any(|l| l.contains("QUICK_ATTACK")),
+            "the blocked strike opens no animation: {anim_labels:?}"
+        );
+        let shield = pages
+            .iter()
+            .find(|p| p.len() == 2 && p[1] == "protected itself!")
+            .expect("the shield page");
+        assert_eq!(
+            shield[0],
+            b.player.display_name(),
+            "named for the defender, no prefix on our own side"
+        );
+        assert!(
+            !pages.iter().any(|p| p.iter().any(|t| t.contains("attack missed"))),
+            "the shield is not the plain miss line"
         );
         // Next turn, no protection: the strike hits.
         let before2 = b.player.hp;
@@ -29272,6 +29374,43 @@ mod tests {
             "enemy hits on the unprotected turn"
         );
         assert!(b.player.hp < before2, "damage taken");
+    }
+
+    /// The shielded *foe*: `sText_PkmnProtectedItself`'s
+    /// `{B_DEF_NAME_WITH_PREFIX}` is the defender, so a wild foe's page carries
+    /// the "Wild " prefix (src/battle_message.c:66; `foe_name` above).
+    #[test]
+    fn the_shielded_foe_names_itself_with_its_prefix() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMELEON", 30, &["SLASH"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 24, 6);
+        b.enemy.moves = vec![("PROTECT".to_string(), 10)];
+        let hp_before = b.enemy.hp;
+        let pp_before = b.player.moves[0].1;
+        let steps = b.plan_turn(&d, &c, "SLASH");
+        assert!(b.enemy_protect, "the foe's PROTECT went up first (+4 priority)");
+        assert!(
+            !steps.iter().any(|s| matches!(s, Step::Attack { move_name, .. }
+                if move_name == "SLASH")),
+            "the blocked strike carries no animation (M1051 §4.1)"
+        );
+        assert_eq!(b.enemy.hp, hp_before, "the shielded foe is untouched");
+        assert_eq!(b.player.moves[0].1, pp_before - 1, "our own PP is still spent");
+        let (pages, _anim_frames, anim_labels) = turn_pages(&d, &c, &mut b, steps);
+        assert!(
+            !anim_labels.iter().any(|l| l.contains("SLASH")),
+            "the shielded strike plays no animation: {anim_labels:?}"
+        );
+        let shield = pages
+            .iter()
+            .find(|p| p.len() == 2 && p[1] == "protected itself!")
+            .expect("the foe's shield page");
+        assert_eq!(shield[0], "Wild PIDGEY", "the defender's name carries its prefix");
+        assert!(
+            !pages.iter().any(|p| p.iter().any(|t| t.contains("attack missed"))),
+            "no miss line on the shielded strike"
+        );
     }
 
     /// ENDURE (Gen3): with it up, a lethal blow leaves the user at 1 HP.
@@ -29559,10 +29698,20 @@ mod tests {
             .any(|s| matches!(s, Step::StatChange { text, .. } if text.contains("rose")));
         assert!(boosted, "self-boost passes the shield");
         assert!(
+            !steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("shielded"))),
+            "no shield message for a passing move"
+        );
+        assert!(
             !steps
                 .iter()
-                .any(|s| matches!(s, Step::ShowText(t) if t.contains("shielded"))),
-            "no shield message for a passing move"
+                .any(|s| matches!(s, Step::Attack { missed, .. } if *missed)),
+            "the passing self-boost does not take the miss channel"
+        );
+        // ...and no shield page ever goes up (`sText_PkmnProtectedItself`).
+        let (pages, _, _) = turn_pages(&d, &c, &mut b, steps);
+        assert!(
+            !pages.iter().any(|p| p.iter().any(|t| t.contains("protected itself"))),
+            "no shield line for a passing move"
         );
     }
 
