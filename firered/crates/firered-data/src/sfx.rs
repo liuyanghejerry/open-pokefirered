@@ -500,9 +500,9 @@ pub struct Wav {
 // `convert.py::extract_bgm_wavs` renders one loop of a few BGMs: all the
 // MIDI's tracks mixed with their own CC7 volume / CC10 pan, the loop taken
 // from track 0's `[`/`]` markers, and the tail wrapped into the head so the
-// file can be looped as-is. Stereo 16-bit PCM at `index.json`'s rate (8000 Hz
-// — see this module's `music_loops` docs and the notes for why the rate is
-// below the GBA's own 13379, and the 8-bit rungs that reach it (M747)).
+// file can be looped as-is. Stereo at `index.json`'s rate — the whole set at
+// the ROM's own 13379 Hz since M1056 (see `music_loops`' own docs for why the
+// depth is 6-bit BFP rather than 16-bit PCM).
 
 use crate::music_gen::MUSIC_FILES;
 /// One rendered loop's metadata (`assets/bgm/index.json`), written by the
@@ -515,19 +515,28 @@ pub struct MusicLoop {
     pub name: String,
     pub id: u16,
     pub rate: u32,
-    /// Sample depth: 16 for the stereo renders that fit the top rung, 8 for
-    /// the loops the size cap made step down — which then spend the same bytes
-    /// on twice the rate instead (M747).
+    /// Sample depth: 16 for the stereo PCM rungs, 8 for the 8-bit one (M747),
+    /// 6 for the BFP blocks (M797/M798/M800) — which is what every song in the
+    /// set is since M1056.
     #[serde(default = "default_bits")]
     pub bits: u8,
     pub channels: u16,
-    /// Frames in the WAV: this *is* the loop length (the file holds exactly
-    /// one loop, tail wrapped).
+    /// Frames in the WAV: the intro (if any) plus exactly one loop.
     pub frames: u32,
     pub seconds: f32,
     pub loop_start_tick: u32,
     pub loop_end_tick: u32,
     pub loop_seconds: f32,
+    /// Where the loop starts *inside the file* (M1056): `0` while the render
+    /// starts at the sequence's `[` marker, and the intro's own length if the
+    /// intro were rendered too. The mixer rewinds here instead of to sample 0
+    /// (the ROM's `GOTO` target).
+    #[serde(default)]
+    pub loop_start_frame: u32,
+    /// The loop's own length in frames. `loop_start_frame + loop_frames` is
+    /// `frames` — one file, intro then loop, no second asset.
+    #[serde(default)]
+    pub loop_frames: u32,
     pub tracks: u32,
     pub notes: u32,
     pub voicegroup: u16,
@@ -1045,12 +1054,13 @@ mod tests {
 
     #[test]
     fn the_rendered_music_is_one_real_loop_each() {
-        // M528/M554/M555: every BGM render is one loop — stereo 16-bit at the
-        // index's rate, as long as `loop_seconds`, audibly non-silent and
-        // actually panned (the two channels differ). M554 took the set from
-        // the four M528 songs to the journey's tracks; M555 added the
-        // title/intro, the roads and buildings between them, the "trainer saw
-        // you" stings, the endgame and the remaining cues.
+        // M528/M554/M555: every BGM render is one loop — stereo at the index's
+        // rate, as long as `loop_seconds`, audibly non-silent and actually
+        // panned (the two channels differ). M554 took the set from the four
+        // M528 songs to the journey's tracks; M555 added the title/intro, the
+        // roads and buildings between them, the "trainer saw you" stings, the
+        // endgame and the remaining cues; M1056 put all 91 on the ROM's own
+        // 13379 Hz band (see the rungs below).
         assert_eq!(music_loops().len(), 91, "the whole song table");
         assert_eq!(music_loops().len(), rendered_music_labels().len());
         assert_eq!(
@@ -1058,39 +1068,43 @@ mod tests {
             rendered_music_labels(),
             "the generated table and the index agree, in journey order"
         );
-        // The size guardrails: each loop under ~1.5 MB and the set under the
-        // converter's own cap (M554's brief: ≤1.5 MB a song).
+        // The size guardrails: the set under the converter's own 64 MiB cap,
+        // every song under *its* cap — `index.json`'s `song_bytes_cap` (3 MB
+        // since M1056; the old 1 MB is what stopped 52 songs at 8 kHz) plus
+        // the per-song overrides the index carries (the credits' 8 MB, M947's
+        // early-game four).
         let total: u64 = music_loops().iter().map(|m| m.bytes as u64).sum();
         assert!(total <= 64 * 1024 * 1024, "the set is {total} bytes");
-        // Every loop fits its own cap — the converter's own numbers
-        // (`index.json`'s `song_bytes_cap` + `song_cap_overrides`): 1 MB by
-        // default, the credits alone on an 8 MB one (M573 — the 249 s finale
-        // keeps the ladder's top rung instead of being crushed to 1.5 kHz),
-        // and M947's early-game reallocation (route1 / viridian_forest /
-        // pewter at the ROM's own 13379 Hz).
         for m in music_loops() {
             let cap = music_song_cap(&m.label);
             assert!(m.bytes as u64 <= cap, "{}: {} bytes (cap {cap})", m.label, m.bytes);
-            // The rungs (M747): a loop that fits the top 16-bit rung stays
-            // 16-bit at 8 kHz; one the cap makes step *below* that spends the
-            // same bytes on 8-bit depth at twice the rate instead, up to the
-            // ROM's own mixer rate. So 16-bit lives at exactly 8 kHz, and the
-            // 8-bit rungs run from 4 kHz to 13379 Hz — never below the rate
-            // the 16-bit ladder would have given it.
-            assert!((4000..=13379).contains(&m.rate), "{} rate {}", m.label, m.rate);
-            if m.bits == 16 {
-                assert_eq!(m.rate, 8000, "{}: 16-bit only lives on the top rung", m.label);
-            } else {
-                // The BFP middle rung (M800): 13 bytes a 16-frame block a
-                // channel — 1.625 bytes a frame, not `bits/8 * 2`'s 1.5, which
-                // is what the cap pays for. The index says which codec a row is.
-                assert_eq!(m.bits, 6, "{}: the middle rung is six-bit BFP", m.label);
-                let bytes = m.loop_seconds * m.rate as f32 * 1.625;
-                assert!(
-                    bytes <= cap as f32,
-                    "{}: {bytes} bytes over its cap",
-                    m.label
-                );
+            // The rung (M1056): bandwidth first. The BFP rung's top is the
+            // ROM's own mixer rate (`SOUND_MODE_FREQ_13379`, src/m4a.c:79) —
+            // the widest band the reference itself ever plays — and at 1.625
+            // bytes a stereo frame it is *also* the cheapest, so the whole set
+            // takes it (91/91, against 22/91 before). The 16-bit ladder (4
+            // bytes a frame, top rung 8 kHz) is the fallback for a loop even
+            // 4 kHz/BFP cannot hold; no song in the set needs it.
+            assert_eq!(m.rate, 13379, "{}: the ROM's own mixer rate", m.label);
+            assert_eq!(m.bits, 6, "{}: six-bit BFP", m.label);
+            // 13 bytes a 16-frame block a channel, padded up to whole blocks
+            // (M800): the file is exactly that plus the 44-byte header.
+            let coded = (m.frames as u64).div_ceil(16) * 26 + 44;
+            assert!(coded <= cap, "{}: {coded} bytes of blocks (cap {cap})", m.label);
+            assert_eq!(m.bytes as u64, coded, "{}: blocks + header", m.label);
+            // The loop's own start inside the file (M1056): the file is the
+            // intro (when one is rendered) then one loop, and the mixer rewinds
+            // to `loop_start_frame` — which is sample 0 exactly when the render
+            // starts at the sequence's `[` marker.
+            assert_eq!(
+                m.loop_start_frame + m.loop_frames,
+                m.frames,
+                "{}: intro frames + loop frames is the file",
+                m.label
+            );
+            assert!(m.loop_frames > 0, "{}: an empty loop", m.label);
+            if m.loop_start_tick == 0 {
+                assert_eq!(m.loop_start_frame, 0, "{}: `[` at tick 0 starts the file", m.label);
             }
         }
         // The journey's set: the towns, routes, dungeons, battles and cues a
@@ -1133,15 +1147,22 @@ mod tests {
             assert_eq!(w.channels, 2, "{} is stereo", m.label);
             assert_eq!(w.bits, u16::from(m.bits), "{} bits", m.label);
             assert_eq!(w.sample_rate, m.rate, "{} rate", m.label);
-            assert_eq!(w.samples, m.frames, "{}: the file is the loop", m.label);
+            assert_eq!(w.samples, m.frames, "{}: the file is intro + loop", m.label);
             // The length is the loop's own length: `frames / rate` is the
-            // `loop_seconds` the converter measured between `[` and `]`.
+            // `loop_seconds` the converter measured between `[` and `]` (plus
+            // whatever intro frames the file carries, 0 today).
             let secs = w.samples as f32 / w.sample_rate as f32;
+            let loop_secs = m.loop_frames as f32 / m.rate as f32;
             assert!(
-                (secs - m.loop_seconds).abs() < 0.02,
-                "{}: {secs} s vs loop {} s",
+                (loop_secs - m.loop_seconds).abs() < 0.02,
+                "{}: loop {loop_secs} s vs the index's {} s",
                 m.label,
                 m.loop_seconds
+            );
+            assert!(
+                (secs - loop_secs - m.loop_start_frame as f32 / m.rate as f32).abs() < 0.001,
+                "{}: {secs} s is its intro plus its loop",
+                m.label
             );
             assert!(m.loop_start_tick < m.loop_end_tick, "{} loop ticks", m.label);
 
@@ -1182,10 +1203,10 @@ mod tests {
             skipped_songs()
         );
         // The finale itself: the *whole* song is one loop (its `[`/`]` span
-        // covers every tick) at the ladder's top rung, stereo.
+        // covers every tick), stereo, at M1056's 13379 Hz/BFP.
         let credits = music_loop_of("mus_credits").expect("the credits rendered");
         assert_eq!(credits.id, MUS_CREDITS);
-        assert_eq!((credits.rate, credits.channels), (8000, 2));
+        assert_eq!((credits.rate, credits.channels, credits.bits), (13379, 2, 6));
         assert_eq!(credits.loop_start_tick, 0);
         assert_eq!(
             (credits.loop_end_tick, credits.seconds),
@@ -1197,7 +1218,12 @@ mod tests {
             "the loop is the piece's own length: {}",
             credits.loop_seconds
         );
-        assert_eq!(credits.bytes, 7_973_828, "its size (8 MB cap, 8 kHz stereo)");
+        assert_eq!(
+            credits.bytes, 5_417_456,
+            "its size (8 MB cap, 13379 Hz six-bit BFP: 5.17 MB against 8 kHz/16-bit's 7.97 MB)"
+        );
+        assert_eq!(credits.loop_start_frame, 0, "the whole piece is the loop");
+        assert_eq!(credits.loop_frames, credits.frames);
         // What the port's own map/battle music constants resolve to.
         assert_eq!(music_for(id_of("MUS_PALLET").unwrap()).unwrap().label, "mus_pallet");
         assert_eq!(music_for(id_of("MUS_VS_WILD").unwrap()).unwrap().label, "mus_vs_wild");

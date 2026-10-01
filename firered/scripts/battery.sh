@@ -92,7 +92,7 @@ done
 STAGES="app_tests data_tests web_check content oracle playthrough \
 playthrough_full boot title \
 menu field_move level_up dex evolution coverage coverage_calibrate story_text \
-pokemon_data trainers_data field_moves_table move_anim blocking"
+pokemon_data trainers_data field_moves_table move_anim bgm_audit blocking"
 
 # --quick drops the long ones (oracle ~7 min, playthrough ~5 min,
 # field_move ~2 min, evolution) — the loop for working on something, not the
@@ -129,6 +129,7 @@ desc_for() {
         trainers_data) echo "训练家数据核对" ;;
         field_moves_table) echo "野外招式表核对" ;;
         move_anim)  echo "招式动画差分自检（四层：跨实现帧数 / decomp 一致性 / SFX / visualtask 覆盖基线）" ;;
+        bgm_audit)  echo "BGM 编码审计（scripts/bgm_audit.py：91 首逐首 rate/位深/循环点/前奏 + 总量 ≤64 MiB）" ;;
         blocking)   echo "阻塞依赖报表（只产出，不当闸门）" ;;
         *) echo "?" ;;
     esac
@@ -159,6 +160,7 @@ est_for() {
         coverage | coverage_calibrate | story_text | pokemon_data \
             | trainers_data | field_moves_table) echo 15 ;;
         move_anim)  echo 20 ;;
+        bgm_audit)  echo 5 ;;
         blocking)   echo 10 ;;
         *) echo 0 ;;
     esac
@@ -213,6 +215,7 @@ run_stage() {
         trainers_data) python3 scripts/verify_trainers_data.py ;;
         field_moves_table) python3 scripts/verify_field_moves_table.py ;;
         move_anim)   python3 scripts/move_animation_differential.py --selftest ;;
+        bgm_audit)   python3 scripts/bgm_audit.py ;;
         # A report, not a gate: it lists what still blocks what, and its own
         # exit code says nothing about the tree.
         blocking)    python3 scripts/blocking_dependencies.py --out "$OUT/blocking_dependencies.md" ;;

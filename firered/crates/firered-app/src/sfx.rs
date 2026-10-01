@@ -921,15 +921,25 @@ mod tests {
         let m = sfx::music_for(e.id).unwrap_or_else(|| panic!("{} has a rendered loop", e.name));
         assert_eq!(m.label, "mus_pallet");
         let w = sfx::parse_wav(sfx::music_wav(&m.label).expect("the loop is embedded")).unwrap();
-        assert_eq!(w.samples, m.frames, "the file is exactly one loop");
+        assert_eq!(w.samples, m.frames, "the file is intro + loop");
         assert_eq!(w.channels, 2);
         assert!(
-            (w.samples as f32 / w.sample_rate as f32 - m.loop_seconds).abs() < 0.02,
-            "the wav's length is the loop's length ({} vs {})",
-            w.samples as f32 / w.sample_rate as f32,
+            (m.loop_frames as f32 / w.sample_rate as f32 - m.loop_seconds).abs() < 0.02,
+            "the loop's own frames are the loop's own length ({} vs {})",
+            m.loop_frames as f32 / w.sample_rate as f32,
             m.loop_seconds
         );
         assert!(m.loop_end_tick > m.loop_start_tick, "the loop is a real span");
+        // M1056: the index says where the loop starts *inside the file*, and
+        // the mixer rewinds there rather than to sample 0 — the ROM's `GOTO`
+        // back to the `[` marker. `mus_pallet`'s `[` is at tick 0, so its file
+        // starts at the loop; the intro-carrying songs would put the intro's
+        // own frames here (0 today: the set's 282 s of intro does not fit the
+        // 64 MiB budget, see docs/regression-m1056/notes.md).
+        assert_eq!(m.loop_start_tick, 0);
+        assert_eq!(m.loop_start_frame, 0, "the file starts at the `[` marker");
+        assert_eq!(m.loop_start_frame + m.loop_frames, m.frames, "intro + loop");
+        assert_eq!(m.rate, 13379, "the ROM's own mixer rate (M1056)");
         // M573 rendered the last song, so every id in the table has a loop —
         // the ending's four-minute track included.
         let e = bus.bgm(sfx::MUS_CREDITS).unwrap();
@@ -947,6 +957,48 @@ mod tests {
             bus.names_on(e.frame),
             vec!["MUS_PALLET", "MUS_CREDITS", "UNKNOWN_SONG", "MUS_VS_WILD"]
         );
+    }
+
+    /// M1056: the index says where each song's loop starts *inside its file*
+    /// (`loop_start_frame`) and how long that loop is (`loop_frames`) — the
+    /// pair the mixer rewinds by (`Mixer::play_music`), which is the ROM's
+    /// `GOTO`/`PATT` back to the `[` marker. The file is the intro (when one is
+    /// rendered) followed by exactly one loop, so the two must add up to
+    /// `frames`; a song whose `[` sits at tick 0 starts its file at the loop.
+    #[test]
+    fn every_rendered_loop_says_where_it_starts() {
+        let mut intros = 0;
+        let mut carrying_intro = 0;
+        for m in sfx::music_loops() {
+            assert_eq!(
+                m.loop_start_frame + m.loop_frames,
+                m.frames,
+                "{}: intro frames + loop frames is the file",
+                m.label
+            );
+            assert!(m.loop_frames > 0, "{}: an empty loop", m.label);
+            assert!(m.loop_start_frame <= m.frames, "{}: loop past the file", m.label);
+            let w = sfx::parse_wav(
+                sfx::music_wav(&m.label).unwrap_or_else(|| panic!("{} is embedded", m.label)),
+            )
+            .unwrap();
+            assert_eq!(w.samples, m.frames, "{}: the file's own frames", m.label);
+            if m.loop_start_tick > 0 {
+                intros += 1;
+                if m.loop_start_frame > 0 {
+                    carrying_intro += 1;
+                }
+            } else {
+                assert_eq!(m.loop_start_frame, 0, "{}: `[` at tick 0 starts the file", m.label);
+            }
+        }
+        // The set's own shape: 56 songs open with an intro (their `[` is not at
+        // tick 0) and none of them renders it — 282 s of sequence that the
+        // 64 MiB budget cannot hold beside the loops (`docs/regression-m1056/
+        // notes.md` has the ledger). When a milestone renders them, the second
+        // number moves and this comment goes with it.
+        assert_eq!(intros, 56, "the songs whose `[` is not at tick 0");
+        assert_eq!(carrying_intro, 0, "…and the render starts at the loop for all of them");
     }
 
     /// M556: the bus knows which cues *loop*. `loop_se` starts one on its own

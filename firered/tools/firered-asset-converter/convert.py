@@ -7341,6 +7341,15 @@ def render_music(ref: Path, label: str, volume: int, group: int, rate: int = BGM
 
     Returns `(pcm, info)` where `info` records the loop, its length in frames
     and the tracks that contributed.
+
+    The file holds the loop **only**: the render starts at `[` (the sequence's
+    `PATT`/`GOTO` target) and the notes running past `]` wrap back into it, so
+    the WAV loops as-is. The 56 songs whose `[` is not at tick 0 therefore lose
+    their intro — 282 s of it (279.9 s by the index's own constant-tempo
+    extrapolation) — because the 64 MiB budget cannot hold it: 60.8 MiB for the
+    loops + 5.85 MiB for the intros = 66.6 MiB. `info` therefore carries the
+    loop's own start inside the file (`loop_start_frame`: 0 while the render
+    starts at the loop point) and the mixer wraps there.
     """
     song = midi_parse(ref / "sound" / "songs" / "midi" / f"{label}.mid")
     div, loop = song["div"], song["loop"]
@@ -7351,6 +7360,7 @@ def render_music(ref: Path, label: str, volume: int, group: int, rate: int = BGM
         return int(round((secs(tick) - secs(start)) * rate))
 
     total = max(samples(end), 1)
+    loop_frame = min(max(samples(start), 0), total)
     mix_l, mix_r = [0.0] * total, [0.0] * total
     notes_used = 0
     for tr in song["tracks"]:
@@ -7392,6 +7402,12 @@ def render_music(ref: Path, label: str, volume: int, group: int, rate: int = BGM
         "loop_start_tick": start,
         "loop_end_tick": end,
         "loop_seconds": round(secs(end) - secs(start), 3),
+        # Where the loop begins *inside the file* and how long it is (M1056):
+        # `loop_start_frame` is 0 while the render starts at `[`, and would be
+        # the intro's length if the intro were rendered too. The mixer rewinds
+        # to it instead of to sample 0 (the ROM's `GOTO` target).
+        "loop_start_frame": loop_frame,
+        "loop_frames": total - loop_frame,
         "tracks": len(song["tracks"]),
         "notes": notes_used,
         "peak_before_scale": round(peak, 4),
@@ -7458,26 +7474,25 @@ BGM_SONGS = [
 # M573 emptied it: `mus_credits` renders under its own cap below.
 BGM_SKIPPED: dict[str, str] = {}
 
-# Per-song cap overrides (M573). The default 1 MB cap keeps a 249 s song at
-# ~1.5 kHz, which is not the piece any more — the credits are the one place
-# the milestone's "prefer fidelity, report the bytes" rule applies, so this
-# song gets 8 MB (enough for the ladder's top rung, 8 kHz stereo: 7.97 MB).
+# Per-song cap overrides (M573; re-read under M1056's bandwidth-first planner).
+# The default cap alone would let a 249 s song step down to ~1.5 kHz, which is
+# not the piece any more — the credits are the one place the milestone's
+# "prefer fidelity, report the bytes" rule applies, so this song gets 8 MB
+# (5.2 MB at M1056's 13379 Hz/BFP: the whole four-minute piece, not a loop).
 #
-# M947's budget reallocation: the set sits at 61.4 MB of the 64 MB total, and
-# the headroom goes to the tracks the player hears first, served in that order —
-# `mus_pallet`, `mus_route1`, `mus_viridian_forest`, `mus_pewter` — stopping as
-# soon as it runs out (all four fit: +1.3 MB net). The total cap *raises*
-# (see `extract_bgm_wavs`), so the caps below are sized to fit up front. Each
-# one makes `plan_bgm_format` land on the ROM's own mixer rate (13379 Hz, the
-# widest band the reference itself ever plays):
-#   * `mus_pallet` is already there under the default cap (no entry needed);
-#   * `mus_route1`'s cap sits *below* the 794 KB its 8 kHz/16-bit form takes on
-#     purpose — under it the planner spends the same budget on the 13379 Hz BFP
-#     rung instead (540 KB: smaller *and* wider-band);
-#   * `mus_viridian_forest` (2.5 MB) and `mus_pewter` (1.5 MB) need more than the
-#     1 MB default to reach the top rung, and stay under the 3.4 MB / 2.0 MB
-#     their 8 kHz/16-bit forms would take, so the planner keeps the rate rather
-#     than the depth.
+# M947's budget reallocation named the tracks the player hears first —
+# `mus_pallet`, `mus_route1`, `mus_viridian_forest`, `mus_pewter` — and sized
+# caps to push them onto the ROM's own mixer rate (13379 Hz, the widest band
+# the reference itself ever plays). M1056 got every song there, so the entries
+# are now plain caps rather than a way to steer the planner; they are kept
+# because they are still the budget the index's own `song_bytes_cap` promises:
+#   * `mus_pallet` needs no entry at all (it is already 13379 Hz/BFP under the
+#     default cap);
+#   * `mus_route1`'s 600 KB is what its 13379 Hz form costs (527 KB) rounded
+#     up — under the old planner it also sat *below* the 794 KB its 8 kHz
+#     16-bit form took, which is what pushed it onto the wider rung;
+#   * `mus_viridian_forest` (2.5 MB) and `mus_pewter` (1.5 MB) hold 2.18 MB and
+#     1.26 MB of 13379 Hz/BFP.
 BGM_SONG_CAP_OVERRIDES = {
     "mus_credits": 8 * 1024 * 1024,
     "mus_route1": 600 * 1024,
@@ -7485,18 +7500,26 @@ BGM_SONG_CAP_OVERRIDES = {
     "mus_pewter": int(1.5 * 1024 * 1024),
 }
 
-# Size guardrails (M554): each loop fits under 1 MB and the set under 40 MB by
-# stepping the rate down (see `extract_bgm_wavs`) — the hard cap the milestone
-# sets is 1.5 MB a song, and the whole set's 54 loops land at ~33 MB.
+# The 16-bit ladder — the *fallback* since M1056 (see `plan_bgm_format`): 4
+# bytes a stereo frame, top rung 8 kHz. A loop even the 4 kHz BFP rung cannot
+# hold steps down this one instead, so 16-bit output should not be in the set
+# at all (M1056's whole 91-song render is BFP).
 BGM_RATE_LADDER = [8000, 6000, 5000, 4000, 3000, 2500, 2000]
-# The same byte budget spent on *depth* instead of rate (M747): a song the
-# 16-bit ladder has to step down keeps 8-bit samples at twice the rate, so a
-# 105 s loop that used to be 2 kHz/16-bit is 4 kHz/8-bit for the same 840 KB.
-# The rungs top out at the ROM's own mixer rate (`SOUND_MODE_FREQ_13379`): the
-# GBA never plays its music above that band, so rendering past it would be
-# noise the reference itself does not have.
+# The same byte budget spent on *depth* instead of rate (M747), now the
+# *preferred* ladder (M1056): 6-bit BFP samples at 1.625 bytes a frame, so the
+# 105 s loop that used to be 2 kHz/16-bit is 13379 Hz/BFP for 2.18 MB. The
+# rungs top out at the ROM's own mixer rate (`SOUND_MODE_FREQ_13379`): the GBA
+# never plays its music above that band, so rendering past it would be noise
+# the reference itself does not have.
 BGM_RATE_LADDER_8BIT = [13379, 12000, 10000, 8000, 6000, 5000, 4000]
-BGM_SONG_BYTES_CAP = int(1.0 * 1024 * 1024)
+# The per-song default cap (M554, raised by M1056). The old 1 MB was a byte
+# budget the ladder spent on *rate*: it is why 52 songs stopped at 8 kHz — the
+# 16-bit top rung fitted, so `plan_bgm_format` never tried the wider BFP one.
+# M1056 makes bandwidth the priority and lets the cap follow it: the widest
+# song the set renders is `mus_viridian_forest`'s 2.18 MB (its own override is
+# 2.5 MB), so 3 MB holds every song at 13379 Hz — the whole set lands at
+# 60.8 MiB of the 64 MiB total.
+BGM_SONG_BYTES_CAP = int(3.0 * 1024 * 1024)
 # The BFP middle rung (M797/M798/M800): a 4-bit exponent a 16-sample block plus
 # 6-bit mantissas = 13 bytes a block a channel (6.5 bits a sample), measured at
 # 32-33 dB — above 8-bit PCM's 30 dB for the same bytes, and ~1.23x the rate of
@@ -7511,22 +7534,40 @@ BGM_TOTAL_BYTES_CAP = int(64 * 1024 * 1024)
 
 
 def plan_bgm_format(loop_seconds: float, cap: int) -> tuple[int, int]:
-    """The (rate, bits) a loop gets under `cap` (M747).
+    """The (rate, bits) a loop gets under `cap` (M747; bandwidth first, M1056).
 
-    The 16-bit rung first (4 bytes a stereo frame). A loop that still fits the
-    top rung keeps 16-bit; one the ladder has to step *down* for spends the
-    same bytes on depth instead — 8-bit samples at twice the rate, up to the
-    ROM's own mixer rate (`SOUND_MODE_FREQ_13379`), which is the widest band
-    the reference itself ever plays."""
-    for candidate in BGM_RATE_LADDER:
-        if loop_seconds * candidate * 4 + 44 <= cap:
-            if candidate == BGM_RATE_LADDER[0]:
-                return candidate, 16
-            break
+    Bandwidth first (M1056). The BFP rung tops out at the ROM's own mixer rate
+    (`SOUND_MODE_FREQ_13379`) for 1.625 bytes a stereo frame — *half* the 16-bit
+    ladder's 4 — so the widest rung is also the cheapest one: 13379 Hz/BFP is
+    21.7 KB/s against 32.0 KB/s for 8 kHz/16-bit, i.e. smaller *and* wider.
+    Every loop whose cap holds that takes it.
+
+    The 16-bit ladder (4 bytes a frame, top rung 8 kHz) is the fallback for a
+    loop even the 4 kHz BFP rung cannot hold: before M1056 it was tried first,
+    which is why 52 songs sat at 8 kHz/16-bit — a 30 s loop fits the 16-bit top
+    rung under the 1 MB cap, so the planner never looked at the wider BFP rung.
+    """
     for candidate in BGM_RATE_LADDER_8BIT:
         if loop_seconds * candidate * BGM_BFP_BYTES_PER_FRAME + 44 <= cap:
             return candidate, BGM_BFP_BITS
+    for candidate in BGM_RATE_LADDER:
+        if loop_seconds * candidate * 4 + 44 <= cap:
+            return candidate, 16
     return BGM_RATE_LADDER[-1], 16
+
+
+def bgm_wav_bytes(render_bytes: int, bits: int) -> int:
+    """The WAV file's size for a render of `render_bytes` 16-bit stereo PCM.
+
+    The 16-bit and 8-bit rungs write the render as-is (plus the 44-byte
+    header); the BFP rung codes it 13 bytes a 16-frame block a channel — 26
+    bytes a frame — padded up to whole blocks (M1056: the run's total-cap
+    guard has to weigh the file, not the render)."""
+    if bits == BGM_BFP_BITS:
+        return 44 + -(-render_bytes // 4 // 16) * 26
+    if bits == 8:
+        return 44 + render_bytes // 2
+    return 44 + render_bytes
 
 
 def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None,
@@ -7535,13 +7576,15 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None,
 
     The set is what the port's own maps and battles ask for (the map headers'
     `music` fields, the battle/victory themes, the fanfares), rendered in the
-    order a player meets them. Each song takes the *highest* rate on
-    [`BGM_RATE_LADDER`] whose file stays under its cap (the default
-    [`BGM_SONG_BYTES_CAP`], or [`BGM_SONG_CAP_OVERRIDES`] for the credits and
-    M947's early-game four) — a long loop like Viridian Forest's 105 s steps
-    down without a raised cap — and the whole set stays under
+    order a player meets them. Each song takes the *widest* rung its cap can
+    hold (M1056: [`BGM_RATE_LADDER_8BIT`] first — 13379 Hz/BFP is 21.7 KB/s
+    against 8 kHz/16-bit's 32.0 KB/s, so the top rung is also the cheapest —
+    then [`BGM_RATE_LADDER`] for a loop even 4 kHz/BFP cannot hold), under its
+    cap (the default [`BGM_SONG_BYTES_CAP`], or [`BGM_SONG_CAP_OVERRIDES`] for
+    the credits and M947's early-game four), and the whole set stays under
     [`BGM_TOTAL_BYTES_CAP`], the repo's size guardrail.
-    The chosen rate is recorded per song in the index.
+    The chosen rate is recorded per song in the index (as is where the loop
+    starts inside the file, `loop_start_frame`).
 
     `resume` keeps the songs the index already has whose WAV is on disk: a
     re-run only renders what changed (M573 added the credits without touching
@@ -7579,15 +7622,27 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None,
             # rather than trusted: its real depth is unknown, and the plan may
             # have changed since (M799/M800).
             and old.get("bits") == bits
+            # …and a row from before the loop-point fields existed (M1056) is
+            # re-rendered too: the index has to say where the loop starts inside
+            # the file for every song (the mixer reads it), and a row without it
+            # would silently mean "start at sample 0".
+            and "loop_start_frame" in old
+            and "loop_frames" in old
         ):
             index.append(old)
             total += old["bytes"]
             _write_bgm_index(dest, index, total)
             continue
         pcm, info = render_music(ref, label, e["volume"], e["voicegroup"], rate=rate)
-        if total + len(pcm) > BGM_TOTAL_BYTES_CAP:
+        # The guard measures what actually lands on disk. `len(pcm)` is the
+        # *render's* 16-bit stereo size (4 bytes a frame), which is what the
+        # 16-bit rungs write but 2.46x what the BFP rung does — with all 91
+        # songs on BFP it would trip near the end of a run that in fact fits
+        # (M1056: the credits alone are 12.7 MB of render for 5.2 MB of file).
+        if total + bgm_wav_bytes(len(pcm), bits) > BGM_TOTAL_BYTES_CAP:
             raise ValueError(
-                f"{label} would put the BGM set at {(total + len(pcm)) / 1024 / 1024:.1f} MB "
+                f"{label} would put the BGM set at "
+                f"{(total + bgm_wav_bytes(len(pcm), bits)) / 1024 / 1024:.1f} MB "
                 f"(cap {BGM_TOTAL_BYTES_CAP / 1024 / 1024:.0f})"
             )
         path = dest / f"{label}.wav"
@@ -7611,6 +7666,9 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None,
             # file itself carries the *padded* count — the index records that
             # (the WAV's data size is what `parse_wav` divides, M800).
             info["frames"] = -(-len(samples) // 2 // 16) * 16
+            # …so the loop's own length grows by the same padding (M1056: the
+            # index's `loop_start_frame + loop_frames == frames` must hold).
+            info["loop_frames"] = info["frames"] - info["loop_start_frame"]
             info["snr_db"] = round(
                 _bfp.snr_db(samples, _bfp.decode(coded, 2, len(samples) // 2)), 2
             )
@@ -7631,7 +7689,10 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None,
         info.update({"name": e["name"], "id": e["id"], "voicegroup": e["voicegroup"],
                      "volume": e["volume"], "bytes": path.stat().st_size,
                      "bits": bits,
-                     "rate_capped": rate != BGM_RATE_LADDER[0],
+                     # Whether the plan had to leave the *top* rung (M1056: the
+                     # BFP ladder's 13379 Hz, not the 16-bit ladder's 8 kHz this
+                     # used to compare against).
+                     "rate_capped": rate != BGM_RATE_LADDER_8BIT[0],
                      "song_bytes_cap": cap})
         index.append(info)
         # Written after *every* song (M800): a re-render of the whole set takes
