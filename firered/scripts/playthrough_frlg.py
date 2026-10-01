@@ -69,6 +69,10 @@ Milestones:
                   Zone's ¥500 ticket and the Secret House's HM03
   m23_soul_badge  the zone walked back out, Fuchsia healed and restocked;
                   Fuchsia Gym's invisible-wall maze: KOGA — the SOUL BADGE + TM06
+  m24_secret_key  Fuchsia's GOOD ROD and Route 19's beach catch (HM03 taught);
+                  Route 19's sea south, Route 20's west and the Seafoam
+                  Islands' four floors crossed; Cinnabar Island; the Pokémon
+                  Mansion's statue switches and the SECRET KEY
 
 Exit 0 only when every milestone is reached. Wild battles are fought with
 real A taps; a whiteout consumes a retry and the run replans from the map
@@ -88,7 +92,7 @@ import time
 from pathlib import Path
 
 from frlg import (FIELD_MOVES, Game, Replan, Whiteout, item_price, m01_boot,
-                  require)
+                  pocket_of, require)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -122,6 +126,12 @@ MILESTONES = [
     ("m23_soul_badge", "the Safari Zone walked back out, Fuchsia City healed and "
                        "restocked; Fuchsia Gym's invisible-wall maze walked: "
                        "KOGA beaten — the Soul Badge + TM06"),
+    ("m24_secret_key", "the GOOD ROD fished off Route 19's beach and HM03 taught "
+                       "to the catch; Route 19's sea south and Route 20's west "
+                       "(the Seafoam Islands' four floors crossed — the ROM's own "
+                       "rocks leave no other way); Cinnabar Island healed and "
+                       "restocked; the Pokémon Mansion's statue switches and the "
+                       "SECRET KEY"),
 ]
 
 # `--from`'s "no checkpoint at all" marker: the segment opens a new game (the
@@ -215,6 +225,25 @@ SUB_BOUNDARIES = {
                      "back on the city's street"),
         ("m23c_maze", "the gym's invisible-wall maze walked: KOGA's own "
                       "doorway (7,14), the leader's fight still ahead"),
+    ],
+    "m24_secret_key": [
+        ("m24a_kit", "Fuchsia's House2 and Mart taken (the GOOD ROD and the "
+                     "catch's balls), Route 19's beach walked: a HORSEA/KRABBY "
+                     "off the rod's own slots, HM03 taught to it"),
+        ("m24b_sea", "the beach's own water entered with HM03 and Route 19 "
+                     "surfed south, its seam crossed west: Route 20's east sea"),
+        ("m24c_cave", "Route 20's east sea and the Seafoam island's land "
+                      "walked west to the west cave mouth: Seafoam Islands "
+                      "1F -> B1F -> B2F -> B3F, the calm channel surfed, and "
+                      "back up to the *east* mouth — Route 20's west sea, the "
+                      "peninsula's own water"),
+        ("m24d_cinnabar", "Route 20's west sea surfed to Cinnabar Island's "
+                          "channel and landed on its shore; its Center and "
+                          "Mart taken: healed and restocked"),
+        ("m24e_mansion", "the mansion walked: 1F -> 2F -> 3F, the 3F statue "
+                         "up, down to 1F and the B1F stair, the two B1F "
+                         "statues — at the SECRET KEY's own doorway (5,6); "
+                         "the ball itself is the leg's tail"),
     ],
 }
 
@@ -3364,17 +3393,24 @@ def spray_repel(g):
     `FieldUseFunc_Repel`) refuses a second one while the counter is up and does
     not consume it — M1010's m09 lesson; the state's `repel` is the counter.
 
+    The cheapest bottle in the bag goes on first (M1055: the sea and the
+    Seafoam crossing are long enough that a plain REPEL's 100 steps run out
+    mid-crossing, and the cave's own encounter table is L20..35 — the legs
+    before this one only ever carried REPEL, so their order does not move).
+
     The bag-page walk is retried: it reads the page while a scene is still
     settling now and then (the M1009 §5.3 transient — here the page listed only
     the first two item rows), and a repel is never worth failing a leg over. A
     spray that cannot land is reported and the walk goes on."""
     st = g.st()
-    if not (g.bag_count("REPEL") > 0 and not g.in_battle_chain() and not st.get("repel")):
+    item = next((n for n in ("REPEL", "SUPER_REPEL", "MAX_REPEL")
+                 if g.bag_count(n) > 0), None)
+    if item is None or g.in_battle_chain() or st.get("repel"):
         return
-    print(f"  [road] repel up at {g.pos()} (bag {st['bag'][-4:]})", flush=True)
+    print(f"  [road] {item} up at {g.pos()} (bag {st['bag'][-4:]})", flush=True)
     for attempt in range(3):
         try:
-            g.field_use_item("REPEL")
+            g.field_use_item(item)
             return
         except Whiteout:
             raise
@@ -3899,25 +3935,30 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
 def cure_poison(g):
     """The road's own poison handling. The debug state carries no condition
     field, so the driver does what a player does with four members and one
-    bottle: try the ANTIDOTE on each in turn — the port answers "It won't have
-    any effect!" on a healthy one and does not consume the item, so the count
-    falling is the cure (`field_use_item`'s own proof). Returns True when a
-    bottle was spent."""
-    for slot in range(len(g.st()["party"])):
-        if g.bag_count("ANTIDOTE") <= 0:
-            return False
-        try:
-            g.field_use_item("ANTIDOTE", slot=slot)
-            print(f"  [road] antidote on member {slot} at {g.pos()}", flush=True)
-            return True
-        except Whiteout:
-            raise
-        except AssertionError:
-            continue
+    bottle: try the cure on each in turn — the port answers "It won't have any
+    effect!" on a healthy one and does not consume the item, so the count
+    falling is the cure (`field_use_item`'s own proof).  ANTIDOTE first, then
+    the FULL HEAL the later marts sell (M1055: the sea's Tentacool poison the
+    party long before Cinnabar's own counter, and Fuchsia's shelf has no
+    ANTIDOTE at all).  Returns True when a bottle was spent."""
+    for item in ("ANTIDOTE", "FULL_HEAL"):
+        for slot in range(len(g.st()["party"])):
+            if g.bag_count(item) <= 0:
+                return False
+            try:
+                g.field_use_item(item, slot=slot)
+                print(f"  [road] {item} on member {slot} at {g.pos()}",
+                      flush=True)
+                return True
+            except Whiteout:
+                raise
+            except AssertionError:
+                continue
     return False
 
 
-def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False):
+def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False,
+         water=False):
     """`nav_to` with the leg's own battle handling: the walk stops at every
     battle (`fight=False`) and `road_battle` plays it with the lead's best move.
     The sight cones (`sight_tiles`) are stepped around — the stretch legs are
@@ -3933,7 +3974,8 @@ def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False):
     `elev_aware` goes to `nav_to`/`bfs`: on maps whose halves are separated by
     elevation cliffs (the Safari Zone's four areas) the plan must see them, or
     the walk learns a refused cliff tile per replan and burns the visit's own
-    step budget (M1050).
+    step budget (M1050).  `water` plans over the sea (M1055): the surfer's own
+    steps, the shore-to-water elevation step allowed on either side.
     """
     for _ in range(40):
         # the walk keeps its own repel up: the road's grass and the cave's
@@ -3945,7 +3987,7 @@ def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False):
         try:
             s = g.nav_to(x, y, tries=tries, item=None, fight=False,
                          extra_blocked=(sight_tiles(g) if avoid else frozenset()),
-                         elev_aware=elev_aware)
+                         elev_aware=elev_aware, water=water)
         except Whiteout:
             # a faint is the ladder's business, not a plan-stale walk's
             raise
@@ -9317,6 +9359,1129 @@ def m23_soul_badge(g, ev, resume=None):
     ev("m23", st)
 
 
+# ── m24: Route 19/20's sea, the Seafoam crossing, Cinnabar's mansion ─────
+#
+# m23 left the player on KOGA's mat with six badges in the bag and HM03 in it,
+# and this leg is the story's first **outdoor** SURF: the badge gate
+# (`CursorCB_FieldMove`'s `FLAG_BADGE05_GET`, src/party_menu.c:3924-3928) is
+# open, the sea is the road, and the road is Fuchsia -> Route 19 -> Route 20 ->
+# Cinnabar Island.
+#
+# The party cannot surf — CHARIZARD, ODDISH, RATICATE and PIDGEY learn no SURF
+# between them (`assets/tmhm_learnsets.json`'s HM03 = machine 53) and the bag
+# has no rod — so the leg's first errand is a player's own: Fuchsia's House2
+# (door (38,31)) hands over the GOOD ROD (`FuchsiaCity_House2/scripts.inc:
+# 3-26`, `FLAG_GOT_GOOD_ROD`), and the rod needs open water to cast into.  The
+# city's own pond is *walled* ((9..15,19..21) is ringed by blocks at x=8/16 and
+# rows 18/22, so no tile on foot faces it); Route 19's beach is the shore that
+# works: rows 9..13 of the strip are sand with the sea at x=7..8 and x=16 and
+# the whole of row 14 (`Route19`'s own map.bin), and the GOOD ROD's slots there
+# are HORSEA (60%) / MAGIKARP (20%) / KRABBY (20%)
+# (`assets/encounters.json`'s Route19 fishing table).  HORSEA and KRABBY learn
+# HM03; MAGIKARP learns nothing at all, so a cast that hooks one is fought off
+# and the rod goes back in — the leg's own coin, played out by `surf_fish`.
+#
+# The sea itself is the map's, not a straight line: **Route 20 is cut in two by
+# the Seafoam Islands** (the ROM's own rock walls — the four `0x12B`-style
+# ocean metatiles ringed with `0x110/0x118` sea rocks that carry collision
+# bits), and the west sea (the one Cinnabar's channel belongs to) never touches
+# the east sea (the one Route 19 lands in).  The only crossing is the cave:
+# Route 20's east sea reaches the island's north shore at (77,8) on foot, the
+# island's land leads west to the **west** cave mouth at (60,8), and Seafoam
+# Islands 1F's two Route 20 doors sit in two different components of 1F
+# (`(6,21)` with the B1F stairs, `(32,21)` alone with (28,19)) — so the
+# crossing is 1F -> B1F -> B2F -> B3F -> B2F -> B1F -> 1F, out of the *east*
+# mouth at (72,14) onto Route 20's west sea.  The boulders on the way are not
+# in the path (the B3F channel is crossed by surfing the calm layout's own row
+# 13 — this save's `seafoam_b3f_current_stopped`/`seafoam_b4f_current_stopped`
+# are already up, which is what swaps those two floors to the calm blocks);
+# nothing on the crossing needs STRENGTH.
+#
+# Cinnabar's east channel (23, 8..17) is the landing, the island's Center
+# (14,11) and Mart (19,11) are the kit, and the Pokémon Mansion is the leg's
+# last errand: its four floors are a **metatile puzzle** — each floor's statue
+# is a bg sign whose script (`PokemonMansion_EventScript_SecretSwitch`,
+# data/scripts/pokemon_mansion.inc:1-21) toggles
+# `FLAG_POKEMON_MANSION_SWITCH_STATE` and rewrites a fixed set of blocks
+# (`setmetatile`, the fourth argument = the collision bit), and every floor's
+# `OnLoad` re-applies its own set while the flag is up
+# (`…_OnLoad`: `call_if_set FLAG_…SWITCH_STATE, …_PressSwitch_<floor>`).  The
+# walk is therefore state-dependent, and the route the save needs is: 1F ->
+# 2F -> 3F, press the **3F** statue (12,5) from (12,6) [flag up], down the
+# (18,18) stair to 1F (19,22), the (25,27) stair to B1F, press the (24,29)
+# statue [flag down], press the (27,5) statue [flag up] — the (12,8..12)
+# corridor only opens with the flag up, and that is the way to the Secret Key's
+# room — then stand at (5,6) and take the ball at (5,7)
+# (`FLAG_HIDE_POKEMON_MANSION_B1F_SECRET_KEY`, the bag's own SECRET_KEY).
+# Blaine's gym is the next leg's, not this one's.
+FUCHSIA_HOUSE2_DOOR_STAND = (38, 32)     # FuchsiaCity w7 (38,31) -> House2
+FUCHSIA_HOUSE2_GURU_STAND = (6, 6)       # the Fishing Guru's brother at (6,5)
+FUCHSIA_MART_DOOR_STAND = (11, 16)       # the mart door (11,15)
+ROUTE19_BEACH = (15, 13)                 # the beach's own last row of sand
+ROUTE19_SURF = (15, 14)                  # the sea in front of it (enc 2)
+ROUTE19_SEAM = (0, 48)                   # the water Route 20's seam sits on
+ROUTE20_LANDING = (119, 10)              # Route 19's own landing on Route 20
+ROUTE20_SHORE = (77, 8)                  # the Seafoam island's north shore
+ROUTE20_SEAFOAM_APPROACH = (60, 9)       # the west cave mouth's own tile
+SEAFOAM_1F_LANDING = (6, 21)             # 1F under (60,8)
+SEAFOAM_1F_STAIR_APPROACH = (9, 6)       # 1F's own (10,6) B1F stair
+SEAFOAM_B1F_LANDING = (10, 6)
+SEAFOAM_B1F_STAIR_APPROACH = (8, 3)      # B1F's own (7,3) B2F stair
+SEAFOAM_B2F_LANDING = (7, 4)
+SEAFOAM_B2F_STAIR_APPROACH = (23, 8)     # B2F's own (24,8) hole down to B3F
+SEAFOAM_B3F_LANDING = (23, 9)
+SEAFOAM_B3F_WATER = (25, 13)             # the channel above its own outlet
+SEAFOAM_B3F_OUTLET = (25, 14)            # the water the channel drops into
+SEAFOAM_B3F_BANK = (25, 15)              # the east bank's own step (elev 3)
+SEAFOAM_B3F_EAST = (30, 16)              # the channel's east bank, the stair
+SEAFOAM_B2F_BACK = (31, 17)              # B3F's stair lands here
+SEAFOAM_B2F_UP_APPROACH = (31, 14)       # B2F's own (32,14) B1F stair
+SEAFOAM_B1F_BACK = (32, 14)
+SEAFOAM_B1F_UP_APPROACH = (29, 19)       # B1F's own (28,19) 1F stair
+SEAFOAM_1F_BACK = (28, 19)
+SEAFOAM_1F_EAST_APPROACH = (31, 21)      # 1F's own (32,21) Route 20 mouth
+ROUTE20_PENINSULA = (72, 15)             # Route 20 under the east mouth
+ROUTE20_PENINSULA_SURF = (68, 15)        # the peninsula's own west bank
+CINNABAR_CHANNEL = (23, 12)              # Cinnabar's east channel (water)
+CINNABAR_SHORE = (22, 12)                # the island's own shore
+CINNABAR_CENTER_DOOR = (14, 11)
+CINNABAR_MART_DOOR = (19, 11)
+MANSION_DOOR_STAND = (8, 4)              # CinnabarIsland w0 (8,3) -> 1F
+MANSION_1F_LANDING = (7, 33)             # 1F under Cinnabar's door
+MANSION_1F_UP_APPROACH = (9, 13)         # 1F's own (10,13) 2F stair
+MANSION_2F_LANDING = (6, 14)
+MANSION_2F_UP_APPROACH = (8, 3)          # 2F's own (9,3) 3F stair
+MANSION_3F_LANDING = (8, 3)
+MANSION_3F_STATUE = (12, 5)
+MANSION_3F_STATUE_STAND = (12, 6)
+MANSION_3F_DOWN_APPROACH = (18, 17)      # 3F's own (18,18) 1F stair
+MANSION_1F_FROM_3F = (19, 22)
+MANSION_1F_B1F_APPROACH = (26, 27)       # 1F's own (25,27) B1F stair
+MANSION_B1F_LANDING = (34, 29)
+MANSION_B1F_STATUE_A = (24, 29)
+MANSION_B1F_STATUE_A_STAND = (24, 30)
+MANSION_B1F_STATUE_B = (27, 5)
+MANSION_B1F_STATUE_B_STAND = (27, 6)
+MANSION_SECRET_KEY = (5, 7)              # the item ball
+MANSION_SECRET_KEY_STAND = (5, 6)        # ... faced from the north
+SURF_ROUTE19_SPECIES = ("HORSEA", "KRABBY", "TENTACOOL", "STARYU", "SHELLDER")
+
+
+def leave_fuchsia_gym(g, item=None):
+    """m23 leaves the player on the gym's own floor (KOGA's mat).  The room's
+    exit row ((7,21), a standing warp) hands them back to Fuchsia's street —
+    `leave_vermilion_gym`'s shape, one city later."""
+    for _ in range(8):
+        m = g.st()["map"]
+        if m == "FuchsiaCity":
+            return step_off_warp(g)
+        if m == "FuchsiaCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "FuchsiaCity_Gym":
+            step_off_warp(g)
+            g.nav_to(7, 20, tries=300, item=item)
+            g.face("down")
+            g.d.press("down")
+            g.step(20)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m24 cannot leave Fuchsia's gym from {g.pos()}")
+    require(g.st()["map"] == "FuchsiaCity",
+            f"still on the gym's own floor: {g.pos()}")
+    return step_off_warp(g)
+
+
+def fuchsia_house2(g, item=None, mark=None):
+    """Fuchsia's House2 (door (38,31)) and the GOOD ROD: the guru's brother
+    asks "Do you like to fish?" (`MSGBOX_YESNO`, `FuchsiaCity_House2/
+    scripts.inc:3-13`) and YES runs his `giveitem_msg` hand-over.  Idempotent:
+    a player who already has the rod walks in and straight back out."""
+    for _ in range(10):
+        st = g.st()
+        m = st["map"]
+        if m == "FuchsiaCity_House2":
+            break
+        if m == "FuchsiaCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "FuchsiaCity":
+            walk(g, *FUCHSIA_HOUSE2_DOOR_STAND, tries=900, item=item, elev_aware=True)
+            take_door(g, FUCHSIA_HOUSE2_DOOR_STAND, "up",
+                      "FuchsiaCity_House2", item=item, elev_aware=True)
+        else:
+            raise Replan(f"m24 cannot reach Fuchsia's House2 from {g.pos()}")
+    require(g.st()["map"] == "FuchsiaCity_House2", f"the house: {g.pos()}")
+    if g.bag_count("GOOD_ROD"):
+        return leave_house2(g)
+    step_off_warp(g)
+    for _ in range(120):
+        st = g.st()
+        if g.bag_count("GOOD_ROD") and ("FLAG_GOT_GOOD_ROD" in st["flags"]
+                                        or "rod_good" in st["flags"]):
+            # the hand-over's own order: `giveitem_msg` lands the rod first
+            # and `setflag FLAG_GOT_GOOD_ROD` comes a few boxes later, so the
+            # item alone is not the scene's end
+            break
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st.get("dchoice_live"):
+            for _ in range(8):
+                if g.st().get("dchoice_cursor", 0) == 0:
+                    break
+                g.d.press("up")
+                g.step(6)
+            g.d.press("a")                  # YES: "Like your style!"
+            g.step(10)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if (st["x"], st["y"]) != FUCHSIA_HOUSE2_GURU_STAND:
+            walk(g, *FUCHSIA_HOUSE2_GURU_STAND, tries=300, item=item, elev_aware=True)
+            continue
+        g.face("up")
+        g.d.press("a")
+        g.step(10)
+    require(g.bag_count("GOOD_ROD") == 1,
+            f"the GOOD ROD never came: {g.st()['bag'][-6:]}")
+    st = g.st()
+    require("FLAG_GOT_GOOD_ROD" in st["flags"] or "rod_good" in st["flags"],
+            f"the rod's own flag: {[f for f in st['flags'] if 'rod' in f.lower()]}")
+    page_scene(g)
+    return leave_house2(g)
+
+
+def leave_house2(g):
+    """House2's own way out: the door mat at (3,8) and the press south onto
+    it from (3,7) (the warp tile itself is not a walkable grid tile)."""
+    g.nav_to(3, 7, tries=120)
+    g.face("down")
+    g.d.press("down")
+    g.step(20)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "FuchsiaCity", f"the house's door: {g.pos()}")
+    return step_off_warp(g)
+
+
+def fuchsia_surf_kit(g, super_potions=4, great_balls=4, max_repels=2,
+                     full_heals=1, item=None):
+    """Fuchsia's Mart with this leg's own shopping list: the crossing's bottles
+    (the sea's eleven swimmers and Route 19/20's Tentacool are the attrition —
+    the only heal on the far side is Cinnabar's Center, past the cave), the
+    balls the surfer's catch is thrown with, and the two MAX REPELs the cave
+    wants (Seafoam's floors are one long L20..35 encounter table; a spray is
+    what a player crosses them on).  The purse the road arrives on (¥4316)
+    cannot pay for all of it, so the visit *sells* first: the leader TMs this
+    party will never teach are the same vendor trash m21's kit parts with
+    (`GYM_SELL_ORDER`'s rule; the counter pays half, `ShopMenu::sellable`).
+    Only what is missing is bought, so a ladder's second pass tops the bag up
+    instead of buying a second shelf."""
+    for _ in range(10):
+        st = g.st()
+        m = st["map"]
+        if m == "FuchsiaCity_Mart":
+            break
+        if m == "FuchsiaCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "FuchsiaCity":
+            walk(g, *FUCHSIA_MART_DOOR_STAND, tries=900, item=item, elev_aware=True)
+            g.face("up")
+            g.d.press("up")
+            g.step(20)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m24 cannot reach Fuchsia's mart from {g.pos()}")
+    require(g.st()["map"] == "FuchsiaCity_Mart", f"the mart door: {g.pos()}")
+    if (g.bag_count("SUPER_POTION") >= super_potions
+            and g.bag_count("GREAT_BALL") >= great_balls):
+        return leave_mart24(g)
+    g.nav_to(2, 5, tries=60)
+    g.face("up")
+    g.d.press("a")
+    g.step(8)
+    g.wait("shop_open", 600)
+    for name in ("TM04", "TM06", "TM19", "TM34", "TM28", "TM03", "NUGGET"):
+        if (g.bag_count("SUPER_POTION") >= super_potions
+                and g.bag_count("GREAT_BALL") >= great_balls):
+            break
+        if g.bag_count(name) == 0:
+            continue
+        paid = g.shop_sell(name)
+        print(f"  [mansion] the counter paid ¥{paid} for {name}: money "
+              f"{g.st()['money']}", flush=True)
+    n = min(max(0, super_potions - g.bag_count("SUPER_POTION")),
+            g.st()["money"] // item_price("SUPER_POTION"))
+    if n:
+        g.shop_buy("SUPER_POTION", n)
+    n = min(max(0, great_balls - g.bag_count("GREAT_BALL")),
+            g.st()["money"] // item_price("GREAT_BALL"))
+    if n:
+        g.shop_buy("GREAT_BALL", n)
+    n = min(max(0, max_repels - g.bag_count("MAX_REPEL")),
+            g.st()["money"] // item_price("MAX_REPEL"))
+    if n:
+        g.shop_buy("MAX_REPEL", n)
+    n = min(max(0, full_heals - g.bag_count("FULL_HEAL")),
+            g.st()["money"] // item_price("FULL_HEAL"))
+    if n:
+        g.shop_buy("FULL_HEAL", n)
+    for _ in range(8):
+        if g.st()["mode"] == "overworld":
+            break
+        if g.st()["mode"] == "dialog":
+            g.interact()
+        else:
+            g.d.press("b")
+            g.step(6)
+    require(g.st()["mode"] == "overworld", f"still in the shop: {g.st()['mode']}")
+    print(f"  [mansion] the city's own kit: money {g.st()['money']}, bag "
+          f"{g.st()['bag'][-5:]}", flush=True)
+    return leave_mart24(g)
+
+
+def leave_mart24(g):
+    """Fuchsia's Mart counter and door (the (4,6) mat, the same aisle every
+    Mart shares)."""
+    g.nav_to(4, 6, tries=60)
+    g.face("down")
+    g.d.press("down")
+    g.step(20)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "FuchsiaCity", f"the mart exit: {g.pos()}")
+    return g.st()
+
+
+def route19_beach(g, item=None):
+    """Fuchsia's south gate row ((19..28,36..39)) onto Route 19 and the walk
+    down its land strip to the beach: the strip's own ledges (rows 3/5/7) are
+    one-way hops *south*, so the way down is the x=15..16 column the whole
+    way.  Idempotent: a player already on the sand walks nothing."""
+    for _ in range(8):
+        st = g.st()
+        m = st["map"]
+        if m == "Route19" and (st["x"], st["y"]) == ROUTE19_BEACH:
+            return st
+        if m == "Route19":
+            step_off_warp(g)
+            walk(g, *ROUTE19_BEACH, tries=900, item=item, elev_aware=True)
+            continue
+        if m == "FuchsiaCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "FuchsiaCity":
+            walk(g, 24, 38, tries=900, item=item, elev_aware=True)
+            walk_to_map(g, "down", "Route19", presses=8, item=item)
+        else:
+            raise Replan(f"m24 cannot reach Route 19 from {g.pos()}")
+    require(g.st()["map"] == "Route19"
+            and (g.st()["x"], g.st()["y"]) == ROUTE19_BEACH,
+            f"Route 19's own beach never came: {g.pos()}")
+    return g.st()
+
+
+def cast_rod(g, rod="GOOD_ROD", tries=240):
+    """START -> BAG -> the rod's own pocket -> its row -> USE: the ROM's rod
+    action (`FieldUseFunc_Rod` -> `StartFishing`, src/item.c; the key-items
+    page walk `field_use_item` uses, minus the falling count — a rod is never
+    spent).  Returns the `fishing` detail the moment the task is up."""
+    require(not g.in_battle_chain(), "a cast during a battle?")
+    pocket = pocket_of(rod)
+    for _ in range(tries):
+        st = g.st()
+        if st.get("fishing") is not None:
+            return st["fishing"]
+        menu = st.get("menu") or {}
+        state = menu.get("state")
+        if state is None:
+            if st["mode"] == "overworld":
+                g.tap("start")
+                g.step(8)
+                continue
+            if st["mode"] == "dialog":
+                g.interact()
+                continue
+            raise AssertionError(f"the start menu never opened: {st['mode']}")
+        if state == "root":
+            for _ in range(2):              # POKéDEX, POKéMON, BAG
+                g.d.press("down")
+                g.step(4)
+            g.tap("a")
+            g.step(6)
+            continue
+        if state == "bag":
+            if menu.get("pocket", 0) != pocket:
+                g.d.press("right")
+                g.step(6)
+                continue
+            rows = [row.rpartition("x")[0] for row in st["bag"]
+                    if pocket_of(row.rpartition("x")[0]) == pocket]
+            require(rod in rows, f"{rod} is not in the bag page: {rows}")
+            row = rows.index(rod)
+            for _ in range(8):              # pin the cursor to the top row
+                g.d.press("up")
+                g.step(2)
+            for _ in range(row):
+                g.d.press("down")
+                g.step(2)
+            g.tap("a")                      # the pocket's context menu
+            g.step(6)
+            g.tap("a")                      # its first row: USE
+            g.step(8)
+            continue
+        g.d.press("b")                      # any other page: back out
+        g.step(6)
+    raise AssertionError("the rod was never used from the bag")
+
+
+def reel_in(g, mark=None, tries=6):
+    """One cast, played out to its end: wait the round's dots, take the bite's
+    own line ("Oh! A bite!" is a beat, not a box), and hand back whether a
+    wild battle is up.  The port's fishing states are the driver's clock
+    (`get_state`'s `fishing` detail), so nothing here guesses frame counts.
+
+    Returns True when the cast hooked a battle (`fishing_wild_encounter`), and
+    False when the round came up "Not even a nibble" and the window closed."""
+    for _ in range(400):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if g.in_battle_chain(st):
+            return True
+        f = st.get("fishing")
+        if f is None:
+            return False
+        if f.get("line"):
+            g.tap("a")                      # the on-hook line's own press
+            g.step(20)
+            continue
+        if f.get("window"):
+            g.step(20)                      # the dot round's own beats
+            continue
+        g.step(4)
+    raise AssertionError(f"the cast never resolved: {g.st().get('fishing')}")
+
+
+def surf_fish(g, item=None, mark=None, tries=12):
+    """The shore, the rod and the surfer: cast, and either catch what the
+    GOOD ROD's Route 19 slots hook (HORSEA/KRABBY) or fight off what it
+    cannot use (MAGIKARP — no HM03 in its learnset, `assets/tmhm_learnsets
+    .json`) and cast again.  Returns the party slot the new surfer sits in.
+    Idempotent: a ladder's second pass that already owns a surfer fishes
+    nothing (the catch and the HM03 lesson survive a whiteout)."""
+    have = next((i for i, m in enumerate(g.st()["party"]) if "SURF" in m["moves"]),
+                None)
+    if have is not None:
+        return have
+    slot0 = len(g.st()["party"])
+    for attempt in range(1, tries + 1):
+        st = g.st()
+        require(st["map"] == "Route19", f"the beach: {g.pos()}")
+        if (st["x"], st["y"]) != ROUTE19_BEACH:
+            walk(g, *ROUTE19_BEACH, tries=600, item=item, elev_aware=True)
+        g.face("down")                      # the water at (15,14) is in front
+        cast_rod(g, "GOOD_ROD")
+        hooked = reel_in(g, mark)
+        if not hooked:
+            print(f"  [mansion] cast {attempt}: not even a nibble", flush=True)
+            continue
+        b = g.st().get("battle") or {}
+        foe = b.get("foe")
+        species = foe.get("sp") if isinstance(foe, dict) else foe
+        if species is None:
+            # the cast hands over through the wild intro (`mode` reads
+            # "encounter" for its own frames): the battle detail lands with the
+            # battle itself
+            g.wait("battle", 900, must=False)
+            b = g.battle_state()
+            foe = b.get("foe")
+            species = foe.get("sp") if isinstance(foe, dict) else foe
+        print(f"  [mansion] cast {attempt}: {species} Lv{b.get('foe_lv')} on "
+              f"the hook", flush=True)
+        if species in SURF_ROUTE19_SPECIES and len(g.st()["party"]) < 6:
+            # the first throw goes at the foe as it stands: a lead three times
+            # the catch's level KOs it with any weakening round (KRABBY/HORSEA
+            # come in at L5..15 against a L54 CHARIZARD), so the balls are
+            # thrown at full HP — both species' catch rate is the ROM's 225, so
+            # a GREAT_BALL is better than even money a throw.  The bag's own
+            # POKé BALLs are the fallback when the better ball ran out.
+            ball = "GREAT_BALL" if g.bag_count("GREAT_BALL") else "POKE_BALL"
+            if g.bag_count(ball) == 0:
+                if g.in_battle_chain():
+                    road_battle(g, item=item)
+                raise Replan("no balls left for the beach's own catch")
+            result = g.catch_mon(ball=ball, balls=6, weaken=False)
+            if result == "caught" and len(g.st()["party"]) > slot0:
+                for i, m in enumerate(g.st()["party"]):
+                    if m["sp"] == species and i >= slot0:
+                        return i
+            if g.in_battle_chain():
+                road_battle(g, item=item)
+            if result == "broke":
+                raise Replan("the GREAT BALLs ran out on the beach")
+            if len(g.st()["party"]) > slot0:
+                return len(g.st()["party"]) - 1
+        else:
+            # the beast the rod cannot make a surfer of: fight it off
+            road_battle(g, item=item)
+    raise AssertionError("the GOOD ROD never hooked a surfer")
+
+
+def teach_surf(g, slot, item=None):
+    """HM03 -> the caught surfer (`teach_machine`'s own bag walk: START ->
+    BAG -> TM/HM pocket -> HM03 -> USE -> the member).  The lesson is the
+    move landing in that member's set, which is the assertion."""
+    if any(m == "SURF" for m in g.st()["party"][slot]["moves"]):
+        return g.st()
+    moves = g.teach_machine("HM03", slot=slot, forget=0)
+    require("SURF" in moves, f"HM03 never taught SURF: {moves}")
+    require(g.bag_count("HM03") == 1,
+            f"an HM is not consumed: {g.st()['bag'][-6:]}")
+    return g.st()
+
+
+def surf_water(g, item=None, slot=None, mark=None, facing=None):
+    """HM03 from the party page, facing the sea: the ROM's own outdoor surf
+    (`SetUpFieldMove_Surf` -> `FieldCallback_Surf` -> `FldEff_UseSurf`,
+    src/party_menu.c:4061-4076 / src/field_effect.c:2982-3068) — the toss, the
+    show-mon beat, the jump onto the water tile in front and the blob, which
+    is what leaves the player *standing on the water* (the port's `surfing`,
+    `player_riding` and `surf_blob`).  The row the page needs is the surf
+    mon's own (`pick_field_move` walks the party page to `slot`); the port
+    also lets a party that merely *knows* SURF walk onto water without the
+    scene (M370's model), so this call is the faithful half of the pair — the
+    legs that follow only need the water."""
+    st = g.st()
+    if st.get("surfing"):
+        return st
+    if slot is None:
+        slot = next((i for i, m in enumerate(st["party"])
+                     if "SURF" in m["moves"]), None)
+    require(slot is not None, f"nobody in the party knows SURF: {st['party']}")
+    if facing is not None:
+        # the row's own gate is the tile *in front* (`IsPlayerFacingSurfable
+        # FishableWater`), so the player has to be looking at the sea: the
+        # walk that brought them here left whatever facing its last step had
+        g.face(facing)
+        st = g.st()
+    before = (st["x"], st["y"])
+    pick_field_move(g, "SURF", slot=slot)
+    for _ in range(400):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if st["mode"] == "menu":
+            g.d.press("b")
+            g.step(6)
+            continue
+        if (st["x"], st["y"]) != before:
+            break
+        g.step(4)
+    st = g.st()
+    require((st["x"], st["y"]) != before,
+            f"the surf scene never moved the player: {g.pos()}")
+    # The ride is the *tile*: the debug state's own `riding` is the bike's,
+    # and the surf flags (`surfing`/`player_riding`) are not exported, so the
+    # proof is the landing tile the snapshot calls water.
+    grid = g.grid()
+    ch = grid["grid"][st["y"]][st["x"]]
+    require(ch == "~",
+            f"the surf's own landing is not water: {g.pos()} {ch!r}")
+    print(f"  [mansion] SURF (HM03): {before} -> {g.pos()}, on the water "
+          f"({ch!r}), party {[(m['sp'], m['lv']) for m in st['party']]}",
+          flush=True)
+    return st
+
+
+def step_off_door(g):
+    """`step_off_warp` only when the player really stands on a door/warp tile.
+    A surfer's own tile reads `~` in the walkability grid, and `step_off_warp`
+    would take that for "standing in a wall" and press them off the water (it
+    did: m24's Cinnabar crossing looped, each pass surfing out and being pushed
+    straight back onto the peninsula)."""
+    st = g.st()
+    grid = g.grid()
+    ch = grid["grid"][st["y"]][st["x"]]
+    if ch == "w" or st.get("warp"):
+        return step_off_warp(g)
+    return st
+
+
+def route19_sea(g, item=None, mark=None):
+    """Route 19's own water south and west: the beach's sea at row 14 down the
+    route's whole length to the seam with Route 20 (`Route19`'s left edge at
+    rows 43..57, the only rows where Route 20's (119, y) is water too), then
+    the press west.  Idempotent."""
+    for _ in range(20):
+        st = g.st()
+        m = st["map"]
+        if m == "Route20":
+            # the landing is the seam's own water (119, y): nothing to step off
+            return g.st()
+        if m == "FuchsiaCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "FuchsiaCity":
+            route19_beach(g, item)
+        elif m == "Route19":
+            walk(g, *ROUTE19_SEAM, tries=1600, item=item, water=True, elev_aware=True)
+            walk_to_map(g, "left", "Route20", presses=8, item=item)
+        else:
+            raise Replan(f"m24 cannot reach Route 20 from {g.pos()}")
+    require(g.st()["map"] == "Route20", f"Route 20 never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def route20_to_seafoam(g, item=None, mark=None):
+    """Route 20's east sea west to the Seafoam Islands' north shore, and the
+    walk over the island's own land to the *west* cave mouth: the east sea
+    (the one Route 19 lands in) is walled off from the west sea by the ROM's
+    sea rocks, and the island's land — reached by surfing up to (78,8) — is
+    the only ground that touches the (60,8) door.  Every hop `water` (the plan
+    crosses sea and shore), and the cave mouth is a warp tile, so the last
+    step is the press onto it."""
+    for _ in range(20):
+        st = g.st()
+        m = st["map"]
+        if m == "SeafoamIslands_1F":
+            return step_off_warp(g)
+        if m == "FuchsiaCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "FuchsiaCity":
+            route19_beach(g, item)
+        elif m == "Route19":
+            route19_sea(g, item, mark)
+        elif m == "Route20":
+            step_off_door(g)
+            # the island's shore: the sea's own landfall at (78,8) -> (77,8)
+            walk(g, *ROUTE20_SHORE, tries=1600, item=item, water=True, elev_aware=True)
+            walk(g, *ROUTE20_SEAFOAM_APPROACH, tries=1200, item=item,
+                 water=True, elev_aware=True)
+            g.face("up")
+            g.d.press("up")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m24 cannot reach Seafoam from {g.pos()}")
+    require(g.st()["map"] == "SeafoamIslands_1F",
+            f"the west cave mouth never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def seafoam_cross(g, item=None, mark=None):
+    """The cave's own crossing: 1F (6,21) -> B1F -> B2F -> B3F, the calm
+    channel surfed, and back up B2F -> B1F -> 1F (28,19) -> (32,21), out of
+    the east mouth.  Each hop is a stair tile with a real approach tile (the
+    warp itself is not a walkable grid tile), so every leg is `take_door`'s
+    own shape: the approach, the face, the press, the map change as proof."""
+    hops = [
+        # (from map, approach, direction, to map)
+        ("SeafoamIslands_1F", SEAFOAM_1F_STAIR_APPROACH, "right",
+         "SeafoamIslands_B1F"),
+        ("SeafoamIslands_B1F", SEAFOAM_B1F_STAIR_APPROACH, "left",
+         "SeafoamIslands_B2F"),
+        ("SeafoamIslands_B2F", SEAFOAM_B2F_STAIR_APPROACH, "right",
+         "SeafoamIslands_B3F"),
+    ]
+    for _ in range(8):
+        st = g.st()
+        m = st["map"]
+        if m == "SeafoamIslands_B3F" and (st["x"], st["y"]) == SEAFOAM_B3F_LANDING:
+            break
+        if m == "Route20":
+            route20_to_seafoam(g, item, mark)
+            continue
+        if m in ("SeafoamIslands_1F", "SeafoamIslands_B1F",
+                 "SeafoamIslands_B2F"):
+            here = next((h for h in hops if h[0] == m), None)
+            require(here is not None, f"the cave's own chain: {g.pos()}")
+            take_door(g, here[1], here[2], here[3], item=item, elev_aware=True)
+            continue
+        raise Replan(f"m24 cannot cross Seafoam from {g.pos()}")
+    require(g.st()["map"] == "SeafoamIslands_B3F"
+            and (g.st()["x"], g.st()["y"]) == SEAFOAM_B3F_LANDING,
+            f"B3F never came: {g.pos()}")
+    # The channel: B3F's own water, entered from the landing tile itself (the
+    # (24,8) hole's calm tile is water at elevation 1, so the player arrives
+    # *on* the sea) and left on the east bank at (30,16).
+    for target in (SEAFOAM_B3F_WATER, SEAFOAM_B3F_OUTLET, SEAFOAM_B3F_BANK,
+                   SEAFOAM_B3F_EAST):
+        walk(g, *target, tries=900, item=item, water=True, elev_aware=True)
+    for _ in range(6):
+        st = g.st()
+        m = st["map"]
+        if m == "Route20":
+            return step_off_warp(g)
+        if m == "SeafoamIslands_B3F":
+            take_door(g, SEAFOAM_B3F_EAST, "right", "SeafoamIslands_B2F",
+                      item=item, elev_aware=True)
+        elif m == "SeafoamIslands_B2F":
+            take_door(g, SEAFOAM_B2F_UP_APPROACH, "right",
+                      "SeafoamIslands_B1F", item=item, elev_aware=True)
+        elif m == "SeafoamIslands_B1F":
+            take_door(g, SEAFOAM_B1F_UP_APPROACH, "left", "SeafoamIslands_1F",
+                      item=item, elev_aware=True)
+        elif m == "SeafoamIslands_1F":
+            take_door(g, SEAFOAM_1F_EAST_APPROACH, "right", "Route20",
+                      item=item, elev_aware=True)
+        else:
+            raise Replan(f"m24 cannot climb out of Seafoam from {g.pos()}")
+    raise AssertionError(f"the east cave mouth never came: {g.pos()}")
+
+
+def route20_to_cinnabar(g, item=None, mark=None):
+    """Route 20's *west* sea, from the east cave mouth's own peninsula to
+    Cinnabar's channel: the peninsula is the only land on the Cinnabar side
+    (the (72,14) door puts the player on it), the sea in front of it is the
+    west sea, and that sea touches Cinnabar's own east channel (23, 8..17)
+    through the map connection.  The island's shore (22,12) is the landfall."""
+    for _ in range(20):
+        st = g.st()
+        m = st["map"]
+        if m == "CinnabarIsland":
+            return step_off_door(g)
+        if m == "FuchsiaCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m in ("FuchsiaCity", "Route19"):
+            route19_sea(g, item, mark)
+        elif m.startswith("SeafoamIslands_"):
+            seafoam_cross(g, item, mark)
+        elif m == "Route20":
+            step_off_door(g)
+            st = g.st()
+            if st["x"] > 90:
+                # the east sea (Route 19's half): the cave is the only way on
+                route20_to_seafoam(g, item, mark)
+                continue
+            grid = g.grid()
+            on_water = (grid["grid"][st["y"]][st["x"]] == "~")
+            if not on_water and 60 <= st["x"] <= 80 and st["y"] >= 12:
+                # the cave's own east mouth lands on the peninsula (72,15):
+                # the sea in front of it is the west sea's.  Once the surge
+                # has carried the player onto the water this branch is done
+                walk(g, *ROUTE20_PENINSULA_SURF, tries=900, item=item,
+                     water=True, elev_aware=True)
+                surf_water(g, item=item, mark=mark, facing="left")
+                continue
+            # the west sea itself: west to the Cinnabar seam and over it
+            walk(g, 0, 12, tries=1600, item=item, water=True, elev_aware=True)
+            walk_to_map(g, "left", "CinnabarIsland", presses=8, item=item)
+        else:
+            raise Replan(f"m24 cannot reach Cinnabar from {g.pos()}")
+    require(g.st()["map"] == "CinnabarIsland",
+            f"Cinnabar never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def cinnabar_land(g, item=None, mark=None):
+    """Route 20's west sea onto Cinnabar's own land: the channel at (23,
+    8..17) is the map connection's water, and (22,12) is the shore beside it.
+    Idempotent: already on the island's own ground walks the shore."""
+    def on_land():
+        st = g.st()
+        grid = g.grid()
+        return (st["map"] == "CinnabarIsland"
+                and grid["grid"][st["y"]][st["x"]] != "~")
+
+    if not on_land():
+        route20_to_cinnabar(g, item, mark)
+    for _ in range(20):
+        st = g.st()
+        require(st["map"] == "CinnabarIsland",
+                f"Cinnabar's own ground: {g.pos()}")
+        if on_land():
+            return st
+        walk(g, *CINNABAR_SHORE, tries=900, item=item, water=True,
+             elev_aware=True)
+    raise AssertionError(f"the island's own shore never came: {g.pos()}")
+
+
+def cinnabar_center(g, item=None):
+    """Cinnabar's own Center (door (14,11)): the heal the mansion's floors
+    want (`FuchsiaCity_PokemonCenter_1F`'s shape, one island later)."""
+    st = g.st()
+    if st["map"] in ("CinnabarIsland", "CinnabarIsland_PokemonCenter_1F"):
+        heal_at_center(g, CINNABAR_CENTER_DOOR, "up",
+                       "CinnabarIsland_PokemonCenter_1F", stand=(7, 4))
+        leave_center(g)
+    return g.st()
+
+
+def cinnabar_mart(g, super_potions=4, hyper_potions=2, item=None):
+    """Cinnabar's own shelf (door (19,11), the clerk behind the (2,3)
+    counter): the late-game stock is HYPER_POTION, and only what is missing
+    is bought."""
+    for _ in range(10):
+        st = g.st()
+        m = st["map"]
+        if m == "CinnabarIsland_Mart":
+            break
+        if m == "CinnabarIsland_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "CinnabarIsland":
+            walk(g, CINNABAR_MART_DOOR[0], CINNABAR_MART_DOOR[1] + 1,
+                 tries=900, item=item)
+            g.face("up")
+            g.d.press("up")
+            g.step(20)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m24 cannot reach Cinnabar's mart from {g.pos()}")
+    require(g.st()["map"] == "CinnabarIsland_Mart", f"the mart door: {g.pos()}")
+    if (g.bag_count("HYPER_POTION") >= hyper_potions
+            and g.bag_count("SUPER_POTION") >= super_potions):
+        return leave_mart_cinnabar(g)
+    g.nav_to(2, 5, tries=60)
+    g.face("up")
+    g.d.press("a")
+    g.step(8)
+    g.wait("shop_open", 600)
+    for name, want in (("HYPER_POTION", hyper_potions),
+                       ("SUPER_POTION", super_potions)):
+        n = min(max(0, want - g.bag_count(name)),
+                g.st()["money"] // item_price(name))
+        if n:
+            g.shop_buy(name, n)
+    for _ in range(8):
+        if g.st()["mode"] == "overworld":
+            break
+        if g.st()["mode"] == "dialog":
+            g.interact()
+        else:
+            g.d.press("b")
+            g.step(6)
+    require(g.st()["mode"] == "overworld", f"still in the shop: {g.st()['mode']}")
+    return leave_mart_cinnabar(g)
+
+
+def leave_mart_cinnabar(g):
+    """Cinnabar's Mart counter and door: the (4,6) mat, the press south."""
+    g.nav_to(4, 6, tries=60)
+    g.face("down")
+    g.d.press("down")
+    g.step(20)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "CinnabarIsland", f"the mart exit: {g.pos()}")
+    return g.st()
+
+
+def mansion_enter(g, item=None, mark=None):
+    """Cinnabar's street into the mansion: the door at (8,3), whose approach
+    tile is (8,4).  The 1F landing (7,33) is stepped off (it is a door mat
+    row)."""
+    for _ in range(12):
+        st = g.st()
+        m = st["map"]
+        if m == "PokemonMansion_1F":
+            return step_off_warp(g)
+        if m == "CinnabarIsland_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "CinnabarIsland":
+            walk(g, *MANSION_DOOR_STAND, tries=900, item=item, elev_aware=True)
+            take_door(g, MANSION_DOOR_STAND, "up", "PokemonMansion_1F",
+                      item=item, elev_aware=True)
+        else:
+            raise Replan(f"m24 cannot reach the mansion from {g.pos()}")
+    require(g.st()["map"] == "PokemonMansion_1F",
+            f"the mansion's door never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def mansion_switch(g, stand, statue, item=None, mark=None):
+    """One statue's own secret switch: stand on `stand`, face the statue, A,
+    answer YES, and page the scene out.  The proof is the toggle itself —
+    `FLAG_POKEMON_MANSION_SWITCH_STATE` flips exactly once per press
+    (`PokemonMansion_EventScript_SecretSwitch`, data/scripts/pokemon_mansion
+    .inc:1-21)."""
+    before = "FLAG_POKEMON_MANSION_SWITCH_STATE" in g.st()["flags"]
+    for _ in range(120):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if ("FLAG_POKEMON_MANSION_SWITCH_STATE" in st["flags"]) != before:
+            break
+        if st.get("dchoice_live"):
+            for _ in range(8):
+                if g.st().get("dchoice_cursor", 0) == 0:
+                    break
+                g.d.press("up")
+                g.step(6)
+            g.d.press("a")                  # YES: "Who wouldn't?"
+            g.step(10)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if clear_prompts(g):
+            continue
+        if (st["x"], st["y"]) != stand:
+            walk(g, *stand, tries=600, item=item, elev_aware=True)
+            continue
+        g.face("up")
+        g.d.press("a")
+        g.step(10)
+    st = g.st()
+    require(("FLAG_POKEMON_MANSION_SWITCH_STATE" in st["flags"]) != before,
+            f"the statue at {statue} never flipped the switch: {g.pos()}")
+    print(f"  [mansion] the statue at {statue}: the switch state is now "
+          f"{'up' if 'FLAG_POKEMON_MANSION_SWITCH_STATE' in st['flags'] else 'down'}",
+          flush=True)
+    return page_scene(g)
+
+
+def mansion_walk(g, x, y, item=None, mark=None):
+    """The mansion's own floors: the safe step of the walk is `walk` with the
+    stair the caller means, so every hop in here goes through this (the
+    trainers' sight cones are stepped around by `walk`'s own rule)."""
+    if mark is not None and g.whiteouts > mark:
+        raise Whiteout(g.last_whiteout)
+    return walk(g, x, y, tries=1200, item=item, elev_aware=True)
+
+
+def mansion_route(g, item=None, mark=None):
+    """The mansion's own puzzle, played from wherever the player stands: 1F ->
+    2F -> 3F, the 3F statue up, down the 3F hole at (18,18) to 1F (19,22), the
+    1F B1F stair at (25,27), the B1F statues (24,29) [down] and (27,5) [up],
+    then the Secret Key's own room and the ball at (5,7).  Idempotent in the
+    sense the puzzle is: the switch state decides which of these hops is legal,
+    so the map guard at the top re-walks from wherever a resumed segment
+    booted."""
+    for _ in range(16):
+        st = g.st()
+        m = st["map"]
+        flag = "FLAG_POKEMON_MANSION_SWITCH_STATE" in st["flags"]
+        if "FLAG_HIDE_POKEMON_MANSION_B1F_SECRET_KEY" in st["flags"]:
+            return st
+        if (m == "PokemonMansion_B1F"
+                and reachable(g, MANSION_SECRET_KEY_STAND, npcs=True)):
+            # the key's own room is open: the state's play is done
+            return st
+        if m == "PokemonMansion_1F":
+            step_off_warp(g)
+            if flag and reachable(g, MANSION_1F_B1F_APPROACH, npcs=True):
+                # the flag's own half of 1F: the (25,27) B1F stair, which is
+                # only on the player's side of the house when the 3F hole put
+                # them there
+                mansion_walk(g, *MANSION_1F_B1F_APPROACH, item=item, mark=mark)
+                take_door(g, MANSION_1F_B1F_APPROACH, "left",
+                          "PokemonMansion_B1F", item=item, elev_aware=True)
+            else:
+                # the entry's own half: the (10,13) stair up to 2F (a player
+                # who booted on the door with the flag already up takes this
+                # one too — 3F is where the state can be turned)
+                mansion_walk(g, *MANSION_1F_UP_APPROACH, item=item, mark=mark)
+                take_door(g, MANSION_1F_UP_APPROACH, "right",
+                          "PokemonMansion_2F", item=item, elev_aware=True)
+        elif m == "PokemonMansion_2F":
+            step_off_warp(g)
+            mansion_walk(g, *MANSION_2F_UP_APPROACH, item=item, mark=mark)
+            take_door(g, MANSION_2F_UP_APPROACH, "right", "PokemonMansion_3F",
+                      item=item, elev_aware=True)
+        elif m == "PokemonMansion_3F":
+            step_off_warp(g)
+            if not flag:
+                mansion_switch(g, MANSION_3F_STATUE_STAND, MANSION_3F_STATUE,
+                               item=item, mark=mark)
+                continue
+            if not reachable(g, MANSION_3F_DOWN_APPROACH, npcs=True):
+                # the state is up but this is not the room it opened: flip it
+                # down and straight back up (two presses of the same statue)
+                # so the way to the hole is the way the save needs
+                mansion_switch(g, MANSION_3F_STATUE_STAND, MANSION_3F_STATUE,
+                               item=item, mark=mark)
+                mansion_switch(g, MANSION_3F_STATUE_STAND, MANSION_3F_STATUE,
+                               item=item, mark=mark)
+            mansion_walk(g, *MANSION_3F_DOWN_APPROACH, item=item, mark=mark)
+            take_door(g, MANSION_3F_DOWN_APPROACH, "down", "PokemonMansion_1F",
+                      item=item, elev_aware=True)
+        elif m == "PokemonMansion_B1F":
+            step_off_warp(g)
+            if flag:
+                # the (24,29) statue is the state's own toggle on this floor:
+                # take it down, then the (27,5) one puts it back up
+                mansion_switch(g, MANSION_B1F_STATUE_A_STAND,
+                               MANSION_B1F_STATUE_A, item=item, mark=mark)
+            else:
+                mansion_switch(g, MANSION_B1F_STATUE_B_STAND,
+                               MANSION_B1F_STATUE_B, item=item, mark=mark)
+        else:
+            raise Replan(f"m24 cannot play the mansion from {g.pos()}")
+    raise AssertionError(f"the mansion's own route never finished: {g.pos()}")
+
+
+def mansion_secret_key(g, item=None, mark=None):
+    """The B1F ball: stand at (5,6) (the room's own north tile) and take it —
+    `take_item_ball`'s `finditem` scene, whose flag is
+    `FLAG_HIDE_POKEMON_MANSION_B1F_SECRET_KEY` and whose item is SECRET_KEY."""
+    for _ in range(8):
+        st = g.st()
+        if "FLAG_HIDE_POKEMON_MANSION_B1F_SECRET_KEY" in st["flags"]:
+            return st
+        require(st["map"] == "PokemonMansion_B1F",
+                f"the mansion's own basement: {g.pos()}")
+        take_item_ball(g, *MANSION_SECRET_KEY, approach="down", item=item)
+    raise AssertionError(f"the SECRET KEY never came: {g.pos()}")
+
+
+def m24_secret_key(g, ev, resume=None):
+    """Route 19/20's sea, the Seafoam crossing and the mansion's Secret Key.
+
+    It starts where m23 left the player (KOGA's mat, six badges, HM03 in the
+    bag) and its own shape is the story's first outdoor SURF: the party has no
+    surfer yet, so the leg first plays the errand a player plays (Fuchsia's
+    GOOD ROD, Route 19's beach, the catch that can learn HM03), then the sea
+    (Route 19 south, Route 20 west), then the crossing the ROM's sea rocks
+    force (the Seafoam Islands' four floors), then Cinnabar — its Center and
+    Mart — and last the mansion's statue puzzle and the Secret Key.  The four
+    sub-boundaries are its own edges: the kit (`m24a_kit`, the rod and the
+    catch), the sea (`m24b_sea`, Route 19/20's water and the island's land),
+    the cave (`m24c_cave`, the four-floor crossing), the island's own kit
+    (`m24d_cinnabar`) and the mansion's floors (`m24e_mansion`)."""
+    item = road_item(g)
+    trainers0 = g.st()["trainers"]
+
+    def the_kit():
+        leave_fuchsia_gym(g, item)
+        # m23's gym left the lead on 66 of its 154 HP (the checkpoint's own
+        # row): the sea is the longest stretch without a Center on the far
+        # side, so the leg heals *before* it takes the water
+        fuchsia_center(g, item)
+        fuchsia_house2(g, item, mark)
+        fuchsia_surf_kit(g, item=item)
+        route19_beach(g, item)
+        slot = surf_fish(g, item, mark)
+        teach_surf(g, slot, item)
+        st = g.st()
+        print(f"  [mansion] the surf kit: money {st['money']}, bag "
+              f"{st['bag'][-5:]}, party "
+              f"{[(m['sp'], m['lv']) for m in st['party']]}", flush=True)
+        at_boundary(g, "m24a_kit")
+
+    def the_sea():
+        # the beach's own sea, wet at last: HM03 from the party page facing
+        # the water at (15,14)
+        surf_water(g, item=item, mark=mark)
+        route19_sea(g, item, mark)
+        st = g.st()
+        print(f"  [mansion] Route 20's east sea: {g.pos()}, bag "
+              f"{st['bag'][-4:]}", flush=True)
+        at_boundary(g, "m24b_sea")
+
+    def the_cave():
+        route20_to_seafoam(g, item, mark)
+        st = g.st()
+        print(f"  [mansion] the west cave mouth: {g.pos()}", flush=True)
+        seafoam_cross(g, item, mark)
+        st = g.st()
+        print(f"  [mansion] out of the east mouth: {g.pos()}, bag "
+              f"{st['bag'][-4:]}, trainers {trainers0} -> {st['trainers']}",
+              flush=True)
+        at_boundary(g, "m24c_cave")
+
+    def the_island():
+        cinnabar_land(g, item, mark)
+        cinnabar_center(g, item)
+        cinnabar_mart(g, item=item)
+        st = g.st()
+        require(st["map"] == "CinnabarIsland",
+                f"off Cinnabar's own street: {g.pos()}")
+        print(f"  [mansion] Cinnabar's kit: money {st['money']}, bag "
+              f"{st['bag'][-5:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+              flush=True)
+        at_boundary(g, "m24d_cinnabar")
+
+    def the_mansion():
+        # The edge is the *statue state's* own end — the three presses walked
+        # and the key's room open — and the ball itself is the leg's tail
+        # (M1050's rule: a sub-boundary has to be a different save from the
+        # milestone; taking the ball here made `m24e_mansion` and
+        # `m24_secret_key` the same bytes and the capture's own self-check
+        # refused it).
+        mansion_enter(g, item, mark)
+        mansion_route(g, item, mark)
+        st = g.st()
+        require(st["map"] == "PokemonMansion_B1F",
+                f"the mansion's own basement: {g.pos()}")
+        require("FLAG_HIDE_POKEMON_MANSION_B1F_SECRET_KEY" not in st["flags"],
+                f"the ball is the tail's, not this edge's: {st['bag'][-4:]}")
+        print(f"  [mansion] the statue state's own end: bag {st['bag'][-5:]}, "
+              f"party {[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+              flush=True)
+        at_boundary(g, "m24e_mansion")
+
+    parts = [("m24a_kit", the_kit), ("m24b_sea", the_sea),
+             ("m24c_cave", the_cave), ("m24d_cinnabar", the_island),
+             ("m24e_mansion", the_mansion)]
+    attempts = 4
+    for attempt in range(1, attempts + 1):
+        try:
+            mark = g.whiteouts
+            for part in leg_parts(resume, parts, "m24_secret_key"):
+                part()
+                if g.whiteouts > mark:
+                    raise Whiteout(g.last_whiteout)
+            # The leg's own tail (M1050/M1053): the ball at (5,7).  It sits
+            # *after* the `m24e_mansion` edge, so the edge is a real cut — a
+            # segment resuming there has the errand left to run.
+            mansion_secret_key(g, item, mark)
+            break
+        except (Whiteout, Replan) as e:
+            if attempt == attempts:
+                raise
+            print(f"  [mansion] attempt {attempt}/{attempts}: {e} — back onto "
+                  f"the road", flush=True)
+            if resume is not None:
+                edge = boundary_index(resume)
+                for sid, fn in parts:
+                    if boundary_index(sid) > edge:
+                        break
+                    try:
+                        fn()
+                    except (Whiteout, Replan) as skip:
+                        print(f"  [mansion] {sid} is already behind the "
+                              f"party: {skip}", flush=True)
+                        break
+    st = g.st()
+    require("FLAG_HIDE_POKEMON_MANSION_B1F_SECRET_KEY" in st["flags"],
+            f"the SECRET KEY's own flag: "
+            f"{[f for f in st['flags'] if 'MANSION' in f]}")
+    require(g.bag_count("SECRET_KEY") == 1,
+            f"the SECRET KEY in the bag: {st['bag'][-6:]}")
+    require("FLAG_POKEMON_MANSION_SWITCH_STATE" in st["flags"],
+            "the mansion's own switch state is up (the key's corridor)")
+    require("FLAG_WORLD_MAP_POKEMON_MANSION_1F" in st["flags"],
+            "the mansion's own world-map flag (its OnTransition)")
+    require("FLAG_WORLD_MAP_CINNABAR_ISLAND" in st["flags"],
+            "Cinnabar's own world-map flag")
+    require("FLAG_GOT_GOOD_ROD" in st["flags"] or "rod_good" in st["flags"],
+            "the GOOD ROD is the road's")
+    require(g.bag_count("GOOD_ROD") == 1, f"the rod in the bag: {st['bag'][-6:]}")
+    require(g.bag_count("HM03") == 1, "HM03 stays in the bag (an HM is never spent)")
+    require(any("SURF" in m["moves"] for m in st["party"]),
+            f"the surfer is still in the party: "
+            f"{[(m['sp'], m['moves']) for m in st['party']]}")
+    require("FLAG_BADGE05_GET" in st["flags"], "the Soul Badge still stands")
+    require("FLAG_BADGE06_GET" in st["flags"], "the Marsh Badge still stands")
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 6,
+            f"six badges: {[f for f in st['flags'] if 'BADGE' in f]}")
+    require(st["safari"][0] == 0, f"no safari visit is open: {st['safari']}")
+    # The sea's own swimmers and the mansion's trainers: the linear run (and
+    # any segment whose parts still have them ahead) must have really fought
+    # them.  A segment resuming at `m24e_mansion` has only the ball left, where
+    # no trainer is due — `trainers0` is that segment's own boot state (M1050's
+    # rule for the m22 legs).
+    if resume is None or boundary_index(resume) < boundary_index("m24e_mansion"):
+        require(st["trainers"] > trainers0,
+                f"the sea's own swimmers were really fought ({trainers0} -> "
+                f"{st['trainers']})")
+    print(f"  [mansion] the SECRET KEY: money {st['money']}, bag "
+          f"{st['bag'][-6:]}, trainers {st['trainers']}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    ev("m24", st)
+
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -9542,6 +10707,7 @@ MILESTONE_FNS = {
     "m21_marsh_badge": m21_marsh_badge,
     "m22_surf_hm": m22_surf_hm,
     "m23_soul_badge": m23_soul_badge,
+    "m24_secret_key": m24_secret_key,
 }
 
 

@@ -8,7 +8,7 @@
       "species": "CHARIZARD",
       "level": 53,
       "max_hp": 151,
-      "hp": 77,
+      "hp": 76,
       "attack": 103,
       "defense": 97,
       "speed": 140,
@@ -953,6 +953,10 @@
       1
     ],
     [
+      "VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE",
+      0
+    ],
+    [
       "VAR_MAP_SCENE_MT_MOON_B2F",
       1
     ],
@@ -1042,7 +1046,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      4
+      1
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1167,8 +1171,8 @@
     7,
     4
   ],
-  "total_steps": 21957,
-  "play_frames": 2817231,
+  "total_steps": 21959,
+  "play_frames": 2817272,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

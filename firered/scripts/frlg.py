@@ -1142,7 +1142,7 @@ class Game:
         return data
 
     def bfs(self, grid, start, goal, avoid_grass=True, blocked=frozenset(),
-            elev_aware=False):
+            elev_aware=False, water=False):
         """BFS over the walkability grid. Returns the list of (x, y) tiles
         from the first step to the goal. Grass tiles get a small penalty
         by being explored last (weighted frontier) when avoiding; `blocked`
@@ -1155,7 +1155,15 @@ class Game:
         elevation per tile (the same read `MapGridGetElevationAt` makes); a
         plan that ignores it crosses the cliffs SafariZone_West's plateau is
         ringed with and the walk thrashes on the refused step (M1049's stall
-        at the Secret House's own region)."""
+        at the Secret House's own region).
+
+        `water` plans over the sea (M1055): the grid's `~` tiles are steps
+        again — the ROM's surfer walks them — and the elevation step between
+        the shore (3) and the water (1) is crossed when *either* side of the
+        crossing is water, which is the port's own `Collide` rule while a
+        party mon knows SURF (`game.rs`: `!(self.can_surf && (is_water(here)
+        || is_water(there)))`).  Off by default: a land walk must not route
+        through the sea on a map whose water is a wall for it."""
         w, h, g = grid["w"], grid["h"], grid["grid"]
         elev = grid.get("elev") if elev_aware else None
         if elev is not None:
@@ -1182,12 +1190,13 @@ class Game:
                 if (nx, ny) in parents or (nx, ny) in blocked:
                     continue
                 ch = g[ny][nx]
-                if ch in NAV_BLOCKED:
+                if ch in NAV_BLOCKED and not (water and ch == "~"):
                     continue
                 if elev is not None:
                     here, there = int(elev[y][x], 16), int(elev[ny][nx], 16)
                     if here != 0 and there != 0 and there != 15 and there != here:
-                        continue
+                        if not (water and (g[y][x] == "~" or ch == "~")):
+                            continue
                 parents[(nx, ny)] = cur
                 if ch == "g" and avoid_grass:
                     slow.append((nx, ny))
@@ -1291,7 +1300,7 @@ class Game:
         raise AssertionError("battle did not finish in budget")
 
     def nav_to(self, x, y, tries=40, avoid_grass=True, item=None, fight=True,
-               extra_blocked=frozenset(), elev_aware=False):
+               extra_blocked=frozenset(), elev_aware=False, water=False):
         """Closed-loop BFS walk: re-plan after every segment so drift,
         wild battles and NPC shuffles self-correct. Battles on the way
         are fought (battle_loop) and the walk resumes. NPC-occupied tiles
@@ -1301,7 +1310,8 @@ class Game:
         encounter itself (the catch errand throws a ball at it).
         `elev_aware` hands `bfs` the snapshot's elevation layer: the plan then
         refuses the steps the engine refuses (`IsElevationMismatchAt`) instead
-        of learning a cliff one tile per replan (M1050)."""
+        of learning a cliff one tile per replan (M1050).  `water` plans over
+        the sea the way a surfer walks it (M1055; see `bfs`)."""
         learned_blocks = set()
         extra_blocked = set(extra_blocked)
         drop_npcs = False
@@ -1417,7 +1427,7 @@ class Game:
             blocked |= extra_blocked
             try:
                 path = self.bfs(grid, cur, (x, y), avoid_grass, blocked=blocked,
-                                elev_aware=elev_aware)
+                                elev_aware=elev_aware, water=water)
             except AssertionError:
                 # Widen the relaxation ladder: first ignore NPC positions
                 # (they wander), then learned blocks; a truly walled goal

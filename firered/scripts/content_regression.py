@@ -1889,6 +1889,111 @@ def party_menu_surf(s):
     s.observe("back on the beach")
 
 
+@case("pokemon-mansion-statue-switches")
+def mansion_statue_switches(s):
+    """宝可梦大宅的石像开关（M1055）：四层的雕像都是 bg sign，脚本
+    `PokemonMansion_EventScript_SecretSwitch`（data/scripts/pokemon_mansion.inc:
+    1-21）先问「It's a secret switch! ... Press it?」，YES 之后按 `VAR_0x8004`
+    点名的那一层重写一组 `setmetatile`（第四参数 = 该格的碰撞位），并把
+    `FLAG_POKEMON_MANSION_SWITCH_STATE` 翻一下；每层自己的 OnLoad 在旗标立着
+    时重放它那一组（`…_OnLoad` 的 `call_if_set FLAG_…SWITCH_STATE,
+    …_PressSwitch_<层>`），所以状态跨楼层是同一份。这里真按键走本片存档那条
+    路：3F (12,6) 按 (12,5) → B1F (24,30) 按 (24,29) → (27,6) 按 (27,5)
+    → (5,6) 面向下拿走 SECRET KEY 的球。"""
+    g = s.g
+    # The mansion's own floor is an encounter table (GROWLITHE/VULPIX/GRIMER…
+    # at L28..36): the walk between the statues fights them, so the party is a
+    # pair that can take the house's residents.
+    g.cmd(cmd="give_pokemon", species="CHARIZARD", level=60,
+          moves=["FLAMETHROWER", "SLASH", "EARTHQUAKE", "CUT"])
+    g.cmd(cmd="give_pokemon", species="BLASTOISE", level=60,
+          moves=["SURF", "ICE_BEAM", "BITE", "STRENGTH"])
+
+    def press_statue(stand, want_up, tries=240):
+        """站到 `stand`、面向北按 A，把脚本的框与问句翻完，直到旗标读作
+        `want_up`（YES 是问句的第一个选项）。"""
+        g.nav_to(*stand, tries=60)
+        g.face("up")
+        for _ in range(tries):
+            if flag_up() == want_up:
+                break
+            st = g.st()
+            if st.get("dchoice_live"):
+                g.d.press("a")          # 光标就在 YES 上
+                g.step(10)
+                continue
+            if st["mode"] == "dialog":
+                g.tap("a")
+                continue
+            if st.get("script") or st.get("locked"):
+                g.step(4)
+                continue
+            if (st["x"], st["y"]) != stand:
+                g.nav_to(*stand, tries=60)
+                g.face("up")
+            g.d.press("a")
+            g.step(10)
+        return g.st()
+
+    def enter(map_name, x, y):
+        g.cmd(cmd="warp", map=map_name, x=x, y=y)
+        g.step(20)
+        g.wait("control_ready", 300)
+
+    def flag_up():
+        return "FLAG_POKEMON_MANSION_SWITCH_STATE" in g.st()["flags"]
+
+    def corridor():
+        """B1F 的 12 号走廊那一格（12,10）：旗标立着才是地板。"""
+        grid = g.grid()
+        return grid["grid"][10][12]
+
+    # 3F：旗标从落着开始，按一次立起来。
+    enter("PokemonMansion_3F", 12, 6)
+    require(not flag_up(), "the save's own switch state starts down")
+    three_f = g.grid()
+    require(three_f["grid"][11][17] == "#", "the 3F barrier starts up")
+    st = press_statue((12, 6), True)
+    require(flag_up(), f"the statue's YES turns the state up: {st['flags'][-3:]}")
+    three_f = g.grid()
+    require(three_f["grid"][11][17] != "#", "the 3F barrier fell")
+    s.observe("the 3F statue pressed")
+    # B1F：OnLoad 把旗标那一组重放上来（12 号走廊是地板、(33..35,20..21) 是墙）。
+    enter("PokemonMansion_B1F", 24, 30)
+    require(flag_up(), "the state rides the floors")
+    require(corridor() != "#", "the 12 column is floor with the state up")
+    b1f = g.grid()
+    require(b1f["grid"][20][34] == "#", "…and the north-east channel is walled")
+    st = press_statue((24, 30), False)
+    require(not flag_up(), "the (24,29) statue takes it down")
+    require(corridor() == "#", "the 12 column closed")
+    s.observe("the B1F (24,29) statue pressed")
+    # (27,5)：再立起来，钥匙房那条路才开。
+    enter("PokemonMansion_B1F", 27, 6)
+    require(not flag_up(), "still down after the reload")
+    st = press_statue((27, 6), True)
+    require(flag_up(), "the (27,5) statue puts it back up")
+    require(corridor() != "#", "the key's own corridor is open")
+    s.observe("the B1F (27,5) statue pressed")
+    # 钥匙球：站在 (5,6) 面向下（球在 (5,7)，那一格本身是墙）。
+    g.nav_to(5, 6, tries=80)
+    g.face("down")
+    for _ in range(400):
+        st = g.st()
+        if s.qty("SECRET_KEY") == 1:
+            break
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if st["mode"] == "overworld" and not st.get("script") and not st.get("locked"):
+            g.d.press("a")
+            g.step(10)
+            continue
+        g.step(4)
+    require(s.qty("SECRET_KEY") == 1, f"the SECRET KEY: {g.st()['bag'][-4:]}")
+    s.observe("the SECRET KEY taken")
+
+
 @case("party-menu-fly-opens-the-map")
 def party_menu_fly(s):
     """FLY 从队伍菜单用出来（M847，原作 `SetUpFieldMove_Fly` +

@@ -37,7 +37,7 @@
         ]
       ],
       "status": "Poison",
-      "exp": 151766,
+      "exp": 152669,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -126,7 +126,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 129,
+      "friendship": 128,
       "ivs": [
         13,
         1,
@@ -204,7 +204,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 154,
+      "friendship": 153,
       "ivs": [
         22,
         18,
@@ -282,7 +282,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 170,
+      "friendship": 169,
       "ivs": [
         17,
         19,
@@ -966,6 +966,10 @@
       1
     ],
     [
+      "VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE",
+      0
+    ],
+    [
       "VAR_MAP_SCENE_MT_MOON_B2F",
       1
     ],
@@ -1055,7 +1059,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      2
+      4
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1180,8 +1184,8 @@
     7,
     4
   ],
-  "total_steps": 22265,
-  "play_frames": 2836604,
+  "total_steps": 22267,
+  "play_frames": 2840983,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

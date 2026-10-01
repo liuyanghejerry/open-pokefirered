@@ -280,6 +280,10 @@
   ],
   "vars": [
     [
+      "VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE",
+      0
+    ],
+    [
       "VAR_MAP_SCENE_PALLET_TOWN_OAK",
       1
     ],
@@ -447,7 +451,7 @@
     4
   ],
   "total_steps": 1616,
-  "play_frames": 300142,
+  "play_frames": 299613,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [],

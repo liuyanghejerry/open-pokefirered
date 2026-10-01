@@ -70808,6 +70808,263 @@ mod tests {
         }
     }
 
+    /// 户外第一次 SURF（M1055）：Route 19 的沙滩 (15,13) 面向南，面前 (15,14)
+    /// 是海（`Route19` 的 map.bin：behavior 0x15 = OCEAN_WATER、encounter 2、
+    /// elevation 1 对岸上的 3）。徽章（`FLAG_BADGE05_GET`，SURF 的那枚）与
+    /// `IsPlayerFacingSurfableFishableWater`（src/field_player_avatar.c:
+    /// 1209-1222）都满足时跨步菜单的 SURF 行才给用，EF 演完人站在水面那一格
+    /// （`surfing` / `player_riding` / `FLDEFF_SURF_BLOB` 三样一起上来）；
+    /// 水上一步仍走 `MOVE_SPEED_NORMAL` 的 16 帧，向岸上走的是
+    /// `CreateStopSurfingTask` 的 special 跳（32 帧，`JumpDistance::Normal.
+    /// special_frames`），落地时那三样一起收掉。
+
+    /// 海之洞穴 B3F 的水道东岸（M1055）：那一格 (28,14) 的 behavior 是
+    /// `MB_IMPASSABLE_NORTH`（0x32）。原作那一步查的是
+    /// `IsMetatileDirectionallyImpassable`（src/event_object_movement.c:
+    /// 4889-4897）：向南一步看目标格的 `MetatileBehavior_IsNorthBlocked`，
+    /// 所以从水道里往南上不了那一格 —— 能上岸的是 x=25/26 那条出水口
+    /// （(25,14) 水 elevation 1 → (25,15) 岸 elevation 3，也就是
+    /// `IsPlayerFacingSurfableFishableWater` 与 `CreateStopSurfingTask` 要的
+    /// 那个 3）。这一格在驱动侧的走法网格里读作可走的 'g'（碰撞位是 0），
+    /// 所以 m24 的水道渡口用 (25,14)/(25,15)，不是最短的 (28,14)。
+    #[test]
+    fn seafoam_b3fs_bank_is_directionally_impassable() {
+        let mut g = game_on("SeafoamIslands_B3F", 28, 13);
+        g.story_flags.push("seafoam_b3f_current_stopped".into());
+        g.enter_map("SeafoamIslands_B3F", 28, 13);
+        g.party[0].moves.push(("SURF".to_string(), 15));
+        assert_eq!(g.actor.tile(), (28, 13), "in the channel");
+        assert_eq!(g.map.behavior_at(28, 13), 0x15, "the channel is ocean water");
+        assert_eq!(g.map.behavior_at(28, 14), 0x32,
+                   "the bank is MB_IMPASSABLE_NORTH");
+        assert_eq!(g.map.elevation_at(28, 13), 1, "the sea's own step");
+        assert_eq!(g.map.elevation_at(28, 14), 4, "...and that bank's");
+        let collide = Collide {
+            registry: &g.registry, map: &g.map, events: &g.events,
+            npcs: &g.npcs, can_surf: g.has_surf(), from: (28, 13),
+        };
+        assert!(g.has_surf(), "the party brought a surfer");
+        assert!(collide.directionally_blocked(28, 14),
+                "south into MB_IMPASSABLE_NORTH is the ROM's own refusal");
+        assert!(collide.is_blocked(28, 14), "...and the step is refused");
+        // The driver's walkability grid cannot see that: the tile's collision
+        // bits are 0, so a plan that only reads the snapshot takes it.
+        let snap = g.debug_map_snapshot();
+        let row14: Vec<char> = snap["grid"][14].as_str().unwrap().chars().collect();
+        assert_eq!(row14[28], 'g', "the grid reads it as plain floor");
+        // The outlet the cave's own crossing uses instead: (25,14) is water
+        // and (25,15) the bank at elevation 3 — not directionally blocked.
+        let out = Collide {
+            registry: &g.registry, map: &g.map, events: &g.events,
+            npcs: &g.npcs, can_surf: g.has_surf(), from: (25, 14),
+        };
+        assert!(!out.directionally_blocked(25, 15), "the outlet's own step");
+        assert!(!out.is_blocked(25, 15), "...walks (with a surfer in the party)");
+        assert_eq!(g.map.elevation_at(25, 15), 3, "the shore's own step");
+    }
+
+    #[test]
+    fn surf_outdoors_carries_the_player_onto_route19s_sea() {
+        let mut g = game_on("Route19", 15, 13);
+        g.set_flag("FLAG_BADGE05_GET");
+        g.party[0].moves.push(("SURF".to_string(), 15));
+        g.actor.set_facing(Direction::Down);
+        // The beach's own row: sand at (15,13), the sea at (15,14).
+        assert!(!g.map.is_blocked(15, 14), "the water is the surf's own road");
+        assert_eq!(g.map.elevation_at(15, 13), 3, "the shore's own step");
+        assert_eq!(g.map.elevation_at(15, 14), 1, "…and the sea's");
+        open_mon_menu(&mut g);
+        pick_mon_row(&mut g, "SURF");
+        let mut landed = None;
+        for f in 0..400 {
+            idle_frames(&mut g, 1);
+            if g.surf_effect.is_none() && g.show_mon.is_none()
+                && g.surf_blob.is_some()
+            {
+                landed = Some(f);
+                break;
+            }
+        }
+        assert!(landed.is_some(), "the surf chain ended");
+        assert_eq!(g.actor.tile(), (15, 14), "the tile in front — the sea");
+        assert!(g.surfing, "`PLAYER_AVATAR_FLAG_SURFING` is up");
+        assert!(g.player_riding, "the avatar is the surfer");
+        assert!(g.surf_blob.is_some(), "`FLDEFF_SURF_BLOB` rides along");
+        // The sea walk: 16 frames a tile, `MOVE_SPEED_NORMAL` — the same
+        // number the land walk spends (M266's measured speed). The tile moves
+        // on the step's own first frame (the actor walks *into* it), so the
+        // clock is the locomotion itself.
+        for _ in 0..40 {
+            if !g.actor.is_moving() {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
+        let before = g.actor.tile();
+        let mut frames = 0;
+        let mut input = InputState::new();
+        input.press(GbButton::Down);
+        input.begin_frame();
+        g.update(&input);
+        frames += 1;
+        while g.actor.is_moving() && frames < 60 {
+            input.begin_frame();
+            g.update(&input);
+            frames += 1;
+        }
+        assert_eq!(g.actor.tile(), (15, 15), "a step south on the water");
+        assert_eq!(frames, 16, "the sea walks at the land's own 16 frames");
+        assert_eq!(before, (15, 14), "…from the tile the surf landed on");
+        // One press north walks the sea back to (15,14) — the same 16 frames —
+        // and the *next* press is the shore's own `COLLISION_STOP_SURFING`
+        // step: `CreateStopSurfingTask`'s special hop instead of a walk, with
+        // the ride coming off at its landing.
+        let mut up = InputState::new();
+        up.press(GbButton::Up);
+        up.begin_frame();
+        g.update(&up);
+        let mut walk_frames = 1;
+        while g.actor.is_moving() && walk_frames < 60 {
+            up.begin_frame();
+            g.update(&up);
+            walk_frames += 1;
+        }
+        assert_eq!(g.actor.tile(), (15, 14), "the sea walk's own landing");
+        assert_eq!(walk_frames, 16, "…the sea's own `MOVE_SPEED_NORMAL`");
+        assert!(g.surfing && g.player_riding, "the ride kept through the walk");
+        up.begin_frame();
+        g.update(&up);
+        assert!(g.stop_surf.is_some(), "the shore's step is the special hop");
+        let mut hop = 0;
+        let mut idle = InputState::new();
+        while g.stop_surf.is_some() && hop < 80 {
+            idle.begin_frame();
+            g.update(&idle);
+            hop += 1;
+        }
+        assert_eq!(hop, 32, "…32 frames (`JumpDistance::Normal::special_frames`)");
+        assert_eq!(g.actor.tile(), (15, 13), "the shore's own landing");
+        assert!(
+            !g.surfing && !g.player_riding && g.surf_blob.is_none(),
+            "the ride comes off on the sand"
+        );
+    }
+
+    /// `CanFish` 的那一格（M1055 的顺手量）：Route 19 的沙滩只有 (15,13) 这一
+    /// 行面海；(15,14) 的 encounter type 是 2（水），所以 GOOD ROD 在这里能抛。
+    /// 城里那口塘是墙围着的（x=8/16、行 18/22 都是块），本片因此把钓鱼点放在
+    /// 沙滩上。
+    #[test]
+    fn route19s_beach_is_the_shores_own_fishing_spot() {
+        let mut g = game_on("Route19", 15, 13);
+        g.bag.add("GOOD_ROD", 1);
+        g.actor.set_facing(Direction::Down);
+        assert_eq!(g.map.encounter_type_at(15, 14), 2, "open water in front");
+        assert!(g.can_fish(), "the rod's own `CanFish`");
+        let idx = g.bag.slots.iter().position(|(n, _)| n == "GOOD_ROD").unwrap();
+        assert!(g.use_bag_item_on(idx, 0).is_empty(), "the rod use is silent");
+        assert!(g.fishing.is_some(), "`StartFishing` takes the field");
+        // The city's own pond: water, but ringed — no tile on foot faces it.
+        let mut city = game_on("FuchsiaCity", 8, 19);
+        city.bag.add("GOOD_ROD", 1);
+        city.actor.set_facing(Direction::Right);
+        assert_eq!(city.map.encounter_type_at(9, 19), 2, "the pond is water");
+        assert!(city.map.is_blocked(8, 19), "…and the player cannot stand there");
+    }
+
+    /// 宝可梦大宅的雕像开关（M1055）：每层的雕像是 bg sign，脚本
+    /// `PokemonMansion_EventScript_SecretSwitch`（data/scripts/pokemon_mansion
+    /// .inc:1-21）把 `FLAG_POKEMON_MANSION_SWITCH_STATE` 翻一下，再按
+    /// `VAR_0x8004` 点名的那一层重写它自己一组 `setmetatile`（第四参数 = 该
+    /// 格的碰撞位）。本片存档那条路是：3F 雕像按上去（flag 立）、B1F (24,29)
+    /// 按下来、B1F (27,5) 再按上去 —— 12 号走廊（12, 8..12）只在 flag 立着时
+    /// 是地板，而它是钥匙房唯一的路；同一状态下 (33..35, 20..21) 反而是墙。
+    #[test]
+    fn mansion_statues_are_the_saves_own_switch_puzzle() {
+        let mut g = game_on("PokemonMansion_3F", 12, 6);
+        assert!(!g.has_flag("FLAG_POKEMON_MANSION_SWITCH_STATE"));
+        assert!(g.map.is_blocked(17, 11), "the 3F barrier starts up");
+        assert!(!g.map.is_blocked(21, 6), "the 3F post's gap starts open");
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES
+        page_out(&mut g, 120);
+        assert!(
+            g.has_flag("FLAG_POKEMON_MANSION_SWITCH_STATE"),
+            "the statue's own state went up"
+        );
+        assert!(!g.map.is_blocked(17, 11), "the 3F barrier fell");
+        assert!(g.map.is_blocked(21, 6), "the 3F post's gap closed");
+        // B1F: `enter_map` runs the floor's own OnLoad, which re-applies the
+        // state's set (`call_if_set FLAG_…SWITCH_STATE, …_PressSwitch_B1F`).
+        g.enter_map("PokemonMansion_B1F", 24, 30);
+        assert!(!g.map.is_blocked(12, 10), "the 12 column starts open");
+        assert!(g.map.is_blocked(34, 20), "…and the north-east channel walled");
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A);
+        page_out(&mut g, 120);
+        assert!(!g.has_flag("FLAG_POKEMON_MANSION_SWITCH_STATE"), "down again");
+        assert!(g.map.is_blocked(12, 10), "the 12 column closed");
+        assert!(!g.map.is_blocked(34, 20), "the channel opened");
+        g.teleport(27, 6);
+        g.actor.set_facing(Direction::Up);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A);
+        page_out(&mut g, 120);
+        assert!(g.has_flag("FLAG_POKEMON_MANSION_SWITCH_STATE"), "up again");
+        assert!(
+            !g.map.is_blocked(12, 10),
+            "the key's own corridor is open"
+        );
+        // The ball at (5,7): faced from (5,6), the room's north tile.
+        g.teleport(5, 6);
+        g.actor.set_facing(Direction::Down);
+        for _ in 0..400 {
+            if g.bag.count("SECRET_KEY") == 1 {
+                break;
+            }
+            if g.dialogue.is_some() || g.script_run.is_none() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+        }
+        assert_eq!(g.bag.count("SECRET_KEY"), 1, "the SECRET KEY lands in the bag");
+        assert!(g.has_flag("FLAG_HIDE_POKEMON_MANSION_B1F_SECRET_KEY"));
+    }
+
+    /// 本片顺手量的水面遇敌表（M1055）：端口从 ROM 读的那张表里 `Route19` /
+    /// `Route20` / `CinnabarIsland` 的水面槽位都是 TENTACOOL（五档，
+    /// assets/encounters.json 的 `water` 行），水格本身的 encounter type 是 2
+    /// —— 也就是说这两条水路唱的都是它，跟原作一致。
+    #[test]
+    fn the_sea_routes_water_table_is_tentacool() {
+        let tables = firered_data::EncounterTables::load();
+        for map in ["Route19", "Route20", "CinnabarIsland"] {
+            let mut rng = firered_data::EncounterRng::new(7);
+            let mut seen: Vec<String> = Vec::new();
+            for _ in 0..40 {
+                if let Some((sp, lv)) = tables.roll_water(map, &mut rng) {
+                    assert!((5..=40).contains(&lv), "{map}: level {lv}");
+                    if !seen.contains(&sp) {
+                        seen.push(sp);
+                    }
+                }
+            }
+            assert_eq!(seen, vec!["TENTACOOL".to_string()], "{map}'s water slots");
+        }
+        // …and the shore the surf starts from really is water: the beach's
+        // own encounter type (the `CanFish`/`facing_surfable` test above reads
+        // the same number off the map data).
+        let g = game_on("Route19", 15, 13);
+        assert_eq!(g.map.encounter_type_at(15, 14), 2);
+        assert!(firered_data::battle_bg::is_surfable(g.map.behavior_at(15, 14)));
+    }
+
     /// WATERFALL (`EventScript_Waterfall` through `GetInteractedWaterScript`,
     /// src/field_control_avatar.c:606-613): facing a waterfall column while
     /// surfing north climbs it — and the gates are the ROM's own ladder:
