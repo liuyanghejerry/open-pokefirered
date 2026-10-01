@@ -1,0 +1,14 @@
+[
+  {"from": "start",            "until": "m06_forest"},
+  {"from": "m06_forest",       "until": "m08_route3"},
+  {"from": "m08_route3",       "until": "m11a_grind"},
+  {"from": "m11a_grind",       "until": "m10a_kit"},
+  {"from": "m10a_kit",         "until": "m10b_caught"},
+  {"from": "m10b_caught",      "until": "m10c_grind"},
+  {"from": "m10c_grind",       "until": "m12_bill_ticket"},
+  {"from": "m12_bill_ticket",  "until": "m17_saffron_city"},
+  {"from": "m17_saffron_city", "until": "m20a_saffron"},
+  {"from": "m20a_saffron",     "until": "m21a_kit"},
+  {"from": "m21a_kit",         "until": "m22b_snorlax"},
+  {"from": "m22b_snorlax",     "until": "m22_surf_hm"}
+]

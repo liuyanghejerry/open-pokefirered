@@ -8,7 +8,7 @@
       "species": "CHARIZARD",
       "level": 50,
       "max_hp": 143,
-      "hp": 80,
+      "hp": 71,
       "attack": 97,
       "defense": 92,
       "speed": 132,
@@ -25,19 +25,19 @@
         ],
         [
           "CUT",
-          18
+          21
         ],
         [
           "EMBER",
-          19
+          25
         ],
         [
           "METAL_CLAW",
-          32
+          35
         ]
       ],
       "status": "None",
-      "exp": 120016,
+      "exp": 121192,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 223,
+      "friendship": 225,
       "ivs": [
         0,
         0,
@@ -69,10 +69,10 @@
       "egg_steps": 0,
       "evs": [
         45,
-        68,
+        69,
         78,
         222,
-        81,
+        80,
         16
       ],
       "pp_ups": [
@@ -126,7 +126,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 116,
+      "friendship": 118,
       "ivs": [
         13,
         1,
@@ -164,14 +164,14 @@
     },
     {
       "species": "RATICATE",
-      "level": 24,
-      "max_hp": 65,
-      "hp": 65,
-      "attack": 55,
-      "defense": 40,
-      "speed": 62,
-      "sp_atk": 34,
-      "sp_def": 39,
+      "level": 23,
+      "max_hp": 63,
+      "hp": 63,
+      "attack": 52,
+      "defense": 38,
+      "speed": 59,
+      "sp_atk": 33,
+      "sp_def": 37,
       "type_ids": [
         0,
         0
@@ -195,7 +195,7 @@
         ]
       ],
       "status": null,
-      "exp": 13899,
+      "exp": 12996,
       "known_moves": [
         "TACKLE"
       ],
@@ -204,7 +204,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 143,
+      "friendship": 142,
       "ivs": [
         22,
         18,
@@ -229,7 +229,7 @@
         0,
         75,
         2,
-        2
+        0
       ],
       "pp_ups": [
         0,
@@ -282,7 +282,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 156,
+      "friendship": 158,
       "ivs": [
         17,
         19,
@@ -346,32 +346,16 @@
         1
       ],
       [
-        "TM03",
-        1
-      ],
-      [
         "SS_TICKET",
         1
-      ],
-      [
-        "TM28",
-        2
       ],
       [
         "HM01",
         1
       ],
       [
-        "TM34",
-        1
-      ],
-      [
         "ANTIDOTE",
         2
-      ],
-      [
-        "TM19",
-        1
       ],
       [
         "LIFT_KEY",
@@ -395,7 +379,7 @@
       ],
       [
         "X_ATTACK",
-        2
+        6
       ],
       [
         "CARD_KEY",
@@ -403,6 +387,10 @@
       ],
       [
         "MASTER_BALL",
+        1
+      ],
+      [
+        "HYPER_POTION",
         1
       ]
     ],
@@ -513,7 +501,7 @@
   ],
   "picked_items": [],
   "ledges_hopped": 5,
-  "money": 2760,
+  "money": 3596,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -1012,7 +1000,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      2
+      4
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1137,8 +1125,8 @@
     7,
     4
   ],
-  "total_steps": 18607,
-  "play_frames": 2521186,
+  "total_steps": 19019,
+  "play_frames": 2524999,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

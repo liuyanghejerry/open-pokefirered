@@ -6,14 +6,14 @@
   "party": [
     {
       "species": "CHARIZARD",
-      "level": 46,
-      "max_hp": 132,
-      "hp": 0,
-      "attack": 89,
-      "defense": 84,
-      "speed": 122,
-      "sp_atk": 113,
-      "sp_def": 84,
+      "level": 47,
+      "max_hp": 135,
+      "hp": 48,
+      "attack": 91,
+      "defense": 86,
+      "speed": 124,
+      "sp_atk": 116,
+      "sp_def": 86,
       "type_ids": [
         10,
         2
@@ -25,11 +25,11 @@
         ],
         [
           "CUT",
-          30
+          21
         ],
         [
           "EMBER",
-          25
+          20
         ],
         [
           "METAL_CLAW",
@@ -37,7 +37,7 @@
         ]
       ],
       "status": "Paralysis",
-      "exp": 95598,
+      "exp": 96339,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 216,
+      "friendship": 219,
       "ivs": [
         0,
         0,
@@ -69,7 +69,7 @@
       "egg_steps": 0,
       "evs": [
         40,
-        64,
+        65,
         71,
         222,
         76,
@@ -116,7 +116,7 @@
           30
         ]
       ],
-      "status": "None",
+      "status": null,
       "exp": 5863,
       "known_moves": [
         "TACKLE"
@@ -1116,7 +1116,7 @@
     17
   ],
   "total_steps": 17624,
-  "play_frames": 2435688,
+  "play_frames": 2430876,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

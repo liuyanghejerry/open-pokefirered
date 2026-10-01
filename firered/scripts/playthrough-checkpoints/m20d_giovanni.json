@@ -37,7 +37,7 @@
         ]
       ],
       "status": "None",
-      "exp": 104763,
+      "exp": 105504,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 219,
+      "friendship": 220,
       "ivs": [
         0,
         0,
@@ -69,7 +69,7 @@
       "egg_steps": 0,
       "evs": [
         45,
-        68,
+        69,
         76,
         222,
         76,
@@ -1133,7 +1133,7 @@
     17
   ],
   "total_steps": 18105,
-  "play_frames": 2468961,
+  "play_frames": 2463338,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

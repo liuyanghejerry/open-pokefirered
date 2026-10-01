@@ -1141,12 +1141,26 @@ class Game:
         self._grids[data["map"]] = data
         return data
 
-    def bfs(self, grid, start, goal, avoid_grass=True, blocked=frozenset()):
+    def bfs(self, grid, start, goal, avoid_grass=True, blocked=frozenset(),
+            elev_aware=False):
         """BFS over the walkability grid. Returns the list of (x, y) tiles
         from the first step to the goal. Grass tiles get a small penalty
         by being explored last (weighted frontier) when avoiding; `blocked`
-        adds learned/NPC-occupied tiles the grid can't know about."""
+        adds learned/NPC-occupied tiles the grid can't know about.
+
+        `elev_aware` also refuses steps the engine's `IsElevationMismatchAt`
+        refuses (event_object_movement.c:8346): a step between two non-zero
+        elevations lands only on its own height, and 0/15 on either side means
+        no constraint.  The snapshot's `elev` layer carries the map grid's
+        elevation per tile (the same read `MapGridGetElevationAt` makes); a
+        plan that ignores it crosses the cliffs SafariZone_West's plateau is
+        ringed with and the walk thrashes on the refused step (M1049's stall
+        at the Secret House's own region)."""
         w, h, g = grid["w"], grid["h"], grid["grid"]
+        elev = grid.get("elev") if elev_aware else None
+        if elev is not None:
+            require(len(elev) == h and all(len(r) == w for r in elev),
+                    "the elevation layer must match the grid's own shape")
         from collections import deque
         frontier = deque([start])
         # grass tiles go to a slow lane so open paths win
@@ -1170,6 +1184,10 @@ class Game:
                 ch = g[ny][nx]
                 if ch in NAV_BLOCKED:
                     continue
+                if elev is not None:
+                    here, there = int(elev[y][x], 16), int(elev[ny][nx], 16)
+                    if here != 0 and there != 0 and there != 15 and there != here:
+                        continue
                 parents[(nx, ny)] = cur
                 if ch == "g" and avoid_grass:
                     slow.append((nx, ny))
@@ -1273,14 +1291,17 @@ class Game:
         raise AssertionError("battle did not finish in budget")
 
     def nav_to(self, x, y, tries=40, avoid_grass=True, item=None, fight=True,
-               extra_blocked=frozenset()):
+               extra_blocked=frozenset(), elev_aware=False):
         """Closed-loop BFS walk: re-plan after every segment so drift,
         wild battles and NPC shuffles self-correct. Battles on the way
         are fought (battle_loop) and the walk resumes. NPC-occupied tiles
         and tiles that refused a step are blocked in planning. `item` is
         handed to `battle_loop`: potions on the march, as a player would.
         `fight=False` returns the battle state instead — the caller wants the
-        encounter itself (the catch errand throws a ball at it)."""
+        encounter itself (the catch errand throws a ball at it).
+        `elev_aware` hands `bfs` the snapshot's elevation layer: the plan then
+        refuses the steps the engine refuses (`IsElevationMismatchAt`) instead
+        of learning a cliff one tile per replan (M1050)."""
         learned_blocks = set()
         extra_blocked = set(extra_blocked)
         drop_npcs = False
@@ -1395,7 +1416,8 @@ class Game:
             blocked |= learned_blocks
             blocked |= extra_blocked
             try:
-                path = self.bfs(grid, cur, (x, y), avoid_grass, blocked=blocked)
+                path = self.bfs(grid, cur, (x, y), avoid_grass, blocked=blocked,
+                                elev_aware=elev_aware)
             except AssertionError:
                 # Widen the relaxation ladder: first ignore NPC positions
                 # (they wander), then learned blocks; a truly walled goal
