@@ -64216,6 +64216,144 @@ mod tests {
         assert_eq!(g2.actor.tile(), (6, 20), "no arrow, no push");
     }
 
+    /// The Viridian Gym's own doorstep, in the two layers the port carries
+    /// it: the **map script's** arm (`ViridianCity_EventScript_TryUnlockGym`,
+    /// ViridianCity/scripts.inc:29-37 — BADGE02..BADGE07, with BADGE01
+    /// deliberately *not* among them), which sets
+    /// `VAR_MAP_SCENE_VIRIDIAN_CITY_GYM_DOOR` on the map's OnTransition, and
+    /// the walk-in itself through the door warp at (36,10) (metatile 347,
+    /// `MB_WARP_DOOR`).  The port also carries a hand-written
+    /// `gate_refusal` fallback from before the script was runnable, which
+    /// counts `LEADER_*` wins and asks for seven — every reachable save has
+    /// BROCK's badge too (`Route 3`'s only road runs through his gym), so the
+    /// two agree wherever a player can stand; the difference is recorded in
+    /// docs/regression-m1059 §4.3.
+    #[test]
+    fn viridian_gyms_door_arms_on_the_six_badges_it_asks_for() {
+        let six = ["LEADER_MISTY", "LEADER_LT_SURGE", "LEADER_ERIKA",
+                   "LEADER_KOGA", "LEADER_SABRINA", "LEADER_BLAINE"];
+        // The map script's own list: badges 2..7 — and *not* BADGE01 — arm it.
+        let mut g = game_on("ViridianCity", 36, 11);
+        g.defeated_trainers = six.iter().map(|s| s.to_string()).collect();
+        g.enter_map("ViridianCity", 36, 11);
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_VIRIDIAN_CITY_GYM_DOOR"), 1,
+                   "TryUnlockGym asks for BADGE02..07 — BADGE01 is not on \
+                    its list");
+        // Five of the six leave the var at 0.
+        let mut g2 = game_on("ViridianCity", 36, 11);
+        g2.defeated_trainers = six[..5].iter().map(|s| s.to_string()).collect();
+        g2.enter_map("ViridianCity", 36, 11);
+        assert_eq!(g2.vars.get("VAR_MAP_SCENE_VIRIDIAN_CITY_GYM_DOOR"), 0,
+                   "one badge short keeps it locked");
+        // The reachable save — BROCK's badge as well: the doorstep walks in.
+        let mut g3 = game_on("ViridianCity", 36, 11);
+        g3.defeated_trainers = std::iter::once("LEADER_BROCK".to_string())
+            .chain(six.iter().map(|s| s.to_string()))
+            .collect();
+        g3.enter_map("ViridianCity", 36, 11);
+        assert_eq!(g3.vars.get("VAR_MAP_SCENE_VIRIDIAN_CITY_GYM_DOOR"), 1);
+        g3.actor.place(36, 11, Direction::Up);
+        press(&mut g3, GbButton::Up);
+        assert_eq!(g3.map.name(), "ViridianCity_Gym", "the doorstep walks in");
+        // Five badges: the doorstep's own scene holds the player outside.
+        let mut g4 = game_on("ViridianCity", 36, 11);
+        g4.defeated_trainers = ["LEADER_BROCK", "LEADER_MISTY",
+                                "LEADER_LT_SURGE", "LEADER_ERIKA",
+                                "LEADER_KOGA"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        g4.enter_map("ViridianCity", 36, 11);
+        assert_eq!(g4.vars.get("VAR_MAP_SCENE_VIRIDIAN_CITY_GYM_DOOR"), 0);
+        g4.actor.place(36, 11, Direction::Up);
+        press(&mut g4, GbButton::Up);
+        assert_eq!(g4.map.name(), "ViridianCity", "the door holds");
+    }
+
+    /// BLACK BELT TAKASHI's own watch: he stands on row 2 at (10,2) facing
+    /// down with sight 3, so the x=10 column's (10,3)..(10,5) are his eyes —
+    /// and that column is the room's only way into GIOVANNI's half.  The
+    /// sight walks him to the tile beside the player
+    /// (`TrainerApproachPlayer`, src/trainer_see.c:246-253) and
+    /// `TrainerSeeFunc_PrepareToEngage`'s `OverrideTemplateCoordsForObjectEvent`
+    /// (:2628-2638) parks him there, which is what leaves the column's (10,4)
+    /// his and his **old row-2 seat (10,2) vacant** — the tile the room's own
+    /// arrow-pad way round walks through (docs/regression-m1059 §3).
+    #[test]
+    fn viridian_gyms_black_belt_leaves_his_row_2_seat() {
+        let mut g = game_on("ViridianCity_Gym", 10, 7);
+        let seat = |g: &FireRedGame| {
+            g.npcs
+                .iter()
+                .find(|n| n.trainer_id.as_deref() == Some("BLACK_BELT_TAKASHI"))
+                .map(|n| n.tile())
+        };
+        assert_eq!(seat(&g), Some((10, 2)), "he starts on his own seat");
+        step(&mut g, GbButton::Up, STEP); // (10,6)
+        step(&mut g, GbButton::Up, STEP); // (10,5): his eyes
+        pump_frames(&mut g, 400); // the "!" and the walk up
+        assert_eq!(seat(&g), Some((10, 4)),
+                   "the sight walks him to the player's own row");
+        assert_eq!(g.actor.tile(), (10, 5),
+                   "the player is still the tile he was seen from");
+        assert!(!g.npcs.iter().any(|n| n.tile() == (10, 2)),
+                "his old seat is vacant — the row-2 way round's own tile");
+    }
+
+    /// GIOVANNI's victory chain (`ViridianCity_Gym_EventScript_
+    /// DefeatedGiovanni` → `goto …GiveTM26`, ViridianCity_Gym/scripts.inc:
+    /// 14-45): the defeat flag, the Earth Badge, `VAR_MAP_SCENE_ROUTE22 = 3`,
+    /// the rockets' hide flag — and then the TM26 hand-over with its own
+    /// `FLAG_GOT_TM26_FROM_GIOVANNI`, all as the defeat script's boxes.
+    #[test]
+    fn viridian_gyms_giovanni_hands_over_the_earth_badge_and_the_tm26() {
+        let mut g = game_on("ViridianCity_Gym", 2, 3);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        let b = g.battle.as_ref().expect("Giovanni battle");
+        assert_eq!(b.trainer_id.as_deref(), Some("LEADER_GIOVANNI"));
+        if let Some(b) = g.battle.as_mut() {
+            b.player.level = 50;
+            b.player.max_hp = 200;
+            b.player.hp = 200;
+            b.player.attack = 200;
+            b.player.sp_atk = 200;
+            b.player.speed = 200;
+            b.debug_weaken_enemies(1);
+        }
+        let mut input = InputState::new();
+        for _ in 0..48000 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert!(g.battle.is_none(), "Giovanni battle must finish");
+        for _ in 0..120 {
+            if g.dialogue.is_none() && g.script_run.is_none() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 4);
+            }
+        }
+        assert!(g.has_flag("FLAG_DEFEATED_LEADER_GIOVANNI"),
+                "the defeat flag");
+        assert!(g.has_flag("FLAG_BADGE08_GET"), "the Earth Badge");
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_ROUTE22"), 3,
+                   "the victory script's own setvar (Route 22's late rival)");
+        assert!(g.has_flag("FLAG_HIDE_MISC_KANTO_ROCKETS"),
+                "Kanto's remaining rockets are taken off the map");
+        assert!(g.has_flag("FLAG_GOT_TM26_FROM_GIOVANNI"),
+                "the TM26 hand-over's own flag");
+        assert_eq!(g.bag.count("TM26"), 1, "TM26 handed over exactly once");
+    }
+
     /// The Victory Road floor buttons keep their state in the decomp's own var
     /// (`setvar VAR_MAP_SCENE_VICTORY_ROAD_1F, 100`, scripts.inc:28): the
     /// floor's OnLoad rebuilds the rock barrier only while it is not 100
