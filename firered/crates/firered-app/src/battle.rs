@@ -7064,11 +7064,10 @@ impl Battle {
         if self.enemy_taunted > 0 && mv.power == 0 {
             return true;
         }
-        // IMPRISON: the engine bars every move of the side it was used on
-        // (battle.rs's "imprisoned" branch keys on the attacker's own move
-        // list), so the AI has to see the same closure — a narrower
-        // "shared moves only" test here would just pick a move that fails.
-        if self.player_imprison {
+        // IMPRISON masks the moves the *imprisoner* knows and nothing else
+        // (`GetImprisonedMovesCount`, src/battle_util.c:426-448): the AI has
+        // to see the same closure, or it scores a move the engine then bars.
+        if self.player_imprison && self.player.moves.iter().any(|(n, _)| n == name) {
             return true;
         }
         if self.enemy_encore.as_ref().is_some_and(|(n, _)| n != name) {
@@ -10160,14 +10159,22 @@ impl Battle {
                     steps.push(Step::ShowText("It was disabled!".into()));
                     return;
                 }
-                // IMPRISON: a move shared with the imprisoner is barred.
+                // IMPRISON: a move shared with the imprisoner is barred —
+                // barred to the *attacker* are the moves the **other side's**
+                // IMPRISON user knows (`GetImprisonedMovesCount`,
+                // src/battle_util.c:426-448 walks the imprisonee's move list
+                // against every opposing battler whose STATUS3_IMPRISONED_OTHERS
+                // is up).  The player-side arm read the player's own list here
+                // until M1057 — a list the move name always comes from — so any
+                // foe that had used IMPRISON barred every move and the battle
+                // became unwinnable (Cinnabar's QUINN leads NINETALES into it).
                 {
                     let barred = if attacker_is_player {
                         b.enemy_imprison
-                            && b.player.moves.iter().any(|(n, _)| n == &mv_name)
+                            && b.enemy.moves.iter().any(|(n, _)| n == &mv_name)
                     } else {
                         b.player_imprison
-                            && b.enemy.moves.iter().any(|(n, _)| n == &mv_name)
+                            && b.player.moves.iter().any(|(n, _)| n == &mv_name)
                     };
                     if barred {
                         steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
@@ -33833,6 +33840,47 @@ mod tests {
         b.plan_turn(&d, &c, "TACKLE");
         assert!(b.enemy.hp < 500, "our tackle lands");
         assert!(b.player.hp <= hp_after_t1, "unshared gust still hits back");
+    }
+
+    /// M1057: the other arm of the same rule — a **foe's** IMPRISON bars only
+    /// the moves *that foe* knows (`GetImprisonedMovesCount` walks the
+    /// imprisonee's list against every opposing imprisonee; the ROM's own
+    /// "Imprison fails if the user doesn't share any moves with any of the
+    /// foes", battle_script_commands.c:9056).  The player-side arm used to read
+    /// the player's own move list — the very list the move name comes from —
+    /// so a foe's IMPRISON barred everything and the fight could not be won
+    /// (Cinnabar's BURGLAR QUINN: NINETALES L36 opens with IMPRISON, its
+    /// initial moveset's own row, and CHARIZARD's every move printed "It was
+    /// imprisoned!" until the party was ground down).
+    #[test]
+    fn a_foes_imprison_bars_only_what_the_foe_knows() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE", "GUST"])];
+        let mut b = Battle::new(&d, party.clone(), "PIDGEY", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy.moves = vec![("GUST".into(), 20)];
+        b.enemy_imprison = true;
+        // Our GUST is one of the imprisoner's moves: barred.
+        let steps = b.plan_turn(&d, &c, "GUST");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "It was imprisoned!")),
+            "the shared GUST is barred"
+        );
+        // Our TACKLE is not: it lands.
+        let mut b2 = Battle::new(&d, party, "PIDGEY", 22, 5);
+        b2.enemy.hp = 500;
+        b2.enemy.max_hp = 500;
+        b2.enemy.moves = vec![("GUST".into(), 20)];
+        b2.enemy_imprison = true;
+        b2.player.speed = 200;
+        let steps = b2.plan_turn(&d, &c, "TACKLE");
+        assert!(
+            !steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "It was imprisoned!")),
+            "TACKLE is not one of the imprisoner's moves"
+        );
+        assert!(b2.enemy.hp < 500, "…so it lands");
     }
 
     /// BEAT_UP: every healthy party member lands one 5 + atk/10 strike

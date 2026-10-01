@@ -70962,6 +70962,62 @@ mod tests {
         );
     }
 
+    /// B1F 的"出路就是开关的另一态"（M1057）：`FLAG_POKEMON_MANSION_SWITCH_STATE`
+    /// 立着时，北半（钥匙房 (5,6) 那一侧）与 (34,29) 楼梯之间被 (33..35, 20..21)
+    /// 与 (16, 26..30) 两道墙封死 —— 驱动自己的 BFS 在这张图上直接报 no path
+    /// （M1057 的腿因此白屏过三次）；把 (27,5) 的雕像按下来（flag 落），
+    /// `ResetSwitch_B1F` 把 (33..35, 20..21) 整行变回地下室地板、同时立起
+    /// (12, 8..12) 的竖墙 —— 于是楼梯可达，而钥匙房关在身后。
+    #[test]
+    fn mansion_basements_way_out_is_the_switches_other_state() {
+        // The save comes in with the state already up (m24's route put it
+        // there): the floor's own OnLoad replays the set on entry.
+        let mut g = game_on("PokemonMansion_B1F", 5, 6);
+        g.set_flag("FLAG_POKEMON_MANSION_SWITCH_STATE");
+        g.enter_map("PokemonMansion_B1F", 5, 6);
+        assert!(
+            g.has_flag("FLAG_POKEMON_MANSION_SWITCH_STATE"),
+            "the save comes in with the switch up"
+        );
+        assert!(g.map.is_blocked(34, 20), "the flag-up row walls the stair off");
+        assert!(!reachable(&g, (5, 6), (33, 29)), "…and the stair is unreachable");
+        // (27,5)'s statue, pressed from (27,6) — the state's own switch.
+        g.teleport(27, 6);
+        g.actor.set_facing(Direction::Up);
+        press(&mut g, GbButton::A);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A);
+        page_out(&mut g, 120);
+        assert!(
+            !g.has_flag("FLAG_POKEMON_MANSION_SWITCH_STATE"),
+            "the flag comes down again"
+        );
+        assert!(!g.map.is_blocked(34, 20), "the basement's channel opens");
+        assert!(reachable(&g, (27, 6), (33, 29)), "and the stair is the way out");
+        assert!(
+            !reachable(&g, (27, 6), (5, 6)),
+            "the key's own room is sealed behind the same flip"
+        );
+    }
+
+    /// 红莲道馆的六位答题馆员 `trainer_sight_or_berry_tree_id` 都是 0：答对题
+    /// 就没人拦你（rules 页的原话"Then get it right!"），只有答错才把人交到
+    /// 房间馆员手上（`QuizNIncorrect` -> `Battle<name>`）。M1057 的腿在这张
+    /// 地图上穿房间时用 `avoid=False`（走廊会从馆员那一格过），这一条钉住
+    /// "走廊里不会有视线战"。
+    #[test]
+    fn cinnabar_gym_quiz_trainers_watch_nothing() {
+        // AVERY (17,5) 站在第一扇门后面的中上房：贴着他站住、走过去、再走回来。
+        let mut g = game_on("CinnabarIsland_Gym", 17, 6);
+        idle_frames(&mut g, 240);
+        assert!(g.battle.is_none(), "the room's trainer has no ray");
+        step(&mut g, GbButton::Left, STEP);
+        idle_frames(&mut g, 240);
+        step(&mut g, GbButton::Right, STEP);
+        idle_frames(&mut g, 240);
+        assert!(g.battle.is_none(), "walking past the quiz trainer is quiet");
+    }
+
     /// `CanFish` 的那一格（M1055 的顺手量）：Route 19 的沙滩只有 (15,13) 这一
     /// 行面海；(15,14) 的 encounter type 是 2（水），所以 GOOD ROD 在这里能抛。
     /// 城里那口塘是墙围着的（x=8/16、行 18/22 都是块），本片因此把钓鱼点放在
