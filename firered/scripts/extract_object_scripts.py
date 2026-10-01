@@ -250,6 +250,7 @@ SPECIALS = frozenset(
     MoveDeleterForgetMove
     EnterColosseumPlayerSpot
     GetPlayerFacingDirection
+    ExitSafariMode
     """.split()
 )
 
@@ -837,6 +838,11 @@ def main():
             "EventScript_FldEffRockSmash",
             "EventScript_FldEffStrength",
             "EventScript_FldEffFlash",
+            # M1054: what the Safari Zone's step counter starts. `SafariZone
+            # TakeStep` calls `ScriptContext_SetupScript` with it on the step
+            # that empties the 600 (src/safari_zone.c:42-53), so no map data
+            # names it either.
+            "SafariZone_EventScript_TimesUp",
         ]
     )
 
@@ -871,6 +877,7 @@ def main():
                 "EventScript_FldEffRockSmash",
                 "EventScript_FldEffStrength",
                 "EventScript_FldEffFlash",
+                "SafariZone_EventScript_TimesUp",
             ],
             "compiled": len(engine_table),
             "runnable": engine_runnable,

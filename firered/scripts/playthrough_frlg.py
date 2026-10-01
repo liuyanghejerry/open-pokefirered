@@ -8883,22 +8883,24 @@ def m22_surf_hm(g, ev, resume=None):
 # m22 left the player in the zone's Secret House with HM03 in the bag and the
 # visit's own clock at 306 steps, and the cartridge's way out is the way in:
 # the four areas walked backwards (WEST -> NORTH -> EAST -> CENTER through the
-# same four mouths m22 entered by) and the CENTER's exit mats into the house —
-# the warp the port's `exit_safari` hangs the ticket's bookkeeping on.  The
-# visit's counter is this leg's own clock: the walk back is ~290 of the 306,
-# so the ticket can run out on the last stretch, and the port's answer to that
-# is its notice banner alone (`game.rs`'s step hook) where the cartridge's
-# `SafariZone_EventScript_TimesUp` would `setwarp` the player into the house
-# (`pret:data/scripts/safari_zone.inc:8-29`).  Nothing here depends on which:
-# the exit warp is what ends the visit, and the banner holds no input.
+# same four mouths m22 entered by) and the CENTER's exit mats into the house.
+# The visit's counter is this leg's own clock: the walk back is ~290 of the
+# 306, so the ticket *can* run out on the last stretch — if it does, the port's
+# step hook now runs the cartridge's own `SafariZone_EventScript_TimesUp`
+# (`pret:data/scripts/safari_zone.inc:24-29`: PA chime, "Time's up!", `setvar
+# …, 1`, `ExitSafariMode`, `warp` into the house, M1054), and the house's
+# OnFrame row 1 (`ExitWarpIn`) says goodbye and walks the player out.
 #
-# The house itself has a port gap this leg has to walk around: the cartridge
-# walks an exiting player *down through the counter row* under a script
-# (`FuchsiaCity_SafariZone_Entrance`'s OnFrame `ExitWarpIn`/`ExitEarly`), while
-# the port lands them above it with the row already re-armed — so the driver
-# answers the attendant's question NO (`safari_house_out`, the ROM's own
-# "Okay. Please come again!") and walks the aisle out.  Named in the notes as
-# the gap it is, not fixed here.
+# The house's own lane is the cartridge's since M1054: the exit mats land the
+# player on the door tile with `VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE`
+# at 2, the house's OnFrame row 2 (`ExitEarly`) asks "Are you going to leave
+# the SAFARI ZONE early?", and YES runs "Please return any SAFARI BALLS you may
+# have left.", `applymovement …_Movement_Exit` (walk_down x2 — straight through
+# the counter row, whose ¥500 ask is silent while the scene holds the field)
+# and `ExitSafariMode` + `setvar …, 0` (`FuchsiaCity_SafariZone_Entrance/
+# scripts.inc:6-52`).  `safari_house_out` pages that scene out and then walks
+# the aisle; it never answers the counter's own question, which is exactly what
+# a player who just left sees.
 #
 # Then the city: Fuchsia's Center (25,31) and Mart (11,15) — the gym behind
 # the door is six trainers and a leader whose mons run L31..43, so the leg
@@ -8937,66 +8939,65 @@ KOGA = (7, 13)                       # the leader's own mat
 
 
 def safari_house_out(g, item=None):
-    """The entrance house's own way out once a visit has ended — the aisle
-    crosses the counter row, and that row asks again.
+    """The entrance house's own way out — the cartridge's own exit scene, whose
+    boxes the driver answers (M1054; the port runs it from data now).
 
-    The row ((3..5,3), `…_EventScript_EntryTriggerMid`) is armed whenever no
-    visit is running, and stepping onto it raises the attendant's question
-    ("For just ¥500, you can play the SAFARI GAME.") — which is *not* what a
-    player who just exited sees: the cartridge's exit walks them down through
-    the row under a script (`FuchsiaCity_SafariZone_Entrance`'s OnFrame
-    `ExitWarpIn`/`ExitEarly`/`ExitWalkIn`, and `SafariZone_EventScript_Exit`'s
-    own `setwarp … 4, 1` + `ExitSafariMode`, `data/scripts/safari_zone.inc:8-29`),
-    so the box never opens for them.  The port's exit is the bookkeeping alone
-    (`exit_safari`, M1050's own note), so the driver answers the question the
-    way a player leaving the house means it — **NO**, the ROM's own "Okay.
-    Please come again!" (`…_EventScript_AskEnterSafariZone`), which backs them
-    one tile south of the row — and walks the aisle out.  This is a named port
-    gap being walked around, not an engine behavior added here (the notes have
-    the "what is missing / where the ROM writes it" row)."""
+    The exit mats land the player on the house's door tile (4,1) with the
+    visit's own var up, and the house's OnFrame takes over:
+
+      * row 2 (`ExitEarly`, `FuchsiaCity_SafariZone_Entrance/scripts.inc:40-52`)
+        when the visit still has steps/balls — "Are you going to leave the
+        SAFARI ZONE early?" — answered **YES** (the leg means to leave; NO is
+        `…_ReturnToSafariZone`, `:54-61`, which warps the player back onto the
+        CENTER's mat), then "Please return any SAFARI BALLS you may have left.";
+      * row 1 (`ExitWarpIn`, `:27-37`) when the ticket ran out on the walk back
+        — the PA's `TimesUp` line already played in the ZONE, so the house just
+        says "Did you catch your fair share? Come again!".
+
+    Either way the scene ends with `applymovement …_Movement_Exit` walking the
+    player down through the counter row and `ExitSafariMode` + `setvar …, 0` —
+    the ¥500 row is silent under it (`ProcessPlayerFieldInput` does not run
+    while the field is locked, the ROM's own rule), so nothing here answers the
+    attendant's question: the loop below only pages boxes and waits the scene
+    out.  Then the aisle walk to the front door."""
     for _ in range(6):
         st = g.st()
         if st["map"] != "FuchsiaCity_SafariZone_Entrance":
             return st
-        if st["safari"][0]:
-            raise Replan(f"the visit is still open at the house: {st['safari']}")
-        if (st["x"], st["y"]) != (4, 2):
-            # the gate's own landing (4,1) and the aisle above the row
-            g.nav_to(4, 2, tries=60, item=item)
-            continue
-        # cross the counter row itself: the box it raises is the attendant's
-        # entry question, a `MSGBOX_YESNO` whose answer is the *cursor*
-        # (`dchoice_live` / `dchoice_cursor` — a plain A takes row 0)
-        purse = st["money"]
-        g.face("down")
-        g.d.press("down")
-        answered = False
-        for _ in range(300):
+        # The scene owns the field from the landing on: answer its boxes (the
+        # early-leave ask with YES, the cursor to row 0 first — a resumed
+        # segment can boot with the cursor anywhere) until the visit is closed
+        # and the field is the player's again.
+        for _ in range(600):
             st = g.st()
             if st.get("dchoice_live"):
                 for _ in range(8):
                     cur = g.st().get("dchoice_cursor", 0)
-                    if cur == 1:
+                    if cur == 0:
                         break
-                    g.d.press("down" if cur < 1 else "up")
+                    g.d.press("up")
                     g.step(6)
-                g.d.press("a")              # NO: "Okay. Please come again!"
+                g.d.press("a")          # YES: leave for real
                 g.step(10)
-                answered = True
                 continue
             if st["mode"] == "dialog":
                 g.tap("a")
                 continue
-            if answered and (st["x"], st["y"]) == (4, 4) and not st.get("moving"):
-                break
-            g.step(4)
+            if st.get("script") or st.get("locked"):
+                g.step(6)               # the scene's own walk / chime beats
+                continue
+            if st["safari"][0]:
+                # The landing frame: the OnFrame row starts within a frame or
+                # two (a resumed segment lands straight in it).
+                g.step(4)
+                continue
+            break
         st = g.st()
-        require((st["x"], st["y"]) == (4, 4),
-                f"the counter's own NO never backed the player off the row: "
-                f"{g.pos()}")
-        require(st["money"] == purse,
-                f"the house charged a second ticket on the way out: "
-                f"money {purse} -> {st['money']}")
+        if st["safari"][0]:
+            raise AssertionError(
+                f"the house's exit scene never closed the visit: "
+                f"safari {st['safari']} at {g.pos()}, mode {st.get('mode')}"
+            )
         walk(g, *SAFARI_HOUSE_OUT_AISLE, tries=400, item=item)
         take_door(g, SAFARI_HOUSE_OUT_AISLE, "down", "FuchsiaCity", item=item)
         return g.st()

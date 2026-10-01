@@ -15890,8 +15890,13 @@ money: 3000,
         true
     }
 
-    /// Leaving the zone: collect the remaining SAFARI_BALLs (whatever the
-    /// reason for leaving — steps exhausted mid-way or walking out).
+    /// `ExitSafariMode` (src/safari_zone.c:34-39): `ResetSafariZoneFlag` +
+    /// `gNumSafariBalls = 0` + `gSafariZoneStepCounter = 0` — the visit's own
+    /// end. The port's bag holds the balls, so the whole function is this.
+    /// Both the exit scenes run it (`FuchsiaCity_SafariZone_Entrance`'s
+    /// OnFrame rows and `SafariZone_EventScript_Exit`, data/scripts/
+    /// safari_zone.inc:7-12); what the visit leaves *with* — the ¥500 and the
+    /// 30 SAFARI BALLs — is `try_enter_safari`'s business.
     fn exit_safari(&mut self) {
         // Hand back whatever is left (the house pays nothing back).
         self.bag.slots.retain(|(n, _)| n != "SAFARI_BALL");
@@ -16085,12 +16090,19 @@ money: 3000,
     }
 
     /// `DoWhiteOut`: lose money, heal the party, and warp back to the last
-    /// heal point (home or the last used Pokémon Center). Safari state ends.
+    /// heal point (home or the last used Pokémon Center). Safari state ends —
+    /// `Overworld_ResetStateAfterWhitingOut` (src/overworld.c:328-340) clears
+    /// `FLAG_SYS_SAFARI_MODE` *and* puts
+    /// `VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE` back to 0, so a
+    /// fainted player cannot leave the house's OnFrame reading "still on a
+    /// visit" (M1054; the flag was already cleared here, the var is new).
     fn do_whiteout(&mut self) {
         let loss = self.whiteout_money_loss();
         self.money -= loss;
         self.heal_party();
         self.safari_active = false;
+        self.vars
+            .set("VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE", 0);
         self.battle = None;
         self.flash_active = false; // Overworld_ResetStateAfterWhitingOut
         let (map, x, y) = self
@@ -20343,8 +20355,18 @@ money: 3000,
     /// where a value that is not a var reads as itself). The script then owns
     /// the field until it ends, exactly like the ROM's
     /// `ScriptContext_SetupScript`.
+    ///
+    /// …and only while the field is the player's: that `:212` sits inside
+    /// `ProcessPlayerFieldInput`, which `DoCB1_Overworld` skips while
+    /// `ArePlayerFieldControlsLocked()` (src/overworld.c:1403-1416). A warp
+    /// holds that lock from the doorway press until its fade-in ends
+    /// (`FieldCB_WarpExitFadeFromBlack` locks, `ExitWarpFadeInScreen`'s task
+    /// unlocks — src/field_fadetransition.c:299-305, :475), so no row may fire
+    /// between the press and the landing (M1054: the Safari house's
+    /// `ExitEarly` was firing while the player was still standing in the
+    /// house, mid-fade, on the way *into* the ZONE).
     fn try_run_on_frame_map_script(&mut self) -> bool {
-        if self.script_run.is_some() {
+        if self.script_run.is_some() || self.warp_anim.is_some() {
             return false;
         }
         let map = self.map.name().to_string();
@@ -21928,6 +21950,17 @@ money: 3000,
                 // ball four tiles left (M757).
                 "AnimateTeleporterHousing" => self.start_teleporter_anim(false),
                 "AnimateTeleporterCable" => self.start_teleporter_anim(true),
+                // ── M1054: the Safari Zone's own exit ── `ExitSafariMode`
+                // (src/safari_zone.c:34-39) ends the visit: the
+                // `FLAG_SYS_SAFARI_MODE` flag, the 30-ball count and the
+                // 600-step counter all go back to zero. Two scripts run it,
+                // and the port runs both from data now — the entrance house's
+                // OnFrame rows after their own boxes
+                // (`FuchsiaCity_SafariZone_Entrance/scripts.inc:6-52`) and
+                // `SafariZone_EventScript_Exit`, which is what the step
+                // counter's `TimesUp` line goes through
+                // (data/scripts/safari_zone.inc:7-12, :24-29).
+                "ExitSafariMode" => self.exit_safari(),
                 // The names that only answer a value (M576): `special X` runs
                 // them too. The ROM's own function is what stores the answer,
                 // and the ones whose C code assigns `gSpecialVar_Result`
@@ -30644,16 +30677,38 @@ money: 3000,
             ));
         }
         // Safari Zone bookkeeping at the two long gates: entering the Center
-        // from the entrance house pays up (500 + 30 balls); re-entering the
-        // house ends the visit and collects the balls.
+        // from the entrance house pays up (500 + 30 balls); coming back
+        // through the zone's exit mats hands the entrance house's OnFrame the
+        // "which way did the visit end" var and *nothing else* — the visit
+        // itself is still open at that moment, and the scene the house runs
+        // (ExitEarly at var 2, ExitWarpIn at var 1) is what ends it
+        // (`FuchsiaCity_SafariZone_Entrance/scripts.inc:6-52`, M1054).
         if dest == "SafariZone_Center" && self.map.name() == "FuchsiaCity_SafariZone_Entrance"
         {
             if !self.try_enter_safari() {
                 return None;
             }
+            // `…_EventScript_TryEnterSafariZone`'s own `setvar
+            // VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE, 2` right before
+            // its warp (scripts.inc:131): the var reads 2 for the whole visit,
+            // which is what the house's OnFrame reads as "the player left the
+            // ZONE early" when they walk back in (`…_EventScript_ExitEarly`).
+            self.vars
+                .set("VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE", 2);
         } else if dest == "FuchsiaCity_SafariZone_Entrance" && self.map.name().starts_with("SafariZone")
         {
-            self.exit_safari();
+            // The zone's exit mats. The ROM gets here with the var already at
+            // 2 (set on the way in and never cleared while the visit ran);
+            // the port re-states it there for a save written while that line
+            // was still missing — a checkpoint captured before M1054 boots
+            // inside the ZONE with the var at 0, and the house's OnFrame row
+            // is what tells "left early" (2) from "the visit ran out" (1).
+            // Nothing else happens here: the visit is still open, and
+            // `ExitSafariMode` is the scene's own last statement.
+            if self.safari_active {
+                self.vars
+                    .set("VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE", 2);
+            }
         }
         let dest_map = self.registry.get(&dest);
         let dest_events = MapEvents::parse(dest_map.events_json()).ok();
@@ -31318,6 +31373,15 @@ money: 3000,
         // walks every coord event on the tile and runs the first whose var
         // test passes; each script is dispatched by the label the map data
         // carries.
+        //
+        // …but only for the player's **own** step: this whole pass lives
+        // inside `ProcessPlayerFieldInput`, which `DoCB1_Overworld` skips
+        // while the field controls are locked (`if
+        // (!ArePlayerFieldControlsLocked())`, src/overworld.c:1403-1416), and
+        // a scripted walk never sets `Input.tookStep` in the first place. So
+        // a scene's own `applymovement` across a trigger row stays silent —
+        // the Safari Zone's exit walks the player down through the entrance
+        // house's ¥500 counter row and that row must not ask again (M1054).
         let here: Vec<_> = self
             .events
             .coord_events
@@ -31325,8 +31389,9 @@ money: 3000,
             .filter(|c| c.x == x && c.y == y)
             .cloned()
             .collect();
+        let coord_active = self.script_run.is_none() && !self.script_lock;
         for ce in here {
-            if !Self::coord_armed(&ce, &self.vars) {
+            if !coord_active || !Self::coord_armed(&ce, &self.vars) {
                 continue;
             }
             // The badge-guard checkpoints used to be answered here (the tier
@@ -31648,12 +31713,27 @@ money: 3000,
         }
 
         // Safari Zone: every completed step costs one of the 600
-        // (safari_zone.c EnterSafariMode: gSafariZoneStepCounter = 600).
-        if self.safari_active && self.safari_steps > 0 {
+        // (`SafariZoneTakeStep`, src/safari_zone.c:42-53). `TryStartStepCountScript`
+        // (src/field_control_avatar.c:649-679) calls it for every step of the
+        // player's own — except the one where the poison branch just above
+        // takes the step's script slot (that branch returns TRUE before the
+        // safari call). The step that empties the counter hands the field to
+        // `SafariZone_EventScript_TimesUp` (data/scripts/safari_zone.inc:24-29):
+        // the PA's chime and line, then `Exit`'s `setvar …, 1` +
+        // `ExitSafariMode` + warp into the entrance house — where that house's
+        // own OnFrame row 1 (`ExitWarpIn`) says goodbye and walks the player
+        // down through the counter row. The player is *not* left standing in
+        // the zone with the visit silently over (M1054; before this the hook
+        // just cleared `safari_active` and the zone's next battle degraded to
+        // a plain wild one).
+        if !poison_fainted && self.safari_active && self.safari_steps > 0 {
             self.safari_steps -= 1;
             if self.safari_steps == 0 {
-                self.safari_active = false;
-                self.notice = Some("Out of Safari steps!".into());
+                self.start_script_at(
+                    "SafariZone_EventScript_TimesUp",
+                    "SafariZone_EventScript_TimesUp",
+                    None,
+                );
             }
         }
 
@@ -48410,6 +48490,11 @@ mod tests {
             "BufferMonNickname",
             "GetLeadMonFriendship",
             "DaisyMassageServices",
+            // M1054: the Safari Zone's own visit-ender — the executor runs it
+            // inline (`exit_safari`, the flag/balls/steps triple), and both
+            // the house's OnFrame rows and the engine's `TimesUp` chain
+            // (`SafariZone_EventScript_Exit`) name it.
+            "ExitSafariMode",
         ];
         let mut g = game_on("PalletTown", 5, 6);
         for label in firered_data::object_scripts::runnable_labels() {
@@ -49662,8 +49747,8 @@ mod tests {
         assert_eq!(g.map.name(), "SafariZone_West");
     }
 
-    /// Safari Zone: pay 500 + 30 balls + 600 steps; steps tick down; the
-    /// house exit collects the balls.
+    /// Safari Zone: pay 500 + 30 balls + 600 steps, and the steps tick one
+    /// per completed tile. The exits themselves are the two tests below.
     #[test]
     fn safari_pay_ticks_and_exit() {
         let mut g = game_on("FuchsiaCity_SafariZone_Entrance", 4, 2);
@@ -49677,16 +49762,6 @@ mod tests {
         g.teleport(24, 28);
         step(&mut g, GbButton::Right, STEP);
         assert_eq!(g.safari_steps, 599);
-        // Exhaust the steps.
-        g.safari_steps = 1;
-        step(&mut g, GbButton::Right, STEP);
-        assert!(!g.safari_active, "steps exhausted ends the visit");
-        // Hand the balls back at the house south gate (26,30).
-        g.teleport(26, 29);
-        step(&mut g, GbButton::Down, STEP);
-        assert_eq!(g.map.name(), "FuchsiaCity_SafariZone_Entrance", "returned to the house");
-        assert_eq!(g.bag.count("SAFARI_BALL"), 0, "balls handed back");
-        assert!(!g.safari_active);
         // Save/load keeps the paid state.
         let mut g2 = game_on("FuchsiaCity_SafariZone_Entrance", 4, 2);
         let mut g1 = g;
@@ -49696,6 +49771,227 @@ mod tests {
         g2.load_save(&save);
         assert!(g2.safari_active);
         assert_eq!(g2.safari_steps, 12);
+    }
+
+    /// M1054：出园戏接的是原作的数据（M1053 §6.1 记的缺口）。
+    /// 入口屋的 OnFrame 表三行 + 引擎自己起的 `TimesUp` 都在编译表里、
+    /// 都在 runnable 集合里 —— 这正是本片把 `special ExitSafariMode`
+    /// 接进执行器后翻过来的两个 `runnable`。
+    #[test]
+    fn safari_exit_scene_is_wired_from_data() {
+        use firered_data::object_scripts as os;
+        const VAR: &str = "VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE";
+        assert_eq!(
+            os::map_script_label("FuchsiaCity_SafariZone_Entrance", "on_frame"),
+            Some("FuchsiaCity_SafariZone_Entrance_OnFrame")
+        );
+        assert!(
+            os::is_map_label_runnable("FuchsiaCity_SafariZone_Entrance_OnFrame"),
+            "the exit scene runs from the compiled table (`special ExitSafariMode`)"
+        );
+        let rows = os::map_script_table("FuchsiaCity_SafariZone_Entrance_OnFrame");
+        assert_eq!(
+            rows,
+            vec![
+                (VAR, "1", "FuchsiaCity_SafariZone_Entrance_EventScript_ExitWarpIn"),
+                (VAR, "2", "FuchsiaCity_SafariZone_Entrance_EventScript_ExitEarly"),
+                (VAR, "3", "FuchsiaCity_SafariZone_Entrance_EventScript_ExitWalkIn"),
+            ],
+            "the three rows are the cartridge's (`scripts.inc:6-9`)"
+        );
+        // `SafariZoneTakeStep` (src/safari_zone.c:42-53) sets the engine's own
+        // script up (no map data names it, so it rides the `engine` table the
+        // way the whiteout/field-poison chains do): `TimesUp`, and the shared
+        // `Exit` closure its `goto` reaches — same root, so it is a *block* of
+        // that script, not a label of its own.
+        let times_up = os::get("SafariZone_EventScript_TimesUp").expect("TimesUp is compiled");
+        assert!(times_up.runnable, "the TimesUp closure runs whole");
+        assert!(
+            times_up.stmts.contains_key("SafariZone_EventScript_Exit"),
+            "its `goto` target rides along"
+        );
+        let exit = &times_up.stmts["SafariZone_EventScript_Exit"];
+        assert_eq!(exit[0].cmd, "setvar");
+        assert_eq!(exit[0].args, vec![VAR, "1"], "`Exit`'s own var line (`:8`)");
+        assert_eq!(exit[2].cmd, "warp");
+        assert_eq!(
+            exit[2].args,
+            vec!["MAP_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE", "4", "1"],
+            "…and its warp home (`:10`)"
+        );
+    }
+
+    /// Page a scene's boxes out (and let its own movements run) until `done`.
+    fn page_until(g: &mut FireRedGame, what: &str, mut done: impl FnMut(&FireRedGame) -> bool) {
+        for _ in 0..900 {
+            if done(g) {
+                return;
+            }
+            press(g, GbButton::A);
+        }
+        panic!(
+            "the scene never reached {what} (map {:?}, tile {:?}, box {:?}, script {:?})",
+            g.map.name(),
+            g.actor.tile(),
+            g.dialogue.as_ref().map(|d| d.text().len()),
+            g.script_run.as_ref().map(|r| r.label.clone()),
+        );
+    }
+
+    /// M1054：进园那一步把入口屋的 var 置 2 —— 原作
+    /// `…_EventScript_TryEnterSafariZone` 的 `setvar …, 2` 就在它的 warp 之前
+    /// （`FuchsiaCity_SafariZone_Entrance/scripts.inc:131`）。访问期间走回入口屋
+    /// 就是"提前出园"：OnFrame 第 2 行 `ExitEarly` 先问一句
+    /// （`…_Text_GoingToLeaveSafariZoneEarly`，scripts.inc:40-52），答 **NO**
+    /// 走 `…_ReturnToSafariZone`（:54-61）——"Good luck!" 之后把人送回 CENTER 的
+    /// 出口垫 (26,30)，访问照旧开着、var 照旧是 2。
+    #[test]
+    fn safari_exit_early_asks_first_and_no_goes_back() {
+        let mut g = game_on("FuchsiaCity_SafariZone_Entrance", 4, 2);
+        step(&mut g, GbButton::Up, STEP); // the gate: paid, into the Center
+        assert_eq!(g.map.name(), "SafariZone_Center");
+        let var = |g: &FireRedGame| g.vars.get("VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE");
+        assert_eq!(var(&g), 2, "the visit's own var is up");
+
+        // Back onto the exit mats ((25..27,30) -> the house's (4,1)): the
+        // visit still has steps left, so the house asks before it lets go.
+        g.teleport(26, 29);
+        step(&mut g, GbButton::Down, STEP);
+        assert_eq!(g.map.name(), "FuchsiaCity_SafariZone_Entrance");
+        assert_eq!(g.actor.tile(), (4, 1), "the mats land on the house's door tile");
+        until_choice(&mut g);
+        let asked = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(asked.contains("SAFARI ZONE early"), "the early-leave ask: {asked}");
+        assert_eq!(g.dialogue.as_ref().unwrap().cursor, 0, "the row opens on YES");
+
+        // NO: "Good luck!" then back onto the CENTER's exit mat.
+        press(&mut g, GbButton::Down); // the cursor to NO
+        press(&mut g, GbButton::A);
+        page_until(&mut g, "the walk back into the ZONE", |g| {
+            g.map.name() == "SafariZone_Center"
+                && g.script_run.is_none()
+                && g.dialogue.is_none()
+        });
+        assert_eq!(g.actor.tile(), (26, 30), "the exit mat the ROM's warp names");
+        assert!(g.safari_active, "a NO never ends the visit");
+        // The port's step bookkeeping also counts the scene's own walks
+        // (`on_arrive` runs for a scripted landing too — the ROM's counter
+        // only sees the player's own steps, `Input.tookStep`), so the 600
+        // reads 599 here: the blocked step back into the doorway the NO
+        // branch walks. What matters is that the visit is not draining.
+        assert!((599..=600).contains(&g.safari_steps), "steps: {}", g.safari_steps);
+        assert_eq!(var(&g), 2, "the var stays 2");
+        assert_eq!(g.bag.count("SAFARI_BALL"), 30, "the balls stay too");
+    }
+
+    /// M1054：同一句话答 **YES** 就是真出园 ——
+    /// `…_Text_PleaseReturnSafariBalls`（scripts.inc:45-52），
+    /// `applymovement …_Movement_Exit`（walk_down ×2）把人走过计数器行，
+    /// 然后 `special ExitSafariMode` + `setvar …, 0`。走完这一趟，计数器行
+    /// 重新武装着，但玩家是**被脚本走过去的**，不该再被问一次买票
+    /// （`ProcessPlayerFieldInput` 在锁场地时不跑 —— 见 `on_arrive` 的注解）。
+    #[test]
+    fn safari_exit_early_yes_returns_the_balls_and_clears_the_row() {
+        let mut g = game_on("FuchsiaCity_SafariZone_Entrance", 4, 2);
+        step(&mut g, GbButton::Up, STEP);
+        assert_eq!(g.map.name(), "SafariZone_Center");
+        g.teleport(26, 29);
+        step(&mut g, GbButton::Down, STEP);
+        until_choice(&mut g);
+        press(&mut g, GbButton::A); // YES — the cursor is on row 0
+        page_until(&mut g, "the end of the exit scene", |g| {
+            g.script_run.is_none() && g.dialogue.is_none() && !g.safari_active
+        });
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE"), 0,
+            "the scene's own `setvar …, 0`"
+        );
+        assert_eq!(g.bag.count("SAFARI_BALL"), 0, "`ExitSafariMode` hands the balls back");
+        assert_eq!(g.actor.tile(), (4, 3), "walked down through the counter row");
+        assert_eq!(g.money, 2500, "no second ticket (3000 - the one ¥500 fee)");
+        assert!(g.pending_choice.is_none(), "the row stayed silent under the script");
+
+        // …and the aisle out is the player's own walk: the row is armed
+        // again, but the scene left them *south* of it.
+        g.teleport(4, 6);
+        step(&mut g, GbButton::Down, STEP);
+        assert_eq!(g.map.name(), "FuchsiaCity", "out through the front door");
+        assert!(g.pending_choice.is_none(), "no ¥500 ask on the way out");
+        assert_eq!(g.money, 2500);
+    }
+
+    /// M1054：步数用尽。`SafariZoneTakeStep`（src/safari_zone.c:42-53）在把
+    /// 计数器减到 0 的那一步把 `SafariZone_EventScript_TimesUp`
+    /// （data/scripts/safari_zone.inc:24-29）交给现场：PA 的钟声 + 台词，然后
+    /// `Exit` 的 `setvar …, 1` + `ExitSafariMode` + `warp … 4, 1`。玩家不再
+    /// 留在园里"悄悄失效"，而是被送回入口屋，接着走 OnFrame 第 1 行
+    /// `ExitWarpIn`（"Did you catch your fair share? Come again!" + walk_down ×2）。
+    #[test]
+    fn safari_times_up_walks_the_visitor_out_through_the_scene() {
+        let mut g = game_on("SafariZone_Center", 24, 28);
+        g.safari_active = true;
+        g.safari_steps = 2;
+        g.bag.add("SAFARI_BALL", 30);
+        g.safari_steps = 1;
+        step(&mut g, GbButton::Right, STEP);
+        assert_eq!(g.safari_steps, 0, "the counter is spent");
+        assert!(g.safari_active, "…and the script owns the field, not a bare flag");
+        let pa = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(pa.contains("Time's up!"), "the PA's own line: {pa}");
+        assert!(
+            g.sfx.recent().iter().any(|e| e.name == "SE_DING_DONG"),
+            "the PA's chime (`playse SE_DING_DONG`): {:?}",
+            g.sfx.recent().iter().map(|e| e.name).collect::<Vec<_>>()
+        );
+
+        // Page the PA out: the script warps the player into the house, whose
+        // OnFrame row 1 says goodbye and walks them down the aisle.
+        page_until(&mut g, "the house's own goodbye", |g| {
+            g.map.name() == "FuchsiaCity_SafariZone_Entrance"
+                && g.script_run.is_none()
+                && g.dialogue.is_none()
+        });
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE"), 0,
+            "the house's row 1 ran and cleared the var"
+        );
+        assert!(!g.safari_active, "ExitSafariMode ran on the way out of the ZONE");
+        assert_eq!(g.safari_steps, 0);
+        assert_eq!(g.bag.count("SAFARI_BALL"), 0, "the balls came home with the player");
+        assert_eq!(g.actor.tile(), (4, 3), "the goodbye walk ends on the counter row's tile");
+        assert!(g.pending_choice.is_none(), "the row never asked for the fee");
+        assert!(
+            g.notice.as_deref().unwrap_or("").contains("Thanks for visiting"),
+            "the port's own banner: {:?}",
+            g.notice
+        );
+    }
+
+    /// M1054：毒发那一步不扣狩猎地带的步数。原作 `TryStartStepCountScript`
+    /// （src/field_control_avatar.c:649-679）先跑毒/蛋的分支，毒分支 `return TRUE`
+    /// 之后 **`SafariZoneTakeStep` 根本没被调用**；不照这个顺序，`TimesUp` 会在
+    /// FieldPoison 脚本占着场地时被 `start_script_at` 静默丢掉，访问就停在
+    /// "0 步还开着"上。
+    #[test]
+    fn safari_step_counter_skips_the_field_poison_step() {
+        let mut g = game_on("SafariZone_Center", 24, 28);
+        g.safari_active = true;
+        g.safari_steps = 300;
+        // A second mon so the poisoned lead's faint is not a wipe.
+        let dex = firered_data::Pokedex::load();
+        g.party.push(firered_data::Mon::new(&dex, "PIDGEY", 5, &["TACKLE"]));
+        g.party[0].status = Some(firered_data::StatusCondition::Poison);
+        g.party[0].hp = 1;
+        g.vars.set("VAR_POISON_STEP_COUNTER", 4); // the next step wraps
+        step(&mut g, GbButton::Right, STEP);
+        assert_eq!(g.party[0].hp, 0, "the wrap takes the point");
+        assert_eq!(g.safari_steps, 300, "the poison step spends no safari step");
+        assert!(g.safari_active, "the visit is untouched");
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.label.as_str()),
+            Some("EventScript_FieldPoison"),
+            "the field-poison chain owns that step's script slot"
+        );
     }
 
     /// Insufficient funds refuse the safari gate.
