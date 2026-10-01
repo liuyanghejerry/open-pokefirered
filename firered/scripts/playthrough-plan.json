@@ -12,5 +12,6 @@
   {"from": "m21a_kit",         "until": "m22b_snorlax"},
   {"from": "m22b_snorlax",     "until": "m22_surf_hm"},
   {"from": "m22_surf_hm",      "until": "m23_soul_badge"},
-  {"from": "m23_soul_badge",   "until": "m24_secret_key"}
+  {"from": "m23_soul_badge",   "until": "m24_secret_key"},
+  {"from": "m24_secret_key",   "until": "m25_volcano_badge"}
 ]

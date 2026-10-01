@@ -73,6 +73,10 @@ Milestones:
                   Route 19's sea south, Route 20's west and the Seafoam
                   Islands' four floors crossed; Cinnabar Island; the Pokémon
                   Mansion's statue switches and the SECRET KEY
+  m25_volcano_badge the mansion walked back out, Cinnabar's Center/Mart taken;
+                  the gym unlocked with the SECRET KEY and its six quiz doors
+                  answered (door 1's wrong answer fought off against QUINN);
+                  BLAINE beaten — the Volcano Badge + TM38
 
 Exit 0 only when every milestone is reached. Wild battles are fought with
 real A taps; a whiteout consumes a retry and the run replans from the map
@@ -132,6 +136,12 @@ MILESTONES = [
                        "rocks leave no other way); Cinnabar Island healed and "
                        "restocked; the Pokémon Mansion's statue switches and the "
                        "SECRET KEY"),
+    ("m25_volcano_badge", "the mansion walked back out (the B1F switch's other "
+                          "state) and Cinnabar's own Center/Mart taken; the gym's "
+                          "door opened with the SECRET KEY and its six quiz doors "
+                          "answered — door 1's wrong answer fought off against "
+                          "QUINN; BLAINE beaten: the Volcano Badge (the seventh) "
+                          "+ TM38"),
 ]
 
 # `--from`'s "no checkpoint at all" marker: the segment opens a new game (the
@@ -244,6 +254,18 @@ SUB_BOUNDARIES = {
                          "up, down to 1F and the B1F stair, the two B1F "
                          "statues — at the SECRET KEY's own doorway (5,6); "
                          "the ball itself is the leg's tail"),
+    ],
+    "m25_volcano_badge": [
+        ("m25a_out", "the mansion walked back out — the B1F switch flipped "
+                     "down again (the way out's own state) and the (33,29) "
+                     "stair, then 1F and Cinnabar's street; its Center and "
+                     "Mart taken: healed and restocked, on the island's own "
+                     "road"),
+        ("m25b_quiz", "the gym's door opened with the SECRET KEY and the six "
+                      "quiz doors answered in the order the rooms force — "
+                      "door 1's wrong answer fought off against QUINN, the "
+                      "other five right — at BLAINE's own mat (5,5); his "
+                      "fight is the leg's tail"),
     ],
 }
 
@@ -3795,7 +3817,8 @@ def best_move(g, foe, style=None):
     **Attack** stage, so a special move leaves it unspent — m21 measured the
     cost on SABRINA's ALAKAZAM (nine bottles spent on EMBER where the boosted
     CUT hits for twice as much, §4-1c). `style=None` is the old pick, and a
-    style that leaves no move at all falls back to it."""
+    style that leaves no move at all falls back to it.
+"""
     t = dex_tables()
     lead = g.st()["party"][0]
     f = t["species"].get(foe or "") if foe else None
@@ -3957,8 +3980,56 @@ def cure_poison(g):
     return False
 
 
+def road_flee(g, max_iters=4000):
+    """Run from a wild battle the road does not want: the action menu's own
+    fourth row (`battle_action("RUN")`, the ROM's `HandleInputChooseAction`),
+    taken again on every turn the escape is refused.
+
+    This leg needs it on the mansion's floors (M1057): they are an encounter
+    table (rate 5, KOFFING/RATICATE/DITTO/GROWLITHE L28..38) and the walk out
+    is ~150 tiles, while the party the capture phase left behind is four-fifths
+    fainted — a REVIVE puts the lead back at *half* its HP, so ~20 HP per
+    encounter eats the 78 long before Cinnabar's Center, and the whiteout that
+    follows charges the whole purse the gym's own bottles are bought with
+    (`whiteout_money_loss`: 55 x 4 x 20 = 4400, capped to the ¥4072 wallet).  A
+    player with a fainting party flees the wild mons; a *trainer* battle still
+    has to be played (there is no running from one), so that branch hands over
+    to `road_battle`."""
+    mark = g.whiteouts
+    for _ in range(max_iters):
+        st = g.st()
+        if g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        mode = st["mode"]
+        if mode in ("battle", "dbattle"):
+            b = st.get("battle") or {}
+            if b.get("phase") == "nickname_ask":
+                g.d.press("down")
+                g.step(4)
+                g.d.press("a")
+                g.step(4)
+                continue
+            if b.get("trainer"):
+                road_battle(g)
+                continue
+            if b.get("phase") == "menu":
+                g.battle_menu_to(3)
+                g.d.press("a")
+                g.step(12)
+            else:
+                g.tap("a")
+        elif mode in ("encounter", "sight", "trainer_intro"):
+            g.wait("battle", 600)
+        else:
+            g.wait("control_ready", 600, must=False)
+            s = g.st()
+            if s["mode"] not in ("battle", "dbattle", "encounter"):
+                return s
+    raise AssertionError("the wild battle never let the road go")
+
+
 def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False,
-         water=False):
+         water=False, flee=False):
     """`nav_to` with the leg's own battle handling: the walk stops at every
     battle (`fight=False`) and `road_battle` plays it with the lead's best move.
     The sight cones (`sight_tiles`) are stepped around — the stretch legs are
@@ -3975,7 +4046,10 @@ def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False,
     elevation cliffs (the Safari Zone's four areas) the plan must see them, or
     the walk learns a refused cliff tile per replan and burns the visit's own
     step budget (M1050).  `water` plans over the sea (M1055): the surfer's own
-    steps, the shore-to-water elevation step allowed on either side.
+    steps, the shore-to-water elevation step allowed on either side.  `flee`
+    hands the walk's battles to `road_flee` instead of `road_battle` (M1057):
+    the mansion's floors are an encounter table walked by a half-fainted party,
+    where the fight costs more than it is worth.
     """
     for _ in range(40):
         # the walk keeps its own repel up: the road's grass and the cave's
@@ -3999,7 +4073,10 @@ def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False,
             avoid = False
             continue
         if g.in_battle_chain(s):
-            road_battle(g, item=item)
+            if flee:
+                road_flee(g)
+            else:
+                road_battle(g, item=item)
             fought = True
         after = [m["hp"] for m in g.st()["party"]]
         if not fought and any(a < b for a, b in zip(after, before)):
@@ -10106,10 +10183,12 @@ def cinnabar_center(g, item=None):
     return g.st()
 
 
-def cinnabar_mart(g, super_potions=4, hyper_potions=2, item=None):
+def cinnabar_mart(g, super_potions=4, hyper_potions=2, revives=0, item=None):
     """Cinnabar's own shelf (door (19,11), the clerk behind the (2,3)
-    counter): the late-game stock is HYPER_POTION, and only what is missing
-    is bought."""
+    counter): the late-game stock is HYPER_POTION (and REVIVE), and only what
+    is missing is bought.  The shelf carries no plain SUPER_POTION, so a caller
+    that does not want that row asks for `super_potions=0` (M1057's m25, whose
+    bag arrives empty enough that the top-up really walks the counter)."""
     for _ in range(10):
         st = g.st()
         m = st["map"]
@@ -10128,15 +10207,22 @@ def cinnabar_mart(g, super_potions=4, hyper_potions=2, item=None):
             raise Replan(f"m24 cannot reach Cinnabar's mart from {g.pos()}")
     require(g.st()["map"] == "CinnabarIsland_Mart", f"the mart door: {g.pos()}")
     if (g.bag_count("HYPER_POTION") >= hyper_potions
-            and g.bag_count("SUPER_POTION") >= super_potions):
+            and g.bag_count("SUPER_POTION") >= super_potions
+            and g.bag_count("REVIVE") >= revives):
         return leave_mart_cinnabar(g)
     g.nav_to(2, 5, tries=60)
     g.face("up")
     g.d.press("a")
     g.step(8)
     g.wait("shop_open", 600)
+    # The shelf here is the late-game one (ULTRA_BALL, GREAT_BALL,
+    # HYPER_POTION, REVIVE, FULL_HEAL, ESCAPE_ROPE, MAX_REPEL) — no plain
+    # SUPER_POTION — so a caller that wants none of a row asks for 0 and the
+    # counter is never walked to it (M1057: m25 heals at this Center with an
+    # empty bag, where m24 only ever topped up its Fuchsia kit).
     for name, want in (("HYPER_POTION", hyper_potions),
-                       ("SUPER_POTION", super_potions)):
+                       ("SUPER_POTION", super_potions),
+                       ("REVIVE", revives)):
         n = min(max(0, want - g.bag_count(name)),
                 g.st()["money"] // item_price(name))
         if n:
@@ -10186,12 +10272,18 @@ def mansion_enter(g, item=None, mark=None):
     return step_off_warp(g)
 
 
-def mansion_switch(g, stand, statue, item=None, mark=None):
+def mansion_switch(g, stand, statue, item=None, mark=None, flee=False):
     """One statue's own secret switch: stand on `stand`, face the statue, A,
     answer YES, and page the scene out.  The proof is the toggle itself —
     `FLAG_POKEMON_MANSION_SWITCH_STATE` flips exactly once per press
     (`PokemonMansion_EventScript_SecretSwitch`, data/scripts/pokemon_mansion
-    .inc:1-21)."""
+    .inc:1-21).
+
+    `flee` is the m25 walk-out's own flag (M1057): the walk to the statue is a
+    floor of the encounter table, and the leg that walks out does it with a
+    party the capture phase left four-fifths fainted.  The m24 leg keeps the
+    default (it fights what the floor rolls, which is the state its own
+    checkpoint set was captured with)."""
     before = "FLAG_POKEMON_MANSION_SWITCH_STATE" in g.st()["flags"]
     for _ in range(120):
         st = g.st()
@@ -10214,7 +10306,7 @@ def mansion_switch(g, stand, statue, item=None, mark=None):
         if clear_prompts(g):
             continue
         if (st["x"], st["y"]) != stand:
-            walk(g, *stand, tries=600, item=item, elev_aware=True)
+            walk(g, *stand, tries=600, item=item, elev_aware=True, flee=flee)
             continue
         g.face("up")
         g.d.press("a")
@@ -10481,6 +10573,529 @@ def m24_secret_key(g, ev, resume=None):
     ev("m24", st)
 
 
+# ── m25: Cinnabar's gym — the SECRET KEY's door, the six quizzes, BLAINE ──
+#
+# m24 left the player in the mansion's B1F with the SECRET KEY in the bag and
+# a party its own capture phase had walked to four fainted members (and two
+# poisoned), so this leg's first errand is the player's own: the walk back out
+# and Cinnabar's Center.
+#
+# The way out is the mansion's statue state machine, played **twice**, and the
+# two flips are one per floor.  The switch flag is *up* (M1055's route put it
+# there to open the key's own corridor), and the flag-up layout of B1F is the
+# one that seals the basement: `PokemonMansion_EventScript_PressSwitch_B1F`
+# puts the barrier row at (33..35, 20..21) up and the (16, 26..30) wall up, so
+# the north half the key room lives in cannot reach the (34,29) stair at all
+# (the driver's own BFS reports no path; the components are 422 tiles of north
+# and 333 of south).  `ResetSwitch_B1F` — the (27,5) statue pressed again,
+# which clears the flag — swaps those two: the (33..35, 20..21) row becomes
+# basement floor and the way south opens, while the (12, 8..12) corridor the
+# key room came in by closes behind the player.  The south half's own statue
+# (24,29) then has to put the flag **back up** before the stair: the 1F's
+# OnLoad replays its own set when the map is entered
+# (`call_if_set FLAG_…SWITCH_STATE, …_PressSwitch_1F`), and with the flag down
+# the 1F's stair pocket is sealed from its exits — the driver's BFS over the
+# 1F grid gives the (25,27) landing a 121-tile component that touches neither
+# the (8,33) front door nor the (34,33)/(35,34) east door, while with the flag
+# up the same pocket reaches the east door (225 tiles).  So the exit is:
+# (27,5) from (27,6) [flag down] -> south -> (24,29) from (24,30) [flag back
+# up] -> the (33,29) stair -> 1F (25,27) -> its east door at (34,33), the only
+# way out of that pocket and the one whose warp lands on Cinnabar's (8,3).
+#
+# Cinnabar's gym is then a ring of six doors around BLAINE, each opened by
+# answering the sign beside it (`CinnabarIsland_Gym_EventScript_QuizN`): a
+# right answer opens the door (`CorrectAnswer` -> `QuizNComplete`), a wrong one
+# hands the room's own trainer the battle (`QuizNIncorrect` ->
+# `Battle<name>`), and beating them opens it too (`Defeated<N>` ->
+# `QuizNCompleteTrainer`).  The doors are metatile rewrites with the collision
+# bit as their fourth argument, and the flags that hold them open are
+# `FLAG_CINNABAR_GYM_QUIZ_1..6` (replayed by the map's OnLoad); door 4's
+# retracted barrier keeps its imp 1, so that doorway opens at rows 22/23 only.
+# The rooms chain: entrance column -> door 1 -> the top-right and middle-top
+# rooms -> door 2 -> middle-middle -> door 3 -> middle-bottom -> door 4 ->
+# bottom-left -> door 5 -> middle-left -> door 6 -> the top-left room, which is
+# BLAINE's.  The answers are the ROM's own (text.inc): 1 YES ("CATERPIE
+# evolves into METAPOD?"), 2 NO ("nine certified POKéMON LEAGUE BADGES?"),
+# 3 NO ("POLIWAG evolves three times?"), 4 NO ("electric moves effective
+# against GROUND-type POKéMON?"), 5 YES ("POKéMON of the same kind and level
+# are not identical?"), 6 NO ("TM28 contains TOMBSTONY?").  This leg answers
+# door 1 **wrong** on purpose — the wrong-answer branch is the one mechanic the
+# content regression can only pin headlessly — and fights QUINN for it; the
+# other five are answered right, which is the door the ROM's own rules page
+# tells a player to take ("If you want to conserve your POKéMON for the GYM
+# LEADER‥ Then get it right!").
+CINNABAR_GYM_DOOR_STAND = (20, 5)        # the gym's door (20,4) from below
+CINNABAR_QUIZ_STANDS = [
+    # (quiz, the tile under its sign, the right answer)
+    (1, (22, 11), "yes"),   # sign (22,10): CATERPIE evolves into METAPOD?
+    (2, (15, 3), "no"),     # sign (15,2): nine certified LEAGUE BADGES?
+    (3, (13, 11), "no"),    # sign (13,10): POLIWAG evolves three times?
+    (4, (13, 18), "no"),    # sign (13,17): electric moves against GROUND?
+    (5, (1, 19), "yes"),    # sign (1,18): same kind and level not identical?
+    (6, (1, 11), "no"),     # sign (1,10): TM28 contains TOMBSTONY?
+]
+CINNABAR_QUIZ_WRONG = 1                 # the wrong answer this leg plays out
+BLAINE = (5, 4)                          # the leader's own mat
+BLAINE_STAND = (5, 5)                    # ...faced from its south tile
+MANSION_B1F_STAIR_APPROACH = (33, 29)    # B1F's own (34,29) 1F stair
+MANSION_1F_EXIT_STAND = (33, 33)         # 1F's own (34,33) east door
+
+
+def party_first_aid(g):
+    """The bag's own first aid for a party the road's own capture phase left
+    four-fifths fainted (and two members poisoned): one REVIVE into the lead.
+
+    A player leaving the mansion with a fainting party does exactly this much
+    and then walks to the Center — and the leg needs it because the poison
+    chain (VAR_POISON_STEP_COUNTER's four-step tick) drops the last walking
+    member *inside* the mansion: the whiteout that follows is what cost this
+    leg's first run the whole purse the gym's bottles are bought with
+    (`do_whiteout` charges the prize-money rule).  The REVIVE also clears the
+    status the faint left (`bag_use.rs`: `mon.status = None`), so the revived
+    lead cannot be re-poisoned on the way out; the *walking* members' own
+    poisoning is cured first where a cure lands (`field_use_item` refuses a
+    healthy member without spending the bottle, so a spent bottle is the
+    cure — the same read `cure_poison` makes), because a poisoned survivor
+    ticks 1/8 of its HP every four steps and can be the member that faints
+    inside the mansion."""
+    st = g.st()
+    alive = [i for i, m in enumerate(st["party"]) if m["hp"] > 0]
+    cured: set[int] = set()
+    for item in ("ANTIDOTE", "FULL_HEAL"):
+        for slot in alive:
+            if slot in cured or g.bag_count(item) <= 0:
+                continue
+            try:
+                g.field_use_item(item, slot=slot, tries=60)
+            except Whiteout:
+                raise
+            except AssertionError:
+                # a refused use leaves the page up: back out like a player
+                for _ in range(16):
+                    if g.st()["mode"] == "overworld" or not clear_prompts(g):
+                        break
+                continue
+            print(f"  [gym] {item} on member {slot} at {g.pos()}", flush=True)
+            cured.add(slot)
+    st = g.st()
+    if st["party"][0]["hp"] == 0 and g.bag_count("REVIVE") > 0:
+        try:
+            g.field_use_item("REVIVE", slot=0, tries=120)
+            print(f"  [gym] REVIVE on the lead at {g.pos()}: "
+                  f"{st['party'][0]['sp']} back at "
+                  f"{g.st()['party'][0]['hp']} HP", flush=True)
+        except Whiteout:
+            raise
+        except AssertionError as e:
+            print(f"  [gym] the lead's revive did not land ({e}) — "
+                  f"walking on", flush=True)
+    return g.st()
+
+
+def mansion_hop(g, x, y, item=None, mark=None):
+    """One hop across the mansion's own floors: `walk` with `flee` (the
+    floor's encounter table is a cost a half-fainted party cannot pay) and the
+    whiteout mark the leg's own ladder reads."""
+    if mark is not None and g.whiteouts > mark:
+        raise Whiteout(g.last_whiteout)
+    return walk(g, x, y, tries=1200, item=item, elev_aware=True, flee=True)
+
+
+def mansion_leave(g, item=None, mark=None):
+    """The mansion's own way out, from wherever its own puzzle left the
+    player — and it is the statue state machine played **twice**:
+
+    * B1F with the flag up (where m24's own route left it, the SECRET KEY in
+      the bag): the flag-up layout seals the key room's half from the (33,29)
+      stair (`PressSwitch_B1F` keeps the (33..35,20..21) row walled), so the
+      (27,5) statue is pressed to clear it and the flag goes **down**;
+    * the basement's south half: the (24,29) statue is pressed from its own
+      south tile to put the flag back **up** — the 1F's own OnLoad replays the
+      flag's set when the map is entered (`…_PressSwitch_1F`), and with the
+      flag down that floor's stair pocket is sealed from *its* exit: the
+      driver's BFS over the 1F's own grid reports the (25,27) landing's
+      component as 121 tiles that touch neither the front door nor the
+      (34,33)/(35,34) east door, while with the flag up the same pocket reaches
+      the east door in 225;
+    * the (33,29) stair, then 1F's east door at (34,33) — the only way out of
+      that pocket, and the one whose own warp lands on Cinnabar's (8,3).
+
+    Every hop is `mansion_hop`: the floors' own encounter table is what makes
+    the walk out the leg's first resource question (see `road_flee`), and the
+    stairs are pressed by hand so that the hop onto one is fled like the rest.
+
+    Idempotent: a player already on Cinnabar's street walks nothing, and one
+    the poison chain dropped at the island's Center is handed back out."""
+    for _ in range(16):
+        st = g.st()
+        m = st["map"]
+        if m == "CinnabarIsland":
+            return step_off_warp(g)
+        if m == "CinnabarIsland_PokemonCenter_1F":
+            leave_center(g)
+            continue
+        if m == "PokemonMansion_B1F":
+            step_off_warp(g)
+            flag = "FLAG_POKEMON_MANSION_SWITCH_STATE" in st["flags"]
+            if flag and reachable(g, MANSION_B1F_STATUE_B_STAND, npcs=True):
+                mansion_switch(g, MANSION_B1F_STATUE_B_STAND,
+                               MANSION_B1F_STATUE_B, item=item, mark=mark,
+                               flee=True)
+                continue
+            if not flag and reachable(g, MANSION_B1F_STATUE_A_STAND, npcs=True):
+                mansion_switch(g, MANSION_B1F_STATUE_A_STAND,
+                               MANSION_B1F_STATUE_A, item=item, mark=mark,
+                               flee=True)
+                continue
+            mansion_hop(g, *MANSION_B1F_STAIR_APPROACH, item=item, mark=mark)
+            g.face("right")
+            g.d.press("right")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+            require(g.st()["map"] == "PokemonMansion_1F",
+                    f"the B1F stair never came: {g.pos()}")
+        elif m == "PokemonMansion_1F":
+            step_off_warp(g)
+            mansion_hop(g, *MANSION_1F_EXIT_STAND, item=item, mark=mark)
+            g.face("right")
+            g.d.press("right")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m25 cannot leave the mansion from {g.pos()}")
+    require(g.st()["map"] == "CinnabarIsland",
+            f"the mansion's own front door never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def cinnabar_gym_enter(g, item=None, mark=None):
+    """Cinnabar's street to the gym's own floor: the door at (20,4), whose only
+    approach is (20,5) — the tile the locked-door row refuses from while the
+    bag has no SECRET KEY (the port's `CinnabarIsland` block reads the bag;
+    decomp arms it through `CheckUnlockGym`).  The landing is the mat row
+    (24..26,23); it is stepped off (it is a standing warp)."""
+    for _ in range(12):
+        st = g.st()
+        m = st["map"]
+        if m == "CinnabarIsland_Gym":
+            return step_off_warp(g)
+        if m == "CinnabarIsland_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "CinnabarIsland":
+            walk(g, *CINNABAR_GYM_DOOR_STAND, tries=900, item=item)
+            g.face("up")
+            g.d.press("up")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m25 cannot reach Cinnabar's gym from {g.pos()}")
+    require(g.st()["map"] == "CinnabarIsland_Gym",
+            f"the gym's own door never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def cinnabar_quiz(g, quiz, stand, answer, item=None, mark=None):
+    """One door's own question: stand under its sign, face it, A, page the
+    rules and the question out and take `answer` on the YES/NO row.  The proof
+    is `FLAG_CINNABAR_GYM_QUIZ_<quiz>` — the flag the door's own `setmetatile`
+    rides with (`QuizNComplete`, or a wrong answer's trainer win) — and the
+    boxes the walk saw are returned for the caller's own assertions
+    ("You're absolutely correct!" vs "Sorry! Bad call!").
+
+    A wrong answer hands the room's trainer the battle (`QuizNIncorrect` ->
+    `Battle<name>`): the fight is played with the road's own move pick, and its
+    win runs the same `QuizNComplete`.  Idempotent: a door already flagged open
+    walks nothing."""
+    flag = f"FLAG_CINNABAR_GYM_QUIZ_{quiz}"
+    if flag in g.st()["flags"]:
+        return ""
+    row = 0 if answer == "yes" else 1
+    texts = []
+    for _ in range(240):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        # The answer's own box rides the *same* frame the flag lands (the
+        # port's `cinnabar_quiz_answer` sets both), so the page is read before
+        # the flag is believed — otherwise the flag check below skips the very
+        # box the caller asserts on (M1057's first run: quiz 2 opened its door
+        # and the walk still reported the rules page alone).
+        for t in st.get("dtext") or []:
+            if t not in texts:
+                texts.append(t)
+        if flag in st["flags"]:
+            break
+        if g.in_battle_chain(st):
+            road_battle(g, item=item)
+            continue
+        if st.get("dchoice_live"):
+            for _ in range(6):
+                if g.st().get("dchoice_cursor", 0) == row:
+                    break
+                g.d.press("down" if row else "up")
+                g.step(6)
+            g.d.press("a")
+            g.step(10)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if clear_prompts(g):
+            continue
+        if (st["x"], st["y"]) != stand:
+            walk(g, *stand, tries=900, item=item, avoid=False)
+            continue
+        g.face("up")
+        g.d.press("a")
+        g.step(10)
+    require(flag in g.st()["flags"],
+            f"quiz {quiz}'s own door never opened: {g.pos()}")
+    # The answer's box ("You're absolutely correct!…", or the wrong answer's
+    # "Bad call!" when no trainer was owed) can still be up: page it out so the
+    # next sign's walk does not start on a box.
+    tail = page_scene(g)
+    if tail:
+        texts.append(tail)
+    return " ".join(" ".join(texts).split())
+
+
+def cinnabar_gym_quizzes(g, item=None, mark=None):
+    """The gym's own ring, in the order the rooms force: each sign answered
+    (door 1 wrong on purpose — QUINN's own branch — and the rest right), each
+    door walked through to the next room's sign.  The walk `avoid=False`
+    because the quiz trainers stand *in* the rooms the doors open into and the
+    only corridor to a sign can run through their tile; their sight range is 0
+    (the object rows), so nothing ambushes on the way — a trainer fights only
+    when the answer hands them the battle."""
+    for quiz, stand, right in CINNABAR_QUIZ_STANDS:
+        play = "no" if quiz == CINNABAR_QUIZ_WRONG else right
+        open_now = f"FLAG_CINNABAR_GYM_QUIZ_{quiz}" not in g.st()["flags"]
+        text = cinnabar_quiz(g, quiz, stand, play, item, mark)
+        if not open_now:
+            # a ladder's second pass: the door is already open and the sign is
+            # silent — there is no box to assert on (M1057's leg10, whose
+            # attempt 2 answered nothing and still had to walk the ring)
+            print(f"  [gym] door {quiz}: already open, nothing to answer",
+                  flush=True)
+            continue
+        if quiz == CINNABAR_QUIZ_WRONG:
+            require("Bad call" in text,
+                    f"quiz {quiz}'s wrong answer was not played wrong: "
+                    f"{text[:160]!r}")
+            require("absolutely correct" not in text,
+                    f"quiz {quiz} accepted the wrong answer: {text[:160]!r}")
+        else:
+            require("absolutely correct" in text,
+                    f"quiz {quiz}'s right answer: {text[:160]!r}")
+        print(f"  [gym] door {quiz} ({play}): {g.pos()}, bag "
+              f"{g.st()['bag'][-4:]}", flush=True)
+    st = g.st()
+    for quiz, _, _ in CINNABAR_QUIZ_STANDS:
+        require(f"FLAG_CINNABAR_GYM_QUIZ_{quiz}" in st["flags"],
+                f"the quiz flags: "
+                f"{[f for f in st['flags'] if 'CINNABAR_GYM' in f]}")
+    # The last sign's own room is the one door 6 opens into: the walk to the
+    # leader's mat goes through it (the BFS re-plans over the grid the door's
+    # own `setmetatile` rewrote).
+    walk(g, *BLAINE_STAND, tries=900, item=item, avoid=False)
+    return g.st()
+
+
+def cinnabar_gym_leave(g, item=None):
+    """The gym's own exit row ((24..26,23), a standing warp): the mat walked to
+    and the press south — `leave_fuchsia_gym`'s shape, one gym later.  The
+    door is a mat, not a lock: the SECRET KEY stays in the bag and the six
+    quiz doors' own flags keep the way back in open (the map's OnLoad replays
+    them)."""
+    for _ in range(8):
+        st = g.st()
+        m = st["map"]
+        if m == "CinnabarIsland":
+            return step_off_warp(g)
+        if m == "CinnabarIsland_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "CinnabarIsland_Gym":
+            step_off_warp(g)
+            g.nav_to(25, 22, tries=600, item=item)
+            g.face("down")
+            g.d.press("down")
+            g.step(20)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m25 cannot leave Cinnabar's gym from {g.pos()}")
+    require(g.st()["map"] == "CinnabarIsland",
+            f"the gym's own exit row never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def blaine_battle(g, item=None, mark=None, boost=True):
+    """The leader's own mat: stand at (5,5), face north and press A — the
+    cartridge's `trainerbattle_single` (BLAINE's four fire mons and the two
+    HYPER POTIONs + FULL HEAL in his own bag) and then the victory script's
+    chain (`FLAG_DEFEATED_BLAINE`, the badge, `setrespawn`, TM38).  Returns
+    when the badge flag is up and the field is back.
+
+    `boost` spends the bag's own X ATTACK on the fight's first turn (M1043's
+    boss prelude, one use): CHARIZARD's answers to four fire mons are its
+    *neutral* moves — CUT (50) and SCRATCH (40); EMBER and METAL CLAW are both
+    halved by the type chart — so one +1 stage takes the fight from ~16 turns
+    to ~11 and the party only has to outlast four L40..47 mons."""
+    for _ in range(80):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if "FLAG_BADGE07_GET" in st["flags"]:
+            break
+        if g.in_battle_chain(st):
+            if boost and g.bag_count("X_ATTACK") > 0:
+                boost = False
+                try:
+                    boss_boost(g, item="X_ATTACK", times=1, mark=mark)
+                except Whiteout:
+                    raise
+                except AssertionError as e:
+                    print(f"  [gym] the X ATTACK prelude did not land ({e}) "
+                          f"— the fight goes in without it", flush=True)
+                    for _ in range(12):
+                        if not clear_prompts(g):
+                            break
+            road_battle(g, item=item, lead_only=True)
+            continue
+        if clear_prompts(g):
+            continue
+        require(g.npc_at(*BLAINE) is not None,
+                f"BLAINE is not on his own mat: {g.pos()}")
+        walk(g, *BLAINE_STAND, tries=600, item=item, avoid=False)
+        g.face("up")
+        g.d.press("a")
+        g.step(10)
+    require("FLAG_BADGE07_GET" in g.st()["flags"],
+            f"the VOLCANO BADGE never came: {g.pos()} "
+            f"{[f for f in g.st()['flags'] if 'BADGE' in f]}")
+    return page_scene(g)
+
+
+def m25_volcano_badge(g, ev, resume=None):
+    """Cinnabar's own gym: the SECRET KEY's door, the six quizzes and BLAINE.
+
+    It starts where m24 left the player (the mansion's B1F, (5,6), the SECRET
+    KEY in the bag) and its two sub-boundaries are its own edges: the walk out
+    and the island's kit (`m25a_out` — the B1F switch flipped back down, the
+    (33,29) stair, 1F's front door, Cinnabar's Center and Mart), and the gym
+    itself (`m25b_quiz` — the door unlocked by the key, the six quiz doors
+    answered, at BLAINE's own mat).  The leader's fight is the leg's tail, past
+    that edge: a player heals at the island's Center before the leader (the
+    doors' own flags keep the way back in open), the bag's X ATTACK goes into
+    the fight's first turn, and his four mons and the cartridge's own victory
+    chain leave the player on his mat with the seventh badge and TM38."""
+    trainers0 = g.st()["trainers"]
+
+    def the_out():
+        party_first_aid(g)
+        mansion_leave(g, road_item(g), mark)
+        cinnabar_center(g, road_item(g))
+        # Cinnabar's shelf, not Fuchsia's: the bag this leg inherits has no
+        # bottles left at all (the m24 phase spent them), so the gym's own kit
+        # is bought here — two HYPER POTIONs for BLAINE's four fire mons and
+        # the REVIVE the shelf keeps beside them; the ¥4072 the mansion's
+        # SECRET KEY leaves behind pays for exactly that much.
+        cinnabar_mart(g, super_potions=0, hyper_potions=3, revives=0,
+                      item=road_item(g))
+        st = g.st()
+        require(st["map"] == "CinnabarIsland",
+                f"off Cinnabar's own street: {g.pos()}")
+        require(any(m["hp"] > 0 for m in st["party"]),
+                f"the party never came back: {st['party']}")
+        print(f"  [gym] Cinnabar's own kit: money {st['money']}, bag "
+              f"{st['bag'][-5:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+              flush=True)
+        at_boundary(g, "m25a_out")
+
+    def the_quiz():
+        item = road_item(g)
+        cinnabar_gym_enter(g, item, mark)
+        cinnabar_gym_quizzes(g, item, mark)
+        st = g.st()
+        require(st["map"] == "CinnabarIsland_Gym"
+                and (st["x"], st["y"]) == BLAINE_STAND,
+                f"BLAINE's own doorway never came: {g.pos()}")
+        print(f"  [gym] the six quiz doors open: trainers "
+              f"{trainers0} -> {st['trainers']}, bag {st['bag'][-4:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+              flush=True)
+        at_boundary(g, "m25b_quiz")
+
+    parts = [("m25a_out", the_out), ("m25b_quiz", the_quiz)]
+    attempts = 4
+    for attempt in range(1, attempts + 1):
+        try:
+            mark = g.whiteouts
+            for part in leg_parts(resume, parts, "m25_volcano_badge"):
+                part()
+                if g.whiteouts > mark:
+                    raise Whiteout(g.last_whiteout)
+            # The tail: out of the gym and the island's Center first (the six
+            # doors stay open — their flags are the map's own OnLoad), then
+            # back in to the leader with the bag's X ATTACK and the bottles.
+            item = road_item(g)
+            cinnabar_gym_leave(g, item)
+            cinnabar_center(g, item)
+            cinnabar_gym_enter(g, item, mark)
+            blaine_battle(g, item, mark)
+            break
+        except (Whiteout, Replan) as e:
+            if attempt == attempts:
+                raise
+            print(f"  [gym] attempt {attempt}/{attempts}: {e} — back onto the "
+                  f"road", flush=True)
+            if resume is not None:
+                edge = boundary_index(resume)
+                for sid, fn in parts:
+                    if boundary_index(sid) > edge:
+                        break
+                    try:
+                        fn()
+                    except (Whiteout, Replan) as skip:
+                        print(f"  [gym] {sid} is already behind the party: "
+                              f"{skip}", flush=True)
+                        break
+    st = g.st()
+    require(st["map"] == "CinnabarIsland_Gym", f"the gym's own floor: {g.pos()}")
+    require("FLAG_DEFEATED_BLAINE" in st["flags"],
+            f"BLAINE's own defeat flag: "
+            f"{[f for f in st['flags'] if 'BLAINE' in f]}")
+    require("FLAG_BADGE07_GET" in st["flags"], "FLAG_BADGE07_GET (Volcano Badge)")
+    require("FLAG_GOT_TM38_FROM_BLAINE" in st["flags"],
+            f"the TM38 hand-over's own flag: "
+            f"{[f for f in st['flags'] if 'TM38' in f]}")
+    require(g.bag_count("TM38") == 1, f"TM38 in the bag: {st['bag']}")
+    beaten = g.cmd(cmd="get_flags")["defeated_trainers"]
+    require("LEADER_BLAINE" in beaten,
+            f"BLAINE is not among the beaten trainers: {beaten}")
+    for quiz, _, _ in CINNABAR_QUIZ_STANDS:
+        require(f"FLAG_CINNABAR_GYM_QUIZ_{quiz}" in st["flags"],
+                f"quiz {quiz}'s door flag: "
+                f"{[f for f in st['flags'] if 'CINNABAR_GYM' in f]}")
+    require("BURGLAR_QUINN" in beaten,
+            f"the wrong answer's own trainer was really fought: {beaten}")
+    require("FLAG_HIDE_CINNABAR_BILL" not in st["flags"],
+            "the victory script clears BILL's hide flag (he is on the island)")
+    require("FLAG_BADGE06_GET" in st["flags"], "the Marsh Badge still stands")
+    # Six were in the bag (BADGE01..06); VOLCANO is the seventh.
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 7,
+            f"seven badges: {[f for f in st['flags'] if 'BADGE' in f]}")
+    require(g.bag_count("SECRET_KEY") == 1,
+            f"the SECRET KEY stays in the bag: {st['bag'][-6:]}")
+    require(st["trainers"] > trainers0,
+            f"the gym's own trainers were really fought ({trainers0} -> "
+            f"{st['trainers']})")
+    print(f"  [gym] the VOLCANO BADGE: money {st['money']}, bag "
+          f"{st['bag'][-5:]}, trainers {st['trainers']}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    ev("m25", st)
+
 
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
@@ -10708,6 +11323,7 @@ MILESTONE_FNS = {
     "m22_surf_hm": m22_surf_hm,
     "m23_soul_badge": m23_soul_badge,
     "m24_secret_key": m24_secret_key,
+    "m25_volcano_badge": m25_volcano_badge,
 }
 
 
