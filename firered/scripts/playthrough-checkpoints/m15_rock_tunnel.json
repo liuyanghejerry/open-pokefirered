@@ -37,7 +37,7 @@
         ]
       ],
       "status": null,
-      "exp": 46789,
+      "exp": 46413,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -69,7 +69,7 @@
       "egg_steps": 0,
       "evs": [
         32,
-        45,
+        44,
         50,
         198,
         36,
@@ -372,6 +372,10 @@
       [
         "ANTIDOTE",
         4
+      ],
+      [
+        "SUPER_POTION",
+        1
       ],
       [
         "POTION",
@@ -962,7 +966,7 @@
     4
   ],
   "total_steps": 14556,
-  "play_frames": 2197807,
+  "play_frames": 2187921,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

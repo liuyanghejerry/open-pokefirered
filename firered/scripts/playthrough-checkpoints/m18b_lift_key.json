@@ -37,7 +37,7 @@
         ]
       ],
       "status": "Poison",
-      "exp": 57467,
+      "exp": 57091,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -69,7 +69,7 @@
       "egg_steps": 0,
       "evs": [
         36,
-        56,
+        55,
         52,
         202,
         45,
@@ -372,6 +372,10 @@
       [
         "ANTIDOTE",
         4
+      ],
+      [
+        "SUPER_POTION",
+        2
       ],
       [
         "POTION",
@@ -1013,7 +1017,7 @@
     4
   ],
   "total_steps": 15444,
-  "play_frames": 2261106,
+  "play_frames": 2249993,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

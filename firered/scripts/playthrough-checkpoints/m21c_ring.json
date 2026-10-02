@@ -6,14 +6,14 @@
   "party": [
     {
       "species": "CHARIZARD",
-      "level": 50,
-      "max_hp": 143,
-      "hp": 143,
-      "attack": 97,
-      "defense": 92,
-      "speed": 132,
-      "sp_atk": 124,
-      "sp_def": 92,
+      "level": 49,
+      "max_hp": 140,
+      "hp": 140,
+      "attack": 95,
+      "defense": 90,
+      "speed": 130,
+      "sp_atk": 121,
+      "sp_def": 89,
       "type_ids": [
         10,
         2
@@ -37,7 +37,7 @@
         ]
       ],
       "status": null,
-      "exp": 121192,
+      "exp": 116989,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 225,
+      "friendship": 218,
       "ivs": [
         0,
         0,
@@ -69,11 +69,11 @@
       "egg_steps": 0,
       "evs": [
         45,
-        69,
-        78,
-        222,
+        66,
+        75,
+        229,
         80,
-        16
+        15
       ],
       "pp_ups": [
         0,
@@ -86,14 +86,14 @@
     },
     {
       "species": "ODDISH",
-      "level": 20,
-      "max_hp": 51,
-      "hp": 51,
-      "attack": 22,
-      "defense": 31,
-      "speed": 19,
-      "sp_atk": 40,
-      "sp_def": 31,
+      "level": 19,
+      "max_hp": 48,
+      "hp": 48,
+      "attack": 21,
+      "defense": 30,
+      "speed": 18,
+      "sp_atk": 38,
+      "sp_def": 30,
       "type_ids": [
         12,
         3
@@ -117,7 +117,7 @@
         ]
       ],
       "status": null,
-      "exp": 5863,
+      "exp": 5404,
       "known_moves": [
         "TACKLE"
       ],
@@ -126,7 +126,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 119,
+      "friendship": 113,
       "ivs": [
         13,
         1,
@@ -151,7 +151,7 @@
         4,
         11,
         1,
-        1
+        0
       ],
       "pp_ups": [
         0,
@@ -164,14 +164,14 @@
     },
     {
       "species": "RATICATE",
-      "level": 23,
-      "max_hp": 63,
-      "hp": 63,
-      "attack": 52,
-      "defense": 38,
-      "speed": 59,
-      "sp_atk": 33,
-      "sp_def": 37,
+      "level": 22,
+      "max_hp": 61,
+      "hp": 61,
+      "attack": 50,
+      "defense": 37,
+      "speed": 57,
+      "sp_atk": 32,
+      "sp_def": 36,
       "type_ids": [
         0,
         0
@@ -195,7 +195,7 @@
         ]
       ],
       "status": null,
-      "exp": 12996,
+      "exp": 11513,
       "known_moves": [
         "TACKLE"
       ],
@@ -204,7 +204,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 143,
+      "friendship": 139,
       "ivs": [
         22,
         18,
@@ -224,8 +224,8 @@
       "is_egg": false,
       "egg_steps": 0,
       "evs": [
-        2,
-        47,
+        0,
+        46,
         0,
         75,
         2,
@@ -282,7 +282,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 159,
+      "friendship": 158,
       "ivs": [
         17,
         19,
@@ -334,10 +334,6 @@
         1
       ],
       [
-        "TM39",
-        1
-      ],
-      [
         "DOME_FOSSIL",
         1
       ],
@@ -352,10 +348,6 @@
       [
         "HM01",
         1
-      ],
-      [
-        "ANTIDOTE",
-        2
       ],
       [
         "LIFT_KEY",
@@ -375,11 +367,11 @@
       ],
       [
         "REVIVE",
-        2
+        1
       ],
       [
         "X_ATTACK",
-        6
+        9
       ],
       [
         "CARD_KEY",
@@ -391,7 +383,7 @@
       ],
       [
         "HYPER_POTION",
-        3
+        5
       ]
     ],
     "kind": "Field"
@@ -465,7 +457,7 @@
     "TEAM_ROCKET_GRUNT_7",
     "TEAM_ROCKET_GRUNT_18",
     "TEAM_ROCKET_GRUNT_12",
-    "TEAM_ROCKET_GRUNT_8",
+    "TEAM_ROCKET_GRUNT_13",
     "TEAM_ROCKET_GRUNT_16",
     "TEAM_ROCKET_GRUNT_17",
     "BOSS_GIOVANNI",
@@ -482,13 +474,12 @@
     "TEAM_ROCKET_GRUNT_19",
     "TEAM_ROCKET_GRUNT_20",
     "TEAM_ROCKET_GRUNT_21",
-    "SUPER_NERD_GLENN",
     "TEAM_ROCKET_GRUNT_28",
-    "SCIENTIST_ED",
     "TEAM_ROCKET_GRUNT_38",
-    "SCIENTIST_BEAU",
+    "SCIENTIST_ED",
     "TEAM_ROCKET_GRUNT_25",
     "RIVAL_SILPH_SQUIRTLE",
+    "SCIENTIST_BEAU",
     "TEAM_ROCKET_GRUNT_41",
     "BOSS_GIOVANNI_2",
     "PSYCHIC_PRESTON",
@@ -501,7 +492,7 @@
   ],
   "picked_items": [],
   "ledges_hopped": 5,
-  "money": 1196,
+  "money": 68,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -588,13 +579,12 @@
     "MAROWAK",
     "HAUNTER",
     "GOLBAT",
-    "MUK",
-    "MAGNETON",
     "HYPNO",
-    "WEEZING",
+    "MAGNETON",
     "PIDGEOT",
     "ALAKAZAM",
     "BLASTOISE",
+    "WEEZING",
     "NIDORINO",
     "NIDOQUEEN",
     "SLOWBRO",
@@ -770,7 +760,7 @@
     ],
     [
       "GAME_STAT_USED_POKECENTER",
-      78
+      75
     ],
     [
       "GAME_STAT_USED_CUT",
@@ -1004,7 +994,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      3
+      0
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1129,8 +1119,8 @@
     7,
     4
   ],
-  "total_steps": 19203,
-  "play_frames": 2529177,
+  "total_steps": 18760,
+  "play_frames": 2482134,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [
@@ -1244,10 +1234,6 @@
     ],
     [
       "SUPER_NERD_AIDAN",
-      1
-    ],
-    [
-      "SUPER_NERD_GLENN",
       1
     ]
   ],

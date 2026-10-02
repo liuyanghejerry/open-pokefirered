@@ -6,14 +6,14 @@
   "party": [
     {
       "species": "CHARIZARD",
-      "level": 52,
-      "max_hp": 148,
-      "hp": 148,
-      "attack": 101,
-      "defense": 96,
-      "speed": 137,
-      "sp_atk": 128,
-      "sp_def": 95,
+      "level": 51,
+      "max_hp": 146,
+      "hp": 146,
+      "attack": 98,
+      "defense": 93,
+      "speed": 136,
+      "sp_atk": 126,
+      "sp_def": 93,
       "type_ids": [
         10,
         2
@@ -37,7 +37,7 @@
         ]
       ],
       "status": "None",
-      "exp": 141086,
+      "exp": 130567,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 228,
+      "friendship": 225,
       "ivs": [
         0,
         0,
@@ -69,11 +69,11 @@
       "egg_steps": 0,
       "evs": [
         45,
-        69,
-        78,
-        222,
+        66,
+        75,
+        229,
         80,
-        16
+        15
       ],
       "pp_ups": [
         0,
@@ -86,14 +86,14 @@
     },
     {
       "species": "ODDISH",
-      "level": 20,
-      "max_hp": 51,
-      "hp": 51,
-      "attack": 22,
-      "defense": 31,
-      "speed": 19,
-      "sp_atk": 40,
-      "sp_def": 31,
+      "level": 19,
+      "max_hp": 48,
+      "hp": 48,
+      "attack": 21,
+      "defense": 30,
+      "speed": 18,
+      "sp_atk": 38,
+      "sp_def": 30,
       "type_ids": [
         12,
         3
@@ -117,7 +117,7 @@
         ]
       ],
       "status": null,
-      "exp": 5863,
+      "exp": 5404,
       "known_moves": [
         "TACKLE"
       ],
@@ -126,7 +126,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 127,
+      "friendship": 120,
       "ivs": [
         13,
         1,
@@ -151,7 +151,7 @@
         4,
         11,
         1,
-        1
+        0
       ],
       "pp_ups": [
         0,
@@ -164,14 +164,14 @@
     },
     {
       "species": "RATICATE",
-      "level": 23,
-      "max_hp": 63,
-      "hp": 63,
-      "attack": 52,
-      "defense": 38,
-      "speed": 59,
-      "sp_atk": 33,
-      "sp_def": 37,
+      "level": 22,
+      "max_hp": 61,
+      "hp": 61,
+      "attack": 50,
+      "defense": 37,
+      "speed": 57,
+      "sp_atk": 32,
+      "sp_def": 36,
       "type_ids": [
         0,
         0
@@ -195,7 +195,7 @@
         ]
       ],
       "status": null,
-      "exp": 12996,
+      "exp": 11513,
       "known_moves": [
         "TACKLE"
       ],
@@ -204,7 +204,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 152,
+      "friendship": 146,
       "ivs": [
         22,
         18,
@@ -224,8 +224,8 @@
       "is_egg": false,
       "egg_steps": 0,
       "evs": [
-        2,
-        47,
+        0,
+        46,
         0,
         75,
         2,
@@ -282,7 +282,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 168,
+      "friendship": 165,
       "ivs": [
         17,
         19,
@@ -350,10 +350,6 @@
         1
       ],
       [
-        "ANTIDOTE",
-        2
-      ],
-      [
         "LIFT_KEY",
         1
       ],
@@ -371,11 +367,11 @@
       ],
       [
         "REVIVE",
-        2
+        1
       ],
       [
         "X_ATTACK",
-        1
+        6
       ],
       [
         "CARD_KEY",
@@ -383,6 +379,10 @@
       ],
       [
         "MASTER_BALL",
+        1
+      ],
+      [
+        "HYPER_POTION",
         1
       ],
       [
@@ -469,7 +469,7 @@
     "TEAM_ROCKET_GRUNT_7",
     "TEAM_ROCKET_GRUNT_18",
     "TEAM_ROCKET_GRUNT_12",
-    "TEAM_ROCKET_GRUNT_8",
+    "TEAM_ROCKET_GRUNT_13",
     "TEAM_ROCKET_GRUNT_16",
     "TEAM_ROCKET_GRUNT_17",
     "BOSS_GIOVANNI",
@@ -486,13 +486,12 @@
     "TEAM_ROCKET_GRUNT_19",
     "TEAM_ROCKET_GRUNT_20",
     "TEAM_ROCKET_GRUNT_21",
-    "SUPER_NERD_GLENN",
     "TEAM_ROCKET_GRUNT_28",
-    "SCIENTIST_ED",
     "TEAM_ROCKET_GRUNT_38",
-    "SCIENTIST_BEAU",
+    "SCIENTIST_ED",
     "TEAM_ROCKET_GRUNT_25",
     "RIVAL_SILPH_SQUIRTLE",
+    "SCIENTIST_BEAU",
     "TEAM_ROCKET_GRUNT_41",
     "BOSS_GIOVANNI_2",
     "PSYCHIC_PRESTON",
@@ -504,19 +503,16 @@
     "PSYCHIC_CAMERON",
     "LEADER_SABRINA",
     "FISHERMAN_NED",
-    "FISHERMAN_CHIP",
     "FISHERMAN_HANK",
     "FISHERMAN_ELLIOT",
+    "FISHERMAN_CHIP",
     "ROCKER_LUCA",
     "FISHERMAN_ANDREW",
-    "BIKER_JARED",
-    "BIRD_KEEPER_DONALD",
-    "BIKER_ERNEST",
-    "BIKER_ALEX"
+    "BIRD_KEEPER_SEBASTIAN"
   ],
   "picked_items": [],
   "ledges_hopped": 5,
-  "money": 3756,
+  "money": 1808,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -603,26 +599,25 @@
     "MAROWAK",
     "HAUNTER",
     "GOLBAT",
-    "MUK",
-    "MAGNETON",
     "HYPNO",
-    "WEEZING",
+    "MAGNETON",
     "PIDGEOT",
     "ALAKAZAM",
     "BLASTOISE",
+    "WEEZING",
     "NIDORINO",
     "NIDOQUEEN",
     "SLOWBRO",
     "MR_MIME",
     "VENOMOTH",
     "POLIWAG",
-    "TENTACOOL",
     "SNORLAX",
+    "TENTACOOL",
     "ELECTRODE",
     "MAGIKARP",
-    "FARFETCHD",
-    "NIDORINA",
-    "DODUO"
+    "DODUO",
+    "PARASECT",
+    "CHANSEY"
   ],
   "dex_caught": [
     "CHARMANDER",
@@ -803,7 +798,7 @@
     ],
     [
       "GAME_STAT_USED_POKECENTER",
-      81
+      78
     ],
     [
       "GAME_STAT_USED_CUT",
@@ -1043,7 +1038,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      4
+      2
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1168,8 +1163,8 @@
     7,
     4
   ],
-  "total_steps": 21542,
-  "play_frames": 2796274,
+  "total_steps": 20715,
+  "play_frames": 2711271,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [
@@ -1286,15 +1281,7 @@
       1
     ],
     [
-      "SUPER_NERD_GLENN",
-      1
-    ],
-    [
       "FISHERMAN_NED",
-      1
-    ],
-    [
-      "FISHERMAN_CHIP",
       1
     ],
     [
@@ -1306,6 +1293,10 @@
       1
     ],
     [
+      "FISHERMAN_CHIP",
+      1
+    ],
+    [
       "ROCKER_LUCA",
       1
     ],
@@ -1314,19 +1305,7 @@
       1
     ],
     [
-      "BIKER_JARED",
-      1
-    ],
-    [
-      "BIRD_KEEPER_DONALD",
-      1
-    ],
-    [
-      "BIKER_ERNEST",
-      1
-    ],
-    [
-      "BIKER_ALEX",
+      "BIRD_KEEPER_SEBASTIAN",
       1
     ]
   ],

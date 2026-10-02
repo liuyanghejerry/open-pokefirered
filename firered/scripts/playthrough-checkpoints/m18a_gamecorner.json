@@ -6,14 +6,14 @@
   "party": [
     {
       "species": "CHARIZARD",
-      "level": 40,
-      "max_hp": 116,
-      "hp": 107,
-      "attack": 77,
-      "defense": 72,
-      "speed": 105,
-      "sp_atk": 96,
-      "sp_def": 73,
+      "level": 39,
+      "max_hp": 113,
+      "hp": 104,
+      "attack": 75,
+      "defense": 70,
+      "speed": 102,
+      "sp_atk": 93,
+      "sp_def": 71,
       "type_ids": [
         10,
         2
@@ -37,7 +37,7 @@
         ]
       ],
       "status": "None",
-      "exp": 56711,
+      "exp": 56335,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 204,
+      "friendship": 202,
       "ivs": [
         0,
         0,
@@ -69,7 +69,7 @@
       "egg_steps": 0,
       "evs": [
         36,
-        56,
+        55,
         51,
         201,
         45,
@@ -372,6 +372,10 @@
       [
         "ANTIDOTE",
         4
+      ],
+      [
+        "SUPER_POTION",
+        2
       ],
       [
         "POTION",
@@ -1004,7 +1008,7 @@
     4
   ],
   "total_steps": 15339,
-  "play_frames": 2257092,
+  "play_frames": 2245173,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

@@ -8,7 +8,7 @@
       "species": "CHARMELEON",
       "level": 20,
       "max_hp": 53,
-      "hp": 37,
+      "hp": 30,
       "attack": 30,
       "defense": 28,
       "speed": 41,
@@ -582,7 +582,7 @@
     4
   ],
   "total_steps": 3817,
-  "play_frames": 452591,
+  "play_frames": 453046,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

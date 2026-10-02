@@ -3062,8 +3062,14 @@ pub struct Battle {
     player_locked: bool,
     /// MEAN_LOOK: the enemy stays (informational).
     enemy_locked: bool,
-    /// FORESIGHT: the enemy cannot evade (player side marker).
-    foresight_enemy: bool,
+    /// FORESIGHT / ODOR_SLEUTH (`STATUS2_FORESIGHT`, `Cmd_setforesight`,
+    /// src/battle_script_commands.c:8127-8130): the *marked* battler's evasion
+    /// stops counting and NORMAL/FIGHTING stop bouncing off its GHOST side
+    /// (the `TYPE_FORESIGHT` marker row of sTypeEffectiveness,
+    /// src/battle_main.c:422, cuts the table before the two GHOST-immunity
+    /// rows). The mark sits on the target, either side can carry it.
+    player_foresight: bool,
+    enemy_foresight: bool,
     /// MIND_READER/LOCK_ON (STATUS3_ALWAYS_HITS_TURN(2), Cmd_setalwayshitflag):
     /// the player's next strike never misses. A two-turn counter ticked by
     /// ENDTURN_LOCK_ON, not a one-shot flag — the ROM spends it on the clock,
@@ -3725,7 +3731,8 @@ impl Battle {
             player_water_sport: 0,
             enemy_water_sport: 0,
             fury_count: 0,
-            foresight_enemy: false,
+            player_foresight: false,
+            enemy_foresight: false,
             future_shot: None,
             player_took_phys: 0,
             enemy_took_phys: 0,
@@ -4265,33 +4272,60 @@ impl Battle {
         Some(format!("{name} traced the foe's {ability_name}!"))
     }
 
-    /// INTIMIDATE on entry: lowers the other side's attack one stage (per
-    /// side, once — guarded by the stage being 0) and prints the ROM's own
-    /// line: `sText_PkmnCutsAttackWith` = "{attacker's name} {ABILITY}\ncuts
-    /// {target's name} ATTACK!" (src/battle_message.c:276), both names wearing
-    /// their wild/foe prefix. The weather / TRACE halves of the same switch-in
-    /// step are [`Self::entry_weather_for`] and [`Self::entry_trace_for`].
+    /// One INTIMIDATE activation against the other battler
+    /// (`BattleScript_IntimidateActivates`, data/battle_scripts_1.s:3985-4011):
+    /// one Attack stage off whatever the target's stage already is —
+    /// `statbuffchange` refuses only at the -6 floor (:3994 jumps to
+    /// `BattleScript_IntimidateFail`) — behind the SUBSTITUTE / CLEAR_BODY /
+    /// HYPER_CUTTER / WHITE_SMOKE gates of :3990-3993. A substitute or the
+    /// floor prints nothing at all; a blocking ability prints the ROM's
+    /// `STRINGID_PREVENTEDFROMWORKING` page (:4007-4011), which the port
+    /// phrases like its other stat-drop guards. `user_is_player` is the side
+    /// whose ability fires; the line is `sText_PkmnCutsAttackWith`
+    /// (src/battle_message.c:276).
+    fn intimidate_drop(&mut self, user_is_player: bool) -> Vec<String> {
+        let (sub, attack) = if user_is_player {
+            (self.enemy_sub, self.enemy_stages.attack)
+        } else {
+            (self.player_sub, self.player_stages.attack)
+        };
+        if sub > 0 || attack <= -6 {
+            return Vec::new();
+        }
+        let (guard, name, foe) = if user_is_player {
+            (
+                stat_drop_guard(&self.enemy, StatKind::Attack, -1),
+                self.player.display_name().to_string(),
+                self.foe_name(),
+            )
+        } else {
+            (
+                stat_drop_guard(&self.player, StatKind::Attack, -1),
+                self.foe_name(),
+                self.player.display_name().to_string(),
+            )
+        };
+        if let Some(text) = guard {
+            return vec![text];
+        }
+        if user_is_player {
+            self.enemy_stages.attack -= 1;
+        } else {
+            self.player_stages.attack -= 1;
+        }
+        vec![format!("{name}'s INTIMIDATE\ncut {foe}'s ATTACK!")]
+    }
+
+    /// INTIMIDATE on entry, both battlers at the battle's start (the weather /
+    /// TRACE halves of the same switch-in step are
+    /// [`Self::entry_weather_for`] and [`Self::entry_trace_for`]).
     fn apply_intimidate(&mut self) -> Vec<String> {
         let mut out = Vec::new();
-        if self.player.ability.as_deref() == Some("INTIMIDATE")
-            && self.enemy_stages.attack == 0
-        {
-            self.enemy_stages.attack = -1;
-            out.push(format!(
-                "{}'s INTIMIDATE\ncut {}'s ATTACK!",
-                self.player.display_name(),
-                self.foe_name()
-            ));
+        if self.player.ability.as_deref() == Some("INTIMIDATE") {
+            out.extend(self.intimidate_drop(true));
         }
-        if self.enemy.ability.as_deref() == Some("INTIMIDATE")
-            && self.player_stages.attack == 0
-        {
-            self.player_stages.attack = -1;
-            out.push(format!(
-                "{}'s INTIMIDATE\ncut {}'s ATTACK!",
-                self.foe_name(),
-                self.player.display_name()
-            ));
+        if self.enemy.ability.as_deref() == Some("INTIMIDATE") {
+            out.extend(self.intimidate_drop(false));
         }
         out
     }
@@ -4314,30 +4348,17 @@ impl Battle {
     /// (battle_util.c:1748): the entry weather / TRACE texts plus INTIMIDATE.
     /// Only the fresh mon's ability fires — the one that was already out never
     /// re-fires (`apply_intimidate` at battle start is the two-sided form).
+    /// INTIMIDATE drops one stage every time the bearer steps in, not just
+    /// while the target sits at 0 (`BattleScript_IntimidateActivates`).
     fn switchin_lines(&mut self, is_player: bool) -> Vec<String> {
         let mut out = self.switchin_ability_texts(is_player);
-        let (ability, target_attack, name, foe) = if is_player {
-            (
-                self.player.ability.clone(),
-                self.enemy_stages.attack,
-                self.player.display_name().to_string(),
-                self.foe_name(),
-            )
+        let ability = if is_player {
+            self.player.ability.clone()
         } else {
-            (
-                self.enemy.ability.clone(),
-                self.player_stages.attack,
-                self.foe_name(),
-                self.player.display_name().to_string(),
-            )
+            self.enemy.ability.clone()
         };
-        if ability.as_deref() == Some("INTIMIDATE") && target_attack == 0 {
-            if is_player {
-                self.enemy_stages.attack = -1;
-            } else {
-                self.player_stages.attack = -1;
-            }
-            out.push(format!("{name}'s INTIMIDATE\ncut {foe}'s ATTACK!"));
+        if ability.as_deref() == Some("INTIMIDATE") {
+            out.extend(self.intimidate_drop(is_player));
         }
         out
     }
@@ -4429,10 +4450,10 @@ impl Battle {
             let name = next.display_name().to_string();
             let species = next.species.clone();
             self.enemy = next;
-            self.enemy_transformed = false;
-            self.enemy_stages = StatStages::default();
-            self.enemy_status = StatusCondition::None;
-            self.enemy_focus = false;
+            // A fresh mon takes the field, so the whole switch-in clear runs
+            // (`Cmd_switchineffects` → `SwitchInClearSetData`); its own
+            // primary status comes with it off the party row.
+            self.switch_in_clear(false, false);
             let dmg = self.spikes_bill(&self.enemy, self.player_spikes, pokedex);
             if dmg > 0 {
                 self.enemy.hp = self.enemy.hp.saturating_sub(dmg);
@@ -6477,11 +6498,9 @@ impl Battle {
                     self.track_swap(i);
                     let new_mon = self.party[0].clone();
                     self.player = new_mon;
-                    self.player_stages = StatStages::default();
-                    self.player_status = self.player.status.unwrap_or(StatusCondition::None);
-                    self.player_focus = false;
-                    self.player_transformed = false;
-                    self.player_flash_fire = false;
+                    // A switch-in like any other: the whole volatile set is
+                    // shed (`Cmd_switchineffects` → `SwitchInClearSetData`).
+                    self.switch_in_clear(true, false);
                     // This is a switch-in like any other (the ROM's send-out
                     // animation runs `PlayerHandleSwitchInAnim`), so both menu
                     // cursors restart on slot 0 — otherwise a fresh mon with
@@ -6651,9 +6670,12 @@ impl Battle {
         self.try_switch_with(idx, false)
     }
 
-    /// try_switch with BATON_PASS semantics: `keep_buffs` preserves the
-    /// stat stages / leech seed / bind of the outgoing mon for its
-    /// successor (everything else is shed as in a normal switch).
+    /// try_switch with BATON_PASS semantics: `keep_buffs` carries the ROM's
+    /// own whitelist to the successor — stat stages, confusion, FOCUS_ENERGY,
+    /// substitute, escape prevention, cursed, leech seed, always-hits,
+    /// PERISH_SONG, rooted and the two sports — while everything else is shed
+    /// as in a normal switch (`SwitchInClearSetData`, src/battle_main.c:
+    /// 2362-2392).
     #[allow(dead_code)]
     /// Does this mon carry the given type id?
     fn is_type(&self, mon: &Mon, type_id: u8) -> bool {
@@ -6878,6 +6900,133 @@ impl Battle {
         steps
     }
 
+    /// `SwitchInClearSetData` (src/battle_main.c:2329-2441) for the singles
+    /// engine: everything a battler sheds when it takes the field, plus the
+    /// marks the battler that just left was holding on its opponent
+    /// (:2377-2384). `is_player` is the side *coming in* — in a 1v1 that is
+    /// also the side that went out, which is what the cross-side clears key
+    /// off. `baton_pass` applies the ROM's own whitelist for an
+    /// `EFFECT_BATON_PASS` hand-off (:2362-2376, :2387-2392): stat stages,
+    /// confusion, FOCUS_ENERGY, SUBSTITUTE, escape prevention and cursed
+    /// survive, along with LEECH_SEED / always-hits / PERISH_SONG / ROOTED /
+    /// the two sports on `statuses3`; everything else (ENCORE, DISABLE,
+    /// TORMENT, TAUNT, STOCKPILE, NIGHTMARE, WRAPPED, …) goes. The outgoing
+    /// mon's primary status never travels — it lives on the party row.
+    fn switch_in_clear(&mut self, is_player: bool, baton_pass: bool) {
+        if is_player {
+            // What the mon that just left was holding on the foe.
+            self.enemy_love = 0;
+            self.enemy_trapped = 0;
+            self.enemy_wrap_move = None;
+            if !baton_pass {
+                self.enemy_locked = false;
+                self.enemy_lock_player = 0;
+            }
+            // Its own volatile set (the baton-pass keepers last).
+            self.player_love = 0;
+            self.player_nightmare = false;
+            self.player_stockpile = 0;
+            self.player_taunted = 0;
+            self.player_tormented = false;
+            self.player_encore = None;
+            self.player_disabled = None;
+            self.player_trapped = 0;
+            self.player_wrap_move = None;
+            self.player_yawn = 0;
+            self.player_rage = false;
+            self.player_uproar = 0;
+            self.player_grudge = false;
+            self.player_destiny = false;
+            self.player_chargeup = None;
+            self.player_charged = 0;
+            self.player_imprison = false;
+            self.player_last_move = None;
+            self.player_last_hit_type = None;
+            self.player_flash_fire = false;
+            self.player_foresight = false;
+            self.player_magic_coat = false;
+            self.player_snatch = false;
+            self.player_protect = false;
+            self.player_endure = false;
+            self.player_recharging = false;
+            self.player_transformed = false;
+            self.player_rampage = 0;
+            self.forced_move = None;
+            self.bide_phase = 0;
+            self.bide_stored = 0;
+            self.bide_lock = None;
+            self.fury_count = 0;
+            self.rollout_count = 0;
+            self.invuln_lock = None;
+            self.invuln_phase = 2;
+            if !baton_pass {
+                self.player_stages = StatStages::default();
+                self.player_sub = 0;
+                self.player_focus = false;
+                self.player_cursed = false;
+                self.player_locked = false;
+                self.player_seeded = false;
+                self.player_perish = 0;
+                self.player_ingrain = false;
+                self.player_mud_sport = 0;
+                self.player_water_sport = 0;
+                self.player_lock_enemy = 0;
+            }
+            self.player_status = self.player.status.unwrap_or(StatusCondition::None);
+        } else {
+            self.player_love = 0;
+            self.player_trapped = 0;
+            self.player_wrap_move = None;
+            if !baton_pass {
+                self.player_locked = false;
+                self.player_lock_enemy = 0;
+            }
+            self.enemy_love = 0;
+            self.enemy_nightmare = false;
+            self.enemy_stockpile = 0;
+            self.enemy_taunted = 0;
+            self.enemy_tormented = false;
+            self.enemy_encore = None;
+            self.enemy_disabled = None;
+            self.enemy_trapped = 0;
+            self.enemy_wrap_move = None;
+            self.enemy_yawn = 0;
+            self.enemy_rage = false;
+            self.enemy_uproar = 0;
+            self.enemy_grudge = false;
+            self.enemy_destiny = false;
+            self.enemy_chargeup = None;
+            self.enemy_charged = 0;
+            self.enemy_imprison = false;
+            self.enemy_last_move = None;
+            self.enemy_last_hit_type = None;
+            self.enemy_flash_fire = false;
+            self.enemy_foresight = false;
+            self.enemy_magic_coat = false;
+            self.enemy_snatch = false;
+            self.enemy_protect = false;
+            self.enemy_endure = false;
+            self.enemy_recharging = false;
+            self.enemy_transformed = false;
+            self.enemy_rampage = 0;
+            self.enemy_forced_move = None;
+            if !baton_pass {
+                self.enemy_stages = StatStages::default();
+                self.enemy_sub = 0;
+                self.enemy_focus = false;
+                self.enemy_cursed = false;
+                self.enemy_locked = false;
+                self.enemy_seeded = false;
+                self.enemy_perish = 0;
+                self.enemy_ingrain = false;
+                self.enemy_mud_sport = 0;
+                self.enemy_water_sport = 0;
+                self.enemy_lock_player = 0;
+            }
+            self.enemy_status = self.enemy.status.clone().unwrap_or(StatusCondition::None);
+        }
+    }
+
     pub fn try_switch_with(&mut self, idx: usize, keep_buffs: bool) -> Result<(), String> {
         if idx == 0 || idx >= self.party.len() {
             return Err(format!("invalid slot {idx}"));
@@ -6901,45 +7050,23 @@ impl Battle {
         if self.party[0].ability.as_deref() == Some("NATURAL_CURE") {
             self.party[0].status = None;
         }
-        // Shed the outgoing mon's per-battle combat locks (BATON_PASS
-        // keeps stages/seeded/trapped on the successor).
-        if !keep_buffs {
-            self.player_trapped = 0;
-            self.player_wrap_move = None;
-            self.player_seeded = false;
+        // BATON_PASS carries CONFUSION over (the `status2` whitelist at
+        // battle_main.c:2362-2364); the primary status never passes — it
+        // stays on the row the mon came from.
+        if keep_buffs {
+            if let StatusCondition::Confusion(t) = self.player_status {
+                self.party[idx].status = Some(StatusCondition::Confusion(t));
+            }
         }
-        self.player_cursed = false;
-        self.player_yawn = 0;
-        self.player_perish = 0;
-        self.player_rage = false;
-        self.player_uproar = 0;
-        self.player_encore = None;
-        self.player_disabled = None;
-        self.player_tormented = false;
-        self.player_chargeup = None;
-        self.player_charged = 0;
-        self.player_magic_coat = false;
-        self.player_snatch = false;
-        self.player_lock_enemy = 0;
-        self.player_imprison = false;
-        self.player_protect = false;
-        self.player_endure = false;
-        self.player_recharging = false;
         self.party.swap(0, idx);
         self.track_swap(idx);
         self.player = self.party[0].clone();
-        self.player_transformed = false;
-        self.player_flash_fire = false;
+        self.switch_in_clear(true, keep_buffs);
         // PlayerHandleSwitchInAnim clears both menu cursors as the fresh mon
         // steps out — the action menu and the move list both reopen on slot 0
         // (battle_controller_player.c:2099-2100).
         self.cursor = 0;
         self.move_cursor = 0;
-        if !keep_buffs {
-            self.player_stages = StatStages::default();
-        }
-        self.player_status = self.player.status.unwrap_or(StatusCondition::None);
-        self.player_focus = false;
         if let Some(line) = self.switchin_ability_texts(true).into_iter().next() {
             self.message = vec![line, String::new()];
         }
@@ -7331,8 +7458,10 @@ impl Battle {
             MoveEffect::Disable => if self.player_disabled.is_some() { -8 } else { 0 },
             MoveEffect::Encore => if self.player_encore.is_some() { -8 } else { 0 },
             // AI_CBM_CantEscape (:434-436) / AI_CBM_Foresight (:447-449).
+            // The foresight check reads the *target* — the AI is the user, so
+            // the mark that makes the move pointless is the player's own.
             MoveEffect::MeanLook => if self.player_locked { -10 } else { 0 },
-            MoveEffect::Foresight => if self.foresight_enemy { -10 } else { 0 },
+            MoveEffect::Foresight => if self.player_foresight { -10 } else { 0 },
             // AI_CBM_PerishSong (:451-453).
             MoveEffect::PerishSong => if self.player_perish > 0 { -10 } else { 0 },
             // AI_CBM_Attract (:460-480): same gender / genderless can't be
@@ -9379,14 +9508,15 @@ impl Battle {
         }
         let slot = self.ai_should_switch(pokedex, chart)?;
         let incoming = self.enemy_queue.remove(slot);
+        // The outgoing mon's primary status rides back to its party row —
+        // the ROM's battle mon and the row are one record
+        // (`switchindataupdate` copies the row as it stands,
+        // data/battle_scripts_1.s:2874-2884), so a poisoned mon that comes
+        // back later is still poisoned.
+        self.enemy.status = Some(self.enemy_status);
         let outgoing = std::mem::replace(&mut self.enemy, incoming);
         self.enemy_queue.push(outgoing);
-        self.enemy_transformed = false;
-        self.enemy_stages = StatStages::default();
-        self.enemy_status = self.enemy.status.clone().unwrap_or(StatusCondition::None);
-        self.enemy_perish = 0;
-        self.enemy_ingrain = false;
-        self.enemy_seeded = false;
+        self.switch_in_clear(false, false);
         Some(Step::ShowText(format!(
             "{}, switch out! Come back!\nGo, {}!",
             self.trainer_name, self.enemy.display_name()
@@ -11122,14 +11252,21 @@ impl Battle {
                 }
                 return;
             }
-            // DISABLE: the target's last move is locked for 2-5 turns.
+            // DISABLE: the move the target last *used* is locked for 2-5
+            // turns (`Cmd_disablelastusedattack`, src/battle_script_commands.c:
+            // 7617-7640: the slot is the one holding `gLastMoves[target]`, and
+            // a last move that isn't in the moveset fails the whole move).
             if matches!(move_effect(&mv), MoveEffect::Disable) {
-                let (last_move, slot) = if attacker_is_player {
-                    (b.enemy.moves.last().cloned(), &mut b.enemy_disabled)
+                let (last_move, target_moves, slot) = if attacker_is_player {
+                    (b.enemy_last_move.clone(), &b.enemy.moves, &mut b.enemy_disabled)
                 } else {
-                    (b.player.moves.last().cloned(), &mut b.player_disabled)
+                    (b.player_last_move.clone(), &b.player.moves, &mut b.player_disabled)
                 };
-                match (last_move, slot.is_none()) {
+                let found = last_move
+                    .as_deref()
+                    .and_then(|name| target_moves.iter().find(|(n, _)| n == name))
+                    .cloned();
+                match (found, slot.is_none()) {
                     (Some((name, pp)), true) if pp > 0 => {
                         steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                             dyn_power: None,
@@ -11147,18 +11284,24 @@ impl Battle {
                 }
                 return;
             }
-            // ENCORE: the target is forced to repeat its last move 3-6
-            // turns (fails on STRUGGLE-family/0 PP/already encored).
+            // ENCORE: the target is forced to repeat the move it last used,
+            // 3-6 turns (`Cmd_trysetencore`, src/battle_script_commands.c:
+            // 7642-7677: same `gLastMoves[target]` slot lookup as DISABLE,
+            // plus the STRUGGLE / ENCORE / MIRROR_MOVE refusal and the PP==0
+            // one).
             if matches!(move_effect(&mv), MoveEffect::Encore) {
-                let (last_move, slot) = if attacker_is_player {
-                    (b.enemy.moves.last().cloned(), &mut b.enemy_encore)
+                let (last_move, target_moves, slot) = if attacker_is_player {
+                    (b.enemy_last_move.clone(), &b.enemy.moves, &mut b.enemy_encore)
                 } else {
-                    (b.player.moves.last().cloned(), &mut b.player_encore)
+                    (b.player_last_move.clone(), &b.player.moves, &mut b.player_encore)
                 };
-                match (last_move, slot.is_none()) {
-                    (Some((name, pp)), true)
-                        if pp > 0 && name != "ENCORE" && name != "MIRROR_MOVE" && name != "STRUGGLE" =>
-                    {
+                let found = last_move
+                    .as_deref()
+                    .filter(|name| !matches!(*name, "ENCORE" | "MIRROR_MOVE" | "STRUGGLE"))
+                    .and_then(|name| target_moves.iter().find(|(n, _)| n == name))
+                    .cloned();
+                match (found, slot.is_none()) {
+                    (Some((name, pp)), true) if pp > 0 => {
                         steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                             dyn_power: None,
                         });
@@ -11591,14 +11734,28 @@ impl Battle {
                 }
                 return;
             }
-            // SPITE: the target's last move loses 4 PP (min 0).
+            // SPITE: the move the target last *used* loses `(Random() & 3) + 2`
+            // PP (`Cmd_tryspiteppreduce`, src/battle_script_commands.c:7943-
+            // 7982: the slot is the one holding `gLastMoves[target]`, a last
+            // move with PP <= 1 refuses the whole move, and the draw is capped
+            // at what the slot still holds).
             if matches!(move_effect(&mv), MoveEffect::Spite) {
-                let target_moves = if attacker_is_player { &mut b.enemy.moves } else { &mut b.player.moves };
+                let (last_move, target_moves) = if attacker_is_player {
+                    (b.enemy_last_move.clone(), &mut b.enemy.moves)
+                } else {
+                    (b.player_last_move.clone(), &mut b.player.moves)
+                };
+                let found = last_move
+                    .as_deref()
+                    .and_then(|name| target_moves.iter().position(|(n, _)| n == name))
+                    .map(|i| (i, target_moves[i].1));
                 let mut applied = false;
-                if let Some((_, pp)) = target_moves.last_mut() {
-                    let reduced = (*pp).saturating_sub(4);
-                    applied = reduced != *pp;
-                    *pp = reduced;
+                if let Some((i, pp)) = found {
+                    if pp > 1 {
+                        let deduct = (2 + b.rng.next(4) as u8).min(pp);
+                        target_moves[i].1 = pp - deduct;
+                        applied = true;
+                    }
                 }
                 if applied {
                     steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
@@ -12063,11 +12220,15 @@ impl Battle {
             // Attack step in order.
             let mut riders: Vec<Step> = Vec::new();
             // Crit check happens before damage (attacker focus + high-crit move).
+            // FORESIGHT / ODOR_SLEUTH: the *marked* battler's evasion stops
+            // counting — whichever side carries the mark (`STATUS2_FORESIGHT`,
+            // the accuracy half at battle_script_commands.c:1045-1052).
             let (attacker_focus, attacker_acc, attacker_eva) = if attacker_is_player {
-                let eva = if b.foresight_enemy { 0 } else { b.enemy_stages.evasion };
+                let eva = if b.enemy_foresight { 0 } else { b.enemy_stages.evasion };
                 (b.player_focus, b.player_stages.accuracy, eva)
             } else {
-                (b.enemy_focus, b.enemy_stages.accuracy, b.player_stages.evasion)
+                let eva = if b.player_foresight { 0 } else { b.player_stages.evasion };
+                (b.enemy_focus, b.enemy_stages.accuracy, eva)
             };
             // ALWAYS_HIT (SWIFT/AERIAL_ACE): never misses.
             let mut acc_pct = if mv.effect == "EFFECT_ALWAYS_HIT" {
@@ -12396,10 +12557,15 @@ impl Battle {
                     (0, 10, false, false)
                 }
                 MoveEffect::Foresight => {
+                    // `BattleScript_EffectForesight` (:1551-1561): accuracy,
+                    // then `Cmd_setforesight` marks the *target* — the mark
+                    // rides on whoever was identified.
                     let hit = move_hits(acc_pct, b.rng.next(100));
                     if hit {
                         if attacker_is_player {
-                            b.foresight_enemy = true;
+                            b.enemy_foresight = true;
+                        } else {
+                            b.player_foresight = true;
                         }
                         riders.push(Step::ShowText("The target lost its evasiveness!".into()));
                     }
@@ -12982,7 +13148,27 @@ impl Battle {
                         // 110/100 inside CalculateBaseDamage. Applied to local
                         // copies so every damage branch below uses them.
                         let atk_mon = &badge_boosted(atk_mon, attacker_is_player, b.badges);
-                        let def_mon = &badge_boosted(def_mon, !attacker_is_player, b.badges);
+                        let def_mon = badge_boosted(def_mon, !attacker_is_player, b.badges);
+                        // FORESIGHT's type half (`Cmd_typecalc`'s walk over
+                        // sTypeEffectiveness, src/battle_script_commands.c:
+                        // 1305-1313 + src/battle_main.c:422): the marked
+                        // battler's `TYPE_FORESIGHT` row cuts the table before
+                        // the NORMAL→GHOST and FIGHTING→GHOST immunity rows, so
+                        // a marked Ghost takes those two types. Dropping the
+                        // GHOST id from the defender copy is that same cut —
+                        // the only way either type reads 0 against it.
+                        let marked = if attacker_is_player { b.enemy_foresight } else { b.player_foresight };
+                        let def_mon = if marked
+                            && matches!(mv.move_type.as_str(), "TYPE_NORMAL" | "TYPE_FIGHTING")
+                        {
+                            let ghost = pokedex.type_id("TYPE_GHOST");
+                            let mut bare = def_mon;
+                            bare.type_ids.retain(|t| Some(*t) != ghost);
+                            bare
+                        } else {
+                            def_mon
+                        };
+                        let def_mon = &def_mon;
                         // Type-boost/species/ability modifiers (SILK_SCARF
                         // ×1.1, THICK_CLUB ×2, HUGE_POWER ×2, ...).
                         let mut boost = held_type_boost(atk_mon, &mv.move_type)
@@ -31638,23 +31824,32 @@ mod tests {
         assert!(saw_miss, "a jump kick misses within 60 seeds");
     }
 
-    /// SPITE (-4 PP on the target's last move), DREAM_EATER (sleeping
+    /// SPITE (2-5 PP off the move the target last used), DREAM_EATER (sleeping
     /// target only, with the absorb heal), MIND_READER/LOCK_ON (next
     /// strike never misses, consumed on use).
     #[test]
     fn move_effect_pp_sleep_lock() {
         let d = dex();
         let c = chart();
-        // SPITE: the target's LAST move loses 4 PP (min 0).
+        // SPITE: the target's last *used* move loses (Random() & 3) + 2 PP.
         let party = vec![Mon::new(&d, "SNORLAX", 30, &["SPITE"])];
         let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
         b.enemy.hp = 500;
         b.enemy.max_hp = 500;
         b.enemy_status = StatusCondition::Sleep(3);
         b.enemy.moves = vec![("TACKLE".into(), 20), ("GUST".into(), 5)];
-        b.plan_turn(&d, &c, "SPITE");
-        assert_eq!(b.enemy.moves[1].1, 1, "last move loses 4 pp");
-        assert_eq!(b.enemy.moves[0].1, 20, "first move untouched");
+        b.enemy_last_move = Some("TACKLE".into());
+        let steps = b.plan_turn(&d, &c, "SPITE");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "The foe's last move was PP-reduced!")),
+            "spite landed"
+        );
+        assert!(
+            (15..=18).contains(&b.enemy.moves[0].1),
+            "the used move lost 2-5 pp, got {} left",
+            b.enemy.moves[0].1
+        );
+        assert_eq!(b.enemy.moves[1].1, 5, "the other slot is untouched");
         // DREAM_EATER: sleeping target gets drained; awake is unaffected.
         let party = vec![Mon::new(&d, "GASTLY", 30, &["DREAM_EATER"])];
         let mut b = Battle::new(&d, party, "SNORLAX", 40, 7);
@@ -32461,19 +32656,22 @@ mod tests {
         assert_eq!(b.player_reflect, 0, "reflect cleared by rapid spin");
     }
 
-    /// DISABLE (the target's last move is unusable 2-5 turns) and
-    /// ENCORE (the target repeats its last move 3-6 turns).
+    /// DISABLE (the target's *last used* move is unusable 2-5 turns) and
+    /// ENCORE (the target repeats its last used move 3-6 turns).
     #[test]
     fn disable_and_encore() {
         let d = dex();
         let c = chart();
-        // DISABLE: the enemy's last (only) move is locked; using it fails.
+        // DISABLE: the move the enemy last used (its only one) is locked;
+        // using it fails. `gLastMoves[target]` is what the command reads, so
+        // the foe has to have moved for the lock to land at all.
         let party = vec![Mon::new(&d, "SNORLAX", 30, &["DISABLE", "TACKLE"])];
         let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
         b.enemy.hp = 500;
         b.enemy.max_hp = 500;
         b.player.speed = 200;
         b.enemy.moves = vec![("GROWL".into(), 30)];
+        b.enemy_last_move = Some("GROWL".into());
         let steps = b.plan_turn(&d, &c, "DISABLE");
         assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "The foe's move was disabled!")), "disabled set");
         assert!(b.enemy_disabled.is_some(), "lock stored");
@@ -32489,6 +32687,7 @@ mod tests {
         b.enemy.max_hp = 500;
         b.player.speed = 200;
         b.enemy.moves = vec![("GROWL".into(), 30)];
+        b.enemy_last_move = Some("GROWL".into());
         let steps = b.plan_turn(&d, &c, "ENCORE");
         assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "The foe got an ENCORE!")), "encore set");
         assert!(b.enemy_encore.is_some(), "encore stored");
@@ -32501,6 +32700,94 @@ mod tests {
         b.plan_turn(&d, &c, "TACKLE");
         let (_, t1) = b.enemy_encore.as_ref().unwrap();
         assert_eq!(*t1, t0.saturating_sub(1), "ticked");
+    }
+
+    /// DISABLE / ENCORE / SPITE read the move the target actually used — the
+    /// ROM's `gLastMoves[gBattlerTarget]` (recorded at
+    /// src/battle_script_commands.c:4253, read by `Cmd_disablelastusedattack`
+    /// :7617-7640, `Cmd_trysetencore` :7642-7677 and `Cmd_tryspiteppreduce`
+    /// :7943-7982) — not the last slot of its moveset.
+    #[test]
+    fn disable_encore_and_spite_read_the_used_move() {
+        let d = dex();
+        let c = chart();
+        let scene = |opener: &str| -> Battle {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &[opener, "TACKLE"])];
+            let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+            b.enemy.hp = 500;
+            b.enemy.max_hp = 500;
+            b.player.speed = 200;
+            b.enemy.moves = vec![
+                ("GROWL".to_string(), 30u8),
+                ("TACKLE".to_string(), 30),
+                ("SAND_ATTACK".to_string(), 30),
+                ("QUICK_ATTACK".to_string(), 30),
+            ];
+            // GROWL is slot 0; QUICK_ATTACK (slot 3) is what the old
+            // `.last()` read used to lock.
+            b.enemy_last_move = Some("GROWL".into());
+            // Keeps the foe's own turn out of the books.
+            b.enemy_status = StatusCondition::Sleep(8);
+            b
+        };
+        // DISABLE locks the used move.
+        let mut b = scene("DISABLE");
+        b.plan_turn(&d, &c, "DISABLE");
+        match b.enemy_disabled.as_ref() {
+            Some((name, turns)) => {
+                assert_eq!(name, "GROWL", "the used move is the one disabled");
+                // `disableTimer = (Random() & 3) + 2` (:7635), one turn of
+                // which the same turn's ENDTURN_DISABLE already ticked off.
+                assert!((1..=4).contains(turns), "disable timer 2-5, got {turns}");
+            }
+            None => panic!("disable never landed"),
+        }
+        // ENCORE forces the used move, and the foe repeats it.
+        let mut b = scene("ENCORE");
+        b.plan_turn(&d, &c, "ENCORE");
+        match b.enemy_encore.as_ref() {
+            Some((name, turns)) => {
+                assert_eq!(name, "GROWL", "the used move is the one encored");
+                // `encoreTimer = (Random() & 3) + 3` (:7668), ticked once.
+                assert!((2..=5).contains(turns), "encore timer 3-6, got {turns}");
+            }
+            None => panic!("encore never landed"),
+        }
+        b.enemy_status = StatusCondition::None;
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::Attack { move_name, .. } if move_name == "GROWL")),
+            "an encored foe repeats the move it used"
+        );
+        // SPITE takes `(Random() & 3) + 2` PP off the used move and leaves the
+        // last slot alone; a last move with 1 PP left refuses the whole move.
+        let mut b = scene("SPITE");
+        b.plan_turn(&d, &c, "SPITE");
+        assert!(
+            (25..=28).contains(&b.enemy.moves[0].1),
+            "GROWL lost 2-5 PP, got {} left",
+            b.enemy.moves[0].1
+        );
+        assert_eq!(b.enemy.moves[3].1, 30, "the last slot keeps its PP");
+        let mut b = scene("SPITE");
+        b.enemy.moves[0].1 = 1;
+        let steps = b.plan_turn(&d, &c, "SPITE");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "But it failed!")),
+            "a last move with 1 PP left refuses SPITE"
+        );
+        assert_eq!(b.enemy.moves[0].1, 1, "…and takes nothing");
+        // No last move at all (the target never moved since it came in):
+        // `gLastMoves == MOVE_NONE` fails all three.
+        for opener in ["DISABLE", "ENCORE", "SPITE"] {
+            let mut b = scene(opener);
+            b.enemy_last_move = None;
+            let steps = b.plan_turn(&d, &c, opener);
+            assert!(
+                steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "But it failed!")),
+                "{opener} fails against a target that never moved"
+            );
+        }
     }
 
     /// TORMENT: the target cannot repeat its previous move; TELEPORT fails
@@ -33678,8 +33965,11 @@ mod tests {
         assert!(b.try_switch(1).is_err(), "fainted bench rejected");
     }
 
-    /// BATON_PASS: the switch preserves stat stages / leech / bind while
-    /// still shedding perish/encore/etc.
+    /// BATON_PASS carries exactly the ROM's whitelist (`SwitchInClearSetData`,
+    /// src/battle_main.c:2362-2376 + :2387-2392): stat stages, confusion,
+    /// FOCUS_ENERGY, SUBSTITUTE, escape prevention and cursed on `status2`,
+    /// leech seed / always-hits / perish song / rooted / the two sports on
+    /// `statuses3` — while WRAPPED, ENCORE, STOCKPILE and the rest go.
     #[test]
     fn baton_pass_keeps_buffs() {
         let d = dex();
@@ -33694,16 +33984,151 @@ mod tests {
         b.enemy_status = StatusCondition::Sleep(3);
         b.player_stages.attack = 2;
         b.player_seeded = true;
-        b.player_trapped = 3;
         b.player_perish = 2;
         b.player_encore = Some(("TACKLE".into(), 2));
-        // Baton swap: buffs stay, non-passing locks are shed.
+        b.player_trapped = 3;
+        b.player_sub = 25;
+        b.player_focus = true;
+        b.player_cursed = true;
+        b.player_ingrain = true;
+        b.player_locked = true;
+        b.player_stockpile = 2;
+        b.player_nightmare = true;
+        b.player_status = StatusCondition::Confusion(3);
+        // Baton swap: the whitelist rides along, everything else is shed.
         b.try_switch_with(1, true).unwrap();
         assert_eq!(b.player_stages.attack, 2, "stages passed");
-        assert!(b.player_seeded, "seed passed");
-        assert_eq!(b.player_trapped, 3, "bind passed");
-        assert_eq!(b.player_perish, 0, "perish not passed");
+        assert!(b.player_seeded, "leech seed passed");
+        assert_eq!(b.player_perish, 2, "the perish counter passed");
+        assert_eq!(b.player_sub, 25, "the substitute passed");
+        assert!(b.player_focus, "focus energy passed");
+        assert!(b.player_cursed, "curse passed");
+        assert!(b.player_ingrain, "rooted passed");
+        assert!(b.player_locked, "escape prevention passed");
+        assert!(
+            matches!(b.player_status, StatusCondition::Confusion(_)),
+            "confusion passed, got {:?}",
+            b.player_status
+        );
+        assert_eq!(b.player_trapped, 0, "bind is not passed");
         assert!(b.player_encore.is_none(), "encore not passed");
+        assert_eq!(b.player_stockpile, 0, "stockpile not passed");
+        assert!(!b.player_nightmare, "nightmare not passed");
+    }
+
+    /// A switch-in clears the whole volatile set (`SwitchInClearSetData`,
+    /// src/battle_main.c:2329-2441): the ENCORE-through-switch case the old
+    /// reset list missed, plus the incoming mon's own primary status coming
+    /// up off its party row (`switchindataupdate`,
+    /// data/battle_scripts_1.s:2874-2884).
+    #[test]
+    fn a_switch_in_clears_the_volatile_set() {
+        let d = dex();
+        let c = chart();
+        let party = || {
+            vec![
+                Mon::new(&d, "SNORLAX", 30, &["TACKLE"]),
+                Mon::new(&d, "PIDGEY", 20, &["GUST"]),
+            ]
+        };
+        let mut b = Battle::new(&d, party(), "ODDISH", 20, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(9);
+        b.player.speed = 200;
+        // The lead wears one of each volatile the ROM's list names.
+        b.player_encore = Some(("TACKLE".into(), 3));
+        b.player_disabled = Some(("GUST".into(), 3));
+        b.player_taunted = 3;
+        b.player_tormented = true;
+        b.player_sub = 40;
+        b.player_ingrain = true;
+        b.player_nightmare = true;
+        b.player_stockpile = 2;
+        b.player_love = 2;
+        b.player_focus = true;
+        b.player_cursed = true;
+        b.player_locked = true;
+        b.player_imprison = true;
+        b.player_destiny = true;
+        b.player_grudge = true;
+        b.player_chargeup = Some("SOLAR_BEAM".into());
+        b.player_last_move = Some("TACKLE".into());
+        b.bide_phase = 1;
+        b.try_switch(1).expect("the swap lands");
+        assert!(b.player_encore.is_none(), "ENCORE is shed");
+        assert!(b.player_disabled.is_none(), "DISABLE is shed");
+        assert_eq!(b.player_taunted, 0, "TAUNT is shed");
+        assert!(!b.player_tormented, "TORMENT is shed");
+        assert_eq!(b.player_sub, 0, "SUBSTITUTE is shed");
+        assert!(!b.player_ingrain, "INGRAIN is shed");
+        assert!(!b.player_nightmare, "NIGHTMARE is shed");
+        assert_eq!(b.player_stockpile, 0, "STOCKPILE is shed");
+        assert_eq!(b.player_love, 0, "infatuation is shed");
+        assert!(!b.player_focus, "FOCUS_ENERGY is shed");
+        assert!(!b.player_cursed, "CURSE is shed");
+        assert!(!b.player_locked, "escape prevention is shed");
+        assert!(!b.player_imprison, "IMPRISON is shed");
+        assert!(!b.player_destiny, "DESTINY_BOND is shed");
+        assert!(!b.player_grudge, "GRUDGE is shed");
+        assert!(b.player_chargeup.is_none(), "the charge is shed");
+        assert!(b.player_last_move.is_none(), "gLastMoves is MOVE_NONE");
+        assert_eq!(b.bide_phase, 0, "BIDE is shed");
+        // …so the successor is not dragged into the old ENCORE's move, which
+        // it never knew.
+        b.player.moves = vec![("GUST".to_string(), 20)];
+        let steps = b.plan_turn(&d, &c, "GUST");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::Attack { move_name, .. } if move_name == "GUST")),
+            "the fresh mon picks its own move"
+        );
+        // A poisoned mon that switches out and back keeps its poison.
+        let mut b = Battle::new(&d, party(), "ODDISH", 20, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(9);
+        b.player_status = StatusCondition::Poison;
+        b.try_switch(1).expect("out");
+        assert_eq!(b.player_status, StatusCondition::None, "the fresh mon is healthy");
+        assert_eq!(b.party[1].status, Some(StatusCondition::Poison), "the poison stayed on the row");
+        b.try_switch(1).expect("back in");
+        assert_eq!(b.player_status, StatusCondition::Poison, "…and comes back up with it");
+    }
+
+    /// The foe's own switch-in runs the same clear, and the mon that steps
+    /// out keeps its primary status on the party row — a poisoned foe that
+    /// comes back is still poisoned.
+    #[test]
+    fn an_enemy_switch_keeps_the_status_and_sheds_the_volatiles() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "CHARMANDER", 30, &["GROWL"])];
+        let bench = vec![
+            Mon::new(&d, "ODDISH", 28, &["TACKLE"]),
+            Mon::new(&d, "SQUIRTLE", 28, &["WATER_GUN"]),
+        ];
+        let mut b = Battle::new_trainer(&d, party, bench, "TESTER".into(), 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Poison;
+        b.enemy_encore = Some(("TACKLE".into(), 3));
+        b.enemy_taunted = 3;
+        b.enemy_sub = 30;
+        b.enemy_last_move = Some("TACKLE".into());
+        b.enemy_perish = 1; // ShouldSwitchIfPerishSong drags the mon out
+        b.plan_turn(&d, &c, "GROWL");
+        assert!(
+            b.enemy_queue
+                .iter()
+                .any(|m| m.status == Some(StatusCondition::Poison)),
+            "the outgoing mon kept its poison on the row: {:?}",
+            b.enemy_queue.iter().map(|m| (&m.species, m.status)).collect::<Vec<_>>()
+        );
+        assert_eq!(b.enemy_status, StatusCondition::None, "the fresh mon is healthy");
+        assert!(b.enemy_encore.is_none(), "the successor is not encored");
+        assert_eq!(b.enemy_taunted, 0, "…nor taunted");
+        assert_eq!(b.enemy_sub, 0, "…nor behind the old substitute");
+        assert!(b.enemy_last_move.is_none(), "…and its gLastMoves is MOVE_NONE");
     }
 
     /// PURSUIT on a switch turn: the foe's chosen pursuit strikes the
@@ -33818,6 +34243,68 @@ mod tests {
                 .any(|s| matches!(s, Step::ShowText(t) if t.contains("INTIMIDATE"))),
             "so the ability never runs"
         );
+    }
+
+    /// INTIMIDATE drops one ATTACK stage on *every* entry, whatever the
+    /// target's stage already is (`BattleScript_IntimidateActivates`,
+    /// data/battle_scripts_1.s:3985-4001: `statbuffchange` refuses only at the
+    /// -6 floor, and the SUBSTITUTE / CLEAR_BODY / HYPER_CUTTER / WHITE_SMOKE
+    /// gates sit in front of it at :3990-3993).
+    #[test]
+    fn intimidate_drops_attack_on_every_entry() {
+        let d = dex();
+        let c = chart();
+        let build = |attack: i8, ability: Option<&str>, sub: u16| {
+            let mut party = vec![
+                Mon::new(&d, "SNORLAX", 30, &["TACKLE"]),
+                Mon::new(&d, "TAUROS", 30, &["TACKLE"]),
+            ];
+            party[1].ability = Some("INTIMIDATE".into());
+            let mut b = Battle::new(&d, party, "RATTATA", 22, 5);
+            b.enemy.hp = 500;
+            b.enemy.max_hp = 500;
+            b.enemy.moves = vec![("SPLASH".into(), 30)];
+            b.enemy_status = StatusCondition::Sleep(9);
+            b.enemy_stages.attack = attack;
+            b.enemy.ability = ability.map(|s| s.to_string());
+            b.enemy_sub = sub;
+            b.pending_switch = Some(1);
+            b
+        };
+        // A rotating Intimidate: the target is already at -1 and drops again.
+        let mut b = build(-1, None, 0);
+        b.plan_turn(&d, &c, "TACKLE");
+        assert_eq!(b.enemy_stages.attack, -2, "the second entry drops again");
+        // A target that boosted to +1 is dragged back down.
+        let mut b = build(1, None, 0);
+        b.plan_turn(&d, &c, "TACKLE");
+        assert_eq!(b.enemy_stages.attack, 0, "a boosted target still gets cut");
+        // The floor is the only silent refusal.
+        let mut b = build(-6, None, 0);
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert_eq!(b.enemy_stages.attack, -6, "already floored");
+        assert!(
+            !steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("INTIMIDATE"))),
+            "and the ROM's fail branch prints nothing"
+        );
+        // Guards: a substitute (silent) and the three abilities (each states
+        // itself).
+        let mut b = build(0, None, 20);
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert_eq!(b.enemy_stages.attack, 0, "a substitute blocks the drop");
+        assert!(
+            !steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("INTIMIDATE"))),
+            "silently"
+        );
+        for ability in ["CLEAR_BODY", "HYPER_CUTTER", "WHITE_SMOKE"] {
+            let mut b = build(0, Some(ability), 0);
+            let steps = b.plan_turn(&d, &c, "TACKLE");
+            assert_eq!(b.enemy_stages.attack, 0, "{ability} blocks the drop");
+            assert!(
+                steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains(ability))),
+                "…and says so"
+            );
+        }
     }
 
     /// IMPRISON: moves the imprisoner knows are barred to the foe; the
@@ -35869,12 +36356,121 @@ mod tests {
         b2.enemy.hp = 500;
         b2.enemy.max_hp = 500;
         b2.plan_turn(&d, &c, "FORESIGHT");
-        assert!(b2.foresight_enemy, "foresight set");
+        assert!(b2.enemy_foresight, "foresight set");
         b2.enemy_stages.evasion = 3;
         let steps = b2.plan_turn(&d, &c, "TACKLE");
         // With foresight, no evasion-based miss is guaranteed; just ensure
         // the turn resolves with an attack step.
         assert!(steps.iter().any(|s| matches!(s, Step::Attack { move_name, .. } if move_name == "TACKLE")), "attack resolves");
+    }
+
+    /// FORESIGHT / ODOR_SLEUTH's type half in singles: a marked GHOST takes
+    /// NORMAL and FIGHTING hits. The `TYPE_FORESIGHT` row of
+    /// sTypeEffectiveness breaks the table walk before the NORMAL→GHOST and
+    /// FIGHTING→GHOST rows it guards (src/battle_main.c:422 +
+    /// src/battle_script_commands.c:1305-1313), and the mark rides on the
+    /// battler either side identified (`Cmd_setforesight`, :8127-8130).
+    #[test]
+    fn foresight_lets_normal_moves_hit_ghosts_in_singles() {
+        let d = dex();
+        let c = chart();
+        // Without the mark a NORMAL move bounces off a GHOST.
+        let party = vec![Mon::new(&d, "RATICATE", 30, &["HYPER_FANG"])];
+        let mut b = Battle::new(&d, party, "GASTLY", 20, 5);
+        b.enemy.moves = vec![("SPLASH".to_string(), 40)];
+        b.enemy.hp = 300;
+        b.enemy.max_hp = 300;
+        let steps = b.plan_turn(&d, &c, "HYPER_FANG");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::Attack { move_name, eff_x10: 0, damage: 0, .. } if move_name == "HYPER_FANG")),
+            "an unmarked ghost is immune"
+        );
+        assert_eq!(b.enemy.hp, 300, "and takes nothing");
+        // The player's FORESIGHT marks the foe; the same move now lands.
+        b.player.moves = vec![("FORESIGHT".to_string(), 20), ("HYPER_FANG".to_string(), 20)];
+        b.player_stages.accuracy = 6; // FORESIGHT itself still has to connect
+        b.plan_turn(&d, &c, "FORESIGHT");
+        b.player_stages.accuracy = 0;
+        assert!(b.enemy_foresight, "the foe is identified");
+        let steps = b.plan_turn(&d, &c, "HYPER_FANG");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::Attack { move_name, damage, .. } if move_name == "HYPER_FANG" && *damage > 0)),
+            "the marked ghost takes the normal hit"
+        );
+        assert!(b.enemy.hp < 300, "…and it costs HP");
+        // The other direction: the foe identifies the player's ghost and its
+        // own NORMAL strike lands.
+        let party = vec![Mon::new(&d, "GASTLY", 20, &["SPLASH"])];
+        let mut b = Battle::new(&d, party, "RATICATE", 30, 5);
+        b.player.hp = 300;
+        b.player.max_hp = 300;
+        b.enemy.moves = vec![("FORESIGHT".to_string(), 20)];
+        b.enemy_stages.accuracy = 6;
+        b.plan_turn(&d, &c, "SPLASH");
+        b.enemy_stages.accuracy = 0;
+        assert!(b.player_foresight, "the player's ghost is identified");
+        b.enemy.moves = vec![("HYPER_FANG".to_string(), 20)];
+        let steps = b.plan_turn(&d, &c, "SPLASH");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::Attack { attacker_is_player: false, move_name, damage, .. } if move_name == "HYPER_FANG" && *damage > 0)),
+            "the foe's normal move lands on the marked ghost"
+        );
+        assert!(b.player.hp < 300, "…and it costs HP");
+    }
+
+    /// FORESIGHT's accuracy half in either direction: a marked battler's
+    /// evasion stops counting (`STATUS2_FORESIGHT`, the accuracy check at
+    /// src/battle_script_commands.c:1045-1052), so a strike that a +6
+    /// evasive target used to dodge always lands.
+    #[test]
+    fn foresight_cancels_the_marked_evasion_in_singles() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "RATICATE", 30, &["FORESIGHT", "SCRATCH"])];
+        let mut b = Battle::new(&d, party, "GASTLY", 20, 5);
+        b.enemy.hp = 9999;
+        b.enemy.max_hp = 9999;
+        b.enemy_status = StatusCondition::Sleep(255);
+        b.enemy_stages.evasion = 6;
+        b.player.moves = vec![("FORESIGHT".to_string(), 40), ("SCRATCH".to_string(), 200)];
+        // Unmarked, the +6 evasion cuts SCRATCH's 100% to a third and the
+        // strike misses now and then. The battle's RNG is seeded, so the count
+        // below is stable.
+        let mut misses = 0;
+        for _ in 0..60 {
+            let steps = b.plan_turn(&d, &c, "SCRATCH");
+            misses += steps
+                .iter()
+                .filter(|s| matches!(s, Step::Attack { attacker_is_player: true, missed: true, .. }))
+                .count();
+        }
+        assert!(misses > 0, "an unmarked +6 evasion still dodges: {misses} misses in 60");
+        // Marked, every strike connects.
+        b.player_stages.accuracy = 6;
+        b.plan_turn(&d, &c, "FORESIGHT");
+        b.player_stages.accuracy = 0;
+        assert!(b.enemy_foresight, "the foe is identified");
+        let before = b.enemy.hp;
+        for i in 0..20 {
+            let steps = b.plan_turn(&d, &c, "SCRATCH");
+            let dodged: Vec<&str> = steps
+                .iter()
+                .filter_map(|s| match s {
+                    Step::Attack { attacker_is_player: true, move_name, missed: true, .. } => {
+                        Some(move_name.as_str())
+                    }
+                    _ => None,
+                })
+                .collect();
+            assert!(
+                dodged.is_empty(),
+                "the marked battler can't dodge (strike {i}): {dodged:?} acc={} eva={} marked={}",
+                b.player_stages.accuracy,
+                b.enemy_stages.evasion,
+                b.enemy_foresight
+            );
+        }
+        assert!(b.enemy.hp < before, "20 landed strikes cost HP");
     }
 
     /// ERUPTION: power scales linearly with current HP.

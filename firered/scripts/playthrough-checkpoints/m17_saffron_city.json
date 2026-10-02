@@ -8,7 +8,7 @@
       "species": "CHARIZARD",
       "level": 39,
       "max_hp": 113,
-      "hp": 50,
+      "hp": 46,
       "attack": 75,
       "defense": 70,
       "speed": 102,
@@ -21,7 +21,7 @@
       "moves": [
         [
           "SCRATCH",
-          12
+          13
         ],
         [
           "CUT",
@@ -29,7 +29,7 @@
         ],
         [
           "EMBER",
-          21
+          20
         ],
         [
           "METAL_CLAW",
@@ -37,7 +37,7 @@
         ]
       ],
       "status": "Paralysis",
-      "exp": 55984,
+      "exp": 55608,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -69,7 +69,7 @@
       "egg_steps": 0,
       "evs": [
         36,
-        56,
+        55,
         51,
         198,
         45,
@@ -372,6 +372,10 @@
       [
         "ANTIDOTE",
         4
+      ],
+      [
+        "SUPER_POTION",
+        2
       ],
       [
         "POTION",
@@ -1000,7 +1004,7 @@
     4
   ],
   "total_steps": 15195,
-  "play_frames": 2249769,
+  "play_frames": 2238642,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

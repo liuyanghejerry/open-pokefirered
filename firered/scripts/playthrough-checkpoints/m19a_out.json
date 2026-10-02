@@ -1,15 +1,15 @@
 {
-  "map": "CeladonCity",
-  "x": 34,
-  "y": 22,
-  "facing": 0,
+  "map": "CeladonCity_PokemonCenter_1F",
+  "x": 7,
+  "y": 4,
+  "facing": 1,
   "party": [
     {
       "species": "CHARIZARD",
       "level": 41,
       "max_hp": 118,
-      "hp": 0,
-      "attack": 80,
+      "hp": 118,
+      "attack": 79,
       "defense": 74,
       "speed": 107,
       "sp_atk": 98,
@@ -29,15 +29,15 @@
         ],
         [
           "EMBER",
-          17
+          25
         ],
         [
           "METAL_CLAW",
           35
         ]
       ],
-      "status": "None",
-      "exp": 62745,
+      "status": null,
+      "exp": 65928,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 205,
+      "friendship": 206,
       "ivs": [
         0,
         0,
@@ -68,12 +68,12 @@
       "is_egg": false,
       "egg_steps": 0,
       "evs": [
-        37,
-        60,
+        40,
         59,
-        202,
+        60,
+        206,
         45,
-        5
+        7
       ],
       "pp_ups": [
         0,
@@ -86,14 +86,14 @@
     },
     {
       "species": "ODDISH",
-      "level": 20,
-      "max_hp": 51,
-      "hp": 0,
-      "attack": 22,
-      "defense": 31,
-      "speed": 19,
-      "sp_atk": 40,
-      "sp_def": 31,
+      "level": 19,
+      "max_hp": 48,
+      "hp": 48,
+      "attack": 21,
+      "defense": 30,
+      "speed": 18,
+      "sp_atk": 38,
+      "sp_def": 30,
       "type_ids": [
         12,
         3
@@ -117,7 +117,7 @@
         ]
       ],
       "status": null,
-      "exp": 5863,
+      "exp": 5404,
       "known_moves": [
         "TACKLE"
       ],
@@ -151,7 +151,7 @@
         4,
         11,
         1,
-        1
+        0
       ],
       "pp_ups": [
         0,
@@ -164,14 +164,14 @@
     },
     {
       "species": "RATICATE",
-      "level": 23,
-      "max_hp": 63,
-      "hp": 49,
-      "attack": 52,
-      "defense": 38,
-      "speed": 59,
-      "sp_atk": 33,
-      "sp_def": 37,
+      "level": 22,
+      "max_hp": 61,
+      "hp": 61,
+      "attack": 50,
+      "defense": 37,
+      "speed": 57,
+      "sp_atk": 32,
+      "sp_def": 36,
       "type_ids": [
         0,
         0
@@ -187,15 +187,15 @@
         ],
         [
           "QUICK_ATTACK",
-          29
+          30
         ],
         [
           "HYPER_FANG",
           15
         ]
       ],
-      "status": "None",
-      "exp": 12996,
+      "status": null,
+      "exp": 11513,
       "known_moves": [
         "TACKLE"
       ],
@@ -204,7 +204,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 132,
+      "friendship": 130,
       "ivs": [
         22,
         18,
@@ -224,8 +224,8 @@
       "is_egg": false,
       "egg_steps": 0,
       "evs": [
-        2,
-        47,
+        0,
+        46,
         0,
         75,
         2,
@@ -282,7 +282,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 148,
+      "friendship": 149,
       "ivs": [
         17,
         19,
@@ -371,7 +371,7 @@
       ],
       [
         "ANTIDOTE",
-        3
+        2
       ],
       [
         "POTION",
@@ -465,14 +465,14 @@
     "TEAM_ROCKET_GRUNT_7",
     "TEAM_ROCKET_GRUNT_18",
     "TEAM_ROCKET_GRUNT_12",
-    "TEAM_ROCKET_GRUNT_8",
+    "TEAM_ROCKET_GRUNT_13",
     "TEAM_ROCKET_GRUNT_16",
     "TEAM_ROCKET_GRUNT_17",
     "BOSS_GIOVANNI"
   ],
   "picked_items": [],
   "ledges_hopped": 5,
-  "money": 20536,
+  "money": 15864,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -705,7 +705,7 @@
     ],
     [
       "GAME_STAT_USED_POKECENTER",
-      72
+      71
     ],
     [
       "GAME_STAT_USED_CUT",
@@ -912,7 +912,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      1
+      3
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -920,7 +920,7 @@
     ],
     [
       "VAR_RESULT",
-      0
+      2
     ],
     [
       "VAR_STARTER_MON",
@@ -1037,8 +1037,8 @@
     7,
     4
   ],
-  "total_steps": 16011,
-  "play_frames": 2314276,
+  "total_steps": 16168,
+  "play_frames": 2292523,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [
