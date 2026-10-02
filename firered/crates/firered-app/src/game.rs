@@ -46443,6 +46443,128 @@ mod tests {
         assert_ne!(g.flags.get("FLAG_SYS_USE_STRENGTH"), Some(true), "cleared");
     }
 
+    /// M1063 量到的最近一处推石点：**园长的家**（`FuchsiaCity_WardensHouse`）的
+    /// (11,6) 是 `pushable_boulder`，它守着自己的壁龛 (11,5)——壁龛里是 RARE CANDY
+    /// 那口球，只能从石头这一格进（(10,5)/(11,4)/(12,5) 都是墙）。面向西按 A 把它
+    /// 推到 (10,6)，壁龛就通了：这正是 m27（金牙 → HM04）收尾那一次实测。
+    #[test]
+    fn the_wardens_boulder_opens_the_rare_candy_nook() {
+        let mut g = game_on("FuchsiaCity_WardensHouse", 12, 6);
+        let boulders = |g: &FireRedGame| {
+            on_field(g)
+                .filter(|n| n.sprite_name == "pushable_boulder")
+                .map(|n| n.tile())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(boulders(&g), vec![(11, 6)], "the house's one boulder");
+        // 石头在，壁龛里的球就被它挡着：站不进去。
+        assert!(collide_at(&g, 11, 6), "the boulder blocks the nook's mouth");
+        // 没用 STRENGTH：纹丝不动（原作里连提示都没有）。
+        step(&mut g, GbButton::Left, 3);
+        assert_eq!(boulders(&g), vec![(11, 6)], "no STRENGTH, no push");
+        settle_bump(&mut g);
+        // 队伍菜单 → STRENGTH：`FLAG_SYS_USE_STRENGTH` 起来（原作 `TryPushBoulder` 的门）。
+        g.party[0].moves.push(("STRENGTH".to_string(), 10));
+        g.set_flag("FLAG_BADGE04_GET"); // the party page's own badge gate
+        press(&mut g, GbButton::Left); // face the boulder for the menu's check
+        open_mon_menu(&mut g);
+        assert_eq!(pick_mon_row(&mut g, "STRENGTH"), None, "the page closes");
+        page_out(&mut g, 200);
+        assert_eq!(g.flags.get("FLAG_SYS_USE_STRENGTH"), Some(true));
+        // 一按：石头走一格到 (10,6)，玩家跟进它原来的格子，壁龛通了。
+        press(&mut g, GbButton::Left);
+        step(&mut g, GbButton::Left, 3);
+        wait_for_the_push(&mut g);
+        assert_eq!(boulders(&g), vec![(10, 6)], "one push, one tile west");
+        assert!(!collide_at(&g, 11, 6), "the nook's mouth is open now");
+        // 落点进存档（`DoBoulderFinish` 的 `boulder_moves`）。
+        let restored = SaveState::from_json(&g.to_save().to_json()).unwrap();
+        assert!(
+            restored.boulder_moves.iter().any(|b| {
+                b.map == "FuchsiaCity_WardensHouse"
+                    && b.x == 11
+                    && b.y == 6
+                    && b.nx == 10
+                    && b.ny == 6
+            }),
+            "boulder move recorded"
+        );
+    }
+
+    /// M1063：金牙那口球（`SafariZone_West` 的 (28,14)，`SafariZone_West_EventScript_ItemGoldTeeth`
+    /// → `finditem ITEM_GOLD_TEETH`）挂在西北那片高地上，只有 NORTH 区的**西口**
+    /// (10,34)/(11,34) → WEST (30,5)/(31,5) 这一点能到：从西口落点 (31,5) 沿 x=31
+    /// 的走道下去十一格就是它，而东口 (38,5) 那边连不到（同 M1050 的单口判据）。
+    #[test]
+    fn the_gold_teeth_ball_hangs_off_the_west_mouth_only() {
+        let g = game_on("SafariZone_West", 31, 5);
+        let snap = g.debug_map_snapshot();
+        let elev: Vec<&str> = snap["elev"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r.as_str().unwrap())
+            .collect();
+        let mut seen = std::collections::HashSet::new();
+        let mut q = std::collections::VecDeque::from([(31i32, 5i32)]);
+        seen.insert((31, 5));
+        while let Some((x, y)) = q.pop_front() {
+            for (dx, dy) in [(0i32, -1i32), (0, 1), (-1, 0), (1, 0)] {
+                let to = (x + dx, y + dy);
+                if !(0..g.map.map_width() as i32).contains(&to.0)
+                    || !(0..g.map.map_height() as i32).contains(&to.1)
+                    || seen.contains(&to)
+                    || !elevation_step_ok(&g, (x, y), to)
+                {
+                    continue;
+                }
+                seen.insert(to);
+                q.push_back(to);
+            }
+        }
+        assert!(seen.contains(&(28, 15)), "the ball's own approach is eleven steps down the lane");
+        assert!(seen.contains(&(12, 8)), "and the Secret House's region is the same one");
+        // 那口球本身：脚本名与它的隐藏旗标（`finditem` 的链）。
+        let ball = g
+            .events
+            .objects
+            .iter()
+            .find(|o| (o.x, o.y) == (28, 14))
+            .expect("the GOLD TEETH's ball is on the map");
+        assert_eq!(ball.script, "SafariZone_West_EventScript_ItemGoldTeeth");
+        assert_eq!(ball.flag.as_deref(), Some("FLAG_HIDE_SAFARI_ZONE_WEST_GOLD_TEETH"));
+        assert_eq!(ball.item.as_deref(), Some("GOLD_TEETH"));
+        assert_eq!(elev[15].split_at(28).1.chars().next().unwrap(), '3', "the ball's ground");
+    }
+
+    /// M1063 量到的推石点现状：**Route 20 的 OnTransition** 会在每次过海时重置
+    /// 海之洞穴的落石链（`ResetSeafoamBouldersForB3F/B4F`，语料里的可跑脚本：
+    /// `call_if_unset FLAG_STOPPED_SEAFOAM_B3F_CURRENT` → 把 B1F/B2F/B3F 三对的
+    /// 隐藏旗标立起来、1F 那一对放回去），所以 m24 过海之后洞里只剩 1F 的两块
+    /// (22,12)/(32,9) —— 作业单推荐的 B1F/B2F 那两块*不在图上*。
+    #[test]
+    fn route_20s_reset_leaves_only_the_first_floor_boulders() {
+        let mut g = game_on("Route20", 100, 12);
+        // 引擎自己的 `enter_map` 才是 OnTransition 的落点：从 1F 走出来过一次。
+        g.enter_map("SeafoamIslands_1F", 6, 21);
+        let boulders = |g: &FireRedGame| {
+            on_field(g)
+                .filter(|n| n.sprite_name == "pushable_boulder")
+                .map(|n| n.tile())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(boulders(&g), vec![(22, 12), (32, 9)], "1F's pair stands");
+        g.enter_map("Route20", 100, 12); // 过海 -> OnTransition
+        assert!(g.has_flag("FLAG_HIDE_SEAFOAM_B1F_BOULDER_1"));
+        assert!(g.has_flag("FLAG_HIDE_SEAFOAM_B2F_BOULDER_1"));
+        g.enter_map("SeafoamIslands_B1F", 10, 6);
+        assert!(boulders(&g).is_empty(), "B1F's boulders are hidden again");
+        g.enter_map("SeafoamIslands_B2F", 7, 4);
+        assert!(boulders(&g).is_empty(), "B2F's too");
+        assert_eq!(boulders(&game_on("SeafoamIslands_1F", 6, 21)), vec![(22, 12), (32, 9)],
+                   "1F's pair is what a Route 20 crossing leaves");
+    }
+
     /// M811：队伍菜单里那几行不需要眼前对象的秘传技，按原作的 `SetUpFieldMove_*`
     /// 接上——FLASH（洞窟且未点灯）、TELEPORT（`Overworld_MapTypeAllowsTeleportAndFly`
     /// 的四种地图 + 有回复点）、DIG（有脱出点）、SWEET SCENT（永不拒绝）。拒绝时印

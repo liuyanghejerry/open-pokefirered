@@ -3,17 +3,19 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1057，2026-10-02）**：
+**当前状态（M1063，2026-10-02）**：
 **本文件自 M592 起不再逐轮追加** —— M593 起的逐里程碑记录在
 `docs/regression-mNNN/notes.md`（每片一目录，含原作依据、逐帧账、门控数字与遗留）。
 本节数字以最新一片为准。
 
-* **单测**：app **1559** passed / 0 failed / 11 ignored（M1055 加 5 条：Surf 的帧数、水面遇敌表、
+* **单测**：app **1562** passed / 0 failed / 11 ignored（M1055 加 5 条：Surf 的帧数、水面遇敌表、
   大宅的石像状态机、B3F 的方向性挡格；M1056 加 1 条：每个循环都自带回绕点；M1057 加 3 条：
   IMPRISON 只锁共享招的两支、大宅 B1F 的"出路=开关的另一态"、红莲馆员没有视线；M1059 加 3 条：
   常磐馆门的六枚判据、旋转箭头房的两条走位、GIOVANNI 的胜利链；**M1060 加 6 条、按原作改写 4 条**:
   DISABLE/ENCORE/SPITE 改读 gLastMoves、换人清 volatile（含 BATON_PASS 白名单与对手状态回写）、
-  INTIMIDATE 每次进场都降、FORESIGHT 的两半——含一般/格斗打幽灵那半）、
+  INTIMIDATE 每次进场都降、FORESIGHT 的两半——含一般/格斗打幽灵那半；**M1063 加 3 条**：园长家
+  (11,6) 的石头推一格开 RARE CANDY 壁龛、金牙那口球只挂在 WEST 区西北那一片（西口进）、
+  Route 20 的 OnTransition 重置后海之洞穴只剩 1F 两块石头）、
   data **322** passed。
 * **音频**（M1056）：91 首 BGM 全部 **13379 Hz / 6-bit BFP**（ROM 自己的混音率；原先 52 首停在
   8000 Hz 16-bit、17 首低到 6000–12000 Hz），总量 **63,721,632 B（60.77 MiB）= 64 MiB 闸门的
@@ -22,14 +24,18 @@
 * **视觉 oracle**：**79 场景、严格模式、逐张 0 px**（唯一非零是 `battle_transition_trainer`
   的 **2 px** 老账，`worst_frame` 73），其中 **20 张逐帧（seq）窗口、共 1496 帧**；
   校准 3/3。
-* **内容回归 39/39**（M1054 加 `safari-zone-exit-scene`——狩猎地带的出园戏；M1055 加
-  `pokemon-mansion-statue-switches`——大宅四层石像的开关状态机与 SECRET KEY）；
-  **playthrough 26/26**（m01–m26、19 段、**606 战 / 20 白屏**（并行段各自的骰子，只报
-  不断言）、墙钟 **288.6 s**；检查点 **63 档**（M1059 抓的那份 = 26 里程碑 + 37 子边界）；
-  切点钉在 `scripts/playthrough-plan.json`）。线性权威门最近一次实测（M1061/M1062 的
-  驱动加固后）**26/26、558 战 / 23 白屏、2345.8 s（39 分 6 秒）**；
-  Blaine 段 `--from m25b_quiz` **PASS（11.6 s、1 战、0 白屏）**。
-* **电池 22 阶段全过**（最近一轮 **30 分 4 秒、exit 0**，证据 `/tmp/m1062/battery/`；
+* **内容回归 40/40**（M1054 加 `safari-zone-exit-scene`——狩猎地带的出园戏；M1055 加
+  `pokemon-mansion-statue-switches`——大宅四层石像的开关状态机与 SECRET KEY；M1063 加
+  `warden-house-boulder-push`——队伍页 STRENGTH（缺徽章相也钉了）→ 园长家的石头推一格 →
+  RARE CANDY，重跑 66.1 s 全过）；
+  **playthrough 27/27**（m01–m27、22 段、**648 战 / 20 白屏**（并行段各自的骰子，只报
+  不断言）、最慢段 **287.0 s**、整趟 340.3 s；检查点 **68 档**（M1063 抓的那份 = 27 里程碑 +
+  41 子边界）；切点钉在 `scripts/playthrough-plan.json`）。线性权威门最近一次实测（M1063 的
+  抓档那趟）**27/27、598 战 / 23 白屏、2784.2 s（46 分 24 秒）**；
+  m27 单腿 `--from m26_earth_badge --until m27_strength` **PASS（233.5 s、43 战、0 白屏）**，
+  两个子边界续跑 `--from m27d_warden` **PASS（1.6 s）**、`--from m27a_road --until m27b_safari`
+  **PASS（12.3 s）**。
+* **电池 22 阶段全过**（最近一轮 **32 分 4 秒、exit 0**，证据 `/tmp/m1063/battery2/`；
   M1056 起多了一档秒级的 `bgm_audit`：91 首逐首 rate/位深/循环点/前奏 + 总量 ≤64 MiB）。
 * **网页版**：https://liuyanghejerry.github.io/open-pokefirered/ —— 用
   `make -C crates/firered-web deploy` 发布当前工作树的 release（流程见

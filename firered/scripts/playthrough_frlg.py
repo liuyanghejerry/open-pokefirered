@@ -78,12 +78,18 @@ Milestones:
                   answered (door 1's wrong answer fought off against QUINN);
                   BLAINE beaten — the Volcano Badge + TM38
   m26_earth_badge BILL's island scene answered no, Cinnabar's Center/Mart
-                  taken; the land road home — Route 21's two halves surfed
-                  north, Pallet Town and Route 1 walked: Viridian City, healed
-                  and restocked; the gym's door (badges 2..7) and its ArrowPad
-                  room solved — the middle lane, BLACK BELT TAKASHI's column
-                  and the way round his vacated row-2 seat; GIOVANNI beaten —
-                  the Earth Badge (the eighth) + TM26
+    taken; the land road home — Route 21's two halves surfed north, Pallet Town
+    and Route 1 walked: Viridian City, healed and restocked; the gym's door
+    (badges 2..7) and its ArrowPad room solved — the middle lane, BLACK BELT
+    TAKASHI's column and the way round his vacated row-2 seat; GIOVANNI beaten —
+    the Earth Badge (the eighth) + TM26
+  m27_strength  the land road home walked back south (Viridian's forest crossing,
+    Pewter, Route 3, Mt Moon's east crossing, Cerulean, Route 5's gate house,
+    Saffron, Routes 8 and 12..15) into Fuchsia; the Safari Zone's ¥500 ticket and
+    its four-area road to the WEST area's own lane, the GOLD TEETH's ball taken
+    and the visit closed; the WARDEN's house: the teeth handed over for HM04 —
+    STRENGTH taught, armed from the party page and the house's own boulder pushed
+    one tile (the RARE CANDY nook it opens is the proof)
 
 Exit 0 only when every milestone is reached. Wild battles are fought with
 real A taps; a whiteout consumes a retry and the run replans from the map
@@ -157,6 +163,16 @@ MILESTONES = [
                         "BLACK BELT TAKASHI's own column and the way round his "
                         "vacated row-2 seat; GIOVANNI beaten: the Earth Badge "
                         "(the eighth) + TM26"),
+    ("m27_strength", "the land road home walked — Viridian's forest crossing to "
+                     "Pewter, Route 3 and Mt Moon's east crossing, Cerulean and "
+                     "Route 5's gate house: Saffron, Route 8's road and Routes "
+                     "12..15 down into Fuchsia; the Safari Zone's ¥500 ticket and "
+                     "its four-area road to the WEST area's own lane, the GOLD "
+                     "TEETH's ball taken and the visit's own way out; the WARDEN's "
+                     "house: the teeth handed over for HM04 — STRENGTH taught to "
+                     "the lead, armed from the party page, and the house's own "
+                     "boulder pushed one tile west (the RARE CANDY nook it opens "
+                     "is the proof)"),
 ]
 
 # `--from`'s "no checkpoint at all" marker: the segment opens a new game (the
@@ -298,6 +314,32 @@ SUB_BOUNDARIES = {
                      "by the (19,14)/(19,2) pads, and row 2's corridor west "
                      "through the seat itself: GIOVANNI's own doorway (2,3); "
                      "the leader's fight is the leg's tail"),
+    ],
+    "m27_strength": [
+        ("m27a_road", "the road home's land half walked south: Viridian's own "
+                      "Center and Mart, Route 2 and Viridian Forest crossed "
+                      "into Pewter (its Center healed), Route 3's zigzag and "
+                      "Mt Moon's east crossing (1F -> B1F -> B2F -> B1F's east "
+                      "half), Route 4's one-way ledge hop into Cerulean (its "
+                      "Center healed and its Mart's shelf taken), the burgled "
+                      "house's hole into the south strip, Route 5's lane south "
+                      "through its own gate house into Saffron (its Center), "
+                      "Route 8's road east into Lavender (its Center and Mart) "
+                      "and Routes 12/13/14/15 down into Fuchsia, healed at its "
+                      "own Center"),
+        ("m27b_safari", "the Safari Zone's own ticket paid (¥500 and the 600 "
+                        "steps), the visit's four-area road walked — CENTER "
+                        "east into EAST, north into NORTH and through its "
+                        "western mouth into the WEST area — at the GOLD "
+                        "TEETH's own lane on the plateau's west wall (the ball "
+                        "itself is the next part's)"),
+        ("m27c_teeth", "the GOLD TEETH's ball taken and the hatched visit "
+                       "closed: the zone's four areas walked back out of the "
+                       "house and Fuchsia's own Center's heal, on the city's "
+                       "street with the teeth in the bag"),
+        ("m27d_warden", "the WARDEN's own house: his counter row faced, the "
+                        "gibberish asked and answered, the teeth handed over — "
+                        "HM04 in the bag and the exchange's own flag up"),
     ],
 }
 
@@ -12124,6 +12166,634 @@ def m26_earth_badge(g, ev, resume=None):
     ev("m26", st)
 
 
+# ── m27: the road home, the WARDEN's GOLD TEETH and HM04 (STRENGTH) ─────
+#
+# m26 left the player on GIOVANNI's mat with Kanto's eight badges; this leg
+# pays a debt M1057 §8 recorded: the WARDEN's GOLD TEETH and the HM04 they buy
+# — the field move Victory Road's boulders want.  The road back to Fuchsia is
+# the **land** one (the work order's own suggestion; the ferry does not exist
+# and neither does HM02 in this party's bag — the notes record both), walked
+# south on the roads m06/m08/m09 and m22 already built: Viridian's north gate
+# and Viridian Forest (`cross_forest`, m06's own walk), Pewter (its Center's
+# heal), Route 3's zigzag and Mt Moon's east crossing (`to_mt_moon` + the
+# three hops of m09 — B1F's west half is joined to the east one only through
+# B2F, which is why the (22,18) stair is on the way), Route 4's one-way ledge
+# into Cerulean (its Center healed, its Mart's shelf taken) and then the leg's
+# own new road: Cerulean's south strip.  The (26,32) tree is the *shortcut*
+# into it and `m13_cerulean_south_lane` — the burgled house's back-wall hole —
+# is the way the retail route takes (the cut tree's tile is not needed at all;
+# the notes record both), Route 5 runs south to its own gate house
+# (`Route5_SouthEntrance`, `LAYOUT_SAFFRON_CITY_NORTH_SOUTH_ENTRANCE`) and
+# Saffron City's north gate; Saffron's Center and `saffron_to_lavender` (m22's
+# helper) put the player on Route 8 and in Lavender (Center + Mart), and
+# `lavender_to_route12` + `route12_gate_bypass` + `road_to_fuchsia` walk
+# Routes 12/13/14/15 down into Fuchsia exactly as m22's leg once did (the
+# beast off its road since then).
+#
+# The Safari Zone is one ticket's worth of steps (¥500 = the 600 the counter's
+# `try_enter_safari` hands over).  The walk in is m22's four-area road stopped
+# one area early (`safari_to_west`: the CENTER area's long way east into EAST,
+# north into NORTH and through its **western** mouth — the only mouth the
+# GOLD TEETH's own corridor hangs off, `elev_aware` on every hop because the
+# WEST area's plateau is ringed with cliffs) — and the ball itself is eleven
+# steps down the mouth landing's own (31,y) lane: `SafariZone_West`'s (28,14),
+# `SafariZone_West_EventScript_ItemGoldTeeth` (`finditem ITEM_GOLD_TEETH`,
+# reference `data/scripts/item_ball_scripts.inc:213-215`), faced from (28,15).
+# The walk out is `safari_leave` (m23's own, whose WEST branch is the same
+# walk backwards): the whole round trip fits the 600 with the margin the
+# notes' §3 measures, and a visit that does time out is still handed to the
+# house by the port's `TimesUp` scene (M1054), so the teeth are in the bag
+# either way.
+#
+# The WARDEN's house (`FuchsiaCity`'s (33,31)) is the leg's last room, and it
+# holds **the closest legal boulder in the game**: `FuchsiaCity_WardensHouse`
+# (11,6) is a `pushable_boulder` whose own nook — (11,5), the RARE CANDY ball
+# — is entered *through* it.  Stand east of it at (12,6), arm STRENGTH from
+# the party page (`pick_field_move` -> the port's `SetUpFieldMove` STRENGTH
+# branch -> `EventScript_FldEffStrength` -> `FLAG_SYS_USE_STRENGTH`, the
+# ROM's own gate for `TryPushBoulder`), and one press west walks the boulder
+# to (10,6): the push is the ROM's one-tile scene (the player's 16-frame
+# walk-in-place, the boulder's `MOVE_SPEED_SLOWER` step, the dust puff and
+# `SE_M_STRENGTH`, ported in `try_push_boulder`/`finish_boulder_push`).  The
+# Seafoam Islands' B1F/B2F boulders the work order recommended are *not on the
+# map* in this save — Route 20's OnTransition reset (`ResetSeafoamBouldersFor-
+# B3F/B4F`, the port's `SEAFOAM_RESET_*`, game.rs) has their `FLAG_HIDE_*` set,
+# which is what M1055's crossing walked past; the nearest pair outside the
+# house is 1F's (22,12)/(32,9), and the notes record both sites' measured
+# state.  The nook's RARE CANDY is the leg's last proof that the way opened.
+ROUTE5_GATE_STAND = (24, 31)             # the gate house's north door (24,32)
+ROUTE5_GATE_AISLE = (4, 4)               # inside: the (4,1) landing's column
+ROUTE5_GATE_OUT = (4, 8)                 # ...and the (4,9) door -> Saffron
+PEWTER_CENTER_DOOR = (17, 25)
+MTMOON_1F_STAIR = (5, 6)                 # 1F -> B1F (m09's own first hop)
+MTMOON_B1F_DOWN = (22, 18)               # B1F's west half -> B2F
+MTMOON_B2F_UP = (5, 10)                  # B2F -> B1F's east half
+MTMOON_B1F_OUT = (45, 4)                 # B1F's east half -> Route 4
+ROUTE4_LEDGE = (76, 9)                   # Route 4's one-way hop to Cerulean
+SAFARI_TEETH = (28, 14)                  # the GOLD TEETH's own ball
+SAFARI_TEETH_STAND = (28, 15)            # ...faced from its south tile
+FUCHSIA_WARDEN_STAND = (33, 32)          # FuchsiaCity w8 (33,31) -> the house
+WARDEN = (3, 5)                          # the WARDEN himself
+WARDEN_STAND = (3, 6)                    # ...faced from below
+WARDEN_BOULDER = (11, 6)                 # the house's own pushable boulder
+WARDEN_BOULDER_STAND = (12, 6)           # its east side (the push's own tile)
+WARDEN_BOULDER_LAND = (10, 6)            # ...and where one push puts it
+WARDEN_RARE_CANDY = (11, 5)              # the ball the boulder's nook hides
+
+
+def leave_viridian_gym(g, item=None):
+    """Viridian's own gym floor back to the city: the entrance row's (17,22)
+    `MB_SOUTH_ARROW_WARP` mat — stand on the row above it, face down and press
+    (the port's `arrow_warp_direction` fires the fade warp).  It is the same
+    mat m26 walked in through, and the room's own trainers are behind the
+    party, so the walk out is a plain BFS over the pads."""
+    for _ in range(10):
+        st = g.st()
+        m = st["map"]
+        if m == "ViridianCity":
+            return step_off_warp(g)
+        if m == "ViridianCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "ViridianCity_Gym":
+            walk(g, 17, 21, tries=900, item=item, avoid=False)
+            g.face("down")
+            g.d.press("down")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m27 cannot leave Viridian's gym from {g.pos()}")
+    require(g.st()["map"] == "ViridianCity",
+            f"Viridian's own street never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def mt_moon_east_half(g):
+    """m09's own read of the cave: B1F's two halves are joined **through B2F**,
+    so a BFS that cannot reach the (45,5) door from where the player stands
+    means the (22,18) stair down is the way across."""
+    st = g.st()
+    if st["map"] != "MtMoon_B1F":
+        return True
+    try:
+        g.bfs(g.grid(), (st["x"], st["y"]), (45, 5), True, blocked=set())
+    except AssertionError:
+        return False
+    return True
+
+
+def mt_moon_east(g, item=None, mark=None):
+    """Mt Moon's own east crossing, the way m09 built it: 1F's (5,6) stair down
+    into B1F's west half, the (22,18) stair into B2F and the (5,10) stair back
+    up into B1F's **east** half, then the (45,4) door out onto Route 4.  The
+    DOME FOSSIL is m09's errand, already behind the party, so the fossil room
+    is not on this walk."""
+    for _ in range(8):
+        st = g.st()
+        m = st["map"]
+        if m == "Route4":
+            return st
+        if m == "Route4_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "MtMoon_1F":
+            enter_warp(g, MTMOON_1F_STAIR, "up", expect_map="MtMoon_B1F",
+                       item=item)
+        elif m == "MtMoon_B1F":
+            if mt_moon_east_half(g):
+                enter_warp(g, MTMOON_B1F_OUT, "up", expect_map="Route4",
+                           item=item)
+            else:
+                enter_warp(g, MTMOON_B1F_DOWN, "right", expect_map="MtMoon_B2F",
+                           item=item)
+        elif m == "MtMoon_B2F":
+            enter_warp(g, MTMOON_B2F_UP, "up", expect_map="MtMoon_B1F",
+                       item=item)
+        else:
+            raise Replan(f"m27 cannot cross Mt Moon from {g.pos()}")
+    require(g.st()["map"] == "Route4",
+            f"Mt Moon's east door never came: {g.pos()}")
+    return g.st()
+
+
+def route4_to_cerulean(g, item=None):
+    """Route 4's own road east: the cave door's piece is joined to Cerulean's
+    by the one-way ledge at (76,10) — stand at (76,9), press down, the jump
+    carries two tiles (m09's own hop) — then the flat walk to the city's west
+    edge.  Idempotent: a player already east of the ledge walks the last
+    stretch alone."""
+    for _ in range(6):
+        st = g.st()
+        m = st["map"]
+        if m == "CeruleanCity":
+            return step_off_warp(g)
+        if m == "Route4_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "Route4":
+            try:
+                g.nav_to(ROUTE4_LEDGE[0], ROUTE4_LEDGE[1], tries=200, item=item)
+            except AssertionError:
+                pass                    # already east of the ledge
+            st = g.st()
+            if (st["x"], st["y"]) == ROUTE4_LEDGE:
+                g.face("down")
+                g.d.press("down")
+                g.step(36)
+                g.wait("control_ready", 600, must=False)
+                require(g.pos()[2] >= 11,
+                        f"the ledge hop did not land: {g.pos()}")
+            g.nav_to(106, 10, tries=300, item=item)
+            walk_to_map(g, "right", "CeruleanCity", presses=10, item=item)
+        else:
+            raise Replan(f"m27 cannot reach Cerulean from {g.pos()}")
+    require(g.st()["map"] == "CeruleanCity", f"Cerulean never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def the_land_road(g, item=None, mark=None):
+    """The road home's first half: Viridian -> Pewter -> Route 3 -> Mt Moon ->
+    Route 4 -> Cerulean, every hop an earlier leg's own helper (m06's
+    `cross_forest`, m08/m09's `to_mt_moon` and cave hops) with the two Centers
+    the walk wants (Pewter's and Cerulean's) on the way."""
+    cross_forest(g)
+    st = g.st()
+    require(st["map"] == "PewterCity", f"the forest walk: {g.pos()}")
+    heal_at_center(g, PEWTER_CENTER_DOOR, "up", "PewterCity_PokemonCenter_1F",
+                   stand=(7, 4))
+    leave_center(g)
+    to_mt_moon(g, item)                    # Pewter -> Route 3 -> MtMoon_1F
+    mt_moon_east(g, item, mark)            # the cave's own east crossing
+    route4_to_cerulean(g, item)            # Route 4's ledge -> Cerulean
+    cerulean_center(g)
+    cerulean_mart(g, potions=6, balls=0, antidotes=1)
+    st = g.st()
+    print(f"  [road] Cerulean's own kit: money {st['money']}, bag "
+          f"{st['bag'][-4:]}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    return st
+
+
+def cerulean_to_route5(g, item=None, mark=None):
+    """Cerulean's south strip onto Route 5, the way the retail route has it:
+    `m13_cerulean_south_lane` — the burgled House2's door, its back-wall hole
+    into the fenced yard, the x39/40 fence lane and the city's south strip
+    (this is the tree the (26,32) tile holds: the cut is a shortcut, not the
+    way, and this leg takes the house).  The seam press lands the player in
+    Route 5's row 0; its own lane then runs south to the gate house."""
+    m13_cerulean_south_lane(g)
+    st = g.st()
+    require(st["map"] == "Route5", f"Route 5 never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def route5_to_saffron(g, item=None, mark=None):
+    """Route 5's own lane south to its gate house and Saffron's north gate:
+    the house's north door (24,32) faced from (24,31), the (4,1) landing's
+    column walked down to the door mat (4,9) and the warp into Saffron's own
+    (34,5) — `LAYOUT_SAFFRON_CITY_NORTH_SOUTH_ENTRANCE`'s only two doors."""
+    for _ in range(8):
+        st = g.st()
+        m = st["map"]
+        if m == "SaffronCity":
+            return step_off_warp(g)
+        if m == "Route5":
+            walk(g, *ROUTE5_GATE_STAND, tries=1600, item=item)
+            g.face("down")
+            g.d.press("down")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        elif m == "Route5_SouthEntrance":
+            walk(g, *ROUTE5_GATE_AISLE, tries=400, item=item)
+            walk(g, *ROUTE5_GATE_OUT, tries=400, item=item)
+            page_scene(g)
+            take_door(g, ROUTE5_GATE_OUT, "down", "SaffronCity", item=item)
+        else:
+            raise Replan(f"m27 cannot reach Saffron from {g.pos()}")
+    require(g.st()["map"] == "SaffronCity",
+            f"Saffron's own north gate never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def the_east_road(g, item=None, mark=None):
+    """Saffron -> Lavender -> Fuchsia: the city's Center, `saffron_to_lavender`
+    (m22's helper: Route 8's west gate and the road east), Lavender's own
+    Center and Mart, and m22's own three Fuchsia hops (`lavender_to_route12`,
+    `route12_gate_bypass`, `road_to_fuchsia`)."""
+    saffron_center(g, item)
+    st = g.st()
+    require(st["map"] == "SaffronCity", f"the city's own Center: {g.pos()}")
+    saffron_to_lavender(g, item)
+    st = g.st()
+    require(st["map"] == "LavenderTown", f"Lavender never came: {g.pos()}")
+    lavender_mart(g, super_potions=4)
+    heal_at_center(g, (6, 5), "up", "LavenderTown_PokemonCenter_1F",
+                   stand=(7, 4), nurse_dir="up")
+    lavender_to_route12(g, item)
+    route12_gate_bypass(g, item)
+    road_to_fuchsia(g, item)
+    st = g.st()
+    require(st["map"] == "FuchsiaCity", f"Fuchsia never came: {g.pos()}")
+    return st
+
+
+def safari_to_west(g, item=None, mark=None):
+    """The Safari Zone's own walk from the ticket house's inner gate to the
+    WEST area's mouth landing: m22's four-area road stopped one area early —
+    the CENTER's east mouth (43,16), the EAST area's north mouth (8,10) and
+    the NORTH area's **western** mouth (10,34)/(11,34) into WEST (30,5)/(31,5),
+    which is the only mouth the GOLD TEETH's own corridor hangs off.  Every hop
+    is `elev_aware` (the WEST area's plateau is ringed with the elevation-4
+    cliffs M1050 taught the BFS)."""
+    st = g.st()
+    require(st["map"] == "SafariZone_Center", f"the zone's own CENTER: {g.pos()}")
+    step_off_warp(g)
+    walk(g, *SAFARI_EAST_STAND, tries=900, item=item, elev_aware=True)
+    take_door(g, SAFARI_EAST_STAND, "right", "SafariZone_East", item=item,
+              elev_aware=True)
+    step_off_warp(g)
+    walk(g, *SAFARI_NORTH_STAND, tries=1200, item=item, elev_aware=True)
+    take_door(g, SAFARI_NORTH_STAND, "left", "SafariZone_North", item=item,
+              elev_aware=True)
+    step_off_warp(g)
+    walk(g, *SAFARI_WEST_STAND, tries=1200, item=item, elev_aware=True)
+    take_door(g, SAFARI_WEST_STAND, "down", "SafariZone_West", item=item,
+              elev_aware=True)
+    step_off_warp(g)
+    return g.st()
+
+
+def safari_teeth(g, item=None, mark=None):
+    """The GOLD TEETH's own ball: the mouth landing's (31,y) lane eleven steps
+    south — the plateau's west wall on the party's left — into the ball's
+    corridor at (28,14), faced from (28,15) and paged through the ROM's own
+    `finditem` scene (`Std_FindItem` -> `EventScript_PickUpItem`).  The ball's
+    own object flag is what says it left the map."""
+    st = g.st()
+    require(st["map"] == "SafariZone_West", f"the WEST area: {g.pos()}")
+    walk(g, *SAFARI_TEETH_STAND, tries=900, item=item, elev_aware=True)
+    require(g.npc_at(*SAFARI_TEETH) is not None,
+            f"the GOLD TEETH's ball is not at {SAFARI_TEETH}: {g.pos()}")
+    take_item_ball(g, *SAFARI_TEETH, approach="up", item=item)
+    require(g.bag_count("GOLD_TEETH") == 1,
+            f"the GOLD TEETH never came: {g.st()['bag'][-6:]}")
+    require("FLAG_HIDE_SAFARI_ZONE_WEST_GOLD_TEETH" in g.st()["flags"],
+            "the ball's own hide flag (the object left the map)")
+    return g.st()
+
+
+def warden_hm04(g, item=None, mark=None):
+    """The WARDEN's own house: the GOLD TEETH handed over for HM04.
+
+    He stands at (3,5) behind his counter row; the first box is the cartridge's
+    own gibberish question (`FuchsiaCity_WardensHouse_Text_HifFuffHefifoo`,
+    `MSGBOX_YESNO` — YES keeps the conversation going) and, with the teeth's
+    ball flag up, the next press runs the hand-over: the fanfare, "The WARDEN
+    popped in his teeth!", the `giveitem_msg` for HM04 and the exchange's own
+    flags (`removeitem ITEM_GOLD_TEETH`).  The port's Warden is the hand-written
+    routine the interaction dispatch owns (`game.rs`), so what stands here is
+    its story flag `got_hm04` — the notes record the difference from the
+    corpus script's `FLAG_GOT_HM04`."""
+    for _ in range(8):
+        st = g.st()
+        m = st["map"]
+        if m == "FuchsiaCity_WardensHouse":
+            break
+        if m == "FuchsiaCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "FuchsiaCity":
+            take_door(g, FUCHSIA_WARDEN_STAND, "up",
+                      "FuchsiaCity_WardensHouse", item=item)
+        else:
+            raise Replan(f"m27 cannot reach the WARDEN's house from {g.pos()}")
+    require(g.st()["map"] == "FuchsiaCity_WardensHouse",
+            f"the WARDEN's house never came: {g.pos()}")
+    for _ in range(200):
+        st = g.st()
+        if g.bag_count("HM04"):
+            break
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st.get("dchoice_live"):
+            # MSGBOX_YESNO's grid: YES on top.  The answer does not matter to
+            # the hand-over (the branch keys on the teeth's own flag), but a
+            # player answers the question they were asked.
+            for _ in range(6):
+                cur = g.st().get("dchoice_cursor", 0)
+                if cur == 0:
+                    break
+                g.d.press("up" if cur > 0 else "down")
+                g.step(6)
+            g.d.press("a")
+            g.step(10)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if clear_prompts(g):
+            continue
+        if (st["x"], st["y"]) != WARDEN_STAND:
+            walk(g, *WARDEN_STAND, tries=400, item=item)
+            continue
+        if g.npc_at(*WARDEN) is None:
+            raise Replan(f"the WARDEN is not at his own counter: {g.pos()}")
+        g.face("up")
+        g.d.press("a")
+        g.step(12)
+    st = g.st()
+    require(g.bag_count("HM04") == 1, f"HM04 never came: {st['bag'][-6:]}")
+    require(g.bag_count("GOLD_TEETH") == 0,
+            f"the teeth were not handed over: {st['bag'][-6:]}")
+    for _ in range(200):
+        st = g.st()
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if clear_prompts(g):
+            continue
+        break
+    return g.st()
+
+
+def boulder_tiles(g):
+    """Every pushable boulder's tile on the current map (the debug NPC
+    snapshot's `sprite` is the object's own sprite name, `pushable_boulder`)."""
+    return sorted((n["x"], n["y"]) for n in g.d.npcs()
+                  if n.get("sprite") == "pushable_boulder")
+
+
+def warden_push(g, item=None, mark=None):
+    """HM04 taught, then the WARDEN's house's own boulder pushed one tile west.
+
+    The two halves are the ROM's own pair: **using** STRENGTH arms the field
+    (`EventScript_UseStrength` -> `setflag FLAG_SYS_USE_STRENGTH`, the gate
+    `TryPushBoulder` reads) and **walking into** the boulder starts the push
+    (`StartStrengthAnim` -> `Task_BumpBoulder`: the player's 16-frame
+    walk-in-place, the boulder's `MOVE_SPEED_SLOWER` step, the dust puff and
+    `SE_M_STRENGTH`; `DoBoulderFinish` persists the move).  Facing it from
+    (12,6) and pressing west is the one push the room is built for: the nook
+    it opens is (11,5)'s RARE CANDY ball, which `take_item_ball` then takes.
+    The mon that learns HM04 is the lead — its EMBER slot (index 2) is the
+    special move this party's physical answers never use."""
+    st = g.st()
+    require(g.bag_count("HM04") == 1, f"HM04 is not in the bag: {st['bag'][-5:]}")
+    lead = st["party"][0]
+    if "STRENGTH" not in lead["moves"]:
+        moves = g.teach_machine("HM04", slot=0, forget=2)
+        require("STRENGTH" in moves,
+                f"HM04 never taught STRENGTH: {lead} -> {moves}")
+        print(f"  [warden] HM04 taught {lead['sp']}: {lead['moves']} -> {moves}",
+              flush=True)
+    require(g.bag_count("HM04") == 1, "an HM is not consumed")
+    before = boulder_tiles(g)
+    require(WARDEN_BOULDER in before,
+            f"the house's own boulder is not at {WARDEN_BOULDER}: {before}")
+    walk(g, *WARDEN_BOULDER_STAND, tries=400, item=item)
+    g.face("left")
+    pick_field_move(g, "STRENGTH", slot=0)
+    for _ in range(240):
+        st = g.st()
+        if st["mode"] == "dialog":
+            g.tap("a")                      # Text_MonUsedStrengthCanMoveBoulders
+            continue
+        if st["mode"] == "menu":
+            g.d.press("b")
+            g.step(6)
+            continue
+        if (st["mode"] == "overworld" and not st.get("script")
+                and not st.get("locked")):
+            break
+        g.step(4)
+    require("FLAG_SYS_USE_STRENGTH" in g.st()["flags"],
+            f"using STRENGTH never armed the field: "
+            f"{[f for f in g.st()['flags'] if 'STRENGTH' in f]}")
+    st = g.st()
+    require((st["x"], st["y"]) == WARDEN_BOULDER_STAND,
+            f"the party left the boulder's own side: {g.pos()}")
+    g.d.press("left")
+    for _ in range(240):
+        st = g.st()
+        if g.in_battle_chain(st):
+            road_battle(g, item=item, floor=0.6)
+            continue
+        if clear_prompts(g):
+            continue
+        if WARDEN_BOULDER not in boulder_tiles(g):
+            break
+        g.step(4)
+    after = boulder_tiles(g)
+    print(f"  [warden] the push: {before} -> {after}, player {g.pos()}, "
+          f"steps={st['steps']}", flush=True)
+    require(WARDEN_BOULDER not in after,
+            f"the boulder never left {WARDEN_BOULDER}: {after}")
+    require(after == [WARDEN_BOULDER_LAND],
+            f"the push's own landing is {WARDEN_BOULDER_LAND}: {after}")
+    # The persisted chain is the save's (`boulder_moves`), which is what the
+    # archive this leg writes will carry: read it back off the save file.  The
+    # landing (`DoBoulderFinish`) runs when the boulder's own 24-frame step
+    # ends, so the bookkeeping is a few frames behind the tile the snapshot
+    # shows: the loop gives the scene its frames before it reads the save.
+    moves = []
+    for _ in range(60):
+        g.step(10)
+        g.save()
+        saved = json.loads(g.save_path.read_text())
+        moves = [m for m in saved.get("boulder_moves", [])
+                 if m.get("map") == "FuchsiaCity_WardensHouse"]
+        if any(m.get("x") == WARDEN_BOULDER[0]
+               and m.get("y") == WARDEN_BOULDER[1]
+               and m.get("nx") == WARDEN_BOULDER_LAND[0]
+               and m.get("ny") == WARDEN_BOULDER_LAND[1] for m in moves):
+            break
+    require(any(m.get("x") == WARDEN_BOULDER[0] and m.get("y") == WARDEN_BOULDER[1]
+                and m.get("nx") == WARDEN_BOULDER_LAND[0]
+                and m.get("ny") == WARDEN_BOULDER_LAND[1] for m in moves),
+            f"the push was not persisted: {saved.get('boulder_moves')}")
+    # The nook the boulder was guarding: the RARE CANDY ball at (11,5).
+    take_item_ball(g, *WARDEN_RARE_CANDY, approach="up", item=item)
+    require(g.bag_count("RARE_CANDY") == 1,
+            f"the nook never opened: {g.st()['bag'][-6:]}")
+    return g.st()
+
+
+def m27_strength(g, ev, resume=None):
+    """The road home, the WARDEN's GOLD TEETH and HM04: STRENGTH.
+
+    It starts where m26 left the player (Viridian's gym floor, the eighth
+    badge and TM26 in hand) and its four sub-boundaries are its own edges: the
+    road home's land half (`m27a_road` — Viridian's forest walk to Pewter,
+    Mt Moon's east crossing, Cerulean, Route 5's gate house, Saffron and
+    Routes 8/12/13/14/15 down to Fuchsia), the Safari Zone walked to the GOLD
+    TEETH's own ground (`m27b_safari` — the ¥500 ticket's 600 steps and the
+    four-area road to the WEST area's plateau lane), the ball and the walk
+    back out (`m27c_teeth` — `finditem`, `safari_leave` and Fuchsia's Center),
+    and the WARDEN's house (`m27d_warden` — his counter, the exchange and
+    HM04's flag).  The leg's tail is the move itself: STRENGTH taught to the
+    lead, used from the party page to arm `FLAG_SYS_USE_STRENGTH`, and the
+    house's own boulder pushed one tile west — the RARE CANDY nook it opens
+    is the last check."""
+    trainers0 = g.st()["trainers"]
+
+    def the_road():
+        st = g.st()
+        require(st["map"] == "ViridianCity_Gym", f"m26 left the party here: {g.pos()}")
+        require("FLAG_BADGE08_GET" in st["flags"], "the eighth badge still stands")
+        require(g.bag_count("TM26") == 1, f"TM26 is in the bag: {st['bag'][-5:]}")
+        leave_viridian_gym(g, road_item(g))
+        viridian_center(g, road_item(g))
+        viridian_mart(g, potions=3, antidotes=1, item=road_item(g))
+        the_land_road(g, road_item(g), mark)
+        cerulean_to_route5(g, road_item(g), mark)
+        route5_to_saffron(g, road_item(g), mark)
+        the_east_road(g, road_item(g), mark)
+        fuchsia_center(g, road_item(g))
+        st = g.st()
+        require(st["map"] == "FuchsiaCity", f"Fuchsia's own street: {g.pos()}")
+        print(f"  [road] Fuchsia again: money {st['money']}, bag "
+              f"{st['bag'][-5:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+        at_boundary(g, "m27a_road")
+
+    def the_safari():
+        mark_safari = g.st()["money"]
+        safari_enter(g, road_item(g), mark)
+        st = g.st()
+        require(st["safari"][0] == 1,
+                f"the ticket's own visit: {st['safari']}")
+        print(f"  [safari] the ticket: money {mark_safari} -> {st['money']}, "
+              f"safari {st['safari']}, bag {st['bag'][-4:]}", flush=True)
+        safari_to_west(g, road_item(g), mark)
+        st = g.st()
+        print(f"  [safari] the WEST area: safari {st['safari']}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+        at_boundary(g, "m27b_safari")
+
+    def the_teeth():
+        safari_teeth(g, road_item(g), mark)
+        st = g.st()
+        print(f"  [safari] the GOLD TEETH: safari {st['safari']}, bag "
+              f"{st['bag'][-5:]}", flush=True)
+        safari_leave(g, road_item(g))
+        st = g.st()
+        require(st["map"] == "FuchsiaCity",
+                f"the zone's own way out: {g.pos()}")
+        require(st["safari"][0] == 0,
+                f"the visit is closed: {st['safari']}")
+        fuchsia_center(g, road_item(g))
+        st = g.st()
+        print(f"  [safari] out with the teeth: money {st['money']}, safari "
+              f"{st['safari']}, bag {st['bag'][-5:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+        at_boundary(g, "m27c_teeth")
+
+    def the_warden():
+        warden_hm04(g, road_item(g), mark)
+        st = g.st()
+        require("got_hm04" in st["flags"],
+                f"the WARDEN's own flag: "
+                f"{[f for f in st['flags'] if 'HM04' in f or 'hm04' in f]}")
+        print(f"  [warden] the exchange: money {st['money']}, bag "
+              f"{st['bag'][-5:]}, trainers {trainers0} -> {st['trainers']}",
+              flush=True)
+        at_boundary(g, "m27d_warden")
+
+    parts = [("m27a_road", the_road), ("m27b_safari", the_safari),
+             ("m27c_teeth", the_teeth), ("m27d_warden", the_warden)]
+    attempts = 4
+    for attempt in range(1, attempts + 1):
+        try:
+            mark = g.whiteouts
+            for part in leg_parts(resume, parts, "m27_strength"):
+                part()
+                if g.whiteouts > mark:
+                    raise Whiteout(g.last_whiteout)
+            warden_push(g, road_item(g), mark)
+            break
+        except (Whiteout, Replan) as e:
+            if attempt == attempts:
+                raise
+            print(f"  [road] attempt {attempt}/{attempts}: {e} — back onto the "
+                  f"road", flush=True)
+            if resume is not None:
+                edge = boundary_index(resume)
+                for sid, fn in parts:
+                    if boundary_index(sid) > edge:
+                        break
+                    try:
+                        fn()
+                    except (Whiteout, Replan) as skip:
+                        print(f"  [road] {sid} is already behind the party: "
+                              f"{skip}", flush=True)
+                        break
+    st = g.st()
+    require(st["map"] == "FuchsiaCity_WardensHouse",
+            f"the WARDEN's own house: {g.pos()}")
+    require(g.bag_count("HM04") == 1, f"HM04 in the bag: {st['bag'][-6:]}")
+    require(g.bag_count("GOLD_TEETH") == 0,
+            f"the teeth were handed over: {st['bag'][-6:]}")
+    require("got_hm04" in st["flags"],
+            f"the exchange's own flag: "
+            f"{[f for f in st['flags'] if 'HM04' in f or 'hm04' in f]}")
+    require("FLAG_SYS_USE_STRENGTH" in st["flags"],
+            "STRENGTH was used: FLAG_SYS_USE_STRENGTH")
+    require("STRENGTH" in st["party"][0]["moves"],
+            f"the lead knows STRENGTH: {st['party'][0]['moves']}")
+    require(WARDEN_BOULDER not in boulder_tiles(g),
+            f"the boulder left its own tile: {boulder_tiles(g)}")
+    require(boulder_tiles(g) == [WARDEN_BOULDER_LAND],
+            f"the push's own landing: {boulder_tiles(g)}")
+    require(g.bag_count("RARE_CANDY") == 1,
+            f"the nook's own prize: {st['bag'][-5:]}")
+    require("FLAG_HIDE_SAFARI_ZONE_WEST_GOLD_TEETH" in st["flags"],
+            "the teeth's own ball flag stands")
+    require("FLAG_GOT_HM03" in st["flags"], "the Surf HM still stands")
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 8,
+            f"the eight badges still stand: "
+            f"{[f for f in st['flags'] if 'BADGE' in f]}")
+    print(f"  [warden] HM04 (STRENGTH): money {st['money']}, bag "
+          f"{st['bag'][-6:]}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    ev("m27", st)
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -12352,6 +13022,7 @@ MILESTONE_FNS = {
     "m24_secret_key": m24_secret_key,
     "m25_volcano_badge": m25_volcano_badge,
     "m26_earth_badge": m26_earth_badge,
+    "m27_strength": m27_strength,
 }
 
 

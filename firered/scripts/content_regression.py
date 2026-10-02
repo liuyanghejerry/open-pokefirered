@@ -883,6 +883,84 @@ def warden_hm04(s):
     print("    (gibberish question -> GOLD TEETH -> HM04 received)")
 
 
+@case("warden-house-boulder-push")
+def warden_boulder_push(s):
+    """园长的家 (11,6) 的石头（M1063）：队伍页用 STRENGTH（M809 那条路，徽章门是
+    `FLAG_BADGE04_GET`——原作 `CursorCB_FieldMove` 的七条秘传技表里 STRENGTH 排第 4）
+    之后 `FLAG_SYS_USE_STRENGTH` 起来（`EventScript_UseStrength`），一按西把石头推到
+    (10,6)——原作 `TryPushBoulder` + `Task_BumpBoulder` 那一幕（玩家原地 16 帧、石头
+    `MOVE_SPEED_SLOWER` 一格、灰尘 + `SE_M_STRENGTH`，`DoBoulderFinish` 落账）——
+    它守着的壁龛 (11,5) 随之打开，里面的 RARE CANDY 那口球可以拿。全程真按键。"""
+    g = s.g
+    g.cmd(cmd="warp", map="FuchsiaCity_WardensHouse", x=12, y=6)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.cmd(cmd="give_pokemon", species="CHARMANDER", level=20,
+           moves=["STRENGTH", "SCRATCH"])
+    g.step(4)
+    boulder = lambda: [n for n in g.d.npcs() if n["sprite"] == "pushable_boulder"]
+    require(boulder() and (boulder()[0]["x"], boulder()[0]["y"]) == (11, 6),
+            f"the house's own boulder: {boulder()}")
+
+    def nook_open():
+        """石头原来那一格 (11,6) 能不能走到（NPC 也算挡格）——它就是壁龛的门。"""
+        blocked = {(n["x"], n["y"]) for n in g.d.npcs()}
+        try:
+            g.bfs(g.grid(), (12, 6), (11, 6), blocked=blocked)
+            return True
+        except AssertionError:
+            return False
+
+    require(not nook_open(), "the boulder still guards the nook")
+    # 没徽章：队伍页留在原地，石头不动。
+    g.face("left")
+    pick_field_move(g, "STRENGTH")
+    require(g.st()["mode"] == "menu", "the page stays up when the badge is missing")
+    require((boulder()[0]["x"], boulder()[0]["y"]) == (11, 6), "no badge, no push")
+    back_to_field(g)
+    # 彩虹徽章：这一选就 `setflag FLAG_SYS_USE_STRENGTH` 并印那句提示。
+    g.cmd(cmd="set_flag", name="FLAG_BADGE04_GET", value=True)
+    g.step(4)
+    g.face("left")
+    pick_field_move(g, "STRENGTH")
+    for _ in range(240):
+        st = g.st()
+        if st["mode"] == "overworld" and not st.get("script") and not st.get("locked"):
+            break
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        g.step(4)
+    require("FLAG_SYS_USE_STRENGTH" in g.st()["flags"],
+            "using STRENGTH arms the field (`EventScript_UseStrength`)")
+    s.observe("STRENGTH armed")
+    # 一按西：石头走一格到 (10,6)。
+    g.d.drive(["left"], frames=24)
+    for _ in range(300):
+        if (boulder()[0]["x"], boulder()[0]["y"]) == (10, 6):
+            break
+        g.step(4)
+    require((boulder()[0]["x"], boulder()[0]["y"]) == (10, 6),
+            f"one push, one tile west: {boulder()}")
+    require(nook_open(), "the nook is open now")
+    s.observe("boulder pushed")
+    # 壁龛里的球：站到 (11,6) 面北按 A（`finditem ITEM_RARE_CANDY`）。
+    g.nav_to(11, 6, tries=60)
+    g.face("up")
+    g.d.press("a")
+    g.step(8)
+    for _ in range(240):
+        st = g.st()
+        if s.qty("RARE_CANDY"):
+            break
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        g.step(4)
+    require(s.qty("RARE_CANDY") == 1,
+            f"the nook's own prize: {g.st()['bag']}")
+
+
 @case("cinnabar-gym-quiz-door")
 def cinnabar_quiz_door(s):
     """Cinnabar Gym quiz door 1 (pinned scripts.inc Quiz1 + text.inc): the
