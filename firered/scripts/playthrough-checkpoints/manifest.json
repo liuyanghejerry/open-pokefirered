@@ -1,10 +1,10 @@
 {
   "kind": "playthrough-checkpoints",
-  "engine_commit": "93faf08b8e202dd3de5c2bd93401740f0a94a4b1",
-  "captured_at": "2026-10-02T12:09:12+08:00",
+  "engine_commit": "5064bdf58450461bb6f5422bead8cac01e4b820c",
+  "captured_at": "2026-10-02T14:05:16+08:00",
   "captured_from": "/Users/liuyanghe02/develop/open-pokefirered/firered",
-  "command": "python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --output /tmp/m1061/capture3",
-  "capture_output": "/tmp/m1061/capture3",
+  "command": "python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --output /tmp/m1063/capture",
+  "capture_output": "/tmp/m1063/capture",
   "status": "pass",
   "segment_run": [
     "m01_boot",
@@ -32,10 +32,11 @@
     "m23_soul_badge",
     "m24_secret_key",
     "m25_volcano_badge",
-    "m26_earth_badge"
+    "m26_earth_badge",
+    "m27_strength"
   ],
-  "wall_seconds": 2345.8,
-  "battles": 558,
+  "wall_seconds": 2784.2,
+  "battles": 598,
   "whiteouts": 23,
   "checkpoints": [
     {
@@ -46,8 +47,8 @@
       "map": "PalletTown_PlayersHouse_2F",
       "x": 6,
       "y": 6,
-      "wall_seconds": 2.2,
-      "leg_seconds": 2.2
+      "wall_seconds": 2.3,
+      "leg_seconds": 2.3
     },
     {
       "id": "m02_starter",
@@ -57,8 +58,8 @@
       "map": "PalletTown_ProfessorOaksLab",
       "x": 6,
       "y": 8,
-      "wall_seconds": 7.8,
-      "leg_seconds": 5.6
+      "wall_seconds": 8.3,
+      "leg_seconds": 6.0
     },
     {
       "id": "m03_to_viridian",
@@ -68,8 +69,8 @@
       "map": "ViridianCity",
       "x": 24,
       "y": 39,
-      "wall_seconds": 19.6,
-      "leg_seconds": 11.8
+      "wall_seconds": 20.6,
+      "leg_seconds": 12.3
     },
     {
       "id": "m04_parcel",
@@ -79,7 +80,7 @@
       "map": "ViridianCity_Mart",
       "x": 4,
       "y": 3,
-      "wall_seconds": 20.7,
+      "wall_seconds": 21.7,
       "leg_seconds": 1.1
     },
     {
@@ -90,8 +91,8 @@
       "map": "PalletTown_ProfessorOaksLab",
       "x": 6,
       "y": 4,
-      "wall_seconds": 26.4,
-      "leg_seconds": 5.7
+      "wall_seconds": 27.9,
+      "leg_seconds": 6.2
     },
     {
       "id": "m06_forest",
@@ -101,8 +102,8 @@
       "map": "PewterCity",
       "x": 15,
       "y": 18,
-      "wall_seconds": 230.5,
-      "leg_seconds": 204.1
+      "wall_seconds": 248.8,
+      "leg_seconds": 220.9
     },
     {
       "id": "m07a_grind",
@@ -112,8 +113,8 @@
       "map": "PewterCity",
       "x": 17,
       "y": 25,
-      "wall_seconds": 301.7,
-      "leg_seconds": 71.2
+      "wall_seconds": 324.6,
+      "leg_seconds": 75.8
     },
     {
       "id": "m07_boulder",
@@ -123,8 +124,8 @@
       "map": "PewterCity_Gym",
       "x": 6,
       "y": 6,
-      "wall_seconds": 308.7,
-      "leg_seconds": 7.0
+      "wall_seconds": 332.2,
+      "leg_seconds": 7.6
     },
     {
       "id": "m08_route3",
@@ -134,8 +135,8 @@
       "map": "MtMoon_1F",
       "x": 18,
       "y": 37,
-      "wall_seconds": 357.6,
-      "leg_seconds": 48.9
+      "wall_seconds": 384.0,
+      "leg_seconds": 51.8
     },
     {
       "id": "m09_cerulean",
@@ -145,8 +146,8 @@
       "map": "CeruleanCity",
       "x": 0,
       "y": 20,
-      "wall_seconds": 486.7,
-      "leg_seconds": 129.1
+      "wall_seconds": 524.6,
+      "leg_seconds": 140.6
     },
     {
       "id": "m11a_grind",
@@ -156,8 +157,8 @@
       "map": "Route4",
       "x": 76,
       "y": 12,
-      "wall_seconds": 534.6,
-      "leg_seconds": 47.9
+      "wall_seconds": 577.2,
+      "leg_seconds": 52.6
     },
     {
       "id": "m11b_trainee",
@@ -167,8 +168,8 @@
       "map": "Route4",
       "x": 76,
       "y": 12,
-      "wall_seconds": 741.1,
-      "leg_seconds": 206.5
+      "wall_seconds": 801.6,
+      "leg_seconds": 224.4
     },
     {
       "id": "m11_rival",
@@ -178,8 +179,8 @@
       "map": "CeruleanCity",
       "x": 23,
       "y": 6,
-      "wall_seconds": 750.0,
-      "leg_seconds": 8.9
+      "wall_seconds": 811.2,
+      "leg_seconds": 9.6
     },
     {
       "id": "m10a_kit",
@@ -189,8 +190,8 @@
       "map": "Route24",
       "x": 11,
       "y": 39,
-      "wall_seconds": 754.1,
-      "leg_seconds": 4.1
+      "wall_seconds": 815.7,
+      "leg_seconds": 4.5
     },
     {
       "id": "m10b_caught",
@@ -200,8 +201,8 @@
       "map": "Route24",
       "x": 4,
       "y": 28,
-      "wall_seconds": 784.6,
-      "leg_seconds": 30.5
+      "wall_seconds": 848.3,
+      "leg_seconds": 32.6
     },
     {
       "id": "m10c_grind",
@@ -211,8 +212,8 @@
       "map": "Route24",
       "x": 11,
       "y": 39,
-      "wall_seconds": 1257.7,
-      "leg_seconds": 473.1
+      "wall_seconds": 1370.3,
+      "leg_seconds": 522.0
     },
     {
       "id": "m10d_ready",
@@ -222,8 +223,8 @@
       "map": "CeruleanCity",
       "x": 23,
       "y": 0,
-      "wall_seconds": 1404.3,
-      "leg_seconds": 146.6
+      "wall_seconds": 1530.6,
+      "leg_seconds": 160.3
     },
     {
       "id": "m10_cascade",
@@ -233,8 +234,8 @@
       "map": "CeruleanCity_Gym",
       "x": 8,
       "y": 7,
-      "wall_seconds": 1424.0,
-      "leg_seconds": 19.7
+      "wall_seconds": 1552.1,
+      "leg_seconds": 21.5
     },
     {
       "id": "m12_bill_ticket",
@@ -244,8 +245,8 @@
       "map": "Route25_SeaCottage",
       "x": 7,
       "y": 6,
-      "wall_seconds": 1478.3,
-      "leg_seconds": 54.3
+      "wall_seconds": 1611.6,
+      "leg_seconds": 59.5
     },
     {
       "id": "m13_captain_hm01",
@@ -255,8 +256,8 @@
       "map": "SSAnne_CaptainsOffice",
       "x": 5,
       "y": 5,
-      "wall_seconds": 1516.0,
-      "leg_seconds": 37.7
+      "wall_seconds": 1652.5,
+      "leg_seconds": 40.9
     },
     {
       "id": "m14_thunder_badge",
@@ -266,8 +267,8 @@
       "map": "VermilionCity_Gym",
       "x": 5,
       "y": 3,
-      "wall_seconds": 1534.5,
-      "leg_seconds": 18.5
+      "wall_seconds": 1672.0,
+      "leg_seconds": 19.5
     },
     {
       "id": "m15a_cerulean",
@@ -277,8 +278,8 @@
       "map": "CeruleanCity",
       "x": 29,
       "y": 28,
-      "wall_seconds": 1547.1,
-      "leg_seconds": 12.6
+      "wall_seconds": 1685.5,
+      "leg_seconds": 13.5
     },
     {
       "id": "m15_rock_tunnel",
@@ -288,8 +289,8 @@
       "map": "LavenderTown",
       "x": 6,
       "y": 5,
-      "wall_seconds": 1665.6,
-      "leg_seconds": 118.5
+      "wall_seconds": 1814.9,
+      "leg_seconds": 129.4
     },
     {
       "id": "m16_rainbow_badge",
@@ -299,8 +300,8 @@
       "map": "CeladonCity_Gym",
       "x": 6,
       "y": 5,
-      "wall_seconds": 1707.8,
-      "leg_seconds": 42.2
+      "wall_seconds": 1860.7,
+      "leg_seconds": 45.8
     },
     {
       "id": "m17_saffron_city",
@@ -310,8 +311,8 @@
       "map": "SaffronCity",
       "x": 46,
       "y": 14,
-      "wall_seconds": 1716.3,
-      "leg_seconds": 8.5
+      "wall_seconds": 1869.8,
+      "leg_seconds": 9.1
     },
     {
       "id": "m18a_gamecorner",
@@ -321,8 +322,8 @@
       "map": "CeladonCity_GameCorner",
       "x": 11,
       "y": 2,
-      "wall_seconds": 1722.0,
-      "leg_seconds": 5.7
+      "wall_seconds": 1875.8,
+      "leg_seconds": 6.0
     },
     {
       "id": "m18b_lift_key",
@@ -332,8 +333,8 @@
       "map": "RocketHideout_B4F",
       "x": 3,
       "y": 3,
-      "wall_seconds": 1727.8,
-      "leg_seconds": 5.8
+      "wall_seconds": 1881.9,
+      "leg_seconds": 6.1
     },
     {
       "id": "m18c_lift",
@@ -343,8 +344,8 @@
       "map": "RocketHideout_B4F",
       "x": 17,
       "y": 15,
-      "wall_seconds": 1734.8,
-      "leg_seconds": 7.0
+      "wall_seconds": 1889.5,
+      "leg_seconds": 7.6
     },
     {
       "id": "m18_silph_scope",
@@ -354,8 +355,8 @@
       "map": "RocketHideout_B4F",
       "x": 20,
       "y": 4,
-      "wall_seconds": 1769.2,
-      "leg_seconds": 34.4
+      "wall_seconds": 1926.7,
+      "leg_seconds": 37.2
     },
     {
       "id": "m19a_out",
@@ -365,8 +366,8 @@
       "map": "CeladonCity_PokemonCenter_1F",
       "x": 7,
       "y": 4,
-      "wall_seconds": 1773.1,
-      "leg_seconds": 3.9
+      "wall_seconds": 1930.8,
+      "leg_seconds": 4.1
     },
     {
       "id": "m19b_lavender",
@@ -376,8 +377,8 @@
       "map": "LavenderTown",
       "x": 0,
       "y": 10,
-      "wall_seconds": 1780.7,
-      "leg_seconds": 7.6
+      "wall_seconds": 1939.1,
+      "leg_seconds": 8.3
     },
     {
       "id": "m19c_tower",
@@ -387,8 +388,8 @@
       "map": "PokemonTower_6F",
       "x": 18,
       "y": 10,
-      "wall_seconds": 1799.3,
-      "leg_seconds": 18.6
+      "wall_seconds": 1959.2,
+      "leg_seconds": 20.1
     },
     {
       "id": "m19_poke_flute",
@@ -398,8 +399,8 @@
       "map": "LavenderTown",
       "x": 6,
       "y": 5,
-      "wall_seconds": 1820.5,
-      "leg_seconds": 21.2
+      "wall_seconds": 1982.1,
+      "leg_seconds": 22.9
     },
     {
       "id": "m20a_saffron",
@@ -409,8 +410,8 @@
       "map": "SaffronCity",
       "x": 8,
       "y": 28,
-      "wall_seconds": 1838.3,
-      "leg_seconds": 17.8
+      "wall_seconds": 2001.3,
+      "leg_seconds": 19.2
     },
     {
       "id": "m20b_cardkey",
@@ -420,8 +421,8 @@
       "map": "SilphCo_5F",
       "x": 21,
       "y": 21,
-      "wall_seconds": 1843.2,
-      "leg_seconds": 4.9
+      "wall_seconds": 2006.6,
+      "leg_seconds": 5.3
     },
     {
       "id": "m20c_rival",
@@ -431,8 +432,8 @@
       "map": "SilphCo_7F",
       "x": 2,
       "y": 4,
-      "wall_seconds": 1870.7,
-      "leg_seconds": 27.5
+      "wall_seconds": 2036.5,
+      "leg_seconds": 29.9
     },
     {
       "id": "m20d_giovanni",
@@ -442,8 +443,8 @@
       "map": "SilphCo_11F",
       "x": 9,
       "y": 10,
-      "wall_seconds": 1891.0,
-      "leg_seconds": 20.3
+      "wall_seconds": 2058.5,
+      "leg_seconds": 22.0
     },
     {
       "id": "m20_silph_co",
@@ -453,8 +454,8 @@
       "map": "SaffronCity",
       "x": 33,
       "y": 31,
-      "wall_seconds": 1894.6,
-      "leg_seconds": 3.6
+      "wall_seconds": 2062.5,
+      "leg_seconds": 4.0
     },
     {
       "id": "m21a_kit",
@@ -464,8 +465,8 @@
       "map": "SaffronCity",
       "x": 40,
       "y": 21,
-      "wall_seconds": 1897.8,
-      "leg_seconds": 3.2
+      "wall_seconds": 2066.0,
+      "leg_seconds": 3.5
     },
     {
       "id": "m21b_trainers",
@@ -475,8 +476,8 @@
       "map": "SaffronCity",
       "x": 46,
       "y": 13,
-      "wall_seconds": 1936.9,
-      "leg_seconds": 39.1
+      "wall_seconds": 2108.0,
+      "leg_seconds": 42.0
     },
     {
       "id": "m21c_ring",
@@ -486,8 +487,8 @@
       "map": "SaffronCity_Gym",
       "x": 14,
       "y": 12,
-      "wall_seconds": 1942.7,
-      "leg_seconds": 5.8
+      "wall_seconds": 2114.4,
+      "leg_seconds": 6.4
     },
     {
       "id": "m21_marsh_badge",
@@ -497,8 +498,8 @@
       "map": "SaffronCity",
       "x": 46,
       "y": 14,
-      "wall_seconds": 1951.0,
-      "leg_seconds": 8.3
+      "wall_seconds": 2123.4,
+      "leg_seconds": 9.0
     },
     {
       "id": "m22a_route12",
@@ -508,8 +509,8 @@
       "map": "Route12",
       "x": 14,
       "y": 69,
-      "wall_seconds": 1965.4,
-      "leg_seconds": 14.4
+      "wall_seconds": 2139.2,
+      "leg_seconds": 15.8
     },
     {
       "id": "m22b_snorlax",
@@ -519,8 +520,8 @@
       "map": "Route12",
       "x": 14,
       "y": 22,
-      "wall_seconds": 2018.6,
-      "leg_seconds": 53.2
+      "wall_seconds": 2197.1,
+      "leg_seconds": 57.9
     },
     {
       "id": "m22c_fuchsia",
@@ -530,8 +531,8 @@
       "map": "FuchsiaCity",
       "x": 25,
       "y": 31,
-      "wall_seconds": 2154.7,
-      "leg_seconds": 136.1
+      "wall_seconds": 2345.9,
+      "leg_seconds": 148.8
     },
     {
       "id": "m22d_safari",
@@ -541,8 +542,8 @@
       "map": "SafariZone_SecretHouse",
       "x": 4,
       "y": 8,
-      "wall_seconds": 2167.0,
-      "leg_seconds": 12.3
+      "wall_seconds": 2359.5,
+      "leg_seconds": 13.6
     },
     {
       "id": "m22_surf_hm",
@@ -552,8 +553,8 @@
       "map": "SafariZone_SecretHouse",
       "x": 6,
       "y": 6,
-      "wall_seconds": 2167.4,
-      "leg_seconds": 0.4
+      "wall_seconds": 2360.0,
+      "leg_seconds": 0.5
     },
     {
       "id": "m23a_out",
@@ -563,8 +564,8 @@
       "map": "FuchsiaCity",
       "x": 24,
       "y": 6,
-      "wall_seconds": 2176.1,
-      "leg_seconds": 8.7
+      "wall_seconds": 2369.6,
+      "leg_seconds": 9.6
     },
     {
       "id": "m23b_kit",
@@ -574,8 +575,8 @@
       "map": "FuchsiaCity",
       "x": 11,
       "y": 15,
-      "wall_seconds": 2182.6,
-      "leg_seconds": 6.5
+      "wall_seconds": 2376.5,
+      "leg_seconds": 6.9
     },
     {
       "id": "m23c_maze",
@@ -585,8 +586,8 @@
       "map": "FuchsiaCity_Gym",
       "x": 7,
       "y": 14,
-      "wall_seconds": 2191.4,
-      "leg_seconds": 8.8
+      "wall_seconds": 2386.2,
+      "leg_seconds": 9.7
     },
     {
       "id": "m23_soul_badge",
@@ -596,8 +597,8 @@
       "map": "FuchsiaCity_Gym",
       "x": 7,
       "y": 14,
-      "wall_seconds": 2210.8,
-      "leg_seconds": 19.4
+      "wall_seconds": 2407.7,
+      "leg_seconds": 21.5
     },
     {
       "id": "m24a_kit",
@@ -607,8 +608,8 @@
       "map": "Route19",
       "x": 15,
       "y": 13,
-      "wall_seconds": 2230.4,
-      "leg_seconds": 19.6
+      "wall_seconds": 2429.3,
+      "leg_seconds": 21.6
     },
     {
       "id": "m24b_sea",
@@ -618,8 +619,8 @@
       "map": "Route20",
       "x": 119,
       "y": 8,
-      "wall_seconds": 2243.3,
-      "leg_seconds": 12.9
+      "wall_seconds": 2443.3,
+      "leg_seconds": 14.0
     },
     {
       "id": "m24c_cave",
@@ -629,8 +630,8 @@
       "map": "Route20",
       "x": 72,
       "y": 15,
-      "wall_seconds": 2250.0,
-      "leg_seconds": 6.7
+      "wall_seconds": 2450.3,
+      "leg_seconds": 7.0
     },
     {
       "id": "m24d_cinnabar",
@@ -640,7 +641,7 @@
       "map": "CinnabarIsland",
       "x": 19,
       "y": 11,
-      "wall_seconds": 2254.2,
+      "wall_seconds": 2454.5,
       "leg_seconds": 4.2
     },
     {
@@ -651,8 +652,8 @@
       "map": "PokemonMansion_B1F",
       "x": 27,
       "y": 6,
-      "wall_seconds": 2271.0,
-      "leg_seconds": 16.8
+      "wall_seconds": 2472.9,
+      "leg_seconds": 18.4
     },
     {
       "id": "m24_secret_key",
@@ -662,8 +663,8 @@
       "map": "PokemonMansion_B1F",
       "x": 5,
       "y": 6,
-      "wall_seconds": 2272.5,
-      "leg_seconds": 1.5
+      "wall_seconds": 2474.5,
+      "leg_seconds": 1.6
     },
     {
       "id": "m25a_out",
@@ -673,8 +674,8 @@
       "map": "CinnabarIsland",
       "x": 19,
       "y": 11,
-      "wall_seconds": 2281.1,
-      "leg_seconds": 8.6
+      "wall_seconds": 2484.1,
+      "leg_seconds": 9.6
     },
     {
       "id": "m25b_quiz",
@@ -684,8 +685,8 @@
       "map": "CinnabarIsland_Gym",
       "x": 5,
       "y": 5,
-      "wall_seconds": 2291.5,
-      "leg_seconds": 10.4
+      "wall_seconds": 2495.5,
+      "leg_seconds": 11.4
     },
     {
       "id": "m25_volcano_badge",
@@ -695,8 +696,8 @@
       "map": "CinnabarIsland_Gym",
       "x": 5,
       "y": 5,
-      "wall_seconds": 2299.6,
-      "leg_seconds": 8.1
+      "wall_seconds": 2504.1,
+      "leg_seconds": 8.6
     },
     {
       "id": "m26a_viridian",
@@ -706,8 +707,8 @@
       "map": "ViridianCity",
       "x": 36,
       "y": 19,
-      "wall_seconds": 2315.4,
-      "leg_seconds": 15.8
+      "wall_seconds": 2520.6,
+      "leg_seconds": 16.5
     },
     {
       "id": "m26b_gym",
@@ -717,8 +718,8 @@
       "map": "ViridianCity_Gym",
       "x": 2,
       "y": 3,
-      "wall_seconds": 2329.6,
-      "leg_seconds": 14.2
+      "wall_seconds": 2536.2,
+      "leg_seconds": 15.6
     },
     {
       "id": "m26_earth_badge",
@@ -728,11 +729,66 @@
       "map": "ViridianCity_Gym",
       "x": 2,
       "y": 3,
-      "wall_seconds": 2345.8,
-      "leg_seconds": 16.2
+      "wall_seconds": 2554.1,
+      "leg_seconds": 17.9
+    },
+    {
+      "id": "m27a_road",
+      "file": "m27a_road.json",
+      "bytes": 30172,
+      "sha256": "795b16ddd859614f0ff2e05e7ef217ee3b42ab0708e5e4ba53fe023ba95be66b",
+      "map": "FuchsiaCity",
+      "x": 25,
+      "y": 31,
+      "wall_seconds": 2754.3,
+      "leg_seconds": 200.2
+    },
+    {
+      "id": "m27b_safari",
+      "file": "m27b_safari.json",
+      "bytes": 30228,
+      "sha256": "ecf234a162b6852b36c5ec6471a05d66b028e94c77589e820362c3f47c011bc2",
+      "map": "SafariZone_West",
+      "x": 31,
+      "y": 6,
+      "wall_seconds": 2766.5,
+      "leg_seconds": 12.2
+    },
+    {
+      "id": "m27c_teeth",
+      "file": "m27c_teeth.json",
+      "bytes": 30313,
+      "sha256": "7c46de8f1a8e9ac220b7612650124105912f3ee32914456078b3211902ce98dd",
+      "map": "FuchsiaCity",
+      "x": 25,
+      "y": 31,
+      "wall_seconds": 2780.2,
+      "leg_seconds": 13.7
+    },
+    {
+      "id": "m27d_warden",
+      "file": "m27d_warden.json",
+      "bytes": 30334,
+      "sha256": "cdf796296b03c135433350b65d1c87de044ad2d331e440a8bd21957315e3f582",
+      "map": "FuchsiaCity_WardensHouse",
+      "x": 3,
+      "y": 6,
+      "wall_seconds": 2782.6,
+      "leg_seconds": 2.4
+    },
+    {
+      "id": "m27_strength",
+      "file": "m27_strength.json",
+      "bytes": 30687,
+      "sha256": "70a84d7828dc9ad8dd3829de97fbea0bf8a1b76930a2cc7c05c2ad58e5834bb5",
+      "map": "FuchsiaCity_WardensHouse",
+      "x": 11,
+      "y": 6,
+      "wall_seconds": 2784.2,
+      "leg_seconds": 1.6
     }
   ],
-  "checkpoint_count": 63,
+  "checkpoint_count": 68,
   "resume_one": "python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --from <MID> --until <MID> --output <empty dir>",
   "resume_parallel": "python3 scripts/playthrough_parallel.py --checkpoints scripts/playthrough-checkpoints --jobs 4 --output <empty dir>",
   "recapture_when": [

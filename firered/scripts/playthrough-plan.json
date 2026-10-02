@@ -74,5 +74,17 @@
   {
     "from": "m25_volcano_badge",
     "until": "m26_earth_badge"
+  },
+  {
+    "from": "m26_earth_badge",
+    "until": "m27a_road"
+  },
+  {
+    "from": "m27a_road",
+    "until": "m27d_warden"
+  },
+  {
+    "from": "m27d_warden",
+    "until": "m27_strength"
   }
 ]
