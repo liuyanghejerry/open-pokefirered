@@ -6855,6 +6855,11 @@ impl DoubleBattle {
         out
     }
 
+    /// INTIMIDATE on entry (battle start / bench-in): every opposing battler
+    /// loses one ATTACK stage, whatever its stage already is — the ROM's
+    /// `statbuffchange` only refuses at the -6 floor — behind the
+    /// SUBSTITUTE / CLEAR_BODY / HYPER_CUTTER / WHITE_SMOKE gates
+    /// (`BattleScript_IntimidateActivates`, data/battle_scripts_1.s:3985-4011).
     fn entry_intimidate(&mut self, side: Side, slot: usize) {
         let holder = self.battler(side, slot);
         if holder.mon.ability.as_deref() != Some("INTIMIDATE") {
@@ -6866,18 +6871,40 @@ impl DoubleBattle {
         };
         let foe_side = side.other();
         for s in 0..2 {
-            let target = match foe_side {
-                Side::Enemy => format!("Foe {}", self.battler(foe_side, s).mon.display_name()),
-                Side::Player => self.battler(foe_side, s).mon.display_name().to_string(),
+            let (target, alive, sub, attack, guard) = {
+                let d = self.battler(foe_side, s);
+                let target = match foe_side {
+                    Side::Enemy => format!("Foe {}", d.mon.display_name()),
+                    Side::Player => d.mon.display_name().to_string(),
+                };
+                let guard = abilities::stat_drop_blocked(d.mon.ability.as_deref(), StatKind::Attack, -1)
+                    .then(|| {
+                        let ability = d.mon.ability.clone().unwrap_or_default();
+                        let mon = d.mon.display_name().to_string();
+                        match ability.as_str() {
+                            "HYPER_CUTTER" => {
+                                format!("{mon}'s {ability} prevents ATTACK loss!")
+                            }
+                            _ => format!("{mon}'s {ability} prevents stat loss!"),
+                        }
+                    });
+                (target, d.alive(), self.has_sub(foe_side, s), d.stages.attack, guard)
             };
-            let d = self.battler_mut(foe_side, s);
-            if d.alive() && d.stages.attack == 0 {
-                d.stages.attack = -1;
-                // `sText_PkmnCutsAttackWith` (src/battle_message.c:276) — the
-                // same line the singles print (M711).
-                self.messages
-                    .push(format!("{name}'s INTIMIDATE\ncut {target}'s ATTACK!"));
+            // `jumpifstatus2 BS_TARGET, STATUS2_SUBSTITUTE, BattleScript_IntimidateFail`
+            // prints nothing (:3990).
+            if !alive || sub || attack <= -6 {
+                continue;
             }
+            if let Some(text) = guard {
+                // `BattleScript_IntimidateAbilityFail` (:4007-4011).
+                self.messages.push(text);
+                continue;
+            }
+            self.battler_mut(foe_side, s).stages.attack = attack - 1;
+            // `sText_PkmnCutsAttackWith` (src/battle_message.c:276) — the
+            // same line the singles print (M711).
+            self.messages
+                .push(format!("{name}'s INTIMIDATE\ncut {target}'s ATTACK!"));
         }
     }
 }

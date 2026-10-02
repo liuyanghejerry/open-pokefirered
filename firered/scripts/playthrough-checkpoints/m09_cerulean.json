@@ -87,7 +87,7 @@
       "species": "PIDGEY",
       "level": 13,
       "max_hp": 35,
-      "hp": 1,
+      "hp": 17,
       "attack": 19,
       "defense": 18,
       "speed": 20,
@@ -100,7 +100,7 @@
       "moves": [
         [
           "TACKLE",
-          15
+          16
         ],
         [
           "SAND_ATTACK",
@@ -108,7 +108,7 @@
         ],
         [
           "GUST",
-          33
+          35
         ],
         [
           "QUICK_ATTACK",
@@ -615,7 +615,7 @@
     4
   ],
   "total_steps": 5244,
-  "play_frames": 638513,
+  "play_frames": 628971,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

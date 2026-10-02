@@ -515,6 +515,79 @@ class Game:
             self.step(4)
         raise AssertionError(f"the party screen never reached slot {slot}")
 
+    def revive_in_battle(self, item="REVIVE", tries=300):
+        """Use a REVIVE from the battle bag (M1061).
+
+        The port's own REVIVE arm (`battle.rs`'s `use_item`) does **not** open
+        the ROM's party chooser: it revives the **first fainted backup** —
+        `party.iter().skip(1)`, the battle's own copy — at half HP, in place,
+        and spends the turn.  The driver's `use_item_in_battle` asserts the
+        medicine family's "…was restored by N point(s)" line, which a REVIVE
+        never prints ("… is revitalized!"), so this is its own walk.  The line
+        is the assertion, plus the count the bag lost.
+
+        A bag with nothing for the arm to pick up ("It won't have any
+        effect.") leaves the counter **unspent and the bag open** — no turn is
+        taken — so the bag is closed again on the way out and the answer is
+        the empty string (`BattleRoster` is what says whether the pick was the
+        one the caller wanted; the caller decides what that means).
+
+        Both ways out leave the action menu on FIGHT: an entry left on BAG
+        would open the bag on the driver's next A (`battle_move_to`'s intro
+        paging mashes exactly that A) and the fight would drink whatever row
+        the cursor sat on."""
+        b0 = self.battle_state()
+        require(b0, f"no battle to use {item} in")
+        n0 = self.bag_count(item)
+        # a line left by an earlier refusal is not this use's answer (the same
+        # stale-box rule `use_item_in_battle` carries)
+        msg0 = " ".join((b0.get("msg") or "").split())
+        line = ""
+
+        def back_to_fight():
+            # the action menu keeps its cursor on BAG (the ROM's own
+            # behaviour) — walk it back to FIGHT, exactly as
+            # `use_item_in_battle` does
+            for _ in range(12):
+                b = self.battle_state()
+                if not b or (b.get("phase") == "menu" and not b.get("cursor")):
+                    break
+                if b.get("phase") != "menu":
+                    self.tap("a")
+                    continue
+                cur = b.get("cursor", 0)
+                self.d.press("up" if (cur & 2) else "left")
+                self.step(4)
+
+        self.battle_action("BAG")
+        self.bag_use(item)
+        for _ in range(tries):
+            b = self.battle_state()
+            if not b:
+                break
+            flat = " ".join((b.get("msg") or "").split())
+            if "revitalized" in flat:
+                line = flat
+            if b.get("bag") and "won't have any" in flat and flat != msg0:
+                # the item was refused, not spent: back out of the bag (the
+                # same way `boss_boost` closes a refused prelude)
+                for _ in range(40):
+                    b = self.battle_state()
+                    if not b or b.get("phase") != "bag":
+                        break
+                    self.d.press("b")
+                    self.step(6)
+                back_to_fight()
+                return ""
+            if b.get("phase") == "menu" and self.bag_count(item) < n0:
+                break
+            self.tap("a")
+        require(self.bag_count(item) < n0, f"{item} was not consumed")
+        require(line, f"{item}'s own line never came: "
+                      f"{(self.battle_state() or b0).get('msg')!r}")
+        back_to_fight()
+        return line
+
     def party_lead(self, slot, tries=120):
         """Make party[`slot`] the lead: START -> POKéMON -> that row -> A ->
         SWITCH -> back to the top row -> A. The field party menu's own states
@@ -753,6 +826,12 @@ class Game:
         b0 = self.battle_state()
         require(b0, f"no battle to use {item} in")
         n0 = self.bag_count(item)
+        # A refused item leaves its own line in the box (`use_item`'s
+        # "It won't have any effect.") and the port does not clear it until the
+        # battle's next action — so a *stale* line must not be read as this
+        # item's refusal (M1061: a refused REVIVE made the next potion look
+        # refused and took the fight down with it).
+        msg0 = " ".join((b0.get("msg") or "").split())
         heal = 0
         self.battle_action("BAG")
         self.bag_use(item)
@@ -767,7 +846,7 @@ class Game:
             if "restored by" in flat:
                 tail = flat.split("restored by", 1)[1].split()
                 heal = max(heal, int(tail[0]) if tail and tail[0].isdigit() else 1)
-            if b.get("bag") and "won't have any" in msg:
+            if b.get("bag") and "won't have any" in msg and flat != msg0:
                 raise AssertionError(f"{item} refused: {msg}")
             if heal == 0 and self.bag_count(item) < n0:
                 # spent, effect in flight: let the crawl land under its own

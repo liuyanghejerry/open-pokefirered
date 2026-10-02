@@ -6,14 +6,14 @@
   "party": [
     {
       "species": "CHARIZARD",
-      "level": 55,
-      "max_hp": 156,
-      "hp": 121,
-      "attack": 106,
-      "defense": 101,
-      "speed": 145,
-      "sp_atk": 135,
-      "sp_def": 100,
+      "level": 54,
+      "max_hp": 154,
+      "hp": 109,
+      "attack": 104,
+      "defense": 98,
+      "speed": 143,
+      "sp_atk": 133,
+      "sp_def": 98,
       "type_ids": [
         10,
         2
@@ -25,7 +25,7 @@
         ],
         [
           "CUT",
-          24
+          20
         ],
         [
           "EMBER",
@@ -37,9 +37,9 @@
         ]
       ],
       "status": {
-        "Confusion": 1
+        "Confusion": 2
       },
-      "exp": 162868,
+      "exp": 159085,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -50,7 +50,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 231,
+      "friendship": 233,
       "ivs": [
         0,
         0,
@@ -71,11 +71,11 @@
       "egg_steps": 0,
       "evs": [
         45,
-        69,
-        78,
-        222,
+        66,
+        75,
+        229,
         80,
-        16
+        15
       ],
       "pp_ups": [
         0,
@@ -88,14 +88,14 @@
     },
     {
       "species": "ODDISH",
-      "level": 20,
-      "max_hp": 51,
-      "hp": 51,
-      "attack": 22,
-      "defense": 31,
-      "speed": 19,
-      "sp_atk": 40,
-      "sp_def": 31,
+      "level": 19,
+      "max_hp": 48,
+      "hp": 48,
+      "attack": 21,
+      "defense": 30,
+      "speed": 18,
+      "sp_atk": 38,
+      "sp_def": 30,
       "type_ids": [
         12,
         3
@@ -119,7 +119,7 @@
         ]
       ],
       "status": null,
-      "exp": 5863,
+      "exp": 5404,
       "known_moves": [
         "TACKLE"
       ],
@@ -128,7 +128,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 121,
+      "friendship": 127,
       "ivs": [
         13,
         1,
@@ -153,7 +153,7 @@
         4,
         11,
         1,
-        1
+        0
       ],
       "pp_ups": [
         0,
@@ -166,14 +166,14 @@
     },
     {
       "species": "RATICATE",
-      "level": 23,
-      "max_hp": 63,
-      "hp": 63,
-      "attack": 52,
-      "defense": 38,
-      "speed": 59,
-      "sp_atk": 33,
-      "sp_def": 37,
+      "level": 22,
+      "max_hp": 61,
+      "hp": 61,
+      "attack": 50,
+      "defense": 37,
+      "speed": 57,
+      "sp_atk": 32,
+      "sp_def": 36,
       "type_ids": [
         0,
         0
@@ -197,7 +197,7 @@
         ]
       ],
       "status": null,
-      "exp": 12996,
+      "exp": 11513,
       "known_moves": [
         "TACKLE"
       ],
@@ -206,7 +206,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 146,
+      "friendship": 153,
       "ivs": [
         22,
         18,
@@ -226,8 +226,8 @@
       "is_egg": false,
       "egg_steps": 0,
       "evs": [
-        2,
-        47,
+        0,
+        46,
         0,
         75,
         2,
@@ -244,14 +244,14 @@
     },
     {
       "species": "PIDGEY",
-      "level": 14,
-      "max_hp": 37,
-      "hp": 37,
-      "attack": 20,
-      "defense": 19,
-      "speed": 22,
-      "sp_atk": 17,
-      "sp_def": 18,
+      "level": 13,
+      "max_hp": 35,
+      "hp": 35,
+      "attack": 19,
+      "defense": 18,
+      "speed": 20,
+      "sp_atk": 16,
+      "sp_def": 17,
       "type_ids": [
         0,
         2
@@ -275,7 +275,7 @@
         ]
       ],
       "status": null,
-      "exp": 1742,
+      "exp": 1326,
       "known_moves": [
         "TACKLE"
       ],
@@ -284,7 +284,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 165,
+      "friendship": 172,
       "ivs": [
         17,
         19,
@@ -305,7 +305,7 @@
       "egg_steps": 0,
       "evs": [
         2,
-        2,
+        1,
         3,
         8,
         0,
@@ -322,14 +322,14 @@
     },
     {
       "species": "HORSEA",
-      "level": 5,
-      "max_hp": 18,
-      "hp": 18,
-      "attack": 9,
-      "defense": 12,
-      "speed": 12,
-      "sp_atk": 12,
-      "sp_def": 8,
+      "level": 14,
+      "max_hp": 32,
+      "hp": 32,
+      "attack": 18,
+      "defense": 26,
+      "speed": 23,
+      "sp_atk": 24,
+      "sp_def": 15,
       "type_ids": [
         11,
         11
@@ -340,12 +340,16 @@
           30
         ],
         [
+          "SMOKESCREEN",
+          20
+        ],
+        [
           "SURF",
           15
         ]
       ],
       "status": null,
-      "exp": 125,
+      "exp": 2744,
       "known_moves": [
         "TACKLE"
       ],
@@ -356,20 +360,20 @@
       "champion_ribbon": false,
       "friendship": 77,
       "ivs": [
-        10,
-        4,
-        3,
-        26,
-        9,
-        14
+        1,
+        13,
+        14,
+        14,
+        2,
+        27
       ],
       "traded": false,
-      "personality": 1900708174,
+      "personality": 2693184000,
       "ot_id": 3932295394,
       "ot_name": "AAAAAAA",
       "nickname": "HORSEAAAAA",
       "met_place": "ROUTE 19",
-      "met_level": 5,
+      "met_level": 14,
       "beauty": 0,
       "is_egg": false,
       "egg_steps": 0,
@@ -387,7 +391,7 @@
         0,
         0
       ],
-      "nature": 24,
+      "nature": 0,
       "mail": null
     }
   ],
@@ -422,10 +426,6 @@
         1
       ],
       [
-        "ANTIDOTE",
-        1
-      ],
-      [
         "LIFT_KEY",
         1
       ],
@@ -447,7 +447,7 @@
       ],
       [
         "X_ATTACK",
-        1
+        6
       ],
       [
         "CARD_KEY",
@@ -456,6 +456,10 @@
       [
         "MASTER_BALL",
         1
+      ],
+      [
+        "SUPER_POTION",
+        2
       ],
       [
         "HM03",
@@ -470,12 +474,12 @@
         2
       ],
       [
-        "SECRET_KEY",
-        1
+        "HYPER_POTION",
+        2
       ],
       [
-        "HYPER_POTION",
-        3
+        "SECRET_KEY",
+        1
       ]
     ],
     "kind": "Field"
@@ -549,7 +553,7 @@
     "TEAM_ROCKET_GRUNT_7",
     "TEAM_ROCKET_GRUNT_18",
     "TEAM_ROCKET_GRUNT_12",
-    "TEAM_ROCKET_GRUNT_8",
+    "TEAM_ROCKET_GRUNT_13",
     "TEAM_ROCKET_GRUNT_16",
     "TEAM_ROCKET_GRUNT_17",
     "BOSS_GIOVANNI",
@@ -566,13 +570,12 @@
     "TEAM_ROCKET_GRUNT_19",
     "TEAM_ROCKET_GRUNT_20",
     "TEAM_ROCKET_GRUNT_21",
-    "SUPER_NERD_GLENN",
     "TEAM_ROCKET_GRUNT_28",
-    "SCIENTIST_ED",
     "TEAM_ROCKET_GRUNT_38",
-    "SCIENTIST_BEAU",
+    "SCIENTIST_ED",
     "TEAM_ROCKET_GRUNT_25",
     "RIVAL_SILPH_SQUIRTLE",
+    "SCIENTIST_BEAU",
     "TEAM_ROCKET_GRUNT_41",
     "BOSS_GIOVANNI_2",
     "PSYCHIC_PRESTON",
@@ -584,15 +587,12 @@
     "PSYCHIC_CAMERON",
     "LEADER_SABRINA",
     "FISHERMAN_NED",
-    "FISHERMAN_CHIP",
     "FISHERMAN_HANK",
     "FISHERMAN_ELLIOT",
+    "FISHERMAN_CHIP",
     "ROCKER_LUCA",
     "FISHERMAN_ANDREW",
-    "BIKER_JARED",
-    "BIRD_KEEPER_DONALD",
-    "BIKER_ERNEST",
-    "BIKER_ALEX",
+    "BIRD_KEEPER_SEBASTIAN",
     "JUGGLER_KAYDEN",
     "JUGGLER_KIRK",
     "TAMER_EDGAR",
@@ -600,14 +600,14 @@
     "TAMER_PHIL",
     "JUGGLER_SHAWN",
     "JUGGLER_NATE",
-    "SWIMMER_MALE_DEAN",
-    "SWIMMER_FEMALE_MELISSA",
-    "BURGLAR_LEWIS",
+    "SWIMMER_MALE_TONY",
+    "SWIMMER_MALE_DAVID",
+    "SWIMMER_MALE_AXLE",
     "BURGLAR_QUINN"
   ],
   "picked_items": [],
   "ledges_hopped": 5,
-  "money": 3640,
+  "money": 4540,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -694,28 +694,28 @@
     "MAROWAK",
     "HAUNTER",
     "GOLBAT",
-    "MUK",
-    "MAGNETON",
     "HYPNO",
-    "WEEZING",
+    "MAGNETON",
     "PIDGEOT",
     "ALAKAZAM",
     "BLASTOISE",
+    "WEEZING",
     "NIDORINO",
     "NIDOQUEEN",
     "SLOWBRO",
     "MR_MIME",
     "VENOMOTH",
     "POLIWAG",
-    "TENTACOOL",
     "SNORLAX",
+    "TENTACOOL",
     "ELECTRODE",
     "MAGIKARP",
-    "FARFETCHD",
-    "NIDORINA",
     "DODUO",
+    "PARASECT",
+    "CHANSEY",
+    "MUK",
     "SEAKING",
-    "PONYTA",
+    "TENTACRUEL",
     "DITTO",
     "VULPIX",
     "NINETALES"
@@ -931,7 +931,7 @@
     ],
     [
       "GAME_STAT_USED_POKECENTER",
-      84
+      81
     ],
     [
       "GAME_STAT_USED_CUT",
@@ -1190,7 +1190,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      0
+      3
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1315,8 +1315,8 @@
     7,
     4
   ],
-  "total_steps": 23598,
-  "play_frames": 2920307,
+  "total_steps": 22759,
+  "play_frames": 2840990,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [
@@ -1433,15 +1433,7 @@
       1
     ],
     [
-      "SUPER_NERD_GLENN",
-      1
-    ],
-    [
       "FISHERMAN_NED",
-      1
-    ],
-    [
-      "FISHERMAN_CHIP",
       1
     ],
     [
@@ -1453,6 +1445,10 @@
       1
     ],
     [
+      "FISHERMAN_CHIP",
+      1
+    ],
+    [
       "ROCKER_LUCA",
       1
     ],
@@ -1461,27 +1457,19 @@
       1
     ],
     [
-      "BIKER_JARED",
+      "BIRD_KEEPER_SEBASTIAN",
       1
     ],
     [
-      "BIRD_KEEPER_DONALD",
+      "SWIMMER_MALE_TONY",
       1
     ],
     [
-      "BIKER_ERNEST",
+      "SWIMMER_MALE_DAVID",
       1
     ],
     [
-      "BIKER_ALEX",
-      1
-    ],
-    [
-      "SWIMMER_MALE_DEAN",
-      1
-    ],
-    [
-      "SWIMMER_FEMALE_MELISSA",
+      "SWIMMER_MALE_AXLE",
       1
     ]
   ],

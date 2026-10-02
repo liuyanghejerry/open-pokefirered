@@ -3880,8 +3880,90 @@ def best_move(g, foe, style=None):
     return (pick(style) or pick()) if style else pick()
 
 
+class BattleRoster:
+    """The battle's own party order, as far as the driver can follow it
+    (M1061).
+
+    A trainer battle runs on a **clone** of the party (`game.rs`'s
+    `Battle::new_trainer(&self.pokedex, self.party.clone(), …)`), so the
+    `party` rows the debug state carries are frozen for the battle's whole
+    length — and both a faint's `AutoSwitchBackup` and any switch
+    (`try_switch_with`) move mons **inside the clone** with
+    `self.party.swap(0, i)` (`battle.rs`).  `order[0]` is the active mon's
+    game slot; `hp[slot]` is its bar.
+
+    That swap is what makes the port's in-battle REVIVE reach the fallen
+    lead at all (M1061): `use_item`'s REVIVE arm revives
+    `party.iter().skip(1).position(|m| m.hp == 0)` — the first fainted
+    **backup** — and the lead that just fainted was swapped into the incoming
+    mon's slot, i.e. into that range.  The ROM opens a party chooser there;
+    the port auto-targets, so the driver's job is to know where the lead went.
+
+    The bar's own `max` names who is up (`hp`/`max` are the active's), so a
+    reading whose `max` does not match the modelled active is a swap the
+    driver has to follow — a self-correcting model rather than a prediction
+    of the port's pick.
+    """
+
+    def __init__(self, party):
+        self.sp = [m.get("sp") for m in party]
+        self.max = [m.get("max") for m in party]
+        self.hp = [m.get("hp") or 0 for m in party]
+        self.order = list(range(len(party)))
+        self.pending = None
+
+    def __len__(self):
+        return len(self.order)
+
+    def active(self):
+        """The active mon's game slot."""
+        return self.order[0]
+
+    def slot_of(self, game_index):
+        """The party-screen row the battle shows for a game slot."""
+        return self.order.index(game_index)
+
+    def first_fainted(self):
+        """What the port's own REVIVE would target: `party.iter().skip(1)`
+        (the battles own order), first fainted — or None."""
+        for pos in range(1, len(self.order)):
+            if self.hp[self.order[pos]] == 0:
+                return self.order[pos]
+        return None
+
+    def expect_switch(self, slot):
+        """Tell the model a switch is coming, so the next reading's swap is
+        read as the driver's own (`try_switch_with`) rather than a faint."""
+        self.pending = slot
+
+    def observe(self, b):
+        """Follow one battle reading; returns the active mon's game slot."""
+        cur = self.order[0]
+        bar = b.get("hp")
+        m = b.get("max")
+        if self.max[cur] != m:
+            # someone else is up.  A switch the driver asked for is its own
+            # swap; anything else is a faint — the only other way the port
+            # moves the mon in slot 0, and the only proof of a faint the
+            # driver needs (the bar itself can read 0 for a *live* mon,
+            # M1044's VENOMOTH stretch).
+            if self.pending is not None:
+                j = self.pending
+                self.pending = None
+            else:
+                self.hp[cur] = 0
+                j = next((i for i in range(1, len(self.order))
+                          if self.max[self.order[i]] == m
+                          and self.hp[self.order[i]] > 0), None)
+            if j is not None and j > 0:
+                self.order[0], self.order[j] = self.order[j], self.order[0]
+        if isinstance(bar, int) and bar > 0:
+            self.hp[self.order[0]] = bar
+        return self.order[0]
+
+
 def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
-                style=None):
+                style=None, revive=False, follow_lead=False):
     """Play a road battle the way a player does: every turn take the lead's
     best answer to the mon in front (`best_move`), and drink when the bar drops
     under `floor`. `fight()` takes a *script* of picks and cannot follow a
@@ -3895,7 +3977,25 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
     lead when the HP bar the debug state carries is the lead's `max`): a boss
     room's bottle belongs to the mon that can win it, and m20 measured the
     other habit — the alternates drank four of them in the 7F rival fight while
-    dealing nothing (M1043 §4.2)."""
+    dealing nothing (M1043 §4.2).
+
+    `revive` is the boss rooms' own second life (M1061): the bag's REVIVEs are
+    spent on the lead when it falls, and the lead is switched back in once it
+    is on its feet (`BattleRoster` follows the battle's own copy of the party,
+    which is where the faint's swap puts it).  A lesson of the alternates — the
+    L13..23 bodies the road carries cannot finish a L35+ boss room.
+
+    `follow_lead` is M1062's own, and it is opt-in on purpose: with it the
+    "is the bar the lead's?" answer comes from the roster, so a **mid-battle
+    level-up** (which moves the battle's `max` while the frozen party row keeps
+    the pre-battle one) no longer reads the lead as an alternate and stops the
+    bottles — the m25 segment's attempt 1 drank none of its four bottles that
+    way.  The m20 rooms keep the old comparison: measured against the same
+    fixed dice stream, the follow-lead rule drank **5 extra HYPER POTIONs** in
+    the 7F rival fight and turned the next room (Giovanni, one attempt in the
+    M1061 capture) into five straight losses (`/tmp/m1061/m1062/capture3.log`)
+    — their archives are the state the earlier captures were made from, and the
+    m25 fight is the one that needs the rule."""
     # The faint mark `nav_to` keeps: a party that faints *inside* the battle
     # (not on the walk) still has to hand the caller a Whiteout — the wake-up
     # warp lands the player at a Center, and a walk that read that as "the hop
@@ -3904,6 +4004,13 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
     mark = g.whiteouts
     retry = 0
     fought = False
+    # The boss rooms' own second life (M1061): `revive` follows the battle's
+    # copy of the party (`BattleRoster`) so that a fallen lead can be brought
+    # back — the port's REVIVE reaches the first fainted *backup*, which is
+    # where the faint's own swap left the lead — and then switched back in.
+    roster = None
+    lead_slot = None
+    revive_refused = False
     for _ in range(max_iters):
         st = g.st()
         if g.whiteouts > mark:
@@ -3913,6 +4020,11 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
             fought = True
             b = st.get("battle") or {}
             phase = b.get("phase")
+            if revive and roster is None and mode == "battle" and st.get("party"):
+                roster = BattleRoster(st["party"])
+                lead_slot = 0
+            if roster is not None:
+                roster.observe(b)
             if phase == "nickname_ask":
                 # `trygivecaughtmonnick` (M817): row 0 is YES, step to NO
                 g.d.press("down")
@@ -3933,6 +4045,51 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                 continue
             if phase != "moves":
                 retry = 0
+            if (roster is not None and phase == "menu" and not revive_refused
+                    and roster.hp[lead_slot] == 0
+                    and roster.first_fainted() == lead_slot
+                    and g.bag_count("REVIVE") > 0):
+                # the fight's own mon is down *and* it is what the port's
+                # REVIVE would pick up: spend one on it.  The half-HP bar the
+                # port writes is its own rule (`battle.rs`'s REVIVE arm:
+                # `max_hp / 2`, floor 1) — the battle's copy of the bench is
+                # not readable from here, and the model needs it to know the
+                # mon is on its feet for the switch back in.
+                try:
+                    line = g.revive_in_battle("REVIVE")
+                except AssertionError as e:
+                    # a walk that did not land (a bag the port kept open, a
+                    # line the box did not clear): the arm is off for this
+                    # fight, the fight is not
+                    print(f"  [road] the revive did not land ({e}) — the fight "
+                          f"goes on without it", flush=True)
+                    revive_refused = True
+                    continue
+                if line:
+                    roster.hp[lead_slot] = max(1, roster.max[lead_slot] // 2)
+                    print(f"  [road] the lead is down — {line} (REVIVE "
+                          f"x{g.bag_count('REVIVE')} left)", flush=True)
+                else:
+                    print(f"  [road] the bag's REVIVE has nothing the port "
+                          f"would pick up ({roster.order}, "
+                          f"{roster.hp}) — the fight goes on without it",
+                          flush=True)
+                    revive_refused = True
+                continue
+            if (roster is not None and phase == "menu" and not revive_refused
+                    and roster.hp[lead_slot] > 0
+                    and roster.active() != lead_slot):
+                # it is back on its feet and on the bench: send it back in
+                slot = roster.slot_of(lead_slot)
+                try:
+                    roster.expect_switch(slot)
+                    g.switch_in(slot)
+                    print(f"  [road] the lead is back in (party row {slot})",
+                          flush=True)
+                except AssertionError as e:
+                    print(f"  [road] the lead never came back ({e})", flush=True)
+                    revive_refused = True
+                continue
             lead = (st.get("party") or [{}])[0]
             # The battle's own `hp` reading can fall to 0 while the mon is
             # alive: M1044's Sabrina fight read `hp 0 / max 143` for the whole
@@ -3945,10 +4102,18 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
             hp = b.get("hp", 0)
             if hp == 0 and b.get("max") == lead.get("max"):
                 hp = lead.get("hp", 0)
+            # `lead_only` asks "is the bar the lead's?".  `follow_lead` (M1062)
+            # answers it through the roster, so a mid-battle level-up does not
+            # stop the lead's bottles; every other caller keeps the frozen
+            # max comparison (`follow_lead`'s doc for the m20 measurement that
+            # keeps it opt-in).
+            lead_bar = ((roster.active() == lead_slot)
+                        if (roster is not None and follow_lead)
+                        else (b.get("max") == lead.get("max")))
             if (item is not None and phase == "menu" and hp > 0
                     and hp * 100 < b.get("max", 1) * 100 * floor
                     and g.bag_count(item) > 0
-                    and (not lead_only or b.get("max") == lead.get("max"))):
+                    and (not lead_only or lead_bar)):
                 g.use_item_in_battle(item)
                 continue
             if phase == "moves":
@@ -7128,8 +7293,12 @@ def silph_boss(g, item=None, mark=None, boost=4, boosted_style=None):
                 continue
             if boosted_style and x_stacked:
                 style = boosted_style
+            # ... and the bag's own REVIVEs are the fight's second life
+            # (M1061): a boss room the lead falls in is one the alternates
+            # cannot win, and the port's in-battle REVIVE does reach it (see
+            # `BattleRoster`).
             road_battle(g, item=silph_kit(g, item), floor=0.6, max_iters=8000,
-                        lead_only=True, style=style)
+                        lead_only=True, style=style, revive=True)
             continue
         if st["mode"] == "dialog":
             g.interact()
@@ -7335,7 +7504,7 @@ def silph_rival(g, item=ROAD_POTION, mark=None):
         g.face("left")
         g.d.press("left")
         g.step(20)
-        silph_boss(g, item, mark)
+        silph_boss(g, item, mark, boosted_style=SILPH_BOOSTED_STYLE)
     require(g.npc_at(*SILPH_RIVAL_BODY) is None,
             f"the 7F rival is still on the floor: {g.pos()} "
             f"trainers {g.st()['trainers']}")
@@ -7379,7 +7548,7 @@ def silph_giovanni(g, item=ROAD_POTION, mark=None):
             g.face("up")
             g.d.press("up")
             g.step(20)
-        silph_boss(g, item, mark)
+        silph_boss(g, item, mark, boosted_style=SILPH_BOOSTED_STYLE)
     require("FLAG_HIDE_SAFFRON_ROCKETS" in g.st()["flags"],
             f"GIOVANNI's battle never came: {g.pos()} "
             f"trainers {g.st()['trainers']}")
@@ -7429,6 +7598,34 @@ def saffron_center(g, item=ROAD_POTION):
                        "SaffronCity_PokemonCenter_1F", stand=(7, 4))
         leave_center(g)
     return g.st()
+
+
+# m20's own purse (M1061).  The building's road arrives with whatever the
+# eleven floors before it left: M1060's linear capture reached Saffron with
+# **¥164 and nine X ATTACKs**, spent them over three tries and then fought
+# "in bare" (the ladder's six attempts all died at the 7F rival).  The counter
+# pays half for the same vendor trash m21's kit parts with, one city earlier
+# (`GYM_SELL_ORDER`'s rule: the Nugget m12 handed over and the TMs this party
+# never teaches — TM19/TM03/TM28/TM34/TM39 are never taught anywhere in the
+# table), so the sale is what a player does before the building rather than
+# after the losses.
+SILPH_SELL_ORDER = ("NUGGET", "TM19", "TM03", "TM28", "TM34", "TM39")
+# X ATTACK the building's kit wants.  The boss rooms' prelude spends three a
+# fight (`boss_boost`) and both the 7F rival and GIOVANNI are fought on the
+# same ladder: nine (the shelf m20 asked for before M1061) is one pass with a
+# bare second, and the ladder's own retries are what the hoard is for.
+SILPH_X_ITEMS = 18
+# The bottles the two boss rooms and the eleven floors want (the old target
+# was 12 and the building drank all of them on a bad ladder).
+SILPH_HYPER_POTIONS = 16
+# The half of Gen 3's split the boss prelude's X ATTACKs pay for (M1061).  The
+# lead's Sp.Atk (107) is *higher* than its Attack (85), so `best_move`'s plain
+# pick walks into EMBER — and EMBER is a **special** move that the X ATTACK
+# stages do not touch.  M1060's capture trace is the measurement: three X
+# ATTACKs spent, then EMBER for 22-41 a turn under them (the ring's own
+# METAL CLAW, physical and 2x on RHYHORN, lands 80+).  m21's SABRINA asks for
+# the same (`boosted_style="physical"`) and M1044 measured it there.
+SILPH_BOOSTED_STYLE = "physical"
 
 
 def saffron_mart(g, hyper_potions=12, revives=2, item=ROAD_POTION, sell=()):
@@ -7628,12 +7825,16 @@ def m20_silph_co(g, ev, resume=None):
                   f"civilian {SAFFRON_CIVILIAN} "
                   f"{g.npc_at(*SAFFRON_CIVILIAN) is not None}", flush=True)
         saffron_center(g, item)
-        saffron_mart(g, item=item)
+        # the purse first (M1061): the counter's SELL tab is what the deeper
+        # kit below is paid for out of, and it is one visit — the bottles and
+        # the X items are the same clerk's other two tabs on the way back
+        saffron_mart(g, hyper_potions=SILPH_HYPER_POTIONS, item=item,
+                     sell=SILPH_SELL_ORDER)
         # the X items are Celadon's own shelf (the city marts stop at bottles):
         # the 7F rival's FEATHERDANCE halves the lead's Attack for the rest of
         # the fight, and two X ATTACKs are what put CUT back above the bar
         # (M1043 §4.3's own measurements)
-        celadon_x_items(g, count=13, guards=2, item=item)
+        celadon_x_items(g, count=SILPH_X_ITEMS, guards=2, item=item)
         st = g.st()
         print(f"  [silph] Saffron's own kit: money {st['money']}, "
               f"bag {st['bag'][-4:]}, party "
@@ -7641,6 +7842,20 @@ def m20_silph_co(g, ev, resume=None):
         at_boundary(g, "m20a_saffron")
 
     def the_card_key():
+        # The city's own kit is what the building's ladder is paid for out of,
+        # and a segment booted at `m20a_saffron` never runs it (`leg_parts`
+        # skips everything at or before its resume edge).  M1060's own archive
+        # carried ¥164 and nine X ATTACKs at that edge: three tries spent the
+        # hoard and the rest went in bare.  So the errand is run here too, on
+        # the terms a player would re-run it — while the bag still carries the
+        # counter's vendor trash, or holds fewer X ATTACKs than the two boss
+        # rooms want with a purse that can pay for them.  `to_saffron` is
+        # idempotent, and the trigger goes quiet the moment the kit is in the
+        # bag, so a ladder's later passes walk nothing.
+        if (any(g.bag_count(n) for n in SILPH_SELL_ORDER)
+                or (g.bag_count("X_ATTACK") < 6
+                    and g.st()["money"] >= 3 * item_price("X_ATTACK"))):
+            to_saffron()
         silph_enter(g, item)
         silph_climb(g, SILPH_CLIMB[:4], item, mark)      # 1F -> 5F's landing
         silph_climb(g, SILPH_CLIMB[4:], item, mark)      # the column + the ride
@@ -9407,7 +9622,13 @@ def m23_soul_badge(g, ev, resume=None):
 
     parts = [("m23a_out", the_out), ("m23b_kit", the_kit),
              ("m23c_maze", the_maze)]
-    attempts = 4
+    # M1060's corrected rules (ENCORE/DISABLE off `gLastMoves`, INTIMIDATE on
+    # every entry, volatiles cleared on switches) turned the gym leaders
+    # into real fights: the segment's own dice lost KOGA four times running
+    # (`/tmp/m1061/parallel2.log`), and the ladder is what the linear run
+    # leans on too (m20's is 6).  Eight gives the same fight the runs a
+    # capture gets.
+    attempts = 8
     for attempt in range(1, attempts + 1):
         try:
             mark = g.whiteouts
@@ -10215,12 +10436,18 @@ def cinnabar_center(g, item=None):
     return g.st()
 
 
-def cinnabar_mart(g, super_potions=4, hyper_potions=2, revives=0, item=None):
+def cinnabar_mart(g, super_potions=4, hyper_potions=2, revives=0, item=None,
+                  sell=()):
     """Cinnabar's own shelf (door (19,11), the clerk behind the (2,3)
     counter): the late-game stock is HYPER_POTION (and REVIVE), and only what
     is missing is bought.  The shelf carries no plain SUPER_POTION, so a caller
     that does not want that row asks for `super_potions=0` (M1057's m25, whose
-    bag arrives empty enough that the top-up really walks the counter)."""
+    bag arrives empty enough that the top-up really walks the counter).
+
+    `sell` is the counter's other tab (`saffron_mart`'s own channel, M1044):
+    the named bag rows are sold before anything is bought, which is where a
+    top-up's purse comes from when the wallet alone cannot pay (M1062's m25:
+    BLAINE's fight wants the bottles the whiteout's prize money would swallow)."""
     for _ in range(10):
         st = g.st()
         m = st["map"]
@@ -10238,15 +10465,22 @@ def cinnabar_mart(g, super_potions=4, hyper_potions=2, revives=0, item=None):
         else:
             raise Replan(f"m24 cannot reach Cinnabar's mart from {g.pos()}")
     require(g.st()["map"] == "CinnabarIsland_Mart", f"the mart door: {g.pos()}")
+    pending = [n for n in sell if g.bag_count(n)]
     if (g.bag_count("HYPER_POTION") >= hyper_potions
             and g.bag_count("SUPER_POTION") >= super_potions
-            and g.bag_count("REVIVE") >= revives):
+            and g.bag_count("REVIVE") >= revives and not pending):
         return leave_mart_cinnabar(g)
     g.nav_to(2, 5, tries=60)
     g.face("up")
     g.d.press("a")
     g.step(8)
     g.wait("shop_open", 600)
+    for name in sell:
+        if g.bag_count(name) == 0:
+            continue
+        paid = g.shop_sell(name)
+        print(f"  [gym] the counter paid ¥{paid} for {name}: money "
+              f"{g.st()['money']}, bag {g.st()['bag']}", flush=True)
     # The shelf here is the late-game one (ULTRA_BALL, GREAT_BALL,
     # HYPER_POTION, REVIVE, FULL_HEAL, ESCAPE_ROPE, MAX_REPEL) — no plain
     # SUPER_POTION — so a caller that wants none of a row asks for 0 and the
@@ -10280,6 +10514,39 @@ def leave_mart_cinnabar(g):
     g.wait("control_ready", 600, must=False)
     require(g.st()["map"] == "CinnabarIsland", f"the mart exit: {g.pos()}")
     return g.st()
+
+
+M25_SELL_ORDER = ("GREAT_BALL", "POKE_BALL")   # the bag's own leftovers
+
+
+def cinnabar_restock(g, item=None, hyper_potions=6, revives=1):
+    """The gym trip's own top-up — the errand a segment booted at `m25b_quiz`
+    otherwise never runs (M1062).
+
+    `the_out`'s mart visit lives behind the `m25a_out` boundary, and a segment
+    that resumes past it walks into BLAINE with whatever the checkpoint's bag
+    held; the fight then spends those bottles over its first attempts and each
+    whiteout pays the *whole* purse as the prize money
+    (`whiteout_money_loss` caps at the wallet), so the later attempts come in
+    with an empty bag and a wallet that cannot restock.  A player about to walk
+    into a leader they have already lost to tops up *first* — and the counter is
+    one walk away.
+
+    Runs from the tail, before the gym re-entry, on every attempt: with the
+    targets already in the bag (or no money and nothing to sell) it walks
+    nothing, so a ladder's retries cost no extra steps.  `sell` spends the
+    bag's own leftovers first (`M25_SELL_ORDER` — the balls m22's beach catch
+    left behind; nothing after Cinnabar wants them), because the wallet alone
+    cannot pay for the shelf `the_out` was already reaching for."""
+    if (g.bag_count("HYPER_POTION") >= hyper_potions
+            and g.bag_count("REVIVE") >= revives):
+        return g.st()
+    pending = [n for n in M25_SELL_ORDER if g.bag_count(n)]
+    money = g.st()["money"] + sum(item_price(n) // 2 for n in pending)
+    if money < item_price("HYPER_POTION"):
+        return g.st()
+    return cinnabar_mart(g, super_potions=0, hyper_potions=hyper_potions,
+                         revives=revives, item=item, sell=M25_SELL_ORDER)
 
 
 def mansion_enter(g, item=None, mark=None):
@@ -10976,10 +11243,25 @@ def blaine_battle(g, item=None, mark=None, boost=True):
     when the badge flag is up and the field is back.
 
     `boost` spends the bag's own X ATTACK on the fight's first turn (M1043's
-    boss prelude, one use): CHARIZARD's answers to four fire mons are its
-    *neutral* moves — CUT (50) and SCRATCH (40); EMBER and METAL CLAW are both
-    halved by the type chart — so one +1 stage takes the fight from ~16 turns
-    to ~11 and the party only has to outlast four L40..47 mons."""
+    boss prelude): CHARIZARD's answers to four fire mons are its *neutral*
+    moves — CUT (50) and SCRATCH (40); EMBER and METAL CLAW are both halved by
+    the type chart — so the stages are what the fight is bought with.  M1062
+    measured the rates off this leg's own protocol (`seg18` of
+    `/tmp/m1061/parallel4`): GROWLITHE's own INTIMIDATE opens the fight at -1,
+    where CUT hit its 98 HP for 47 (98 -> 51, the unboosted attempts), one X
+    cancels the drop and the same CUT hit for 71 (98 -> 27), and the prelude
+    therefore takes **two** uses while the hoard is deep (`n >= 5`, one per
+    attempt after that — the fight is a race against BLAINE's four mons
+    (98/90/106/141) and the two HYPER POTIONs in *his* bag).
+    `style="physical"` rides to `best_move`: the stages are the Attack half of
+    the split and CUT is the pick that spends them (the m20 rooms' own rule,
+    M1061 §2.3).  `revive=True` is the boss rooms' second life (M1061 §2.4):
+    the checkpoint's REVIVE was never spent before M1062 — a fallen lead left
+    the fight to the L13..23 alternates, which is where every attempt ended.
+    `follow_lead=True` is the bottles' own rule for this room: the lead levels
+    up mid-fight (the first KO is enough), and the plain `lead_only` test then
+    reads the bar as an alternate's and stops drinking — see `road_battle`'s
+    own doc for the fresh measurement."""
     for _ in range(80):
         st = g.st()
         if mark is not None and g.whiteouts > mark:
@@ -10990,7 +11272,9 @@ def blaine_battle(g, item=None, mark=None, boost=True):
             if boost and g.bag_count("X_ATTACK") > 0:
                 boost = False
                 try:
-                    boss_boost(g, item="X_ATTACK", times=1, mark=mark)
+                    boss_boost(g, item="X_ATTACK",
+                               times=2 if g.bag_count("X_ATTACK") >= 5 else 1,
+                               mark=mark)
                 except Whiteout:
                     raise
                 except AssertionError as e:
@@ -10999,7 +11283,8 @@ def blaine_battle(g, item=None, mark=None, boost=True):
                     for _ in range(12):
                         if not clear_prompts(g):
                             break
-            road_battle(g, item=item, lead_only=True)
+            road_battle(g, item=item, lead_only=True, style="physical",
+                        revive=True, follow_lead=True)
             continue
         if clear_prompts(g):
             continue
@@ -11067,7 +11352,7 @@ def m25_volcano_badge(g, ev, resume=None):
         at_boundary(g, "m25b_quiz")
 
     parts = [("m25a_out", the_out), ("m25b_quiz", the_quiz)]
-    attempts = 4
+    attempts = 12  # M1060: BLAINE is a dice fight too (see m23's note)
     for attempt in range(1, attempts + 1):
         try:
             mark = g.whiteouts
@@ -11076,11 +11361,17 @@ def m25_volcano_badge(g, ev, resume=None):
                 if g.whiteouts > mark:
                     raise Whiteout(g.last_whiteout)
             # The tail: out of the gym and the island's Center first (the six
-            # doors stay open — their flags are the map's own OnLoad), then
-            # back in to the leader with the bag's X ATTACK and the bottles.
+            # doors stay open — their flags are the map's own OnLoad), then the
+            # trip's own top-up — a segment that booted past `m25a_out` never
+            # ran `the_out`'s mart visit, and each whiteout pays the whole
+            # purse, so without this the fight is entered on the checkpoint's
+            # own bottles only (M1062's whole lesson) — and then back in to the
+            # leader with the bag's X ATTACK and the bottles.
             item = road_item(g)
             cinnabar_gym_leave(g, item)
             cinnabar_center(g, item)
+            cinnabar_restock(g, item)
+            item = road_item(g)
             cinnabar_gym_enter(g, item, mark)
             blaine_battle(g, item, mark)
             break
