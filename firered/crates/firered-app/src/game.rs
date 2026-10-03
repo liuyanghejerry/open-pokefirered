@@ -53525,6 +53525,43 @@ mod tests {
         assert!(b.bag.count("X_ATTACK") == 0, "x item consumed");
     }
 
+    /// X DEFEND (`ITEM_X_DEFEND`, the Celadon 5F shelf's own row) is the same
+    /// class of item as X ATTACK: one stage of Defense and the turn. Until
+    /// M1066 the bag's table spelled it "X_DEFENSE" and the battle refused the
+    /// real id with "It won't have any effect." — this is that row.
+    #[test]
+    fn battle_x_defend_boosts_defense() {
+        let mut g = game_on("Route1", 10, 6);
+        g.bag.add("X_DEFEND", 1);
+        g.pending_encounter = Some(("PIDGEY".to_string(), 2));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input); // battle starts (Intro phase)
+        pump_encounter(&mut g);
+        let mut in_menu = false;
+        for _ in 0..240 {
+            press(&mut g, GbButton::A);
+            if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
+                in_menu = true;
+                break;
+            }
+        }
+        assert!(in_menu, "action menu reached");
+        battle_bag_use(&mut g, "X_DEFEND"); // stat boost + the enemy's free hit
+        let mut in_menu = false;
+        for _ in 0..240 {
+            if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
+                in_menu = true;
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(in_menu, "hit the menu again");
+        let b = g.battle.as_ref().expect("back to the menu");
+        assert_eq!(b.debug_player_stage_defense(), 1, "defense stage raised");
+        assert!(b.bag.count("X_DEFEND") == 0, "x item consumed");
+    }
+
     /// X Accuracy / Dire Hit now work: X_ACCURACY raises the accuracy stage,
     /// DIRE_HIT sets focus energy once — a second use has no effect and is
     /// not consumed (decomp retVal semantics).
@@ -62376,10 +62413,19 @@ mod tests {
         // Face up at the gate tile (11,1): bridge into Lorelei's room.
         press(&mut g, GbButton::Up);
         assert_eq!(g.map.name(), "PokemonLeague_LoreleisRoom");
-        // Lorelei battle via A.
+        // Lorelei battle via A. M1066: the room's own script is the authority
+        // now (`PokemonLeague_LoreleisRoom_EventScript_Lorelei`), so the press
+        // opens her intro box first and the battle follows once it is paged —
+        // exactly what the cartridge's own talk does.
         g.teleport(6, 6);
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
+        for _ in 0..40 {
+            if g.battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
         let b = g.battle.as_ref().expect("Lorelei battle");
         assert_eq!(b.trainer_id.as_deref(), Some("ELITE_FOUR_LORELEI"));
         // Just leave the battle (run isn't allowed in trainer fights — boost
@@ -64286,11 +64332,21 @@ mod tests {
         press(&mut g, GbButton::A);
         let text = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
         assert!(!text.is_empty(), "Lorelei has a post-battle line");
-        // Without the defeat flag the room would challenge (battle, not text).
+        // Without the defeat flag the room would challenge — the script's own
+        // way: her intro box first, then the battle (M1066: the leader's own
+        // script is what runs on the talk now, so the box is part of it).
         let mut g2 = game_on("PokemonLeague_LoreleisRoom", 6, 6);
         g2.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 1);
         press(&mut g2, GbButton::Up);
         press(&mut g2, GbButton::A);
+        let intro = g2.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(intro.contains("I am LORELEI"), "Lorelei's intro: {intro:?}");
+        for _ in 0..40 {
+            if g2.battle.is_some() {
+                break;
+            }
+            press(&mut g2, GbButton::A);
+        }
         assert!(g2.battle.is_some(), "unbeaten Lorelei challenges");
     }
 
@@ -78812,8 +78868,22 @@ impl FireRedGame {
                         // the shortcut below cannot see that block. Every other
                         // trainer keeps this hand-written path (their scenes
                         // have their own port-side bookkeeping).
+                        //
+                        // M1066: the four Elite Four rooms are the exception
+                        // that check cannot see. Their leaders' macros are
+                        // `trainerbattle_no_intro` — a form with **no** event
+                        // script argument, so `object_event_script` answers
+                        // `None` — while the script around it is the whole
+                        // ladder: the intro box, the battle, and (the half a
+                        // battle-only path never runs) `setflag
+                        // FLAG_DEFEATED_<LEADER>` + `OpenDoor`'s metatiles,
+                        // which are what opens the door north. Without it the
+                        // ladder cannot be *walked* at all: LORELEI falls, the
+                        // room stays shut and the party stands at her tile.
                         let label = self.npcs[i].script.clone();
-                        if Self::object_event_script(&label).is_some()
+                        let league_leader = self.map.name().starts_with("PokemonLeague_")
+                            && label.contains("_EventScript_");
+                        if (Self::object_event_script(&label).is_some() || league_leader)
                             && self.start_object_script(&label, Some(i))
                         {
                             return;

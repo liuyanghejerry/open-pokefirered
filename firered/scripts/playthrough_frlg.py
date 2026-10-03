@@ -14104,6 +14104,492 @@ def m28_indigo(g, ev, resume=None):
     ev("m28", st)
 
 
+# ── m29: the Elite Four, the Champion, the Hall of Fame and the credits ──
+#
+# m28 left the party in the league's own Center with LORELEI's door the next
+# tile over; this leg is the cartridge's ending: the four rooms' ladder
+# (LORELEI -> BRUNO -> AGATHA -> LANCE), the champion's room, the Hall of
+# Fame, and the staff roll the plateau's own scene plays out.
+#
+# **The ladder is a one-way gauntlet** (M1065 measured the walls): each room's
+# `OnFrame` runs `PokemonLeague_EventScript_EnterRoom` — the player's own
+# `Common_Movement_WalkUp5` up the entry platform, then `CloseEntry`'s
+# metatiles, which stay `collision=1` — so the Center behind the first door is
+# gone the moment the party walks in, and a loss is the only way out.  The
+# room's own `OnLoad` reads `VAR_MAP_SCENE_POKEMON_LEAGUE` (0 -> 1 -> 2 -> 3 ->
+# 4) and the leader's `FLAG_DEFEATED_*` opens the door north ((6,1)/(6,2) in
+# the first three rooms, (6,4)/(6,5) in LANCE's).  There is **no heal between
+# the rooms** — no nurse, no shop, no way back — so everything the gauntlet
+# eats is carried through LORELEI's door, and a whiteout is the ladder's own
+# reset: `EventScript_ResetEliteFour` (`clearflag`s + the var back to 0,
+# M1065's second engine fix) drops the party back at the Center with the four
+# leaders standing again (m30's ladder relies on that).
+#
+# **The bag the gauntlet wants** (M1066's own measurements, see
+# `docs/regression-m1066/notes.md`): the lead is CHARIZARD L60 with
+# SCRATCH / CUT / STRENGTH / METAL_CLAW (all physical, 0 IVs), and the league's
+# own counter is the only shelf left — FULL_RESTORE ¥3000 / MAX_POTION ¥2500 /
+# REVIVE ¥1500.  A HYPER POTION (¥1200, +200 HP) heals the lead's 170-190 whole
+# and the road sells it at Saffron and Cinnabar, so that is the bottle this leg
+# spends; the X ITEMS are what makes the fights short enough to afford
+# (X_ATTACK x3 is +3 stages = x2.5 STRENGTH, X_DEFEND x1-2 halves the incoming
+# half of the damage), and both are bought at Celadon's 5F counter before the
+# league.  `M29_BOOST`/`M29_FLOOR` are the policy; the items are topped up by
+# the bag's own leftovers when a capture carries fewer.
+#
+# **Status (M1066): the leg is written and the ladder it walks is real — the
+# engine's two gaps are fixed (`bag_use::x_stat_kind`'s X_DEFEND spelling and
+# the Elite Four talk dispatch that skipped the leaders' own scripts) — but the
+# milestone is NOT in `MILESTONES` yet: the gauntlet's own price is the wall.**
+# Measured from `m28_indigo` (CHARIZARD L60, SCRATCH/CUT/STRENGTH/METAL_CLAW,
+# 170 HP): the four rooms + the champion eat **~30-35 HYPER POTIONs and ~20 X
+# items** in one clean run (LORELEI ~5 bottles + 4 X, BRUNO ~3 + 4, AGATHA ~10,
+# LANCE and the champion the rest), while the whole road between m27 and the
+# league can raise **~¥22,000** — about 18 bottles and 20 X items, or **half**
+# the price.  A retry ladder makes it worse, not better: `m29_game_clear`'s
+# eight attempts each re-fight the rooms from the Center (the whiteout heals
+# and keeps the EXP — the probe climbed L60 -> L69 over six attempts — but each
+# attempt spends its own ~10 bottles).
+# The next片's cheapest way in is therefore a **money grind on the road**, not
+# this file: the VS SEEKER's own rematches pay ¥2,160 (Route 8's GAMER RICH,
+# `assets/rematches.json`) to ¥3,528 (Route 13's BEAUTY SHEILA) a cycle — ~8-10
+# cycles buy the ~¥30,000 this wall is short — and m27's own road already
+# passes both maps.  `docs/regression-m1066/notes.md` has the full account and
+# the per-room numbers.
+LEAGUE_DOOR_STAND = (4, 2)               # the Center's (4,1) door, faced from below
+M29_ITEM = "HYPER_POTION"                # ¥1200 for 200 HP: the road's own bottle
+M29_FLOOR = 0.45                         # drink under this much of the bar
+M29_BOOST = (("X_ATTACK", 3), ("X_DEFEND", 1))
+LEAGUE_ROOMS = [                          # the ladder, in the order it is walked
+    # (room, leader, the leader's own stand, the door north, the flag, the cut)
+    ("PokemonLeague_LoreleisRoom", "LORELEI", (6, 6), (6, 3),
+     "FLAG_DEFEATED_LORELEI", "m29a_lorelei"),
+    ("PokemonLeague_BrunosRoom", "BRUNO", (6, 6), (6, 3),
+     "FLAG_DEFEATED_BRUNO", "m29b_bruno"),
+    ("PokemonLeague_AgathasRoom", "AGATHA", (6, 6), (6, 3),
+     "FLAG_DEFEATED_AGATHA", "m29c_agatha"),
+    ("PokemonLeague_LancesRoom", "LANCE", (6, 9), (6, 6),
+     "FLAG_DEFEATED_LANCE", "m29d_lance"),
+]
+CHAMPION_ROOM = "PokemonLeague_ChampionsRoom"
+HOF_ROOM = "PokemonLeague_HallOfFame"
+HOF_ROOM_LANDING = (5, 12)               # the champion's own warp tile
+
+
+def league_settle(g, budget=1800):
+    """One league room's own entry scene: `lockall` (the room's OnFrame) with
+    the player's `Common_Movement_WalkUp5` (LANCE's room: the corridor walk),
+    the metatile close, `SE_UNLOCK` and the `VAR_MAP_SCENE_POKEMON_LEAGUE`
+    write.  Page/step it out and hand the field back."""
+    for _ in range(budget):
+        st = g.st()
+        if st["mode"] == "overworld" and not st.get("script") and not st.get("locked"):
+            return st
+        if clear_prompts(g):
+            continue
+        g.step(4)
+    return g.st()
+
+
+def league_take_door(g, stand, expect_map, item=None):
+    """Face a room's own door north and take it.  The door's `setmetatile`
+    keeps its top tile a wall and only the *mid* tile walkable, and the warp
+    sits on that mid tile, so the press from the stand is the warp itself."""
+    for _ in range(5):
+        st = g.st()
+        if st["map"] == expect_map:
+            return league_settle(g)
+        if (st["x"], st["y"]) != stand:
+            walk(g, *stand, tries=1500, item=item)
+            continue
+        g.face("up")
+        g.d.press("up")
+        g.step(24)
+        g.wait("control_ready", 900, must=False)
+    require(g.st()["map"] == expect_map,
+            f"the league door never came: {expect_map}, at {g.pos()}")
+    return league_settle(g)
+
+
+def league_heal_lead(g, floor=0.8):
+    """The gap between two fights is a bag, not a nurse: bring the lead back
+    over `floor` of its bar before the next room's X-item prelude, whose uses
+    are free hits for the leader.  A lead that went **down** on the last turn
+    of a room is the bag's REVIVE first (a potion answers "It won't have any
+    effect." on a fainted mon and is not spent) — the bench the rooms drop it
+    to is not coming back on its own."""
+    for _ in range(8):
+        st = g.st()
+        lead = st["party"][0]
+        if st["mode"] != "overworld":
+            clear_prompts(g)
+            continue
+        if lead["hp"] == 0:
+            for revive in ("MAX_REVIVE", "REVIVE"):
+                if g.bag_count(revive) == 0:
+                    continue
+                try:
+                    g.field_use_item(revive, slot=0)
+                    break
+                except AssertionError:
+                    continue
+            else:
+                return st
+            continue
+        if lead["hp"] * 100 >= lead["max"] * floor or g.bag_count(M29_ITEM) == 0:
+            return st
+        g.field_use_item(M29_ITEM, slot=0)
+    return g.st()
+
+
+def league_boost(g, mark=None, boost=M29_BOOST, floor=0.6):
+    """The room's own prelude: the X items the bag carried in, one stage each.
+
+    Every use spends the turn — the leader strikes free — so the lead is topped
+    up whenever the bar drops under `floor`, and **DEFENSE goes up before
+    ATTACK** (`M29_BOOST`'s own order): the first X DEFEND already cuts the
+    free hits, the second halves them, and only then do the ATTACK stacks start
+    paying for themselves.  If the lead goes down under the free hits the
+    prelude hands the fight over (`road_battle`'s own revive is what picks the
+    lead back up) instead of asserting."""
+    plan = []
+    for name, times in boost:
+        plan += [name] * min(times, g.bag_count(name))
+    for name in plan:
+        for _ in range(120):
+            if mark is not None and g.whiteouts > mark:
+                raise Whiteout(g.last_whiteout)
+            b = g.battle_state()
+            if b.get("phase") == "menu":
+                break
+            if not g.in_battle_chain():
+                raise Whiteout(g.last_whiteout)
+            g.tap("a")
+        else:
+            raise AssertionError(f"the battle menu never came for {name}: "
+                                 f"{g.st()['mode']}")
+        for _ in range(2):              # the bar first: free hits add up
+            b = g.battle_state()
+            if b.get("phase") != "menu" or b.get("hp", 0) <= 0:
+                break
+            if b.get("hp", 0) * 100 >= b.get("max", 1) * floor * 100:
+                break
+            if g.bag_count(M29_ITEM) == 0:
+                break
+            g.use_item_in_battle(M29_ITEM)
+        b = g.battle_state()
+        if b.get("phase") != "menu" or b.get("hp", 0) <= 0:
+            print(f"  [league] the lead went down under the {name} prelude — "
+                  f"the fight's own loop takes it", flush=True)
+            return g.st()
+        n0 = g.bag_count(name)
+        g.battle_action("BAG")
+        g.bag_use(name)
+        rose = False
+        for _ in range(240):
+            b = g.battle_state()
+            if not b:
+                break
+            flat = " ".join((b.get("msg") or "").split())
+            if "won't have any" in flat:
+                raise AssertionError(f"{name} refused: {flat}")
+            if "rose!" in flat or "hustle" in flat or "MIST" in flat:
+                rose = True
+            if b.get("phase") == "menu" and g.bag_count(name) < n0:
+                break
+            g.tap("a")
+        require(g.bag_count(name) < n0, f"{name} was not consumed")
+        require(rose, f"{name}'s own line never came: "
+                      f"{(g.battle_state() or {}).get('msg')!r}")
+        for _ in range(12):
+            b = g.battle_state()
+            if not b or (b.get("phase") == "menu" and not b.get("cursor")):
+                break
+            if b.get("phase") != "menu":
+                g.tap("a")
+                continue
+            cur = b.get("cursor", 0)
+            g.d.press("up" if (cur & 2) else "left")
+            g.step(4)
+    st = g.st()
+    print(f"  [league] the prelude: party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}, bag "
+          f"{[r for r in st['bag'] if r.split('x')[0] in ('HYPER_POTION', 'REVIVE', 'X_ATTACK', 'X_DEFEND')]}",
+          flush=True)
+    return st
+
+
+def league_fight(g, room, who, stand, flag, item=None, mark=None,
+                 floor=M29_FLOOR, boost=M29_BOOST):
+    """One Elite Four room: the leader's own stand, the press onto the trigger
+    tile, the X-item prelude and the fight.
+
+    The fight is a damage race the party wins by stacking the *physical* half
+    (`style="physical"` — every one of the lead's four moves is physical) and
+    keeping the bottle on the lead alone (`lead_only` + `follow_lead`, M1061/
+    M1062's own boss-room rules); `avoid_disable` walks around a locked move
+    (AGATHA's GENGAR's own DOUBLE TEAM/SHADOW PUNCH kit prints "It was
+    disabled!"), and `revive` spends the bag's REVIVEs on the lead when it
+    falls."""
+    st = g.st()
+    require(st["map"] == room, f"the {who} room is {room}: {g.pos()}")
+    require(flag not in st["flags"], f"{who} is already down ({flag})")
+    league_heal_lead(g)
+    started, texts = False, []
+    for _ in range(900):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        for t in st.get("dtext") or []:
+            if t not in texts:
+                texts.append(t)
+        if st["mode"] in ("battle", "dbattle"):
+            started = True
+            break
+        if clear_prompts(g):
+            continue
+        if st.get("script") or st.get("locked"):
+            g.step(4)
+            continue
+        if (st["x"], st["y"]) != stand:
+            walk(g, *stand, tries=1500, item=item)
+            continue
+        g.face("up")
+        g.d.press("a")
+        g.step(12)
+    require(started,
+            f"{who} never challenged the party: {g.pos()} {texts[-2:]}")
+    league_boost(g, mark, boost)
+    road_battle(g, item=M29_ITEM, floor=floor, lead_only=True,
+                style="physical", revive=True, follow_lead=True,
+                avoid_disable=True)
+    # The win's own script (`setflag FLAG_DEFEATED_<leader>` + the door) runs on
+    # the field *after* the battle hands it back, and the driver can read the
+    # quiet field one frame before it starts: the loop waits for the flag
+    # itself, not for "the battle is over".  A stray press can also leave the
+    # field's own menu open (`road_battle`'s switch-back racing the last page):
+    # `clear_prompts` backs out of it.
+    for _ in range(1200):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            # the party fainted under the room's own leader: the wake-up owns
+            # the field (it lands on the Center's counter) and the ladder's
+            # reset is the climb's problem, not this room's
+            raise Whiteout(g.last_whiteout)
+        if clear_prompts(g):
+            continue
+        if (flag in st["flags"] and st["mode"] == "overworld"
+                and not st.get("script") and not st.get("locked")):
+            break
+        g.step(6)
+    st = g.st()
+    if mark is not None and g.whiteouts > mark:
+        raise Whiteout(g.last_whiteout)
+    require(flag in st["flags"],
+            f"{who}'s own flag never came: {flag}")
+    print(f"  [league] {who} is down: party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}, bag "
+          f"{[r for r in st['bag'] if r.split('x')[0] in ('HYPER_POTION', 'REVIVE', 'X_ATTACK', 'X_DEFEND')]}",
+          flush=True)
+    return st
+
+
+def league_climb(g, target_room, item=None, mark=None, floor=M29_FLOOR,
+                 boost=M29_BOOST):
+    """Walk the ladder from wherever the party stands to `target_room`,
+    beating any leader still standing on the way.
+
+    This is what makes a whiteout's retry work: `do_whiteout` runs
+    `EventScript_ResetEliteFour`, so a loss drops the party back at the Center
+    with **every** room's door shut and every leader standing again — the
+    climb re-fights the ones already down on its way back up, and the ladder's
+    own `FLAG_DEFEATED_*` flags are what says which room still wants a
+    fight."""
+    names = [r[0] for r in LEAGUE_ROOMS] + [CHAMPION_ROOM]
+    for _ in range(24):
+        st = g.st()
+        m = st["map"]
+        if m == target_room:
+            return st
+        if m == "IndigoPlateau_PokemonCenter_1F":
+            step_off_warp(g)
+            walk(g, *LEAGUE_DOOR_STAND, tries=1500, item=item)
+            league_take_door(g, LEAGUE_DOOR_STAND,
+                             "PokemonLeague_LoreleisRoom", item)
+            continue
+        if m not in names:
+            raise Replan(f"m29 cannot climb the league ladder from {g.pos()}")
+        at = names.index(m)
+        room, who, stand, door, flag, _cut = LEAGUE_ROOMS[at]
+        if flag not in st["flags"]:
+            league_fight(g, room, who, stand, flag, item=item, mark=mark,
+                         floor=floor, boost=boost)
+            continue
+        league_take_door(g, door, names[at + 1], item)
+    raise AssertionError(f"the league ladder never reached {target_room}: "
+                         f"{g.pos()}")
+
+
+def league_champion(g, item=None, mark=None, floor=M29_FLOOR, boost=M29_BOOST):
+    """The champion's room: its own OnFrame scene walks the party in and starts
+    the fight by itself (`trainerbattle_no_intro`, no A press to give), so the
+    scene is paged until the battle opens."""
+    require(g.st()["map"] == CHAMPION_ROOM, f"the champion's room: {g.pos()}")
+    started = False
+    for _ in range(4000):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["mode"] in ("battle", "dbattle"):
+            started = True
+            break
+        if clear_prompts(g):
+            continue
+        g.step(4)
+    require(started, f"the champion never challenged the party: {g.pos()}")
+    league_boost(g, mark, boost)
+    road_battle(g, item=M29_ITEM, floor=floor, lead_only=True,
+                style="physical", revive=True, follow_lead=True,
+                avoid_disable=True)
+    st = g.st()
+    print(f"  [league] the champion is down: party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    return st
+
+
+def league_ending(g, mark=None, budget=8000):
+    """The champion's own scene (Blue's defeat line, Oak's walk-in, the way out
+    to the Hall of Fame), the Hall of Fame's (`dofieldeffect
+    FLDEFF_HALL_OF_FAME_RECORD`) and `EnterHallOfFame` — the staff roll owns
+    the frame from there.  Every box is paged; every movement beat is waited."""
+    for _ in range(budget):
+        st = g.st()
+        if st["mode"] == "credits":
+            return st
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if clear_prompts(g):
+            continue
+        if st["map"] == HOF_ROOM and st["mode"] == "overworld" \
+                and not st.get("script") and not st.get("locked"):
+            g.step(4)
+            continue
+        g.step(4)
+    raise AssertionError(f"the credits never came: {g.pos()} {g.st()['mode']}")
+
+
+def league_credits(g):
+    """Skip the staff roll the way a player does: A advances a page (`THE END`
+    page: A closes it) — the roll's own `CREDITS_PAGE_HOLD` is 150 frames a
+    page otherwise.  Returns the field's state once the roll is done."""
+    for _ in range(900):
+        st = g.st()
+        if st["mode"] != "credits":
+            break
+        g.tap("a")
+        g.step(4)
+    require(g.st()["mode"] != "credits",
+            f"the roll never ended: {g.st()['mode']}")
+    st = settle_field(g)
+    return st
+
+
+def m29_game_clear(g, ev, resume=None):
+    """The Elite Four, the Champion, the Hall of Fame and the credits — the
+    cartridge's ending, from the league's own front room.
+
+    The leg starts at m28's archive (the Indigo Plateau's Pokémon Center, the
+    party healed by its nurse) and its sub-boundaries are the four rooms' own
+    leader edges (`m29a_lorelei` .. `m29d_lance`): a segment cut there boots
+    with that leader already down and the door north open.  The milestone
+    itself is the ending's own save-level marks: `FLAG_SYS_GAME_CLEAR`, the
+    Hall of Fame record (`hof`), the roll run out, the continue-warp reset to
+    Pallet Town (`lastheal`) and the party still standing on the plateau."""
+    mark = g.whiteouts
+    trainers0 = g.st()["trainers"]
+
+    def beat(room, who, stand, flag, cut):
+        league_climb(g, room, item=road_item(g), mark=mark)
+        st = g.st()
+        if flag not in st["flags"]:
+            league_fight(g, room, who, stand, flag, item=road_item(g),
+                         mark=mark)
+        at_boundary(g, cut)
+
+    def the_lorelei():
+        beat("PokemonLeague_LoreleisRoom", "LORELEI", (6, 6),
+             "FLAG_DEFEATED_LORELEI", "m29a_lorelei")
+
+    def the_bruno():
+        beat("PokemonLeague_BrunosRoom", "BRUNO", (6, 6),
+             "FLAG_DEFEATED_BRUNO", "m29b_bruno")
+
+    def the_agatha():
+        beat("PokemonLeague_AgathasRoom", "AGATHA", (6, 6),
+             "FLAG_DEFEATED_AGATHA", "m29c_agatha")
+
+    def the_lance():
+        beat("PokemonLeague_LancesRoom", "LANCE", (6, 9),
+             "FLAG_DEFEATED_LANCE", "m29d_lance")
+
+    def the_champion():
+        st = league_climb(g, CHAMPION_ROOM, item=road_item(g), mark=mark)
+        require("FLAG_DEFEATED_LANCE" in st["flags"],
+                "LANCE stands before the champion's own room")
+        league_champion(g, item=road_item(g), mark=mark)
+        for _ in range(900):
+            st = g.st()
+            if clear_prompts(g):
+                continue
+            if st["mode"] == "credits":
+                break
+            g.step(6)
+        league_ending(g, mark)
+
+    parts = [("m29a_lorelei", the_lorelei), ("m29b_bruno", the_bruno),
+             ("m29c_agatha", the_agatha), ("m29d_lance", the_lance)]
+    attempts = 8
+    for attempt in range(1, attempts + 1):
+        try:
+            mark = g.whiteouts
+            for part in leg_parts(resume, parts, "m29_game_clear"):
+                part()
+                if g.whiteouts > mark:
+                    raise Whiteout(g.last_whiteout)
+            the_champion()
+            break
+        except (Whiteout, Replan) as e:
+            if attempt == attempts:
+                raise
+            print(f"  [league] attempt {attempt}/{attempts}: {e} — the ladder "
+                  f"resets, back from the Center", flush=True)
+            mark = g.whiteouts
+    st = league_credits(g)
+    require("FLAG_SYS_GAME_CLEAR" in st["flags"],
+            f"the game-clear flag never came: {[f for f in st['flags'] if 'CLEAR' in f]}")
+    require(st.get("hof", 0) >= 1,
+            f"the Hall of Fame record never landed: hof={st.get('hof')}")
+    require(st.get("lastheal") == map_id("PalletTown"),
+            f"the continue warp is {st.get('lastheal')}, expected "
+            f"{map_id('PalletTown')}")
+    require(st["map"] in ("IndigoPlateau_Exterior", HOF_ROOM, CHAMPION_ROOM),
+            f"the ending left the party at {g.pos()}")
+    for room, who, _stand, _door, flag, _cut in LEAGUE_ROOMS:
+        require(flag in st["flags"], f"{who}'s own flag stands: {flag}")
+    require("FLAG_DEFEATED_CHAMP" in st["flags"], "the champion's own flag")
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 8,
+            f"the eight badges still stand: "
+            f"{[f for f in st['flags'] if 'BADGE' in f]}")
+    require(st["trainers"] >= trainers0,
+            f"the league's own trainers are not lost ({trainers0} -> "
+            f"{st['trainers']})")
+    print(f"  [league] GAME CLEAR: money {st['money']}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}, hof "
+          f"{st.get('hof')}, lastheal {st.get('lastheal')}", flush=True)
+    ev("m29", st)
+
+
 def _saved_boulders(g, map_name):
     """The boulder chain the save file carries for `map_name`, as (x, y, nx,
     ny) rows — the persisted half of a push (`finish_boulder_push`'s own

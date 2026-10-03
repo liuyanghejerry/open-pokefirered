@@ -798,6 +798,17 @@ def league_endgame(s):
         g.face("up")
         g.d.press("a")
         g.step(6)
+        # M1066: the leader's own script is what the talk runs now
+        # (`PokemonLeague_*Room_EventScript_<Leader>`): its intro box comes
+        # first and the battle follows once it is paged, exactly as the
+        # cartridge's own talk does. Page it out, then wait for the fight.
+        for _ in range(60):
+            if g.st().get("mode") in ("battle", "dbattle") or g.st().get("battle"):
+                break
+            if g.st().get("mode") == "dialog":
+                g.tap("a")
+            else:
+                g.step(4)
         g.wait("battle", 900)
         require(g.st().get("mode") in ("battle", "dbattle"),
                 f"no battle in {room}")

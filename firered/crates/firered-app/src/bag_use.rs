@@ -152,7 +152,12 @@ pub(crate) fn x_stat_kind(name: &str) -> Option<firered_data::battle::StatKind> 
     use firered_data::battle::StatKind;
     match name {
         "X_ATTACK" => Some(StatKind::Attack),
-        "X_DEFENSE" => Some(StatKind::Defense),
+        // `ITEM_X_DEFEND` (items.json, `include/constants/items.h:76`): the
+        // shelf's own row and the bag's name. The old "X_DEFENSE" spelling
+        // matched nothing, so the item was refused ("It won't have any
+        // effect.") — every other X item and the ROM's `ITEM1_X_DEFEND`
+        // (pokemon.c:4110) say DEFEND.
+        "X_DEFEND" => Some(StatKind::Defense),
         "X_SPEED" => Some(StatKind::Speed),
         "X_SPECIAL" => Some(StatKind::SpAtk),
         "X_ACCURACY" => Some(StatKind::Accuracy),
