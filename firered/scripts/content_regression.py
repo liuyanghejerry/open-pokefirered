@@ -663,9 +663,14 @@ def league_endgame(s):
                     force_a = True
                 else:
                     g.tap("a")
+                    # M1067: the battle's own intro clock wants frames as well
+                    # as A taps (the champion's room's scene hands the fight
+                    # over with its send-out still running, and a tap-only loop
+                    # spun on the state without advancing it)
+                    g.step(6)
                     force_a = False
             elif mode in ("encounter", "sight", "trainer_intro"):
-                g.wait("battle", 600)
+                g.step(10)
             elif mode == "dialog":
                 # The win's own message box (a TM hand-over, the champion's
                 # record line): read it out, then look again.
@@ -820,23 +825,32 @@ def league_endgame(s):
         fight()
         s.observe(f"{room} cleared")
 
-    # 5) The Champion is a walk-on trigger: walk up the room until it fires.
+    # 5) The Champion's room plays its own scene on entry (M1067): the room's
+    # `OnFrame` walks the party in from the warp tile, shows the intro and
+    # starts the fight itself (`trainerbattle_no_intro`, the team picked by
+    # `VAR_STARTER_MON`) — the old hand-written story binding that stood in
+    # for it is gone, so the case pages the boxes and waits for the fight
+    # instead of walking into a sight line.
     g.cmd(cmd="heal_party")
-    g.cmd(cmd="warp", map="PokemonLeague_ChampionsRoom", x=6, y=12)
+    g.cmd(cmd="warp", map="PokemonLeague_ChampionsRoom", x=6, y=19)
     g.step(10)
-    g.face("up")
-    for _ in range(10):
-        g.d.press("up")
-        g.step(20)
-        if g.st().get("mode") in ("battle", "dbattle"):
+    for _ in range(600):
+        st = g.st()
+        if st.get("mode") in ("battle", "dbattle"):
             break
+        if st.get("mode") == "dialog":
+            g.tap("a")
+        else:
+            g.step(4)
     require(g.st().get("mode") in ("battle", "dbattle"),
             f"champion trigger did not fire: {g.st().get('mode')}")
     # TRAINER_CLASS_CHAMPION overrides the location (battle_bg.c:36).
     chmp_terrain = (g.st().get("battle") or {}).get("terrain")
     require(chmp_terrain == 19,
             f"champion terrain {chmp_terrain} (expected 19/CHAMPION)")
-    fight()
+    # Six mons at L57-63 against one MEWTWO: the intro's own taps cost an
+    # iteration each now (M1067), so the budget is the whole fight's.
+    fight(max_iters=3000)
     champ_mode = g.st().get("mode")
     require(champ_mode in ("overworld", "credits"),
             f"champion battle stuck in {champ_mode}")
@@ -1320,18 +1334,43 @@ def credits_cutscene(s):
     for species in ("CHARIZARD", "BLASTOISE", "VENUSAUR"):
         g.cmd(cmd="give_pokemon", species=species, level=100,
               moves=["FLAMETHROWER", "SURF", "RAZOR_LEAF", "BODY_SLAM"])
-    g.cmd(cmd="warp", map="PokemonLeague_ChampionsRoom", x=6, y=9)
+    # The room's own scene (M1067) walks the party in from its warp tile and
+    # starts the fight after the intro box — page it until the battle opens.
+    g.cmd(cmd="warp", map="PokemonLeague_ChampionsRoom", x=6, y=19)
     g.step(20)
-    # Blue has a sight line: standing in his row starts the ritual (the "!"
-    # then the walk-up), which is what starts the fight.
+    for _ in range(600):
+        if g.st()["mode"] in ("battle", "dbattle"):
+            break
+        if g.st()["mode"] == "dialog":
+            g.tap("a")
+        else:
+            g.step(4)
     g.wait("battle", 900)
     s.observe("champion battle")
-    g.battle_loop(max_iters=900)
-    require(g.st()["mode"] == "overworld", f"stuck in {g.st()['mode']}")
+    # The fight itself: A taps with the frames the intro's own clock needs
+    # (M1067's note in `league-endgame-ladder`).
+    for _ in range(4000):
+        if g.st()["mode"] not in ("battle", "dbattle"):
+            break
+        g.tap("a")
+        g.step(6)
+    require(g.st()["mode"] not in ("battle", "dbattle"),
+            f"the champion battle never finished: {g.st().get('battle')}")
     s.observe("champion beaten")
-    # The ending scene: ~1560 frames of beats and delays, then the roll.
-    st = g.wait("screen=credits", 8000)
-    require(st["reached"], "the credits never started")
+    # The win's own scene (M1067): the room's script pages its post-battle box,
+    # OAK walks in, the party is warped into the Hall of Fame and *its* scene
+    # writes the record and hands over to the plateau's roll — so the boxes are
+    # paged out here and the roll is what ends the loop.
+    for _ in range(9000):
+        st = g.st()
+        if st["mode"] == "credits":
+            break
+        if st["mode"] == "dialog":
+            g.tap("a")
+        else:
+            g.step(6)
+    require(g.st()["mode"] == "credits",
+            f"the credits never started: {g.st()['mode']}")
     state = g.st()
     require(state["map"] == "IndigoPlateau_Exterior",
             f"credits rolled on {state['map']}")

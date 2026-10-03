@@ -3,12 +3,12 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1064，2026-10-03）**：
+**当前状态（M1067，2026-10-03）**：
 **本文件自 M592 起不再逐轮追加** —— M593 起的逐里程碑记录在
 `docs/regression-mNNN/notes.md`（每片一目录，含原作依据、逐帧账、门控数字与遗留）。
 本节数字以最新一片为准。
 
-* **单测**：app **1570** passed / 0 failed / 11 ignored（M1066 加 1 条：X_DEFEND 的战斗生效，另按新行为改写 2 条联盟用例；M1065 加 2 条：联盟四间房的数据入场戏、
+* **单测**：app **1571** passed / 0 failed / 11 ignored（M1067 加 1 条：LANCE 房主脚本真的跑完（开门 + 旗标），并按新行为改写 4 条冠军相关的旧测；M1066 加 1 条：X_DEFEND 的战斗生效，另按新行为改写 2 条联盟用例；M1065 加 2 条：联盟四间房的数据入场戏、
   白屏把四天王天梯退回起点；并按新口径改写了 3 条钉住旧手写口径的旧测）（M1055 加 5 条：Surf 的帧数、水面遇敌表、
   大宅的石像状态机、B3F 的方向性挡格；M1056 加 1 条：每个循环都自带回绕点；M1057 加 3 条：
   IMPRISON 只锁共享招的两支、大宅 B1F 的"出路=开关的另一态"、红莲馆员没有视线；M1059 加 3 条：
@@ -86,15 +86,49 @@
   ~8-14 轮补上缺口）。本片门控：app **1570**、data **322**、内容 **40/40**（用例
   `league-endgame-ladder` 按新行为加了"翻介绍框"，单跑 PASS 22.1 s）；抓档/并行门
   **没跑**（m29 没进表，检查点集没有失效的理由）。见 `docs/regression-m1066/notes.md`。
-* **电池 22 阶段全过**（最近一轮 **32 分 47 秒、exit 0**，证据 `/tmp/m1066/battery/`；
-  playthrough 28/28、648 战 / 25 白屏；M1056 起多了一档秒级的 `bgm_audit`：91 首逐首
-  rate/位深/循环点/前奏 + 总量 ≤64 MiB）。
+  **M1067（VS SEEKER 刷钱腿 + m29 三缺口）**：本片把**"到联盟的钱"补上了**——VS SEEKER
+  进主线（`m27ea_item` 拿道具：枯叶市中心 1F 的女人；`m27e_seeker` 刷钱：Route 13 的
+  BEAUTY SHEILA 走 0→1→2 段链，基础战 ¥2,088 + 6 轮 `BEAUTY_SHEILA_2` × ¥3,528，
+  再把钱在萨哈/满金换成联盟的补给），并**在真实走路里又挖出三个引擎缺口**（都带单测）：
+  ①LANCE 的房主脚本整条被一句没实现的 `special Script_TryGainNewFanFromCounter` 挡在
+  runnable 之外——`setflag FLAG_DEFEATED_LANCE` 与 `OpenDoorLance` 就藏在它后面，天梯
+  最后一格是死的；②冠军房的 `OnFrame` 入场戏被 `special GetStarterSpecies` 挡着（玩家
+  从 LANCE 的房门进来会站在 collision=1 的入场台上），而端口原来的手写替身还把队伍写死
+  成 `CHAMPION_FIRST_CHARMANDER`（存档的 `VAR_STARTER_MON=2` 该打**水箭龟线**）；③
+  "被 VS SEEKER 标记的已败训练家会在视线里重新挑事"是端口自己的发明（原作
+  `CheckTrainer` 对已败训练家直接 FALSE），它让 Route 13 的农场在两种视线之间无路可走。
+  修完**天梯 + 冠军房 + 殿堂 + credits 的真实路径全部走通**（殿堂那场戏会按原作
+  `EventScript_ResetEliteFour` 清掉五个 `FLAG_DEFEATED_*`——收尾断言因此改读
+  `hof`/`FLAG_SYS_GAME_CLEAR`/credits）。**m29 仍然没有登记**：四个探针（30/60/99/120
+  瓶 HYPER POTION）全部在 LANCE 或冠军房前倒下——一次干净通过 ~35-50 瓶（¥45,000-
+  60,000），每次重试又要重打四间房，补齐缺口要 **~25-35 轮刷钱（25-35 分钟墙钟）**，
+  本片没有把这件事塞进抓档。门控：app **1571**、data 322、内容 40/40、oracle 79 场景、
+  抓档与并行门见 `docs/regression-m1067/notes.md`（电池一栏也在那里）。
+* **四道常规门（M1067 实测）**：app **1571** passed / 0 failed / 11 ignored、data **322**
+  passed、内容回归 **40/40**（79.4 s；两条联盟/结局用例按新引擎行为改写，见
+  `docs/regression-m1067/notes.md` §5）、oracle **79/79 场景 + `strict_ok` +
+  `calibration_ok` + `needs_review` 空**（905.7 s，唯一非零 `battle_transition_trainer`
+  2 px 老账）。
+* **线性抓档（M1067 第五次）PASS**：28/28 里程碑 + 全部子边界、**74 档 + manifest、
+  3729.6 s（62 分 10 秒）、654 战 / 21 白屏**；与抓前快照对拍只有"允许的账目字段 +
+  M1065 白屏修复写下的 `VAR_MAP_SCENE_POKEMON_LEAGUE=0` + 本片 m27/m28 驱动改动"三类差异
+  （逐档见 `docs/regression-m1067/notes.md` §5.3）。
+* **并行门 28/28 PASS**：`--jobs 8 --budget 700`（本片调过预算：新增的 VS SEEKER 两刀
+  各 2-3.5 分钟走路），最慢段 297.8 s、整趟 449.8 s、663 战 / 17 白屏。
+* **电池 22 阶段全过（M1067）**：**33 分 7 秒、exit 0**（`/tmp/m1067/battery-run.log`，
+  证据 `/tmp/m1067/battery/`）——app 48 s（1571/0 failed/11 ignored）、data 2 s（322）、
+  web_check 5 s、内容 82 s（40/40）、oracle 870 s（79 场景严格）、**playthrough 449 s
+  （28/28、最慢段 297.5 s、663 战 / 17 白屏）**、boot 25 s、title 73 s、menu 47 s、
+  field_move 310 s、level_up/dex/evolution 12/14/23 s、coverage 2 s + calibrate 8 s、
+  story_text/pokemon_data/trainers_data/field_moves_table 各 0 s、move_anim 16 s、
+  bgm_audit 1 s、blocking REPORT；无 FAIL。M1056 起多了一档秒级的 `bgm_audit`：91 首
+  逐首 rate/位深/循环点/前奏 + 总量 ≤64 MiB。
 * **网页版**：https://liuyanghejerry.github.io/open-pokefirered/ —— 用
   `make -C crates/firered-web deploy` 发布当前工作树的 release（流程见
   `crates/firered-web/README.md`；普通代码改动不自动发布）。
-* **脚本覆盖**（`scripts/verify_script_coverage.py`）：对象脚本 **1233/1250 runnable**
-  （146 条命令）、地图脚本 **183/209 runnable**、触发器 **476/491 runnable**
-  （Trainer Tower 7/8）；runnable 脚本能引到 **1650** 条台词标签，其中 **108** 条仍由
+* **脚本覆盖**（`scripts/verify_script_coverage.py`）：对象脚本 **1234/1250 runnable**
+  （146 条命令）、地图脚本 **185/209 runnable**、触发器 **476/491 runnable**
+  （Trainer Tower 7/8）；runnable 脚本能引到 **1653** 条台词标签，其中 **109** 条仍由
   `game.rs` 手写作答；early-game 34 图里 4 条手写（全是联机的 `CableClub_OnResume`）；
   `applymovement` **1977 处 0 缺**；`scripts/verify_story_text.py` 191 行 0 diff；
   注错校准 **4/4**。

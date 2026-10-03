@@ -654,7 +654,7 @@
   }
  },
  "maps_seen": 163,
- "runnable": 184,
+ "runnable": 185,
  "scripts": {
   "BirthIsland_Exterior_OnResume": {
    "gap": null,
@@ -11276,8 +11276,8 @@
    }
   },
   "PokemonLeague_ChampionsRoom_OnFrame": {
-   "gap": "special GetStarterSpecies",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_ChampionsRoom_EventScript_Battle": [
      [

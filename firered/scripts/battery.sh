@@ -146,8 +146,11 @@ est_for() {
         # M1043: 11 segments, 287.8 s — where the plan cuts moved, so the run
         # is whatever its slowest segment costs); the estimate is the plan's own
         # worst atomic step (m10b_caught -> m10c_grind, 478 s in the M1050
-        # recapture), not the run.
-        playthrough) echo 560 ;;
+        # recapture), not the run.  M1067's VS SEEKER cut (`m27ea_item`, then
+        # the farm) is the new longest step — two ~5-8 minute walks — so both
+        # the stage's clock and the runner's own budget move with it (see
+        # docs/regression-m1067/notes.md §...).
+        playthrough) echo 1500 ;;
         # M1050's recapture (m22 in the table): 22/22, 2284.5 s.
         playthrough_full) echo 2300 ;;
         boot)       echo 30 ;;
@@ -185,7 +188,7 @@ run_stage() {
             # archive.  Never beside the mGBA stages: this runner does not drive
             # the emulator, but the oracle side owns the one shared
             # `tools/mgba/visual_script.txt` and the stages stay serial.
-            python3 scripts/playthrough_parallel.py --jobs 8 --budget 240 \
+            python3 scripts/playthrough_parallel.py --jobs 8 --budget 700 \
                 --plan scripts/playthrough-plan.json \
                 --output "$OUT/playthrough" ;;
         playthrough_full) python3 scripts/playthrough_frlg.py --output "$OUT/playthrough_full" ;;

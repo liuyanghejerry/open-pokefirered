@@ -22057,6 +22057,27 @@ money: 3000,
                     // guard (`!IsMysteryGiftEnabled()`, :73-74) — the answer
                     // is `NEWS_REWARD_NONE` and the man says so (M725).
                     "WonderNews_GetRewardInfo" => 0,
+                    // `GetStarterSpecies` (`src/field_specials.c:1532-1535` →
+                    // `GetStarterSpeciesById` :1525-1530): the species
+                    // `VAR_STARTER_MON` names (0 Bulbasaur / 1 Squirtle /
+                    // 2 Charmander, include/constants/vars.h:98; anything else
+                    // is index 0, the ROM's own clamp).  The champion room's
+                    // scene is the one caller —
+                    // `PokemonLeague_ChampionsRoom_OnFrame`'s
+                    // `specialvar VAR_RESULT, GetStarterSpecies` +
+                    // `bufferspeciesname STR_VAR_1, VAR_RESULT` for OAK's own
+                    // congratulations line — and without it the whole label is
+                    // held out of the runnable set (M1067): the entry platform
+                    // is collision=1, so the scene is also what walks the
+                    // player off it.  The answer is the **national number**, the
+                    // id the port's `bufferspeciesname`/`token_value` speak
+                    // (M722's `GetPartyMonSpecies`).
+                    "GetStarterSpecies" => {
+                        let species =
+                            starter_species_by_id(self.vars.get("VAR_STARTER_MON"))
+                                .unwrap_or("BULBASAUR");
+                        self.pokedex.national_no(species).unwrap_or(0)
+                    }
                     // `GetPartyMonSpecies` (src/field_specials.c:524-527):
                     // the species of `gPlayerParty[VAR_0x8004]`. An egg
                     // answers the `SPECIES_EGG` sentinel — the same id
@@ -26788,6 +26809,29 @@ money: 3000,
                 self.fan_club_game_clear();
                 0
             }
+            // `Script_TryGainNewFanFromCounter` (trainer_fan_club.c:344-347):
+            // the counter only fills while the club's scene var reads 2 (the
+            // player met the first fans), and it hands out a fan at 20. The
+            // one league script that calls it is LANCE's
+            // (`PokemonLeague_LancesRoom_EventScript_DefeatedLance`'s
+            // `setvar VAR_0x8004, 0` + `special`), which is why the four
+            // leaders' talk dispatch needs the special to exist at all — a
+            // script with an unimplemented `special` is held out of the
+            // runnable set wholesale, and LANCE's `setflag FLAG_DEFEATED_LANCE`
+            // + `OpenDoorLance` live behind the very same label (M1067).
+            "Script_TryGainNewFanFromCounter" => {
+                let index = self.vars.get("VAR_0x8004") as usize;
+                let scene = self.fan_club_scene();
+                let mut counter = self.fan_counter();
+                let value = firered_data::fan_club::try_gain_from_counter(
+                    &mut counter,
+                    index,
+                    scene,
+                    &mut self.rng,
+                );
+                self.set_fan_counter(counter);
+                value as u16
+            }
             // `Script_GetNumFansOfPlayerInTrainerFanClub` (trainer_fan_club.c:
             // 175-187): how many member bits are set.
             "Script_GetNumFansOfPlayerInTrainerFanClub" => {
@@ -29028,10 +29072,23 @@ money: 3000,
                 continue;
             }
             if self.defeated_trainers.contains(&tid) {
-                // VS SEEKER: a marked rematchable trainer re-challenges.
-                if !self.rematch_ready.contains(&tid) {
-                    continue;
-                }
+                // A beaten trainer never makes eye contact again — the VS
+                // SEEKER's rematches are **talk-only** on the cartridge.
+                // `CheckTrainer` (src/trainer_see.c:105-116) opens with
+                // `if (GetTrainerFlagFromScriptPointer(script)) return FALSE;`
+                // — the trainer's own defeated flag
+                // (`battle_setup.c:845,883`) — so a marked trainer does not
+                // re-challenge on sight either; `trainerbattle_rematch`, which
+                // the talk path runs, is the only door (`GetRematchTrainerId`,
+                // battle_setup.c:816-822).
+                //
+                // M1067: this used to let a `rematch_ready` trainer re-challenge
+                // on sight, which fights the **base** row (the object's own
+                // `trainer_id`) and eats the mark — and it made Route 13's
+                // BEAUTY SHEILA unfarmable besides: her tile splits the map's
+                // own two halves, so the walk to the next talk has to cross her
+                // three-tile sight line whatever side it comes from.
+                continue;
             }
             let (nx, ny) = npc.tile();
             let (dx, dy) = match npc.facing {
@@ -29347,8 +29404,22 @@ money: 3000,
         // The ship rival (scriptless object) stands on the captain's door
         // facing a wall; in FRLG his challenge steps you as you climb the
         // cabin stairs — face him down the approach corridor.
-        // League champion (scriptless): Blue waits at the top of the tower.
-        ("PokemonLeague_ChampionsRoom", 6, 8, "CHAMPION_FIRST_CHARMANDER", Direction::Down, 2),
+        //
+        // M1067: the League champion left this table.  Blue's own battle is
+        // the **room's** scene, not an object's (`PokemonLeague_ChampionsRoom_
+        // OnFrame` → `..._EventScript_EnterRoom`: the walk-in, the intro box
+        // and `trainerbattle_no_intro` on the starter-matched team), and that
+        // whole label was held out of the runnable set by one unimplemented
+        // `special GetStarterSpecies` — the hand-written binding below stood in
+        // for it.  With the special in place the data path runs the room the
+        // cartridge's way: the walk-in off the warp tile, the intro, the fight,
+        // `setflag FLAG_DEFEATED_CHAMP`, OAK's scene and the warp into the Hall
+        // of Fame.  Keeping both would double-fire (the binding's own `sight`
+        // cone reaches (6,9)/(6,10) while the scene's walk-in crosses them) and
+        // would fight the wrong team besides: the binding hard-codes
+        // `CHAMPION_FIRST_CHARMANDER`, while the scene picks the team by
+        // `VAR_STARTER_MON` (`..._EventScript_BattleCharmander` is the *player's*
+        // Charmander, i.e. Blue's SQUIRTLE).
         // Rocket Hideout B4F Giovanni (script bound): the Silph Scope lands
         // here after his defeat (see STORY_ITEMS_GATED).
         ("RocketHideout_B4F", 19, 4, "BOSS_GIOVANNI", Direction::Down, 2),
@@ -62475,10 +62546,32 @@ mod tests {
         g.teleport(6, 6);
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "PokemonLeague_ChampionsRoom");
-        win_current_battle(&mut g);
-        g.teleport(6, 3);
-        step(&mut g, GbButton::Up, STEP);
-        assert_eq!(g.map.name(), "PokemonLeague_HallOfFame");
+        // M1067: the room's own scene is the authority now — the walk-in, the
+        // intro box and the fight (`VAR_STARTER_MON` picks Blue's team), then
+        // `setflag FLAG_DEFEATED_CHAMP`, OAK's scene and the warp into the Hall
+        // of Fame, whose own scene writes the record and rolls the credits.
+        // The ladder's last stop is that ending.
+        champion_room_to_battle(&mut g);
+        // Win it with the harness's own bar: the weaken lands last, so the
+        // player keeps `debug_weaken_enemies`'s 3000 HP and the six-mon team
+        // cannot outlast the mash (`win_current_battle` re-pins the bar to 300
+        // afterwards and loses this room — measured).
+        if let Some(b) = g.battle.as_mut() {
+            b.player.moves = vec![("SCRATCH".into(), 100), ("GROWL".into(), 100)];
+            b.debug_weaken_enemies(1);
+        }
+        run_battle_to_completion(&mut g);
+        for _ in 0..60000 {
+            if g.credits.is_some() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+        }
+        assert!(g.credits.is_some(), "the champion's fall rolls the staff roll");
     }
 
     /// Game Corner: the coin counter's three-row `multichoice` (50 coins,
@@ -64348,6 +64441,63 @@ mod tests {
             press(&mut g2, GbButton::A);
         }
         assert!(g2.battle.is_some(), "unbeaten Lorelei challenges");
+    }
+
+    /// M1067：LANCE 的房主脚本能跑完 —— 天梯最后一间房的北门是它开的。
+    ///
+    /// `PokemonLeague_LancesRoom_EventScript_Lance` 的 `DefeatedLance` 分支里
+    /// 有一句 `special Script_TryGainNewFanFromCounter`。端口没实现它，抽取器
+    /// 就把整条根标签挡在 `runnable` 之外（`gap` 写的就是这个 `special`），
+    /// 对话派发于是退回"只打一场"的捷径：**旗标与开门的那半句脚本从来不跑**
+    /// —— LANCE 倒下，他的房还是死的，天梯断在最后一格（M1066 的探针只走到
+    /// "打得到 LANCE"，M1067 的真实走路把它走成了缺口）。
+    #[test]
+    fn lance_rooms_script_sets_the_flag_and_opens_the_door() {
+        let mut g = game_on("PokemonLeague_LancesRoom", 6, 9);
+        // 入场戏是一次性的（M1065）：直接站在房里的测试先把这一步记上。
+        g.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 4);
+        press(&mut g, GbButton::Up);
+        press(&mut g, GbButton::A);
+        // 房主的脚本从自己的介绍框开始（M1066：脚本是权威）。
+        let intro = g.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(intro.contains("LANCE the dragon"), "LANCE's intro: {intro:?}");
+        for _ in 0..60 {
+            if g.battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        let b = g.battle.as_ref().expect("LANCE challenges");
+        assert_eq!(b.trainer_id.as_deref(), Some("ELITE_FOUR_LANCE"));
+        // Win it the way the other boss-room tests do: the weaken lands last,
+        // so the harness's own 3000-HP bar stands and the five-mon team cannot
+        // outlast the mash (`win_current_battle` re-pins the bar to 300 after
+        // the weaken and loses the room — measured).
+        if let Some(b) = g.battle.as_mut() {
+            b.player.moves = vec![("SCRATCH".into(), 100), ("GROWL".into(), 100)];
+            b.debug_weaken_enemies(1);
+        }
+        let mut input = InputState::new();
+        for _ in 0..48000 {
+            input.begin_frame();
+            input.press(GbButton::A);
+            g.update(&input);
+            input.release(GbButton::A);
+            if g.battle.is_none() {
+                break;
+            }
+        }
+        assert!(g.battle.is_none(), "the LANCE fight finishes");
+        // The win's own script (`setflag` + `OpenDoorLance` + the post-battle
+        // box) still has to run — the field is the script's until it ends.
+        settle_field(&mut g);
+        assert!(g.has_flag("FLAG_DEFEATED_LANCE"),
+                "`DefeatedLance`'s own `setflag`");
+        // 北门 (6,5)：`OpenDoorLance` 的 `setmetatile` 把它铺成可走的一格，
+        // 走过去就是冠军房。
+        g.teleport(6, 6);
+        step(&mut g, GbButton::Up, STEP);
+        assert_eq!(g.map.name(), "PokemonLeague_ChampionsRoom");
     }
 
     /// Escalators (`MB_UP_ESCALATOR`/`MB_DOWN_ESCALATOR`, 0x6A/0x6B — one per
@@ -66519,19 +66669,41 @@ mod tests {
         assert!(g2.dialogue.is_some(), "Lorelei talks about the island");
     }
 
+    /// The champion's room scene, played to the fight: the room's own
+    /// `..._OnFrame` walks the player in from the warp tile (`Movement_
+    /// PlayerEnter`'s ten `walk_up`s), pages the intro and lets
+    /// `trainerbattle_no_intro` start the battle.  The label carries the room's
+    /// whole scene, so the room is entered at its own warp tile (6,19) the way
+    /// the ladder leaves the party there.
+    fn champion_room_to_battle(g: &mut FireRedGame) {
+        for _ in 0..4000 {
+            if g.battle.is_some() {
+                return;
+            }
+            if g.dialogue.is_some() {
+                press(g, GbButton::A);
+            } else {
+                idle_frames(g, 1);
+            }
+        }
+        panic!("the champion room's own scene never reached the battle");
+    }
+
     /// Champion wins write a Hall of Fame record that save/load keeps.
     #[test]
     fn champion_writes_hall_of_fame() {
-        let mut g = game_on("PokemonLeague_ChampionsRoom", 6, 9);
-        // Champion Blue (story binding) — battle and win.
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
+        let mut g = game_on("PokemonLeague_ChampionsRoom", 6, 19);
+        // The room's own scene (M1067): the walk-in, the intro box, then Blue —
+        // with the team `VAR_STARTER_MON` picks (the test party's Charmander is
+        // 0, so `..._BattleCharmander` is the *player's* Charmander and Blue
+        // fields his Squirtle line).
+        champion_room_to_battle(&mut g);
         let b = g.battle.as_ref().expect("champion battle");
         assert_eq!(b.trainer_id.as_deref(), Some("CHAMPION_FIRST_CHARMANDER"));
         if let Some(b) = g.battle.as_mut() {
             b.player.level = 80;
-            b.player.max_hp = 300;
-            b.player.hp = 300;
+            b.player.max_hp = 3000;
+            b.player.hp = 3000;
             b.player.attack = 300;
             b.player.sp_atk = 300;
             b.player.speed = 300;
@@ -66554,7 +66726,35 @@ mod tests {
             }
         }
         assert!(g.battle.is_none(), "champion battle must finish");
+        // The win's own scene runs on: `setflag FLAG_DEFEATED_CHAMP`
+        // (`scripts.inc:66`) is its very next beat.
+        for _ in 0..600 {
+            if g.has_flag("FLAG_DEFEATED_CHAMP") {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
+        assert!(g.has_flag("FLAG_DEFEATED_CHAMP"), "the champion's defeat flag");
+        // …then OAK's walk-in and the `warp` into the Hall of Fame, whose own
+        // OnFrame writes the record — and, first, clears the League's flags
+        // again (`EventScript_SetDefeatedEliteFourFlagsVars` →
+        // `EventScript_ResetEliteFour`): the ladder is ready for a rematch the
+        // moment the player is inducted, exactly as the ROM leaves it.
+        for _ in 0..40000 {
+            if !g.hall_of_fame.is_empty() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+        }
         assert_eq!(g.hall_of_fame.len(), 1, "record written");
+        assert!(
+            !g.has_flag("FLAG_DEFEATED_CHAMP"),
+            "the Hall of Fame's own `ResetEliteFour` puts the ladder back"
+        );
         let rec = &g.hall_of_fame[0];
         assert!(!rec.is_empty());
         // The starter evolves at 16 (Charmander's EVO_LEVEL) and the league run
@@ -66576,13 +66776,12 @@ mod tests {
     /// opens the START menu, which would freeze the field — close it, like a
     /// player would.
     fn champion_beaten() -> FireRedGame {
-        let mut g = game_on("PokemonLeague_ChampionsRoom", 6, 9);
-        press(&mut g, GbButton::Up);
-        press(&mut g, GbButton::A);
+        let mut g = game_on("PokemonLeague_ChampionsRoom", 6, 19);
+        champion_room_to_battle(&mut g);
         if let Some(b) = g.battle.as_mut() {
             b.player.level = 80;
-            b.player.max_hp = 300;
-            b.player.hp = 300;
+            b.player.max_hp = 3000;
+            b.player.hp = 3000;
             b.player.attack = 300;
             b.player.sp_atk = 300;
             b.player.speed = 300;
@@ -66601,6 +66800,21 @@ mod tests {
             input.release(GbButton::A);
             if g.battle.is_none() {
                 break;
+            }
+        }
+        // The win's own scenes run on (M1067): OAK's walk-in, the warp into the
+        // Hall of Fame, the record effect and `special EnterHallOfFame`, which
+        // is what puts the player on the League door with the ending scene
+        // queued.  Drive them to that state — the one this helper has always
+        // handed back.
+        for _ in 0..60000 {
+            if g.map.name() == "IndigoPlateau_Exterior" && g.cutscene.is_some() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
             }
         }
         g.menu = None;
@@ -75423,6 +75637,14 @@ mod tests {
     #[test]
     fn the_league_rooms_arm_their_lighting_task() {
         let mut g = game_on("PokemonLeague_ChampionsRoom", 12, 5);
+        // M1067: the room's own entry scene is armed whenever `VAR_TEMP_1` is 0
+        // (the temp block is wiped by every load), and this test wants the
+        // *lighting* task, not the walk-in.  `..._OnResume`'s own
+        // `StopSceneTrigger` is the ROM's own guard: a room whose champion is
+        // already down does not play the scene again, and a beaten champion is
+        // what this fixture pins — the same documented-fixture style as the
+        // `VAR_MAP_SCENE_POKEMON_LEAGUE` write the Elite Four rooms below use.
+        g.defeated_trainers.push("CHAMPION_FIRST_CHARMANDER".into());
         g.enter_map("PokemonLeague_ChampionsRoom", 12, 5);
         assert_eq!(
             g.league_lighting,
@@ -77456,12 +77678,15 @@ impl FireRedGame {
                     // "Smell you later!" box, the rival's exit movement, the
                     // `removeobject` and the `setvar …, 4` the port reads as
                     // `beat_rival_in_oaks_lab` (see `set_var`).
-                    // LT. SURGE's fan-club counter aside, beating LANCE is
-                    // what bumps the fan counter
+                    // Beating LANCE is what bumps the fan counter
                     // (`PokemonLeague_LancesRoom_EventScript_DefeatedLance`,
                     // scripts.inc:137-140: `setvar VAR_0x8004, 0` + `special
-                    // Script_TryGainNewFanFromCounter`).
-                    if tid == "ELITE_FOUR_LANCE" {
+                    // Script_TryGainNewFanFromCounter`). The script runs that
+                    // special itself since M1067 (the label is in the runnable
+                    // set now), so this hook only stands in for a battle with
+                    // no script run behind it — the battle-only dispatch path,
+                    // the same guard the FAME CHECKER above uses.
+                    if tid == "ELITE_FOUR_LANCE" && self.script_run.is_none() {
                         let mut counter = self.fan_counter();
                         firered_data::fan_club::try_gain_from_counter(
                             &mut counter,
@@ -77473,7 +77698,16 @@ impl FireRedGame {
                     }
                     // Champion victory: write the Hall of Fame record, and the
                     // National Dex becomes available at Oak's lab.
-                    if tid.starts_with("CHAMPION_") {
+                    if tid.starts_with("CHAMPION_") && self.script_run.is_none() {
+                        // The room's own scene owns the win since M1067: it
+                        // runs `setflag FLAG_DEFEATED_CHAMP` (`scripts.inc:66`),
+                        // OAK's walk-in and the `warp` into the Hall of Fame,
+                        // whose `EnterHallOfFame` is what writes the record and
+                        // rolls the credits.  This hook is only for a champion
+                        // battle with **no** script behind it (the battle-only
+                        // dispatch path, the same guard the FAME CHECKER above
+                        // uses).
+                        self.set_flag("FLAG_DEFEATED_CHAMP");
                         // The whole entry — the heal, the game-clear bit, the
                         // ribbons, the record, the fan club, the National Dex
                         // and the credits warp — is `EnterHallOfFame`'s own

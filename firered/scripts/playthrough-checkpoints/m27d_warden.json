@@ -1,6 +1,6 @@
 {
   "map": "FuchsiaCity_WardensHouse",
-  "x": 3,
+  "x": 11,
   "y": 6,
   "facing": 1,
   "party": [
@@ -28,8 +28,8 @@
           30
         ],
         [
-          "EMBER",
-          25
+          "STRENGTH",
+          15
         ],
         [
           "METAL_CLAW",
@@ -41,7 +41,8 @@
       "known_moves": [
         "SCRATCH",
         "GROWL",
-        "GROWL"
+        "GROWL",
+        "EMBER"
       ],
       "shiny": false,
       "ability": "BLAZE",
@@ -481,6 +482,10 @@
       ],
       [
         "HM04",
+        1
+      ],
+      [
+        "RARE_CANDY",
         1
       ]
     ],
@@ -954,7 +959,9 @@
     "FLAG_BADGE08_GET",
     "FLAG_GOT_TM26_FROM_GIOVANNI",
     "FLAG_HIDE_SAFARI_ZONE_WEST_GOLD_TEETH",
-    "got_hm04"
+    "got_hm04",
+    "FLAG_SYS_USE_STRENGTH",
+    "FLAG_HIDE_FUCHSIA_CITY_WARDENS_HOUSE_RARE_CANDY"
   ],
   "game_stats": [
     [
@@ -1032,6 +1039,7 @@
     "FLAG_HIDE_DOME_FOSSIL",
     "FLAG_HIDE_DOTTED_HOLE_SCIENTIST",
     "FLAG_HIDE_FOUR_ISLAND_RIVAL",
+    "FLAG_HIDE_FUCHSIA_CITY_WARDENS_HOUSE_RARE_CANDY",
     "FLAG_HIDE_GAME_CORNER_ROCKET",
     "FLAG_HIDE_HELIX_FOSSIL",
     "FLAG_HIDE_LORELEIS_HOUSE_FEAROW_DOLL",
@@ -1101,6 +1109,7 @@
     "FLAG_SYS_NOT_SOMEONES_PC",
     "FLAG_SYS_POKEDEX_GET",
     "FLAG_SYS_POKEMON_GET",
+    "FLAG_SYS_USE_STRENGTH",
     "FLAG_VISITED_OAKS_LAB",
     "FLAG_WORLD_MAP_CELADON_CITY",
     "FLAG_WORLD_MAP_CERULEAN_CITY",
@@ -1189,6 +1198,10 @@
       1
     ],
     [
+      "VAR_MAP_SCENE_POKEMON_LEAGUE",
+      0
+    ],
+    [
       "VAR_MAP_SCENE_POKEMON_TOWER_2F",
       1
     ],
@@ -1246,7 +1259,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      1
+      3
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1254,7 +1267,7 @@
     ],
     [
       "VAR_RESULT",
-      1
+      0
     ],
     [
       "VAR_STARTER_MON",
@@ -1281,7 +1294,15 @@
     20,
     24
   ],
-  "boulder_moves": [],
+  "boulder_moves": [
+    {
+      "map": "FuchsiaCity_WardensHouse",
+      "x": 11,
+      "y": 6,
+      "nx": 10,
+      "ny": 6
+    }
+  ],
   "smashed_rocks": [],
   "cut_trees": [],
   "pc_mons": [],
@@ -1371,8 +1392,8 @@
     7,
     4
   ],
-  "total_steps": 26565,
-  "play_frames": 3211760,
+  "total_steps": 26577,
+  "play_frames": 3212670,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

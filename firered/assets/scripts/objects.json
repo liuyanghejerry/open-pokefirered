@@ -692,7 +692,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1233,
+ "runnable": 1234,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "gap": null,
@@ -72222,8 +72222,8 @@
    }
   },
   "PokemonLeague_LancesRoom_EventScript_Lance": {
-   "gap": "special Script_TryGainNewFanFromCounter",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "PokemonLeague_EventScript_OpenDoorLance": [
      [
