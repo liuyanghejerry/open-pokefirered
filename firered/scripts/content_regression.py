@@ -758,16 +758,42 @@ def league_endgame(s):
     g.step(10)
     require(walk_into("up", "PokemonLeague_LoreleisRoom"),
             f"bridge to Lorelei: {g.st().get('map')}")
-    for room, stand, terrain in (
-        ("PokemonLeague_LoreleisRoom", 6, 15),
-        ("PokemonLeague_BrunosRoom", 6, 16),
-        ("PokemonLeague_AgathasRoom", 6, 17),
-        ("PokemonLeague_LancesRoom", 9, 18),
+    # M1065: the room's own entry scene walks the player in from the doorway
+    # (`..._OnFrame` → `..._EventScript_EnterRoom` → `WalkUp5` + the entry
+    # closing) — the field is the script's until it ends.
+    for _ in range(80):
+        st = g.st()
+        if not st.get("script") and not st.get("locked"):
+            break
+        g.step(6)
+    for room, stand, terrain, ladder in (
+        # Each leader stands at (6,5) — LANCE at (6,8) — so the party tile is
+        # the one directly below him, which is where the room's own entry scene
+        # leaves the player anyway.
+        # (stand is replaced below by the room's party tile; the tuple keeps the
+        # order the case's own report reads.)
+        ("PokemonLeague_LoreleisRoom", 6, 15, 0),
+        ("PokemonLeague_BrunosRoom", 6, 16, 1),
+        ("PokemonLeague_AgathasRoom", 6, 17, 2),
+        ("PokemonLeague_LancesRoom", 9, 18, 3),
     ):
+        stand = {"PokemonLeague_LoreleisRoom": (6, 6),
+                 "PokemonLeague_BrunosRoom": (6, 6),
+                 "PokemonLeague_AgathasRoom": (6, 6),
+                 "PokemonLeague_LancesRoom": (6, 9)}[room]
         # The league's Pokémon Center sits behind the plateau: heal between
         # rooms (documented setup — the long ladder otherwise runs out of PP).
         g.cmd(cmd="heal_party")
-        g.cmd(cmd="warp", map=room, x=6, y=stand)
+        # M1065: each room's own entry scene (`..._OnFrame` →
+        # `..._EventScript_EnterRoom`) is armed by the *next* value of
+        # `VAR_MAP_SCENE_POKEMON_LEAGUE` and walks the player five tiles up from
+        # the warp-in tile; the room's party tile is the tile below the leader.
+        # The case teleports straight onto that tile, so it marks the room as
+        # already entered first — the same documented-fixture style as the
+        # `give_pokemon` at the top (the walk itself is covered by
+        # `the_league_rooms_walk_the_player_in_from_data`).
+        g.cmd(cmd="set_var", name="VAR_MAP_SCENE_POKEMON_LEAGUE", value=ladder + 1)
+        g.cmd(cmd="warp", map=room, x=stand[0], y=stand[1])
         g.step(10)
         g.face("up")
         g.d.press("a")
