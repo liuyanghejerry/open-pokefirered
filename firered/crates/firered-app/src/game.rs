@@ -16102,6 +16102,18 @@ money: 3000,
     /// fainted player cannot leave the house's OnFrame reading "still on a
     /// visit" (M1054; the flag was already cleared here, the var is new).
     fn do_whiteout(&mut self) {
+        // `DoWhiteOut`'s own first act (src/overworld.c:251-252):
+        // `RunScriptImmediately(EventScript_ResetEliteFourEnd)` — the four
+        // League rooms' entry scenes are one-shot, each armed by the *next*
+        // value of `VAR_MAP_SCENE_POKEMON_LEAGUE` (`..._OnFrame`'s
+        // `map_script_2` rows), and the entry platform the player lands on is
+        // collision=1.  Losing anywhere in the League therefore has to put the
+        // ladder back to the head (the flags, the champion's trainer flags and
+        // the scene var) or walking back in would strand the party on the
+        // closed entry.  The label lives inside the Hall of Fame room's
+        // on-frame root; it never waits, so `start_script_at` runs it out.
+        self.start_script_at("PokemonLeague_HallOfFame_OnFrame",
+                             "EventScript_ResetEliteFour", None);
         let loss = self.whiteout_money_loss();
         self.money -= loss;
         self.heal_party();
@@ -20140,13 +20152,22 @@ money: 3000,
             "SaffronCity_PokemonTrainerFanClub",
             "the first-fans scene is hand-written (fan counters, per-member poses)",
         ),
-        (
-            "PokemonLeague_LoreleisRoom",
-            "the league rooms' banners are hand-written",
-        ),
-        ("PokemonLeague_BrunosRoom", "同上"),
-        ("PokemonLeague_AgathasRoom", "同上"),
-        ("PokemonLeague_LancesRoom", "同上"),
+        // M1065: the four Elite Four rooms left this table.  They were listed
+        // as "banners are hand-written", but no hand-written scene exists —
+        // what the block did was drop their whole map script family, and the
+        // entry platform (5..7, 11..12) is collision=1 in the layout data (the
+        // ROM's own `data/layouts/.../map.bin`): the ONLY way off it is the
+        // `..._OnFrame` `EnterRoom` scene's `applymovement LOCALID_PLAYER,
+        // Common_Movement_WalkUp5`, which walks the player five tiles up onto
+        // the floor and then closes the entry behind them (data/scripts/
+        // pokemon_league.inc:10-22).  With the tags blocked the player stood
+        // on (6,12) and could not move at all, so the league was unreachable
+        // in real play (the content regression warps straight into the rooms
+        // and never walked, which is why the gap survived).  Every statement
+        // the five tags use is wired: `applymovement`/`waitmovement` on the
+        // player, `setmetatile` + `DrawWholeMapView`, `turnobject`,
+        // `setworldmapflag`, `call_if_*`, and the `DoPokemonLeagueLightingEffect`
+        // special (`start_league_lighting`).
         (
             "TrainerTower_Lobby",
             "the tower lobby's own OnLoad/OnFrame ride the tower's port-side state machine",
@@ -62349,6 +62370,9 @@ mod tests {
     #[test]
     fn league_ladder_to_champion() {
         let mut g = game_on("IndigoPlateau_Exterior", 11, 2);
+        // M1065：房间的入场戏是一次性的（见 `the_league_rooms_walk_the_player_in
+        // _from_data`）；这一条测的是房里的对局，所以先把「已经进过这间房」记上。
+        g.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 1);
         // Face up at the gate tile (11,1): bridge into Lorelei's room.
         press(&mut g, GbButton::Up);
         assert_eq!(g.map.name(), "PokemonLeague_LoreleisRoom");
@@ -62381,21 +62405,27 @@ mod tests {
         }
         assert!(g.battle.is_none(), "Lorelei battle must finish");
         settle_field(&mut g);
-        // North ladder (6,2): Bruno room.
+        // North ladder (6,2): Bruno room.  Each room's entry scene is armed by
+        // the *next* value of `VAR_MAP_SCENE_POKEMON_LEAGUE` (M1065), so a test
+        // that teleports instead of walking steps the ladder along by hand.
+        g.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 1);
         g.teleport(6, 3);
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "PokemonLeague_BrunosRoom");
         win_current_battle(&mut g);
+        g.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 2);
         g.teleport(6, 3);
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "PokemonLeague_AgathasRoom");
         win_current_battle(&mut g);
+        g.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 3);
         g.teleport(6, 3);
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "PokemonLeague_LancesRoom");
         win_current_battle(&mut g);
         // Lance room: east exit (23,13) -> Agatha?? no — Lances' (23,13) goes
         // back; Champions door is at (6,5)? its warp list says (6,5)->Champion.
+        g.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 4);
         g.teleport(6, 6);
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "PokemonLeague_ChampionsRoom");
@@ -64247,6 +64277,10 @@ mod tests {
     #[test]
     fn league_and_plateau_lines_follow_the_story_flags() {
         let mut g = game_on("PokemonLeague_LoreleisRoom", 6, 6);
+        // M1065：房间的入场戏（`..._OnFrame`，VAR 读 0 时把玩家从入场台带上地板）
+        // 是**一次性的** —— 走过一次之后 VAR 读 1，再进图只会把入场门画成关着的。
+        // 直接站在房里的测试要先把这一步记上，否则玩家会被那场戏带着走 5 格。
+        g.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 1);
         g.defeated_trainers.push("ELITE_FOUR_LORELEI".into());
         press(&mut g, GbButton::Up); // Lorelei at (6,5)
         press(&mut g, GbButton::A);
@@ -64254,6 +64288,7 @@ mod tests {
         assert!(!text.is_empty(), "Lorelei has a post-battle line");
         // Without the defeat flag the room would challenge (battle, not text).
         let mut g2 = game_on("PokemonLeague_LoreleisRoom", 6, 6);
+        g2.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 1);
         press(&mut g2, GbButton::Up);
         press(&mut g2, GbButton::A);
         assert!(g2.battle.is_some(), "unbeaten Lorelei challenges");
@@ -68955,6 +68990,73 @@ mod tests {
         // running again — but the warp cleared the temp vars on the way in
         // (`ClearTempFieldEventData` clears `TEMP_VARS_START`.., src/event_data.c:49-58),
         // so the proof is that the scene ran to its end at all.
+    }
+
+    /// M1065：四间联盟房的入场戏改由数据接管。  玩家被 warp 到的是入场台
+    /// (6,12) —— 地图数据里那一格就是 collision=1（`data/layouts/
+    /// PokemonLeague_LoreleisRoom/map.bin` 的 0x6a3），走出去的唯一一条路是
+    /// `..._OnFrame` → `..._EventScript_EnterRoom` 的
+    /// `applymovement LOCALID_PLAYER, Common_Movement_WalkUp5`
+    /// （data/scripts/pokemon_league.inc:10-22），脚本走完顺手把入场门关掉。
+    /// 这四张图的 map script 整族原本被 `MAP_SCRIPTS_HAND_WRITTEN` 挡着、又没有
+    /// 手写替身，于是玩家一进门就动不了（真实游玩里联盟根本进不去）。
+    #[test]
+    fn the_league_rooms_walk_the_player_in_from_data() {
+        for room in [
+            "PokemonLeague_LoreleisRoom",
+            "PokemonLeague_BrunosRoom",
+            "PokemonLeague_AgathasRoom",
+            "PokemonLeague_LancesRoom",
+        ] {
+            assert!(
+                FireRedGame::map_script_wired(room, "on_frame"),
+                "{room}'s entry row has to be wired"
+            );
+        }
+        let mut g = game_on("PokemonLeague_LoreleisRoom", 6, 12);
+        g.enter_map("PokemonLeague_LoreleisRoom", 6, 12);
+        // 入场台是墙：玩家自己一步也迈不出去（walk_up 是脚本的强制移动）。
+        assert!(g.map.is_blocked(6, 12), "the entry platform blocks walking");
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_POKEMON_LEAGUE"), 0);
+        idle_frames(&mut g, 600);
+        assert_eq!(
+            g.actor.tile(),
+            (6, 7),
+            "the room's own entry scene walked the player five tiles in"
+        );
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_POKEMON_LEAGUE"),
+            1,
+            "and stamped the room: the row is one-shot"
+        );
+    }
+
+    /// M1065：白屏把联盟天梯退回起点。  `DoWhiteOut` 的第一件事就是
+    /// `RunScriptImmediately(EventScript_ResetEliteFourEnd)`（src/overworld.c:
+    /// 251-252）—— 四间房的入场戏各自认 `VAR_MAP_SCENE_POKEMON_LEAGUE` 的下一个
+    /// 值，不重置的话输给 AGATHA 之后再回 LORELEI 的房就落在关着的入场台上、
+    /// 一步也走不了。
+    #[test]
+    fn a_whiteout_puts_the_league_ladder_back_to_its_head() {
+        let mut g = game_on("PokemonLeague_AgathasRoom", 6, 6);
+        g.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 3);
+        g.set_flag("FLAG_DEFEATED_LORELEI");
+        g.set_flag("FLAG_DEFEATED_BRUNO");
+        g.defeated_trainers.push("ELITE_FOUR_LORELEI".into());
+        g.last_heal = Some(("IndigoPlateau_PokemonCenter_1F".into(), 13, 12));
+        g.do_whiteout();
+        assert!(!g.has_flag("FLAG_DEFEATED_LORELEI"), "the ladder's flags go");
+        assert!(!g.has_flag("FLAG_DEFEATED_BRUNO"));
+        assert!(
+            !g.defeated_trainers.iter().any(|t| t == "ELITE_FOUR_LORELEI"),
+            "and the trainer bits with them"
+        );
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_POKEMON_LEAGUE"), 0);
+        // 回到 LORELEI 的房：入场戏重新武装，玩家被带上地板。
+        g.enter_map("PokemonLeague_LoreleisRoom", 6, 12);
+        idle_frames(&mut g, 600);
+        assert_eq!(g.actor.tile(), (6, 7), "the walk back in works again");
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_POKEMON_LEAGUE"), 1);
     }
 
     /// The S.S. ANNE's departure (M792): `fadenewbgm` — the command that kept
@@ -75310,18 +75412,18 @@ mod tests {
         );
 
         // The Elite Four rooms' table (40 frames, then 12 apiece): their own
-        // `OnResume` label, which the hand-written banner path still owns.
+        // `OnResume` label, run from data since M1065 (`..._OnResume` →
+        // `special DoPokemonLeagueLightingEffect` with `VAR_0x8004` naming the
+        // room).  The room is entered with its own entry scene already behind
+        // it (`VAR_MAP_SCENE_POKEMON_LEAGUE == 1`), so the walk-in row stands
+        // down and the map load's own tags are what arms the task.
+        assert!(FireRedGame::map_script_wired(
+            "PokemonLeague_LoreleisRoom",
+            "on_resume"
+        ));
         let mut g = game_on("PokemonLeague_LoreleisRoom", 12, 5);
-        g.script_run = Some(ScriptRun {
-            label: "PokemonLeague_LoreleisRoom_OnResume".to_string(),
-            owner: None,
-            frames: vec![("PokemonLeague_LoreleisRoom_OnResume".to_string(), 0)],
-            last_trainer: None,
-            wait: ScriptWait::None,
-            delay: 0,
-        });
-        idle_frames(&mut g, 6);
-        assert!(g.script_run.is_none(), "the OnResume ran to its end");
+        g.vars.set("VAR_MAP_SCENE_POKEMON_LEAGUE", 1);
+        g.enter_map("PokemonLeague_LoreleisRoom", 12, 5);
         assert_eq!(
             g.league_lighting,
             Some(LeagueLighting::Running {

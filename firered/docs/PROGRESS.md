@@ -8,7 +8,8 @@
 `docs/regression-mNNN/notes.md`（每片一目录，含原作依据、逐帧账、门控数字与遗留）。
 本节数字以最新一片为准。
 
-* **单测**：app **1567** passed / 0 failed / 11 ignored（M1055 加 5 条：Surf 的帧数、水面遇敌表、
+* **单测**：app **1569** passed / 0 failed / 11 ignored（M1065 加 2 条：联盟四间房的数据入场戏、
+  白屏把四天王天梯退回起点；并按新口径改写了 3 条钉住旧手写口径的旧测）（M1055 加 5 条：Surf 的帧数、水面遇敌表、
   大宅的石像状态机、B3F 的方向性挡格；M1056 加 1 条：每个循环都自带回绕点；M1057 加 3 条：
   IMPRISON 只锁共享招的两支、大宅 B1F 的"出路=开关的另一态"、红莲馆员没有视线；M1059 加 3 条：
   常磐馆门的六枚判据、旋转箭头房的两条走位、GIOVANNI 的胜利链；**M1060 加 6 条、按原作改写 4 条**:
@@ -52,7 +53,22 @@
   "训练家数要涨"那条断言按段的作用域收口（`m28b_victory` 起跑的段改用存档级证据 + 不减计数）。
   对拍：与抓前快照 **70 档逐字节相同**、新增 `m28b_victory`/`m28_indigo` 两档，只有 manifest
   的账目动了。逐条账见 `docs/regression-m1064/notes.md` §7/§9。
-* **电池 22 阶段全过**（最近一轮 **34 分 29 秒、exit 0**，证据 `/tmp/m1064/battery/`；
+  **M1065（m29）没结账**：目标是把连续游玩推到**通关**（四天王 LORELEI 52-54 / BRUNO 51-56 /
+  AGATHA 53-58 / LANCE 54-60 + 冠军 PIDGEOT 59..CHARIZARD 63 → 殿堂 → credits → 回真新镇）。
+  本片修掉两处**"不改就走不下去"**的引擎缺口——①联盟四间房的 map script 整族被
+  `MAP_SCRIPTS_HAND_WRITTEN` 挡着又没有手写替身，玩家一进 LORELEI 的房就站在 collision=1 的
+  入场台上一步也动不了（**真实游玩里联盟根本进不去**，内容回归是一直 `warp` 才没暴露），
+  现在由数据接管（入场戏、门、灯效、world-map 旗标全套）；②`DoWhiteOut` 补上
+  `EventScript_ResetEliteFourEnd`（输给 AGATHA 之后再回 LORELEI 的房，入场戏不武装、玩家
+  又卡住）。修完结构通了（`league-endgame-ladder` 内容用例按新行为改后单跑 PASS），
+  **但 m29 的账结不了**：入口只剩 **¥1,808**，联盟中心自己的柜台是唯一买得到的地方，
+  **X 道具全卡洛斯只有满金市百货 5F 一家**，而从高原出门必须先南穿冠军之路——实测
+  2F 东室 → (35,17) 被岩墙挡住、2F 的两个开关在岩墙另一侧（进 23 号道路时
+  `Route23_OnTransition` 把四个 `VAR_MAP_SCENE_VICTORY_ROAD_*` 归零），**补货路是环**。
+  量到的仗：`X_ATTACK x3` + FULL_RESTORE 时 LORELEI 胜（喝 9 瓶）、BRUNO 胜（喝 4 瓶），
+  不带 X 道具时 LORELEI 就白屏。`MILESTONES` / `playthrough-plan.json` **没有改动**，
+  既有 28/28、72 档、五道门的数字不受影响。见 `docs/regression-m1065/notes.md`。
+* **电池 22 阶段全过**（最近一轮 **31 分 39 秒、exit 0**，证据 `/tmp/m1065/battery/`；
   M1056 起多了一档秒级的 `bgm_audit`：91 首逐首 rate/位深/循环点/前奏 + 总量 ≤64 MiB）。
 * **网页版**：https://liuyanghejerry.github.io/open-pokefirered/ —— 用
   `make -C crates/firered-web deploy` 发布当前工作树的 release（流程见
