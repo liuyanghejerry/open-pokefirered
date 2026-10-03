@@ -4050,6 +4050,11 @@ impl Battle {
     }
 
     #[cfg(test)]
+    pub fn debug_player_stage_defense(&self) -> i8 {
+        self.player_stages.defense
+    }
+
+    #[cfg(test)]
     pub fn debug_player_stage_accuracy(&self) -> i8 {
         self.player_stages.accuracy
     }

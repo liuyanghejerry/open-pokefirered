@@ -8,7 +8,7 @@
 `docs/regression-mNNN/notes.md`（每片一目录，含原作依据、逐帧账、门控数字与遗留）。
 本节数字以最新一片为准。
 
-* **单测**：app **1569** passed / 0 failed / 11 ignored（M1065 加 2 条：联盟四间房的数据入场戏、
+* **单测**：app **1570** passed / 0 failed / 11 ignored（M1066 加 1 条：X_DEFEND 的战斗生效，另按新行为改写 2 条联盟用例；M1065 加 2 条：联盟四间房的数据入场戏、
   白屏把四天王天梯退回起点；并按新口径改写了 3 条钉住旧手写口径的旧测）（M1055 加 5 条：Surf 的帧数、水面遇敌表、
   大宅的石像状态机、B3F 的方向性挡格；M1056 加 1 条：每个循环都自带回绕点；M1057 加 3 条：
   IMPRISON 只锁共享招的两支、大宅 B1F 的"出路=开关的另一态"、红莲馆员没有视线；M1059 加 3 条：
@@ -68,8 +68,27 @@
   量到的仗：`X_ATTACK x3` + FULL_RESTORE 时 LORELEI 胜（喝 9 瓶）、BRUNO 胜（喝 4 瓶），
   不带 X 道具时 LORELEI 就白屏。`MILESTONES` / `playthrough-plan.json` **没有改动**，
   既有 28/28、72 档、五道门的数字不受影响。见 `docs/regression-m1065/notes.md`。
-* **电池 22 阶段全过**（最近一轮 **31 分 39 秒、exit 0**，证据 `/tmp/m1065/battery/`；
-  M1056 起多了一档秒级的 `bgm_audit`：91 首逐首 rate/位深/循环点/前奏 + 总量 ≤64 MiB）。
+  **M1066（m29 再试）还是没结账，但把 m29 真正的门锁找到了**：①`X_DEFEND` 在战斗里是
+  空条目（`bag_use.rs` 的表写成 `X_DEFENSE`，真 id 是 `X_DEFEND`：用了不消耗、不生效，
+  已修 + 单测 `battle_x_defend_boosts_defense`）；②**四间房的房主对话根本不跑房主自己的
+  脚本**——派发对 `trainerbattle_no_intro` 的对象走"只开一场战斗"的捷径，于是
+  `setflag FLAG_DEFEATED_*` 与 `OpenDoor` 从没跑过、**北门永远是墙：走过门的天梯一步都
+  走不了**（M1065 的内容回归在房与房之间 `warp`、单测 `teleport`，所以没暴露）。修完
+  之后探针真的**走进 LORELEI/BRUNO/AGATHA 三间房、打倒三个房主、门开了、旗标落了**。
+  **账还是结不了，而且这次量清楚了是"钱"**：一次干净通过要 **~20-25 瓶 HYPER POTION
+  + ~12 发 X 道具**（LORELEI 5 瓶+4 发、BRUNO 3 瓶+4 发、AGATHA 10 瓶，冠军房再加
+  ~10 瓶），而整条路的上限是 **~¥20,000-22,000**（m26 的 ¥7,392 + 卖 TM ¥6,650 +
+  冠军之路那三颗球 ¥5,400 + 晚场对手 ¥1,908 − 路上药钱）——**差 2-2.5 倍**；白屏重试
+  只是多点几次火（每次 attempt 自己花 ~10 瓶）。m29 的腿（`league_*` +
+  `m29_game_clear`，四个子边界）已经写好、结构在探针里跑过，**但没有登记进
+  `MILESTONES`**（登记会让抓档/并行门直接红）；下一步最便宜的是 **VS SEEKER 刷钱**
+  （Route 8 的 GAMER RICH ¥2,160/轮、Route 13 的 BEAUTY SHEILA ¥3,528/轮，m27 顺路，
+  ~8-14 轮补上缺口）。本片门控：app **1570**、data **322**、内容 **40/40**（用例
+  `league-endgame-ladder` 按新行为加了"翻介绍框"，单跑 PASS 22.1 s）；抓档/并行门
+  **没跑**（m29 没进表，检查点集没有失效的理由）。见 `docs/regression-m1066/notes.md`。
+* **电池 22 阶段全过**（最近一轮 **32 分 47 秒、exit 0**，证据 `/tmp/m1066/battery/`；
+  playthrough 28/28、648 战 / 25 白屏；M1056 起多了一档秒级的 `bgm_audit`：91 首逐首
+  rate/位深/循环点/前奏 + 总量 ≤64 MiB）。
 * **网页版**：https://liuyanghejerry.github.io/open-pokefirered/ —— 用
   `make -C crates/firered-web deploy` 发布当前工作树的 release（流程见
   `crates/firered-web/README.md`；普通代码改动不自动发布）。

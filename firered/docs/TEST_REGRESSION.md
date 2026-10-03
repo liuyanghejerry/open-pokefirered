@@ -232,6 +232,25 @@ m28_indigo 紫堇的园长家出发→**海路回家**(19 号沙滩/19 号水路
 
 **m29_game_clear 没做成（M1065 结的账）**：这一片的目标是四天王（LORELEI L52-54 / BRUNO L51-56 / AGATHA L53-58 / LANCE L54-60，全部 iv 250，每人两瓶 FULL RESTORE）+ 冠军（SQUIRTLE 线的 `TRAINER_CHAMPION_FIRST_CHARMANDER`，PIDGEOT 59 / ALAKAZAM 57 / RHYDON 59 / EXEGGUTOR 59 / GYARADOS 61 / CHARIZARD 63，iv 255）→ 殿堂 → credits → 回真新镇。**结构已经修通**（联盟四间房的 map script 改由数据接管、`DoWhiteOut` 补上 `EventScript_ResetEliteFourEnd`，见 `docs/regression-m1065/notes.md` §3），**但账结不了**：入口的 `m28_indigo` 存档只剩 **¥1,808**，而联盟中心自己的货架（`IndigoPlateau_PokemonCenter_1F_Items`：FULL_RESTORE ¥3000 / MAX_POTION ¥2500 / REVIVE ¥1500）是唯一买得到的柜台——**X 道具全卡洛斯只有满金市百货 5F 一家**，而从高原出门必须先南穿冠军之路，实测 2F 东室→(35,17) 被岩墙挡住、2F 两个开关在岩墙另一侧（进 23 号道路时 `Route23_OnTransition` 把四个 `VAR_MAP_SCENE_VICTORY_ROAD_*` 归零），**出门补货这条路是环**。量到的仗：`X_ATTACK x3` + FULL_RESTORE 时 **LORELEI 胜（喝 9 瓶）、BRUNO 胜（喝 4 瓶）**，不带 X 道具时 LORELEI 就白屏——X 道具是这条腿的胜负手，而它买不到。数字与探针见 `docs/regression-m1065/notes.md` §2。引擎改动之后的回归：单腿 `--from m27_strength --until m28_indigo` **PASS 222.9 s / 15 战 / 11 白屏**、并行门 **28/28（648 战 / 25 白屏、最慢段 281.0 s、整趟 348.3 s）**、内容回归 **40/40**。
 
+**m29_game_clear 仍然没做成（M1066 的账）**：M1066 又补了两处**引擎缺口**（见
+`docs/regression-m1066/notes.md` §2）：`X_DEFEND` 在战斗里是空条目（表里写成
+`X_DEFENSE`，真 id 是 `X_DEFEND`，用了不消耗也不生效——已修 + 单测），以及**四间房
+的房主对话根本不跑房主自己的脚本**（派发对 `trainerbattle_no_intro` 的
+`object_event_script` 返回 None，于是按 A 只开一场战斗，`setflag FLAG_DEFEATED_*` 与
+`OpenDoor` 一句都不跑，**北门永远是 `#`：走过门的天梯一步都走不了**——内容回归在
+房间之间是 `warp`、单测是 `teleport`，所以一直没暴露）。修完之后**天梯真的能走了**
+（探针实测：从联盟中心走进 LORELEI 房 → 入场戏 → 打倒 → `FLAG_DEFEATED_LORELEI`
+落、(6,2) 从 `#` 变可走 → BRUNO 房 → AGATHA 房）。**但账还是结不了**：这一条腿是
+没有补给的连战，一次干净通过实测要 **~20-25 瓶 HYPER POTION + ~12 发 X 道具**
+（LORELEI 5 瓶 + 4 发、BRUNO 3 瓶 + 4 发、AGATHA 10 瓶；冠军房 6 只再 ~10 瓶），
+而整条路（m26 的 ¥7,392 本金 + 卖 TM26/TM38/RARE_CANDY ¥6,650 + 冠军之路三颗球
+¥5,400 + 晚场对手 ¥1,908 − 路上药钱）**上限只有 ~¥20,000-22,000**——**差 2-2.5 倍**；
+白屏重试只会更贵（每次 attempt 都自己花 ~10 瓶，探针那一路烧了 ~50 瓶才走到 LANCE）。
+m29 的腿（`league_*` + `m29_game_clear`，含 `m29a_lorelei`..`m29d_lance` 四个子边界）
+已经写好并在探针里验证过结构，**但没有登记进 `MILESTONES`**（登记进去抓档与并行门
+会直接红）；启用清单与"下一步最便宜的是 VS SEEKER 刷钱"（Route 8 的 GAMER RICH
+¥2,160/轮、Route 13 的 BEAUTY SHEILA ¥3,528/轮，m27 顺路）见该 notes §3.4/§4。
+
 ```
 (共 **28** 个(`MILESTONES` 的**表**:m01..m28)。**M1065 没加 m29**——目标（四天王 + 冠军 →
 殿堂 → credits → 回真新镇）的结构缺口已经修掉（见下），但入口只剩 ¥1,808、且联盟的
