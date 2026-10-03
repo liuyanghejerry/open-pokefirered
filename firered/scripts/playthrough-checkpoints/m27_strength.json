@@ -1,19 +1,19 @@
 {
-  "map": "FuchsiaCity_WardensHouse",
-  "x": 11,
-  "y": 6,
-  "facing": 1,
+  "map": "FuchsiaCity",
+  "x": 47,
+  "y": 21,
+  "facing": 2,
   "party": [
     {
       "species": "CHARIZARD",
-      "level": 58,
-      "max_hp": 164,
-      "hp": 164,
-      "attack": 111,
-      "defense": 105,
-      "speed": 153,
-      "sp_atk": 143,
-      "sp_def": 105,
+      "level": 60,
+      "max_hp": 170,
+      "hp": 22,
+      "attack": 115,
+      "defense": 109,
+      "speed": 158,
+      "sp_atk": 147,
+      "sp_def": 109,
       "type_ids": [
         10,
         2
@@ -29,15 +29,15 @@
         ],
         [
           "STRENGTH",
-          15
+          0
         ],
         [
           "METAL_CLAW",
-          35
+          10
         ]
       ],
       "status": "None",
-      "exp": 196496,
+      "exp": 219474,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -49,7 +49,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 246,
+      "friendship": 255,
       "ivs": [
         0,
         0,
@@ -89,7 +89,7 @@
       "species": "ODDISH",
       "level": 20,
       "max_hp": 51,
-      "hp": 51,
+      "hp": 0,
       "attack": 22,
       "defense": 31,
       "speed": 19,
@@ -127,7 +127,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 144,
+      "friendship": 154,
       "ivs": [
         13,
         1,
@@ -165,14 +165,14 @@
     },
     {
       "species": "RATICATE",
-      "level": 22,
-      "max_hp": 61,
-      "hp": 61,
-      "attack": 50,
-      "defense": 37,
-      "speed": 57,
-      "sp_atk": 32,
-      "sp_def": 36,
+      "level": 23,
+      "max_hp": 63,
+      "hp": 63,
+      "attack": 52,
+      "defense": 38,
+      "speed": 60,
+      "sp_atk": 33,
+      "sp_def": 37,
       "type_ids": [
         0,
         0
@@ -188,15 +188,15 @@
         ],
         [
           "QUICK_ATTACK",
-          30
+          29
         ],
         [
           "HYPER_FANG",
           15
         ]
       ],
-      "status": null,
-      "exp": 11778,
+      "status": "None",
+      "exp": 13332,
       "known_moves": [
         "TACKLE"
       ],
@@ -205,7 +205,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 168,
+      "friendship": 185,
       "ivs": [
         22,
         18,
@@ -228,7 +228,7 @@
         0,
         46,
         0,
-        76,
+        78,
         2,
         0
       ],
@@ -283,7 +283,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 187,
+      "friendship": 200,
       "ivs": [
         17,
         19,
@@ -357,7 +357,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 103,
+      "friendship": 117,
       "ivs": [
         30,
         9,
@@ -437,12 +437,8 @@
         1
       ],
       [
-        "REVIVE",
-        1
-      ],
-      [
         "X_ATTACK",
-        2
+        10
       ],
       [
         "CARD_KEY",
@@ -487,6 +483,22 @@
       [
         "RARE_CANDY",
         1
+      ],
+      [
+        "VS_SEEKER",
+        1
+      ],
+      [
+        "HYPER_POTION",
+        20
+      ],
+      [
+        "REVIVE",
+        2
+      ],
+      [
+        "X_DEFEND",
+        4
       ]
     ],
     "kind": "Field"
@@ -631,11 +643,20 @@
     "COOLTRAINER_YUJI",
     "PICNICKER_ALMA",
     "BIKER_JARED",
-    "PICNICKER_YAZMIN"
+    "PICNICKER_YAZMIN",
+    "BIRD_KEEPER_CHESTER",
+    "BEAUTY_OLIVIA",
+    "BEAUTY_GRACE",
+    "BIRD_KEEPER_BECK",
+    "BEAUTY_SHEILA",
+    "PICNICKER_VALERIE",
+    "BIRD_KEEPER_SEBASTIAN",
+    "SUPER_NERD_GLENN",
+    "BEAUTY_SHEILA_2"
   ],
   "picked_items": [],
   "ledges_hopped": 6,
-  "money": 3792,
+  "money": 1216,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -752,7 +773,11 @@
     "MACHOKE",
     "DUGTRIO",
     "NIDOKING",
-    "PARASECT"
+    "PARASECT",
+    "DODRIO",
+    "WIGGLYTUFF",
+    "FEAROW",
+    "PERSIAN"
   ],
   "dex_caught": [
     "CHARMANDER",
@@ -960,8 +985,8 @@
     "FLAG_GOT_TM26_FROM_GIOVANNI",
     "FLAG_HIDE_SAFARI_ZONE_WEST_GOLD_TEETH",
     "got_hm04",
-    "FLAG_SYS_USE_STRENGTH",
-    "FLAG_HIDE_FUCHSIA_CITY_WARDENS_HOUSE_RARE_CANDY"
+    "FLAG_HIDE_FUCHSIA_CITY_WARDENS_HOUSE_RARE_CANDY",
+    "FLAG_GOT_VS_SEEKER"
   ],
   "game_stats": [
     [
@@ -1030,6 +1055,7 @@
     "FLAG_GOT_TM34_FROM_SURGE",
     "FLAG_GOT_TM38_FROM_BLAINE",
     "FLAG_GOT_TM39_FROM_BROCK",
+    "FLAG_GOT_VS_SEEKER",
     "FLAG_HELPED_BILL_IN_SEA_COTTAGE",
     "FLAG_HIDE_BILL_CLEFAIRY",
     "FLAG_HIDE_CHARMANDER_BALL",
@@ -1109,7 +1135,6 @@
     "FLAG_SYS_NOT_SOMEONES_PC",
     "FLAG_SYS_POKEDEX_GET",
     "FLAG_SYS_POKEMON_GET",
-    "FLAG_SYS_USE_STRENGTH",
     "FLAG_VISITED_OAKS_LAB",
     "FLAG_WORLD_MAP_CELADON_CITY",
     "FLAG_WORLD_MAP_CERULEAN_CITY",
@@ -1198,6 +1223,10 @@
       1
     ],
     [
+      "VAR_MAP_SCENE_POKEMON_LEAGUE",
+      0
+    ],
+    [
       "VAR_MAP_SCENE_POKEMON_TOWER_2F",
       1
     ],
@@ -1255,7 +1284,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      3
+      0
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1263,7 +1292,7 @@
     ],
     [
       "VAR_RESULT",
-      0
+      1
     ],
     [
       "VAR_STARTER_MON",
@@ -1384,14 +1413,14 @@
     "kind": "Field"
   },
   "last_heal": [
-    "FuchsiaCity_PokemonCenter_1F",
+    "VermilionCity_PokemonCenter_1F",
     7,
     4
   ],
-  "total_steps": 26577,
-  "play_frames": 3212670,
+  "total_steps": 29964,
+  "play_frames": 3772639,
   "roamer": null,
-  "vs_seeker_steps": 0,
+  "vs_seeker_steps": 100,
   "rematch_wins": [
     [
       "BUG_CATCHER_COLTON",
@@ -1556,12 +1585,44 @@
     [
       "PICNICKER_YAZMIN",
       1
+    ],
+    [
+      "BIRD_KEEPER_CHESTER",
+      1
+    ],
+    [
+      "BEAUTY_OLIVIA",
+      1
+    ],
+    [
+      "BEAUTY_GRACE",
+      1
+    ],
+    [
+      "BIRD_KEEPER_BECK",
+      1
+    ],
+    [
+      "BEAUTY_SHEILA",
+      7
+    ],
+    [
+      "PICNICKER_VALERIE",
+      1
+    ],
+    [
+      "BIRD_KEEPER_SEBASTIAN",
+      1
+    ],
+    [
+      "SUPER_NERD_GLENN",
+      1
     ]
   ],
   "escape_warp": [
-    "FuchsiaCity",
-    33,
-    32
+    "Route15",
+    16,
+    11
   ],
   "tower_records": []
 }

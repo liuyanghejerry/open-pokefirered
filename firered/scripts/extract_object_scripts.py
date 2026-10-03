@@ -181,6 +181,8 @@ SPECIALS = frozenset(
     DrawWholeMapView
     Script_IsFanClubMemberFanOfPlayer
     Script_UpdateTrainerFanClubGameClear
+    Script_TryGainNewFanFromCounter
+    GetStarterSpecies
     EnterHallOfFame
     Script_BufferFanClubTrainerName
     Script_GetNumFansOfPlayerInTrainerFanClub

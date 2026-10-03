@@ -85,6 +85,14 @@
   },
   {
     "from": "m27d_warden",
+    "until": "m27ea_item"
+  },
+  {
+    "from": "m27ea_item",
+    "until": "m27e_seeker"
+  },
+  {
+    "from": "m27e_seeker",
     "until": "m27_strength"
   },
   {

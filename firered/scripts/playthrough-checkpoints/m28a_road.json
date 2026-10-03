@@ -6,14 +6,14 @@
   "party": [
     {
       "species": "CHARIZARD",
-      "level": 59,
-      "max_hp": 167,
-      "hp": 167,
-      "attack": 113,
-      "defense": 107,
-      "speed": 156,
-      "sp_atk": 145,
-      "sp_def": 107,
+      "level": 61,
+      "max_hp": 172,
+      "hp": 172,
+      "attack": 117,
+      "defense": 111,
+      "speed": 161,
+      "sp_atk": 150,
+      "sp_def": 111,
       "type_ids": [
         10,
         2
@@ -37,7 +37,7 @@
         ]
       ],
       "status": null,
-      "exp": 205528,
+      "exp": 231140,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -49,7 +49,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 250,
+      "friendship": 5,
       "ivs": [
         0,
         0,
@@ -127,7 +127,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 147,
+      "friendship": 143,
       "ivs": [
         13,
         1,
@@ -165,14 +165,14 @@
     },
     {
       "species": "RATICATE",
-      "level": 22,
-      "max_hp": 61,
-      "hp": 61,
-      "attack": 50,
-      "defense": 37,
-      "speed": 57,
-      "sp_atk": 32,
-      "sp_def": 36,
+      "level": 23,
+      "max_hp": 63,
+      "hp": 63,
+      "attack": 52,
+      "defense": 38,
+      "speed": 60,
+      "sp_atk": 33,
+      "sp_def": 37,
       "type_ids": [
         0,
         0
@@ -196,7 +196,7 @@
         ]
       ],
       "status": null,
-      "exp": 11778,
+      "exp": 13332,
       "known_moves": [
         "TACKLE"
       ],
@@ -205,7 +205,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 171,
+      "friendship": 187,
       "ivs": [
         22,
         18,
@@ -228,7 +228,7 @@
         0,
         46,
         0,
-        76,
+        78,
         2,
         0
       ],
@@ -283,7 +283,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 190,
+      "friendship": 201,
       "ivs": [
         17,
         19,
@@ -357,7 +357,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 106,
+      "friendship": 119,
       "ivs": [
         30,
         9,
@@ -437,12 +437,8 @@
         1
       ],
       [
-        "REVIVE",
-        1
-      ],
-      [
         "X_ATTACK",
-        2
+        10
       ],
       [
         "CARD_KEY",
@@ -462,7 +458,7 @@
       ],
       [
         "SUPER_POTION",
-        6
+        7
       ],
       [
         "SECRET_KEY",
@@ -477,7 +473,19 @@
         1
       ],
       [
+        "VS_SEEKER",
+        1
+      ],
+      [
         "HYPER_POTION",
+        17
+      ],
+      [
+        "REVIVE",
+        2
+      ],
+      [
+        "X_DEFEND",
         4
       ],
       [
@@ -628,12 +636,23 @@
     "PICNICKER_ALMA",
     "BIKER_JARED",
     "PICNICKER_YAZMIN",
+    "BIRD_KEEPER_CHESTER",
+    "BEAUTY_OLIVIA",
+    "BEAUTY_GRACE",
+    "BIRD_KEEPER_BECK",
+    "BEAUTY_SHEILA",
+    "PICNICKER_VALERIE",
+    "BIRD_KEEPER_SEBASTIAN",
+    "SUPER_NERD_GLENN",
+    "BEAUTY_SHEILA_2",
+    "SWIMMER_MALE_TONY",
     "SWIMMER_MALE_DAVID",
+    "SWIMMER_MALE_MATTHEW",
     "SWIMMER_FEMALE_ANYA"
   ],
   "picked_items": [],
   "ledges_hopped": 6,
-  "money": 3066,
+  "money": 5530,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -751,7 +770,13 @@
     "DUGTRIO",
     "NIDOKING",
     "PARASECT",
+    "DODRIO",
+    "WIGGLYTUFF",
+    "FEAROW",
+    "PERSIAN",
+    "POLIWHIRL",
     "PSYDUCK",
+    "GOLDUCK",
     "SEEL"
   ],
   "dex_caught": [
@@ -960,7 +985,8 @@
     "FLAG_GOT_TM26_FROM_GIOVANNI",
     "FLAG_HIDE_SAFARI_ZONE_WEST_GOLD_TEETH",
     "got_hm04",
-    "FLAG_HIDE_FUCHSIA_CITY_WARDENS_HOUSE_RARE_CANDY"
+    "FLAG_HIDE_FUCHSIA_CITY_WARDENS_HOUSE_RARE_CANDY",
+    "FLAG_GOT_VS_SEEKER"
   ],
   "game_stats": [
     [
@@ -1029,6 +1055,7 @@
     "FLAG_GOT_TM34_FROM_SURGE",
     "FLAG_GOT_TM38_FROM_BLAINE",
     "FLAG_GOT_TM39_FROM_BROCK",
+    "FLAG_GOT_VS_SEEKER",
     "FLAG_HELPED_BILL_IN_SEA_COTTAGE",
     "FLAG_HIDE_BILL_CLEFAIRY",
     "FLAG_HIDE_CHARMANDER_BALL",
@@ -1196,6 +1223,10 @@
       1
     ],
     [
+      "VAR_MAP_SCENE_POKEMON_LEAGUE",
+      0
+    ],
+    [
       "VAR_MAP_SCENE_POKEMON_TOWER_2F",
       1
     ],
@@ -1253,7 +1284,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      2
+      4
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1386,10 +1417,10 @@
     7,
     4
   ],
-  "total_steps": 27329,
-  "play_frames": 3251098,
+  "total_steps": 30703,
+  "play_frames": 3816113,
   "roamer": null,
-  "vs_seeker_steps": 0,
+  "vs_seeker_steps": 100,
   "rematch_wins": [
     [
       "BUG_CATCHER_COLTON",
@@ -1556,7 +1587,47 @@
       1
     ],
     [
+      "BIRD_KEEPER_CHESTER",
+      1
+    ],
+    [
+      "BEAUTY_OLIVIA",
+      1
+    ],
+    [
+      "BEAUTY_GRACE",
+      1
+    ],
+    [
+      "BIRD_KEEPER_BECK",
+      1
+    ],
+    [
+      "BEAUTY_SHEILA",
+      7
+    ],
+    [
+      "PICNICKER_VALERIE",
+      1
+    ],
+    [
+      "BIRD_KEEPER_SEBASTIAN",
+      1
+    ],
+    [
+      "SUPER_NERD_GLENN",
+      1
+    ],
+    [
+      "SWIMMER_MALE_TONY",
+      1
+    ],
+    [
       "SWIMMER_MALE_DAVID",
+      1
+    ],
+    [
+      "SWIMMER_MALE_MATTHEW",
       1
     ],
     [

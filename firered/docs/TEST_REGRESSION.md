@@ -33,7 +33,8 @@ python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoint
 # 线性跑:权威门(整表 ~36 分钟(M1053 实测 2148.4 s,23 个里程碑);`--until` 可以只跑到一半)
 python3 scripts/playthrough_frlg.py --output /tmp/frlg-first-clear
 # 重抓检查点集(一次带 --checkpoints 的线性跑,写 scripts/playthrough-checkpoints/:
-# 23 个里程碑 + 28 个子边界,共 51 个档 + manifest.json)
+# 28 个里程碑 + 46 个子边界,共 74 个档 + manifest.json;M1067 起 m27 的
+# VS SEEKER 腿再切两刀,m29 没进表)
 python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints \
     --output /tmp/frlg-capture
 ```
@@ -251,8 +252,49 @@ m29 的腿（`league_*` + `m29_game_clear`，含 `m29a_lorelei`..`m29d_lance` �
 会直接红）；启用清单与"下一步最便宜的是 VS SEEKER 刷钱"（Route 8 的 GAMER RICH
 ¥2,160/轮、Route 13 的 BEAUTY SHEILA ¥3,528/轮，m27 顺路）见该 notes §3.4/§4。
 
+**M1067：VS SEEKER 刷钱腿进主线；m29 又修掉三个引擎缺口，**仍然没登记（这次是量出来的
+预算墙）**：m27 现在带两个新子边界——`m27ea_item`（枯叶市宝可梦中心 1F 的女人给
+`VS_SEEKER`：`FLAG_GOT_VS_SEEKER` + `giveitem`，脚本在 runnable 集里、通用派发直接跑）
+与 `m27e_seeker`（Route 13 的 **BEAUTY SHEILA**：基础战 ¥2,088 + 6 轮
+`BEAUTY_SHEILA_2` × **¥3,528**，充能道是她南边那条 row-11 走廊——`(33,11)` ↔
+`(62,11)`，用道具在 `(36,11)`：六格远、在八格标记以内又在两条视线以外；农场实测
+**一轮 ~60 s**）。这一片的三个引擎缺口（都带单测）：①`special
+Script_TryGainNewFanFromCounter` 没实现 ⇒ **LANCE 的房主脚本整条被挡在 runnable 之外**
+（`setflag FLAG_DEFEATED_LANCE` + `OpenDoorLance` 就在它后面，天梯最后一格走不过去）；
+②`special GetStarterSpecies` 没实现 ⇒ **冠军房的 `OnFrame` 入场戏整条被挡**（玩家从
+LANCE 的房门进来站 collision=1 的入场台），而端口原来挂在 `STORY_TRAINERS` 上的手写替身
+硬编码 `CHAMPION_FIRST_CHARMANDER`、打错了队（存档 `VAR_STARTER_MON=2`，脚本该选
+水箭龟线）；③`check_sight_trainer` 让**被标记的已败训练家在视线里重新挑事**——原作
+`CheckTrainer`（src/trainer_see.c:105-116）对已败训练家第一行就 `return FALSE`，这条
+端口发明让 Route 13 的农场在两条视线之间无路可走。修完**天梯→冠军房→殿堂→credits
+的真实路径全部走通**（殿堂那场戏按原作 `EventScript_ResetEliteFour` 清掉五个
+`FLAG_DEFEATED_*`，收尾断言改读 `hof` / `FLAG_SYS_GAME_CLEAR` / credits）；`app 1570 ->
+1571`（新增 `lance_rooms_script_sets_the_flag_and_opens_the_door`，改写 4 条冠军相关旧测）。
+**m29 仍然没进 `MILESTONES`**：探针从 `m28_indigo` 起跑、直接塞钱塞道具，30 / 60 / 99 /
+120 瓶 HYPER POTION 四档全部倒在 LANCE 或冠军房前（99 瓶那档到了冠军房、L70、剩 11 瓶；
+120 瓶那档 8 次白屏、剩 44 瓶）——一次干净通过 ~35-50 瓶（¥45,000-60,000），每次白屏
+`EventScript_ResetEliteFour` 又把天梯整条重置、重试要重付一遍四间房，补齐要 **~25-35 轮
+刷钱（25-35 分钟墙钟）**。逐条账、四个探针的原始数字与下一片的三个候选见
+`docs/regression-m1067/notes.md` §4。
+
+**M1067 的门控数字**（全部实测）：`app 1571 passed / 0 failed / 11 ignored`、
+`data 322 passed`、内容 **40/40**（79.4 s；`league-endgame-ladder` 与
+`credits-cutscene` 按新引擎行为改写——冠军房走房里自己的入场戏、战后翻完奥克戏与殿堂
+的盒子等 credits，**不放宽**）、oracle **79/79 场景 + `strict_ok` + `calibration_ok` +
+`needs_review` 空**（905.7 s）、**线性抓档 PASS 28/28 + 全部子边界、74 档、3729.6 s、
+654 战 / 21 白屏**（对拍：64 档只有"允许的账目字段 + M1065 白屏修复写下的
+`VAR_MAP_SCENE_POKEMON_LEAGUE=0`"的差异，m27d_warden 起 6 档是本片把 `warden_push`
+移进边界、刷钱腿上线带来的 `bag/money/party/flags` 变化，逐档解释见 notes §5.3）、
+**并行门 28/28**（`--jobs 8 --budget 700`，最慢段 297.8 s、整趟 449.8 s、663 战 /
+17 白屏；新增 `seg22_m27ea_item` 212.9 s / `seg23_m27e_seeker` 273.8 s /
+`seg24_m27_strength` 208.9 s）、**电池 22 阶段全过、33 分 7 秒、exit 0**。
+
 ```
-(共 **28** 个(`MILESTONES` 的**表**:m01..m28)。**M1065 没加 m29**——目标（四天王 + 冠军 →
+(共 **28** 个(`MILESTONES` 的**表**:m01..m28)。**M1067 还是没加 m29**——三个引擎缺口
+都修掉了（LANCE 的房主脚本、冠军房的入场戏、已败训练家不再对视开战，见上），钱路也
+建起来了（`m27e_seeker`），但一次干净通过要 ~35-50 瓶 HYPER POTION、白屏又重置整条
+天梯，补齐要 25-35 轮刷钱——量出来的账在 `docs/regression-m1067/notes.md` §4。
+**M1065 没加 m29**——目标（四天王 + 冠军 →
 殿堂 → credits → 回真新镇）的结构缺口已经修掉（见下），但入口只剩 ¥1,808、且联盟的
 柜台是全卡洛斯唯一买不到 X 道具的地方，从高原出门又要先南穿冠军之路（岩墙在出门的那
 一半、开关在里侧），补货路是环；账见 `docs/regression-m1065/notes.md`。

@@ -182,7 +182,13 @@ MILESTONES = [
                      "house: the teeth handed over for HM04 — STRENGTH taught to "
                      "the lead, armed from the party page, and the house's own "
                      "boulder pushed one tile west (the RARE CANDY nook it opens "
-                     "is the proof)"),
+                     "is the proof); and the VS SEEKER's own errand — the harbour "
+                     "road to Vermilion's Center for the item, Route 13's BEAUTY "
+                     "SHEILA re-fought six times off the seeker's charge "
+                     "(¥3,528 a round), and the purse it raises turned into the "
+                     "league's kit: HYPER POTIONs and REVIVEs at Saffron's counter "
+                     "and the X items at Celadon's 5F — the money the gauntlet "
+                     "whose four rooms + champion are m29's costs"),
     ("m28_indigo", "the sea road home — Route 19's beach and water, the Seafoam "
                    "crossing's four floors and Route 20's west sea into Cinnabar, "
                    "then Route 21's two halves and Route 1 into Viridian City, "
@@ -197,6 +203,7 @@ MILESTONES = [
                    "north road through its maze to the INDIGO PLATEAU and the "
                    "league's own Pokémon Center"),
 ]
+
 
 # `--from`'s "no checkpoint at all" marker: the segment opens a new game (the
 # first segment of the parallel plan is the table's head).
@@ -362,7 +369,24 @@ SUB_BOUNDARIES = {
                        "street with the teeth in the bag"),
         ("m27d_warden", "the WARDEN's own house: his counter row faced, the "
                         "gibberish asked and answered, the teeth handed over — "
-                        "HM04 in the bag and the exchange's own flag up"),
+                        "HM04 in the bag and the exchange's own flag up; "
+                        "STRENGTH taught to the lead, armed from the party "
+                        "page, and the house's own boulder pushed one tile "
+                        "west (the RARE CANDY nook it opens is the proof)"),
+        ("m27ea_item", "the VS SEEKER's own errand walked: the land road "
+                       "north to Saffron (BEAUTY SHEILA's base row fought on "
+                       "Route 13's corridor on the way), Route 6 down to "
+                       "Vermilion's Pokémon Center 1F for the item (the "
+                       "woman's own script, `FLAG_GOT_VS_SEEKER`), and the "
+                       "road back through Saffron and Routes 8/12 to Route "
+                       "13's own farm lane"),
+        ("m27e_seeker", "the farm: six `BEAUTY_SHEILA_2` rematches off the "
+                        "seeker's 100-step charge (¥3,528 a round; the mark is "
+                        "an eight-tile one, the lane's own corridor the "
+                        "charge), then the purse turned into the league's kit "
+                        "— HYPER POTIONs and REVIVEs at Saffron's counter, "
+                        "the X items at Celadon's 5F — and the road home to "
+                        "Fuchsia"),
     ],
     "m28_indigo": [
         ("m28a_road", "the sea road home walked: the WARDEN's house left, "
@@ -7311,7 +7335,7 @@ def boss_boost(g, item="X_ATTACK", times=2, mark=None):
     return st
 
 
-def celadon_x_items(g, count=6, guards=4, item=ROAD_POTION):
+def celadon_x_items(g, count=6, guards=4, item=ROAD_POTION, defends=0):
     """Celadon Department Store 5F's X-items counter: the only shelf in Kanto
     that sells X ATTACK (¥500; the city marts stop at balls and bottles), and
     m20's way in is a detour — Saffron's west gate, Route 7, Celadon, the store
@@ -7364,6 +7388,12 @@ def celadon_x_items(g, count=6, guards=4, item=ROAD_POTION):
                 g.st()["money"] // item_price("GUARD_SPEC"))
         if n:
             g.shop_buy("GUARD_SPEC", n)
+        # M1067: the same counter's X DEFEND (the league kit's own second
+        # stack) — off by default, so the m20 ladder's buy is unchanged.
+        n = min(max(0, defends - g.bag_count("X_DEFEND")),
+                g.st()["money"] // item_price("X_DEFEND"))
+        if n:
+            g.shop_buy("X_DEFEND", n)
         for _ in range(8):
             if g.st()["mode"] == "overworld":
                 break
@@ -12890,6 +12920,709 @@ def warden_push(g, item=None, mark=None):
     return g.st()
 
 
+# ── m27e: the VS SEEKER's own money (the league kit's purse) ────────────
+#
+# The League's four rooms + the champion eat **~30-35 HYPER POTIONs and ~20 X
+# items** in one clean run (M1066 measured it room by room), and the whole road
+# between m27 and the plateau raises only ~¥20,000 — the rest is what the VS
+# SEEKER is for.  The item is the Vermilion Pokémon Center 1F woman's
+# (`VermilionCity_PokemonCenter_1F_EventScript_VSSeekerWoman`: no condition,
+# `setflag FLAG_GOT_VS_SEEKER` + `giveitem ITEM_VS_SEEKER`); a use costs the
+# step charge (`vs_seeker.c UpdateVsSeekerStepCounter`: one per step while the
+# item is in the bag, 100 to a use, `VS_SEEKER_CHARGE_STEPS`) and marks every
+# already-beaten rematchable trainer within eight tiles ready (`CanUseVsSeeker`
+# + the port's own marking pass), and a **ready trainer talked to** fights the
+# chain's *next stage* (`trainerbattle_rematch` → `GetRematchTrainerId`; the
+# unit tests `vs_seeker_rematch_chain` / `vs_seeker_stage_progression` are its
+# 走位说明书).
+#
+# The farm: **Route 13's BEAUTY SHEILA** — `BEAUTY_SHEILA_2` is CLEFAIRY /
+# PERSIAN at L49 and pays `4 x 18 x 49` = **¥3,528 a round**
+# (`assets/trainers.json` + `assets/rematches.json`), the best the road passes
+# (Route 15's BEAUTY GRACE pays the same but the shops are away from it; Route
+# 8's GAMER RICH only ¥2,160).  Her chain starts with her **base** fight
+# (L29 pair, `BEAUTY_SHEILA`): the rematch stage is `stages[1 + wins]`, so a
+# party that has never beaten her fights the base row first.  The charge is
+# walked out on Route 13's own row-11 corridor, which passes four tiles under
+# her — inside the eight-tile mark and outside her own three-tile sight line
+# (she faces down), so the walk never starts a battle of its own.
+SEEKER_MAP = "Route13"
+SEEKER_BASE = "BEAUTY_SHEILA"
+SEEKER_STAGE = "BEAUTY_SHEILA_2"
+SEEKER_PAY = 3528                       # 4 x money_mult 18 x the L49 team
+SEEKER_ROUNDS = 6                       # 6 x 3,528 = ¥21,168
+SEEKER_ITEM = "VS_SEEKER"
+VS_SEEKER_STEPS = 100
+SHEILA_TILE = (42, 7)                    # BEAUTY SHEILA (faces down)
+# She is talked to from her **west** side (41,7): her own east neighbour
+# (43,7) is BEAUTY LOLA's tile (the map's second rematchable beauty), and the
+# pocket south of her is the two beauties' own rows — (42,8..10) is SHEILA's
+# sight line, (43,8..10) is LOLA's.  The west corridor (row 7, x 23..41) is
+# the one floor neither cone covers, and talking turns her to face west — at
+# the corridor itself, which is harmless: a **beaten** trainer never makes eye
+# contact again (the ROM's own `CheckTrainer` guard, M1067's fix).
+SHEILA_STAND = (41, 7)
+SHEILA_FACE = "right"
+SEEKER_LANE_A = (33, 11)                 # the charge lane: Route 13's row 11
+SEEKER_LANE_B = (62, 11)                 # ...its corridor (64+ is the lake)
+SEEKER_USE_STAND = (36, 11)              # the seeker's own press: seven tiles
+                                         # from her, on the lane itself
+FUCHSIA_ROUTE15_SEAM = (46, 21)          # Fuchsia's east edge (47,21) -> Route 15
+VERMILION_CENTER_STAND = (15, 7)         # the Center's own (15,6) door
+ROUTE6_GATE_STAND = (4, 8)               # the house's own (4,9) south door
+ROUTE6_MOUTH_STAND = (12, 6)             # Route 6's (12,5) mat into the house
+ROUTE6_GATE_OUT = (4, 2)                 # ...and its north door (4,1)
+SAFFRON_ROUTE6_STAND = (34, 45)          # Saffron's own (34,46) south door
+SEEKER_KIT_HYPER = 20                    # ¥1,200 each, Saffron's counter
+SEEKER_KIT_REVIVES = 2                   # ¥1,500 each
+SEEKER_KIT_X_ATTACK = 10                 # ¥500 each, Celadon's 5F
+SEEKER_KIT_X_DEFEND = 4                  # ¥550 each
+
+
+def seeker_route13_north(g, item=None):
+    """Route 13's own north-east corner onto Route 12: the map's connection
+    sits at x=62..67 (Route 12's south seam (14,118) lands at (62,0)), and the
+    x=63 column runs the whole map north-south, so the way up is that column
+    and the last press walks the seam."""
+    for _ in range(6):
+        st = g.st()
+        if st["map"] == "Route12":
+            return step_off_warp(g)
+        if st["map"] != "Route13":
+            raise Replan(f"m27e cannot reach Route 12 from {g.pos()}")
+        walk(g, 63, 2, tries=250, item=item, avoid=False)
+        walk_to_map(g, "up", "Route12", presses=12, item=item)
+    require(g.st()["map"] == "Route12", f"Route 12 never came: {g.pos()}")
+    return g.st()
+
+
+def seeker_road_to_saffron(g, item=None, hops=80, base=True):
+    """Fuchsia -> Saffron, the m27 road walked the other way: Route 15's west
+    pocket through its gate house into the east half, Route 14's climb, Route
+    13's east-west lane (where SHEILA's base row is fought — her chain wants it
+    before any rematch exists), Route 12's gate house crossed *north*, Lavender
+    and Route 8 west into Saffron.  Idempotent, so the whiteout ladder can call
+    it again from wherever the party woke."""
+    for _ in range(hops):
+        item = item or road_item(g)
+        st = g.st()
+        m = st["map"]
+        if m == "SaffronCity":
+            return st
+        if m == "FuchsiaCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "FuchsiaCity":
+            walk(g, *FUCHSIA_ROUTE15_SEAM, tries=250, item=item, avoid=False)
+            walk_to_map(g, "right", "Route15", presses=8, item=item)
+        elif m == "Route15":
+            if st["x"] <= 9:
+                walk(g, 8, 11, tries=250, item=item, avoid=False)
+                take_door(g, (8, 11), "right", "Route15_WestEntrance_1F",
+                          item=item)
+            else:
+                # the east half's row 12 (x 16..71) is the lane to Route 14;
+                # BFS to its edge first — the road's own trainers fence it, and
+                # one of them may be left standing in the corridor after a
+                # sight battle, which a bare press-walk would only bump into
+                walk(g, 70, 12, tries=250, item=item, avoid=False)
+                walk_to_map(g, "right", "Route14", presses=8, item=item)
+        elif m == "Route15_WestEntrance_1F":
+            walk(g, 10, 6, tries=250, item=item, avoid=False)
+            take_door(g, (10, 6), "right", "Route15", item=item)
+        elif m == "Route14":
+            # the switchback's own east seam: Route 14 (23,11) is the row the
+            # map joins Route 13 at (offset 0), so the walk climbs the
+            # switchback to it and the last press takes the seam
+            walk(g, 23, 11, tries=250, item=item, avoid=False)
+            walk_to_map(g, "right", "Route13", presses=8, item=item)
+        elif m == "Route13":
+            if base:
+                beaten = g.cmd(cmd="get_flags")["defeated_trainers"]
+                if not any(SEEKER_BASE in t for t in beaten):
+                    seeker_base(g, item)
+            seeker_route13_north(g, item)
+        elif m in ("Route12", "Route12_NorthEntrance_1F"):
+            # the strip, the gate house crossed north and the lane up to
+            # Lavender: `seeker_route12_north` walks all three
+            seeker_route12_north(g, item)
+        elif m == "Route12_NorthEntrance_1F":
+            walk(g, *ROUTE12_GATE_STAND, tries=400, item=item)
+            take_door(g, ROUTE12_GATE_STAND, "up", "Route12", item=item)
+        elif m == "LavenderTown":
+            lavender_to_saffron(g, item)
+        elif m == "LavenderTown_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "Route8":
+            walk_to_map(g, "left", "SaffronCity", presses=60, item=item)
+        else:
+            raise Replan(f"m27e cannot reach Saffron from {g.pos()}")
+    require(g.st()["map"] == "SaffronCity", f"Saffron never came: {g.pos()}")
+    return g.st()
+
+
+def seeker_route12_north(g, item=None, hops=12):
+    """Route 12's gate house crossed **north** and the strip's own lane on up
+    to Lavender (m22's `route12_gate_bypass` is the southbound half): the strip
+    below the town is fenced off from the road by the inlet, the house's two
+    doors — (14,15) north, (14,21) south — are the only floor between the
+    halves, and the strip's x=11 column is the town's own seam (0..4).
+    Idempotent: a player already north of the house walks straight up."""
+    for _ in range(hops):
+        st = g.st()
+        m = st["map"]
+        if m == "LavenderTown":
+            return step_off_warp(g)
+        if m == "Route12":
+            if st["y"] <= ROUTE12_GATE_DOOR[1]:
+                walk(g, 11, 1, tries=250, item=item, avoid=False)
+                walk_to_map(g, "up", "LavenderTown", presses=10, item=item)
+            else:
+                take_door(g, (ROUTE12_GATE_LANDING[0],
+                              ROUTE12_GATE_LANDING[1] + 1),
+                          "up", "Route12_NorthEntrance_1F", item=item)
+        elif m == "Route12_NorthEntrance_1F":
+            walk(g, *ROUTE12_GATE_STAND, tries=400, item=item)
+            take_door(g, ROUTE12_GATE_STAND, "up", "Route12", item=item)
+        else:
+            raise Replan(f"m27e cannot cross Route 12's gate from {g.pos()}")
+    require(g.st()["map"] == "LavenderTown",
+            f"Lavender never came: {g.pos()}")
+    return g.st()
+
+
+def seeker_talk(g, stand, direction, item=None):
+    """Walk to `stand`, face `direction` and press A until a battle starts —
+    the ready-trainer talk the rematch hangs on (the port's own dispatch swaps
+    the chain's next stage in).  Returns the battle's state."""
+    for _ in range(900):
+        st = g.st()
+        if st["mode"] in ("battle", "dbattle"):
+            return st
+        if clear_prompts(g):
+            continue
+        if (st["x"], st["y"]) != stand:
+            walk(g, *stand, tries=1600, item=item)
+            continue
+        g.face(direction)
+        g.d.press("a")
+        g.step(12)
+    raise AssertionError(f"no battle ever started at {stand}: {g.pos()}")
+
+
+def seeker_base(g, item=None, mark=None):
+    """BEAUTY SHEILA's **base** row (CLEFAIRY 29 / MEOWTH 29, ¥2,088): her
+    rematch chain reads `stages[1 + wins]`, so a party that has never beaten
+    her fights this first and the chain's first rematch is `BEAUTY_SHEILA_2`.
+    She faces down along her own three tiles, so the talk comes from her west
+    side (41,7) — outside the cone — and `walk`'s sight avoidance keeps the
+    approach out of it."""
+    st = g.st()
+    require(st["map"] == SEEKER_MAP, f"the base row is on Route 13: {g.pos()}")
+    beaten = g.cmd(cmd="get_flags")["defeated_trainers"]
+    if any(SEEKER_BASE in t for t in beaten):
+        print(f"  [seeker] SHEILA's base row is already behind the party",
+              flush=True)
+        return st
+    money0 = st["money"]
+    # The approach is the corridor west of her (row 7, x 23..41): the pocket
+    # south of her is the two beauties' own sight rows and her east neighbour
+    # is LOLA's tile, so the west lane is the only way in.
+    walk(g, *SHEILA_STAND, tries=250, item=item)
+    st = seeker_talk(g, SHEILA_STAND, SHEILA_FACE, item)
+    print(f"  [seeker] SHEILA's base row: {st.get('battle', {}).get('trainer')}",
+          flush=True)
+    road_battle(g, item=item, style="physical")
+    st = g.st()
+    require(st["money"] > money0,
+            f"the base row's own purse: {money0} -> {st['money']}")
+    beaten = g.cmd(cmd="get_flags")["defeated_trainers"]
+    require(any(SEEKER_BASE in t for t in beaten),
+            f"the base row's own trainer flag: {beaten[-3:]}")
+    print(f"  [seeker] the base row is down: money {st['money']}", flush=True)
+    return st
+
+
+def seeker_woman(g, item=None):
+    """Vermilion's Pokémon Center 1F: the woman at (6,4) hands the VS SEEKER
+    over (`VermilionCity_PokemonCenter_1F_EventScript_VSSeekerWoman`: the
+    `FLAG_GOT_VS_SEEKER` gate, `giveitem ITEM_VS_SEEKER` and the device's own
+    explanation).  Her label is in the corpus' runnable set, so the generic
+    dispatch runs it whole."""
+    for _ in range(12):
+        st = g.st()
+        m = st["map"]
+        if m == "VermilionCity_PokemonCenter_1F":
+            break
+        if m == "VermilionCity_PokemonCenter_2F":
+            g.nav_to(1, 7, tries=200, item=item)
+            g.face("up")
+            g.d.press("up")
+            g.step(16)
+            g.wait("control_ready", 400, must=False)
+        elif m == "VermilionCity":
+            walk(g, *VERMILION_CENTER_STAND, tries=900, item=item)
+            g.face("up")
+            g.d.press("up")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m27e cannot reach Vermilion's Center from {g.pos()}")
+    require(g.st()["map"] == "VermilionCity_PokemonCenter_1F",
+            f"the Center's own door: {g.pos()}")
+    step_off_warp(g)
+    for _ in range(400):
+        st = g.st()
+        if g.bag_count(SEEKER_ITEM):
+            break
+        if clear_prompts(g):
+            continue
+        if (st["x"], st["y"]) != (6, 5):
+            walk(g, 6, 5, tries=400, item=item)
+            continue
+        g.face("up")
+        g.d.press("a")
+        g.step(12)
+    st = g.st()
+    require(g.bag_count(SEEKER_ITEM) == 1,
+            f"the VS SEEKER never came: {st['bag'][-6:]}")
+    require("FLAG_GOT_VS_SEEKER" in st["flags"],
+            "the woman's own flag: FLAG_GOT_VS_SEEKER")
+    print(f"  [seeker] the VS SEEKER is in the bag: money {st['money']}, "
+          f"bag {st['bag'][-4:]}", flush=True)
+    for _ in range(12):
+        st = g.st()
+        if st["map"] == "VermilionCity":
+            break
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        leave_center(g)
+    require(g.st()["map"] == "VermilionCity",
+            f"Vermilion's own street: {g.pos()}")
+    return step_off_warp(g)
+
+
+def seeker_route6_north(g, item=None, hops=20):
+    """Route 6's north end and its gate house (`Route6_NorthEntrance`: the
+    (4,9)/(5,9) mats south, the (4,1)/(5,1) doors north) onto Saffron's south
+    street.  `vermilion_to_route6` is the harbour half of the same road."""
+    for _ in range(hops):
+        st = g.st()
+        m = st["map"]
+        if m == "SaffronCity":
+            return step_off_warp(g)
+        if m == "VermilionCity":
+            # the errand's own way back: the harbour's north lane onto Route 6
+            vermilion_to_route6(g, item)
+        elif m == "Route6":
+            walk(g, *ROUTE6_MOUTH_STAND, tries=250, item=item)
+            take_door(g, ROUTE6_MOUTH_STAND, "up", "Route6_NorthEntrance",
+                      item=item)
+        elif m == "Route6_NorthEntrance":
+            walk(g, *ROUTE6_GATE_OUT, tries=400, item=item)
+            take_door(g, ROUTE6_GATE_OUT, "up", "SaffronCity", item=item)
+        else:
+            raise Replan(f"m27e cannot reach Saffron from {g.pos()}")
+    require(g.st()["map"] == "SaffronCity", f"Saffron never came: {g.pos()}")
+    return g.st()
+
+
+def seeker_saffron_to_route6(g, item=None, hops=20):
+    """Saffron's south gate (34,46) down its own gate house onto Route 6's
+    north end (12,5) — the mirror of `seeker_route6_north`, and the first half
+    of the harbour road the item's errand walks."""
+    for _ in range(hops):
+        st = g.st()
+        m = st["map"]
+        if m == "Route6":
+            return step_off_warp(g)
+        if m == "SaffronCity":
+            walk(g, *SAFFRON_ROUTE6_STAND, tries=900, item=item)
+            g.face("down")
+            g.d.press("down")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        elif m == "Route6_NorthEntrance":
+            walk(g, *ROUTE6_GATE_STAND, tries=250, item=item, avoid=False)
+            take_door(g, ROUTE6_GATE_STAND, "down", "Route6", item=item)
+        else:
+            raise Replan(f"m27e cannot reach Route 6 from {g.pos()}")
+    require(g.st()["map"] == "Route6", f"Route 6 never came: {g.pos()}")
+    return g.st()
+
+
+def seeker_route6_south(g, item=None, hops=20):
+    """Route 6's own south seam onto Vermilion's north lane: the harbour road
+    walked south (`vermilion_to_route6` is its other half)."""
+    for _ in range(hops):
+        st = g.st()
+        m = st["map"]
+        if m == "VermilionCity":
+            return step_off_warp(g)
+        if m == "Route6":
+            walk(g, 12, 38, tries=250, item=item, avoid=False)
+            walk_to_map(g, "down", "VermilionCity", presses=12, item=item)
+        else:
+            raise Replan(f"m27e cannot reach Vermilion from {g.pos()}")
+    require(g.st()["map"] == "VermilionCity", f"Vermilion never came: {g.pos()}")
+    return g.st()
+
+
+def seeker_saffron_to_vermilion(g, item=None):
+    """Saffron to the harbour city: the south gate's own gate house down Route
+    6, then the map's north lane (the `vermilion_to_route6` seam)."""
+    seeker_saffron_to_route6(g, item)
+    seeker_route6_south(g, item)
+    return g.st()
+
+
+def seeker_saffron_to_lane(g, item=None):
+    """Saffron -> Route 13's own farm lane: Route 8 east into Lavender, Route
+    12's strip south through its gate house, the map's south seam onto Route
+    13, and the row-11 corridor west to the lane."""
+    for _ in range(40):
+        item = item or road_item(g)
+        st = g.st()
+        m = st["map"]
+        if m == SEEKER_MAP:
+            walk(g, *SEEKER_LANE_B, tries=1600, item=item)
+            return g.st()
+        if m == "SaffronCity":
+            saffron_to_lavender(g, item)
+        elif m == "SaffronCity_Mart":
+            leave_mart(g)
+        elif m == "Route8":
+            # the road east into Lavender (west is Saffron, the other way)
+            walk_to_map(g, "right", "LavenderTown", presses=90, item=item)
+        elif m == "Route8_WestEntrance":
+            walk(g, *GATE_HOUSE_ROUTE8_STAND, tries=250, item=item, avoid=False)
+            take_door(g, GATE_HOUSE_ROUTE8_STAND, "right", "Route8", item=item)
+        elif m in ("LavenderTown_PokemonCenter_1F", "SaffronCity_PokemonCenter_1F"):
+            leave_center(g)
+        elif m == "LavenderTown":
+            lavender_to_route12(g, item)
+        elif m == "Route12":
+            st = route12_gate_bypass(g, item)
+            if st["y"] >= ROUTE12_GATE_LANDING[1]:
+                walk(g, *ROUTE12_SOUTH_SEAM, tries=1600, item=item)
+                walk_to_map(g, "down", "Route13", presses=12, item=item)
+        else:
+            raise Replan(f"m27e cannot reach Route 13 from {g.pos()}")
+    require(g.st()["map"] == SEEKER_MAP, f"Route 13 never came: {g.pos()}")
+    return g.st()
+
+
+def seeker_lane_to_saffron(g, item=None):
+    """Route 13's lane back to Saffron: the north-east corner onto Route 12,
+    the gate house crossed north, Lavender and Route 8 west."""
+    for _ in range(40):
+        st = g.st()
+        m = st["map"]
+        if m == "SaffronCity":
+            return st
+        if m == "Route13":
+            seeker_route13_north(g, item)
+        elif m == "Route12":
+            seeker_route12_north(g, item)
+        elif m == "Route12_NorthEntrance_1F":
+            walk(g, *ROUTE12_GATE_STAND, tries=400, item=item)
+            take_door(g, ROUTE12_GATE_STAND, "up", "Route12", item=item)
+        elif m == "LavenderTown":
+            lavender_to_saffron(g, item)
+        elif m == "LavenderTown_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "Route8":
+            walk_to_map(g, "left", "SaffronCity", presses=60, item=item)
+        else:
+            raise Replan(f"m27e cannot reach Saffron from {g.pos()}")
+    raise AssertionError(f"Saffron never came: {g.pos()}")
+
+
+def seeker_saffron_to_fuchsia(g, item=None):
+    """The road home: Saffron's west door onto Route 8, Lavender, Route 12's
+    gate house south, Route 13's lane, Route 14 and Route 15's gate house into
+    Fuchsia — `saffron_to_lavender` + m22's three Fuchsia hops."""
+    saffron_to_lavender(g, item)
+    st = g.st()
+    require(st["map"] == "LavenderTown", f"Lavender never came: {g.pos()}")
+    lavender_to_route12(g, item)
+    route12_gate_bypass(g, item)
+    road_to_fuchsia(g, item)
+    st = g.st()
+    require(st["map"] == "FuchsiaCity", f"Fuchsia never came: {g.pos()}")
+    return st
+
+
+def seeker_use(g, item=SEEKER_ITEM):
+    """Use the VS SEEKER from the field: START -> BAG -> the KEY ITEMS pocket
+    -> its row -> USE.  The proof is the **charge**, not a falling count — the
+    item is never consumed (`vs_seeker.c CanUseVsSeeker`) — so this is
+    `field_use_item`'s own page walk with the drain as its evidence, and the
+    use's line ("The VS SEEKER is responding!") is paged out before the field
+    comes back."""
+    st = g.st()
+    require(g.bag_count(item) > 0, f"{item} is not in the bag: {st['bag']}")
+    vss0 = st.get("vss", 0)
+    require(vss0 >= VS_SEEKER_STEPS,
+            f"the VS SEEKER is not charged yet: {vss0}/{VS_SEEKER_STEPS} steps")
+    pocket = pocket_of(item)
+    for _ in range(200):
+        st = g.st()
+        if st.get("vss", 0) < vss0:
+            break
+        menu = st.get("menu") or {}
+        state = menu.get("state")
+        if state is None:
+            if st["mode"] == "overworld":
+                g.tap("start")
+                g.step(8)
+                continue
+            if st["mode"] == "dialog":
+                g.interact()
+                continue
+            raise AssertionError(f"the start menu never opened: {g.pos()}")
+        if state == "root":
+            for _ in range(2):             # POKéDEX, POKéMON, BAG
+                g.d.press("down")
+                g.step(4)
+            g.tap("a")
+            g.step(6)
+            continue
+        if state == "bag":
+            if menu.get("pocket", 0) != pocket:
+                g.d.press("right")
+                g.step(6)
+                continue
+            rows = [row.rpartition("x")[0] for row in st["bag"]
+                    if pocket_of(row.rpartition("x")[0]) == pocket]
+            require(item in rows, f"{item} is not in the bag page: {rows}")
+            row = rows.index(item)
+            for _ in range(8):
+                g.d.press("up")
+                g.step(2)
+            for _ in range(row):
+                g.d.press("down")
+                g.step(2)
+            g.tap("a")
+            g.step(6)
+            g.tap("a")                     # the pocket's first row: USE
+            g.step(8)
+            continue
+        g.d.press("b")
+        g.step(6)
+    st = g.st()
+    require(st.get("vss", 0) < vss0,
+            f"the VS SEEKER was not used: {st.get('vss')}")
+    require(st.get("vss", 0) == 0,
+            f"the use drains the whole charge: {st.get('vss')}")
+    for _ in range(30):
+        st = g.st()
+        if st["mode"] == "overworld" and not st.get("script") and not st.get("locked"):
+            break
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if st["mode"] == "menu":
+            g.d.press("b")
+            g.step(6)
+            continue
+        g.step(6)
+    st = g.st()
+    require(st["mode"] == "overworld", f"the bag page stayed up: {st['mode']}")
+    return st
+
+
+def seeker_heal_lead(g, floor=0.8, item=None):
+    """Between two rounds: the farm is six fights with **no nurse between
+    them** (the errand's own Center is behind the party), and M1067's first
+    capture died of exactly this — the lead's bar ran 62 -> 12 -> 0 over three
+    rounds, the fourth "won" on a mutual KO and paid, and the walk to the fifth
+    started with a fainted lead and whiteouted.  A fainted lead is the bag's
+    REVIVE first (`field_use_item` refuses a potion on a fainted mon), then the
+    road's own bottle under `floor` of the bar."""
+    for _ in range(10):
+        st = g.st()
+        if st["mode"] != "overworld":
+            if clear_prompts(g):
+                continue
+            return st
+        lead = st["party"][0]
+        if lead["hp"] == 0:
+            for revive in ("MAX_REVIVE", "REVIVE"):
+                if g.bag_count(revive) == 0:
+                    continue
+                try:
+                    g.field_use_item(revive, slot=0)
+                    break
+                except AssertionError:
+                    continue
+            else:
+                return st
+            continue
+        if lead["hp"] * 100 >= lead["max"] * floor:
+            return st
+        bottle = item or road_item(g)
+        if g.bag_count(bottle) == 0:
+            return st
+        g.field_use_item(bottle, slot=0)
+    return g.st()
+
+
+def seeker_to_lane(g, item=None):
+    """Back to Route 13's farm lane from wherever a whiteout woke the party:
+    the harbour's Center, the city streets, Route 6, Saffron, Route 8, Lavender
+    or Route 12.  Every hop is one of the errand's own, run the other way."""
+    for _ in range(40):
+        item = item or road_item(g)
+        st = g.st()
+        m = st["map"]
+        if m == SEEKER_MAP:
+            return st
+        if m.endswith("_PokemonCenter_1F"):
+            leave_center(g)
+        elif m in ("VermilionCity", "VermilionCity_Mart", "Route6",
+                   "Route6_NorthEntrance"):
+            seeker_route6_north(g, item)
+        elif m == "SaffronCity_Mart":
+            leave_mart(g)
+        elif m == "SaffronCity":
+            seeker_saffron_to_lane(g, item)
+        elif m in ("Route8", "Route8_WestEntrance", "LavenderTown",
+                   "Route12", "Route12_NorthEntrance_1F"):
+            seeker_saffron_to_lane(g, item)
+        elif m in ("FuchsiaCity", "FuchsiaCity_Mart", "Route15",
+                   "Route15_WestEntrance_1F", "Route14"):
+            seeker_road_to_saffron(g, item, base=False)
+        else:
+            raise Replan(f"m27e cannot reach Route 13's lane from {g.pos()}")
+    require(g.st()["map"] == SEEKER_MAP,
+            f"Route 13's lane never came: {g.pos()}")
+    return g.st()
+
+
+def seeker_charge(g, item=None, need=VS_SEEKER_STEPS):
+    """Walk Route 13's own row-11 corridor until the charge reads `need`
+    (`vs_seeker.c UpdateVsSeekerStepCounter`: one per step while the item is in
+    the bag, 100 to a use).  The lane's two ends are 33 tiles apart, four tiles
+    under SHEILA — inside the eight-tile mark and outside her three-tile sight
+    line — and `walk`'s own sight avoidance keeps the party out of the cone, so
+    the walk starts no battle of its own."""
+    st = g.st()
+    require(st["map"] == SEEKER_MAP, f"the charge lane is Route 13: {g.pos()}")
+    for _ in range(12):
+        st = g.st()
+        if st.get("vss", 0) >= need:
+            return st
+        walk(g, *SEEKER_LANE_B, tries=1600, item=item or road_item(g))
+        st = g.st()
+        if st.get("vss", 0) >= need:
+            return st
+        walk(g, *SEEKER_LANE_A, tries=1600, item=item or road_item(g))
+    st = g.st()
+    require(st.get("vss", 0) >= need,
+            f"the VS SEEKER never charged: {st.get('vss')} < {need}")
+    return st
+
+
+def seeker_fight(g, item=None, mark=None, stage=SEEKER_STAGE):
+    """One rematch: stand on SHEILA's west side, talk (`trainerbattle_rematch`
+    own path — the port's ready-trainer dispatch swaps the chain's next stage
+    in), and play the fight with the road's loop.  The purse's own jump is the
+    proof the *stage* was the paid one and not the base row."""
+    st = g.st()
+    require(st["map"] == SEEKER_MAP, f"the farm is Route 13: {g.pos()}")
+    money0 = st["money"]
+    st = seeker_talk(g, SHEILA_STAND, SHEILA_FACE, item)
+    require(mark is None or g.whiteouts == mark,
+            f"the talk's own battle is the party's: whiteouts {g.whiteouts}")
+    road_battle(g, item=item, style="physical")
+    st = g.st()
+    paid = st["money"] - money0
+    require(paid >= SEEKER_PAY,
+            f"the round's own purse: money {money0} -> {st['money']} "
+            f"(wanted >= {SEEKER_PAY} — the base row pays only 2,088)")
+    wins = [w for b, w in st.get("rematches", [])] if isinstance(
+        st.get("rematches"), list) else st.get("rematches")
+    print(f"  [seeker] SHEILA paid ¥{paid}: money {st['money']}, lead "
+          f"{st['party'][0]['sp']} L{st['party'][0]['lv']} "
+          f"{st['party'][0]['hp']}/{st['party'][0]['max']}, rematches {wins}",
+          flush=True)
+    return st
+
+
+def seeker_kit(g, item=None, hyper=SEEKER_KIT_HYPER, revives=SEEKER_KIT_REVIVES,
+               x_attack=SEEKER_KIT_X_ATTACK, x_defend=SEEKER_KIT_X_DEFEND):
+    """The gauntlet's own kit, bought where M1066's ledger says it lives:
+    HYPER POTIONs and REVIVEs at Saffron's counter (`saffron_mart`) and the X
+    items at Celadon's 5F (`celadon_x_items`' own detour — the only shelf in
+    Kanto that sells them).  Only the purse's own half is bought: the buy is a
+    top-up, so a whiteout ladder that runs this twice does not double-buy."""
+    st = g.st()
+    require(st["map"] == "SaffronCity", f"the kit is bought in Saffron: {g.pos()}")
+    saffron_mart(g, hyper_potions=hyper, revives=revives, item=item or road_item(g))
+    st = g.st()
+    celadon_x_items(g, count=x_attack, guards=0, item=item or road_item(g),
+                    defends=x_defend)
+    st = g.st()
+    require(st["map"] == "SaffronCity", f"the store trip's own way back: {g.pos()}")
+    print(f"  [seeker] the kit: money {st['money']}, bag "
+          f"{[r for r in st['bag'] if r.split('x')[0] in ('HYPER_POTION', 'X_ATTACK', 'X_DEFEND', 'REVIVE')]}",
+          flush=True)
+    return st
+
+
+def m27ea_item(g, item=None, mark=None):
+    """The VS SEEKER errand's own road half: Fuchsia's east seam onto Route 15
+    and the gate house, Route 14's switchback, Route 13's lane (SHEILA's base
+    row fought on the way — her chain wants it before any rematch exists),
+    Route 12's gate house crossed north, Lavender, Route 8 west into Saffron,
+    Route 6 down to the harbour and Vermilion's Pokémon Center 1F for the
+    item, then the same road back to Route 13's own farm lane.  It is its own
+    cut (`m27ea_item`) because the errand and the farm are two segments' worth
+    of wall clock."""
+    st = g.st()
+    require(st["map"].startswith("FuchsiaCity"),
+            f"m27ea starts in Fuchsia: {g.pos()}")
+    mark = g.whiteouts if mark is None else mark
+    seeker_road_to_saffron(g, item)             # SHEILA's base row on the way
+    seeker_saffron_to_vermilion(g, item)
+    seeker_woman(g, item)
+    seeker_route6_north(g, item)
+    seeker_saffron_to_lane(g, item)
+    return g.st()
+
+
+def m27e_seeker(g, item=None, mark=None, rounds=SEEKER_ROUNDS):
+    """The VS SEEKER's own farm — the purse the League's kit is paid from.
+    `rounds` rematches of `BEAUTY_SHEILA_2` off the seeker's 100-step charge,
+    every hop idempotent so the leg's whiteout ladder can call it again from
+    wherever the party woke.  A run that boots from the *leg's own start*
+    (Fuchsia) plays the errand's road half first (`m27ea_item`, its own cut);
+    a segment booting at `m27ea_item` lands on Route 13's lane and goes
+    straight to the farm."""
+    st = g.st()
+    if st["map"].startswith("FuchsiaCity"):
+        m27ea_item(g, item, mark)
+    st = g.st()
+    if st["map"] != SEEKER_MAP:
+        # a whiteout's wake-up can leave the party at any Center along the
+        # errand: the lane is the farm's own state, and the way back is the
+        # errand's own hops run backwards
+        seeker_to_lane(g, item)
+    for i in range(1, rounds + 1):
+        seeker_heal_lead(g, item=item)
+        seeker_charge(g, item)
+        # the mark is an *eight-tile* one (`CanUseVsSeeker`): the use belongs
+        # beside her, not at the lane's far end
+        walk(g, *SEEKER_USE_STAND, tries=1600, item=item or road_item(g))
+        seeker_use(g)
+        seeker_fight(g, item=item, mark=mark)
+        if i % 4 == 0 or i == rounds:
+            print(f"  [seeker] round {i}/{rounds}: money {g.st()['money']}",
+                  flush=True)
+    return g.st()
+
+
 def m27_strength(g, ev, resume=None):
     """The road home, the WARDEN's GOLD TEETH and HM04: STRENGTH.
 
@@ -12969,53 +13702,101 @@ def m27_strength(g, ev, resume=None):
         print(f"  [warden] the exchange: money {st['money']}, bag "
               f"{st['bag'][-5:]}, trainers {trainers0} -> {st['trainers']}",
               flush=True)
+        # The move itself is this part's own tail (M1067): STRENGTH taught to
+        # the lead, armed from the party page and the house's boulder pushed
+        # one tile west.  It used to be the leg's tail, but the VS SEEKER's
+        # errand leaves the house next, so the push has to land before the
+        # boundary the segment cuts at.
+        warden_push(g, road_item(g), mark)
+        st = g.st()
+        # The move's own evidence belongs *here* (M1067): `FLAG_SYS_USE_STRENGTH`
+        # is a field-state flag the map loads on the way home clear, and the
+        # boulder tiles are the house's own grid — by the time the seeker leg
+        # has walked to Vermilion and back, both reads are about another map.
+        require("FLAG_SYS_USE_STRENGTH" in st["flags"],
+                "STRENGTH was used: FLAG_SYS_USE_STRENGTH")
+        require(boulder_tiles(g) == [WARDEN_BOULDER_LAND],
+                f"the push's own landing: {boulder_tiles(g)}")
+        print(f"  [warden] the boulder: {st['money']}, bag "
+              f"{st['bag'][-5:]}", flush=True)
         at_boundary(g, "m27d_warden")
 
+    def the_seeker_item():
+        # The part starts where m27d_warden left the party — the WARDEN's own
+        # house, HM04 in hand and the boulder behind it.
+        st = g.st()
+        if st["map"] == "FuchsiaCity_WardensHouse":
+            warden_house_out(g, road_item(g))
+        m27ea_item(g)
+        st = g.st()
+        require(g.bag_count("VS_SEEKER") == 1,
+                f"the VS SEEKER is in the bag: {st['bag'][-5:]}")
+        at_boundary(g, "m27ea_item")
+
+    def the_seeker():
+        m27e_seeker(g)
+        st = g.st()
+        require(st["map"] == SEEKER_MAP,
+                f"the farm's own lane: {g.pos()}")
+        print(f"  [seeker] the purse: money {st['money']}", flush=True)
+        at_boundary(g, "m27e_seeker")
+
     parts = [("m27a_road", the_road), ("m27b_safari", the_safari),
-             ("m27c_teeth", the_teeth), ("m27d_warden", the_warden)]
+             ("m27c_teeth", the_teeth), ("m27d_warden", the_warden),
+             ("m27ea_item", the_seeker_item), ("m27e_seeker", the_seeker)]
     attempts = 4
+    # M1067: the ladder resumes at the part it died in.  A whiteout wakes the
+    # party at the last Center *it* used — half-way through the seeker leg that
+    # is Vermilion's, not the leg's own start — and the parts behind the cursor
+    # are the archive's state already (`the_road`'s own first `require` is a
+    # Viridian gym that a re-run from a Centre cannot satisfy: M1067's capture
+    # lost 51 minutes to exactly that).
+    todo = leg_parts(resume, parts, "m27_strength")
+    todo_ids = [sid for sid, _ in parts
+                if resume is None
+                or boundary_index(sid) > boundary_index(resume)]
+    cursor = 0
     for attempt in range(1, attempts + 1):
         try:
             mark = g.whiteouts
-            for part in leg_parts(resume, parts, "m27_strength"):
-                part()
+            while cursor < len(todo):
+                sid, fn = todo_ids[cursor], todo[cursor]
+                fn()
                 if g.whiteouts > mark:
                     raise Whiteout(g.last_whiteout)
-            warden_push(g, road_item(g), mark)
+                cursor += 1
+            # The leg's own tail (M1067): the purse the farm raised is turned
+            # into the League's kit at the two counters — Saffron's mart for
+            # the bottles and REVIVEs, Celadon's 5F for the X items — and the
+            # party walks home to Fuchsia with it.  It sits after the retry
+            # ladder's parts on purpose: a segment resuming at `m27e_seeker`
+            # (the farm's own edge) owns this half, so a boot at that boundary
+            # does not farm again, and a faint on the road home still gets the
+            # ladder's retry.
+            seeker_lane_to_saffron(g, road_item(g))
+            seeker_kit(g, road_item(g))
+            seeker_saffron_to_fuchsia(g, road_item(g))
             break
         except (Whiteout, Replan) as e:
             if attempt == attempts:
                 raise
             print(f"  [road] attempt {attempt}/{attempts}: {e} — back onto the "
-                  f"road", flush=True)
-            if resume is not None:
-                edge = boundary_index(resume)
-                for sid, fn in parts:
-                    if boundary_index(sid) > edge:
-                        break
-                    try:
-                        fn()
-                    except (Whiteout, Replan) as skip:
-                        print(f"  [road] {sid} is already behind the party: "
-                              f"{skip}", flush=True)
-                        break
+                  f"road from {todo_ids[cursor] if cursor < len(todo) else 'the tail'}",
+                  flush=True)
     st = g.st()
-    require(st["map"] == "FuchsiaCity_WardensHouse",
-            f"the WARDEN's own house: {g.pos()}")
+    require(st["map"] == "FuchsiaCity",
+            f"Fuchsia's own street, with the seeker's errand behind it: {g.pos()}")
     require(g.bag_count("HM04") == 1, f"HM04 in the bag: {st['bag'][-6:]}")
     require(g.bag_count("GOLD_TEETH") == 0,
             f"the teeth were handed over: {st['bag'][-6:]}")
     require("got_hm04" in st["flags"],
             f"the exchange's own flag: "
             f"{[f for f in st['flags'] if 'HM04' in f or 'hm04' in f]}")
-    require("FLAG_SYS_USE_STRENGTH" in st["flags"],
-            "STRENGTH was used: FLAG_SYS_USE_STRENGTH")
     require("STRENGTH" in st["party"][0]["moves"],
             f"the lead knows STRENGTH: {st['party'][0]['moves']}")
-    require(WARDEN_BOULDER not in boulder_tiles(g),
-            f"the boulder left its own tile: {boulder_tiles(g)}")
-    require(boulder_tiles(g) == [WARDEN_BOULDER_LAND],
-            f"the push's own landing: {boulder_tiles(g)}")
+    # The strength flag and the house's boulder belong to `the_warden`'s own
+    # part (see there): this tail runs after the seeker leg has crossed the
+    # region twice, and both reads would be about another map.
     require(g.bag_count("RARE_CANDY") == 1,
             f"the nook's own prize: {st['bag'][-5:]}")
     require("FLAG_HIDE_SAFARI_ZONE_WEST_GOLD_TEETH" in st["flags"],
@@ -13626,13 +14407,44 @@ def victory_road(g, item=None, mark=None):
                 # its *stand* (one tile behind the boulder), so the first press
                 # only walks onto the boulder's old tile — the fall is the next
                 # one: press into the hole until 2F takes the party.
-                for _ in range(6):
-                    if g.st()["map"] == "VictoryRoad_2F":
+                #
+                # M1067: the hole's own tile is an encounter tile like the rest
+                # of the cave floor, and a **wild battle on the step onto it
+                # preempts the fall** — the party then stands on the hole with
+                # the send warp unfired, and the old six blind presses walked
+                # east instead (the third capture died exactly there, at 3F
+                # (33,18) `battle`).  So the loop reads the field: a battle is
+                # fled (`road_flee`), a party already on the send tile steps
+                # *off* and back on, and only then is the press made again.
+                for _ in range(10):
+                    st = g.st()
+                    if st["map"] == "VictoryRoad_2F":
                         break
+                    if g.in_battle_chain(st):
+                        road_flee(g, item=item, trainer_opts=VR_FLEE_TRAINER)
+                        continue
+                    if clear_prompts(g):
+                        continue
+                    if (st["x"], st["y"]) == VR_3F_HOLE_SEND:
+                        g.face("left")
+                        g.d.press("left")
+                        g.step(24)
+                        continue
+                    # the press is made from the stand **or** from the
+                    # boulder's old tile (one step short of the hole): the
+                    # first press walks onto the old tile, the second falls —
+                    # walking back to the stand between them oscillated
+                    # forever (M1067's fourth capture died on exactly that)
+                    if (st["x"], st["y"]) not in (VR_3F_HOLE_STAND,
+                                                  VR_3F_HOLE_BOULDER):
+                        walk(g, *VR_3F_HOLE_STAND, tries=200, item=item,
+                             flee=True, flee_trainer=VR_FLEE_TRAINER)
+                        continue
                     g.face("right")
                     g.d.press("right")
                     for _ in range(60):
-                        if g.st()["map"] == "VictoryRoad_2F":
+                        st = g.st()
+                        if st["map"] == "VictoryRoad_2F" or g.in_battle_chain(st):
                             break
                         g.step(4)
                 g.wait("control_ready", 900, must=False)
@@ -14137,29 +14949,49 @@ def m28_indigo(g, ev, resume=None):
 # league.  `M29_BOOST`/`M29_FLOOR` are the policy; the items are topped up by
 # the bag's own leftovers when a capture carries fewer.
 #
-# **Status (M1066): the leg is written and the ladder it walks is real — the
-# engine's two gaps are fixed (`bag_use::x_stat_kind`'s X_DEFEND spelling and
-# the Elite Four talk dispatch that skipped the leaders' own scripts) — but the
-# milestone is NOT in `MILESTONES` yet: the gauntlet's own price is the wall.**
-# Measured from `m28_indigo` (CHARIZARD L60, SCRATCH/CUT/STRENGTH/METAL_CLAW,
-# 170 HP): the four rooms + the champion eat **~30-35 HYPER POTIONs and ~20 X
-# items** in one clean run (LORELEI ~5 bottles + 4 X, BRUNO ~3 + 4, AGATHA ~10,
-# LANCE and the champion the rest), while the whole road between m27 and the
-# league can raise **~¥22,000** — about 18 bottles and 20 X items, or **half**
-# the price.  A retry ladder makes it worse, not better: `m29_game_clear`'s
-# eight attempts each re-fight the rooms from the Center (the whiteout heals
-# and keeps the EXP — the probe climbed L60 -> L69 over six attempts — but each
-# attempt spends its own ~10 bottles).
-# The next片's cheapest way in is therefore a **money grind on the road**, not
-# this file: the VS SEEKER's own rematches pay ¥2,160 (Route 8's GAMER RICH,
-# `assets/rematches.json`) to ¥3,528 (Route 13's BEAUTY SHEILA) a cycle — ~8-10
-# cycles buy the ~¥30,000 this wall is short — and m27's own road already
-# passes both maps.  `docs/regression-m1066/notes.md` has the full account and
-# the per-room numbers.
+# **Status (M1067): the ladder is walkable end to end, and the milestone is
+# still NOT in `MILESTONES` — the wall is the **budget**, now measured with the
+# money leg in place.**  This片 fixed the three engine gaps the first real walk
+# found (below) and built the purse (`m27e_seeker`: Route 13's VS SEEKER farm),
+# but a *clean* pass through the five rooms costs ~35-50 HYPER POTIONs
+# (~¥45,000-60,000) and a retry ladder multiplies that: the probes ran the whole
+# leg with 30 / 60 / 99 / 120 bottles —
+#
+#   * 30 bottles + 12 X ATTACK: 8 whiteouts, out of items in LORELEI's room;
+#   * 60 + 24 X ATTACK + 10 X DEFEND: 8 attempts, the EXP took the lead
+#     L60 -> L67, and BRUNO/LANCE killed it every time;
+#   * 99 (the M1066 policy): reaches the **champion's room** at L70 with 11
+#     bottles left — the champion alone wants ~10-15 more;
+#   * 120 + 40 X ATTACK + 24 X DEFEND: still 8 whiteouts — a run spends ~15-20
+#     bottles an attempt, and `EventScript_ResetEliteFour` resets the ladder's
+#     flags on every loss, so each retry pays for the rooms again.
+#
+# At ¥3,528 a `BEAUTY_SHEILA_2` round that is **~35-45 rounds** of farm — the
+# measured round is ~60 s of wall clock, so 35-45 minutes — for a coin flip at
+# the end, and the farm's own EXP (~2,300 a round) buys less than one attempt's
+# worth of levels.  Registering it would put a red milestone in the capture, the
+# parallel gate and the battery, so it stays out; `docs/regression-m1067/
+# notes.md` has the numbers, the per-room account and the next片's options (a
+# smaller gauntlet policy, more levels, or the ETHER/MAX_ETHER pickups M1066
+# listed).
+#
+# **The three gaps this片 fixed** (all with unit tests): LANCE's own script was
+# held out of the runnable set by one unimplemented `special`
+# (`Script_TryGainNewFanFromCounter` — his `setflag` and `OpenDoorLance` live
+# behind it, so the ladder stopped dead in his room); the champion's room's
+# `OnFrame` scene (the walk-in off the entry platform, the intro and the fight
+# on the starter-matched team) was held out by `special GetStarterSpecies`, and
+# the hand-written story binding fought the wrong team besides; and a **beaten**
+# trainer used to re-challenge on sight once the VS SEEKER had marked them,
+# which the ROM's own `CheckTrainer` guard refuses.
 LEAGUE_DOOR_STAND = (4, 2)               # the Center's (4,1) door, faced from below
 M29_ITEM = "HYPER_POTION"                # ¥1200 for 200 HP: the road's own bottle
 M29_FLOOR = 0.45                         # drink under this much of the bar
-M29_BOOST = (("X_ATTACK", 3), ("X_DEFEND", 1))
+# The prelude's own order: **defense first** — every use spends the turn, so
+# the stages that cut the free hits' damage come before the ones that shorten
+# the fight (M1067 measured the order's own worth: the same kit goes further
+# with it).
+M29_BOOST = (("X_DEFEND", 2), ("X_ATTACK", 3))
 LEAGUE_ROOMS = [                          # the ladder, in the order it is walked
     # (room, leader, the leader's own stand, the door north, the flag, the cut)
     ("PokemonLeague_LoreleisRoom", "LORELEI", (6, 6), (6, 3),
@@ -14325,7 +15157,8 @@ def league_fight(g, room, who, stand, flag, item=None, mark=None,
     tile, the X-item prelude and the fight.
 
     The fight is a damage race the party wins by stacking the *physical* half
-    (`style="physical"` — every one of the lead's four moves is physical) and
+    (`style="physical"`: the lead's strong moves are both physical — M1067
+    added EARTHQUAKE to STRENGTH) and
     keeping the bottle on the lead alone (`lead_only` + `follow_lead`, M1061/
     M1062's own boss-room rules); `avoid_disable` walks around a locked move
     (AGATHA's GENGAR's own DOUBLE TEAM/SHADOW PUNCH kit prints "It was
@@ -14360,6 +15193,9 @@ def league_fight(g, room, who, stand, flag, item=None, mark=None,
     require(started,
             f"{who} never challenged the party: {g.pos()} {texts[-2:]}")
     league_boost(g, mark, boost)
+    # `style="physical"` keeps the pick on the half M29_BOOST's stages pay for
+    # (M1067 taught the lead EARTHQUAKE next to STRENGTH — the same physical
+    # half, ten more PP of it; `best_move` re-asks the tables every turn).
     road_battle(g, item=M29_ITEM, floor=floor, lead_only=True,
                 style="physical", revive=True, follow_lead=True,
                 avoid_disable=True)
@@ -14448,6 +15284,9 @@ def league_champion(g, item=None, mark=None, floor=M29_FLOOR, boost=M29_BOOST):
         g.step(4)
     require(started, f"the champion never challenged the party: {g.pos()}")
     league_boost(g, mark, boost)
+    # `style="physical"` keeps the pick on the half M29_BOOST's stages pay for
+    # (M1067 taught the lead EARTHQUAKE next to STRENGTH — the same physical
+    # half, ten more PP of it; `best_move` re-asks the tables every turn).
     road_battle(g, item=M29_ITEM, floor=floor, lead_only=True,
                 style="physical", revive=True, follow_lead=True,
                 avoid_disable=True)
@@ -14574,9 +15413,25 @@ def m29_game_clear(g, ev, resume=None):
             f"{map_id('PalletTown')}")
     require(st["map"] in ("IndigoPlateau_Exterior", HOF_ROOM, CHAMPION_ROOM),
             f"the ending left the party at {g.pos()}")
-    for room, who, _stand, _door, flag, _cut in LEAGUE_ROOMS:
-        require(flag in st["flags"], f"{who}'s own flag stands: {flag}")
-    require("FLAG_DEFEATED_CHAMP" in st["flags"], "the champion's own flag")
+    # The ladder's own flags are **gone** by now — and that is the cartridge's
+    # own ending: the Hall of Fame's scene calls
+    # `EventScript_SetDefeatedEliteFourFlagsVars` → `EventScript_ResetEliteFour`
+    # (`PokemonLeague_HallOfFame_OnFrame`, data/maps/.../scripts.inc), which
+    # clears FLAG_DEFEATED_LORELEI/BRUNO/AGATHA/LANCE/CHAMP and the three
+    # champion trainer flags: the League is back at its head for a rematch the
+    # moment the player is inducted.  The walk's own save-level proof is the
+    # *beaten trainers* — the leaders' entries stay (only the champion's are
+    # `cleartrainerflag`'d) — and the record `hof` above.
+    left = [f for f in ("FLAG_DEFEATED_LORELEI", "FLAG_DEFEATED_BRUNO",
+                        "FLAG_DEFEATED_AGATHA", "FLAG_DEFEATED_LANCE",
+                        "FLAG_DEFEATED_CHAMP") if f in st["flags"]]
+    require(not left,
+            f"the Hall of Fame's own reset clears the ladder: {left}")
+    beaten = g.cmd(cmd="get_flags")["defeated_trainers"]
+    for tid in ("ELITE_FOUR_LORELEI", "ELITE_FOUR_BRUNO", "ELITE_FOUR_AGATHA",
+                "ELITE_FOUR_LANCE"):
+        require(any(tid in t for t in beaten),
+                f"{tid} is among the beaten ({beaten[-4:]})")
     require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
                 and f.endswith("_GET")) == 8,
             f"the eight badges still stand: "
