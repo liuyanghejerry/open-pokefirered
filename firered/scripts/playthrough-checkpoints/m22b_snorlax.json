@@ -11,7 +11,7 @@
       "hp": 146,
       "attack": 98,
       "defense": 93,
-      "speed": 136,
+      "speed": 135,
       "sp_atk": 126,
       "sp_def": 93,
       "type_ids": [
@@ -37,7 +37,7 @@
         ]
       ],
       "status": null,
-      "exp": 127555,
+      "exp": 130034,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 223,
+      "friendship": 224,
       "ivs": [
         0,
         0,
@@ -68,12 +68,12 @@
       "is_egg": false,
       "egg_steps": 0,
       "evs": [
-        45,
-        66,
-        75,
-        229,
-        80,
-        15
+        46,
+        65,
+        74,
+        226,
+        83,
+        16
       ],
       "pp_ups": [
         0,
@@ -86,14 +86,14 @@
     },
     {
       "species": "ODDISH",
-      "level": 19,
-      "max_hp": 48,
-      "hp": 48,
-      "attack": 21,
-      "defense": 30,
-      "speed": 18,
-      "sp_atk": 38,
-      "sp_def": 30,
+      "level": 20,
+      "max_hp": 51,
+      "hp": 51,
+      "attack": 22,
+      "defense": 31,
+      "speed": 19,
+      "sp_atk": 40,
+      "sp_def": 31,
       "type_ids": [
         12,
         3
@@ -117,7 +117,7 @@
         ]
       ],
       "status": null,
-      "exp": 5404,
+      "exp": 5800,
       "known_moves": [
         "TACKLE"
       ],
@@ -126,7 +126,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 116,
+      "friendship": 119,
       "ivs": [
         13,
         1,
@@ -147,7 +147,7 @@
       "egg_steps": 0,
       "evs": [
         9,
-        1,
+        2,
         4,
         11,
         1,
@@ -195,7 +195,7 @@
         ]
       ],
       "status": null,
-      "exp": 11513,
+      "exp": 11778,
       "known_moves": [
         "TACKLE"
       ],
@@ -204,7 +204,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 142,
+      "friendship": 143,
       "ivs": [
         22,
         18,
@@ -227,7 +227,7 @@
         0,
         46,
         0,
-        75,
+        76,
         2,
         0
       ],
@@ -282,7 +282,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 161,
+      "friendship": 162,
       "ivs": [
         17,
         19,
@@ -350,6 +350,10 @@
         1
       ],
       [
+        "ANTIDOTE",
+        2
+      ],
+      [
         "LIFT_KEY",
         1
       ],
@@ -371,7 +375,7 @@
       ],
       [
         "X_ATTACK",
-        6
+        3
       ],
       [
         "CARD_KEY",
@@ -383,7 +387,7 @@
       ],
       [
         "HYPER_POTION",
-        1
+        2
       ],
       [
         "TM04",
@@ -391,7 +395,7 @@
       ],
       [
         "SUPER_POTION",
-        11
+        9
       ]
     ],
     "kind": "Field"
@@ -464,8 +468,9 @@
     "BEAUTY_LORI",
     "TEAM_ROCKET_GRUNT_7",
     "TEAM_ROCKET_GRUNT_18",
-    "TEAM_ROCKET_GRUNT_12",
     "TEAM_ROCKET_GRUNT_13",
+    "TEAM_ROCKET_GRUNT_12",
+    "TEAM_ROCKET_GRUNT_8",
     "TEAM_ROCKET_GRUNT_16",
     "TEAM_ROCKET_GRUNT_17",
     "BOSS_GIOVANNI",
@@ -475,6 +480,7 @@
     "CHANNELER_LAUREL",
     "CHANNELER_JODY",
     "CHANNELER_PAULA",
+    "CHANNELER_RUTH",
     "CHANNELER_KARINA",
     "CHANNELER_JENNIFER",
     "CHANNELER_EMILIA",
@@ -486,8 +492,8 @@
     "TEAM_ROCKET_GRUNT_38",
     "SCIENTIST_ED",
     "TEAM_ROCKET_GRUNT_25",
-    "RIVAL_SILPH_SQUIRTLE",
     "SCIENTIST_BEAU",
+    "RIVAL_SILPH_SQUIRTLE",
     "TEAM_ROCKET_GRUNT_41",
     "BOSS_GIOVANNI_2",
     "PSYCHIC_PRESTON",
@@ -498,14 +504,13 @@
     "PSYCHIC_TYRON",
     "PSYCHIC_CAMERON",
     "LEADER_SABRINA",
-    "FISHERMAN_NED",
     "FISHERMAN_HANK",
-    "FISHERMAN_ELLIOT",
-    "FISHERMAN_CHIP"
+    "FISHERMAN_CHIP",
+    "FISHERMAN_NED"
   ],
   "picked_items": [],
   "ledges_hopped": 5,
-  "money": 52,
+  "money": 628,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -603,9 +608,9 @@
     "SLOWBRO",
     "MR_MIME",
     "VENOMOTH",
-    "POLIWAG",
     "SNORLAX",
-    "TENTACOOL"
+    "TENTACOOL",
+    "POLIWAG"
   ],
   "dex_caught": [
     "CHARMANDER",
@@ -783,7 +788,7 @@
     ],
     [
       "GAME_STAT_USED_POKECENTER",
-      77
+      79
     ],
     [
       "GAME_STAT_USED_CUT",
@@ -1020,7 +1025,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      1
+      4
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1145,8 +1150,8 @@
     7,
     4
   ],
-  "total_steps": 19473,
-  "play_frames": 2560911,
+  "total_steps": 19722,
+  "play_frames": 2668754,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [
@@ -1263,19 +1268,15 @@
       1
     ],
     [
-      "FISHERMAN_NED",
-      1
-    ],
-    [
       "FISHERMAN_HANK",
       1
     ],
     [
-      "FISHERMAN_ELLIOT",
+      "FISHERMAN_CHIP",
       1
     ],
     [
-      "FISHERMAN_CHIP",
+      "FISHERMAN_NED",
       1
     ]
   ],

@@ -2441,6 +2441,11 @@ def cycling_road_gate(s):
         g.d.drive(["up"], frames=18)   # onto the trigger tile
         g.step(4)
         g.d.drive(["up"], frames=18)   # onto the warp tile
+        # The door tile is an `MB_*_ARROW_WARP` (east at x=11, west at x=1):
+        # the step onto it is ordinary floor and the mat answers the pad held
+        # its own way (`TryArrowWarp`, src/field_control_avatar.c:826-853), so
+        # the way out is a hold in the arrow's direction (M1064).
+        g.d.drive(["right" if x == 11 else "left"], frames=18)
         for _ in range(40):
             if g.st()["map"] == "Route16":
                 break
