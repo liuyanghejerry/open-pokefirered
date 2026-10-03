@@ -1,14 +1,14 @@
 {
-  "map": "CeladonCity_PokemonCenter_1F",
-  "x": 7,
-  "y": 4,
-  "facing": 1,
+  "map": "CeladonCity",
+  "x": 34,
+  "y": 22,
+  "facing": 0,
   "party": [
     {
       "species": "CHARIZARD",
       "level": 41,
       "max_hp": 118,
-      "hp": 118,
+      "hp": 35,
       "attack": 79,
       "defense": 74,
       "speed": 107,
@@ -29,15 +29,15 @@
         ],
         [
           "EMBER",
-          25
+          15
         ],
         [
           "METAL_CLAW",
-          35
+          32
         ]
       ],
-      "status": null,
-      "exp": 65928,
+      "status": "None",
+      "exp": 65469,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 206,
+      "friendship": 207,
       "ivs": [
         0,
         0,
@@ -73,7 +73,7 @@
         60,
         206,
         45,
-        7
+        6
       ],
       "pp_ups": [
         0,
@@ -86,14 +86,14 @@
     },
     {
       "species": "ODDISH",
-      "level": 19,
-      "max_hp": 48,
-      "hp": 48,
-      "attack": 21,
-      "defense": 30,
-      "speed": 18,
-      "sp_atk": 38,
-      "sp_def": 30,
+      "level": 20,
+      "max_hp": 51,
+      "hp": 51,
+      "attack": 22,
+      "defense": 31,
+      "speed": 19,
+      "sp_atk": 40,
+      "sp_def": 31,
       "type_ids": [
         12,
         3
@@ -117,7 +117,7 @@
         ]
       ],
       "status": null,
-      "exp": 5404,
+      "exp": 5800,
       "known_moves": [
         "TACKLE"
       ],
@@ -126,7 +126,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 108,
+      "friendship": 110,
       "ivs": [
         13,
         1,
@@ -147,7 +147,7 @@
       "egg_steps": 0,
       "evs": [
         9,
-        1,
+        2,
         4,
         11,
         1,
@@ -204,7 +204,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 130,
+      "friendship": 129,
       "ivs": [
         22,
         18,
@@ -282,7 +282,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 149,
+      "friendship": 148,
       "ivs": [
         17,
         19,
@@ -371,7 +371,7 @@
       ],
       [
         "ANTIDOTE",
-        2
+        3
       ],
       [
         "POTION",
@@ -464,15 +464,16 @@
     "BEAUTY_LORI",
     "TEAM_ROCKET_GRUNT_7",
     "TEAM_ROCKET_GRUNT_18",
-    "TEAM_ROCKET_GRUNT_12",
     "TEAM_ROCKET_GRUNT_13",
+    "TEAM_ROCKET_GRUNT_12",
+    "TEAM_ROCKET_GRUNT_8",
     "TEAM_ROCKET_GRUNT_16",
     "TEAM_ROCKET_GRUNT_17",
     "BOSS_GIOVANNI"
   ],
   "picked_items": [],
   "ledges_hopped": 5,
-  "money": 15864,
+  "money": 21080,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -705,7 +706,7 @@
     ],
     [
       "GAME_STAT_USED_POKECENTER",
-      71
+      72
     ],
     [
       "GAME_STAT_USED_CUT",
@@ -912,7 +913,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      3
+      1
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -920,7 +921,7 @@
     ],
     [
       "VAR_RESULT",
-      2
+      0
     ],
     [
       "VAR_STARTER_MON",
@@ -1037,8 +1038,8 @@
     7,
     4
   ],
-  "total_steps": 16168,
-  "play_frames": 2292523,
+  "total_steps": 16011,
+  "play_frames": 2320116,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

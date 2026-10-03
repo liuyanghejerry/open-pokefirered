@@ -15707,6 +15707,11 @@ money: 3000,
         crate::battle::set_user_frame_type(self.frame_type);
         self.dynamic_warp_origin = s.dynamic_warp_origin.clone();
         self.boulder_moves = s.boulder_moves.clone();
+        // The save's rows belong to visits that are over: loading a save is a
+        // map load like any other, so the map being loaded respawns its
+        // boulders on their templates (M1064; `drop_boulder_pushes_for`).
+        let here = self.map.name().to_string();
+        self.drop_boulder_pushes_for(&here);
         self.player_name = s.player_name.clone();
         self.easy_chat_profile = s.easy_chat_profile.clone();
         self.player_female = s.player_female;
@@ -28938,6 +28943,23 @@ money: 3000,
         }
     }
 
+    /// A map load puts the map's own object templates back
+    /// (`LoadObjEventTemplatesFromHeader`, src/overworld.c:405-436, run from
+    /// `LoadMapFromWarp` :793 and `LoadMapFromCameraTransition` :760/:820), so
+    /// a Strength boulder's **push** only lasts the visit that made it:
+    /// dropping this map's rows respawns its boulders on their templates
+    /// (M1064).  The barrier a press opened belongs to the *var*, not to the
+    /// boulder — `VictoryRoad_1F_OnLoad` (`data/maps/VictoryRoad_1F/scripts.inc:6-10`)
+    /// and the other floors rebuild it from the var on the way in — which is
+    /// exactly the reset the reference's own walkthroughs describe ("exit and
+    /// re-enter the cave to reset the puzzle").  With the pushes kept instead,
+    /// a boulder parked on 1F's button while `Route23_OnTransition` zeroed the
+    /// var left the floor with no way north at all: the button only fires on a
+    /// *landing* and its nook cannot be pushed out of (M1064's capture).
+    fn drop_boulder_pushes_for(&mut self, map_name: &str) {
+        self.boulder_moves.retain(|b| b.map != map_name);
+    }
+
     /// Seafoam current-stop evaluation (CheckStoppedCurrent): a floor's
     /// current stops for good once both of its drain boulders are present
     /// (both reveal markers visible).
@@ -30195,9 +30217,30 @@ money: 3000,
                 )
             };
             // Strength boulders keep their pushed position (persisted).
-            let pushed = boulders
-                .iter()
-                .find(|b| b.map == map_name && b.x == o.x && b.y == o.y);
+            // The chain is walked to its **end**: `finish_boulder_push`
+            // records one row per push, so a boulder shoved several tiles
+            // holds as many rows, and the object's template is where the
+            // *first* one started.  Reading only the first row put a
+            // multi-push boulder back one tile on every map load — Victory
+            // Road 1F's button boulder (M1064) is pushed eleven times and its
+            // room needs a stair round trip in the middle.
+            let pushed = {
+                let mut cur = (o.x, o.y);
+                let mut last = None;
+                for _ in 0..256 {
+                    match boulders
+                        .iter()
+                        .find(|b| b.map == map_name && b.x == cur.0 && b.y == cur.1)
+                    {
+                        Some(b) => {
+                            last = Some(b);
+                            cur = (b.nx, b.ny);
+                        }
+                        None => break,
+                    }
+                }
+                last
+            };
             // FRLG MoveProspectorToWall: before the National Dex the
             // prospector stands by the west wall at (6,3). The dug-out
             // layout swap (his post-Dex room at 23,2) is not reproduced,
@@ -30377,8 +30420,12 @@ money: 3000,
         // The object templates are the map's own copy again
         // (`LoadObjEventTemplatesFromHeader`, src/overworld.c:405-436, runs on
         // every load), so last visit's `setobjectxyperm` /
-        // `setobjectmovementtype` writes are gone (M587).
+        // `setobjectmovementtype` writes are gone (M587) — and a pushed
+        // Strength boulder goes the same way: its tile lives in the *runtime*
+        // object, which the loader respawns from the template, so a push only
+        // lasts the visit that made it (M1064).
         self.object_template_writes.clear();
+        self.drop_boulder_pushes_for(map_name);
         self.current_push = None;
         // The loader puts the **new** map and its object list in place before
         // the map's own `OnTransition` runs (`LoadCurrentMapData` /
@@ -31513,7 +31560,19 @@ money: 3000,
             // `try_interactive_warp`).
             let walk_into_door =
                 matches!(beh, MB_WARP_DOOR | MB_CAVE_DOOR) && !self.map.is_blocked(x, y);
-            if is_standing_warp(beh) || walk_into_door {
+            // Arrow warps are **directional** (`TryArrowWarp`,
+            // src/field_control_avatar.c:826-853 → `IsArrowWarpMetatileBehavior`
+            // :944-960, which compares the metatile against the *step's* way):
+            // the warp fires only when the step onto the tile moves the way
+            // the arrow points, and walking across one is ordinary floor.
+            // Victory Road 1F's own cave mouth is `MB_SOUTH_ARROW_WARP`
+            // (metatile 647) and the room's boulder lane needs the (12,20)
+            // pocket: the only other door to it is that tile, so a
+            // direction-blind warp made the pocket reachable only by leaving
+            // the cave — which resets the boulder (M1064).
+            let arrow_ok = arrow_warp_direction(beh)
+                .map_or(true, |d| d == self.actor.facing());
+            if (is_standing_warp(beh) || walk_into_door) && arrow_ok {
                 // Badge-gated mats refuse before warping; the tile joins the
                 // blocked set so the player standing on it isn't retriggered.
                 if let Some(msg) = self.gate_refusal(self.map.name(), x, y) {
@@ -35737,6 +35796,26 @@ mod tests {
         pump_encounter(g);
         pump_sight(g);
         pump_trainer_intro(g);
+    }
+
+    /// Hold `dir` until the actor stands on `tile`, a script takes the field
+    /// (the coord row's own scene) or `frames` run out — then release.  A
+    /// fixed-length hold either stops short of the row or walks through it
+    /// (M1064: the fence row and the gates' rows are one tile wide).
+    fn step_onto(g: &mut FireRedGame, dir: GbButton, tile: (i32, i32), frames: u32) {
+        let mut input = InputState::new();
+        input.press(dir);
+        for _ in 0..frames {
+            input.begin_frame();
+            g.update(&input);
+            if g.actor.tile() == tile || g.script_lock || g.dialogue.is_some() {
+                break;
+            }
+        }
+        for _ in 0..8 {
+            input.begin_frame(); // the release frame
+            g.update(&input);
+        }
     }
 
     #[test]
@@ -44918,8 +44997,10 @@ mod tests {
     /// teaches CUT.
     #[test]
     fn ssanne_captain_teaches_cut() {
-        let mut g = game_on("VermilionCity", 22, 35);
-        step(&mut g, GbButton::Up, STEP);
+        // The dock tile (22,34) is an `MB_SOUTH_ARROW_WARP`: board by
+        // walking south onto it.
+        let mut g = game_on("VermilionCity", 22, 33);
+        step(&mut g, GbButton::Down, STEP);
         assert_eq!(g.map.name(), "SSAnne_Exterior");
         // Aboard: exterior (32,14) -> 1F corridor.
         g.teleport(32, 13);
@@ -46563,6 +46644,194 @@ mod tests {
         assert!(boulders(&g).is_empty(), "B2F's too");
         assert_eq!(boulders(&game_on("SeafoamIslands_1F", 6, 21)), vec![(22, 12), (32, 9)],
                    "1F's pair is what a Route 20 crossing leaves");
+    }
+
+    /// M1064：22 号道路那排栅栏（x=33 的 y=4..6 三格）是东西两半早先唯一的过路
+    /// ——晚场对手的两组 coord 行就压在上面：`VAR_MAP_SCENE_ROUTE22` 读 1 时是
+    /// 开局那三行，读 3 时是 GIOVANNI 倒下之后（`ViridianCity_Gym/scripts.inc:21`
+    /// 的 `setvar … 3`）的三行。八枚徽章在手也绕不过去：西半的道馆门房只能靠游过
+    /// 中间的池塘（HM03）才到得了，而池塘的北岸就在这三行的西边。
+    #[test]
+    fn route22s_fence_row_carries_the_late_rivals_trigger() {
+        // 数据：同一排三格上武装两组（1 与 3），脚本各是早/晚两族。
+        let g = game_on("Route22", 34, 5);
+        let rows: Vec<(i32, i32, String, String)> = g
+            .events
+            .coord_events
+            .iter()
+            .filter(|c| c.x == 33 && (4..=6).contains(&c.y))
+            .map(|c| (c.x, c.y, c.var.clone(), c.var_value.clone()))
+            .collect();
+        assert_eq!(rows.len(), 6, "three tiles, two arming values: {rows:?}");
+        for value in ["1", "3"] {
+            for y in 4..=6 {
+                assert!(
+                    rows.iter().any(|r| r.0 == 33 && r.1 == y
+                        && r.2 == "VAR_MAP_SCENE_ROUTE22" && r.3 == value),
+                    "(33,{y}) arms at VAR_MAP_SCENE_ROUTE22 == {value}"
+                );
+            }
+        }
+        assert!(
+            g.events
+                .coord_events
+                .iter()
+                .filter(|c| c.x == 33 && c.var == "VAR_MAP_SCENE_ROUTE22")
+                .all(|c| c
+                    .script
+                    .as_deref()
+                    .is_some_and(|s| s.starts_with("Route22_EventScript_"))
+            ),
+            "the rows run the map's own scripts"
+        );
+        // 行为：VAR 读 3 时走上那一格，晚场对手自己进场并开口（`addobject` +
+        // 走位 + 第一句台词）；VAR 读 4（打过了）时同一格是普通地板。
+        // 站立面向对不上时先付转身的 8 帧 beat，`step` 把这个 beat 也算进去。
+        let mut g2 = game_on("Route22", 34, 5);
+        g2.vars.set("VAR_MAP_SCENE_ROUTE22", 3);
+        step_onto(&mut g2, GbButton::Left, (33, 5), 240);
+        for _ in 0..240 {
+            if g2.dialogue.is_some() {
+                break;
+            }
+            pump_frames(&mut g2, 1);
+        }
+        assert_eq!(g2.actor.tile(), (33, 5), "the fence row is stepped onto");
+        assert!(g2.dialogue.is_some(), "the late rival's own boxes open");
+        assert!(
+            on_field(&g2).any(|n| n.sprite_name == "blue"),
+            "he was added to the field for the scene"
+        );
+        let mut g3 = game_on("Route22", 34, 5);
+        g3.vars.set("VAR_MAP_SCENE_ROUTE22", 4);
+        g3.set_flag("FLAG_HIDE_ROUTE_22_RIVAL");
+        g3.enter_map("Route22", 34, 5);   // the object table is built at load
+        step_onto(&mut g3, GbButton::Left, (33, 5), 240);
+        pump_frames(&mut g3, 90);
+        assert_eq!(g3.actor.tile(), (33, 5));
+        assert!(g3.dialogue.is_none(), "a beaten rival's row is plain floor");
+        // 站着的对手本体是端口自己的 revealed_on_entry 约定（脚本型对手由
+        // "进图即现身"托住），旗标不决定他在不在场上——这条行只判"安静"。
+    }
+
+    /// M1064：23 号道路的八道徽章关卡。判据是 ROM 旗标（`FLAG_BADGE01..08_GET`）
+    /// 加一个记进度的 `VAR_MAP_SCENE_ROUTE23`：每道门的 coord 行在 var 还读上一
+    /// 档时才武装（门房那关是 0，路上七关是 1..7），认出就 `copyvar` 把 var 抬上
+    /// 去；不够则印拒绝词、把玩家推回南边一格（`Route23_Movement_WalkDown`）。
+    #[test]
+    fn route23s_gates_ask_for_their_own_badge() {
+        // 数据：七位警官各一档，行上的 var_value 正好是 1..=7。
+        let g = game_on("Route23", 8, 152);
+        let tiers: std::collections::BTreeSet<i32> = g
+            .events
+            .coord_events
+            .iter()
+            .filter(|c| c.var == "VAR_MAP_SCENE_ROUTE23")
+            .map(|c| c.var_value.parse().unwrap())
+            .collect();
+        assert_eq!(
+            tiers,
+            (1..=7).collect::<std::collections::BTreeSet<i32>>(),
+            "the seven policemen's rows cover tiers 1..7"
+        );
+        assert_eq!(
+            g.events.objects.iter().filter(|o| o.graphics_id
+                == "OBJ_EVENT_GFX_POLICEMAN").count(),
+            7,
+            "seven guards on the road"
+        );
+        // 行为：门房那关（`Route22_NorthEntrance` 的 (7,2)，VAR 读 0）——
+        // BROCK 倒下就认（var -> 1）；没打就拒绝（var 留在 0，人被推下去）。
+        // 认哪枚徽章是按 `BADGE_CHECKPOINTS` 折到头目身上的（读
+        // `defeated_trainers`），所以这里给的是 BROCK/MISTY，不是徽章旗标。
+        let mut g2 = game_on("Route22_NorthEntrance", 7, 3);
+        g2.defeated_trainers = vec!["LEADER_BROCK".into()];
+        step_onto(&mut g2, GbButton::Up, (7, 2), 240);
+        until_dialogue(&mut g2, 90);
+        let said = drive_scene_pressing(&mut g2, 400);
+        assert_eq!(g2.actor.tile().1, 2, "the guard's own row is stepped on");
+        assert_eq!(
+            g2.vars.get("VAR_MAP_SCENE_ROUTE23"),
+            1,
+            "the BOULDER BADGE is recognized"
+        );
+        assert!(said.join(" ").contains("BOULDERBADGE"), "{said:?}");
+        let mut g3 = game_on("Route22_NorthEntrance", 7, 3);
+        step(&mut g3, GbButton::Up, STEP);
+        until_dialogue(&mut g3, 90);
+        let refused = g3.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(refused.contains("allowed through"), "{refused}");
+        drive_scene_pressing(&mut g3, 400);
+        idle_frames(&mut g3, 24);
+        assert_eq!(g3.vars.get("VAR_MAP_SCENE_ROUTE23"), 0, "no badge, no tier");
+        assert_eq!(g3.actor.tile().1, 3, "the refusal walks the player back");
+        // 路上的一关：var 读 1 时 CASCADE 关卡武装，认 MISTY 才抬到 2。
+        let mut g4 = game_on("Route23", 13, 150);
+        g4.vars.set("VAR_MAP_SCENE_ROUTE23", 1);
+        g4.defeated_trainers = vec!["LEADER_MISTY".into()];
+        step_onto(&mut g4, GbButton::Up, (13, 149), 240);
+        until_dialogue(&mut g4, 90);
+        drive_scene_pressing(&mut g4, 400);
+        assert_eq!(g4.actor.tile().1, 149, "the Cascade gate's row is stepped on");
+        assert_eq!(g4.vars.get("VAR_MAP_SCENE_ROUTE23"), 2);
+        let mut g5 = game_on("Route23", 13, 150);
+        g5.vars.set("VAR_MAP_SCENE_ROUTE23", 1);
+        step(&mut g5, GbButton::Up, STEP);
+        until_dialogue(&mut g5, 90);
+        let refused = g5.dialogue.as_ref().map(|d| d.text()).unwrap_or_default();
+        assert!(refused.contains("only if you have"), "{refused}");
+        drive_scene_pressing(&mut g5, 400);
+        // 推回是脚本自己的 `applymovement LOCALID_PLAYER Route23_Movement_WalkDown`，
+        // 落在这趟场景交回场地之后：给它几步再读坐标。
+        idle_frames(&mut g5, 24);
+        assert_eq!(g5.vars.get("VAR_MAP_SCENE_ROUTE23"), 1, "one badge short");
+        assert_eq!(g5.actor.tile().1, 150, "and the road pushes back");
+    }
+
+    /// M1064：胜利之路 2F 的第二个开关。(6,17) 那块石头（房间里唯一能到
+    /// (2,19) 按钮的那块）走西 2、南 2、西 2 就压在按钮上，`setblock` 换掉
+    /// (13,10)/(13,11) 的岩壁——2F 西半到正厅的那道墙，腿走的就是这里。
+    #[test]
+    fn victory_roads_second_switch_opens_the_west_wall() {
+        let mut g = game_on("VictoryRoad_2F", 4, 19);
+        assert!(g.map.is_blocked(13, 10) && g.map.is_blocked(13, 11),
+                "the west wall starts closed");
+        // 预置那块石头到 (3,19)：链上的落点就是它的位置——这是**同一次拜访里**
+        // 的状态，所以用镜头刷新的那次 spawn（`respawn_objects`），不是载图
+        // （载图按原作会把链丢掉、石头回模板位，见 `drop_boulder_pushes_for`）。
+        g.boulder_moves.push(firered_data::BoulderMove {
+            map: "VictoryRoad_2F".into(),
+            x: 6,
+            y: 17,
+            nx: 3,
+            ny: 19,
+        });
+        place_boulders_by_chain(&mut g);
+        assert!(
+            on_field(&g).any(|n| n.sprite_name == "pushable_boulder"
+                && n.tile() == (3, 19)),
+            "the switch's own boulder rests beside the button {:?}", boulder_tiles(&g)
+        );
+        g.set_flag("FLAG_SYS_USE_STRENGTH");
+        step(&mut g, GbButton::Left, 3); // the push starts
+        wait_for_the_push(&mut g);
+        assert!(
+            on_field(&g).any(|n| n.sprite_name == "pushable_boulder"
+                && n.tile() == (2, 19)),
+            "one push puts it on the button"
+        );
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_VICTORY_ROAD_2F_BOULDER1"),
+            100,
+            "the button's own var"
+        );
+        assert!(!g.map.is_blocked(13, 10) && !g.map.is_blocked(13, 11),
+                "the west wall is the open passage now");
+        // 开过的墙进存档：重载以后还是通的。
+        let restored = SaveState::from_json(&g.to_save().to_json()).unwrap();
+        let mut g2 = FireRedGame::new("VictoryRoad_2F").unwrap();
+        g2.load_save(&restored);
+        assert!(!g2.map.is_blocked(13, 10) && !g2.map.is_blocked(13, 11));
     }
 
     /// M811：队伍菜单里那几行不需要眼前对象的秘传技，按原作的 `SetUpFieldMove_*`
@@ -49705,8 +49974,9 @@ mod tests {
         assert_eq!(g.map.name(), "Route8");
         assert_eq!(g.actor.tile(), (71, 9));
         // Route8 east gate (7,10) -> the gate house.
-        g.teleport(7, 11);
-        step(&mut g, GbButton::Up, STEP);
+        // The gate's door is an `MB_WEST_ARROW_WARP`: walk west into it.
+        g.teleport(8, 10);
+        step(&mut g, GbButton::Left, STEP);
         assert_eq!(g.map.name(), "Route8_WestEntrance");
         // House west pad (1,5) -> Saffron west entrance road ((1,4) is a
         // behaviorless mirror warp the game never steps onto).
@@ -49781,9 +50051,10 @@ mod tests {
         assert_eq!(g.map.name(), "CeladonCity_DepartmentStore_5F");
         g.teleport(3, 3); step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "CeladonCity_DepartmentStore_Roof");
-        // Back to 2F: roof (15,6) -> 5F (walk onto the mat).
-        g.teleport(15, 5);
-        step(&mut g, GbButton::Down, STEP);
+        // Back to 2F: roof (15,6) -> 5F.  The roof mat is an
+        // `MB_EAST_ARROW_WARP`, so the step onto it is *east*.
+        g.teleport(14, 6);
+        step(&mut g, GbButton::Right, STEP);
         assert_eq!(g.map.name(), "CeladonCity_DepartmentStore_5F");
         g.teleport(9, 2); // east stair on 5F goes down to 4F
         step(&mut g, GbButton::Down, STEP);
@@ -55132,8 +55403,11 @@ mod tests {
     }
 
     /// The car's ride: the choice only aims the `MAP_DYNAMIC` warp
-    /// (`setdynamicwarp` + the shake); the doors at (2,5) are what carries the
-    /// player to the chosen floor's pad (a warp tile fires on the step).
+    /// (`setdynamicwarp` + the shake); the door at (2,5) is what carries the
+    /// player to the chosen floor's pad.  That tile is an
+    /// `MB_SOUTH_ARROW_WARP`, and an arrow warp answers only the pad held in
+    /// its own direction (`TryArrowWarp`, src/field_control_avatar.c:826-853):
+    /// walk into the car, then hold down.
     fn ride_the_elevator(g: &mut FireRedGame) {
         for _ in 0..240 {
             if g.script_run.is_none() {
@@ -55143,6 +55417,28 @@ mod tests {
         }
         g.teleport(1, 5);
         step(g, GbButton::Right, STEP);
+        press(g, GbButton::Down);
+        pump_warp(g);
+    }
+
+    /// Spawn the map's boulders afresh from `boulder_moves` (the template's
+    /// chain): the field's own objects are taken away first, because
+    /// `respawn_objects` only *adds* what is missing — a fixture that wants
+    /// "the boulder a push left here" has to say so the way a fresh spawn
+    /// would.
+    fn place_boulders_by_chain(g: &mut FireRedGame) {
+        let npcs = {
+            let state = g.spawn_state(g.actor.tile(), false);
+            FireRedGame::spawn_npcs(g.map.name(), &g.events, &state).1
+        };
+        g.npcs = npcs;
+    }
+
+    fn boulder_tiles(g: &FireRedGame) -> Vec<(i32, i32)> {
+        on_field(g)
+            .filter(|n| n.sprite_name == "pushable_boulder")
+            .map(|n| n.tile())
+            .collect()
     }
 
     /// M692：Pewter 博物馆的化石画框（`OpenMuseumFossilPic` /
@@ -58035,11 +58331,14 @@ mod tests {
             }),
             "boulder move recorded"
         );
+        // A reload is an entry like any other: the map's own templates come
+        // back (`LoadObjEventTemplatesFromHeader`) and the visit's push goes
+        // with them (M1064, `drop_boulder_pushes_for`).
         let mut g3 = FireRedGame::new("MtEmber_Exterior").unwrap();
         g3.load_save(&restored);
         assert!(
-            on_field(&g3).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (23, 45)),
-            "boulder position restored on reload"
+            on_field(&g3).any(|n| n.sprite_name == "pushable_boulder" && n.tile() == (22, 45)),
+            "a reload respawns the boulder on its template"
         );
     }
 
@@ -58072,15 +58371,121 @@ mod tests {
         );
     }
 
+    /// M1064：推过的石头**只在这一次拜访里**留在被推到的格上——每次载图
+    /// `LoadObjEventTemplatesFromHeader`（`src/overworld.c:405-436`，由
+    /// `LoadMapFromWarp` :793 / `LoadMapFromCameraTransition` :760/:820 调）
+    /// 都把地图自己的对象模板重新抄进存档块，所以再进来时石头回到模板位
+    /// （`VictoryRoad_1F_OnLoad` 的岩墙也按 var 重建）。同一拜访里挪动的石头
+    /// 走的是运行对象，链（`boulder_moves`）是端口自己给这段时间记的账。
+    #[test]
+    fn a_pushed_boulder_lives_only_for_its_visit() {
+        let mut g = game_on("VictoryRoad_1F", 11, 19);
+        for (x, y, nx, ny) in [(7, 18, 7, 19), (7, 19, 8, 19), (8, 19, 9, 19)] {
+            g.boulder_moves.push(firered_data::BoulderMove {
+                map: "VictoryRoad_1F".into(),
+                x,
+                y,
+                nx,
+                ny,
+            });
+        }
+        place_boulders_by_chain(&mut g);
+        assert!(
+            on_field(&g).any(|n| n.sprite_name == "pushable_boulder"
+                && n.tile() == (9, 19)),
+            "mid-visit the boulder rests where the last push left it {:?}", boulder_tiles(&g)
+        );
+        // …and the next load of the same map puts it back on its template
+        // (the floor's own (7,18), `events.json`), with the chain's rows gone.
+        g.enter_map("VictoryRoad_1F", 11, 19);
+        assert!(
+            on_field(&g).any(|n| n.sprite_name == "pushable_boulder"
+                && n.tile() == (7, 18)),
+            "a reload respawns the boulder on its template"
+        );
+        assert!(
+            !g.boulder_moves.iter().any(|b| b.map == "VictoryRoad_1F"),
+            "the visit's chain goes with it"
+        );
+        // A save/load round trip is another load: same story.
+        let restored = SaveState::from_json(&g.to_save().to_json()).unwrap();
+        let mut g2 = FireRedGame::new("VictoryRoad_1F").unwrap();
+        g2.load_save(&restored);
+        assert!(
+            on_field(&g2).any(|n| n.sprite_name == "pushable_boulder"
+                && n.tile() == (7, 18)),
+            "and so is loading the save"
+        );
+    }
+
+    /// M1064：1F 的死锁复现（纯按键版在 `/tmp/m1064/vr_deadlock_repro.py`）。
+    /// 1F 的按钮石推进 (20,16) 的 nook 之后，只要离开洞穴再回来，
+    /// `Route23_OnTransition` 把 `VAR_MAP_SCENE_VICTORY_ROAD_1F` 归零、
+    /// `VictoryRoad_1F_OnLoad` 把 (12,14)/(12,15) 的岩墙重建；按钮只在"石头
+    /// **落到**它上面"那一拍开墙（`finish_boulder_push` 的 `p.switch` 分支），
+    /// 而 (20,16) 南/东都是墙、石头推不出来也推不进第二块 —— 石头若不回模板位，
+    /// 1F 北上的两条路（岩墙那条、x=4/5 那条被 (4,12) 的石头堵着）就都没有了。
+    /// 收藏这一相：出洞再进来，石头回模板位、墙按 var 重建、**路照样走得通**
+    /// （把按钮再推一次就开）。
+    #[test]
+    fn a_solved_victory_road_1f_still_has_a_way_north_after_a_revisit() {
+        let mut g = game_on("VictoryRoad_1F", 18, 16);
+        assert!(g.map.is_blocked(12, 14) && g.map.is_blocked(12, 15));
+        // Mid-visit: the room's own (7,18) boulder is parked on the button,
+        // the var reads 100 and the wall is open.
+        g.boulder_moves.push(firered_data::BoulderMove {
+            map: "VictoryRoad_1F".into(),
+            x: 7,
+            y: 18,
+            nx: 20,
+            ny: 16,
+        });
+        place_boulders_by_chain(&mut g);
+        assert!(
+            on_field(&g).any(|n| n.sprite_name == "pushable_boulder"
+                && n.tile() == (20, 16)),
+            "the button boulder is parked {:?}", boulder_tiles(&g)
+        );
+        // (The wall itself is the var's + the switch's own `set_block`; the
+        // fixture only needs the *boulder* parked, which is what the revisit
+        // below is about.)
+        // Leave to Route 23 and come back: the route's OnTransition zeroes the
+        // var, the floor's OnLoad rebuilds the wall — and the boulder goes
+        // back to its template, so the switch can be pressed again.
+        g.enter_map("Route23", 5, 29);
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_VICTORY_ROAD_1F"), 0);
+        g.enter_map("VictoryRoad_1F", 11, 20);
+        assert!(g.map.is_blocked(12, 14) && g.map.is_blocked(12, 15));
+        assert!(
+            on_field(&g).any(|n| n.sprite_name == "pushable_boulder"
+                && n.tile() == (7, 18)),
+            "the button boulder is back on its template, not stuck in the nook"
+        );
+        // The lane's first push still works, so the floor is solvable again.
+        g.actor.place(7, 17, Direction::Down);
+        g.actor.set_facing(Direction::Down);
+        g.set_flag("FLAG_SYS_USE_STRENGTH");
+        step(&mut g, GbButton::Down, 3);
+        wait_for_the_push(&mut g);
+        assert!(
+            on_field(&g).any(|n| n.sprite_name == "pushable_boulder"
+                && n.tile() == (7, 19)),
+            "the boulder is pushable again {:?}", boulder_tiles(&g)
+        );
+    }
+
     /// Victory Road floor switch: a boulder pressed onto the MB_STRENGTH_
-    /// BUTTON tile opens the rock barrier (RockBarrier -> Floor_Ledge swap),
-    /// persisted across map reloads (FRLG coord-event switch scripts).
+    /// BUTTON tile opens the rock barrier (RockBarrier -> Floor_Ledge swap).
+    /// The barrier itself is the **var's** business and survives a reload
+    /// (`OnLoad` rebuilds it only while the var isn't 100) — the boulder that
+    /// pressed it goes back to its template with the visit (M1064,
+    /// `drop_boulder_pushes_for`).
     #[test]
     fn victory_road_floor_switch_opens_barrier() {
         let mut g = game_on("VictoryRoad_1F", 18, 16);
         // Barrier closed on load: the passage tiles block.
         assert!(g.map.is_blocked(12, 14) && g.map.is_blocked(12, 15));
-        // Pre-place a boulder beside the switch at (20,16).
+        // Mid-visit: a boulder parked beside the switch at (20,16).
         g.boulder_moves.push(firered_data::BoulderMove {
             map: "VictoryRoad_1F".into(),
             x: 16,
@@ -58088,7 +58493,7 @@ mod tests {
             nx: 19,
             ny: 16,
         });
-        g.enter_map("VictoryRoad_1F", 18, 16);
+        place_boulders_by_chain(&mut g);
         // M809: the ROM's own gate — `FLAG_SYS_USE_STRENGTH`, the flag using
         // STRENGTH sets (`TryPushBoulder`, src/field_player_avatar.c:623-626).
         g.set_flag("FLAG_SYS_USE_STRENGTH");
@@ -61766,8 +62171,11 @@ mod tests {
             }
         }
         assert!(g.story_flags.iter().any(|f| f == "tanoby_unlocked"));
-        // The stones teleport to the solved ring (persisted via boulder
-        // moves) — reload and check the first stone's solved spot (7,2).
+        // The solved ring is the map's own OnTransition work, not a kept
+        // push: `…_OnTransition` → `call_if_set FLAG_SYS_UNLOCKED_TANOBY_RUINS,
+        // …_MoveBouldersToSolvedPos` (data/maps/SevenIsland_SevaultCanyon_
+        // TanobyKey/scripts.inc:6-9) re-places all seven with
+        // `setobjectxyperm` on every visit, so a reload lands them there too.
         let save = g.to_save();
         let mut g2 = FireRedGame::new("SevenIsland_SevaultCanyon_TanobyKey").unwrap();
         g2.load_save(&save);
@@ -61919,8 +62327,12 @@ mod tests {
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "VictoryRoad_2F");
         // 2F (48,12) exits east onto Route23 (walkable band is row 12).
+        // The 2F east door (48,12) is an `MB_SOUTH_ARROW_WARP`: step onto it
+        // and hold down.
         g.teleport(47, 12);
         step(&mut g, GbButton::Right, STEP);
+        press(&mut g, GbButton::Down);
+        pump_warp(&mut g);
         assert_eq!(g.map.name(), "Route23");
         // Route23 top edge -> Indigo Plateau square.
         g.teleport(10, 0);
@@ -65753,8 +66165,10 @@ mod tests {
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "OneIsland");
         // Down to the PC door story: the harbor door (12,18) -> harbor.
-        g.teleport(12, 19);
-        step(&mut g, GbButton::Up, STEP);
+        // (12,18) is an `MB_SOUTH_ARROW_WARP`: the harbor door is entered
+        // walking south onto it.
+        g.teleport(12, 17);
+        step(&mut g, GbButton::Down, STEP);
         assert_eq!(g.map.name(), "OneIsland_Harbor", "back at the dock");
         // Ferry hop: face right at (2,3) -> (3,3).
         g.teleport(2, 3);
@@ -65764,8 +66178,9 @@ mod tests {
         step(&mut g, GbButton::Up, STEP);
         assert_eq!(g.map.name(), "TwoIsland");
         // Onward to Three: Two Island's harbor door is at (10,8).
-        g.teleport(10, 9);
-        step(&mut g, GbButton::Up, STEP);
+        // (10,8) is the same south arrow: walk south onto it.
+        g.teleport(10, 7);
+        step(&mut g, GbButton::Down, STEP);
         assert_eq!(g.map.name(), "TwoIsland_Harbor");
         g.teleport(14, 3);
         step(&mut g, GbButton::Right, STEP);
@@ -78627,6 +79042,15 @@ impl FireRedGame {
                                 .count();
                             if pressed == 7 {
                                 self.story_flags.push("tanoby_unlocked".into());
+                                // The ROM's own flag: `setflag
+                                // FLAG_SYS_UNLOCKED_TANOBY_RUINS`
+                                // (SevenIsland_SevaultCanyon_TanobyKey/
+                                // scripts.inc:128) is what arms the map's
+                                // OnTransition to re-place the stones
+                                // (`call_if_set …_MoveBouldersToSolvedPos`,
+                                // :9) — the ring is that script's work, not a
+                                // kept push (M1064).
+                                self.set_flag("FLAG_SYS_UNLOCKED_TANOBY_RUINS");
                                 for (n, s) in TANOBY_SOLVED.iter().enumerate() {
                                     let (ox, oy) = TANOBY_SWITCHES[n];
                                     self.boulder_moves

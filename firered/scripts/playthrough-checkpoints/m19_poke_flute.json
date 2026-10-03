@@ -6,14 +6,14 @@
   "party": [
     {
       "species": "CHARIZARD",
-      "level": 44,
-      "max_hp": 127,
-      "hp": 127,
-      "attack": 85,
-      "defense": 80,
-      "speed": 116,
-      "sp_atk": 107,
-      "sp_def": 80,
+      "level": 43,
+      "max_hp": 124,
+      "hp": 124,
+      "attack": 83,
+      "defense": 78,
+      "speed": 113,
+      "sp_atk": 105,
+      "sp_def": 78,
       "type_ids": [
         10,
         2
@@ -37,7 +37,7 @@
         ]
       ],
       "status": null,
-      "exp": 79256,
+      "exp": 76079,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 205,
+      "friendship": 204,
       "ivs": [
         0,
         0,
@@ -69,11 +69,11 @@
       "egg_steps": 0,
       "evs": [
         40,
-        60,
-        64,
-        219,
+        59,
         62,
-        9
+        216,
+        61,
+        7
       ],
       "pp_ups": [
         0,
@@ -86,14 +86,14 @@
     },
     {
       "species": "ODDISH",
-      "level": 19,
-      "max_hp": 48,
-      "hp": 48,
-      "attack": 21,
-      "defense": 30,
-      "speed": 18,
-      "sp_atk": 38,
-      "sp_def": 30,
+      "level": 20,
+      "max_hp": 51,
+      "hp": 51,
+      "attack": 22,
+      "defense": 31,
+      "speed": 19,
+      "sp_atk": 40,
+      "sp_def": 31,
       "type_ids": [
         12,
         3
@@ -117,7 +117,7 @@
         ]
       ],
       "status": null,
-      "exp": 5404,
+      "exp": 5800,
       "known_moves": [
         "TACKLE"
       ],
@@ -126,7 +126,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 107,
+      "friendship": 108,
       "ivs": [
         13,
         1,
@@ -147,7 +147,7 @@
       "egg_steps": 0,
       "evs": [
         9,
-        1,
+        2,
         4,
         11,
         1,
@@ -195,7 +195,7 @@
         ]
       ],
       "status": null,
-      "exp": 11513,
+      "exp": 11778,
       "known_moves": [
         "TACKLE"
       ],
@@ -204,7 +204,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 132,
+      "friendship": 131,
       "ivs": [
         22,
         18,
@@ -227,7 +227,7 @@
         0,
         46,
         0,
-        75,
+        76,
         2,
         0
       ],
@@ -282,7 +282,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 151,
+      "friendship": 150,
       "ivs": [
         17,
         19,
@@ -371,7 +371,7 @@
       ],
       [
         "ANTIDOTE",
-        2
+        3
       ],
       [
         "TM19",
@@ -464,8 +464,9 @@
     "BEAUTY_LORI",
     "TEAM_ROCKET_GRUNT_7",
     "TEAM_ROCKET_GRUNT_18",
-    "TEAM_ROCKET_GRUNT_12",
     "TEAM_ROCKET_GRUNT_13",
+    "TEAM_ROCKET_GRUNT_12",
+    "TEAM_ROCKET_GRUNT_8",
     "TEAM_ROCKET_GRUNT_16",
     "TEAM_ROCKET_GRUNT_17",
     "BOSS_GIOVANNI",
@@ -475,6 +476,7 @@
     "CHANNELER_LAUREL",
     "CHANNELER_JODY",
     "CHANNELER_PAULA",
+    "CHANNELER_RUTH",
     "CHANNELER_KARINA",
     "CHANNELER_JENNIFER",
     "CHANNELER_EMILIA",
@@ -485,7 +487,7 @@
   ],
   "picked_items": [],
   "ledges_hopped": 5,
-  "money": 22064,
+  "money": 27984,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -734,7 +736,7 @@
     ],
     [
       "GAME_STAT_USED_POKECENTER",
-      73
+      75
     ],
     [
       "GAME_STAT_USED_CUT",
@@ -1081,8 +1083,8 @@
     7,
     4
   ],
-  "total_steps": 16730,
-  "play_frames": 2351419,
+  "total_steps": 16601,
+  "play_frames": 2377815,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

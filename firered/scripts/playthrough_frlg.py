@@ -90,6 +90,16 @@ Milestones:
     and the visit closed; the WARDEN's house: the teeth handed over for HM04 —
     STRENGTH taught, armed from the party page and the house's own boulder pushed
     one tile (the RARE CANDY nook it opens is the proof)
+  m28_indigo  the sea road home (Route 19's beach and water, the Seafoam
+    crossing, Route 20's west sea into Cinnabar, Route 21 North and Route 1)
+    into Viridian; Route 22's west lane and its late rival beaten (the pond
+    surfed, the fence row's own fight); the North Entrance's Boulder Badge
+    check and Route 23's seven policemen — the lake surfed between them —
+    up to Victory Road: the boulder pushed onto 2F's floor switch, the
+    barrier it opens, 3F's own switch and the hole (the floor boulder dropped
+    into it and the player after it), 2F's hall boulder walked onto the second
+    switch, the east chamber, and Route 23's north road through its maze to
+    the INDIGO PLATEAU and the league's own Pokémon Center
 
 Exit 0 only when every milestone is reached. Wild battles are fought with
 real A taps; a whiteout consumes a retry and the run replans from the map
@@ -173,6 +183,19 @@ MILESTONES = [
                      "the lead, armed from the party page, and the house's own "
                      "boulder pushed one tile west (the RARE CANDY nook it opens "
                      "is the proof)"),
+    ("m28_indigo", "the sea road home — Route 19's beach and water, the Seafoam "
+                   "crossing's four floors and Route 20's west sea into Cinnabar, "
+                   "then Route 21's two halves and Route 1 into Viridian City, "
+                   "healed and restocked; Route 22's west lane: the pond surfed "
+                   "and its late rival beaten (the fence row's own boss fight), "
+                   "the North Entrance's Boulder Badge check and Route 23's seven "
+                   "policemen — the lake surfed between them — up to Victory "
+                   "Road: the 2F boulder pushed onto the floor switch, the barrier "
+                   "it opens, 3F's own switch and the hole (the floor boulder "
+                   "dropped into it and the player after it), 2F's hall boulder "
+                   "walked onto the second switch, the east chamber; Route 23's "
+                   "north road through its maze to the INDIGO PLATEAU and the "
+                   "league's own Pokémon Center"),
 ]
 
 # `--from`'s "no checkpoint at all" marker: the segment opens a new game (the
@@ -341,6 +364,36 @@ SUB_BOUNDARIES = {
                         "gibberish asked and answered, the teeth handed over — "
                         "HM04 in the bag and the exchange's own flag up"),
     ],
+    "m28_indigo": [
+        ("m28a_road", "the sea road home walked: the WARDEN's house left, "
+                      "Fuchsia's own Center healed, Route 19's beach and water "
+                      "south and west (the Seafoam Islands' four floors "
+                      "crossed — 1F, B1F, B2F, B3F, the calm channel surfed) "
+                      "and Route 20's west sea to Cinnabar's shore; Route 21 "
+                      "South and North surfed north and Pallet Town's shore "
+                      "and grass crossed, Route 1's lane walked: Viridian "
+                      "City, healed and restocked at its own Center and Mart"),
+        ("m28a_route23", "Route 22's own west lane: the east half walked to "
+                         "the fence row, the late rival's challenge taken and "
+                         "his team beaten, the pond surfed to the west half, "
+                         "the North Entrance's door entered and the Boulder "
+                         "Badge check passed; Route 23's seven policemen "
+                         "recognized (the lake between the Rainbow and Soul "
+                         "gates surfed), the Earth Badge's own gate walked — "
+                         "at the Victory Road mouth's approach (5,29)"),
+        ("m28b_victory", "Victory Road crossed: 1F's grass walked to the (3,2) "
+                         "stair, 2F's boulder pushed onto the (2,19) floor "
+                         "switch, the rock barrier it opens taken into the hall, "
+                         "the (34,9) stair up to 3F and 3F's ridge boulder "
+                         "walked onto its own (7,7) switch (the barrier below "
+                         "the ridge is what opens the way south), the (33,18) "
+                         "boulder shoved east into the floor hole and the "
+                         "player's own fall after it onto 2F's (34,19), the "
+                         "revealed boulder walked west along row 19 onto the "
+                         "(14,19) switch, and the (36,17)/(37,10) hop through "
+                         "3F's east pocket into 2F's east chamber: the (48,12) "
+                         "door onto Route 23's north road (18,28)"),
+    ],
 }
 
 
@@ -458,6 +511,20 @@ def enter_warp(g, tile, direction, expect_map=None, steps=20, item=None):
     # the arrival may immediately open a scene dialogue (parcel scene):
     # reaching the map is enough, dialogue handling is the caller's job
     g.wait("control_ready", 600, must=False)
+    if expect_map is not None and g.st()["map"] != expect_map:
+        # An arrow mat answers only the pad held its own way (`TryArrowWarp`,
+        # src/field_control_avatar.c:826-853) while the step onto it is
+        # ordinary floor — and an approach from another side leaves the player
+        # standing on the mat facing the wrong way.  Offer each pad in turn
+        # before giving up (M1064: SaffronCity's west gate, Silph Co 1F's
+        # east pad and Cinnabar Mansion's front door are all mats).
+        for d in (direction, "up", "down", "left", "right"):
+            if g.st()["map"] == expect_map:
+                break
+            g.face(d)
+            g.d.press(d)
+            g.step(steps)
+            g.wait("control_ready", 600, must=False)
     if expect_map is not None and g.st()["map"] != expect_map:
         # Not `require`: a leg whose plan was written for another map (a heal
         # or a whiteout put the player down elsewhere, or the warp never fired)
@@ -751,7 +818,15 @@ def page_scene(g, budget=400):
     """Tap A through a scripted scene to its own `release`, collecting every
     box's text — the ROM's cutscenes are chains of `msgbox` + movement, so a
     milestone that only pages one box leaves the next one standing in a box
-    it did not expect (`ReceiveDexScene` alone is a dozen)."""
+    it did not expect (`ReceiveDexScene` alone is a dozen).
+
+    A scene held with **no box up** (`lock`/`lockall` and nothing shown) gets
+    its A taps too (M1064): a `waitbuttonpress` there is the ROM's own "press
+    to go on", and the port spends the press that closed the box on the box
+    (`tick_script_run`), so a scene that ends on one — Route 23's badge-guard
+    recognitions are exactly that shape — would otherwise hold the field
+    forever.  The press cannot start anything else: the field controls are
+    locked while a script holds them."""
     texts = []
     for _ in range(budget):
         st = g.st()
@@ -766,7 +841,11 @@ def page_scene(g, budget=400):
             g.d.press("b")
             g.step(6)
         elif st.get("script") or st.get("locked"):
-            g.step(4)   # movement / delay beats between the boxes
+            if st["mode"] == "overworld" and st.get("locked") \
+                    and not st.get("moving"):
+                g.tap("a")      # the scene's own waitbuttonpress
+            else:
+                g.step(4)       # movement / delay beats between the boxes
         else:
             break
     else:
@@ -1766,9 +1845,12 @@ def mt_moon_exit_west(g, item="POTION"):
         if m == "Route4":
             return g.st()
         if m in ("MtMoon_1F", "MtMoon_B1F"):
-            g.nav_to(19, 37, tries=240, item=item)
-            g.face("left")
-            g.d.press("left")
+            # (18,37) is an `MB_SOUTH_ARROW_WARP`: the way out is walking
+            # *south* onto it (M1064 — the old press-left leaned on the
+            # port's direction-blind arrival).
+            g.nav_to(18, 36, tries=240, item=item)
+            g.face("down")
+            g.d.press("down")
             g.step(24)
             g.wait("control_ready", 600, must=False)
         elif m == "MtMoon_B2F":
@@ -3454,10 +3536,30 @@ def take_door(g, approach, direction, expect_map, item=ROAD_POTION, tries=4,
         for _ in range(12):
             if not clear_prompts(g):
                 break
-        g.face(direction)
-        g.d.press(direction)
-        g.step(24)
-        g.wait("control_ready", 600, must=False)
+        # An arrow mat answers only the pad held its own way (`TryArrowWarp`,
+        # src/field_control_avatar.c:826-853) while the *step* onto it is
+        # ordinary floor (M1064: the Seafoam mouths are `MB_*_ARROW_WARP`).
+        # So: step onto the mat the way the map has it, then offer each pad in
+        # turn from the mat — and when a wrong pad walks the player off, the
+        # next candidate re-walks the approach first.
+        order = (direction,) + tuple(d for d in ("up", "down", "left", "right")
+                                     if d != direction)
+        for d in order:
+            if g.st()["map"] == expect_map:
+                break
+            st = g.st()
+            if (st["x"], st["y"]) != approach:
+                walk(g, *approach, tries=300, item=item, elev_aware=elev_aware)
+            g.face(direction)
+            g.d.press(direction)
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+            if g.st()["map"] == expect_map:
+                break
+            g.face(d)
+            g.d.press(d)
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
     require(g.st()["map"] == expect_map,
             f"the {approach} mouth never reached {expect_map}: {g.pos()}")
     return g.st()
@@ -3878,7 +3980,7 @@ PHYSICAL_TYPES = frozenset((
 ))
 
 
-def best_move(g, foe, style=None):
+def best_move(g, foe, style=None, skip=()):
     """The strongest of the lead's moves against `foe`, off the cartridge's own
     tables: power × the type chart (with STAB when the move shares the lead's
     type) × accuracy. A player picks their answer to the mon in front; the
@@ -3892,6 +3994,13 @@ def best_move(g, foe, style=None):
     cost on SABRINA's ALAKAZAM (nine bottles spent on EMBER where the boosted
     CUT hits for twice as much, §4-1c). `style=None` is the old pick, and a
     style that leaves no move at all falls back to it.
+
+    `skip` names moves the battle has locked (M1064: ALAKAZAM's DISABLE).  A
+    driver that keeps picking the locked move spends the fight printing "It
+    was disabled!" — the Route 22 rival measured four dead turns in a row
+    while ALAKAZAM's PSYCHIC took half the lead's bar each time.  The caller
+    owns the list (`road_battle`'s `avoid_disable` fills it); a skip that
+    leaves nothing falls back to the unfiltered pick.
 """
     t = dex_tables()
     lead = g.st()["party"][0]
@@ -3902,6 +4011,8 @@ def best_move(g, foe, style=None):
     def pick(only=None):
         best, score = None, -1
         for name in lead["moves"]:
+            if name in skip:
+                continue
             m = t["moves"].get(name)
             if not m or not m.get("power"):
                 continue
@@ -4005,7 +4116,8 @@ class BattleRoster:
 
 
 def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
-                style=None, revive=False, follow_lead=False):
+                style=None, revive=False, follow_lead=False,
+                avoid_disable=False):
     """Play a road battle the way a player does: every turn take the lead's
     best answer to the mon in front (`best_move`), and drink when the bar drops
     under `floor`. `fight()` takes a *script* of picks and cannot follow a
@@ -4037,7 +4149,15 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
     the 7F rival fight and turned the next room (Giovanni, one attempt in the
     M1061 capture) into five straight losses (`/tmp/m1061/m1062/capture3.log`)
     — their archives are the state the earlier captures were made from, and the
-    m25 fight is the one that needs the rule."""
+    m25 fight is the one that needs the rule.
+
+    `avoid_disable` (M1064) walks around the battle's own DISABLE: the move a
+    foe locks keeps failing with "It was disabled!" until "…is disabled no
+    more!", and a driver that re-picks it each turn deals nothing — the
+    Route 22 rival's ALAKAZAM locked the prelude's STRENGTH and sat at 117/117
+    through four dead turns.  Opt-in like `follow_lead`: the m20/m21/m25
+    rooms' archives come from runs without it, and a pick list that changes
+    changes their dice."""
     # The faint mark `nav_to` keeps: a party that faints *inside* the battle
     # (not on the walk) still has to hand the caller a Whiteout — the wake-up
     # warp lands the player at a Center, and a walk that read that as "the hop
@@ -4046,6 +4166,10 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
     mark = g.whiteouts
     retry = 0
     fought = False
+    # DISABLE's own bookkeeping (see `avoid_disable` above): the moves a foe
+    # has locked, and the move the last pick was about to use.
+    locked = set()
+    locked_owner = None
     # The boss rooms' own second life (M1061): `revive` follows the battle's
     # copy of the party (`BattleRoster`) so that a fallen lead can be brought
     # back — the port's REVIVE reaches the first fainted *backup*, which is
@@ -4159,7 +4283,8 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                 g.use_item_in_battle(item)
                 continue
             if phase == "moves":
-                pick = best_move(g, b.get("foe"), style=style)
+                pick = best_move(g, b.get("foe"), style=style,
+                                 skip=locked if avoid_disable else ())
                 known = st["party"][0]["moves"]
                 idx = next((i for i, m in enumerate(known) if m == pick), None)
                 fresh = g.battle_state()
@@ -4169,10 +4294,25 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                 else:
                     g.battle_move_to((idx + retry) % moves_n, moves_n)
                     g.d.press("a")
+                    locked_owner = pick
                     g.step(10)
                 if "PP left" in (b.get("msg") or ""):
                     retry += 1
             else:
+                if avoid_disable:
+                    # the port prints the lock on the *attempt* ("It was
+                    # disabled!") and its expiry as "{move} is disabled no
+                    # more!": both ride the battle box, so the reading that
+                    # clears the field is where they are read
+                    flat = " ".join((b.get("msg") or "").split())
+                    if "It was disabled!" in flat and locked_owner:
+                        locked.add(locked_owner)
+                    if "is disabled no more!" in flat:
+                        # the port's line names the *mon* ("CHARIZARD is
+                        # disabled no more!"), not the move it frees: the
+                        # whole list goes, and a move still locked falls back
+                        # to the attempt's own line
+                        locked.clear()
                 g.tap("a")
         elif mode in ("encounter", "sight", "trainer_intro"):
             g.wait("battle", 600)
@@ -4219,7 +4359,7 @@ def cure_poison(g):
     return False
 
 
-def road_flee(g, max_iters=4000):
+def road_flee(g, max_iters=4000, item=None, trainer_opts=None):
     """Run from a wild battle the road does not want: the action menu's own
     fourth row (`battle_action("RUN")`, the ROM's `HandleInputChooseAction`),
     taken again on every turn the escape is refused.
@@ -4233,7 +4373,15 @@ def road_flee(g, max_iters=4000):
     (`whiteout_money_loss`: 55 x 4 x 20 = 4400, capped to the ¥4072 wallet).  A
     player with a fainting party flees the wild mons; a *trainer* battle still
     has to be played (there is no running from one), so that branch hands over
-    to `road_battle`."""
+    to `road_battle`.
+
+    `trainer_opts` (M1064) is what that hand-over carries when the caller has a
+    boss-room habit to lend it: Victory Road's floors are a trainer gauntlet
+    laid over an encounter table, and a walk that flees the wilds still has to
+    *win* the sight-cone fights it cannot walk around.  Passing a dict (e.g.
+    `{"revive": True, "follow_lead": True}`) makes the hand-over play them with
+    the caller's `item` and those options; `None` keeps the old itemless
+    `road_battle(g)` every earlier leg measured."""
     mark = g.whiteouts
     for _ in range(max_iters):
         st = g.st()
@@ -4249,7 +4397,10 @@ def road_flee(g, max_iters=4000):
                 g.step(4)
                 continue
             if b.get("trainer"):
-                road_battle(g)
+                if trainer_opts is None:
+                    road_battle(g)
+                else:
+                    road_battle(g, item=item, **trainer_opts)
                 continue
             if b.get("phase") == "menu":
                 g.battle_menu_to(3)
@@ -4268,7 +4419,7 @@ def road_flee(g, max_iters=4000):
 
 
 def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False,
-         water=False, flee=False):
+         water=False, flee=False, flee_trainer=None):
     """`nav_to` with the leg's own battle handling: the walk stops at every
     battle (`fight=False`) and `road_battle` plays it with the lead's best move.
     The sight cones (`sight_tiles`) are stepped around — the stretch legs are
@@ -4288,9 +4439,18 @@ def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False,
     steps, the shore-to-water elevation step allowed on either side.  `flee`
     hands the walk's battles to `road_flee` instead of `road_battle` (M1057):
     the mansion's floors are an encounter table walked by a half-fainted party,
-    where the fight costs more than it is worth.
+    where the fight costs more than it is worth.  `flee_trainer` (M1064) is
+    what `road_flee` hands a *trainer* battle it cannot run from — a dict of
+    `road_battle` options, played with this walk's `item`; `None` keeps the
+    itemless fight the earlier legs measured (Victory Road's own walks pass
+    the boss-room habit).
+
+    The retry budget is 120 passes (M1064): Victory Road's floors are all
+    encounter tiles at rate 7, and a cave walk that keeps drawing wild mons
+    spends a pass per battle — 40 ran out mid-floor on the way to 1F's own
+    stair, with the walk making progress the whole time.
     """
-    for _ in range(40):
+    for _ in range(120):
         # the walk keeps its own repel up: the road's grass and the cave's
         # floor are encounter tiles, and one of these walks can be a hundred
         # tiles long (the tunnel's B1F corridors are)
@@ -4313,7 +4473,7 @@ def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False,
             continue
         if g.in_battle_chain(s):
             if flee:
-                road_flee(g)
+                road_flee(g, item=item, trainer_opts=flee_trainer)
             else:
                 road_battle(g, item=item)
             fought = True
@@ -5609,7 +5769,11 @@ def saffron_to_west_gate(g, item=ROAD_POTION):
         if m == "Route7_EastEntrance":
             return step_off_warp(g)
         if m == "SaffronCity":
-            enter_warp(g, SAFFRON_WEST_GATE, "up", "Route7_EastEntrance", item=item)
+            # (8,27) is an `MB_WEST_ARROW_WARP` mat: the approach is from the
+            # east (9,27) and the press is *left* (M1064; the old "up" leaned
+            # on the port's direction-blind arrival).
+            enter_warp(g, SAFFRON_WEST_GATE, "left", "Route7_EastEntrance",
+                       item=item)
         else:
             raise Replan(f"m18 cannot reach Saffron's west gate from {g.pos()}")
     raise AssertionError(f"the west gate house never came: {g.pos()}")
@@ -7395,10 +7559,18 @@ def silph_stair(g, frm, approach, press, dest, landing, item=ROAD_POTION,
         require(st["map"] == frm,
                 f"the Silph walk is not on {frm}: {g.pos()}")
         silph_step(g, *approach, item=item, mark=mark)
-        g.face(press)
-        g.d.press(press)
-        g.step(16)
-        silph_field(g, item, mark)
+        # The step onto the tile is the ride — but an `MB_*_ARROW_WARP` pad
+        # answers only the pad held its own way (`TryArrowWarp`,
+        # src/field_control_avatar.c:826-853): the step lands the player on it
+        # and the *arrow* direction is what fires (M1064: 1F's entry mat
+        # (8,20) is a south arrow, entered from the west).
+        for d in (press, "up", "down", "left", "right"):
+            if g.st()["map"] == dest:
+                break
+            g.face(d)
+            g.d.press(d)
+            g.step(16)
+            silph_field(g, item, mark)
     st = g.st()
     require(st["map"] == dest and (st["x"], st["y"]) == landing,
             f"the {frm}{approach} press {press} never landed {dest}{landing}: "
@@ -9823,6 +9995,8 @@ MANSION_1F_LANDING = (7, 33)             # 1F under Cinnabar's door
 MANSION_1F_UP_APPROACH = (9, 13)         # 1F's own (10,13) 2F stair
 MANSION_2F_LANDING = (6, 14)
 MANSION_2F_UP_APPROACH = (8, 3)          # 2F's own (9,3) 3F stair
+MANSION_2F_STATUE = (2, 16)              # 2F's own statue sign (bg (2,16))
+MANSION_2F_STATUE_STAND = (2, 17)        # ...faced from its south tile
 MANSION_3F_LANDING = (8, 3)
 MANSION_3F_STATUE = (12, 5)
 MANSION_3F_STATUE_STAND = (12, 6)
@@ -10411,7 +10585,11 @@ def route20_to_cinnabar(g, item=None, mark=None):
         m = st["map"]
         if m == "CinnabarIsland":
             return step_off_door(g)
-        if m == "FuchsiaCity_PokemonCenter_1F":
+        if m in ("FuchsiaCity_PokemonCenter_1F",
+                 "CinnabarIsland_PokemonCenter_1F"):
+            # Both ends' Centers are whiteout wake-up points on this crossing
+            # (Cinnabar's after the m24d heal): hand the player back out first,
+            # the loop then reads the island's own street (M1064).
             leave_center(g)
         elif m in ("FuchsiaCity", "Route19"):
             route19_sea(g, item, mark)
@@ -10479,7 +10657,7 @@ def cinnabar_center(g, item=None):
 
 
 def cinnabar_mart(g, super_potions=4, hyper_potions=2, revives=0, item=None,
-                  sell=()):
+                  sell=(), repels=0):
     """Cinnabar's own shelf (door (19,11), the clerk behind the (2,3)
     counter): the late-game stock is HYPER_POTION (and REVIVE), and only what
     is missing is bought.  The shelf carries no plain SUPER_POTION, so a caller
@@ -10489,7 +10667,12 @@ def cinnabar_mart(g, super_potions=4, hyper_potions=2, revives=0, item=None,
     `sell` is the counter's other tab (`saffron_mart`'s own channel, M1044):
     the named bag rows are sold before anything is bought, which is where a
     top-up's purse comes from when the wallet alone cannot pay (M1062's m25:
-    BLAINE's fight wants the bottles the whiteout's prize money would swallow)."""
+    BLAINE's fight wants the bottles the whiteout's prize money would swallow).
+
+    `repels` is the shelf's MAX_REPEL row (M1064): the league road's long
+    walks are encounter tables (Route 23's land is L32..44 at rate 21), and
+    the driver's walks spray what the bag carries (`spray_repel`) — a league
+    trip that does not carry one pays for the wild mons in bottles instead."""
     for _ in range(10):
         st = g.st()
         m = st["map"]
@@ -10510,7 +10693,9 @@ def cinnabar_mart(g, super_potions=4, hyper_potions=2, revives=0, item=None,
     pending = [n for n in sell if g.bag_count(n)]
     if (g.bag_count("HYPER_POTION") >= hyper_potions
             and g.bag_count("SUPER_POTION") >= super_potions
-            and g.bag_count("REVIVE") >= revives and not pending):
+            and g.bag_count("REVIVE") >= revives and not pending
+            and g.bag_count("REPEL") + g.bag_count("SUPER_REPEL")
+            + g.bag_count("MAX_REPEL") >= repels):
         return leave_mart_cinnabar(g)
     g.nav_to(2, 5, tries=60)
     g.face("up")
@@ -10530,9 +10715,12 @@ def cinnabar_mart(g, super_potions=4, hyper_potions=2, revives=0, item=None,
     # empty bag, where m24 only ever topped up its Fuchsia kit).
     for name, want in (("HYPER_POTION", hyper_potions),
                        ("SUPER_POTION", super_potions),
-                       ("REVIVE", revives)):
-        n = min(max(0, want - g.bag_count(name)),
-                g.st()["money"] // item_price(name))
+                       ("REVIVE", revives),
+                       ("MAX_REPEL", repels)):
+        have = (g.bag_count(name) if name != "MAX_REPEL"
+                else sum(g.bag_count(n) for n in
+                         ("REPEL", "SUPER_REPEL", "MAX_REPEL")))
+        n = min(max(0, want - have), g.st()["money"] // item_price(name))
         if n:
             g.shop_buy(name, n)
     for _ in range(8):
@@ -10706,6 +10894,18 @@ def mansion_route(g, item=None, mark=None):
                           "PokemonMansion_2F", item=item, elev_aware=True)
         elif m == "PokemonMansion_2F":
             step_off_warp(g)
+            if flag and not reachable(g, MANSION_2F_UP_APPROACH, npcs=True):
+                # The flag-up layout seals the (12,4..8) corridor the usual
+                # (9,3) stair sits behind (`PressSwitch_2F` raises the
+                # barrier there), so a party that woke on Cinnabar with the
+                # state already up — the (2,16) statue is the one both layouts
+                # leave reachable from the entry stair's own landing — puts
+                # the state back down before the usual route resumes (M1064:
+                # the mansion whiteout the m24 retry meets).
+                mansion_walk(g, *MANSION_2F_STATUE_STAND, item=item, mark=mark)
+                mansion_switch(g, MANSION_2F_STATUE_STAND, MANSION_2F_STATUE,
+                               item=item, mark=mark)
+                continue
             mansion_walk(g, *MANSION_2F_UP_APPROACH, item=item, mark=mark)
             take_door(g, MANSION_2F_UP_APPROACH, "right", "PokemonMansion_3F",
                       item=item, elev_aware=True)
@@ -10772,7 +10972,25 @@ def m24_secret_key(g, ev, resume=None):
     item = road_item(g)
     trainers0 = g.st()["trainers"]
 
+    # A whiteout's wake-up point is the last Center the party healed at, and
+    # this leg heals at Cinnabar (m24d) before the mansion: a faint inside the
+    # mansion therefore drops the party on Cinnabar, from where the Fuchsia
+    # errands cannot be walked.  The parts whose ground is already behind the
+    # party stand down on those maps — the leg's own retry loop re-runs them
+    # from wherever it woke (M1064's capture died here).
+    AT_OR_PAST_CINNABAR = ("CinnabarIsland", "CinnabarIsland_PokemonCenter_1F",
+                           "Route20", "SeafoamIslands_1F", "SeafoamIslands_B1F",
+                           "SeafoamIslands_B2F", "SeafoamIslands_B3F",
+                           "SeafoamIslands_B4F", "PokemonMansion_1F",
+                           "PokemonMansion_2F", "PokemonMansion_3F",
+                           "PokemonMansion_B1F")
+    PAST_THE_KIT = AT_OR_PAST_CINNABAR + ("Route19", "Route19_South")
+
     def the_kit():
+        if g.st()["map"] in PAST_THE_KIT:
+            print(f"  [mansion] the surf kit is behind the party ({g.pos()})",
+                  flush=True)
+            return
         leave_fuchsia_gym(g, item)
         # m23's gym left the lead on 66 of its 154 HP (the checkpoint's own
         # row): the sea is the longest stretch without a Center on the far
@@ -10790,6 +11008,10 @@ def m24_secret_key(g, ev, resume=None):
         at_boundary(g, "m24a_kit")
 
     def the_sea():
+        if g.st()["map"] in AT_OR_PAST_CINNABAR:
+            print(f"  [mansion] the sea is behind the party ({g.pos()})",
+                  flush=True)
+            return
         # the beach's own sea, wet at last: HM03 from the party page facing
         # the water at (15,14)
         surf_water(g, item=item, mark=mark)
@@ -10800,6 +11022,10 @@ def m24_secret_key(g, ev, resume=None):
         at_boundary(g, "m24b_sea")
 
     def the_cave():
+        if g.st()["map"] in AT_OR_PAST_CINNABAR and g.st()["map"] != "Route20":
+            print(f"  [mansion] the cave is behind the party ({g.pos()})",
+                  flush=True)
+            return
         route20_to_seafoam(g, item, mark)
         st = g.st()
         print(f"  [mansion] the west cave mouth: {g.pos()}", flush=True)
@@ -10979,7 +11205,7 @@ CINNABAR_QUIZ_WRONG = 1                 # the wrong answer this leg plays out
 BLAINE = (5, 4)                          # the leader's own mat
 BLAINE_STAND = (5, 5)                    # ...faced from its south tile
 MANSION_B1F_STAIR_APPROACH = (33, 29)    # B1F's own (34,29) 1F stair
-MANSION_1F_EXIT_STAND = (33, 33)         # 1F's own (34,33) east door
+MANSION_1F_EXIT_STAND = (34, 32)         # north of 1F's own (34,33) door
 
 
 def party_first_aid(g):
@@ -11098,8 +11324,10 @@ def mansion_leave(g, item=None, mark=None):
         elif m == "PokemonMansion_1F":
             step_off_warp(g)
             mansion_hop(g, *MANSION_1F_EXIT_STAND, item=item, mark=mark)
-            g.face("right")
-            g.d.press("right")
+            # The front door (34,33) is an `MB_SOUTH_ARROW_WARP`: the way out
+            # is walking *south* onto it (M1064).
+            g.face("down")
+            g.d.press("down")
             g.step(24)
             g.wait("control_ready", 600, must=False)
         else:
@@ -12559,6 +12787,15 @@ def boulder_tiles(g):
                   if n.get("sprite") == "pushable_boulder")
 
 
+def _row19_boulder(g):
+    """2F's row-19 boulder, or None: the one the 3F fall reveals — the hall's
+    other two sit at (8,7) and on the x=2 switch tile, so anything east of x=5
+    on that row is the revealed one (at (33,19), or anywhere along the westward
+    lane it is pushed down)."""
+    return next((t for t in boulder_tiles(g) if t[1] == 19 and t[0] > 5),
+                None)
+
+
 def warden_push(g, item=None, mark=None):
     """HM04 taught, then the WARDEN's house's own boulder pushed one tile west.
 
@@ -12794,6 +13031,1089 @@ def m27_strength(g, ev, resume=None):
     ev("m27", st)
 
 
+# ── m28: Route 22's late rival, Route 23's badge gates, Victory Road ─────
+#
+# m27 left the player in the WARDEN's house with HM04 in hand; this leg walks
+# the league road the badges bought.  The road home to Viridian is the **sea**
+# one (Fuchsia's beach, Route 19's water, the Seafoam crossing and Route 20's
+# west sea into Cinnabar — m24's own helpers, walked in the same direction —
+# then m26's Route 21 North and Route 1), because the land road is the m27
+# walk in reverse and the ferry/FLY do not exist in this save (M1063 §1).
+#
+# Route 22's **late rival** is the gate the story put there: GIOVANNI's fall
+# set `VAR_MAP_SCENE_ROUTE22` to 3, and the three tiles at x=33 (rows 4..6) are
+# the fence's only crossing, so the fight cannot be walked around (the west
+# half's gate house is otherwise reachable only by surfing the pond).  His
+# team is the SQUIRTLE line's: PIDGEOT 47, RHYHORN 45, GROWLITHE 45,
+# EXEGGCUTE 45, ALAKAZAM 47 and BLASTOISE 53, and the fight is the leg's
+# boss room — four X ATTACKs bought before the rivalry give STRENGTH (80) the
+# damage the party's one strong mon needs, and ALAKAZAM's DISABLE is what
+# `avoid_disable` walks around (four dead turns measured without it).  He
+# cannot be reached without the pond: Route 22's halves are joined by the
+# water m24's HM03 taught (`surf_water` + a `water=True` walk), the same
+# surf the lake on Route 23 needs.
+#
+# Route 22's north gate house holds the **Boulder Badge check** (tier 1 of the
+# eight; `Route22_NorthEntrance/scripts.inc`), Route 23's seven policemen the
+# rest (`data/scripts/route23.inc`): each trigger row is armed while
+# `VAR_MAP_SCENE_ROUTE23` still reads the previous tier, the recognition plays
+# the fanfare and `copyvar`s the tier up, and the leg asserts every one of the
+# eight (`VAR_MAP_SCENE_ROUTE23 == 8` read back off the save; the refusal
+# branch walks the player back down and is what a missing badge would leave).
+#
+# Victory Road is a real Strength crossing, and the first boulder the game
+# wants is 2F's (6,17): the switch tile (2,19) is its own room's floor button
+# (`MB_STRENGTH_BUTTON`, `VR_SWITCHES`), the push is the ladder m27 measured
+# (`try_push_boulder`'s 24-frame boulder step + the 16-frame walk-in-place),
+# and the barrier it opens — (13,10)/(13,11), the wall between 2F's west room
+# and the hall — is what the way east needs.  From there the crossing is the
+# three floors' own alternation: up 2F's (34,9) stair to 3F's ridge, the
+# (32,5) boulder walked down the ridge onto 3F's own (7,7) switch (its
+# (12,12)/(12,13) barrier is 3F's only way south), the (33,18) boulder pushed
+# east into the floor hole and the player's own fall after it onto 2F's
+# (34,19), the boulder the fall revealed walked west along row 19 onto the
+# (14,19) switch (its (33,16)/(33,17) wall opens the east pocket), and the
+# (36,17) stair up into 3F's east pocket, whose (37,10) hop comes back down
+# into 2F's **east** chamber (38,9): that chamber's (48,12) door is Route 23's
+# north road (`18,28`).  The eight gates'
+# road and that road's own maze lead north to the Indigo Plateau, whose
+# Pokémon Center — the league's own front room — is this milestone's end
+# (LORELEI's door is m29's).
+M28_SELL_ORDER = ("TM26", "TM38", "RARE_CANDY")   # the road's own spare money
+
+
+def _on_sea_road(map_name):
+    """The maps the sea road's own walk can start from (Fuchsia's side)."""
+    return map_name in (
+        "FuchsiaCity", "FuchsiaCity_PokemonCenter_1F", "FuchsiaCity_Mart",
+        "Route19", "Route20", "SeafoamIslands_1F", "SeafoamIslands_B1F",
+        "SeafoamIslands_B2F", "SeafoamIslands_B3F", "SeafoamIslands_B4F")
+
+
+
+ROUTE22_LANE = (36, 5)                   # the east half's row, east of the fence
+ROUTE22_RIVAL = (33, 5)                  # the fence gap the late rival holds
+ROUTE22_POND_EDGE = (22, 7)              # the pond's own north shore
+ROUTE22_POND_LAND = (21, 11)             # ...and the grass on its west bank
+ROUTE22_GATE_STAND = (8, 6)              # the North Entrance's door tile (8,5)
+ROUTE22_GATE_LANDING = (7, 10)           # where that door puts the player
+ROUTE22_GATE_CHECK = (7, 2)              # the Boulder guard's own trigger row
+ROUTE22_GATE_OUT = (7, 1)                # ...and the door on to Route 23
+ROUTE23_LANDING = (8, 153)               # Route 23's own first tile
+ROUTE23_GATES = [                        # (trigger tile, badge the guard asks)
+    ((13, 149), "CASCADE"),
+    ((7, 140), "THUNDER"),
+    ((12, 123), "RAINBOW"),
+    ((13, 112), "SOUL"),                 # this one is out on the lake
+    ((9, 94), "MARSH"),
+    ((12, 61), "VOLCANO"),
+    ((5, 35), "EARTH"),
+]
+ROUTE23_SHORE = (12, 118)                # the lake's south shore (surf here)
+ROUTE23_LAKE_LAND = (9, 77)              # ...and the north bank
+ROUTE23_MOUTH_STAND = (5, 29)            # the Victory Road mouth's approach
+VR_1F_LANDING = (11, 20)                 # Route 23's west mouth lands here
+VR_1F_STAIR_STAND = (4, 2)               # the 1F -> 2F stair's own approach
+# 1F's own boulder (7,18) walked to the floor button (20,16): the mine-cart
+# lane the room is built for (each row is (stand, direction)).  The button
+# opens the rock barrier at (12,14)/(12,15) — the wall between the grass
+# plateau and the east column that leads north; without it the room's only
+# other north way (the x=4/5 column) is blocked by 1F's second boulder at
+# (4,12), which no push can clear (it can only move along its own column and
+# the tile north of it is a wall).
+VR_1F_PUSH_LANE = [
+    ((7, 17), "down"),                                  # (7,18) -> (7,19)
+    ((6, 19), "right"), ((7, 19), "right"), ((8, 19), "right"),
+    ((9, 19), "right"), ((10, 19), "right"),            # -> (12,19)
+]
+# The north leg's pusher stands on (12,20), the pocket the lane's ↑2 needs.  Its
+# only other door is the cave mouth (11,20) — an `MB_SOUTH_ARROW_WARP`, and an
+# arrow mat answers only the pad held its own way (`TryArrowWarp`,
+# src/field_control_avatar.c:826-853), so crossing it *eastwards* from (10,20)
+# is ordinary floor: the pocket is entered without any map change, and the
+# boulder the lane parked at (12,19) stays put (a push lives for its visit).
+VR_1F_PUSH_LANE_B = [
+    ((12, 20), "up"), ((12, 19), "up"),                 # -> (12,17)
+    ((11, 17), "right"), ((12, 17), "right"), ((13, 17), "right"),
+    ((14, 17), "right"), ((15, 17), "right"), ((16, 17), "right"),
+    ((17, 17), "right"),                                # -> (19,17)
+    ((19, 18), "up"), ((19, 17), "up"),                 # -> (19,15)
+    ((18, 15), "right"),                                # -> (20,15)
+    ((20, 14), "down"),                                 # -> (20,16): the button
+]
+VR_1F_BUTTON = (20, 16)
+VR_1F_BARRIER = (12, 14)                 # the rock the button swaps out
+VR_2F_LANDING = (1, 9)                   # 1F's stair lands here
+VR_PUSH_EAST = (7, 17)                   # east of the boulder the switch wants
+VR_PUSH_LANE = [((7, 17), "left"), ((6, 17), "left"),  # (5,17) -> (4,17)
+                ((4, 16), "down"), ((4, 17), "down"),  # (4,18) -> (4,19)
+                ((5, 19), "left"), ((4, 19), "left")]  # (3,19) -> (2,19)
+VR_BOULDER = (6, 17)
+VR_SWITCH = (2, 19)
+# The 2F hall's second switch: the room's own (33,19) boulder is walked west
+# along row 19 to (14,19) — nineteen pushes, the lane's stands re-derived from
+# the boulder's own tile each time (the push scene leaves the player on its
+# *stand*, one tile east of the boulder, so the lane walks him on) — and
+# the rock barrier it opens is (33,16)/(33,17), the wall between the hall and
+# the east pocket the (36,17) stair hangs off.  That boulder is the one 3F's
+# fall reveals (`FLAG_HIDE_VICTORY_ROAD_2F_BOULDER`: Route23's OnTransition
+# sets it on the way in, the falling object's own reveal flag clears it), and
+# the only stand east of it — (34,19) — is the hole's own 2F landing.
+VR_2F_SWITCH2 = (14, 19)
+VR_2F_BARRIER2 = (33, 16)                # the wall that switch's own rock hides
+VR_BARRIER = (13, 10)                    # the wall the switch's own rock hides
+VR_2F_STAIR_STAND = (33, 9)              # the (34,9) stair up to 3F (34,9)
+# 3F's own floor switch (7,7): the northeast boulder (32,5) walked down the
+# ridge on the game's own lane (up 2, west 22, down 1, west 4, down 3, east 1 —
+# the Bulbapedia walkthrough's numbers, re-derived against this map), and the
+# rock barrier it opens, (12,12)/(12,13), is 3F's only way south: the ridge and
+# the southern area (with the hole) are otherwise split — the lone corridor
+# between them, the (19,15) boulder's own tile, is one no push clears (pushing
+# it south parks it in the corridor's own doorway, and the player only reaches
+# the tile below it from the south side, which is the side the barrier opens).
+VR_3F_SWITCH = (7, 7)
+VR_3F_BARRIER = (12, 12)
+VR_3F_BOULDER = (32, 5)
+VR_3F_PUSH_RUNS = [("up", 2), ("left", 22), ("down", 1), ("left", 4),
+                   ("down", 3), ("right", 1)]
+# The floor hole: the (33,18) boulder pushed east into (34,18) — the floor's
+# only MB_FALL_WARP — drops to 2F, and the player follows it down the same
+# hole, landing at 2F (34,19) with the revealed boulder right beside it.  (The
+# map's own warp event at (34,19) names a 3F id that does not exist and never
+# fires; the engine leaves the tile an ordinary walkable one, which is what the
+# row-19 lane's first stand needs.)
+VR_3F_HOLE_STAND = (32, 18)
+VR_3F_HOLE_BOULDER = (33, 18)
+VR_3F_HOLE_SEND = (34, 18)
+VR_2F_HOLE_LANDING = (34, 19)
+VR_2F_EAST_STAND = (35, 17)              # the (36,17) stair into 3F's east pocket
+VR_3F_EAST_LANDING = (39, 18)            # ...and where it lands
+VR_3F_LANDING = (34, 9)
+VR_3F_STAIR_STAND = (38, 10)             # 3F's (37,10) hop into 2F's east room
+VR_2F_EAST_LANDING = (38, 10)            # the hop's 2F tile (38,9) is a warp;
+                                         # the door's own step-off lands here
+VR_2F_MOUTH_STAND = (47, 12)             # the (48,12) door back onto Route 23
+VR_2F_DOOR = (48, 12)                    # ...the MB_SOUTH_ARROW_WARP itself
+ROUTE23_EAST_DOOR = (18, 28)             # the (48,12) door's own tile
+ROUTE23_EAST_LANDING = (18, 29)          # ...and where its walk-out leaves the player
+ROUTE23_TOP = (11, 1)                    # the maze's own top, at the seam
+INDIGO_LANDING = (11, 19)                # the plateau the seam lands on
+INDIGO_DOOR_STAND = (11, 7)              # the Center's door tile (11,6)
+INDIGO_CENTER_STAND = (11, 16)           # where that door puts the player
+INDIGO_NURSE_STAND = (13, 12)            # the league's own nurse's counter row
+
+# Victory Road's own walks (M1064).  The floors are an encounter table (rate 7)
+# under a trainer gauntlet, and the party crosses with one carry: the wild mons
+# are run from (`flee` — a L60 lead outruns the cave's L28..40 tables, and the
+# ~15 HP a fight costs per encounter is what emptied a nine-bottle bag on the
+# capture's own crossing), while the sight-cone battles the walk cannot step
+# around are played with the party's bottles and the boss room's habit.
+VR_FLEE_TRAINER = {"revive": True, "follow_lead": True, "avoid_disable": True}
+
+
+def warden_house_out(g, item=None):
+    """m27 left the party in the WARDEN's house: the door row (6,8) faced down
+    is the house's own (6,9) mat, and the street beyond it."""
+    for _ in range(10):
+        st = g.st()
+        m = st["map"]
+        if m == "FuchsiaCity":
+            return step_off_warp(g)
+        if m == "FuchsiaCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "FuchsiaCity_WardensHouse":
+            walk(g, 6, 8, tries=900, item=item)
+            g.face("down")
+            g.d.press("down")
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+        else:
+            raise Replan(f"m28 cannot leave the WARDEN's house from {g.pos()}")
+    require(g.st()["map"] == "FuchsiaCity",
+            f"Fuchsia's own street never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def the_sea_road(g, item=None, mark=None):
+    """Fuchsia's beach to Cinnabar's shore: m24's own sea helpers in the
+    order that leg walked them (Route 19's beach and water, the Seafoam
+    crossing's four floors, Route 20's west sea) and m26's Cinnabar landing
+    (`cinnabar_land`).  Every hop is idempotent, so a whiteout that drops the
+    party back on Fuchsia's Center replans from wherever it woke."""
+    st = g.st()
+    if st["map"] == "CinnabarIsland":
+        return step_off_warp(g)
+    route19_beach(g, item)
+    route19_sea(g, item, mark)
+    route20_to_seafoam(g, item, mark)
+    seafoam_cross(g, item, mark)
+    route20_to_cinnabar(g, item, mark)
+    cinnabar_land(g, item, mark)
+    require(g.st()["map"] == "CinnabarIsland",
+            f"Cinnabar's own shore never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def the_north_road(g, item=None, mark=None):
+    """Cinnabar to Viridian: m26's `route21_cross` and `pallet_to_viridian`
+    (Route 21 South/North surfed, Pallet's shore and grass, Route 1's lane).
+    Both are idempotent; the island's BILL scene is already behind the party
+    (`VAR_MAP_SCENE_CINNABAR_ISLAND == 2`)."""
+    st = g.st()
+    if st["map"] == "ViridianCity":
+        return step_off_warp(g)
+    route21_cross(g, item, mark)
+    pallet_to_viridian(g, item, mark)
+    require(g.st()["map"] == "ViridianCity",
+            f"Viridian's own street never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def route22_cross(g, item=None, mark=None):
+    """Viridian's west street onto Route 22's east half, the fence line crossed.
+
+    Walking west off Viridian lands on Route 22's (47,7); the fence row's only
+    gap is the x=33 tiles, and the late rival's own three trigger tiles sit on
+    them (VAR_MAP_SCENE_ROUTE22 == 3, set by GIOVANNI's fall), so the fight is
+    walked into, not around: the lane west along row 5 to (34,5) and then the
+    press onto (33,5)."""
+    for _ in range(10):
+        st = g.st()
+        m = st["map"]
+        if m == "Route22":
+            break
+        if m == "ViridianCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "ViridianCity":
+            walk(g, 1, 17, tries=1200, item=item)
+            walk_to_map(g, "left", "Route22", presses=8, item=item)
+        else:
+            raise Replan(f"m28 cannot reach Route 22 from {g.pos()}")
+    require(g.st()["map"] == "Route22", f"Route 22 never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def route22_rival(g, item=None, mark=None):
+    """The late rival on Route 22's fence line — the leg's boss room.
+
+    The prelude is m21's own X ATTACK pair (the stage moves the **physical**
+    half, which is why `style="physical"`), and `avoid_disable` is M1064's
+    answer to ALAKAZAM: without it the fight stalls on four "It was disabled!"
+    turns while PSYCHIC halves the lead.  His team is the SQUIRTLE line's
+    (`TRAINER_RIVAL_ROUTE22_LATE_SQUIRTLE`, picked by `VAR_STARTER_MON`): the
+    physical answers are METAL CLAW into RHYHORN (rock: 2x), STRENGTH into the
+    rest, and the lead's own bottles.  Winning sets
+    `VAR_MAP_SCENE_ROUTE22` to 4 and disarms the row."""
+    texts = []
+    started = False
+    for _ in range(400):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        for t in st.get("dtext") or []:
+            if t not in texts:
+                texts.append(t)
+        if st["mode"] in ("battle", "dbattle"):
+            started = True
+            break
+        # the boxes and the walk-in are the script's own: page the dialog
+        # (`clear_prompts`), let the movement beats run, then the fence row's
+        # press — stepping onto (33,5) arms the trigger
+        if clear_prompts(g):
+            continue
+        if st["locked"] or st["script"]:
+            g.step(6)
+            continue
+        if (st["x"], st["y"]) != ROUTE22_RIVAL:
+            if (st["x"], st["y"]) != (ROUTE22_RIVAL[0] + 1, ROUTE22_RIVAL[1]):
+                walk(g, *ROUTE22_LANE, tries=1200, item=item)
+                walk(g, ROUTE22_RIVAL[0] + 1, ROUTE22_RIVAL[1], tries=600,
+                     item=item)
+        g.face("left")
+        g.d.press("left")
+        g.step(24)
+    require(started,
+            f"the late rival never challenged the party: {g.pos()} {texts[-3:]}")
+    print(f"  [route22] the rival's own row: {g.pos()}, bag "
+          f"{g.st()['bag'][-4:]}", flush=True)
+    boss_boost(g, "X_ATTACK", times=4 if g.bag_count("X_ATTACK") >= 4 else
+               g.bag_count("X_ATTACK"), mark=mark)
+    road_battle(g, item=road_item(g), floor=0.5, lead_only=True,
+                style="physical", revive=True, follow_lead=True,
+                avoid_disable=True)
+    for _ in range(300):
+        st = g.st()
+        if st["mode"] == "overworld" and not st["script"] and not st["locked"]:
+            break
+        if clear_prompts(g):
+            continue
+        g.step(6)
+    st = g.st()
+    require(any("POKéMON LEAGUE" in t for t in texts)
+            or any("careless" in t for t in texts),
+            f"the rival's own boxes never played: {texts[-3:]}")
+    print(f"  [route22] the rival is down: money {st['money']}, bag "
+          f"{st['bag'][-5:]}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    return st
+
+
+def viridian_road_back(g, item=None, mark=None):
+    """The rival's own purse turned into bottles: the fence row walked back
+    east into Viridian (the city sits two tiles past the seam), the Center's
+    heal and the Mart's POTION shelf — the only counter between Route 22 and
+    the league — and then the road west again for the gate house."""
+    for _ in range(10):
+        st = g.st()
+        m = st["map"]
+        if m == "ViridianCity":
+            break
+        if m == "ViridianCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "Route22":
+            walk(g, 46, 7, tries=2400, item=item)
+            walk_to_map(g, "right", "ViridianCity", presses=8, item=item)
+        else:
+            raise Replan(f"m28 cannot walk back to Viridian from {g.pos()}")
+    require(g.st()["map"] == "ViridianCity",
+            f"Viridian's own street never came: {g.pos()}")
+    viridian_center(g, item)
+    # the rival's prize is the purse: POTIONs are Viridian's only shelf and
+    # the cave's own attrition is what they are for
+    viridian_mart(g, potions=9, antidotes=1, item=item)
+    st = g.st()
+    print(f"  [route22] the purse spent: money {st['money']}, bag "
+          f"{st['bag'][-5:]}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    route22_cross(g, item, mark)
+    return g.st()
+
+
+def route22_north_gate(g, item=None, mark=None):
+    """Route 22's west half and the North Entrance: the pond surfed (m24's
+    HM03, the halves' only join), the (8,5) door entered from (8,6), the
+    Boulder Badge check's own row (7,2) paged through, and the (7,1) door out
+    onto Route 23."""
+    for _ in range(12):
+        st = g.st()
+        m = st["map"]
+        if m == "Route23":
+            return step_off_warp(g)
+        if m == "Route22":
+            walk(g, *ROUTE22_POND_EDGE, tries=2000, item=item)
+            if not g.st().get("surfing"):
+                surf_water(g, item=item, mark=mark, facing="down")
+            walk(g, *ROUTE22_POND_LAND, tries=2000, item=item, water=True,
+                 elev_aware=True)
+            walk(g, *ROUTE22_GATE_STAND, tries=1600, item=item)
+            face_and_press(g, "up", expect_map="Route22_NorthEntrance")
+        elif m == "Route22_NorthEntrance":
+            walk(g, *ROUTE22_GATE_CHECK, tries=600, item=item)
+            page_scene(g)
+            # the house's north door (7,1) is a warp tile, so it is pressed
+            # into from the row below (the check's own tile), not walked onto
+            face_and_press(g, "up", expect_map="Route23", presses=6)
+        else:
+            raise Replan(f"m28 cannot reach the North Entrance from {g.pos()}")
+    require(g.st()["map"] == "Route23",
+            f"Route 23's own first tile never came: {g.pos()}")
+    return step_off_warp(g)
+
+
+def face_and_press(g, direction, expect_map=None, presses=4, item=None):
+    """Face a door/stair tile and press into it until the map changes (the
+    warp tile itself is usually a wall the press walks into).
+
+    An arrow mat (`MB_*_ARROW_WARP`) answers only the pad held its own way —
+    `TryArrowWarp` (src/field_control_avatar.c:826-853) fires when the player
+    stands on the mat with the direction pad matching the arrow, while the
+    step onto it is ordinary floor — so a press in the wrong direction only
+    walks/turns.  When the first pass has not moved the map, the other three
+    directions get the same treatment (M1064: the Seafoam mouths and Victory
+    Road's own doors are mats, and the legs used to lean on the port's
+    direction-blind arrival)."""
+    order = (direction,) + tuple(d for d in ("up", "down", "left", "right")
+                                 if d != direction)
+    for d in order:
+        for _ in range(presses):
+            if expect_map is not None and g.st()["map"] == expect_map:
+                return step_off_warp(g)
+            g.face(d)
+            g.d.press(d)
+            g.step(24)
+            g.wait("control_ready", 600, must=False)
+    if expect_map is not None:
+        require(g.st()["map"] == expect_map,
+                f"{expect_map} never came: {g.pos()} {g.st()['mode']}")
+    return step_off_warp(g)
+
+
+def route23_gates(g, item=None, mark=None):
+    """Route 23's badge checkpoints, the lake and the Victory Road mouth.
+
+    Seven policemen hold the road (`data/scripts/route23.inc`): each one's
+    trigger row is armed while `VAR_MAP_SCENE_ROUTE23` still reads his own
+    tier (1..7, the Boulder check's house is tier 0), the recognition plays
+    the fanfare and `copyvar`s the var up.  The lake between the Rainbow and
+    Soul gates is the surf the route's own signposts (the m24 HM03), and the
+    seven recognitions are read back as the eight tiers at the end."""
+    st = g.st()
+    require(st["map"] == "Route23", f"Route 23's own road: {g.pos()}")
+    seen = []
+    for tile, badge in ROUTE23_GATES:
+        for _ in range(4):
+            st = g.st()
+            if mark is not None and g.whiteouts > mark:
+                raise Whiteout(g.last_whiteout)
+            if st["map"] != "Route23":
+                raise Replan(f"m28 left Route 23 at the {badge} gate: "
+                             f"{g.pos()}")
+            grid = g.grid()
+            on_lake = grid["grid"][tile[1]][tile[0]] == "~"
+            if on_lake and grid["grid"][st["y"]][st["x"]] != "~":
+                # the gate sits out on the lake: the shore is where the surf
+                # starts (`surf_water` wants the water tile in front, and the
+                # lake's water is *north* of the shore tile)
+                walk(g, *ROUTE23_SHORE, tries=2400, item=item, flee=True)
+                surf_water(g, item=item, mark=mark, facing="up")
+            try:
+                walk(g, *tile, tries=2400, item=item, water=True,
+                     elev_aware=True, flee=True)
+            except (Replan, Whiteout):
+                raise
+            except AssertionError as e:
+                print(f"  [route23] the {badge} walk replans: {e}",
+                      flush=True)
+                continue
+            seen.append((badge, page_scene(g)))
+            break
+        else:
+            raise AssertionError(f"the {badge} gate's own row never came: "
+                                 f"{g.pos()}")
+    walk(g, *ROUTE23_MOUTH_STAND, tries=2400, item=item, water=True,
+         elev_aware=True, flee=True)
+    st = g.st()
+    require((st["x"], st["y"]) == ROUTE23_MOUTH_STAND,
+            f"the Victory Road mouth's own approach: {g.pos()}")
+    print(f"  [route23] the gates walked: money {st['money']}, bag "
+          f"{st['bag'][-4:]}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    for badge, text in seen:
+        print(f"  [route23] the {badge} gate: "
+              f"{' '.join(text.split())[:110]!r}", flush=True)
+    return st
+
+
+def victory_road(g, item=None, mark=None):
+    """Victory Road crossed: 1F's stair, 2F's boulder onto the floor switch,
+    the barrier it opens, 3F's own switch and its lane, the floor hole the
+    (33,18) boulder is pushed into, the player's own fall after it, 2F's hall
+    boulder walked onto the second switch, and the east chamber — Route 23's
+    north road.
+
+    The shape is the map's own, so a ladder pass that whiteout'd inside the
+    cave resumes on the floor it woke on: the mouth is pressed from (5,29),
+    1F's landing walks to the (3,2) stair, 2F's landing to the push lane (the
+    switch's own boulder is only pushed while the save has not pressed it —
+    `VAR_MAP_SCENE_VICTORY_ROAD_2F_BOULDER1`, exactly the gate the map's
+    OnLoad rebuilds the barrier from), the cave's middle alternates floors on
+    its own vars (`VAR_MAP_SCENE_VICTORY_ROAD_3F` and
+    `VAR_MAP_SCENE_VICTORY_ROAD_2F_BOULDER2`), and the east chamber is a
+    straight walk to the (47,12) door."""
+    plane = _saved_boulder_var(g, "VAR_MAP_SCENE_VICTORY_ROAD_2F_BOULDER1")
+    if g.st()["map"] == "Route23":
+        walk(g, *ROUTE23_MOUTH_STAND, tries=2400, item=item, flee=True,
+             flee_trainer=VR_FLEE_TRAINER, elev_aware=True)
+        face_and_press(g, "up", expect_map="VictoryRoad_1F")
+    # 1F: the landing's own grass up to the (3,2) stair
+    if g.st()["map"] == "VictoryRoad_1F" and \
+            _saved_boulder_var(g, "VAR_MAP_SCENE_VICTORY_ROAD_1F") != 100:
+        # the room's own puzzle first: the boulder onto the floor button, so
+        # the rock barrier between the plateau and the east column opens
+        if _saved_boulder_var(g, "VAR_MAP_SCENE_VICTORY_ROAD_1F") != 100:
+            boulder_push_lane(g, item, mark, VR_1F_PUSH_LANE, flee=True,
+                              flee_trainer=VR_FLEE_TRAINER)
+            if VR_1F_BUTTON not in boulder_tiles(g):
+                # The north leg's first stand is the (12,20) pocket, whose only
+                # other door is the cave mouth (11,20) — an
+                # `MB_SOUTH_ARROW_WARP`, and an arrow mat answers only the pad
+                # held its own way (`TryArrowWarp`, src/field_control_avatar.c:
+                # 826-853), so *crossing* it eastwards is ordinary floor.  Step
+                # in from (10,20) with the pad east: no map change, so the
+                # boulder the lane just parked at (12,19) stays where it is
+                # (a visit is what a push lives for — M1064's engine note).
+                walk(g, 10, 20, tries=900, item=item, elev_aware=True,
+                     flee=True, flee_trainer=VR_FLEE_TRAINER)
+                for _ in range(4):
+                    st = g.st()
+                    if (st["x"], st["y"]) == (12, 20):
+                        break
+                    require(st["map"] == "VictoryRoad_1F",
+                            f"the pocket walk left the floor: {g.pos()}")
+                    g.face("right")
+                    g.d.press("right")
+                    g.step(24)
+                    g.wait("control_ready", 400, must=False)
+                require((g.st()["x"], g.st()["y"]) == (12, 20),
+                        f"the (12,20) pocket never came: {g.pos()}")
+                boulder_push_lane(g, item, mark, VR_1F_PUSH_LANE_B, flee=True,
+                                  flee_trainer=VR_FLEE_TRAINER)
+            require(VR_1F_BUTTON in boulder_tiles(g),
+                    f"the 1F boulder is not on the button {VR_1F_BUTTON}: "
+                    f"{boulder_tiles(g)}")
+            grid = g.grid()
+            require(grid["grid"][VR_1F_BARRIER[1]][VR_1F_BARRIER[0]] != "#",
+                    f"the 1F button never opened the barrier at "
+                    f"{VR_1F_BARRIER}: "
+                    f"{grid['grid'][VR_1F_BARRIER[1]][VR_1F_BARRIER[0]]!r}")
+            print(f"  [victory] the 1F button: boulder {boulder_tiles(g)}, "
+                  f"the barrier at {VR_1F_BARRIER} open", flush=True)
+        walk(g, *VR_1F_STAIR_STAND, tries=2400, item=item, flee=True,
+             flee_trainer=VR_FLEE_TRAINER, elev_aware=True)
+        face_and_press(g, "left", expect_map="VictoryRoad_2F")
+    if g.st()["map"] == "VictoryRoad_2F" and plane != 100:
+        # the switch's boulder — the push lane the notes measure — then the
+        # barrier it opens
+        boulder_push_lane(g, item, mark, VR_PUSH_LANE, flee=True,
+                          flee_trainer=VR_FLEE_TRAINER)
+        require(VR_SWITCH in boulder_tiles(g),
+                f"the boulder is not on the switch tile {VR_SWITCH}: "
+                f"{boulder_tiles(g)}")
+        grid = g.grid()
+        require(grid["grid"][VR_BARRIER[1]][VR_BARRIER[0]] != "#",
+                f"the switch never opened the barrier at {VR_BARRIER}: "
+                f"{grid['grid'][VR_BARRIER[1]][VR_BARRIER[0]]!r}")
+        print(f"  [victory] the 2F switch: boulder {boulder_tiles(g)}, the "
+              f"barrier at {VR_BARRIER} open", flush=True)
+    # The cave's own middle: 3F's switch and the hole (the crossing the first
+    # two barriers only open the way to).  The floors alternate, so the loop
+    # walks the ladder between them: up the (34,9) stair to 3F, down 3F's own
+    # lane with the (7,7) switch, south through the barrier it opens, the
+    # (33,18) boulder pushed east into the floor hole, and the player after it
+    # — the fall lands on 2F's (34,19) beside the boulder the fall itself
+    # revealed, which is then walked west along row 19 onto the second switch.
+    for _ in range(10):
+        m = g.st()["map"]
+        if m == "VictoryRoad_3F":
+            if _saved_boulder_var(g, "VAR_MAP_SCENE_VICTORY_ROAD_3F") != 100:
+                _boulder_push_runs(g, item, mark, VR_3F_PUSH_RUNS,
+                                   boulder=VR_3F_BOULDER, flee=True,
+                                   flee_trainer=VR_FLEE_TRAINER)
+                require(VR_3F_SWITCH in boulder_tiles(g),
+                        f"the ridge's boulder is not on 3F's own switch "
+                        f"{VR_3F_SWITCH}: {boulder_tiles(g)}")
+                grid = g.grid()
+                require(grid["grid"][VR_3F_BARRIER[1]][VR_3F_BARRIER[0]]
+                        != "#",
+                        f"3F's switch never opened the barrier at "
+                        f"{VR_3F_BARRIER}: "
+                        f"{grid['grid'][VR_3F_BARRIER[1]][VR_3F_BARRIER[0]]!r}")
+                print(f"  [victory] the 3F switch: boulder {boulder_tiles(g)}, "
+                      f"the barrier at {VR_3F_BARRIER} open", flush=True)
+                continue
+            if _saved_boulder_var(
+                    g, "VAR_MAP_SCENE_VICTORY_ROAD_2F_BOULDER2") != 100:
+                if VR_3F_HOLE_BOULDER in boulder_tiles(g):
+                    _push_boulder_once(g, item, mark, VR_3F_HOLE_STAND,
+                                       "right", flee=True,
+                                       flee_trainer=VR_FLEE_TRAINER)
+                    require(VR_3F_HOLE_BOULDER not in boulder_tiles(g),
+                            f"the hole's own boulder never fell: "
+                            f"{boulder_tiles(g)}")
+                    print(f"  [victory] the 3F hole: boulder {boulder_tiles(g)}"
+                          f" — the drop reveals 2F's (33,19)", flush=True)
+                # Down the hole after it.  The push scene leaves the player on
+                # its *stand* (one tile behind the boulder), so the first press
+                # only walks onto the boulder's old tile — the fall is the next
+                # one: press into the hole until 2F takes the party.
+                for _ in range(6):
+                    if g.st()["map"] == "VictoryRoad_2F":
+                        break
+                    g.face("right")
+                    g.d.press("right")
+                    for _ in range(60):
+                        if g.st()["map"] == "VictoryRoad_2F":
+                            break
+                        g.step(4)
+                g.wait("control_ready", 900, must=False)
+                require(g.st()["map"] == "VictoryRoad_2F"
+                        and (g.st()["x"], g.st()["y"]) == VR_2F_HOLE_LANDING,
+                        f"the hole's own fall: {g.pos()} {g.st()['mode']}")
+                print(f"  [victory] the fall: {g.pos()}, the revealed boulder "
+                      f"{_row19_boulder(g)}", flush=True)
+                continue
+        if m == "VictoryRoad_2F":
+            if _saved_boulder_var(g, "VAR_MAP_SCENE_VICTORY_ROAD_3F") != 100:
+                walk(g, *VR_2F_STAIR_STAND, tries=2400, item=item, flee=True,
+                     flee_trainer=VR_FLEE_TRAINER, elev_aware=True)
+                face_and_press(g, "right", expect_map="VictoryRoad_3F")
+                continue
+            if _saved_boulder_var(
+                    g, "VAR_MAP_SCENE_VICTORY_ROAD_2F_BOULDER2") != 100:
+                if _row19_boulder(g) is None:
+                    # the fall has not happened yet: the reveal is the only
+                    # way the hall's own boulder appears, so back up the stair
+                    walk(g, *VR_2F_STAIR_STAND, tries=2400, item=item,
+                         flee=True, flee_trainer=VR_FLEE_TRAINER,
+                         elev_aware=True)
+                    face_and_press(g, "right", expect_map="VictoryRoad_3F")
+                    continue
+                (bx, by) = _row19_boulder(g)
+                _boulder_push_runs(g, item, mark,
+                                   [("left", bx - VR_2F_SWITCH2[0])],
+                                   boulder=(bx, by), flee=True,
+                                   flee_trainer=VR_FLEE_TRAINER)
+                require(VR_2F_SWITCH2 in boulder_tiles(g),
+                        f"the hall's second boulder is not on its switch "
+                        f"{VR_2F_SWITCH2}: {boulder_tiles(g)}")
+                grid = g.grid()
+                require(grid["grid"][VR_2F_BARRIER2[1]][VR_2F_BARRIER2[0]]
+                        != "#",
+                        f"the hall's switch never opened the pocket wall at "
+                        f"{VR_2F_BARRIER2}: "
+                        f"{grid['grid'][VR_2F_BARRIER2[1]][VR_2F_BARRIER2[0]]!r}")
+                print(f"  [victory] the 2F hall's switch: boulder "
+                      f"{boulder_tiles(g)}, the wall at {VR_2F_BARRIER2} open",
+                      flush=True)
+        break
+    if g.st()["map"] == "VictoryRoad_2F":
+        # The hall's own east half: the second switch's barrier, then the
+        # (36,17) stair into 3F's east pocket (M1064 measured the floors'
+        # shape: the (34,9) stair leads to 3F's *ridge*, whose east pocket is
+        # walled off from that landing's side by the (35,y) column, while the
+        # (36,17) stair lands in the pocket itself, which walks straight up to
+        # the (37,10) stair back down into 2F's east chamber).
+        # Every hop is elevation-aware: the cave's floors are plateaus ringed
+        # by cliffs, and a plan that ignores them walks into a refused step
+        # and thrashes — M1064's own stall at (7,11), where an elevation-4
+        # tile's only neighbour north is a 3.
+        walk(g, *VR_2F_EAST_STAND, tries=2400, item=item, flee=True,
+             flee_trainer=VR_FLEE_TRAINER, elev_aware=True)
+        face_and_press(g, "right", expect_map="VictoryRoad_3F")
+    # 3F: the east pocket's own walk up to the (37,10) stair, which drops back
+    # into 2F's east chamber
+    if g.st()["map"] == "VictoryRoad_3F":
+        require((g.st()["x"], g.st()["y"]) == VR_3F_EAST_LANDING,
+                f"the (36,17) stair's own landing: {g.pos()}")
+        walk(g, *VR_3F_STAIR_STAND, tries=2400, item=item, flee=True,
+             flee_trainer=VR_FLEE_TRAINER, elev_aware=True)
+        face_and_press(g, "left", expect_map="VictoryRoad_2F")
+    require((g.st()["x"], g.st()["y"]) == VR_2F_EAST_LANDING,
+            f"the east room's own landing: {g.pos()}")
+    # The east chamber's (48,12) door is an `MB_SOUTH_ARROW_WARP`: step onto it
+    # (walking east across an arrow mat is ordinary floor) and hold the pad its
+    # own way — the mat answers that, not the step (M1064).
+    walk(g, *VR_2F_MOUTH_STAND, tries=2400, item=item, flee=True,
+         flee_trainer=VR_FLEE_TRAINER, elev_aware=True)
+    for _ in range(4):
+        st = g.st()
+        if (st["x"], st["y"]) == VR_2F_DOOR:
+            break
+        require(st["map"] == "VictoryRoad_2F",
+                f"the mouth walk left the floor: {g.pos()}")
+        g.face("right")
+        g.d.press("right")
+        g.step(24)
+        g.wait("control_ready", 400, must=False)
+    require((g.st()["x"], g.st()["y"]) == VR_2F_DOOR,
+            f"the (48,12) mouth never came: {g.pos()}")
+    face_and_press(g, "down", expect_map="Route23", presses=6)
+    require((g.st()["x"], g.st()["y"]) in (ROUTE23_EAST_DOOR,
+                                           ROUTE23_EAST_LANDING),
+            f"Route 23's own north road: {g.pos()}")
+    print(f"  [victory] Victory Road crossed: {g.pos()}, trainers "
+          f"{g.st()['trainers']}, bag {g.st()['bag'][-4:]}", flush=True)
+    return g.st()
+
+
+def _saved_boulder_var(g, name):
+    """A var's value as the save file carries it (the debug state has no vars
+    layer): the checkpoint-shaped read the push's own gate needs."""
+    g.save()
+    saved = json.loads(g.save_path.read_text())
+    return next((v for k, v in saved.get("vars", []) if k == name), 0)
+
+
+def arm_strength(g, direction, item=None):
+    """Arm the field (`FLAG_SYS_USE_STRENGTH`) by **asking the boulder in
+    front**: the object's own `EventScript_StrengthBoulder` (badge 4, the
+    party's STRENGTH, the YES/NO ask `Text_UseStrength` and the field effect
+    that sets the flag).  M1064 measured both of the ROM's roads here: the
+    party page's FIELD MOVES row (`pick_field_move` -> the engine script
+    `EventScript_FldEffStrength`) leaves the flag unset on Victory Road's
+    floors — its `dofieldeffect`/`waitstate` beat never hands the field back —
+    while the boulder's own ask sets it in one scene.  The flag survives
+    inside a map and `ClearTempFieldEventData` wipes it on the way out, so
+    each floor arms its own push."""
+    if "FLAG_SYS_USE_STRENGTH" in g.st()["flags"]:
+        return g.st()
+    g.face(direction)
+    g.d.press("a")
+    g.step(12)
+    for _ in range(400):
+        st = g.st()
+        if "FLAG_SYS_USE_STRENGTH" in st["flags"]:
+            break
+        if st.get("dchoice_live"):
+            cur = st.get("dchoice_cursor", 0)
+            if cur != 0:
+                g.d.press("up" if cur > 0 else "down")
+                g.step(6)
+                continue
+            g.tap("a")
+            g.step(10)
+            continue
+        if st["mode"] in ("dialog", "menu"):
+            if st["mode"] == "dialog":
+                g.tap("a")
+            else:
+                g.d.press("b")
+            g.step(6)
+            continue
+        g.step(6)
+    require("FLAG_SYS_USE_STRENGTH" in g.st()["flags"],
+            f"asking the boulder ({direction}) never armed STRENGTH: "
+            f"{g.pos()} {g.st()['mode']}")
+    # the ask's own closing box ("...STRENGTH made it possible to move
+    # boulders around!") is still up the frame the flag lands: page it out, or
+    # the push's first press is spent on the box
+    for _ in range(200):
+        st = g.st()
+        if st["mode"] == "overworld" and not st["script"] and not st["locked"]:
+            break
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if st["mode"] == "menu":
+            g.d.press("b")
+        g.step(6)
+    require(g.st()["mode"] == "overworld",
+            f"the boulder's ask never gave the field back: {g.st()['mode']}")
+    return g.st()
+
+
+def _push_boulder_once(g, item=None, mark=None, stand=None, direction=None,
+                       flee=False, flee_trainer=None):
+    """One measured push: the walk to `stand` (the tile behind the boulder),
+    the Strength arming, the facing and the press.
+
+    The press has to *be* the held direction while the player is still: a
+    one-frame pad edge spent on a turn beat never reaches `TryPushBoulder`, so
+    the direction is faced first (M1064's second push stalled exactly there —
+    the walk arrived facing the last step's way).  The landing
+    (`DoBoulderFinish`) runs when the boulder's own 24-frame step ends — a few
+    frames after its tile moves — so the scene is given its frames before the
+    row is left (M1064: the floor switch reads that landing).
+
+    `flee`/`flee_trainer` ride through to the walk to the stand (M1064): a
+    cave lane's long walks are an encounter table, and Victory Road's own
+    lanes are measured with the wilds run from and the sight-cone fights
+    played with the party's bottles."""
+    st = g.st()
+    if mark is not None and g.whiteouts > mark:
+        raise Whiteout(g.last_whiteout)
+    walk(g, *stand, tries=1600, item=item, flee=flee,
+         flee_trainer=flee_trainer)
+    arm_strength(g, direction)
+    g.face(direction)
+    before = boulder_tiles(g)
+    g.d.press(direction)
+    for _ in range(300):
+        g.step(2)
+        if g.in_battle_chain(g.st()):
+            road_battle(g, item=item, floor=0.6)
+            continue
+        if boulder_tiles(g) != before:
+            for _ in range(40):
+                if clear_prompts(g):
+                    continue
+                g.step(4)
+            break
+    require(boulder_tiles(g) != before,
+            f"the boulder never moved from {before} at {stand} ({direction})")
+    return g.st()
+
+
+def boulder_push_lane(g, item=None, mark=None, lane=(), flee=False,
+                      flee_trainer=None):
+    """Push the map's boulder along a measured lane: each row is (stand,
+    direction), and the Strength field is armed where the push is about to
+    happen (`arm_strength` — the map clears the flag on every load).
+
+    A row whose boulder is not in front of its stand is skipped: the lane is
+    a fixed path, so on a resume (a whiteout puts the party back at a Center,
+    the pushed tiles the save carries stay pushed) the rows already walked
+    find their boulder elsewhere and only the remaining rows push.
+
+    `flee`/`flee_trainer` are `_push_boulder_once`'s (M1064): Victory Road's
+    lanes pass them, the WARDEN's house lane does not (`None`)."""
+    for stand, direction in lane:
+        d = {"up": (0, -1), "down": (0, 1),
+             "left": (-1, 0), "right": (1, 0)}[direction]
+        if (stand[0] + d[0], stand[1] + d[1]) not in boulder_tiles(g):
+            continue
+        for _ in range(6):
+            try:
+                _push_boulder_once(g, item, mark, stand, direction,
+                                   flee=flee, flee_trainer=flee_trainer)
+            except AssertionError as e:
+                print(f"  [victory] the push lane replans at {stand}: {e}",
+                      flush=True)
+                continue
+            break
+        else:
+            raise AssertionError(f"the push at {stand} never landed")
+    return g.st()
+
+
+def _boulder_push_runs(g, item=None, mark=None, runs=(), boulder=None,
+                       flee=False, flee_trainer=None):
+    """A long lane as *runs* — (direction, push count) rows — pushed from
+    `boulder`'s spawn tile: the whole path is laid out up front, and each push
+    is skipped when the boulder already stands past it.  A lane interrupted by
+    a whiteout (the party wakes at a Center, the pushed tiles the save carries
+    stay pushed) therefore resumes wherever the boulder stopped instead of
+    pressing against an empty tile, and the map's *other* boulders are off the
+    path, so the path itself identifies the one being walked.
+
+    `flee`/`flee_trainer` are `_push_boulder_once`'s (M1064)."""
+    path = [boulder]
+    for direction, count in runs:
+        d = {"up": (0, -1), "down": (0, 1),
+             "left": (-1, 0), "right": (1, 0)}[direction]
+        for _ in range(count):
+            path.append((path[-1][0] + d[0], path[-1][1] + d[1]))
+    i = 0
+    for direction, count in runs:
+        for _ in range(count):
+            i += 1
+            want = path[i]
+            tiles = boulder_tiles(g)
+            here = next((t for t in tiles if t in path), None)
+            require(here is not None,
+                    f"the lane's own boulder is not on its path "
+                    f"{path[i - 1]} -> {want}: {tiles}")
+            k = path.index(here)
+            if k >= i:
+                continue                      # this push already happened
+            require(k == i - 1,
+                    f"the boulder is behind its own lane at {here} "
+                    f"(expected {path[i - 1]})")
+            d = {"up": (0, -1), "down": (0, 1),
+                 "left": (-1, 0), "right": (1, 0)}[direction]
+            stand = (here[0] - d[0], here[1] - d[1])
+            _push_boulder_once(g, item, mark, stand, direction,
+                               flee=flee, flee_trainer=flee_trainer)
+    return g.st()
+
+
+def indigo_road(g, item=None, mark=None):
+    """Route 23's north road and the Indigo Plateau: the maze's lane north to
+    the map's seam, the plateau's own ground, and the league's Pokémon Center
+    — the milestone's end (LORELEI's door is m29's)."""
+    st = g.st()
+    require(st["map"] == "Route23", f"Route 23's own north road: {g.pos()}")
+    walk(g, *ROUTE23_TOP, tries=3000, item=item)
+    face_and_press(g, "up", expect_map="IndigoPlateau_Exterior", presses=6)
+    require(g.st()["map"] == "IndigoPlateau_Exterior",
+            f"the plateau's own ground never came: {g.pos()}")
+    walk(g, *INDIGO_DOOR_STAND, tries=1200, item=item)
+    face_and_press(g, "up", expect_map="IndigoPlateau_PokemonCenter_1F")
+    require(g.st()["map"] == "IndigoPlateau_PokemonCenter_1F",
+            f"the league's own Center never came: {g.pos()}")
+    step_off_warp(g)
+    nurse_heal(g, "IndigoPlateau_PokemonCenter_1F", stand=INDIGO_NURSE_STAND,
+               nurse_dir="up")
+    return g.st()
+
+
+def m28_indigo(g, ev, resume=None):
+    """The league road: Route 22's late rival, Route 23's eight badge gates
+    and Victory Road's crossing — the Indigo Plateau.
+
+    It starts where m27 left the player (the WARDEN's house, HM04 in hand)
+    and its sub-boundaries are its own edges: the sea road home (`m28a_road`
+    — Fuchsia's beach, the Seafoam crossing, Cinnabar's shore, Route 21 and
+    Route 1 into Viridian, healed and restocked), the badge road
+    (`m28a_route23` — Route 22's fence line and its late rival, the North
+    Entrance's Boulder check, the pond surf, Route 23's seven gates and the
+    lake), and Victory Road (`m28b_victory` — 1F's stair, 2F's boulder onto
+    the floor switch, the barrier, 3F's own switch and the hole (the floor
+    boulder dropped into it and the player's fall after it), 2F's hall boulder
+    walked onto the second switch, and the east chamber).  The
+    milestone itself is the Indigo Plateau's Pokémon Center — the league's
+    front room, with LORELEI's door left for m29."""
+    trainers0 = g.st()["trainers"]
+
+    def the_road():
+        st = g.st()
+        if st["map"] == "FuchsiaCity_WardensHouse":
+            require(g.bag_count("HM04") == 1,
+                    f"HM04 is in the bag: {st['bag'][-5:]}")
+            require("STRENGTH" in st["party"][0]["moves"],
+                    f"the lead knows STRENGTH: {st['party'][0]['moves']}")
+            warden_house_out(g, road_item(g))
+            fuchsia_center(g, road_item(g))
+        st = g.st()
+        if _on_sea_road(st["map"]):
+            the_sea_road(g, road_item(g), mark)
+            cinnabar_center(g, road_item(g))
+            # the last shelf the road passes: Cinnabar's counter is the only
+            # one with HYPER POTIONs before the league, and the purse it is
+            # paid from is the leader TMs the party never teaches (m20/m21's
+            # own `GYM_SELL_ORDER` rule — a TM nobody in the party learns is
+            # money) and the RARE CANDY m27's nook held, a bottle's worth of
+            # money the league's road needs more than the party does.
+            cinnabar_mart(g, super_potions=0, hyper_potions=4, revives=1,
+                          repels=4, sell=M28_SELL_ORDER, item=road_item(g))
+        elif st["map"] in ("CinnabarIsland", "CinnabarIsland_PokemonCenter_1F"):
+            cinnabar_center(g, road_item(g))
+        else:
+            print(f"  [road] the sea road is already behind the party "
+                  f"({g.pos()})", flush=True)
+        st = g.st()
+        if st["map"] in ("CinnabarIsland", "CinnabarIsland_PokemonCenter_1F",
+                         "Route21_South", "Route21_North", "PalletTown",
+                         "Route1"):
+            the_north_road(g, road_item(g), mark)
+        elif st["map"] == "ViridianCity_PokemonCenter_1F":
+            leave_center(g)
+        if g.st()["map"] in ("ViridianCity", "ViridianCity_Mart"):
+            viridian_center(g, road_item(g))
+        st = g.st()
+        if st["map"] not in ("ViridianCity", "ViridianCity_PokemonCenter_1F"):
+            # a ladder pass whose whiteout woke the party past the city: the
+            # road home is behind it (the wake-up healed it)
+            print(f"  [road] the road home is already walked ({g.pos()})",
+                  flush=True)
+            return
+        print(f"  [road] Viridian, before Route 22: money {st['money']}, bag "
+              f"{st['bag'][-5:]}, party "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+              flush=True)
+        at_boundary(g, "m28a_road")
+
+    def the_gates():
+        st = g.st()
+        if st["map"] in ("Route23", "VictoryRoad_1F", "VictoryRoad_2F",
+                         "VictoryRoad_3F", "IndigoPlateau_Exterior",
+                         "IndigoPlateau_PokemonCenter_1F"):
+            print(f"  [route23] the gate road is already behind the party "
+                  f"({g.pos()})", flush=True)
+            return
+        route22_cross(g, road_item(g), mark)
+        st = g.st()
+        require(st["map"] == "Route22", f"Route 22's own road: {g.pos()}")
+        require("FLAG_BADGE08_GET" in st["flags"],
+                "the eighth badge stands before the rival's own row")
+        beaten = g.cmd(cmd="get_flags")["defeated_trainers"]
+        if not any("RIVAL_ROUTE22_LATE" in t for t in beaten):
+            route22_rival(g, road_item(g), mark)
+            # the rival's own purse is the road's next shopping money: a
+            # player who just spent the bag walks back to Viridian (two tiles
+            # east) for the nurse and the bottles the cave's trainers want
+            viridian_road_back(g, road_item(g), mark)
+        route22_north_gate(g, road_item(g), mark)
+        st = g.st()
+        require(st["map"] == "Route23", f"Route 23's own road: {g.pos()}")
+        if (st["x"], st["y"]) != ROUTE23_MOUTH_STAND:
+            route23_gates(g, road_item(g), mark)
+        at_boundary(g, "m28a_route23")
+
+    def the_cave():
+        victory_road(g, road_item(g), mark)
+        at_boundary(g, "m28b_victory")
+
+    parts = [("m28a_road", the_road), ("m28a_route23", the_gates),
+             ("m28b_victory", the_cave)]
+    # The league road is a dice walk (m25's BLAINE ladder's own reason): the
+    # party is a solo carry (the L60 lead) through Route 22's late rival and
+    # the cave's L40+ trainers, and the linear capture's first 28-leg run
+    # rolled four whiteouts inside one pass of this leg — a fifth attempt
+    # exists now instead of failing the whole walk (M1064's re-capture).
+    attempts = 12
+    for attempt in range(1, attempts + 1):
+        try:
+            mark = g.whiteouts
+            for part in leg_parts(resume, parts, "m28_indigo"):
+                part()
+                if g.whiteouts > mark:
+                    raise Whiteout(g.last_whiteout)
+            indigo_road(g, road_item(g), mark)
+            break
+        except (Whiteout, Replan) as e:
+            if attempt == attempts:
+                raise
+            print(f"  [road] attempt {attempt}/{attempts}: {e} — back onto "
+                  f"the road", flush=True)
+            if resume is not None:
+                edge = boundary_index(resume)
+                for sid, fn in parts:
+                    if boundary_index(sid) > edge:
+                        break
+                    try:
+                        fn()
+                    except (Whiteout, Replan) as skip:
+                        print(f"  [road] {sid} is already behind the party: "
+                              f"{skip}", flush=True)
+                        break
+    st = g.st()
+    require(st["map"] == "IndigoPlateau_PokemonCenter_1F",
+            f"the league's own Center: {g.pos()}")
+    require(g.bag_count("HM04") == 1, f"HM04 in the bag: {st['bag'][-6:]}")
+    require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
+                and f.endswith("_GET")) == 8,
+            f"the eight badges still stand: "
+            f"{[f for f in st['flags'] if 'BADGE' in f]}")
+    require("FLAG_DEFEATED_LEADER_GIOVANNI" in st["flags"],
+            "GIOVANNI's own defeat stands")
+    require("got_hm04" in st["flags"], "the WARDEN's own flag stands")
+    require(any(m["hp"] > 0 for m in st["party"]),
+            f"the party is on its feet: {st['party']}")
+    beaten = g.cmd(cmd="get_flags")["defeated_trainers"]
+    require(any("RIVAL_ROUTE22_LATE" in t for t in beaten),
+            f"the late rival is among the beaten trainers: {beaten[-4:]}")
+    # The road's own battles belong to the legs the segments are cut at: a run
+    # that boots from `m28b_victory` (the plan's own cut, the cave mouth) has
+    # the rival and the cave behind it in its archive and only walks Route 23's
+    # north road, so the count cannot move — the rival's own defeat above is
+    # the save-level proof there, and the strict delta stays for every run that
+    # still has the road ahead of it.
+    resumed_past_the_road = (resume is not None
+                             and boundary_index(resume)
+                             >= boundary_index("m28b_victory"))
+    require(st["trainers"] > trainers0 or resumed_past_the_road,
+            f"the road's own trainers were really fought ({trainers0} -> "
+            f"{st['trainers']})")
+    require(st["trainers"] >= trainers0,
+            f"the road's trainers are not lost ({trainers0} -> "
+            f"{st['trainers']})")
+    # The cave's own evidence is `victory_road`'s (each switch asserted there
+    # with its boulder on the tile and its wall open).  There is nothing left
+    # to read out of the save here: a map load drops the pushes of the visit
+    # before it (`LoadObjEventTemplatesFromHeader` on every load; the port's
+    # `drop_boulder_pushes_for`, M1064), and the party re-enters all three
+    # floors after their switches (2F the second time for the fall, 3F the
+    # second time for the east pocket), so every floor's chain is empty by the
+    # time the milestone lands — exactly the reference's own model, where the
+    # puzzle is a visit's work.  The road's trainers (checked above) are the
+    # save-level proof that the cave was really crossed.
+    print(f"  [indigo] the INDIGO PLATEAU: money {st['money']}, bag "
+          f"{st['bag'][-6:]}, trainers {st['trainers']}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    ev("m28", st)
+
+
+def _saved_boulders(g, map_name):
+    """The boulder chain the save file carries for `map_name`, as (x, y, nx,
+    ny) rows — the persisted half of a push (`finish_boulder_push`'s own
+    bookkeeping, the proof m27 read back the same way)."""
+    g.save()
+    saved = json.loads(g.save_path.read_text())
+    return [(m["x"], m["y"], m["nx"], m["ny"])
+            for m in saved.get("boulder_moves", []) if m.get("map") == map_name]
+
+
 def engine_commit():
     """The tree's HEAD, for the report's `engine_commit` and the checkpoint
     manifest. `FRLG_ENGINE_COMMIT` overrides it: the M1024 runs happen in a
@@ -13023,6 +14343,7 @@ MILESTONE_FNS = {
     "m25_volcano_badge": m25_volcano_badge,
     "m26_earth_badge": m26_earth_badge,
     "m27_strength": m27_strength,
+    "m28_indigo": m28_indigo,
 }
 
 

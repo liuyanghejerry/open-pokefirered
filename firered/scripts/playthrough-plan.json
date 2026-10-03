@@ -86,5 +86,21 @@
   {
     "from": "m27d_warden",
     "until": "m27_strength"
+  },
+  {
+    "from": "m27_strength",
+    "until": "m28a_road"
+  },
+  {
+    "from": "m28a_road",
+    "until": "m28a_route23"
+  },
+  {
+    "from": "m28a_route23",
+    "until": "m28b_victory"
+  },
+  {
+    "from": "m28b_victory",
+    "until": "m28_indigo"
   }
 ]

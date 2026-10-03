@@ -3,19 +3,22 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1063，2026-10-02）**：
+**当前状态（M1064，2026-10-03）**：
 **本文件自 M592 起不再逐轮追加** —— M593 起的逐里程碑记录在
 `docs/regression-mNNN/notes.md`（每片一目录，含原作依据、逐帧账、门控数字与遗留）。
 本节数字以最新一片为准。
 
-* **单测**：app **1562** passed / 0 failed / 11 ignored（M1055 加 5 条：Surf 的帧数、水面遇敌表、
+* **单测**：app **1567** passed / 0 failed / 11 ignored（M1055 加 5 条：Surf 的帧数、水面遇敌表、
   大宅的石像状态机、B3F 的方向性挡格；M1056 加 1 条：每个循环都自带回绕点；M1057 加 3 条：
   IMPRISON 只锁共享招的两支、大宅 B1F 的"出路=开关的另一态"、红莲馆员没有视线；M1059 加 3 条：
   常磐馆门的六枚判据、旋转箭头房的两条走位、GIOVANNI 的胜利链；**M1060 加 6 条、按原作改写 4 条**:
   DISABLE/ENCORE/SPITE 改读 gLastMoves、换人清 volatile（含 BATON_PASS 白名单与对手状态回写）、
   INTIMIDATE 每次进场都降、FORESIGHT 的两半——含一般/格斗打幽灵那半；**M1063 加 3 条**：园长家
   (11,6) 的石头推一格开 RARE CANDY 壁龛、金牙那口球只挂在 WEST 区西北那一片（西口进）、
-  Route 20 的 OnTransition 重置后海之洞穴只剩 1F 两块石头）、
+  Route 20 的 OnTransition 重置后海之洞穴只剩 1F 两块石头）、**M1064**：m28 的四条（22 号道路晚场
+  对手的栅栏行、23 号道路八道徽章的判据、胜利之路 2F 第二个开关的岩墙、**推过的石头只活一次拜访**
+  与 **1F 死锁复现**），并按原作口径改写了六条钉住旧持久/方向盲 warp 的旧测（见
+  `docs/regression-m1064/notes.md` §7.5）、
   data **322** passed。
 * **音频**（M1056）：91 首 BGM 全部 **13379 Hz / 6-bit BFP**（ROM 自己的混音率；原先 52 首停在
   8000 Hz 16-bit、17 首低到 6000–12000 Hz），总量 **63,721,632 B（60.77 MiB）= 64 MiB 闸门的
@@ -28,14 +31,28 @@
   `pokemon-mansion-statue-switches`——大宅四层石像的开关状态机与 SECRET KEY；M1063 加
   `warden-house-boulder-push`——队伍页 STRENGTH（缺徽章相也钉了）→ 园长家的石头推一格 →
   RARE CANDY，重跑 66.1 s 全过）；
-  **playthrough 27/27**（m01–m27、22 段、**648 战 / 20 白屏**（并行段各自的骰子，只报
-  不断言）、最慢段 **287.0 s**、整趟 340.3 s；检查点 **68 档**（M1063 抓的那份 = 27 里程碑 +
-  41 子边界）；切点钉在 `scripts/playthrough-plan.json`）。线性权威门最近一次实测（M1063 的
-  抓档那趟）**27/27、598 战 / 23 白屏、2784.2 s（46 分 24 秒）**；
+  **playthrough 28/28**（m01–m28、26 段、**648 战 / 25 白屏**（并行段各自的骰子，只报
+  不断言）、最慢段 **285.4 s**、整趟 356.4 s；检查点 **72 档**（M1064 第二轮的抓档 = 28 里程碑 +
+  44 子边界）；切点钉在 `scripts/playthrough-plan.json`）。线性权威门最近一次实测（M1064 第二轮
+  的抓档那趟）**28/28、640 战 / 24 白屏、2806.2 s（46 分 46 秒）**；
   m27 单腿 `--from m26_earth_badge --until m27_strength` **PASS（233.5 s、43 战、0 白屏）**，
   两个子边界续跑 `--from m27d_warden` **PASS（1.6 s）**、`--from m27a_road --until m27b_safari`
   **PASS（12.3 s）**。
-* **电池 22 阶段全过**（最近一轮 **32 分 4 秒、exit 0**，证据 `/tmp/m1063/battery2/`；
+  **M1064（m28）**：单腿 `--from m27_strength --until m28_indigo` **PASS（238.3 s、15 战、11 白屏；11 次白屏全在晚场对手那一场，洞穴零白屏）**
+  ——22/23 号道路八道徽章关卡、冠军之路四个按钮的推石、掉洞与跟跳、联盟宝可梦中心全绿。
+  第一次线性抓档暴露一条 1F 死锁（按钮石停在 (20,16) 的 nook 上、岩墙被 Route 23 的 OnTransition
+  归零后重建 ⇒ 1F 北上两条路都没了）：**裁决照原作收窄 `boulder_moves`**（每次载图
+  `LoadObjEventTemplatesFromHeader` 重抄模板 ⇒ 推只活一次拜访，`drop_boulder_pushes_for`，
+  `game.rs:28941`），并顺带把**箭号 warp 修成有方向的**（`TryArrowWarp`：只在按住箭头方向时开，
+  横穿是普通地面；1F 的口袋因此不走洞门也能进）。**第二轮把线性抓档跑绿**（`status: pass`、
+  28/28、640 战 / 24 白屏、2806.2 s）：抓到洞里的死因是**推石 lane 站位 walk 的野生消耗**
+  （24 场全打、0 训练家，170 HP + 9 瓶 POTION 的续航被 350 HP 的账吃光；`_push_boulder_once`
+  的 walk 没带 `flee`），改法＝洞内 walk/lane 全部 `flee=True` + `flee_trainer`（`road_flee`
+  的训练家接手从此可带 `item` 与 boss 房 opts，默认 `None` 仍是旧口径），并把 m28 里程碑里
+  "训练家数要涨"那条断言按段的作用域收口（`m28b_victory` 起跑的段改用存档级证据 + 不减计数）。
+  对拍：与抓前快照 **70 档逐字节相同**、新增 `m28b_victory`/`m28_indigo` 两档，只有 manifest
+  的账目动了。逐条账见 `docs/regression-m1064/notes.md` §7/§9。
+* **电池 22 阶段全过**（最近一轮 **34 分 29 秒、exit 0**，证据 `/tmp/m1064/battery/`；
   M1056 起多了一档秒级的 `bgm_audit`：91 首逐首 rate/位深/循环点/前奏 + 总量 ≤64 MiB）。
 * **网页版**：https://liuyanghejerry.github.io/open-pokefirered/ —— 用
   `make -C crates/firered-web deploy` 发布当前工作树的 release（流程见

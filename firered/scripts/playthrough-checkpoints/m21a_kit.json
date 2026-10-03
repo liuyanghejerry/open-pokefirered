@@ -6,14 +6,14 @@
   "party": [
     {
       "species": "CHARIZARD",
-      "level": 47,
-      "max_hp": 135,
-      "hp": 135,
-      "attack": 91,
-      "defense": 86,
-      "speed": 125,
-      "sp_atk": 115,
-      "sp_def": 86,
+      "level": 48,
+      "max_hp": 138,
+      "hp": 138,
+      "attack": 93,
+      "defense": 88,
+      "speed": 127,
+      "sp_atk": 118,
+      "sp_def": 88,
       "type_ids": [
         10,
         2
@@ -37,7 +37,7 @@
         ]
       ],
       "status": null,
-      "exp": 102699,
+      "exp": 103452,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 214,
+      "friendship": 217,
       "ivs": [
         0,
         0,
@@ -69,11 +69,11 @@
       "egg_steps": 0,
       "evs": [
         45,
-        66,
-        73,
-        229,
-        70,
-        15
+        65,
+        72,
+        226,
+        72,
+        16
       ],
       "pp_ups": [
         0,
@@ -86,14 +86,14 @@
     },
     {
       "species": "ODDISH",
-      "level": 19,
-      "max_hp": 48,
-      "hp": 48,
-      "attack": 21,
-      "defense": 30,
-      "speed": 18,
-      "sp_atk": 38,
-      "sp_def": 30,
+      "level": 20,
+      "max_hp": 51,
+      "hp": 51,
+      "attack": 22,
+      "defense": 31,
+      "speed": 19,
+      "sp_atk": 40,
+      "sp_def": 31,
       "type_ids": [
         12,
         3
@@ -117,7 +117,7 @@
         ]
       ],
       "status": null,
-      "exp": 5404,
+      "exp": 5800,
       "known_moves": [
         "TACKLE"
       ],
@@ -126,7 +126,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 112,
+      "friendship": 113,
       "ivs": [
         13,
         1,
@@ -147,7 +147,7 @@
       "egg_steps": 0,
       "evs": [
         9,
-        1,
+        2,
         4,
         11,
         1,
@@ -195,7 +195,7 @@
         ]
       ],
       "status": null,
-      "exp": 11513,
+      "exp": 11778,
       "known_moves": [
         "TACKLE"
       ],
@@ -204,7 +204,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 138,
+      "friendship": 137,
       "ivs": [
         22,
         18,
@@ -227,7 +227,7 @@
         0,
         46,
         0,
-        75,
+        76,
         2,
         0
       ],
@@ -282,7 +282,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 157,
+      "friendship": 156,
       "ivs": [
         17,
         19,
@@ -350,6 +350,10 @@
         1
       ],
       [
+        "ANTIDOTE",
+        2
+      ],
+      [
         "LIFT_KEY",
         1
       ],
@@ -366,10 +370,6 @@
         1
       ],
       [
-        "HYPER_POTION",
-        8
-      ],
-      [
         "REVIVE",
         1
       ],
@@ -384,6 +384,10 @@
       [
         "MASTER_BALL",
         1
+      ],
+      [
+        "HYPER_POTION",
+        8
       ]
     ],
     "kind": "Field"
@@ -456,8 +460,9 @@
     "BEAUTY_LORI",
     "TEAM_ROCKET_GRUNT_7",
     "TEAM_ROCKET_GRUNT_18",
-    "TEAM_ROCKET_GRUNT_12",
     "TEAM_ROCKET_GRUNT_13",
+    "TEAM_ROCKET_GRUNT_12",
+    "TEAM_ROCKET_GRUNT_8",
     "TEAM_ROCKET_GRUNT_16",
     "TEAM_ROCKET_GRUNT_17",
     "BOSS_GIOVANNI",
@@ -467,6 +472,7 @@
     "CHANNELER_LAUREL",
     "CHANNELER_JODY",
     "CHANNELER_PAULA",
+    "CHANNELER_RUTH",
     "CHANNELER_KARINA",
     "CHANNELER_JENNIFER",
     "CHANNELER_EMILIA",
@@ -478,14 +484,14 @@
     "TEAM_ROCKET_GRUNT_38",
     "SCIENTIST_ED",
     "TEAM_ROCKET_GRUNT_25",
-    "RIVAL_SILPH_SQUIRTLE",
     "SCIENTIST_BEAU",
+    "RIVAL_SILPH_SQUIRTLE",
     "TEAM_ROCKET_GRUNT_41",
     "BOSS_GIOVANNI_2"
   ],
   "picked_items": [],
   "ledges_hopped": 5,
-  "money": 6724,
+  "money": 7908,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -751,7 +757,7 @@
     ],
     [
       "GAME_STAT_USED_POKECENTER",
-      74
+      76
     ],
     [
       "GAME_STAT_USED_CUT",
@@ -985,7 +991,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      2
+      4
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1110,8 +1116,8 @@
     7,
     4
   ],
-  "total_steps": 18267,
-  "play_frames": 2428712,
+  "total_steps": 18140,
+  "play_frames": 2467440,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [
