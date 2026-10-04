@@ -222,11 +222,14 @@ pub fn make_egg(
         let parent = if rng.next(2) == 0 { a } else { b };
         ivs[stat] = parent.ivs[stat];
     }
-    let tail: Vec<&str> = {
-        let learned = growth.moves_at_level(&species, 5);
-        learned.iter().rev().take(4).rev().copied().collect()
-    };
-    let mut egg = Mon::new_with_ivs(dex, &species, 5, &tail, ivs);
+    // `CreateEgg` (src/daycare.c:1087-1091) is `CreateMon(..., EGG_HATCH_LEVEL
+    // == 5, ...)`, so the four base moves are `GiveBoxMonInitialMoveset`'s —
+    // the same helper every other freshly created mon uses (M1013 left the raw
+    // tail here because the two rules agree on every species an egg can be;
+    // M1070 closes the last site for uniformity, and the proof is pinned in
+    // the test below).
+    let moves = growth.initial_moveset_at_level(&species, 5);
+    let mut egg = Mon::new_with_ivs(dex, &species, 5, &moves, ivs);
     build_egg_moveset(&mut egg, a, b, dex, growth);
     egg.is_egg = true;
     egg.egg_steps = s.egg_cycles;
@@ -363,6 +366,45 @@ mod tests {
         let ditto = breeder("DITTO", false, 1);
         let egg2 = make_egg(&d, &g, &ditto, &father, &mut rng).expect("ditto egg");
         assert_eq!(egg2.species, "EKANS", "non-Ditto parent's species");
+    }
+
+    /// The egg's four base moves come from the one `CreateMon` rule:
+    /// `CreateEgg` is `CreateMon(..., EGG_HATCH_LEVEL == 5, ...)`
+    /// (src/daycare.c:1087-1091) → `GiveBoxMonInitialMoveset`. `baby_species`
+    /// always lands on a species the two rules agree on at L5 (every baby
+    /// form's level-5 prefix is at most four rows and has no repeats), so
+    /// M1070's switch of `make_egg` to the helper is behaviour-neutral for
+    /// every egg the game can produce; the only species where the raw learnset
+    /// tail and the rule differ at L5 are evolved forms, which can never be
+    /// an egg.
+    #[test]
+    fn egg_base_moves_follow_give_box_mon_initial_moveset() {
+        let d = dex();
+        let g = crate::growth::Growth::load();
+        let mut babies = 0;
+        for species in d.species_names() {
+            let tail: Vec<&str> = g
+                .moves_at_level(&species, 5)
+                .iter()
+                .rev()
+                .take(4)
+                .rev()
+                .copied()
+                .collect();
+            let want = g.initial_moveset_at_level(&species, 5);
+            if tail != want {
+                assert_ne!(
+                    g.baby_species(&species),
+                    species,
+                    "{species} differs at L5 but is not an evolved form"
+                );
+                continue;
+            }
+            if g.baby_species(&species) == species {
+                babies += 1;
+            }
+        }
+        assert!(babies > 200, "the dex's baby forms ({babies})");
     }
 
     /// GetEggSpecies: the baby-most form of the mother's line.

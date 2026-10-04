@@ -2090,14 +2090,17 @@ impl DoubleBattle {
                 }
             }
             // BIDE release: strikes the first living foe for double the
-            // stored damage.
+            // stored damage; a counter that never filled goes to
+            // `BattleScript_BideNoEnergyToAttack` instead
+            // (src/battle_util.c:1497-1507 → data/battle_scripts_1.s:3275-3281,
+            // whose `goto BattleScript_ButItFailed` is the "But it failed!"
+            // line — no damage at all).
             if self
                 .battler(action.side, action.slot)
                 .bide_phase
                 == 3
             {
                 let stored = self.battler(action.side, action.slot).bide_stored;
-                let dmg = (stored * 2).max(1);
                 let name = self
                     .battler(action.side, action.slot)
                     .mon
@@ -2111,6 +2114,11 @@ impl DoubleBattle {
                 }
                 self.messages
                     .push(format!("{name} unleashed its energy!"));
+                if stored == 0 {
+                    self.messages.push("But it failed!".into());
+                    continue;
+                }
+                let dmg = stored * 2;
                 if let Some(&t) = foes.first() {
                     let d = self.battler_mut(action.side.other(), t);
                     d.mon.hp = d.mon.hp.saturating_sub(dmg.min(u16::MAX as u32) as u16);
@@ -11779,6 +11787,61 @@ mod tests333 {
         assert!(db.enemy[0].mon.hp < f0, "release strikes the foe");
         assert!(db.messages.iter().any(|m| m.contains("unleashed")), "{:?}", db.messages);
         assert_eq!(db.player[0].bide_phase, 0);
+    }
+
+    /// BIDE with a counter that never filled: `CANCELLER_BIDE`'s
+    /// `gTakenDmg == 0` arm (src/battle_util.c:1497-1507) goes to
+    /// `BattleScript_BideNoEnergyToAttack` (data/battle_scripts_1.s:3275-3281)
+    /// — the energy line, then `BattleScript_ButItFailed`'s "But it failed!" —
+    /// with no damage at all. The port used to hand out a flat 1.
+    #[test]
+    fn bide_with_no_energy_fails_in_doubles() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("BIDE".to_string(), 10), ("TACKLE".to_string(), 35)];
+        // Nobody damages anybody, so the counter never fills. GROWL is the
+        // move that only moves stat stages — no contact, no damage.
+        b.player[1].mon.moves = vec![("GROWL".to_string(), 40)];
+        b.enemy[0].mon.moves = vec![("GROWL".to_string(), 40)];
+        b.enemy[1].mon.moves = vec![("GROWL".to_string(), 40)];
+        // T1: arm the bide.
+        b.choose_action(&d, &c, 0, "BIDE", 0);
+        b.choose_action(&d, &c, 1, "GROWL", 1);
+        assert_eq!(b.player[0].bide_phase, 1);
+        // T2/T3: the lock keeps charging (phase 1 → 2 → 3).
+        for _ in 0..2 {
+            b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
+            while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
+                b.page();
+            }
+            b.choose_action(&d, &c, 0, "TACKLE", 0);
+            b.choose_action(&d, &c, 1, "GROWL", 1);
+        }
+        assert_eq!(b.player[0].bide_phase, 3, "release armed");
+        b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
+        while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
+            b.page();
+        }
+        // Resolve the empty release: the energy line, then the failure.
+        let f0 = b.enemy[0].mon.hp;
+        let f1 = b.enemy[1].mon.hp;
+        b.choose_action(&d, &c, 0, "BIDE", 0);
+        b.choose_action(&d, &c, 1, "GROWL", 1);
+        let db = b;
+        assert!(
+            db.messages.iter().any(|m| m.contains("unleashed")),
+            "{:?}",
+            db.messages
+        );
+        assert!(
+            db.messages.iter().any(|m| m == "But it failed!"),
+            "{:?}",
+            db.messages
+        );
+        assert_eq!(db.enemy[0].mon.hp, f0, "no damage came out");
+        assert_eq!(db.enemy[1].mon.hp, f1, "not even the other foe is scratched");
+        assert_eq!(db.player[0].bide_phase, 0, "the bide is spent");
     }
 }
 

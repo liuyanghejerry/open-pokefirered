@@ -3,13 +3,22 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1069，2026-10-04）：战斗规则第二批（审计 §3、§6-§11）七条落地** ——
-缠身（MEAN_LOOK/BLOCK/SPIDER_WEB/WRAP/ROOTED）挡逃跑与换人 + ARENA_TRAP 的
-落地豁免、替身挡对手降能力（含 MEMENTO）、CUTE_CHARM 的性别判定（单打）、
-HEAL_BELL/AROMATHERAPY 治整队（含替补）+ SOUNDPROOF、BIDE 的对手侧、
-GRUDGE 台词方向、双打 ENCORE 3-6 / DISABLE 2-5 / SPITE 2-5 的时长与门。
+**当前状态（M1070，2026-10-04）：初始配招的最后一处（`CreateEgg`）+ BIDE 的两条
+边角 + CUTE_CHARM 的 1/3** —— A 段先核对：作业单点名的脚本 `givemon`/游戏内交换/
+漫游者/debug/游戏厅与 5 条手写礼物分支**已经在 M1013（`6641c35d`）统一**到
+`Growth::initial_moveset_at_level`（M1011 的原作规则），本片把剩下的最后一处 ——
+`daycare.rs` 的 `CreateEgg`（`src/daycare.c:1087-1091` 也是 `CreateMon(…, 5, …)`）
+基础四招也收进来：对可孵出的 **228 个宝宝形态行为零变化**（L5 前缀 ≤4 行且无重复），
+37 个差异项全是进化型；B 段收掉 M1069 §9 的两条边角：BIDE 空能量（`gTakenDmg == 0`）
+按原作补 `BattleScript_ButItFailed` 的 "But it failed!"（并像 ROM 一样不再走
+accuracycheck/动画/伤害）、替身吃掉的伤害不再计入 BIDE 累计（单打两处；双打本来就
+对），双打同一脚本的空能量路径一并收；CUTE_CHARM 的接触抽样 30% → 原作的
+`Random() % 3`（1/3；一次抽样的次数不变，所以 RNG 流不移动，只有触发集合变）。
 逐条账（原作行号、改前改后、单测钉什么、门控数字）见
-`docs/regression-m1069/notes.md`。
+`docs/regression-m1070/notes.md`。
+上一片（M1069）是战斗规则第二批（审计 §3、§6-§11）七条：缠身挡逃跑与换人 +
+ARENA_TRAP 落地豁免、替身挡降能力（含 MEMENTO）、CUTE_CHARM 性别、HEAL_BELL 治整队、
+BIDE 对手侧、GRUDGE 台词、双打 ENCORE/DISABLE/SPITE 时长 —— `docs/regression-m1069/notes.md`。
 上一片（M1068）把 **m29（通关）登记进回归表**——四天王 → 冠军 → 殿堂 → credits
 → 回真新镇（`m29_game_clear`）；M1067 的"钱不够"结论被 M1068 修正：冠军房的墙其实
 是 **PP**（`docs/regression-m1068/notes.md` §1/§2）。
@@ -17,8 +26,11 @@ GRUDGE 台词方向、双打 ENCORE 3-6 / DISABLE 2-5 / SPITE 2-5 的时长与�
 `docs/regression-mNNN/notes.md`（每片一目录，含原作依据、逐帧账、门控数字与遗留）。
 本节数字以最新一片为准。
 
-* **单测**：app **1583** passed / 0 failed / 11 ignored、data **323** passed
-  （**M1069 加 12 + 1 条、按原作改写 1 条旧测**：缠身挡跑/换 + ARENA_TRAP 两处豁免、
+* **单测**：app **1587** passed / 0 failed / 11 ignored、data **324** passed
+  （**M1070 加 4 + 1 条、零改写**：BIDE 空能量的台词、BIDE 的替身累计（单打两侧）、
+  双打的同一空能量路径、CUTE_CHARM 的 1/3 触发集合；data +1 是蛋的 `CreateEgg`
+  收进统一规则）。
+  M1069 的数是 1583/323（**M1069 加 12 + 1 条、按原作改写 1 条旧测**：缠身挡跑/换 + ARENA_TRAP 两处豁免、
   替身吃降能力与 MEMENTO 的 "But it had no effect!"、CUTE_CHARM 三支性别、HEAL_BELL
   整队两队、对手 BIDE 的蓄力/反打、双打三处时长与门；data 加 `trapped_runners_cannot_flee`
   并改写 3 条 `try_run` 旧测到 `RunState` 口径）。
@@ -133,20 +145,26 @@ GRUDGE 台词方向、双打 ENCORE 3-6 / DISABLE 2-5 / SPITE 2-5 的时长与�
   重试梯子 8 → 16。实测：打桩档单腿 `--from m28_indigo --until m29_game_clear`
   **PASS 50.9 s**（殿堂 + credits + 回真新镇全绿）；m19 段与农场首刀各自单跑 PASS。
   门控见 `docs/regression-m1068/notes.md` §5。
-* **四道常规门（M1069 实测）**：app **1583** passed / 0 failed / 11 ignored（49.4 s）、
-  data **323** passed（2.0 s）、内容回归 **40/40**（100.8 s）、oracle **79/79 场景 +
-  `strict_ok` + `calibration_ok` + `needs_review` 空**（959.9 s，唯一非零
-  `battle_transition_trainer` 2 px 老账），四份报告都在 `/tmp/m1069/gates/`。
-  本片的单腿 `--from m25_volcano_badge --until m26_earth_badge` **PASS（37.8 s、11 战、
-  0 白屏）**；逐条账见 `docs/regression-m1069/notes.md` §8。
-  （M1068 那一版的数字是 1571/322/40-40/79，见 `docs/regression-m1068/notes.md` §5；
-  M1067 与之一致，见 `docs/regression-m1067/notes.md` §5。）
+* **四道常规门（M1070 实测）**：app **1587** passed / 0 failed / 11 ignored（52.7 s）、
+  data **324** passed（1.9 s）、内容回归 **40/40**（92.4 s）、oracle **79/79 场景 +
+  `strict_ok` + `calibration_ok` + `needs_review` 空**（937.0 s，唯一非零
+  `battle_transition_trainer` 2 px 老账，没有变差），四份报告都在 `/tmp/m1070/gates/`。
+  本片的单腿 `--from m25_volcano_badge --until m26_earth_badge` **PASS（37.7 s、11 战、
+  0 白屏）**；逐条账见 `docs/regression-m1070/notes.md` §6。
+  （M1069 那一版是 1583/323/40-40/79（oracle 959.9 s、单腿 37.8 s），见
+  `docs/regression-m1069/notes.md` §8；M1068 是 1571/322/40-40/79，见
+  `docs/regression-m1068/notes.md` §5。）
 * **抓档（M1068）**：**29/29 里程碑 + 86 档 + manifest**（`scripts/playthrough-checkpoints/`）
   ——基线与 58 轮农场来自 run 7（8994.1 s，死在联盟套装那一步：商城"买几个"封顶 99，
   按 99 分块买就过了），尾巴（m27_strength → m29_game_clear）来自从农场档起跑的
   `tail_capture.py`（343.8 s，`[tail] DONE pass`，`hof 1` / `lastheal` 回真新镇）。
   manifest 的 `provenance` 字段写明了"两次真实走路拼起来"的实情；**一趟到底的线性跑
   仍未做过**（~2.5 小时，留给下一片）。
+* **并行门（M1070）PASS 34/34（29/29 里程碑）**：`--jobs 8 --budget 700`、最慢段
+  **729.9 s**、整趟 **1153.4 s**、723 战 / 18 白屏、`failed: []`
+  （`/tmp/m1070/gates/parallel/first-clear-report.json`）；段数、里程碑数与
+  **723 战 / 18 白屏**都和 M1069 一致（M1069：最慢段 763.0 s、整趟 1227.3 s），
+  两处改动（BIDE 边角、CUTE_CHARM 的模数）各自的抽样次数没变，轨迹没有被掀动。
 * **并行门（M1069）PASS 34/34（29/29 里程碑）**：`--jobs 8 --budget 700`、最慢段
   **763.0 s**（`seg28_m27e_seeker8`）、整趟 **1227.3 s**、723 战 / 18 白屏
   （`/tmp/m1069/gates/parallel/first-clear-report.json`）。战斗规则第二批没有改动
@@ -158,6 +176,13 @@ GRUDGE 台词方向、双打 ENCORE 3-6 / DISABLE 2-5 / SPITE 2-5 的时长与�
   冠军房单独用 `M29_CHAMPION_FLOOR=0.8`（水箭龟 HYDRO PUMP 对 204 血条是 60-78%，
   底线必须高于它；四间房仍用 0.45，否则每回合都在喝药）——见
   `docs/regression-m1068/notes.md` §4.8/§4.9。
+* **电池（M1070）PASS：22 阶段全过、总时长 46 分 58 秒、exit 0**（`/tmp/m1070/battery-run.log`，
+  证据 `/tmp/m1070/battery/`）：app 55 s（1587 / 0 failed / 11 ignored）、data 3 s（324）、
+  web_check 5 s、内容 77 s（40/40）、oracle 933 s（79 场景严格，2 px 老账）、
+  **playthrough 1194 s（34 段 / 29/29 里程碑、最慢段 733.4 s、723 战 / 18 白屏）**、
+  boot/title/menu 26/75/48 s、field_move 323 s、level_up/dex/evolution 13/14/24 s、
+  coverage 1 s + calibrate 9 s、story_text 与四张语料/数据表 ≤1 s、move_anim 18 s、
+  bgm_audit 0 s、blocking REPORT；无 FAIL。逐条账见 `docs/regression-m1070/notes.md` §6.1。
 * **电池（M1069）PASS：22 阶段全过、总时长 44 分 24 秒**（`/tmp/m1069/battery-run.log`，
   证据 `/tmp/m1069/battery/`）：app 55 s（1583/0 failed/11 ignored）、data 2 s（323）、
   web_check 7 s、内容 79 s（40/40）、oracle 912 s（79 场景严格）、**playthrough 1050 s

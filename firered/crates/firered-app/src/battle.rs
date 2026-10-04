@@ -12946,6 +12946,22 @@ impl Battle {
                     } else if *phase == 1 || *phase == 2 {
                         *phase += 1;
                         riders.push(Step::ShowText("Biding its time!".into()));
+                    } else if *stored == 0 {
+                        // `CANCELLER_BIDE`'s empty-counter arm
+                        // (src/battle_util.c:1497-1507) jumps to
+                        // `BattleScript_BideNoEnergyToAttack`
+                        // (data/battle_scripts_1.s:3275-3281): the same
+                        // unleashed-energy line the damaging release prints,
+                        // then `goto BattleScript_ButItFailed` (:2054-2059 →
+                        // `STRINGID_BUTITFAILED` "But it failed!"). No
+                        // accuracycheck, no attackanimation, no damage — so
+                        // leave here instead of falling through to the ordinary
+                        // strike channel below.
+                        steps.push(Step::ShowText("The bide attack returned!".into()));
+                        steps.push(Step::ShowText("But it failed!".into()));
+                        *phase = 0;
+                        *lock = None;
+                        return;
                     } else {
                         released = (*stored * 2).min(u16::MAX as u32) as u16;
                         riders.push(Step::ShowText("The bide attack returned!".into()));
@@ -13590,8 +13606,11 @@ impl Battle {
                             riders.insert(0, Step::ShowText("A critical hit!".into()));
                         }
                         // Contact abilities: after a contact hit the DEFENDER may
-                // inflict a status on the attacker (STATIC/CUTE_CHARM/
-                // FLAME_BODY at 30%).
+                // inflict a status on the attacker. CUTE_CHARM rolls
+                // `Random() % 3` in its own branch below; the STATUS trio
+                // (STATIC / FLAME_BODY / POISON_POINT) still reads a 30%
+                // approximation — the ROM's own `% 3` there is one of the
+                // leftovers recorded in docs/regression-m1070.
                 if mv.makes_contact && e > 0 {
                     let defender_ability = if attacker_is_player {
                         b.enemy.ability.as_deref()
@@ -13656,7 +13675,9 @@ impl Battle {
                     // (battle_script_commands.c:2073), and the two battlers
                     // must be of opposite, non-genderless sexes (:2074-2077).
                     // The roll sits where the ROM's own `(Random() % 3) == 0`
-                    // does — ahead of the two vetoes.
+                    // does — ahead of the two vetoes — and is one draw of the
+                    // same stream either way (EncounterRng::next advances the
+                    // LCG once, whatever the bound).
                     let attacker_oblivious = abilities::oblivious(if attacker_is_player {
                         b.player.ability.as_deref()
                     } else {
@@ -13670,7 +13691,7 @@ impl Battle {
                     let compatible =
                         matches!((att_gender, def_gender), (Some(a), Some(d)) if a != d);
                     if defender_ability == Some("CUTE_CHARM")
-                        && b.rng.next(10) < 3
+                        && b.rng.next(3) == 0
                         && !attacker_oblivious
                         && compatible
                     {
@@ -13948,6 +13969,12 @@ impl Battle {
 
             if !missed && eff_x10 > 0 && damage > 0 {
                 if attacker_is_player {
+                    // `Cmd_datahpupdate`'s substitute branch
+                    // (battle_script_commands.c:1763-1785) never touches
+                    // `gTakenDmg`: a hit the doll ate does not feed a BIDE
+                    // counter, even when the doll breaks on it. Captured here
+                    // because the branch below can zero `enemy_sub`.
+                    let enemy_had_sub = b.enemy_sub > 0;
                     if b.enemy_sub > 0 {
                         let take = damage.min(b.enemy_sub);
                         b.enemy_sub -= take;
@@ -13980,7 +14007,7 @@ impl Battle {
                     // counter (Cmd_datahpupdate's `gTakenDmg +=`,
                     // src/battle_script_commands.c:1804). Any phase but 0 is
                     // a live bide — the counter only resets at `setbide`.
-                    if b.enemy_bide_phase != 0 {
+                    if b.enemy_bide_phase != 0 && !enemy_had_sub {
                         b.enemy_bide_stored = b.enemy_bide_stored.saturating_add(damage as u32);
                     }
                     // COLOR_CHANGE (battle_script_commands.c:1967-1980): a
@@ -14225,6 +14252,9 @@ impl Battle {
                         }
                     }
                 } else {
+                    // Same substitute rule as the player-strikes branch above:
+                    // `Cmd_datahpupdate`'s doll branch never feeds `gTakenDmg`.
+                    let player_had_sub = b.player_sub > 0;
                     if b.player_sub > 0 {
                         let take = damage.min(b.player_sub);
                         b.player_sub -= take;
@@ -14267,7 +14297,7 @@ impl Battle {
                             mv.move_type.strip_prefix("TYPE_").unwrap_or(&mv.move_type)
                         )));
                     }
-                    if b.bide_phase != 0 {
+                    if b.bide_phase != 0 && !player_had_sub {
                         b.bide_stored = b.bide_stored.saturating_add(damage as u32);
                     }
                     if b.player.hp == 0 && b.player_endure {
@@ -36511,6 +36541,109 @@ mod tests {
         assert!(b.enemy_bide_lock.is_none());
     }
 
+    /// BIDE with an empty counter: `CANCELLER_BIDE`'s
+    /// `gTakenDmg == 0` arm (src/battle_util.c:1497-1507) jumps to
+    /// `BattleScript_BideNoEnergyToAttack` (data/battle_scripts_1.s:3275-3281),
+    /// which prints the unleashed-energy line and then `goto
+    /// BattleScript_ButItFailed` (:2054-2059 → `STRINGID_BUTITFAILED`, "But it
+    /// failed!") — no accuracycheck, no attackanimation, no damage. The port
+    /// printed the release line alone and still fell through the strike
+    /// channel for 0.
+    #[test]
+    fn bide_with_no_energy_fails() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "WOBBUFFET", 30, &["BIDE"])];
+        let mut b = Battle::new(&d, party, "SNORLAX", 30, 4);
+        b.player.hp = 2000;
+        b.player.max_hp = 2000;
+        b.enemy.hp = 2000;
+        b.enemy.max_hp = 2000;
+        // The foe never touches the bider, so the counter stays empty.
+        b.enemy.moves = vec![("SPLASH".into(), 40)];
+        let s1 = b.plan_turn(&d, &c, "BIDE");
+        assert!(
+            s1.iter().any(|s| matches!(s, Step::ShowText(t) if t == "Biding its time!")),
+            "turn 1 arms the bide"
+        );
+        let s2 = b.plan_turn(&d, &c, "TACKLE");
+        assert!(
+            s2.iter().any(|s| matches!(s, Step::ShowText(t) if t == "Biding its time!")),
+            "the lock keeps charging"
+        );
+        assert_eq!(b.bide_stored, 0, "nothing was banked");
+        // Release turn: the energy line, then the failed move; the foe is
+        // untouched and the bide is spent.
+        let before = b.enemy.hp;
+        let s3 = b.plan_turn(&d, &c, "TACKLE");
+        assert!(
+            s3.iter().any(|s| matches!(s, Step::ShowText(t) if t == "The bide attack returned!")),
+            "the unleashed-energy line still prints"
+        );
+        assert!(
+            s3.iter().any(|s| matches!(s, Step::ShowText(t) if t == "But it failed!")),
+            "BattleScript_BideNoEnergyToAttack's failed line"
+        );
+        assert_eq!(b.enemy.hp, before, "no damage came out");
+        assert_eq!(b.bide_phase, 0, "the bide is spent");
+        assert!(b.bide_lock.is_none());
+    }
+
+    /// `Cmd_datahpupdate`'s substitute branch (src/battle_script_commands.c:
+    /// 1763-1785) never adds to `gTakenDmg` — a hit the doll ate feeds no BIDE
+    /// counter, on either side of the field. The port banked the full damage.
+    #[test]
+    fn bide_ignores_damage_eaten_by_a_substitute() {
+        let d = dex();
+        let c = chart();
+        // Player side: WOBBUFFET bides behind a doll; the foe's hit lands on
+        // the doll, so the release that follows has no energy.
+        let party = vec![Mon::new(&d, "WOBBUFFET", 30, &["BIDE"])];
+        let mut b = Battle::new(&d, party, "SNORLAX", 30, 4);
+        b.player.hp = 2000;
+        b.player.max_hp = 2000;
+        b.enemy.hp = 2000;
+        b.enemy.max_hp = 2000;
+        b.player.speed = 200;
+        b.enemy.moves = vec![("TACKLE".into(), 35)];
+        let _ = b.plan_turn(&d, &c, "BIDE");
+        // The foe's own hit on the arming turn banked (BIDE was up before it
+        // landed); the doll goes up for the *next* turn's hit only.
+        let banked = b.bide_stored;
+        assert!(banked > 0, "the arming turn's hit banked");
+        b.player_sub = 500;
+        let _ = b.plan_turn(&d, &c, "TACKLE");
+        assert!(b.player_sub < 500, "the doll took the hit");
+        assert_eq!(b.bide_stored, banked, "the doll ate it; nothing banked");
+        // Control: the same turn without the doll banks the damage.
+        let party2 = vec![Mon::new(&d, "WOBBUFFET", 30, &["BIDE"])];
+        let mut b2 = Battle::new(&d, party2, "SNORLAX", 30, 4);
+        b2.player.hp = 2000;
+        b2.player.max_hp = 2000;
+        b2.enemy.hp = 2000;
+        b2.enemy.max_hp = 2000;
+        b2.player.speed = 200;
+        b2.enemy.moves = vec![("TACKLE".into(), 35)];
+        let _ = b2.plan_turn(&d, &c, "BIDE");
+        let _ = b2.plan_turn(&d, &c, "TACKLE");
+        assert!(b2.bide_stored > 0, "without a doll the counter fills");
+        // Foe side: the same rule behind the foe's own doll.
+        let party3 = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])];
+        let mut b3 = Battle::new(&d, party3, "PIDGEY", 22, 7);
+        b3.enemy.moves = vec![("BIDE".into(), 20)];
+        b3.enemy.hp = 2000;
+        b3.enemy.max_hp = 2000;
+        b3.player.hp = 3000;
+        b3.player.max_hp = 3000;
+        b3.player.speed = 200;
+        let _ = b3.plan_turn(&d, &c, "TACKLE");
+        assert_eq!(b3.enemy_bide_phase, 2, "the foe is charging");
+        b3.enemy_sub = 500;
+        let _ = b3.plan_turn(&d, &c, "TACKLE");
+        assert!(b3.enemy_sub < 500, "the foe's doll took the hit");
+        assert_eq!(b3.enemy_bide_stored, 0, "the foe's counter stays empty too");
+    }
+
     /// MIRROR COAT: special-attack reflection (double).
     #[test]
     fn mirror_coat_reflects_special() {
@@ -37175,6 +37308,55 @@ mod tests {
             }
         }
         assert_eq!(oblivious, 0, "OBLIVIOUS is immune");
+    }
+
+    /// CUTE_CHARM's roll is the ROM's `(Random() % 3) == 0`
+    /// (src/battle_util.c:2073) — one draw of the stream, 1/3 — not the port's
+    /// earlier `next(10) < 3` (30%). The roll stays one draw either way, so
+    /// the *stream* does not shift; only which seeds fire does. On this board
+    /// the canonical firing set under the ROM rule is the 13 seeds below —
+    /// measured, and different from the 12 the old 30% rule fired
+    /// ([4, 8, 12, 15, 16, 19, 23, 27, 30, 31, 34, 38]): seeds 15/19/23/27/31
+    /// only fired before, 3/7/11/25/29/39 only fire now. The count alone would
+    /// not separate the rules (13 vs 14 in the model), hence the whole set.
+    #[test]
+    fn cute_charm_rolls_one_in_three() {
+        let d = dex();
+        let c = chart();
+        let board = |seed: u32| {
+            let party = vec![Mon::new(&d, "NIDORAN_M", 25, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, "NIDORAN_F", 24, seed);
+            b.enemy.ability = Some("CUTE_CHARM".into());
+            b.enemy.hp = 400;
+            b.enemy.max_hp = 400;
+            b.player.speed = 200;
+            b.enemy.moves = vec![("TACKLE".into(), 35)];
+            b
+        };
+        let fires: Vec<u32> = (0..40u32)
+            .filter(|seed| {
+                let mut b = board(*seed);
+                b.plan_turn(&d, &c, "TACKLE");
+                b.player_love > 0
+            })
+            .collect();
+        assert_eq!(
+            fires,
+            vec![3, 4, 7, 8, 11, 12, 16, 25, 29, 30, 34, 38, 39],
+            "the ROM's `% 3` fires this canonical set"
+        );
+        // The two rules part ways on these seeds, spelled out so a revert to
+        // 30% is caught even if the set above is re-pinned carelessly.
+        for seed in [3u32, 7, 11, 25, 29, 39] {
+            let mut b = board(seed);
+            b.plan_turn(&d, &c, "TACKLE");
+            assert!(b.player_love > 0, "seed {seed} is `% 3`-only");
+        }
+        for seed in [15u32, 19, 23, 27, 31] {
+            let mut b = board(seed);
+            b.plan_turn(&d, &c, "TACKLE");
+            assert!(b.player_love == 0, "seed {seed} was 30%-only");
+        }
     }
 
     /// TEETER_DANCE: confuses every battler (inflict path approximation).
