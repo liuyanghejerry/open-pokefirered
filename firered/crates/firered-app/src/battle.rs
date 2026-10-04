@@ -11,8 +11,9 @@
 use firered_data::abilities;
 use firered_data::battle::{
     accuracy_eff, calc_damage_ctx, crit_rolls, crit_stage, hidden_power, move_effect,
-    move_hits, move_high_crit, residual_damage, roll_sleep_duration, run_check, secondary_triggers,
-    try_run, MoveEffect, RunCheck, RunState, StatKind, StatStages, StatusCondition, TypeChart,
+    move_hits, move_high_crit, residual_damage, roll_sleep_duration, run_check, run_is_free,
+    secondary_triggers, try_run, MoveEffect, RunCheck, RunState, StatKind, StatStages,
+    StatusCondition, TypeChart,
 };
 use firered_data::pokedex::{Mon, Pokedex};
 use firered_data::LatinFont;
@@ -2331,13 +2332,15 @@ pub enum Step {
     },
     /// `playanimation BS_ATTACKER, B_ANIM_…_HIT` (M1072): a delayed landing's
     /// own animation out of the **general** table (`gBattleAnims_General`) —
-    /// today the only such beat is FUTURE_SIGHT's `General_FutureSightHit`
-    /// (`BattleScript_MonTookFutureAttack`, data/battle_scripts_1.s:3471-3480).
-    /// Unlike [`Step::Attack`] there is no line to print and no damage to
-    /// carry: the "took the … attack!" page is its own step before this one,
-    /// and the strike chain below waits the animation out.
+    /// the pair FUTURE_SIGHT's `General_FutureSightHit` / DOOM_DESIRE's
+    /// `General_DoomDesireHit` (`BattleScript_MonTookFutureAttack`,
+    /// data/battle_scripts_1.s:3471-3480).  Unlike [`Step::Attack`] there is
+    /// no line to print and no damage to carry: the "took the … attack!" page
+    /// is its own step before this one, and the strike chain below waits the
+    /// animation out.
     PlayLabelAnim {
-        /// The general table's label (`General_FutureSightHit`).
+        /// The general table's label (`General_FutureSightHit` /
+        /// `General_DoomDesireHit`).
         label: &'static str,
         /// The landing script's `BS_ATTACKER` — the side the delayed move was
         /// used from, which is the animation's attacker.
@@ -10267,6 +10270,10 @@ impl Battle {
                         dmg = 1;
                     }
                     *hp = hp.saturating_sub(dmg as u16);
+                    // `BattleScript_DoSelfConfusionDmg`'s `datahpupdate
+                    // BS_ATTACKER` (:3750-3751) feeds the confused mon's BIDE
+                    // counter (it carries HITMARKER_IGNORE_SUBSTITUTE).
+                    b.bide_feed(attacker_is_player, dmg);
                     steps.push(Step::Attack {
                         attacker_is_player,
                         move_name: "CONFUSION".into(),
@@ -10778,8 +10785,12 @@ impl Battle {
                         } else {
                             b.player_cursed = true;
                         }
-                        // The user cuts half its HP to lay the curse.
+                        // The user cuts half its HP to lay the curse
+                        // (`BattleScript_DoGhostCurse`'s own
+                        // `datahpupdate BS_ATTACKER`, :1521-1522 — it carries
+                        // HITMARKER_IGNORE_SUBSTITUTE).
                         let cut = (atk_side.max_hp / 2).max(1);
+                        b.bide_feed(attacker_is_player, cut as u32);
                         if attacker_is_player {
                             b.player.hp = b.player.hp.saturating_sub(cut);
                         } else {
@@ -12027,6 +12038,12 @@ impl Battle {
             if matches!(move_effect(&mv), MoveEffect::PainSplit) {
                 if b.player.hp != b.enemy.hp {
                     let avg = ((b.player.hp as u32 + b.enemy.hp as u32) / 2) as u16;
+                    // `BattleScript_EffectPainSplit` (:1245/:1248) is a pair of
+                    // `datahpupdate`s: the side the split *drops* banks the
+                    // difference, the side it heals does not (`gBattleMoveDamage
+                    // < 0` never accumulates).
+                    b.bide_feed(true, b.player.hp.saturating_sub(avg) as u32);
+                    b.bide_feed(false, b.enemy.hp.saturating_sub(avg) as u32);
                     b.player.hp = avg;
                     b.enemy.hp = avg;
                     steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
@@ -12045,20 +12062,28 @@ impl Battle {
             // BELLY_DRUM: halve own HP, maximise the Attack stage (+6);
             // fails when HP is too low or Attack is already at max.
             if matches!(move_effect(&mv), MoveEffect::BellyDrum) {
-                let (hp, max_hp, stages, name) = if attacker_is_player {
+                let (hp, max_hp, atk_stage, name) = if attacker_is_player {
                     let name = b.player.display_name().to_string();
-                    (&mut b.player.hp, b.player.max_hp, &mut b.player_stages, name)
+                    (b.player.hp, b.player.max_hp, b.player_stages.attack, name)
                 } else {
                     let name = b.enemy.display_name().to_string();
-                    (&mut b.enemy.hp, b.enemy.max_hp, &mut b.enemy_stages, name)
+                    (b.enemy.hp, b.enemy.max_hp, b.enemy_stages.attack, name)
                 };
                 let half = (max_hp / 2).max(1);
-                if *hp > half && stages.attack < 6 {
+                if hp > half && atk_stage < 6 {
                     steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                         dyn_power: None,
                     });
-                    *hp -= half;
-                    stages.attack = 6;
+                    if attacker_is_player {
+                        b.player.hp = hp - half;
+                        b.player_stages.attack = 6;
+                    } else {
+                        b.enemy.hp = hp - half;
+                        b.enemy_stages.attack = 6;
+                    }
+                    // `BattleScript_EffectBellyDrum`'s `datahpupdate
+                    // BS_ATTACKER` (:1780-1781) banks the self-cut too.
+                    b.bide_feed(attacker_is_player, half as u32);
                     steps.push(Step::ShowText(format!(
                         "{} cut its own HP and maximized its ATTACK!",
                         name
@@ -12826,6 +12851,11 @@ impl Battle {
                         b.enemy_took_special * 2
                     };
                     if reflects > 0 {
+                        // `BattleScript_EffectMirrorCoat` (:1797-1805) lands
+                        // through `BattleScript_HitFromAtkAnimation`'s
+                        // `datahpupdate BS_TARGET` (:263): the struck side's
+                        // BIDE counter banks it.
+                        b.bide_feed(!attacker_is_player, reflects as u32);
                         if attacker_is_player {
                             b.enemy.hp = b.enemy.hp.saturating_sub(reflects);
                             if b.enemy.hp == 0 {
@@ -12927,6 +12957,10 @@ impl Battle {
                         b.enemy_took_phys * 2
                     };
                     if reflects > 0 {
+                        // `BattleScript_EffectCounter` (:1213-1221) lands
+                        // through `BattleScript_HitFromAtkAnimation`'s own
+                        // `datahpupdate BS_TARGET` (:263), as MIRROR_COAT does.
+                        b.bide_feed(!attacker_is_player, reflects as u32);
                         if attacker_is_player {
                             b.enemy.hp = b.enemy.hp.saturating_sub(reflects);
                             if b.enemy.hp == 0 {
@@ -13072,12 +13106,17 @@ impl Battle {
                         let cost = (b.player.max_hp / 4).max(1);
                         if b.player.hp > cost && b.player_sub == 0 {
                             b.player.hp = b.player.hp - cost;
+                            // The doll's own HP cost is `BattleScript_SubstituteAnim`'s
+                            // `datahpupdate BS_ATTACKER` (:1095-1096), so it
+                            // feeds the user's BIDE counter.
+                            b.bide_feed(true, cost as u32);
                             b.player_sub = cost;
                             ok = true;
                         }
                     } else if b.enemy.hp > b.enemy.max_hp / 4 && b.enemy_sub == 0 {
                         let cost = (b.enemy.max_hp / 4).max(1);
                         b.enemy.hp = b.enemy.hp - cost;
+                        b.bide_feed(false, cost as u32);
                         b.enemy_sub = cost;
                         ok = true;
                     }
@@ -13238,6 +13277,9 @@ impl Battle {
                         // self-damage; net ~ max/8, cap max/2).
                         if matches!(move_effect(&mv), MoveEffect::RecoilIfMiss) {
                             let crash = ((if attacker_is_player { b.player.max_hp } else { b.enemy.max_hp }) / 8).max(1);
+                            // `BattleScript_MoveMissedDoDamage` (:868) is a
+                            // `datahpupdate BS_ATTACKER` too.
+                            b.bide_feed(attacker_is_player, crash as u32);
                             let dead = if attacker_is_player {
                                 b.player.hp = b.player.hp.saturating_sub(crash);
                                 b.player.hp == 0
@@ -13701,28 +13743,38 @@ impl Battle {
                             riders.insert(0, Step::ShowText("A critical hit!".into()));
                         }
                         // Contact abilities: after a contact hit the DEFENDER may
-                // inflict a status on the attacker. CUTE_CHARM rolls
-                // `Random() % 3` in its own branch below; the STATUS trio
-                // (STATIC / FLAME_BODY / POISON_POINT) still reads a 30%
-                // approximation — the ROM's own `% 3` there is one of the
-                // leftovers recorded in docs/regression-m1070.
+                // inflict a status on the attacker. Every roll is the ROM's
+                // own: `(Random() % 3) == 0` for POISON_POINT / STATIC /
+                // FLAME_BODY (src/battle_util.c:2026 / :2041 / :2056 — one
+                // draw each, and the draw sits *after* the hp / contact gates
+                // in each `&&` chain), CUTE_CHARM's own `% 3` in the branch
+                // below, and EFFECT_SPORE's `(Random() % 10) == 0` followed by
+                // the `do { Random() & 3 } while (== 0)` status pick
+                // (:2003-2008) — that loop is the one place a contact ability
+                // spends more than one draw, and it only runs once the
+                // 1-in-10 gate is open.
                 if mv.makes_contact && e > 0 {
                     let defender_ability = if attacker_is_player {
-                        b.enemy.ability.as_deref()
+                        b.enemy.ability.clone()
                     } else {
-                        b.player.ability.as_deref()
+                        b.player.ability.clone()
                     };
-                    let inflict = match defender_ability {
-                        Some("STATIC") if b.rng.next(10) < 3 => Some(StatusCondition::Paralysis),
-                        Some("FLAME_BODY") if b.rng.next(10) < 3 => Some(StatusCondition::Burn),
-                        Some("POISON_POINT") if b.rng.next(10) < 3 => Some(StatusCondition::Poison),
-                        // EFFECT_SPORE (Gen3): poison / paralysis / sleep in
-                        // equal thirds at 30% (battle ability slot).
-                        Some("EFFECT_SPORE") if b.rng.next(10) < 3 => {
-                            match b.rng.next(3) {
-                                0 => Some(StatusCondition::Poison),
-                                1 => Some(StatusCondition::Paralysis),
-                                _ => Some(StatusCondition::Sleep(roll_sleep_duration(b.rng.next(4)))),
+                    let inflict = match defender_ability.as_deref() {
+                        Some("STATIC") if b.rng.next(3) == 0 => Some(StatusCondition::Paralysis),
+                        Some("FLAME_BODY") if b.rng.next(3) == 0 => Some(StatusCondition::Burn),
+                        Some("POISON_POINT") if b.rng.next(3) == 0 => Some(StatusCondition::Poison),
+                        // EFFECT_SPORE: the `& 3` loop never settles on 0 —
+                        // 1 = SLEEP, 2 = POISON, 3 (+2, MOVE_EFFECT_BURN →
+                        // MOVE_EFFECT_PARALYSIS) = the burn byte's paralysis.
+                        Some("EFFECT_SPORE") if b.rng.next(10) == 0 => {
+                            let mut pick = b.rng.next(4);
+                            while pick == 0 {
+                                pick = b.rng.next(4);
+                            }
+                            match pick {
+                                1 => Some(StatusCondition::Sleep(roll_sleep_duration(b.rng.next(4)))),
+                                2 => Some(StatusCondition::Poison),
+                                _ => Some(StatusCondition::Paralysis),
                             }
                         }
                         _ => None,
@@ -13741,23 +13793,31 @@ impl Battle {
                     // ROUGH_SKIN: every contact hit costs the attacker
                     // maxHP/16, min 1 (src/battle_util.c:1982-1996 — M526
                     // 勘误：此前按 1/8 计）。
-                    if defender_ability == Some("ROUGH_SKIN") {
+                    if defender_ability.as_deref() == Some("ROUGH_SKIN") {
                         let name = if attacker_is_player {
                             b.player.display_name().to_string()
                         } else {
                             b.enemy.display_name().to_string()
                         };
                         let (a_hp, a_max) = if attacker_is_player {
-                            (&mut b.player.hp, b.player.max_hp)
+                            (b.player.hp, b.player.max_hp)
                         } else {
-                            (&mut b.enemy.hp, b.enemy.max_hp)
+                            (b.enemy.hp, b.enemy.max_hp)
                         };
                         let recoil = abilities::rough_skin_damage(a_max);
-                        *a_hp = a_hp.saturating_sub(recoil);
+                        let left = a_hp.saturating_sub(recoil);
+                        if attacker_is_player {
+                            b.player.hp = left;
+                        } else {
+                            b.enemy.hp = left;
+                        }
+                        // `BattleScript_RoughSkinActivates` (:4149-4150) is a
+                        // `datahpupdate BS_ATTACKER` of the contact attacker.
+                        b.bide_feed(attacker_is_player, recoil as u32);
                         riders.push(Step::ShowText(
                             format!("{name} was hurt by the rough skin!"),
                         ));
-                        if *a_hp == 0 {
+                        if left == 0 {
                             riders.push(Step::Faint { enemy_fainted: !attacker_is_player });
                             riders.push(Step::End(if attacker_is_player {
                                 BattleOutcome::Lost
@@ -13785,7 +13845,7 @@ impl Battle {
                     };
                     let compatible =
                         matches!((att_gender, def_gender), (Some(a), Some(d)) if a != d);
-                    if defender_ability == Some("CUTE_CHARM")
+                    if defender_ability.as_deref() == Some("CUTE_CHARM")
                         && b.rng.next(3) == 0
                         && !attacker_oblivious
                         && compatible
@@ -14099,11 +14159,11 @@ impl Battle {
                     }
                     b.enemy_last_hit_type = Some(mv.type_id);
                     // BIDE: damage dealt to a charging bider feeds its
-                    // counter (Cmd_datahpupdate's `gTakenDmg +=`,
-                    // src/battle_script_commands.c:1804). Any phase but 0 is
-                    // a live bide — the counter only resets at `setbide`.
-                    if b.enemy_bide_phase != 0 && !enemy_had_sub {
-                        b.enemy_bide_stored = b.enemy_bide_stored.saturating_add(damage as u32);
+                    // counter — any phase but 0 is a live bide, and the
+                    // counter only resets at `setbide` — unless the doll ate
+                    // it (see `bide_feed`).
+                    if !enemy_had_sub {
+                        b.bide_feed(false, damage as u32);
                     }
                     // COLOR_CHANGE (battle_script_commands.c:1967-1980): a
                     // damaging hit retypes the bearer to the striking type.
@@ -14392,8 +14452,8 @@ impl Battle {
                             mv.move_type.strip_prefix("TYPE_").unwrap_or(&mv.move_type)
                         )));
                     }
-                    if b.bide_phase != 0 && !player_had_sub {
-                        b.bide_stored = b.bide_stored.saturating_add(damage as u32);
+                    if !player_had_sub {
+                        b.bide_feed(true, damage as u32);
                     }
                     if b.player.hp == 0 && b.player_endure {
                         b.player.hp = 1;
@@ -14656,6 +14716,10 @@ impl Battle {
                 };
                 if let Some(frac) = recoil_frac {
                     let rec = (damage as u32 / frac).max(1) as u16;
+                    // `BattleScript_DoRecoil` (:3903-3905) runs its
+                    // `datahpupdate BS_ATTACKER` with HITMARKER_IGNORE_SUBSTITUTE,
+                    // so the recoil always feeds the recoiling mon's counter.
+                    b.bide_feed(attacker_is_player, rec as u32);
                     if attacker_is_player {
                         // The recoiling side's *own* box holds the value it had
                         // before the recoil while the animation plays and
@@ -14796,6 +14860,9 @@ impl Battle {
                         } else {
                             b.enemy.hp = new_hp;
                         }
+                        // The flipped drain is `BattleScript_AbsorbUpdateHp`'s
+                        // `datahpupdate BS_ATTACKER` (:355) on the drainer.
+                        b.bide_feed(attacker_is_player, amount as u32);
                         steps.push(Step::ShowText(format!(
                             "{ooze_name} sucked up the liquid ooze!"
                         )));
@@ -14900,20 +14967,33 @@ if let Some(mut shot) = self.future_shot.take() {
                 // `datahpupdate`.
                 let dmg = firered_data::damage_spread(shot.damage as u32, self.rng.next(16) as u8)
                     .min(u16::MAX as u32) as u16;
+                // `BattleScript_DoFutureAttackHit`'s `datahpupdate BS_TARGET`
+                // (:3481) feeds the struck side's BIDE counter like any other
+                // landed hit.
+                self.bide_feed(!shot.attacker_is_player, dmg as u32);
                 let struck_side = if shot.attacker_is_player { &mut self.enemy } else { &mut self.player };
                 struck_side.hp = struck_side.hp.saturating_sub(dmg);
-                // `playanimation BS_ATTACKER, B_ANIM_FUTURE_SIGHT_HIT`
-                // (data/battle_scripts_1.s:3472): the blast's own animation,
-                // the beat between `adjustnormaldamage2` and the
-                // `hitanimation`/`datahpupdate` pair.  `BS_ATTACKER` is the
-                // side the shot was used from; the animation's target is the
-                // side it struck, which the script's own opening
-                // `AnimTask_SetAnimTargetToBattlerTarget` redirects it to
-                // (M1072).  DOOM_DESIRE's twin (`:3475`) has no label here yet
-                // — its effect is not mapped, so this landing is FUTURE_SIGHT's
-                // only (`docs/regression-m1048 §5`).
+                // `playanimation BS_ATTACKER, B_ANIM_…_HIT` (data/battle_scripts_1.s:
+                // 3471-3475): the blast's own animation, the beat between
+                // `adjustnormaldamage2` and the `hitanimation`/`datahpupdate`
+                // pair.  `BS_ATTACKER` is the side the shot was used from; the
+                // animation's target is the side it struck, which the script's
+                // own opening `AnimTask_SetAnimTargetToBattlerTarget` redirects
+                // it to (M1072).  The label is the landing script's own branch
+                // on `cMULTISTRING_CHOOSER` (`:3471`), which
+                // `Cmd_trysetfutureattack` (:8562-8565) and the landing walk
+                // (`HandleWishPerishSongOnTurnEnd`, battle_util.c:1085-1088)
+                // set to `B_MSG_FUTURE_SIGHT` only for the stored
+                // `MOVE_FUTURE_SIGHT` — every other stored move (in practice
+                // DOOM_DESIRE, the only other `EFFECT_FUTURE_SIGHT` row) gets
+                // `:3474`'s twin label.  The shot carries the move it was used
+                // with, so the branch reads off that name.
                 steps.push(Step::PlayLabelAnim {
-                    label: "General_FutureSightHit",
+                    label: if shot.move_name == "FUTURE_SIGHT" {
+                        "General_FutureSightHit"
+                    } else {
+                        "General_DoomDesireHit"
+                    },
                     attacker_is_player: shot.attacker_is_player,
                     target_is_player: !shot.attacker_is_player,
                 });
@@ -14991,6 +15071,27 @@ for is_player in [false, true] {
         self.endturn_tables(pokedex, &mut steps);
         self.battle_turn += 1;
         steps
+    }
+
+    /// `gTakenDmg[side] += gBattleMoveDamage` (src/battle_script_commands.c:
+    /// 1804): the BIDE counter of the mon that took the damage.  The ROM
+    /// accumulates at *every* `datahpupdate` (M1070 §7), so this is called
+    /// from each of the port's own `datahpupdate`-equivalent damage sites —
+    /// the strike channel, recoil, the crash after a missed JUMP_KICK, the
+    /// reflected COUNTER / MIRROR_COAT hits, ROUGH_SKIN, the curse's own HP
+    /// cut, the substitute's HP cost, the delayed landings and the
+    /// end-of-turn residuals — while a BIDE is live.  The doll exception
+    /// lives at the call sites: `Cmd_datahpupdate`'s substitute branch
+    /// (:1763-1785) returns before the add, so damage a substitute ate is
+    /// never passed here.
+    fn bide_feed(&mut self, is_player: bool, dmg: u32) {
+        if is_player {
+            if self.bide_phase != 0 {
+                self.bide_stored = self.bide_stored.saturating_add(dmg);
+            }
+        } else if self.enemy_bide_phase != 0 {
+            self.enemy_bide_stored = self.enemy_bide_stored.saturating_add(dmg);
+        }
     }
 
     /// ENDTURN_YAWN (battle_util.c:1032-1047).
@@ -15111,9 +15212,13 @@ if dmg > 0 && *hp > 0 {
             self.enemy_toxic_turns += 1;
         }
     }
-    *hp = hp.saturating_sub(dmg);
+    let left = hp.saturating_sub(dmg);
+    *hp = left;
+    // `BattleScript_PoisonTurnDmg` / `BurnTurnDmg` reach
+    // `BattleScript_DoTurnDmg`'s `datahpupdate BS_ATTACKER` (:3681-3685).
+    self.bide_feed(is_player, dmg as u32);
     steps.push(Step::Residual { is_player, damage: dmg, status });
-    if *hp == 0 {
+    if left == 0 {
         steps.push(Step::Faint { enemy_fainted: !is_player });
         steps.push(Step::End(if is_player { BattleOutcome::Lost } else { BattleOutcome::Won }));
     }
@@ -15138,9 +15243,12 @@ let (asleep, flag, hp) = if is_player {
 if asleep && flag && *hp > 0 {
     let md = if is_player { self.player.max_hp } else { self.enemy.max_hp };
     let dmg = (md / 4).max(1);
-    *hp = hp.saturating_sub(dmg);
+    let left = hp.saturating_sub(dmg);
+    *hp = left;
+    // `BattleScript_NightmareTurnDmg` → `BattleScript_DoTurnDmg`.
+    self.bide_feed(is_player, dmg as u32);
     steps.push(Step::ShowText(format!("{who} is locked in a NIGHTMARE!")));
-    if *hp == 0 {
+    if left == 0 {
         steps.push(Step::Faint { enemy_fainted: !is_player });
         steps.push(Step::End(if is_player { BattleOutcome::Lost } else { BattleOutcome::Won }));
     }
@@ -15158,9 +15266,12 @@ if flag {
     };
     if *hp > 0 {
         let dmg = (md / 4).max(1);
-        *hp = hp.saturating_sub(dmg);
+        let left = hp.saturating_sub(dmg);
+        *hp = left;
+        // `BattleScript_CurseTurnDmg` → `BattleScript_DoTurnDmg`.
+        self.bide_feed(is_player, dmg as u32);
         steps.push(Step::ShowText("It was cursed!".into()));
-        if *hp == 0 {
+        if left == 0 {
             steps.push(Step::Faint { enemy_fainted: !is_player });
             steps.push(Step::End(if is_player { BattleOutcome::Lost } else { BattleOutcome::Won }));
         }
@@ -15699,6 +15810,8 @@ if left > 0 {
     } else {
         self.enemy.hp = new_hp;
     }
+    // `BattleScript_WrapTurnDmg` → `BattleScript_DoTurnDmg`.
+    self.bide_feed(is_player, dmg as u32);
     // STRINGID_PKMNHURTBY = "{X} is hurt by {MOVE}!" — the bind's own line,
     // not the seed's (this used to print "is felled by the seed!").
     let what = if is_player {
@@ -15790,7 +15903,14 @@ if victim_hp > 0 {
         self.enemy.hp = new_victim;
         self.player.hp = new_planter;
     }
+    // `BattleScript_LeechSeedTurnDrain`'s `datahpupdate BS_ATTACKER`
+    // (:3227-3228) banks the sap on the drained side; the ooze branch's
+    // `datahpupdate BS_TARGET` (:3239) banks the same number on the planter
+    // it turned the heal into (the normal branch's planter line is a *heal*,
+    // `gBattleMoveDamage < 0`, which never accumulates).
+    self.bide_feed(is_player, drain as u32);
     if ooze {
+        self.bide_feed(!is_player, drain as u32);
         steps.push(Step::ShowText(format!(
             "{planter_name} sucked up the liquid ooze!"
         )));
@@ -15882,6 +16002,9 @@ if self.weather_turns > 0 {
         } else {
             self.enemy.hp = new_hp;
         }
+        // `BattleScript_DamagingWeatherLoop`'s `datahpupdate BS_ATTACKER`
+        // (:3172-3173).
+        self.bide_feed(is_player, dmg as u32);
         // STRINGID_PKMNBUFFETEDBYSANDSTORM / STRINGID_PKMNPELTEDBYHAIL
         // (src/battle_message.c:156-157): the weather's own line, not the
         // seed's — this used to read "is felled by the seed!".
@@ -16392,8 +16515,9 @@ for is_player in [true, false] {
 
     /// Start a **general-table** animation by label (M1072) — the port's
     /// `playanimation` (src/battle_script_commands.c:3849-3889): the script
-    /// has no `moves` entry, only its own label (`General_FutureSightHit`,
-    /// data/battle_anim_scripts.s:10804-10822).  Unlike `start_move_anim`,
+    /// has no `moves` entry, only its own label (the delayed landings'
+    /// `General_FutureSightHit` / `General_DoomDesireHit`,
+    /// data/battle_anim_scripts.s:10804-10822 / :10824-…).  Unlike `start_move_anim`,
     /// the animation target is *not* derived from the attacker:
     /// `anim_target_is_player` is the battler the script's opening
     /// `AnimTask_SetAnimTargetToBattlerTarget` would write into
@@ -16715,6 +16839,8 @@ for is_player in [true, false] {
         });
         if e > 0 && dmg > 0 {
             self.player.hp = self.player.hp.saturating_sub(dmg);
+            // A landed free hit is a `datahpupdate BS_TARGET` like any other.
+            self.bide_feed(true, dmg as u32);
             if self.player.hp == 0 {
                 out.push(Step::Faint { enemy_fainted: false });
                 out.push(Step::End(BattleOutcome::Lost));
@@ -16740,6 +16866,17 @@ for is_player in [true, false] {
     /// `IsRunningFromBattleImpossible` (:3002-3050) decides the run *before*
     /// `TryRunFromBattle`'s speed roll, and its two failure kinds carry their
     /// own lines (STRINGID_PREVENTSESCAPE vs STRINGID_CANTESCAPE).
+    ///
+    /// The attempt's own accounting is `TryRunFromBattle`'s shape
+    /// (:4244-4273): the always-run escapes (a CAN_ALWAYS_RUN item, RUN_AWAY)
+    /// and a runner that is not slower resolve without consulting
+    /// `Random()` — and the ROM's trailing `++gBattleStruct->runTries` sits
+    /// at the *end of the speed branch* those arms return before, so only an
+    /// attempt that actually rolls the formula spends a try.  The counter
+    /// itself is battle-scoped: `BattleStartClearSetData` is its only reset
+    /// (:2281, called from `BeginBattleIntro` :2198) and neither
+    /// `SwitchInClearSetData` nor `FaintClearSetData` touches it — the port's
+    /// per-battle constructor is that same point.
     fn plan_run(&mut self) -> Vec<Step> {
         let state = self.run_state();
         match run_check(&self.player, &self.enemy, state) {
@@ -16755,10 +16892,15 @@ for is_player in [true, false] {
             }
             RunCheck::Success => {}
         }
-        let tries = self.run_tries;
-        self.run_tries += 1;
-        let roll = self.rng.next(256);
-        if try_run(&self.player, &self.enemy, tries, roll, state) {
+        let escaped = if run_is_free(&self.player, &self.enemy) {
+            true
+        } else {
+            let tries = self.run_tries;
+            self.run_tries += 1;
+            let roll = self.rng.next(256);
+            try_run(&self.player, &self.enemy, tries, roll, state)
+        };
+        if escaped {
             vec![Step::End(BattleOutcome::Ran)]
         } else {
             vec![Step::Immobile { is_player: true, reason: "can't escape!" }]
@@ -32537,6 +32679,13 @@ mod tests {
         b.enemy.hp = 500;
         b.enemy.max_hp = 500;
         b.enemy_safeguard = 5;
+        // The board is about SAFEGUARD's own gate, so keep the contact-ability
+        // path out of it: PIKACHU's STATIC would paralyse the TACKLING foe,
+        // and a *ability*-inflicted status runs past SAFEGUARD in the ROM
+        // (`Cmd_moveeffect` only consults `SIDE_STATUS_SAFEGUARD` when
+        // HITMARKER_STATUS_ABILITY_EFFECT is clear, battle_script_commands.c:
+        // 2135-2137; the contact arms set that marker, battle_util.c:2043).
+        b.player.ability = None;
         b.plan_turn(&d, &c, "THUNDER_WAVE");
         assert!(matches!(b.enemy_status, StatusCondition::None), "tw blocked by safeguard");
         // Timers tick once per turn for both sides.
@@ -33338,6 +33487,71 @@ mod tests {
         b.enemy.speed = 1;
         assert!(b.switch_refusal().is_none());
         assert!(b.plan_run().iter().any(|s| matches!(s, Step::End(BattleOutcome::Ran))));
+    }
+
+    /// `runTries`' two ends (M1069 §9's open question): it is reset once per
+    /// **battle** — `BattleStartClearSetData` is the engine's only `= 0`
+    /// (src/battle_main.c:2281, called from `BeginBattleIntro` :2198), and
+    /// `SwitchInClearSetData` / `FaintClearSetData` never touch it — and it
+    /// grows only where the ROM's trailing `++gBattleStruct->runTries` sits,
+    /// the end of `TryRunFromBattle`'s speed branch (:4273): a RUN_AWAY
+    /// escape and a runner that is not slower return before it, so they
+    /// spend no try (nor a `Random()` draw).  A failed *rolled* attempt does
+    /// spend one — the increment is ahead of the formula's own verdict.
+    #[test]
+    fn run_tries_are_battle_scoped_and_only_the_roll_spends_one() {
+        let d = dex();
+        let c = chart();
+        let board = |seed: u32| {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, "PIDGEY", 22, seed);
+            b.enemy.hp = 500;
+            b.enemy.max_hp = 500;
+            b.enemy.moves = vec![("TACKLE".into(), 35)];
+            b
+        };
+        // Battle start: the constructor's zero is `BattleStartClearSetData`.
+        let mut b = board(5);
+        assert_eq!(b.run_tries, 0, "a fresh battle starts at zero");
+        // A slower runner fails *and still spends one*.
+        b.player.speed = 1;
+        b.enemy.speed = 200;
+        let calls = b.rng.calls();
+        let run = b.plan_run();
+        assert!(
+            !run.iter().any(|s| matches!(s, Step::End(BattleOutcome::Ran))),
+            "the slower runner is caught"
+        );
+        assert_eq!(b.run_tries, 1, "the rolled attempt spent one");
+        assert!(b.rng.calls() > calls, "and drew the speed roll");
+        // Tries accumulate across the battle, and a switch does not clear
+        // them (`SwitchInClearSetData` has no such line).
+        let _ = b.plan_run();
+        assert_eq!(b.run_tries, 2, "the next attempt spends another");
+        b.switch_in_clear(true, false);
+        assert_eq!(b.run_tries, 2, "a switch-in leaves the counter alone");
+        // RUN_AWAY: free, with neither a draw nor a try.
+        let mut away = board(5);
+        away.player.ability = Some("RUN_AWAY".into());
+        away.player.speed = 1;
+        away.enemy.speed = 200;
+        let calls = away.rng.calls();
+        assert!(
+            away.plan_run().iter().any(|s| matches!(s, Step::End(BattleOutcome::Ran))),
+            "RUN_AWAY flees"
+        );
+        assert_eq!(away.run_tries, 0, "the always-run arm spends nothing");
+        assert_eq!(away.rng.calls(), calls, "and rolls nothing");
+        // A runner that is not slower: the same.
+        let mut fast = board(5);
+        fast.player.speed = 200;
+        fast.enemy.speed = 1;
+        let calls = fast.rng.calls();
+        assert!(fast.plan_run().iter().any(|s| matches!(s, Step::End(BattleOutcome::Ran))));
+        assert_eq!(fast.run_tries, 0, "the not-slower arm spends nothing");
+        assert_eq!(fast.rng.calls(), calls, "and rolls nothing");
+        // A new battle starts over.
+        assert_eq!(board(6).run_tries, 0, "the next battle's own zero");
     }
 
     /// ARENA_TRAP only pins a runner that is grounded — not FLYING-typed and
@@ -36800,6 +37014,57 @@ mod tests {
         assert_eq!(b3.enemy_bide_stored, 0, "the foe's counter stays empty too");
     }
 
+    /// BIDE's counter is `datahpupdate`-wide (docs/regression-m1070 §7): the
+    /// ROM banks *every* HP loss that command applies (`gTakenDmg[side] +=
+    /// gBattleMoveDamage`, src/battle_script_commands.c:1804), where the port
+    /// used to read the strike channel alone.  This pins the two ends that
+    /// left open: the user's own recoil (`BattleScript_DoRecoil`, :3903-3905,
+    /// a `datahpupdate BS_ATTACKER` behind HITMARKER_IGNORE_SUBSTITUTE) and an
+    /// end-of-turn residual (`BattleScript_PoisonTurnDmg` →
+    /// `BattleScript_DoTurnDmg`, :3681-3685).  The doll exception is the same
+    /// command's substitute branch, pinned by
+    /// `bide_ignores_damage_eaten_by_a_substitute`.
+    #[test]
+    fn bide_banks_recoil_and_residual_damage() {
+        let d = dex();
+        let c = chart();
+        let board = |seed: u32| {
+            let party = vec![Mon::new(&d, "WOBBUFFET", 30, &["BIDE", "TAKE_DOWN"])];
+            let mut b = Battle::new(&d, party, "SNORLAX", 30, seed);
+            b.player.hp = 2000;
+            b.player.max_hp = 2000;
+            b.enemy.hp = 2000;
+            b.enemy.max_hp = 2000;
+            b.player.speed = 200;
+            b.enemy.moves = vec![("SPLASH".into(), 40)];
+            b
+        };
+        // Recoil: a live BIDE (set directly — the lock itself would force the
+        // charging move) and the user's own TAKE_DOWN.  The foe only SPLASHes,
+        // so the 1/4 recoil is the turn's whole HP loss.
+        let mut b = board(4);
+        b.bide_phase = 1;
+        let hp_before = b.player.hp;
+        b.plan_turn(&d, &c, "TAKE_DOWN");
+        let recoil = hp_before - b.player.hp;
+        assert!(recoil > 0, "TAKE_DOWN's recoil bit");
+        assert_eq!(b.bide_stored, recoil as u32, "the recoil is banked");
+        // Residual: the poisoned bider's end-of-turn bite lands in the same
+        // turn it arms the counter.
+        let mut b2 = board(4);
+        b2.player_status = StatusCondition::Poison;
+        b2.plan_turn(&d, &c, "BIDE");
+        let bite = (2000u32 / 8) as u32;
+        assert_eq!(b2.bide_phase, 2, "armed, then the end-of-turn tick");
+        assert_eq!(b2.bide_stored, bite, "the poison bite is banked");
+        // Control: the same bite with no BIDE live banks nothing.
+        let mut b3 = board(4);
+        b3.player_status = StatusCondition::Poison;
+        b3.plan_turn(&d, &c, "TAKE_DOWN");
+        assert_eq!(b3.bide_phase, 0);
+        assert_eq!(b3.bide_stored, 0, "no bide, no counter");
+    }
+
     /// MIRROR COAT: special-attack reflection (double).
     #[test]
     fn mirror_coat_reflects_special() {
@@ -37138,6 +37403,246 @@ mod tests {
             break;
         }
         assert!(found, "a missing landing was driven to the menu");
+    }
+
+    /// M1073: DOOM_DESIRE's landing chooses the *other* twin of the
+    /// `playanimation` pair.  `BattleScript_MonTookFutureAttack` branches on
+    /// `cMULTISTRING_CHOOSER` (`data/battle_scripts_1.s:3471`), which
+    /// `Cmd_trysetfutureattack` (:8562-8565) and the landing walk
+    /// (`HandleWishPerishSongOnTurnEnd`, src/battle_util.c:1085-1088) set to
+    /// `B_MSG_FUTURE_SIGHT` only for a stored FUTURE_SIGHT — anything else
+    /// (DOOM_DESIRE is the only other `EFFECT_FUTURE_SIGHT` row) gets
+    /// `:3475`'s `B_ANIM_DOOM_DESIRE_HIT` → `General_DoomDesireHit`.  The
+    /// beat is otherwise exactly FUTURE_SIGHT's: the page, then the label's
+    /// own animation (224 frames) with the shot's side as the attacker and
+    /// the struck side as the target.
+    #[test]
+    fn the_doom_desire_landing_plays_its_label_anim() {
+        let d = dex();
+        let c = chart();
+        fn plan(b: &mut Battle, d: &Pokedex, c: &TypeChart, mv: &str) {
+            b.script = b.plan_turn(d, c, mv);
+            b.script_pos = 0;
+            b.phase = BattlePhase::Resolving { t: 0 };
+            b.apply_step_text();
+        }
+        fn landing_line(b: &Battle) -> Option<usize> {
+            b.script
+                .iter()
+                .position(|s| matches!(s, Step::ShowTextPage(a, _) if a.contains("took the")))
+        }
+        // Seed 1 lands the blast on the third turn end (seed 4 misses).
+        let party = vec![Mon::new(&d, "ALAKAZAM", 30, &["DOOM_DESIRE", "GROWL"])];
+        let mut b = Battle::new(&d, party, "SNORLAX", 40, 1);
+        b.enemy.hp = 3000;
+        b.enemy.max_hp = 3000;
+        b.enemy_status = StatusCondition::Sleep(9);
+        settle_intro(&mut b, &d, &c);
+        plan(&mut b, &d, &c, "DOOM_DESIRE");
+        assert!(frames_to_menu(&mut b, &d, &c, 3000).is_some(), "the use turn ends");
+        plan(&mut b, &d, &c, "GROWL");
+        assert!(frames_to_menu(&mut b, &d, &c, 3000).is_some(), "the idle turn ends");
+        plan(&mut b, &d, &c, "GROWL");
+        let line = landing_line(&b).expect("the landing's page is in the plan");
+        let anim_step = line + 1;
+        assert!(
+            matches!(
+                b.script[anim_step],
+                Step::PlayLabelAnim {
+                    label: "General_DoomDesireHit",
+                    attacker_is_player: true,
+                    target_is_player: false,
+                }
+            ),
+            "the DOOM_DESIRE branch's own label follows the landing page"
+        );
+        // Frame by frame: one animation, the label's own, 224 frames, and the
+        // shake lands on the foe's leg (`target_is_player == false`).
+        let mut a = InputState::new();
+        let mut line_frame = None;
+        let mut runs: Vec<(String, u32, u32)> = Vec::new();
+        let mut shakes = 0;
+        let mut menu_frame = None;
+        for f in 0..3000u32 {
+            a.begin_frame();
+            a.press(GbButton::A);
+            b.update(&d, &c, &a);
+            a.release(GbButton::A);
+            if line_frame.is_none() && b.script_pos >= line {
+                line_frame = Some(f);
+            }
+            if b.script_pos >= line {
+                if let Some(anim) = b.move_anim.as_ref() {
+                    match runs.last_mut() {
+                        Some(last) if last.2 + 1 != f => {
+                            runs.push((anim.script_label().to_string(), 1, f));
+                        }
+                        Some(last) => {
+                            last.1 += 1;
+                            last.2 = f;
+                        }
+                        None => runs.push((anim.script_label().to_string(), 1, f)),
+                    }
+                    if anim.live_mon_shake().0 != 0 {
+                        shakes += 1;
+                    }
+                }
+            }
+            if matches!(b.phase, BattlePhase::Menu) {
+                menu_frame = Some(f);
+                break;
+            }
+        }
+        let line_frame = line_frame.expect("the landing's page reached the box");
+        let menu_frame = menu_frame.expect("the turn came back to the menu");
+        assert_eq!(runs.len(), 1, "exactly one animation runs in the landing's beat: {runs:?}");
+        let (label, anim_frames, last_anim_frame) = &runs[0];
+        assert_eq!(label, "General_DoomDesireHit", "and it is the landing's own label");
+        assert_eq!(*anim_frames, 224, "the label's own 224 frames");
+        assert_eq!(shakes, 37, "the script's ShakeMonInPlace rocks the struck foe");
+        assert!(
+            menu_frame - line_frame >= *anim_frames,
+            "the beat is at least as long as its animation ({menu_frame} - {line_frame} vs {anim_frames})"
+        );
+        assert!(
+            *last_anim_frame < menu_frame,
+            "the menu only returns after the animation ends"
+        );
+    }
+
+    /// The mirror image of the test above: the *foe's* DOOM_DESIRE lands on
+    /// the player.  Its `BS_ATTACKER` is the foe and the struck side the
+    /// player, so the step's two flags flip — and the animation target the
+    /// script's opening redirect would have written is the player's mon.
+    #[test]
+    fn the_foes_doom_desire_landing_carries_the_mirrored_cast() {
+        let d = dex();
+        let c = chart();
+        fn plan(b: &mut Battle, d: &Pokedex, c: &TypeChart, mv: &str) {
+            b.script = b.plan_turn(d, c, mv);
+            b.script_pos = 0;
+            b.phase = BattlePhase::Resolving { t: 0 };
+            b.apply_step_text();
+        }
+        let party = vec![Mon::new(&d, "SNORLAX", 40, &["GROWL"])];
+        let mut b = Battle::new(&d, party, "ALAKAZAM", 30, 1);
+        b.player.hp = 3000;
+        b.player.max_hp = 3000;
+        b.enemy.moves = vec![("DOOM_DESIRE".into(), 5)];
+        settle_intro(&mut b, &d, &c);
+        plan(&mut b, &d, &c, "GROWL");
+        assert!(frames_to_menu(&mut b, &d, &c, 3000).is_some(), "the use turn ends");
+        plan(&mut b, &d, &c, "GROWL");
+        assert!(frames_to_menu(&mut b, &d, &c, 3000).is_some(), "the idle turn ends");
+        plan(&mut b, &d, &c, "GROWL");
+        let line = b
+            .script
+            .iter()
+            .position(|s| matches!(s, Step::ShowTextPage(a, _) if a.contains("took the")))
+            .expect("the landing's page is in the plan");
+        assert!(
+            matches!(
+                b.script[line + 1],
+                Step::PlayLabelAnim {
+                    label: "General_DoomDesireHit",
+                    attacker_is_player: false,
+                    target_is_player: true,
+                }
+            ),
+            "the foe's shot animates from its own side at the player"
+        );
+        let mut a = InputState::new();
+        let mut runs: Vec<(String, u32, u32)> = Vec::new();
+        let mut player_shakes = 0;
+        for f in 0..3000u32 {
+            a.begin_frame();
+            a.press(GbButton::A);
+            b.update(&d, &c, &a);
+            a.release(GbButton::A);
+            if b.script_pos >= line {
+                if let Some(anim) = b.move_anim.as_ref() {
+                    match runs.last_mut() {
+                        Some(last) if last.2 + 1 != f => {
+                            runs.push((anim.script_label().to_string(), 1, f));
+                        }
+                        Some(last) => {
+                            last.1 += 1;
+                            last.2 = f;
+                        }
+                        None => runs.push((anim.script_label().to_string(), 1, f)),
+                    }
+                    let (_, _, px, _) = anim.live_mon_shake();
+                    if px != 0 {
+                        player_shakes += 1;
+                    }
+                }
+            }
+            if matches!(b.phase, BattlePhase::Menu) {
+                break;
+            }
+        }
+        assert_eq!(runs.len(), 1, "one animation: {runs:?}");
+        assert_eq!(runs[0].0, "General_DoomDesireHit");
+        assert_eq!(runs[0].1, 224, "the same script, the same length");
+        assert_eq!(player_shakes, 37, "the mirrored cast shakes the player's mon");
+    }
+
+    /// DOOM_DESIRE's landing miss is the pair's shared
+    /// `BattleScript_FutureAttackMiss` (`data/battle_scripts_1.s:3492-3499`):
+    /// the miss line and nothing else.  Accuracy 85, so seed 4 misses where
+    /// seed 1 lands.
+    #[test]
+    fn a_missed_doom_desire_blast_plays_no_animation() {
+        let d = dex();
+        let c = chart();
+        fn plan(b: &mut Battle, d: &Pokedex, c: &TypeChart, mv: &str) {
+            b.script = b.plan_turn(d, c, mv);
+            b.script_pos = 0;
+            b.phase = BattlePhase::Resolving { t: 0 };
+            b.apply_step_text();
+        }
+        let party = vec![Mon::new(&d, "ALAKAZAM", 30, &["DOOM_DESIRE", "GROWL"])];
+        let mut b = Battle::new(&d, party, "SNORLAX", 40, 4);
+        b.enemy.hp = 3000;
+        b.enemy.max_hp = 3000;
+        b.enemy_status = StatusCondition::Sleep(9);
+        settle_intro(&mut b, &d, &c);
+        plan(&mut b, &d, &c, "DOOM_DESIRE");
+        frames_to_menu(&mut b, &d, &c, 3000);
+        plan(&mut b, &d, &c, "GROWL");
+        frames_to_menu(&mut b, &d, &c, 3000);
+        plan(&mut b, &d, &c, "GROWL");
+        let line = b
+            .script
+            .iter()
+            .position(|s| matches!(s, Step::ShowTextPage(a, _) if a.contains("took the")))
+            .expect("the landing's page is in the plan");
+        assert!(
+            !b.script.iter().any(|s| matches!(s, Step::PlayLabelAnim { .. })),
+            "the miss branch carries no playanimation"
+        );
+        assert!(
+            b.script[line + 1..]
+                .iter()
+                .any(|s| matches!(s, Step::ShowTextPage(_, t) if t == "attack missed!")),
+            "the miss branch is the landing's page plus the miss line"
+        );
+        let mut a = InputState::new();
+        let mut reached = false;
+        for f in 0..3000u32 {
+            a.begin_frame();
+            a.press(GbButton::A);
+            b.update(&d, &c, &a);
+            a.release(GbButton::A);
+            if b.script_pos >= line && b.move_anim.is_some() {
+                panic!("the miss branch started an animation (frame {f})");
+            }
+            if matches!(b.phase, BattlePhase::Menu) {
+                reached = true;
+                break;
+            }
+        }
+        assert!(reached, "the missing landing was driven to the menu");
     }
 
     /// M1048 (a): the stored blast is a *damage calculation*, not the old
@@ -37677,6 +38182,129 @@ mod tests {
             let mut b = board(seed);
             b.plan_turn(&d, &c, "TACKLE");
             assert!(b.player_love == 0, "seed {seed} was 30%-only");
+        }
+    }
+
+    /// The three contact-status abilities roll the ROM's `(Random() % 3) == 0`
+    /// — POISON_POINT / STATIC / FLAME_BODY, src/battle_util.c:2026 / :2041 /
+    /// :2056 — not the 30% `next(10) < 3` the port carried
+    /// (docs/regression-m1070 §7).  Like CUTE_CHARM's own `% 3` the roll is
+    /// **one** draw either way and it sits at the same point of the stream, so
+    /// only which seeds fire changes: the canonical set under the ROM rule is
+    /// the 13 seeds below, the old rule's was
+    /// `[4, 8, 12, 15, 16, 19, 23, 27, 30, 31, 34, 38]` — 15/19/23/27/31 only
+    /// fired before, 3/7/11/25/29/39 only fire now.
+    #[test]
+    fn the_contact_status_abilities_roll_one_in_three() {
+        let d = dex();
+        let c = chart();
+        let board = |ability: &str, seed: u32| {
+            let party = vec![Mon::new(&d, "NIDORAN_M", 25, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, "NIDORAN_F", 24, seed);
+            b.enemy.ability = Some(ability.into());
+            b.enemy.hp = 400;
+            b.enemy.max_hp = 400;
+            b.player.speed = 200;
+            b.enemy.moves = vec![("TACKLE".into(), 35)];
+            b
+        };
+        let canonical = vec![3u32, 4, 7, 8, 11, 12, 16, 25, 29, 30, 34, 38, 39];
+        for (ability, expected) in [
+            ("STATIC", StatusCondition::Paralysis),
+            ("FLAME_BODY", StatusCondition::Burn),
+            ("POISON_POINT", StatusCondition::Poison),
+        ] {
+            let mut fires = Vec::new();
+            for seed in 0..40u32 {
+                let mut b = board(ability, seed);
+                b.plan_turn(&d, &c, "TACKLE");
+                if !matches!(b.player_status, StatusCondition::None) {
+                    assert_eq!(b.player_status, expected, "{ability} seed {seed}");
+                    fires.push(seed);
+                }
+            }
+            assert_eq!(fires, canonical, "{ability}: the ROM's `% 3` fires this set");
+        }
+        // The two rules part ways on these seeds, spelled out so a revert to
+        // 30% is caught even if the set above is re-pinned carelessly.
+        for seed in [3u32, 7, 11, 25, 29, 39] {
+            let mut b = board("STATIC", seed);
+            b.plan_turn(&d, &c, "TACKLE");
+            assert!(!matches!(b.player_status, StatusCondition::None), "seed {seed} is `% 3`-only");
+        }
+        for seed in [15u32, 19, 23, 27, 31] {
+            let mut b = board("STATIC", seed);
+            b.plan_turn(&d, &c, "TACKLE");
+            assert!(matches!(b.player_status, StatusCondition::None), "seed {seed} was 30%-only");
+        }
+    }
+
+    /// EFFECT_SPORE is the one contact ability whose shape changed twice: the
+    /// ROM's gate is `(Random() % 10) == 0` — 1 in 10, not the 30% the port
+    /// read (src/battle_util.c:2003) — and its status pick is the
+    /// `do { Random() & 3 } while (== 0)` loop (:2005-2008), one draw plus one
+    /// more per zero it rolls, where the port drew a single `next(3)`.  The
+    /// loop's outcomes are MOVE_EFFECT_SLEEP (1), MOVE_EFFECT_POISON (2) and
+    /// MOVE_EFFECT_BURN + 2 = MOVE_EFFECT_PARALYSIS (3).
+    ///
+    /// Measured on this board (same seeds as the test above): the gate opens on
+    /// `[15, 19, 23, 27, 30, 31, 34, 38]`, and the pick runs straight for
+    /// 19/23/27/30/38 while 15/34 roll one zero and 31 rolls two before it
+    /// settles.  The old 30% gate's set was
+    /// `[4, 8, 12, 15, 16, 19, 23, 27, 30, 31, 34, 38]`, so the renamed seeds
+    /// 4/8/12/16 must stay clean now.
+    #[test]
+    fn effect_spore_rolls_one_in_ten_then_the_and_three_loop() {
+        let d = dex();
+        let c = chart();
+        let board = |seed: u32| {
+            let party = vec![Mon::new(&d, "NIDORAN_M", 25, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, "NIDORAN_F", 24, seed);
+            b.enemy.ability = Some("EFFECT_SPORE".into());
+            b.enemy.hp = 400;
+            b.enemy.max_hp = 400;
+            b.player.speed = 200;
+            b.enemy.moves = vec![("TACKLE".into(), 35)];
+            b
+        };
+        let status_of = |seed: u32| {
+            let mut b = board(seed);
+            b.plan_turn(&d, &c, "TACKLE");
+            b.player_status
+        };
+        let mut fires = Vec::new();
+        for seed in 0..40u32 {
+            let st = status_of(seed);
+            if !matches!(st, StatusCondition::None) {
+                fires.push((seed, st));
+            }
+        }
+        assert_eq!(
+            fires.iter().map(|(s, _)| *s).collect::<Vec<_>>(),
+            vec![15u32, 19, 23, 27, 30, 31, 34, 38],
+            "the 1-in-10 gate fires this canonical set"
+        );
+        let outcomes = fires.iter().map(|(s, st)| (*s, format!("{st:?}"))).collect::<Vec<_>>();
+        assert_eq!(
+            outcomes,
+            vec![
+                (15, "Poison".to_string()),  // pick 0 → retry 2
+                (19, "Paralysis".to_string()),
+                (23, "Poison".to_string()),
+                (27, format!("Sleep(3)")),   // SLEEP's own 2-5 turn roll
+                (30, format!("Sleep(5)")),
+                (31, "Poison".to_string()),  // pick 0 → 0 → 2
+                (34, "Paralysis".to_string()), // pick 0 → retry 3
+                (38, "Paralysis".to_string()),
+            ],
+            "the `& 3` loop's own picks, 1 = sleep / 2 = poison / 3 = paralysis"
+        );
+        // The old 30% gate's extra seeds are clean under the 1-in-10 one.
+        for seed in [4u32, 8, 12, 16] {
+            assert!(
+                matches!(status_of(seed), StatusCondition::None),
+                "seed {seed} was 30%-only"
+            );
         }
     }
 

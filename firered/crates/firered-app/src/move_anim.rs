@@ -11294,4 +11294,112 @@ mod tests {
         assert_eq!(a.spawn_log[0].name, "gSimplePaletteBlendSpriteTemplate");
         assert!(!a.spawn_log[0].default_lifetime);
     }
+
+    /// M1073: the pair's other landing label, `B_ANIM_DOOM_DESIRE_HIT` →
+    /// `General_DoomDesireHit` (`data/battle_anim_scripts.s:10824-10853`,
+    /// `data/battle_scripts_1.s:3474-3475`) — the same interpreter and the
+    /// same opening redirect as its twin, with its own script: the white
+    /// palette flash, the light-beam task, the three CONFUSE RAY cues, the
+    /// in-place shake, the five explosion sprites and the closing flash.
+    ///
+    /// Two known ported-shape facts stay visible here: the opening
+    /// `AnimTask_SetAnimTargetToBattlerTarget` leaves no task behind (it
+    /// destroys itself in its own callback), and
+    /// `AnimTask_DoomDesireLightBeam` is still one of the L4 audit's declared
+    /// defaults (`docs/regression-m1048` §5) — every *other* body on this
+    /// script is a ported one.
+    #[test]
+    fn the_doom_desire_hit_plays_from_its_label() {
+        let db = MoveAnimsDb::shared();
+        let mut a = MoveAnim::from_label(db, "General_DoomDesireHit", true, false, 0)
+            .expect("the general table carries the label");
+        assert_eq!(a.script_label(), "General_DoomDesireHit");
+        let mut shakes = Vec::new();
+        while !a.is_done() && a.frame < 2000 {
+            a.tick();
+            // `live_mon_shake` is (enemy, player); the target is the foe here.
+            let (ex, ey, _, _) = a.live_mon_shake();
+            if (ex, ey) != (0, 0) {
+                shakes.push((ex, ey));
+            }
+        }
+        assert!(a.is_done(), "the label's own script reaches its `end`");
+        assert_eq!(a.frame, 224, "…in its own 224 frames");
+        let mut uniq = shakes.clone();
+        uniq.sort_unstable();
+        uniq.dedup();
+        assert_eq!(
+            (shakes.len(), uniq),
+            (37, vec![(-10, 0), (10, 0)]),
+            "ShakeMonInPlace 10,0,20 rocks the target both ways: {shakes:?}"
+        );
+        assert_eq!(
+            a.sfx_log.iter().map(|e| (e.frame, e.song, e.pan)).collect::<Vec<_>>(),
+            vec![
+                (74, 189, -64),
+                (85, 189, 0),
+                (96, 189, 63),
+                (123, 170, 63),
+                (131, 170, 63),
+                (139, 170, 63),
+                (147, 170, 63),
+                (155, 170, 63),
+            ],
+            "three SE_M_CONFUSE_RAY cues (attacker / neutral / target) then five SE_M_SELF_DESTRUCT"
+        );
+        assert!(
+            !a.spawn_log
+                .iter()
+                .any(|s| s.name == "AnimTask_SetAnimTargetToBattlerTarget"),
+            "the redirect is not a task to wait on: {:?}",
+            a.spawn_log.iter().map(|s| (&s.kind, &s.name, s.default_lifetime)).collect::<Vec<_>>()
+        );
+        assert_eq!(a.spawn_log[0].kind, "sprite", "its first body is the opener");
+        assert_eq!(a.spawn_log[0].name, "gSimplePaletteBlendSpriteTemplate");
+        assert!(!a.spawn_log[0].default_lifetime);
+        let defaults: Vec<&str> = a
+            .spawn_log
+            .iter()
+            .filter(|s| s.default_lifetime)
+            .map(|s| s.name.as_str())
+            .collect();
+        assert_eq!(
+            defaults,
+            vec!["AnimTask_DoomDesireLightBeam"],
+            "the beam task is the documented declared default, and nothing else is"
+        );
+        assert!(
+            a.sprites.is_empty() && a.visual_tasks.is_empty(),
+            "nothing left running on the last frame"
+        );
+        // The mirrored cast — the foe's shot at the player — runs the same
+        // script for the same 224 frames; only the constructor's
+        // `target_is_player` steers the shake, and the two side pans flip.
+        let mut b = MoveAnim::from_label(db, "General_DoomDesireHit", false, true, 0)
+            .expect("the general table carries the label");
+        let mut player_shakes = 0;
+        while !b.is_done() && b.frame < 2000 {
+            b.tick();
+            let (_, _, px, py) = b.live_mon_shake();
+            if (px, py) != (0, 0) {
+                player_shakes += 1;
+            }
+        }
+        assert_eq!(b.frame, 224, "the same script runs the same length");
+        assert_eq!(player_shakes, 37, "the mirrored cast shakes the player's mon");
+        assert_eq!(
+            b.sfx_log.iter().map(|e| (e.frame, e.song, e.pan)).collect::<Vec<_>>(),
+            vec![
+                (74, 189, 63),
+                (85, 189, 0),
+                (96, 189, -63),
+                (123, 170, -63),
+                (131, 170, -63),
+                (139, 170, -63),
+                (147, 170, -63),
+                (155, 170, -63),
+            ],
+            "SOUND_PAN_ATTACKER / SOUND_PAN_TARGET resolve the other way round"
+        );
+    }
 }
