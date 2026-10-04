@@ -653,16 +653,19 @@ M379/M380 之后战斗视觉的已知缺口：
   **255 个音效**（`assets/sfx/`，16-bit 单声道 13379 Hz，4.23 MB）与 **91 首 BGM 循环**
   （`assets/bgm/`，立体声；全部 multi-track + CC7/CC10 + keysplit +
   programmable wave + 噪声鼓组 + `[`/`]` 循环点，尾巴回绕成无缝循环）。
-  BGM 按玩家实际遇到的顺序选曲，每首只渲一个循环：先用 `midi_parse` 算长度，
-  再**先要带宽、后要深度**（M1056）：BFP 阶梯（13379→4000 Hz，1.625 B/帧）
-  优先，它的顶档正是 ROM 自己的混音率 13379 Hz、而且比 8 kHz/16-bit 还小
-  （21.7 KB/s 对 32.0 KB/s），16-bit 阶梯（8000→2000 Hz，4 B/帧）只作兜底——
-  91 首都落在 **13379 Hz / 6-bit BFP**，整集 **63.7 MB**（60.8 MiB，
-  占 64 MB 闸门 95%），单曲默认上限 3 MB，结局曲仍用 M573 给的 8 MB
+  BGM 按玩家实际遇到的顺序选曲，每首渲染的是**前奏 + 一个循环**（M1071；文件从
+  序列的 tick 0 起，`loop_start_frame` 指向 `[` 在文件内的位置，混音器在那里回绕）：
+  先用 `midi_parse` 算长度，再**先要带宽、后要深度**（M1056）：BFP 阶梯
+  （13379→4000 Hz，1.625 B/帧）优先，它的顶档正是 ROM 自己的混音率 13379 Hz、
+  而且比 8 kHz/16-bit 还小（21.7 KB/s 对 32.0 KB/s），16-bit 阶梯
+  （8000→2000 Hz，4 B/帧）只作兜底——91 首都落在 **13379 Hz / 6-bit BFP**，
+  整集 **65.9 MB**（62.8 MiB，占 64 MB 闸门 98.2%；91 首共用 88 个文件，
+  逐字节相同的 3 对只存一份），单曲默认上限 3 MB，结局曲仍用 M573 给的 8 MB
   （249 s 全曲 5.2 MB，比它 8 kHz/16-bit 的 7.6 MiB 还小 2.4 MB）。
-  每首 `[`→`]` 的循环里前奏不渲（56 首共 282 s，64 MB 装不下循环 + 前奏，
-  体积账见 `docs/regression-m1056/notes.md`）。逐首的 rate/深度/字节/循环点见
-  `assets/bgm/index.json`，整集自检是 `scripts/bgm_audit.py`；
+  56 首的前奏（282 s）在文件里，账见 `docs/regression-m1071/notes.md`；
+  循环-only 时代的体积账见 `docs/regression-m1056/notes.md` §3。逐首的
+  rate/深度/字节/循环点/前奏见 `assets/bgm/index.json`（每行带 `file`，
+  label → 文件的映射），整集自检是 `scripts/bgm_audit.py`；
   阶梯的历代取舍见 `docs/regression-m554/notes.md`、`m747/notes.md`、
   `m797/notes.md`、`m947/notes.md`。
   SE 的集合是三条并集：app 的每个 `SE_*` 调用点、ROM 的 C 代码 `PlaySE` 到的

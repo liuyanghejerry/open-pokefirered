@@ -47,9 +47,10 @@ struct Voice {
     /// A music loop rewinds instead of ending.
     looping: bool,
     /// The sample a music loop rewinds to (`assets/bgm/index.json`'s
-    /// `loop_start_frame`, M1056): the ROM's `GOTO`/`PATT` target — 0 while the
-    /// file starts at the sequence's `[` marker, the intro's own length if the
-    /// file carries an intro too. Only read while [`Self::looping`].
+    /// `loop_start_frame`, M1056): the ROM's `GOTO`/`PATT` target — the
+    /// intro's own frames since M1071, and 0 for the songs whose `[` sits at
+    /// tick 0 (their file is the bare loop). Only read while
+    /// [`Self::looping`].
     loop_start: u32,
     /// The song id this voice was started for (0 when the caller had none):
     /// `m4aSongNumStop(id)` frees exactly these voices (M556).

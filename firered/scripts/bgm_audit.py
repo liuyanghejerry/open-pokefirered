@@ -13,10 +13,15 @@ every song the cap holds there takes it. This checks what landed:
     exactly its coded blocks + the 44-byte header, the WAV header on disk
     agrees with the index, the loop lies inside the file and
     `loop_start_frame + loop_frames == frames`;
-  * the set: 91 songs, nothing skipped, under the converter's 64 MiB cap;
-  * the intro ledger: how much intro the sequences have (from each song's tick
-    span) against how much of it the files carry — the gap M1056 could not
-    close (the loops alone are 60.8 MiB of the 64 MiB budget).
+  * the set: 91 songs, nothing skipped, under the converter's 64 MiB cap —
+    counting each WAV once, since M1071 made the index a label -> file mapping
+    (three renders are shared by two labels each);
+  * every row's `file`: its own WAV, or another label's — and then the two rows
+    are the same render, so every audio field matches;
+  * the intro ledger (M1071): the render starts at tick 0, so a song whose `[`
+    is not at tick 0 carries its intro in the file and `loop_start_frame` is
+    that intro's own frames — the whole 282 s is there, against the index's
+    constant-tempo estimate of 279.9 s.
 
 Exit status is 1 when anything is off, so it can sit in a battery.
 
@@ -106,17 +111,24 @@ def audit(root: Path) -> None:
         f"the index's total cap is {index['total_bytes_cap']}",
     )
     caps = {o["label"]: o["bytes"] for o in index["song_cap_overrides"]}
+    by_label = {s["label"]: s for s in songs}
 
-    total = 0
     intro_songs = 0
     intro_want = 0.0
     intro_have = 0.0
+    files: dict[str, int] = {}
     rows = []
     for s in songs:
         label = s["label"]
         cap = caps.get(label, index["song_bytes_cap"])
-        raw = (bgm / f"{label}.wav").read_bytes()
-        total += len(raw)
+        # The row plays the *file* it names (M1071 — before that the name was
+        # the label's own, which is no longer true for a deduped row).
+        path = bgm / s["file"]
+        check(path.is_file(), f"{label}: {s['file']} is not on disk")
+        if not path.is_file():
+            continue
+        raw = path.read_bytes()
+        files.setdefault(s["file"], len(raw))
 
         check(s["rate"] == TOP_RATE, f"{label}: rate {s['rate']} (want {TOP_RATE})")
         check(s["bits"] == BFP_BITS, f"{label}: bits {s['bits']} (want {BFP_BITS} BFP)")
@@ -146,8 +158,6 @@ def audit(root: Path) -> None:
         )
         check(s["loop_frames"] > 0, f"{label}: an empty loop")
         check(s["loop_end_tick"] > s["loop_start_tick"], f"{label}: an empty tick span")
-        if s["loop_start_tick"] == 0:
-            check(s["loop_start_frame"] == 0, f"{label}: `[` at tick 0 but frame {s['loop_start_frame']}")
 
         # The intro ledger: the sequence's own `[` offset, at the tempo the
         # loop's own length implies (constant inside a loop — the estimate
@@ -158,25 +168,81 @@ def audit(root: Path) -> None:
         intro_have += s["loop_start_frame"] / s["rate"] if s["rate"] else 0.0
         if intro > 0.005:
             intro_songs += 1
-        rows.append((label, len(raw), s["frames"], s["loop_start_frame"], intro))
 
+        # M1071: the render starts at tick 0, so a song whose `[` is not at
+        # tick 0 *carries* its intro — the frames before the loop are its own
+        # samples. How many: `round(secs([) * rate)` off the tempo map, which
+        # the index does not carry, so this is a band against the index's own
+        # constant-tempo estimate, not an equality — the widest gap in the set
+        # is `mus_silph`'s intro, which runs slower than its loop (3.68 s
+        # against 2.94 s, +25%). The band is the gross-error guard; the exact
+        # frame is what the converter plans before it renders.
+        if s["loop_start_tick"] == 0:
+            check(s["loop_start_frame"] == 0, f"{label}: `[` at tick 0 but frame {s['loop_start_frame']}")
+        else:
+            got = s["loop_start_frame"] / s["rate"]
+            check(
+                s["loop_start_frame"] > 0,
+                f"{label}: `[` at tick {s['loop_start_tick']} but the file starts at the loop",
+            )
+            check(
+                abs(got - intro) <= 0.5 * intro + 0.25,
+                f"{label}: {got:.2f} s of intro in the file, the estimate says {intro:.2f}",
+            )
+        rows.append((label, s["file"], len(raw), s["frames"], s["loop_start_frame"], intro))
+
+    # Each WAV once (M1071: a deduped row names another label's file).
+    total = sum(files.values())
     check(total == index["total_bytes"], f"the set is {total} bytes, index says {index['total_bytes']}")
     check(total <= TOTAL_CAP, f"the set is {total / 1048576:.2f} MiB, over the 64 MiB cap")
+    check(len(files) < len(songs), "no WAV is shared — the label -> file mapping saved nothing")
+
+    # …and the intros add up: the files carry what the sequences have, to the
+    # tempo-map difference between the two ledgers (2.2 s over the whole set,
+    # both directions — the band above is per song, this one is the total).
+    check(
+        abs(intro_have - intro_want) <= 4.0,
+        f"the files hold {intro_have:.1f} s of intro, the estimate says {intro_want:.1f}",
+    )
+    check(intro_songs == 56, f"{intro_songs} songs carry an intro, want 56")
+
+    # The mapping's own rule (M1071): a row's `file` is either its own WAV or
+    # another label's — and rows that share one are the same render, so every
+    # audio field has to match. Two labels, one file, one set of samples.
+    audio = ("rate", "bits", "channels", "frames", "seconds", "loop_start_tick",
+             "loop_end_tick", "loop_seconds", "loop_start_frame", "loop_frames")
+    for s in songs:
+        if s["file"] == f"{s['label']}.wav":
+            continue
+        owner = s["file"][: -len(".wav")]
+        check(owner in by_label, f"{s['label']}: {s['file']} is no label's own WAV")
+        if owner not in by_label:
+            continue
+        check(
+            by_label[owner]["file"] == s["file"],
+            f"{s['label']}: {owner} does not render {s['file']}",
+        )
+        for k in audio:
+            check(
+                s.get(k) == by_label[owner].get(k),
+                f"{s['label']}: {k} is {s.get(k)}, {owner}'s is {by_label[owner].get(k)}",
+            )
 
     print(f"91 songs? {len(songs)}   total {total} bytes = {total / 1048576:.2f} MiB "
           f"of {TOTAL_CAP / 1048576:.0f} MiB ({(total / TOTAL_CAP) * 100:.1f}%)")
     print(f"rates: {sorted({s['rate'] for s in songs})}   "
           f"depths: {sorted({s['bits'] for s in songs})}")
-    print(f"intros: {intro_songs} songs carry one, {intro_want:.1f} s of sequence; "
-          f"the files hold {intro_have:.1f} s of it "
-          f"({intro_want - intro_have:.1f} s dropped — 64 MiB cannot hold both, "
-          f"docs/regression-m1056/notes.md)")
+    print(f"files: {len(files)} WAVs for {len(songs)} songs — "
+          f"{len(songs) - len(files)} rows play another label's render (M1071)")
+    print(f"intros: {intro_songs} songs carry one, {intro_want:.1f} s of sequence "
+          f"(the constant-tempo estimate); the files hold {intro_have:.1f} s "
+          f"— every intro is rendered (M1071)")
     biggest = max(songs, key=lambda s: s["bytes"])
     print(f"largest: {biggest['label']} {biggest['bytes']} bytes "
           f"({biggest['seconds']} s @{biggest['rate']} Hz)")
-    print(f"{'label':28} {'bytes':>9} {'frames':>9} {'loop@':>7} {'intro_s':>8}")
-    for label, size, frames, loop_at, intro in rows:
-        print(f"{label:28} {size:>9} {frames:>9} {loop_at:>7} {intro:>8.2f}")
+    print(f"{'label':26} {'file':26} {'bytes':>9} {'frames':>9} {'loop@':>7} {'intro_s':>8}")
+    for label, file, size, frames, loop_at, intro in rows:
+        print(f"{label:26} {file:26} {size:>9} {frames:>9} {loop_at:>7} {intro:>8.2f}")
 
 
 def main() -> int:
@@ -192,7 +258,8 @@ def main() -> int:
         for f in failures:
             print(f"FAIL: {f}")
         return 1
-    print("bgm_audit: ok (planner rule, 91 songs, 64 MiB, loop points, intro ledger)")
+    print("bgm_audit: ok (planner rule, 91 songs, 64 MiB, loop points, intros, "
+          "label -> file mapping)")
     return 0
 
 

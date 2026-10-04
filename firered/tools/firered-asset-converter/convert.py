@@ -7337,27 +7337,29 @@ def _synth_note(
 
 
 def render_music(ref: Path, label: str, volume: int, group: int, rate: int = BGM_WAV_RATE):
-    """One loop of a BGM as stereo 16-bit little-endian PCM.
+    """A song's intro *and* one loop, as stereo 16-bit little-endian PCM.
 
     Returns `(pcm, info)` where `info` records the loop, its length in frames
     and the tracks that contributed.
 
-    The file holds the loop **only**: the render starts at `[` (the sequence's
-    `PATT`/`GOTO` target) and the notes running past `]` wrap back into it, so
-    the WAV loops as-is. The 56 songs whose `[` is not at tick 0 therefore lose
-    their intro — 282 s of it (279.9 s by the index's own constant-tempo
-    extrapolation) — because the 64 MiB budget cannot hold it: 60.8 MiB for the
-    loops + 5.85 MiB for the intros = 66.6 MiB. `info` therefore carries the
-    loop's own start inside the file (`loop_start_frame`: 0 while the render
-    starts at the loop point) and the mixer wraps there.
+    The file is the sequence from tick 0 to `]` (M1071): the intro plays once —
+    the 56 songs whose `[` is not at tick 0 carry 282 s of it between them —
+    and the frames from `loop_start_frame` on are the loop the mixer rewinds to
+    (`pos = pos - end + loop_start`, the ROM's `GOTO` back to `[`). A song whose
+    `[` sits at tick 0 has an empty intro, and its file is the loop exactly as
+    it was under the old `[`-anchored render: `samples()` measures from tick 0
+    either way, so `[` at tick 0 is the same bytes.
     """
     song = midi_parse(ref / "sound" / "songs" / "midi" / f"{label}.mid")
     div, loop = song["div"], song["loop"]
     secs = tick_to_seconds(div, song["tempo"])
     start, end = loop
+    # M1071: the render starts at the sequence's tick 0 (was `start`, the `[`
+    # marker, which dropped the intro).
+    render_from = 0
 
     def samples(tick: int) -> int:
-        return int(round((secs(tick) - secs(start)) * rate))
+        return int(round((secs(tick) - secs(render_from)) * rate))
 
     total = max(samples(end), 1)
     loop_frame = min(max(samples(start), 0), total)
@@ -7365,7 +7367,7 @@ def render_music(ref: Path, label: str, volume: int, group: int, rate: int = BGM
     notes_used = 0
     for tr in song["tracks"]:
         for note_start, length, key, vel, program in tr["notes"]:
-            if not (start <= note_start < end):
+            if not (render_from <= note_start < end):
                 continue
             voice = resolve_voice(ref, group, program, key)
             if voice is None:
@@ -7402,10 +7404,11 @@ def render_music(ref: Path, label: str, volume: int, group: int, rate: int = BGM
         "loop_start_tick": start,
         "loop_end_tick": end,
         "loop_seconds": round(secs(end) - secs(start), 3),
-        # Where the loop begins *inside the file* and how long it is (M1056):
-        # `loop_start_frame` is 0 while the render starts at `[`, and would be
-        # the intro's length if the intro were rendered too. The mixer rewinds
-        # to it instead of to sample 0 (the ROM's `GOTO` target).
+        # Where the loop begins *inside the file* and how long it is (M1056,
+        # the intro included since M1071): the intro's own frames, then the
+        # loop. The mixer rewinds to it instead of to sample 0 (the ROM's
+        # `GOTO` target) — and it is 0 exactly for the songs whose `[` is tick
+        # 0, whose file is the bare loop.
         "loop_start_frame": loop_frame,
         "loop_frames": total - loop_frame,
         "tracks": len(song["tracks"]),
@@ -7500,6 +7503,26 @@ BGM_SONG_CAP_OVERRIDES = {
     "mus_pewter": int(1.5 * 1024 * 1024),
 }
 
+# Labels whose render is byte-for-byte another label's (M1071), `alias -> the
+# label that owns the file`. The pairs' `.mid` sources are *identical files* in
+# the reference checkout (and the songs take the same volume and voicegroup),
+# so the renderer — a pure function of those — can only produce the same WAV
+# twice: `mus_pewter`/`mus_sevii_123`, `mus_viridian_forest`/`mus_sevii_dungeon`
+# and `mus_follow_me`/`mus_teachy_tv_show`. The alias gets no file of its own;
+# its index row carries the owner's `file` (both rows describe the same bytes).
+# `_same_render` re-checks the claim on every run, so a pair that drifts (an
+# edit to either sequence) fails the render instead of silently sharing audio.
+#
+# A fourth pair *was* byte-identical while the files held only the loop and is
+# not any more: `mus_rival_exit`/`mus_encounter_rival` share their loop body but
+# not their intro (1.43 s against 2.86 s), so M1071's intro render gives them
+# different files — deduping them would drop one song's own intro.
+BGM_DUPLICATE_OF = {
+    "mus_pewter": "mus_sevii_123",
+    "mus_viridian_forest": "mus_sevii_dungeon",
+    "mus_follow_me": "mus_teachy_tv_show",
+}
+
 # The 16-bit ladder — the *fallback* since M1056 (see `plan_bgm_format`): 4
 # bytes a stereo frame, top rung 8 kHz. A loop even the 4 kHz BFP rung cannot
 # hold steps down this one instead, so 16-bit output should not be in the set
@@ -7570,25 +7593,77 @@ def bgm_wav_bytes(render_bytes: int, bits: int) -> int:
     return 44 + render_bytes
 
 
+def _same_render(ref: Path, alias: str, owner: str, a: dict, b: dict) -> None:
+    """Raise unless `alias` and `owner` are really one render (M1071).
+
+    The map claims the two songs produce the same WAV, so the converter renders
+    one file for both. That holds when the renderer's own inputs match: the
+    sequences are the same bytes and the songs take the same volume and
+    voicegroup. Anything else is a changed song (or a wrong map entry), and the
+    run stops rather than play one song's audio for another.
+    """
+    midi_alias = (ref / "sound" / "songs" / "midi" / f"{alias}.mid").read_bytes()
+    midi_owner = (ref / "sound" / "songs" / "midi" / f"{owner}.mid").read_bytes()
+    if midi_alias != midi_owner:
+        raise ValueError(
+            f"{alias} is mapped to {owner} but the two sequences differ"
+        )
+    for field in ("volume", "voicegroup"):
+        if a[field] != b[field]:
+            raise ValueError(
+                f"{alias} is mapped to {owner} but their {field} differs "
+                f"({a[field]} vs {b[field]})"
+            )
+
+
+def _duplicate_row(owner_row: dict, alias: dict, cap: int) -> dict:
+    """The alias label's index row: the owner's audio, the alias's own names.
+
+    Everything about the *audio* — the file, its size, the rung, the frames and
+    the loop point — is the owner's, because it is one render. `label`, `name`,
+    `id`, `voicegroup`, `volume` and the cap are the alias's own, so the index
+    stays a plain label -> file mapping and every `PlayBGM` id resolves.
+    """
+    row = dict(owner_row)
+    row.update(
+        {
+            "label": alias["label"],
+            "name": alias["name"],
+            "id": alias["id"],
+            "voicegroup": alias["voicegroup"],
+            "volume": alias["volume"],
+            "song_bytes_cap": cap,
+        }
+    )
+    return row
+
+
 def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None,
                      resume: bool = True) -> None:
-    """One loop of the journey's tracks -> assets/bgm/<label>.wav (+ index).
+    """The journey's tracks -> assets/bgm (+ index): one WAV a *render*.
 
     The set is what the port's own maps and battles ask for (the map headers'
     `music` fields, the battle/victory themes, the fanfares), rendered in the
-    order a player meets them. Each song takes the *widest* rung its cap can
-    hold (M1056: [`BGM_RATE_LADDER_8BIT`] first — 13379 Hz/BFP is 21.7 KB/s
-    against 8 kHz/16-bit's 32.0 KB/s, so the top rung is also the cheapest —
-    then [`BGM_RATE_LADDER`] for a loop even 4 kHz/BFP cannot hold), under its
-    cap (the default [`BGM_SONG_BYTES_CAP`], or [`BGM_SONG_CAP_OVERRIDES`] for
-    the credits and M947's early-game four), and the whole set stays under
+    order a player meets them. Each file is the song's intro *and* its loop
+    (M1071: the render starts at tick 0, `loop_start_frame` is where `[` sits
+    inside it). Each song takes the *widest* rung its cap can hold (M1056:
+    [`BGM_RATE_LADDER_8BIT`] first — 13379 Hz/BFP is 21.7 KB/s against
+    8 kHz/16-bit's 32.0 KB/s, so the top rung is also the cheapest — then
+    [`BGM_RATE_LADDER`] for a span even 4 kHz/BFP cannot hold), under its cap
+    (the default [`BGM_SONG_BYTES_CAP`], or [`BGM_SONG_CAP_OVERRIDES`] for the
+    credits and M947's early-game four), and the whole set stays under
     [`BGM_TOTAL_BYTES_CAP`], the repo's size guardrail.
-    The chosen rate is recorded per song in the index (as is where the loop
-    starts inside the file, `loop_start_frame`).
 
-    `resume` keeps the songs the index already has whose WAV is on disk: a
-    re-run only renders what changed (M573 added the credits without touching
-    the other 90 renders).
+    The index is the label -> file mapping the loaders read: every row carries
+    `file`, and rows that share one are one render (`BGM_DUPLICATE_OF`, M1071).
+    The set's size counts each file once, which is what makes room for the
+    intros beside the loops under the same 64 MiB.
+
+    `resume` keeps the songs the index already has whose WAV is on disk and
+    whose row is the *same render* (same rung, same frames, the loop at the
+    same frame inside the file): a re-run only renders what changed — the
+    `[`-anchored rows of the songs that carry an intro are the ones M1071
+    re-renders, the intro-less ones (tick 0, `loop_start_frame` 0) are kept.
     """
     dest = out_root / "bgm"
     dest.mkdir(parents=True, exist_ok=True)
@@ -7598,51 +7673,103 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None,
     if resume and (dest / "index.json").exists():
         for row in json.loads((dest / "index.json").read_text())["songs"]:
             previous[row["label"]] = row
-    index = []
-    total = 0
-    for label in labels or dict.fromkeys(BGM_SONGS):
+    rows: dict[str, dict] = {}          # every label built so far, aliases included
+    files: dict[str, int] = {}          # each WAV the rows point at, by name
+    index: list[dict] = []
+
+    def total_bytes() -> int:
+        return sum(files.values())
+
+    def build(label: str) -> dict:
+        """`label`'s index row — rendered or reused now, deduped, registered."""
+        if label in rows:
+            return rows[label]
         e = by_label.get(label)
         if e is None:
             raise ValueError(f"{label} is not a song label")
+        cap = BGM_SONG_CAP_OVERRIDES.get(label, BGM_SONG_BYTES_CAP)
+        owner = BGM_DUPLICATE_OF.get(label)
+        if owner is not None:
+            # The alias has no file of its own: the owner's row carries the
+            # audio, this one its own names (M1071). The owner may sit later in
+            # the journey order, so build it here rather than at its own turn.
+            canonical = build(owner)
+            _same_render(ref, label, owner, e, by_label[owner])
+            song = midi_parse(ref / "sound" / "songs" / "midi" / f"{label}.mid")
+            secs = tick_to_seconds(song["div"], song["tempo"])
+            rate, bits = plan_bgm_format(secs(song["loop"][1]) - secs(0), cap)
+            if (rate, bits) != (canonical["rate"], canonical["bits"]):
+                raise ValueError(
+                    f"{label}'s {cap}-byte cap plans ({rate}, {bits}) while "
+                    f"{owner} renders ({canonical['rate']}, {canonical['bits']}) "
+                    f"— one file cannot hold both"
+                )
+            row = _duplicate_row(canonical, e, cap)
+            stale = dest / f"{label}.wav"
+            if stale.exists():
+                stale.unlink()
+                print(f"bgm: {stale.name} dropped — {label} is {owner}'s own render")
+            print(
+                f"bgm: {label} is {owner}'s render ({row['file']}, "
+                f"{row['bytes']} bytes)"
+            )
+            rows[label] = row
+            files[row["file"]] = row["bytes"]
+            return row
         song = midi_parse(ref / "sound" / "songs" / "midi" / f"{label}.mid")
         secs = tick_to_seconds(song["div"], song["tempo"])
-        loop_seconds = secs(song["loop"][1]) - secs(song["loop"][0])
-        cap = BGM_SONG_CAP_OVERRIDES.get(label, BGM_SONG_BYTES_CAP)
-        rate, bits = plan_bgm_format(loop_seconds, cap)
+        start, end = song["loop"]
+        # The file is the intro *and* the loop (M1071), so the *whole* span is
+        # what has to fit the song's cap, not the loop alone.
+        file_seconds = secs(end) - secs(0)
+        rate, bits = plan_bgm_format(file_seconds, cap)
+        frames = max(int(round(file_seconds * rate)), 1)
+        loop_frame = min(max(int(round((secs(start) - secs(0)) * rate)), 0), frames)
+        if bits == BGM_BFP_BITS:
+            # The payload is whole 16-frame blocks a channel, and the file
+            # carries the padded count (M800/M1056).
+            frames = -(-frames // 16) * 16
         old = previous.get(label)
+        old_file = (old or {}).get("file", f"{label}.wav")
         if (
             old is not None
-            and (dest / f"{label}.wav").exists()
-            and old["bytes"] == (dest / f"{label}.wav").stat().st_size
             # A re-encode can land on the *same* byte count (2 kHz/16-bit and
             # 4 kHz/8-bit are the same size), so the planned rate and depth are
             # part of the key too (M747).
             and old.get("rate") == rate
             # A row from before the `bits` field existed (M747) is re-rendered
-            # rather than trusted: its real depth is unknown, and the plan may
-            # have changed since (M799/M800).
+            # rather than trusted: its real depth is unknown.
             and old.get("bits") == bits
-            # …and a row from before the loop-point fields existed (M1056) is
-            # re-rendered too: the index has to say where the loop starts inside
-            # the file for every song (the mixer reads it), and a row without it
-            # would silently mean "start at sample 0".
-            and "loop_start_frame" in old
-            and "loop_frames" in old
+            # The row's own file is *this* render: its loop sits at the frame
+            # the new one would (M1071 — a row from the `[`-anchored render has
+            # `loop_start_frame` 0, so an intro song's row does not match), the
+            # padding-inclusive frame count agrees, and the WAV is on disk at
+            # the size the index promised.
+            and old.get("loop_start_frame") == loop_frame
+            and old.get("frames") == frames
+            and (dest / old_file).is_file()
+            and (dest / old_file).stat().st_size == old["bytes"]
         ):
-            index.append(old)
-            total += old["bytes"]
-            _write_bgm_index(dest, index, total)
-            continue
+            row = dict(old)
+            row["file"] = old_file
+            rows[label] = row
+            files[row["file"]] = row["bytes"]
+            print(
+                f"bgm: {old_file} {row['bytes']} bytes kept — the loop is at "
+                f"frame {loop_frame} either way"
+            )
+            return row
         pcm, info = render_music(ref, label, e["volume"], e["voicegroup"], rate=rate)
-        # The guard measures what actually lands on disk. `len(pcm)` is the
-        # *render's* 16-bit stereo size (4 bytes a frame), which is what the
-        # 16-bit rungs write but 2.46x what the BFP rung does — with all 91
-        # songs on BFP it would trip near the end of a run that in fact fits
-        # (M1056: the credits alone are 12.7 MB of render for 5.2 MB of file).
-        if total + bgm_wav_bytes(len(pcm), bits) > BGM_TOTAL_BYTES_CAP:
+        # The guard measures what actually lands on disk, counting each file
+        # once (`files`). `len(pcm)` is the *render's* 16-bit stereo size (4
+        # bytes a frame), which is what the 16-bit rungs write but 2.46x what
+        # the BFP rung does — with all 91 songs on BFP it would trip near the
+        # end of a run that in fact fits (M1056: the credits alone are 12.7 MB
+        # of render for 5.2 MB of file).
+        if total_bytes() + bgm_wav_bytes(len(pcm), bits) > BGM_TOTAL_BYTES_CAP:
             raise ValueError(
                 f"{label} would put the BGM set at "
-                f"{(total + bgm_wav_bytes(len(pcm), bits)) / 1024 / 1024:.1f} MB "
+                f"{(total_bytes() + bgm_wav_bytes(len(pcm), bits)) / 1024 / 1024:.1f} MB "
                 f"(cap {BGM_TOTAL_BYTES_CAP / 1024 / 1024:.0f})"
             )
         path = dest / f"{label}.wav"
@@ -7685,31 +7812,42 @@ def extract_bgm_wavs(ref: Path, out_root: Path, labels: list[str] | None = None,
                     w.writeframes(bytes(((s >> 8) + 128) & 0xFF for s in samples))
                 else:
                     w.writeframes(pcm)
-        total += path.stat().st_size
         info.update({"name": e["name"], "id": e["id"], "voicegroup": e["voicegroup"],
                      "volume": e["volume"], "bytes": path.stat().st_size,
                      "bits": bits,
+                     # The file the row's audio lives in (M1071): its own name
+                     # for every label that rendered one, the owner's name for
+                     # an alias. Two rows on one file are the same bytes.
+                     "file": path.name,
                      # Whether the plan had to leave the *top* rung (M1056: the
                      # BFP ladder's 13379 Hz, not the 16-bit ladder's 8 kHz this
                      # used to compare against).
                      "rate_capped": rate != BGM_RATE_LADDER_8BIT[0],
                      "song_bytes_cap": cap})
-        index.append(info)
-        # Written after *every* song (M800): a re-render of the whole set takes
-        # tens of minutes, and an interrupted run must leave the index and the
-        # WAVs agreeing — that is what the data battery reads.
-        _write_bgm_index(dest, index, total)
+        rows[label] = info
+        files[path.name] = info["bytes"]
         print(
             f"bgm: {path.name} {info['bytes']} bytes, {info['seconds']} s @{rate} Hz"
             f"{' (rate capped for size)' if info['rate_capped'] else ''} "
             f"(loop {info['loop_start_tick']}..{info['loop_end_tick']} ticks, "
+            f"intro {info['loop_start_frame']} frames, "
             f"{info['tracks']} tracks, {info['notes']} notes)"
         )
-    _write_bgm_index(dest, index, total)
+        return info
+
+    for label in labels or dict.fromkeys(BGM_SONGS):
+        index.append(build(label))
+        # Written after *every* song (M800): a re-render of the whole set takes
+        # tens of minutes, and an interrupted run must leave the index and the
+        # WAVs agreeing — that is what the data battery reads.
+        _write_bgm_index(dest, index, total_bytes())
 
 
 def _write_bgm_index(dest: Path, index: list, total: int) -> None:
-    """The BGM set's index on disk (`songs` in journey order)."""
+    """The BGM set's index on disk (`songs` in journey order).
+
+    `total` counts each WAV once: rows that share a `file` (M1071's
+    `BGM_DUPLICATE_OF`) are one render, not two."""
     (dest / "index.json").write_text(
         json.dumps(
             {
@@ -7727,7 +7865,8 @@ def _write_bgm_index(dest: Path, index: list, total: int) -> None:
         + "\n"
     )
     print(
-        f"bgm: {len(index)} songs, {total / 1024 / 1024:.1f} MB"
+        f"bgm: {len(index)} songs in {len({r['file'] for r in index})} files, "
+        f"{total / 1024 / 1024:.1f} MB"
         f" ({len(BGM_SKIPPED)} skipped: {', '.join(BGM_SKIPPED)})"
     )
 
@@ -7904,27 +8043,34 @@ def extract_cry_wavs(ref: Path, out_root: Path) -> None:
 
 
 def write_music_gen(gen_dir: Path, out_root: Path) -> None:
-    """music_gen.rs — the rendered BGM loops embedded as Rust (one stereo WAV
-    per song; the per-song rate and the loop length live in
-    assets/bgm/index.json, which `firered_data::sfx::music_loops()` reads)."""
+    """music_gen.rs — the rendered BGM files embedded as Rust, one entry a
+    *file* (M1071).
+
+    The index's rows carry `file` and the loaders follow it, so a render two
+    labels share is embedded once — which is the whole point of the mapping:
+    the wasm carries 88 of the 91 songs' WAVs. The per-song rate, the loop
+    window and the label -> file mapping live in assets/bgm/index.json, which
+    `firered_data::sfx::music_loops()` reads.
+    """
     rel = os.path.relpath(out_root / "bgm", gen_dir).replace(os.sep, "/")
     songs = json.loads((out_root / "bgm" / "index.json").read_text())["songs"]
+    files = dict.fromkeys(row["file"] for row in songs)
     lines = [
         "// @generated by tools/firered-asset-converter/convert.py — do not edit.",
         "",
-        "/// One rendered BGM loop: the `gSongTable` label and its WAV bytes.",
+        "/// One rendered BGM file: its name under `assets/bgm/` and the WAV bytes.",
         "pub struct MusicFile {",
-        "    pub label: &'static str,",
+        "    pub file: &'static str,",
         "    pub wav: &'static [u8],",
         "}",
         "",
         "pub static MUSIC_FILES: &[MusicFile] = &[",
     ]
-    for m in songs:
+    for name in files:
         lines += [
             "    MusicFile {",
-            f"        label: \"{m['label']}\",",
-            f"        wav: include_bytes!(\"{rel}/{m['label']}.wav\"),",
+            f"        file: \"{name}\",",
+            f"        wav: include_bytes!(\"{rel}/{name}\"),",
             "    },",
         ]
     lines += ["];", ""]

@@ -3,8 +3,21 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1070，2026-10-04）：初始配招的最后一处（`CreateEgg`）+ BIDE 的两条
-边角 + CUTE_CHARM 的 1/3** —— A 段先核对：作业单点名的脚本 `givemon`/游戏内交换/
+**当前状态（M1071，2026-10-04）：音频（二）——4 组重复文件去重 + 前奏（intro）落地**
+—— M1056 把 91/91 首做到 13379 Hz/6-bit BFP 之后，本片做两件事：A 段把
+`assets/bgm/` 里**逐字节相同的渲染**去重（索引从「每行一个文件」变成 **label → 文件**
+的映射，每行带 `file`；3 组各留一份、删掉冗余副本），B 段把 56 首被丢掉的**前奏**
+渲进文件（`render_music` 从 tick 0 起渲 `[0, end)`，索引的 `loop_start_frame`
+指向循环点，混音器在 M1056 就已会回绕）。整集 **63,721,632 → 65,873,494 B
+（60.77 → 62.82 MiB，占 64 MiB 闸门 98.2%，余 1.18 MiB）**：去重省 3,980,940 B、
+前奏加 6,132,802 B（56 首 / 282.1 s）；91 首共用 **88 个文件**。计划里的第 4 组
+（`mus_rival_exit`/`mus_encounter_rival`）只共享**循环段**、前奏各不同
+（1.43 s vs 2.86 s），渲了前奏就不再逐字节相同，所以**保留两个文件** —— 去重账
+因此从 4 组变 3 组（少 372,754 B）。逐条账（去重表 + 独立渲染的 sha256 对拍、
+逐首前奏秒数、wasm 新大小、门控数字）见 `docs/regression-m1071/notes.md`。
+
+上一片（M1070，2026-10-04）是初始配招的最后一处（`CreateEgg`）+ BIDE 的两条
+边角 + CUTE_CHARM 的 1/3 —— A 段先核对：作业单点名的脚本 `givemon`/游戏内交换/
 漫游者/debug/游戏厅与 5 条手写礼物分支**已经在 M1013（`6641c35d`）统一**到
 `Growth::initial_moveset_at_level`（M1011 的原作规则），本片把剩下的最后一处 ——
 `daycare.rs` 的 `CreateEgg`（`src/daycare.c:1087-1091` 也是 `CreateMon(…, 5, …)`）
@@ -26,10 +39,17 @@ BIDE 对手侧、GRUDGE 台词、双打 ENCORE/DISABLE/SPITE 时长 —— `docs
 `docs/regression-mNNN/notes.md`（每片一目录，含原作依据、逐帧账、门控数字与遗留）。
 本节数字以最新一片为准。
 
-* **单测**：app **1587** passed / 0 failed / 11 ignored、data **324** passed
-  （**M1070 加 4 + 1 条、零改写**：BIDE 空能量的台词、BIDE 的替身累计（单打两侧）、
-  双打的同一空能量路径、CUTE_CHARM 的 1/3 触发集合；data +1 是蛋的 `CreateEgg`
-  收进统一规则）。
+* **单测**：app **1588** passed / 0 failed / 11 ignored、data **325** passed
+  （**M1071 加 1 + 1 条、按新现状改写 2 条旧测**：data 的
+  `sfx::tests::the_duplicate_labels_share_one_render`（三个 alias 与 owner 指向同一个
+  `file`、`music_wav` 拿回的是同一个静态切片（`ptr::eq`）、解码逐字节相同、91 首只编
+  88 个文件），app 的 `sfx::tests::an_intro_song_carries_its_own_opening`（`mus_oak`
+  的 13.50 s 前奏在文件里、是音频不是补零、也不是循环段复制）；改写的两条是
+  `every_rendered_loop_says_where_it_starts`（56 首**都**带前奏 + 合计 282 s）与
+  `the_rendered_music_is_one_real_loop_each`（总量按**文件**算一次，不再逐行相加））。
+  M1070 的数是 1587/324（**M1070 加 4 + 1 条、零改写**：BIDE 空能量的台词、
+  BIDE 的替身累计（单打两侧）、双打的同一空能量路径、CUTE_CHARM 的 1/3 触发集合；
+  data +1 是蛋的 `CreateEgg` 收进统一规则）。
   M1069 的数是 1583/323（**M1069 加 12 + 1 条、按原作改写 1 条旧测**：缠身挡跑/换 + ARENA_TRAP 两处豁免、
   替身吃降能力与 MEMENTO 的 "But it had no effect!"、CUTE_CHARM 三支性别、HEAL_BELL
   整队两队、对手 BIDE 的蓄力/反打、双打三处时长与门；data 加 `trapped_runners_cannot_flee`
@@ -46,10 +66,13 @@ BIDE 对手侧、GRUDGE 台词、双打 ENCORE/DISABLE/SPITE 时长 —— `docs
   对手的栅栏行、23 号道路八道徽章的判据、胜利之路 2F 第二个开关的岩墙、**推过的石头只活一次拜访**
   与 **1F 死锁复现**），并按原作口径改写了六条钉住旧持久/方向盲 warp 的旧测（见
   `docs/regression-m1064/notes.md` §7.5）。
-* **音频**（M1056）：91 首 BGM 全部 **13379 Hz / 6-bit BFP**（ROM 自己的混音率；原先 52 首停在
-  8000 Hz 16-bit、17 首低到 6000–12000 Hz），总量 **63,721,632 B（60.77 MiB）= 64 MiB 闸门的
-  95.0%**（+1.00 MB）；**56 首的前奏仍被丢**（279.9 s，装不下，账见
-  `docs/regression-m1056/notes.md` §3）；`scripts/bgm_audit.py` 已进电池当门。
+* **音频**（M1056 + M1071）：91 首 BGM 全部 **13379 Hz / 6-bit BFP**（ROM 自己的混音率；
+  原先 52 首停在 8000 Hz 16-bit、17 首低到 6000–12000 Hz），每首渲染的是**前奏 + 一个
+  循环**（M1071：文件从序列 tick 0 起、`loop_start_frame` 是循环在文件内的起点，56 首
+  前奏共 282.1 s 都在文件里）；总量 **65,873,494 B（62.82 MiB）= 64 MiB 闸门的 98.2%**
+  （余 1.18 MiB），**91 首共用 88 个文件**（3 组逐字节相同的渲染只存一份，M1071）；
+  循环-only 时代的账（60.77 MiB、前奏装不下）见 `docs/regression-m1056/notes.md` §3；
+  `scripts/bgm_audit.py` 已进电池当门。
 * **视觉 oracle**：**79 场景、严格模式、逐张 0 px**（唯一非零是 `battle_transition_trainer`
   的 **2 px** 老账，`worst_frame` 73），其中 **20 张逐帧（seq）窗口、共 1496 帧**；
   校准 3/3。
@@ -145,6 +168,19 @@ BIDE 对手侧、GRUDGE 台词、双打 ENCORE/DISABLE/SPITE 时长 —— `docs
   重试梯子 8 → 16。实测：打桩档单腿 `--from m28_indigo --until m29_game_clear`
   **PASS 50.9 s**（殿堂 + credits + 回真新镇全绿）；m19 段与农场首刀各自单跑 PASS。
   门控见 `docs/regression-m1068/notes.md` §5。
+* **常规门（M1071 实测）**：app **1588** passed / 0 failed / 11 ignored（51.8 s）、
+  data **325** passed（2.2 s）、音频自检 `scripts/bgm_audit.py` **exit 0**
+  （62.82 MiB / 98.2%、`files: 88 WAVs for 91 songs`、`intros: … the files hold
+  282.1 s — every intro is rendered`）、内容回归 **40/40**（93.6 s）、oracle
+  **79/79 场景 + `strict_ok` + `calibration_ok` + `needs_review` 空**（898.5 s，
+  唯一非零仍是 `battle_transition_trainer` 2 px 老账，没有变差），单腿
+  `--from m25_volcano_badge --until m26_earth_badge` **PASS（32.4 s、11 战、0 白屏）**；
+  报告都在 `/tmp/m1071/gates/`。逐条账见 `docs/regression-m1071/notes.md` §4。
+* **并行门（M1071）PASS 34/34（29/29 里程碑）**：`--jobs 8 --budget 700`、最慢段
+  **676.3 s**（`seg28_m27e_seeker8`）、整趟 **1070.4 s**、**723 战 / 18 白屏**、
+  `failed: []`（`/tmp/m1071/gates/parallel/first-clear-report.json`）。本片改的是
+  离线音频资产与索引（音频默认关、游戏逻辑一行没动），段/里程碑/战斗数与 M1070
+  逐项相同 —— 轨迹没有被掀动。
 * **四道常规门（M1070 实测）**：app **1587** passed / 0 failed / 11 ignored（52.7 s）、
   data **324** passed（1.9 s）、内容回归 **40/40**（92.4 s）、oracle **79/79 场景 +
   `strict_ok` + `calibration_ok` + `needs_review` 空**（937.0 s，唯一非零
