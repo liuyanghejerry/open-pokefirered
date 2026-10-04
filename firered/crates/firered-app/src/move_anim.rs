@@ -3931,7 +3931,62 @@ impl<'a> MoveAnim<'a> {
     ) -> Option<MoveAnim<'a>> {
         let entry = db.script_for(move_name)?;
         let entry_name = db.moves.get(move_name).map(|m| m.entry.clone()).unwrap_or_default();
-        Some(MoveAnim {
+        Some(Self::from_entry(
+            db,
+            entry,
+            entry_name,
+            move_name,
+            attacker_is_player,
+            target_is_player,
+            turn,
+        ))
+    }
+
+    /// The same interpreter over a **label** of the general animation table
+    /// (M1072): the `General_*` scripts `playanimation` names
+    /// (`data/battle_anim_scripts.s:10804-10822` for the delayed-hit pair),
+    /// which have no `moves` entry — `script_for` only resolves moves, the
+    /// general table's ids are reached by their own label.
+    ///
+    /// `target_is_player` is the script's `gAnimTarget` *after* the
+    /// `AnimTask_SetAnimTargetToBattlerTarget` redirect the scripts open
+    /// with: the general table launches with attacker == target
+    /// (`battle_gfx_sfx_util.c:230-231`, one battler for all three operands
+    /// in `playanimation`, `battle_controller_player.c:2833`), and the task
+    /// rewrites `gBattleAnimTarget = gBattlerTarget`
+    /// (`battle_anim_utility_funcs.c:935-939`) — the caller passes the
+    /// landing's own target here because the port has no such global.
+    pub fn from_label(
+        db: &'a MoveAnimsDb,
+        label: &str,
+        attacker_is_player: bool,
+        target_is_player: bool,
+        turn: u32,
+    ) -> Option<MoveAnim<'a>> {
+        let entry = db.label(label)?;
+        Some(Self::from_entry(
+            db,
+            entry,
+            label.to_string(),
+            label,
+            attacker_is_player,
+            target_is_player,
+            turn,
+        ))
+    }
+
+    /// Shared body of `new`/`from_label`; `seed_src` is what the RNG seed
+    /// hashes (the move's name, or the label for a table animation).
+    fn from_entry(
+        db: &'a MoveAnimsDb,
+        entry: &'a [AnimCmd],
+        entry_name: String,
+        seed_src: &str,
+        attacker_is_player: bool,
+        target_is_player: bool,
+        turn: u32,
+    ) -> MoveAnim<'a> {
+        MoveAnim {
             db,
             entry,
             entry_name,
@@ -3943,10 +3998,11 @@ impl<'a> MoveAnim<'a> {
             args: [0; 16],
             turn,
             rng: {
-                // A fixed seed mixed with the move's own name: deterministic
-                // (scenes replay identically) and different per move.
+                // A fixed seed mixed with the animation's own name (the move,
+                // or the general table's label): deterministic (scenes replay
+                // identically) and different per script.
                 let mut seed = 0x9E37_79B9u32 ^ turn.wrapping_mul(2_654_435_761);
-                for b in move_name.bytes() {
+                for b in seed_src.bytes() {
                     seed = seed.wrapping_mul(31).wrapping_add(b as u32);
                 }
                 seed
@@ -4001,7 +4057,7 @@ impl<'a> MoveAnim<'a> {
             last_sprite_variant: 0,
             last_sprite_flip: (false, false),
             last_task_default: false,
-        })
+        }
     }
 
     pub fn is_done(&self) -> bool {
@@ -6893,6 +6949,22 @@ impl<'a> MoveAnim<'a> {
             // before the shake started (its own frame 28 instead of the ROM's
             // 3).
             self.args[15] = i32::from(self.move_power > 99);
+            self.pc += 1;
+            return;
+        } else if name == "AnimTask_SetAnimTargetToBattlerTarget" {
+            // One line in the ROM — `gBattleAnimTarget = gBattlerTarget;` — then
+            // `DestroyAnimVisualTask` in the same callback (src/battle_anim_
+            // utility_funcs.c:935-939): no args, no wait, nothing for
+            // `waitforvisualfinish` to hold on.  It exists because the general
+            // table launches every animation with attacker and target set to the
+            // *same* battler (`gBattleAnimAttacker = atkBattler; gBattleAnimTarget
+            // = defBattler;`, src/battle_gfx_sfx_util.c:230-231, and `playanimation`
+            // hands one battler to all three operands, src/battle_controller_
+            // player.c:2833), so every `General_*` script that wants the foe opens
+            // with this redirect.  The port has no global anim target to rewrite:
+            // `MoveAnim::from_label`'s `target_is_player` argument **is** the
+            // redirected value, and `Battle::start_label_anim` hands it the
+            // battler the landing struck (M1072).
             self.pc += 1;
             return;
         } else if name == "AnimTask_IsTargetPlayerSide"
@@ -11120,5 +11192,106 @@ mod tests {
         }
         assert_eq!(xs, [15, 10, 5, 0, 0]);
         assert_eq!(ys, [12, 12, 12, 12, 12], "x only: the y offset stays put");
+    }
+
+    /// M1072: the port's path to a **general table** animation — the
+    /// `B_ANIM_FUTURE_SIGHT_HIT` label the delayed landing's `playanimation`
+    /// names (`data/battle_scripts_1.s:3472` → `General_FutureSightHit`,
+    /// `data/battle_anim_scripts.s:10804-10822`), which no `moves` entry
+    /// reaches (`MoveAnimsDb::script_for` walks the move table only).
+    ///
+    /// The script's opening `createvisualtask AnimTask_SetAnimTargetToBattlerTarget`
+    /// is a one-line redirect that destroys itself in its own callback
+    /// (`battle_anim_utility_funcs.c:935-939`): it must leave **no task**
+    /// behind.  Before this the name fell into the declared 25-frame default,
+    /// so `spawn_log` carried a `default_lifetime` record; the cast here is
+    /// the player and the target the foe, which is the redirect the port
+    /// spells with the constructor argument.
+    #[test]
+    fn the_future_sight_hit_plays_from_its_label() {
+        let db = MoveAnimsDb::shared();
+        let mut a = MoveAnim::from_label(db, "General_FutureSightHit", true, false, 0)
+            .expect("the general table carries the label");
+        assert_eq!(a.script_label(), "General_FutureSightHit");
+        let mut target_shakes = Vec::new();
+        while !a.is_done() && a.frame < 2000 {
+            a.tick();
+            // `live_mon_shake` is (enemy, player); the target is the foe here
+            // (`target_is_player == false`), so its own leg is the first pair.
+            let (ex, ey, _, _) = a.live_mon_shake();
+            if (ex, ey) != (0, 0) {
+                target_shakes.push((ex, ey));
+            }
+        }
+        assert!(a.is_done(), "the label's own script reaches its `end`");
+        assert_eq!(a.frame, 155, "…in its own 155 frames");
+        assert_eq!(target_shakes.len(), 36, "both ShakeMon legs move the target");
+        assert!(
+            target_shakes.iter().all(|&p| p == (4, 0)),
+            "amp_x 4 on ANIM_TARGET: {target_shakes:?}"
+        );
+        assert_eq!(
+            a.sfx_log.iter().map(|e| (e.frame, e.song, e.pan)).collect::<Vec<_>>(),
+            vec![(1, 182, -64), (37, 177, 63), (46, 177, 63)],
+            "SE_M_PSYBEAM then the two SE_M_SUPERSONIC cues"
+        );
+        assert!(
+            a.spawn_log.iter().all(|s| !s.default_lifetime),
+            "every spawn is a ported body — the opening redirect is not a task: {:?}",
+            a.spawn_log.iter().map(|s| (&s.kind, &s.name)).collect::<Vec<_>>()
+        );
+        assert!(
+            a.sprites.is_empty() && a.visual_tasks.is_empty(),
+            "nothing left running on the last frame"
+        );
+        // The other orientation — the *foe's* shot at the player
+        // (`BS_ATTACKER` = the foe, the redirect's `gBattlerTarget` = the
+        // player).  The script is identical, so only the constructor's
+        // `target_is_player` can steer the shake to the player's own leg.
+        let mut b = MoveAnim::from_label(db, "General_FutureSightHit", false, true, 0)
+            .expect("the general table carries the label");
+        let mut player_shakes = 0;
+        while !b.is_done() && b.frame < 2000 {
+            b.tick();
+            // `live_mon_shake` is (enemy, player): the target is the player.
+            let (_, _, px, py) = b.live_mon_shake();
+            if (px, py) != (0, 0) {
+                player_shakes += 1;
+            }
+        }
+        assert_eq!(b.frame, 155, "the same script runs the same length");
+        assert_eq!(player_shakes, 36, "the mirrored cast shakes the player's mon");
+    }
+
+    /// The pair's other label — `B_ANIM_DOOM_DESIRE_HIT` →
+    /// `General_DoomDesireHit` (`data/battle_anim_scripts.s:10824`) — opens
+    /// with the same redirect, and it leaves no task there either: the
+    /// `playanimation` pair both spell their target through the constructor.
+    /// (The script's own `AnimTask_DoomDesireLightBeam` is still the declared
+    /// default — that long tail is not this slice's, `docs/regression-m1048`
+    /// §5.)
+    #[test]
+    fn the_target_redirect_leaves_no_task_in_the_doom_desire_label() {
+        let db = MoveAnimsDb::shared();
+        let mut a = MoveAnim::from_label(db, "General_DoomDesireHit", true, false, 0)
+            .expect("the general table carries the label");
+        let mut guard = 0;
+        while !a.is_done() && guard < 2000 {
+            a.tick();
+            guard += 1;
+        }
+        assert!(a.is_done(), "the label's own script reaches its `end`");
+        assert!(
+            !a.spawn_log
+                .iter()
+                .any(|s| s.name == "AnimTask_SetAnimTargetToBattlerTarget"),
+            "the redirect is not a task to wait on: {:?}",
+            a.spawn_log.iter().map(|s| (&s.kind, &s.name, s.default_lifetime)).collect::<Vec<_>>()
+        );
+        // Its first spawn is the opening palette-blend sprite: before this the
+        // redirect's 25-frame default took that slot.
+        assert_eq!(a.spawn_log[0].kind, "sprite");
+        assert_eq!(a.spawn_log[0].name, "gSimplePaletteBlendSpriteTemplate");
+        assert!(!a.spawn_log[0].default_lifetime);
     }
 }
