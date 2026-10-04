@@ -2810,16 +2810,19 @@ impl DoubleBattle {
         // HEAL_BELL / AROMATHERAPY (Cmd_healpartystatus,
         // battle_script_commands.c:7995-8100): clears the status of the
         // user, its partner (doubles) and every benched party member of the
-        // side. HEAL_BELL is stopped by SOUNDPROOF — the ability slot is
-        // unwired here, so only the message differs.
+        // side. HEAL_BELL skips SOUNDPROOF members; AROMATHERAPY cures
+        // everyone.
         if let MoveEffect::HealBell = move_effect(mv) {
             let aroma = action.move_name == "AROMATHERAPY";
-            self.heal_party_status(action.side);
+            let blocked = self.heal_party_status(action.side, aroma);
             self.messages.push(if aroma {
                 "A soothing aroma wafted through the area!".into()
             } else {
                 "A bell chimed!".into()
             });
+            if let Some(line) = blocked {
+                self.messages.push(line);
+            }
             return;
         }
 
@@ -3204,8 +3207,10 @@ impl DoubleBattle {
             return;
         }
 
-        // SPITE (Cmd_tryspiteppreduce, battle_script_commands.c:7655-7690):
-        // the target's last move loses four PP.
+        // SPITE (Cmd_tryspiteppreduce, battle_script_commands.c:7943-7982):
+        // the slot holding gLastMoves[target] loses `Random() % 4 + 2` PP
+        // (2-5, capped at what it holds); a last move with PP <= 1 — or one
+        // not on the moveset — refuses the move.
         if let MoveEffect::Spite = move_effect(mv) {
             let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
@@ -3214,17 +3219,18 @@ impl DoubleBattle {
             let foe_side = tgt_side;
             let last = self.battler(foe_side, target).last_move.clone();
             let dname = self.battler(foe_side, target).mon.display_name().to_string();
-            let Some(last) = last else {
-                self.messages.push("But it failed!".into());
-                return;
+            let found = {
+                let b = self.battler(foe_side, target);
+                last.as_deref()
+                    .and_then(|n| b.mon.moves.iter().position(|(m, _)| m == n))
+                    .map(|i| (i, b.mon.moves[i].1))
             };
-            let b = self.battler_mut(foe_side, target);
-            if let Some((_, pp)) = b.mon.moves.iter_mut().find(|(n, _)| *n == last) {
-                if *pp == 0 {
-                    self.messages.push("But it failed!".into());
-                    return;
-                }
-                *pp = pp.saturating_sub(4);
+            let ok = found.is_some_and(|(_, pp)| pp > 1);
+            if let (true, Some((i, pp))) = (ok, found) {
+                let deduct = (2 + self.rng.next(4) as u8).min(pp);
+                let b = self.battler_mut(foe_side, target);
+                b.mon.moves[i].1 = pp - deduct;
+                let last = last.unwrap_or_default();
                 self.messages
                     .push(format!("{dname}'s {last} lost PP!"));
             } else {
@@ -4368,7 +4374,11 @@ impl DoubleBattle {
             }
             return;
         }
-        // ENCORE: forces the target to repeat its last move.
+        // ENCORE (`Cmd_trysetencore`, battle_script_commands.c:7642-7677):
+        // the target is forced to repeat the move gLastMoves holds, for
+        // `Random() % 4 + 3` turns (3-6). STRUGGLE / ENCORE / MIRROR_MOVE as
+        // that last move, a move no longer on the moveset, an empty slot and
+        // an already-encored target all fail it.
         if action.move_name == "ENCORE" {
             let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
@@ -4376,13 +4386,21 @@ impl DoubleBattle {
             };
             let d = self.battler_mut(tgt_side, target);
             let dname = d.mon.display_name().to_string();
-            match &d.last_move {
-                Some(mv) => {
-                    d.encored = Some((mv.clone(), 3));
+            let found = d
+                .last_move
+                .as_deref()
+                .filter(|n| !matches!(*n, "STRUGGLE" | "ENCORE" | "MIRROR_MOVE"))
+                .and_then(|n| d.mon.moves.iter().find(|(m, _)| m == n))
+                .cloned();
+            let free = d.encored.is_none();
+            match found {
+                Some((name, pp)) if free && pp > 0 => {
+                    let turns = 3 + self.rng.next(4) as u8;
+                    self.battler_mut(tgt_side, target).encored = Some((name, turns));
                     self.messages
                         .push(format!("{dname} received an encore!"));
                 }
-                None => self.messages.push("But it failed!".into()),
+                _ => self.messages.push("But it failed!".into()),
             }
             return;
         }
@@ -4412,7 +4430,10 @@ impl DoubleBattle {
                 .push(format!("{dname} was subjected to torment!"));
             return;
         }
-        // DISABLE: the target's last used move can't be reused.
+        // DISABLE (`Cmd_disablelastusedattack`, battle_script_commands.c:
+        // 7617-7640): lock the slot holding gLastMoves[target] for
+        // `Random() % 4 + 2` turns (2-5). An empty slot, a last move that is
+        // no longer on the moveset and an already-disabled target all fail it.
         if action.move_name == "DISABLE" {
             let Some((tgt_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But nothing happened!".into());
@@ -4420,14 +4441,20 @@ impl DoubleBattle {
             };
             let d = self.battler_mut(tgt_side, target);
             let dname = d.mon.display_name().to_string();
-            let last = d.last_move.clone();
-            match last {
-                Some(mv) => {
-                    d.disabled = Some((mv.clone(), 3));
+            let found = d
+                .last_move
+                .as_deref()
+                .and_then(|n| d.mon.moves.iter().find(|(m, _)| m == n))
+                .cloned();
+            let free = d.disabled.is_none();
+            match found {
+                Some((name, pp)) if free && pp > 0 => {
+                    let turns = 2 + self.rng.next(4) as u8;
+                    self.battler_mut(tgt_side, target).disabled = Some((name.clone(), turns));
                     self.messages
-                        .push(format!("{dname}'s {} was disabled!", crate::battle::move_label(&mv)));
+                        .push(format!("{dname}'s {} was disabled!", crate::battle::move_label(&name)));
                 }
-                None => self.messages.push("But it failed!".into()),
+                _ => self.messages.push("But it failed!".into()),
             }
             return;
         }
@@ -4918,25 +4945,46 @@ impl DoubleBattle {
 
     /// Cmd_healpartystatus (battle_script_commands.c:7995-8100): the whole
     /// party's status is cleared — both actives on the field and every
-    /// benched member that can still fight.
-    fn heal_party_status(&mut self, side: Side) {
+    /// benched member that can still fight. HEAL_BELL skips SOUNDPROOF
+    /// members (`aroma` false) and reports the first one it skipped, the
+    /// ROM's `B_MSG_BELL_SOUNDPROOF_*` line; AROMATHERAPY cures all.
+    fn heal_party_status(&mut self, side: Side, aroma: bool) -> Option<String> {
+        let blocked = |ability: Option<&str>| !aroma && ability == Some("SOUNDPROOF");
+        let mut line = None;
         for slot in 0..2 {
+            let b = self.battler(side, slot);
+            if blocked(b.mon.ability.as_deref()) {
+                if line.is_none() {
+                    line = Some(format!(
+                        "{}'s SOUNDPROOF blocks {}!",
+                        b.mon.display_name(),
+                        "HEAL BELL"
+                    ));
+                }
+                continue;
+            }
             let b = self.battler_mut(side, slot);
             b.status = StatusCondition::None;
             b.toxic = 0;
+            b.nightmare = false;
         }
         match side {
             Side::Player => {
                 for mon in self.player_party.iter_mut() {
-                    mon.status = Some(StatusCondition::None);
+                    if !blocked(mon.ability.as_deref()) {
+                        mon.status = Some(StatusCondition::None);
+                    }
                 }
             }
             Side::Enemy => {
                 for mon in self.enemy_bench.iter_mut() {
-                    mon.status = Some(StatusCondition::None);
+                    if !blocked(mon.ability.as_deref()) {
+                        mon.status = Some(StatusCondition::None);
+                    }
                 }
             }
         }
+        line
     }
 
     /// The side's PROTECT-family-free stat drop (Cmd_statbuffchange's
@@ -11078,6 +11126,188 @@ mod tests343 {
         b.choose_action(&d, &c, 1, "TACKLE", 1);
         assert!(b.enemy[0].tormented, "torment set");
     }
+
+    /// A board built for the gate moves: the player's lead moves first
+    /// (speed 300) and carries ENCORE / DISABLE / SPITE; the foes are slow so
+    /// their TACKLEs land on turn 1 and leave a `last_move` behind.
+    fn gate_board(seed: u32) -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", &["ENCORE", "DISABLE", "SPITE", "TACKLE"], 300),
+            strong("SQUIRTLE", &["TACKLE"], 90),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong("MEOWTH", &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            seed,
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
+    }
+
+    /// One resolved turn; the lines it printed come back (the phase walk
+    /// drains `messages`).
+    fn play_gate(
+        b: &mut DoubleBattle,
+        d: &Pokedex,
+        c: &TypeChart,
+        m0: &str,
+        m1: &str,
+    ) -> Vec<String> {
+        b.choose_action(d, c, 0, m0, 0);
+        b.choose_action(d, c, 1, m1, 1);
+        let mut lines = Vec::new();
+        while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
+            if let Some(l) = b.messages.first().cloned() {
+                lines.push(l);
+            }
+            b.page();
+        }
+        b.messages.clear();
+        lines
+    }
+
+    /// Turn 1 (both foes record TACKLE), then the case's own `setup`, then
+    /// the gate move on turn 2 with the lead acting before the foes.
+    fn land_gate(
+        seed: u32,
+        gate: &str,
+        setup: &dyn Fn(&mut DoubleBattle),
+    ) -> (DoubleBattle, Vec<String>) {
+        let d = dex();
+        let c = chart();
+        let mut b = gate_board(seed);
+        play_gate(&mut b, &d, &c, "TACKLE", "TACKLE");
+        setup(&mut b);
+        let lines = play_gate(&mut b, &d, &c, gate, "TACKLE");
+        (b, lines)
+    }
+
+    /// ENCORE's timer is `Random() % 4 + 3` — 3 to 6 turns
+    /// (`Cmd_trysetencore`, battle_script_commands.c:7668-7670).
+    #[test]
+    fn double_encore_lasts_three_to_six_turns() {
+        let mut seen = std::collections::BTreeSet::new();
+        for seed in 0..40u32 {
+            let (b, lines) = land_gate(seed, "ENCORE", &|_| {});
+            let (name, timer) = b.enemy[0].encored.clone().expect("encore locked");
+            assert_eq!(name, "TACKLE");
+            assert!(
+                lines.iter().any(|m| m.contains("received an encore!")),
+                "the lock line ({lines:?})"
+            );
+            // ENDTURN's tick already came off the roll.
+            seen.insert(timer + 1);
+        }
+        assert_eq!(
+            seen.into_iter().collect::<Vec<_>>(),
+            vec![3, 4, 5, 6],
+            "the whole 3-6 spread shows up"
+        );
+    }
+
+    /// ENCORE's gates (:7652-7666): STRUGGLE / ENCORE / MIRROR_MOVE as the
+    /// last move, a move no longer on the moveset, a slot with no PP, and an
+    /// already-encored target all refuse the lock.
+    #[test]
+    fn double_encore_refuses_its_gates() {
+        let (b, lines) = land_gate(3, "ENCORE", &|b: &mut DoubleBattle| {
+            b.enemy[0].last_move = Some("STRUGGLE".into());
+        });
+        assert!(b.enemy[0].encored.is_none(), "STRUGGLE is not encorable");
+        assert!(lines.iter().any(|m| m == "But it failed!"), "{lines:?}");
+        let (b, lines) = land_gate(3, "ENCORE", &|b: &mut DoubleBattle| {
+            b.enemy[0].mon.moves = vec![("TACKLE".to_string(), 0)];
+        });
+        assert!(b.enemy[0].encored.is_none(), "a slot with no PP is refused ({lines:?})");
+        let (b, lines) = land_gate(3, "ENCORE", &|b: &mut DoubleBattle| {
+            b.enemy[0].last_move = Some("EMBER".into());
+        });
+        assert!(b.enemy[0].encored.is_none(), "an unknown move is refused ({lines:?})");
+        let (b, _) = land_gate(3, "ENCORE", &|b: &mut DoubleBattle| {
+            b.enemy[0].encored = Some(("TACKLE".to_string(), 4));
+        });
+        assert_eq!(
+            b.enemy[0].encored.as_ref().map(|(_, t)| *t),
+            Some(3),
+            "the old lock only ticked"
+        );
+        // Control: with a plain last move the same gate succeeds.
+        let (b, _) = land_gate(3, "ENCORE", &|_| {});
+        assert!(b.enemy[0].encored.is_some());
+    }
+
+    /// DISABLE's timer is `Random() % 4 + 2` — 2 to 5 turns
+    /// (`Cmd_disablelastusedattack`, :7635-7636) — and an empty slot or an
+    /// already-disabled target refuses the lock.
+    #[test]
+    fn double_disable_lasts_two_to_five_turns() {
+        let mut seen = std::collections::BTreeSet::new();
+        for seed in 0..40u32 {
+            let (b, lines) = land_gate(seed, "DISABLE", &|_| {});
+            let (name, timer) = b.enemy[0].disabled.clone().expect("disable locked");
+            assert_eq!(name, "TACKLE");
+            assert!(lines.iter().any(|m| m.contains("was disabled!")), "{lines:?}");
+            seen.insert(timer + 1);
+        }
+        assert_eq!(
+            seen.into_iter().collect::<Vec<_>>(),
+            vec![2, 3, 4, 5],
+            "the whole 2-5 spread shows up"
+        );
+        let (b, lines) = land_gate(3, "DISABLE", &|b: &mut DoubleBattle| {
+            b.enemy[0].mon.moves = vec![("TACKLE".to_string(), 0)];
+        });
+        assert!(b.enemy[0].disabled.is_none(), "an empty slot is refused ({lines:?})");
+        assert!(lines.iter().any(|m| m == "But it failed!"), "{lines:?}");
+        let (b, _) = land_gate(3, "DISABLE", &|b: &mut DoubleBattle| {
+            b.enemy[0].disabled = Some(("TACKLE".to_string(), 4));
+        });
+        assert_eq!(
+            b.enemy[0].disabled.as_ref().map(|(_, t)| *t),
+            Some(3),
+            "the old lock only ticked"
+        );
+    }
+
+    /// SPITE takes `Random() % 4 + 2` PP — 2 to 5, capped at what the slot
+    /// holds — and a last move with PP <= 1 refuses the move
+    /// (`Cmd_tryspiteppreduce`, :7943-7980).
+    #[test]
+    fn double_spite_takes_two_to_five_pp() {
+        let mut seen = std::collections::BTreeSet::new();
+        for seed in 0..40u32 {
+            let (b, lines) = land_gate(seed, "SPITE", &|b: &mut DoubleBattle| {
+                b.enemy[0].mon.moves = vec![("TACKLE".to_string(), 30)];
+                // Asleep so its own TACKLE cannot spend the PP we measure.
+                b.enemy[0].status = StatusCondition::Sleep(3);
+            });
+            let left = b.enemy[0].mon.moves[0].1;
+            assert!(left < 30 && left >= 25, "2-5 points off ({left} left, {lines:?})");
+            assert!(lines.iter().any(|m| m.contains("lost PP!")), "{lines:?}");
+            seen.insert(30 - left);
+        }
+        assert_eq!(
+            seen.into_iter().collect::<Vec<_>>(),
+            vec![2, 3, 4, 5],
+            "the whole 2-5 spread shows up"
+        );
+        // A slot down to its last PP refuses the whole move.
+        let (b, lines) = land_gate(3, "SPITE", &|b: &mut DoubleBattle| {
+            b.enemy[0].mon.moves = vec![("TACKLE".to_string(), 1)];
+            b.enemy[0].status = StatusCondition::Sleep(3);
+        });
+        assert_eq!(b.enemy[0].mon.moves[0].1, 1, "no PP comes off ({lines:?})");
+        assert!(lines.iter().any(|m| m == "But it failed!"), "{lines:?}");
+    }
 }
 
 #[cfg(test)]
@@ -13575,7 +13805,7 @@ mod tests526c {
             "the ability was copied: {:?}",
             b.messages
         );
-        // SPITE: the foe's last move loses 4 PP.
+        // SPITE: the foe's last move loses 2-5 PP (`Random() % 4 + 2`).
         let mut s = session(6, &["SPITE"], &["SPLASH"]);
         s.enemy[0].last_move = Some("SPLASH".to_string());
         let before_pp = s.enemy[0]
@@ -13594,11 +13824,11 @@ mod tests526c {
             .find(|(n, _)| n == "SPLASH")
             .map(|(_, pp)| *pp)
             .unwrap();
-        // The foe also spends one PP using the move itself, so SPITE's four
+        // The foe also spends one PP using the move itself, so SPITE's two
         // are the floor, not the exact fall.
         assert!(
-            before_pp - after_pp >= 4,
-            "four PP went away ({before_pp} -> {after_pp})"
+            (2..=6).contains(&(before_pp - after_pp)),
+            "2-5 PP (plus the foe's own use) went away ({before_pp} -> {after_pp})"
         );
         assert!(
             s.messages.iter().any(|m| m.contains("lost PP!")),

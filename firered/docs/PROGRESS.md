@@ -3,16 +3,26 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1068，2026-10-04）：连续游玩**通关**已登记进回归表（m29）** ——
-四天王 → 冠军 → 殿堂 → credits → 回真新镇 这一整段（`m29_game_clear`）现在是一个
-正式里程碑，由真实走路跑到过（`FLAG_SYS_GAME_CLEAR` + 殿堂记录 `hof` + credits +
-`lastheal` 落回真新镇）。M1067 的"钱不够"结论被本片修正：冠军房的墙其实是 **PP**
-（`docs/regression-m1068/notes.md` §1/§2）。
+**当前状态（M1069，2026-10-04）：战斗规则第二批（审计 §3、§6-§11）七条落地** ——
+缠身（MEAN_LOOK/BLOCK/SPIDER_WEB/WRAP/ROOTED）挡逃跑与换人 + ARENA_TRAP 的
+落地豁免、替身挡对手降能力（含 MEMENTO）、CUTE_CHARM 的性别判定（单打）、
+HEAL_BELL/AROMATHERAPY 治整队（含替补）+ SOUNDPROOF、BIDE 的对手侧、
+GRUDGE 台词方向、双打 ENCORE 3-6 / DISABLE 2-5 / SPITE 2-5 的时长与门。
+逐条账（原作行号、改前改后、单测钉什么、门控数字）见
+`docs/regression-m1069/notes.md`。
+上一片（M1068）把 **m29（通关）登记进回归表**——四天王 → 冠军 → 殿堂 → credits
+→ 回真新镇（`m29_game_clear`）；M1067 的"钱不够"结论被 M1068 修正：冠军房的墙其实
+是 **PP**（`docs/regression-m1068/notes.md` §1/§2）。
 **本文件自 M592 起不再逐轮追加** —— M593 起的逐里程碑记录在
 `docs/regression-mNNN/notes.md`（每片一目录，含原作依据、逐帧账、门控数字与遗留）。
 本节数字以最新一片为准。
 
-* **单测**：app **1571** passed / 0 failed / 11 ignored（M1067 加 1 条：LANCE 房主脚本真的跑完（开门 + 旗标），并按新行为改写 4 条冠军相关的旧测；M1066 加 1 条：X_DEFEND 的战斗生效，另按新行为改写 2 条联盟用例；M1065 加 2 条：联盟四间房的数据入场戏、
+* **单测**：app **1583** passed / 0 failed / 11 ignored、data **323** passed
+  （**M1069 加 12 + 1 条、按原作改写 1 条旧测**：缠身挡跑/换 + ARENA_TRAP 两处豁免、
+  替身吃降能力与 MEMENTO 的 "But it had no effect!"、CUTE_CHARM 三支性别、HEAL_BELL
+  整队两队、对手 BIDE 的蓄力/反打、双打三处时长与门；data 加 `trapped_runners_cannot_flee`
+  并改写 3 条 `try_run` 旧测到 `RunState` 口径）。
+  上一片 M1068：app **1571** / data 322（M1067 加 1 条：LANCE 房主脚本真的跑完（开门 + 旗标），并按新行为改写 4 条冠军相关的旧测；M1066 加 1 条：X_DEFEND 的战斗生效，另按新行为改写 2 条联盟用例；M1065 加 2 条：联盟四间房的数据入场戏、
   白屏把四天王天梯退回起点；并按新口径改写了 3 条钉住旧手写口径的旧测）（M1055 加 5 条：Surf 的帧数、水面遇敌表、
   大宅的石像状态机、B3F 的方向性挡格；M1056 加 1 条：每个循环都自带回绕点；M1057 加 3 条：
   IMPRISON 只锁共享招的两支、大宅 B1F 的"出路=开关的另一态"、红莲馆员没有视线；M1059 加 3 条：
@@ -23,8 +33,7 @@
   Route 20 的 OnTransition 重置后海之洞穴只剩 1F 两块石头）、**M1064**：m28 的四条（22 号道路晚场
   对手的栅栏行、23 号道路八道徽章的判据、胜利之路 2F 第二个开关的岩墙、**推过的石头只活一次拜访**
   与 **1F 死锁复现**），并按原作口径改写了六条钉住旧持久/方向盲 warp 的旧测（见
-  `docs/regression-m1064/notes.md` §7.5）、
-  data **322** passed。
+  `docs/regression-m1064/notes.md` §7.5）。
 * **音频**（M1056）：91 首 BGM 全部 **13379 Hz / 6-bit BFP**（ROM 自己的混音率；原先 52 首停在
   8000 Hz 16-bit、17 首低到 6000–12000 Hz），总量 **63,721,632 B（60.77 MiB）= 64 MiB 闸门的
   95.0%**（+1.00 MB）；**56 首的前奏仍被丢**（279.9 s，装不下，账见
@@ -124,27 +133,38 @@
   重试梯子 8 → 16。实测：打桩档单腿 `--from m28_indigo --until m29_game_clear`
   **PASS 50.9 s**（殿堂 + credits + 回真新镇全绿）；m19 段与农场首刀各自单跑 PASS。
   门控见 `docs/regression-m1068/notes.md` §5。
-* **四道常规门（M1068 实测）**：app **1571** passed / 0 failed / 11 ignored（60.1 s）、
-  data **322** passed（2.0 s）、内容回归 **40/40**（74.5 s）、oracle **79/79 场景 +
-  `strict_ok` + `calibration_ok` + `needs_review` 空**（896.9 s，唯一非零
-  `battle_transition_trainer` 2 px 老账），四份报告都在 `/tmp/m1068/gates/`。
-  （M1067 那一版的数字与这些一致，见 `docs/regression-m1067/notes.md` §5。）
-  抓档与并行门/电池的账在 `docs/regression-m1068/notes.md` §5（本片那几趟的现场在
-  §4.1-§4.4：m20/m21 的装备与 DISABLE、农场 58 轮的续航）。
+* **四道常规门（M1069 实测）**：app **1583** passed / 0 failed / 11 ignored（49.4 s）、
+  data **323** passed（2.0 s）、内容回归 **40/40**（100.8 s）、oracle **79/79 场景 +
+  `strict_ok` + `calibration_ok` + `needs_review` 空**（959.9 s，唯一非零
+  `battle_transition_trainer` 2 px 老账），四份报告都在 `/tmp/m1069/gates/`。
+  本片的单腿 `--from m25_volcano_badge --until m26_earth_badge` **PASS（37.8 s、11 战、
+  0 白屏）**；逐条账见 `docs/regression-m1069/notes.md` §8。
+  （M1068 那一版的数字是 1571/322/40-40/79，见 `docs/regression-m1068/notes.md` §5；
+  M1067 与之一致，见 `docs/regression-m1067/notes.md` §5。）
 * **抓档（M1068）**：**29/29 里程碑 + 86 档 + manifest**（`scripts/playthrough-checkpoints/`）
   ——基线与 58 轮农场来自 run 7（8994.1 s，死在联盟套装那一步：商城"买几个"封顶 99，
   按 99 分块买就过了），尾巴（m27_strength → m29_game_clear）来自从农场档起跑的
   `tail_capture.py`（343.8 s，`[tail] DONE pass`，`hof 1` / `lastheal` 回真新镇）。
   manifest 的 `provenance` 字段写明了"两次真实走路拼起来"的实情；**一趟到底的线性跑
   仍未做过**（~2.5 小时，留给下一片）。
-* **并行门（M1068）PASS 34/34（29/29 里程碑）**：`--jobs 8 --budget 700`、最慢段
-  675.0 s、整趟 1079.1 s、723 战 / 18 白屏（`/tmp/m1068/parallel2/`）。第一趟是 34/36
+* **并行门（M1069）PASS 34/34（29/29 里程碑）**：`--jobs 8 --budget 700`、最慢段
+  **763.0 s**（`seg28_m27e_seeker8`）、整趟 **1227.3 s**、723 战 / 18 白屏
+  （`/tmp/m1069/gates/parallel/first-clear-report.json`）。战斗规则第二批没有改动
+  任何一条腿的走法/装备，段与里程碑数与 M1068 完全一致（M1068 那一趟：最慢段 675.0 s、
+  整趟 1079.1 s、`/tmp/m1068/parallel2/`）。第一趟是 34/36
   （`seg18_m25` 的档是空包+空钱包、`seg34_m29` 死在"白屏醒来站在中心门口、
   `step_off_warp` 把门踩出去"的断言上），修法：m25 的计划切点改从豪宅整腿起跑、
   `league_climb` 认中心与高原两张图 + 该类导航瑕疵只重读地图不判死、
   冠军房单独用 `M29_CHAMPION_FLOOR=0.8`（水箭龟 HYDRO PUMP 对 204 血条是 60-78%，
   底线必须高于它；四间房仍用 0.45，否则每回合都在喝药）——见
   `docs/regression-m1068/notes.md` §4.8/§4.9。
+* **电池（M1069）PASS：22 阶段全过、总时长 44 分 24 秒**（`/tmp/m1069/battery-run.log`，
+  证据 `/tmp/m1069/battery/`）：app 55 s（1583/0 failed/11 ignored）、data 2 s（323）、
+  web_check 7 s、内容 79 s（40/40）、oracle 912 s（79 场景严格）、**playthrough 1050 s
+  （34 段 / 29/29 里程碑、最慢段 656.5 s、723 战 / 18 白屏）**、boot/title/menu 27/76/49 s、
+  field_move 327 s、level_up/dex/evolution 13/14/24 s、coverage 2 s + calibrate 8 s、
+  story_text/pokemon_data/trainers_data/field_moves_table 各 ≤1 s、move_anim 18 s、
+  bgm_audit 0 s、blocking REPORT；无 FAIL。逐条账见 `docs/regression-m1069/notes.md` §8/§8.1。
 * **电池（M1068）PASS：22 阶段全过、总时长 44 分 3 秒**（`/tmp/m1068/battery2-run.log`，
   证据 `/tmp/m1068/battery2/`）：app 53 s（1571/0 failed/11 ignored）、data 2 s（322）、
   内容 68 s（40/40）、oracle 926 s（79 场景严格）、**playthrough 1050 s（29/29 里程碑、

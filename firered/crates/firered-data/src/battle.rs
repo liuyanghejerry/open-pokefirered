@@ -1169,21 +1169,69 @@ pub fn move_high_crit(effect: &str) -> bool {
     )
 }
 
+/// The runner's own half of `IsRunningFromBattleImpossible`
+/// (src/battle_main.c:3002-3050). The two ability/type facts the caller owns
+/// (the port's type ids come from the dex) plus the volatile bits the engine
+/// keeps beside the battle mon.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RunState {
+    /// The runner is a Steel type — MAGNET_PULL only holds it then
+    /// (`IS_BATTLER_OF_TYPE(TYPE_STEEL)`, :3037-3040).
+    pub is_steel: bool,
+    /// The runner is neither FLYING-typed nor LEVITATE — ARENA_TRAP only
+    /// holds it then (`:3026-3028`).
+    pub is_grounded: bool,
+    /// `status2 & (STATUS2_ESCAPE_PREVENTION | STATUS2_WRAPPED)
+    /// | status3 & STATUS3_ROOTED` (:3045-3049).
+    pub forbidden: bool,
+}
+
+/// `IsRunningFromBattleImpossible`'s verdict: which side of the check refuses
+/// (the ROM picks a different line for each, `MULTISTRING_CHOOSER` 2 vs 0).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunCheck {
+    /// `BATTLE_RUN_SUCCESS` — the speed formula decides.
+    Success,
+    /// A foe ability pins the runner: SHADOW_TAG, ARENA_TRAP on a grounded
+    /// runner, MAGNET_PULL on a Steel one (:3018-3040). The ROM prints
+    /// STRINGID_PREVENTSESCAPE ("{foe} prevents escape with {ability}!").
+    Prevented,
+    /// ESCAPE_PREVENTION / WRAPPED / ROOTED hold the runner (:3045-3049):
+    /// STRINGID_CANTESCAPE ("Can't escape!").
+    Forbidden,
+}
+
+/// The foe-ability half of the check, in the ROM's order
+/// (src/battle_main.c:3018-3040).
+pub fn run_check(player: &Mon, enemy: &Mon, state: RunState) -> RunCheck {
+    if crate::abilities::run_away(player.ability.as_deref()) {
+        return RunCheck::Success;
+    }
+    match enemy.ability.as_deref() {
+        Some("SHADOW_TAG") => return RunCheck::Prevented,
+        Some("ARENA_TRAP") if state.is_grounded => return RunCheck::Prevented,
+        Some("MAGNET_PULL") if state.is_steel => return RunCheck::Prevented,
+        _ => {}
+    }
+    if state.forbidden {
+        return RunCheck::Forbidden;
+    }
+    RunCheck::Success
+}
+
 /// Escape attempt (`TryRunFromBattle`): faster-or-equal player always escapes;
 /// otherwise `playerSpeed * 128 / enemySpeed + runTries * 30 > rand(0..=255)`.
-/// `player_is_steel` screens MAGNET_PULL (the enemy's magnetism pins a Steel
-/// player). The other two blockers (ARENA_TRAP/SHADOW_TAG) unconditionally
-/// prevent flight (battle_main.c CanEscapeWildMon; ARENA_TRAP's grounded
-/// simplification noted). A RUN_AWAY player short-circuits the whole check —
-/// the ROM tries it before it ever looks at the foe (battle_main.c:3011-3013).
-pub fn try_run(player: &Mon, enemy: &Mon, run_tries: u8, rand256: u32, player_is_steel: bool) -> bool {
+/// The blockers are `IsRunningFromBattleImpossible`'s own (see [`run_check`]):
+/// RUN_AWAY short-circuits the whole thing — the ROM tries it before it ever
+/// looks at the foe (battle_main.c:3011-3013).
+pub fn try_run(player: &Mon, enemy: &Mon, run_tries: u8, rand256: u32, state: RunState) -> bool {
+    // RUN_AWAY escapes outright — `TryRunFromBattle`'s own first branch
+    // (battle_main.c:4244-4249), tried before the foe is ever consulted.
     if crate::abilities::run_away(player.ability.as_deref()) {
         return true;
     }
-    match enemy.ability.as_deref() {
-        Some("ARENA_TRAP") | Some("SHADOW_TAG") => return false,
-        Some("MAGNET_PULL") if player_is_steel => return false,
-        _ => {}
+    if run_check(player, enemy, state) != RunCheck::Success {
+        return false;
     }
     if player.speed >= enemy.speed {
         return true;
@@ -1585,16 +1633,20 @@ mod tests {
         let fast = Mon::new(&d, "PIDGEY", 10, &[]);
         let mut slow = Mon::new(&d, "GEODUDE", 5, &[]);
         slow.speed = 1;
-        assert!(try_run(&fast, &slow, 0, 255, false), "faster always escapes");
-        // ARENA_TRAP blocks even a faster player.
+        let steel = RunState { is_steel: true, ..Default::default() };
+        let ground = RunState { is_grounded: true, ..Default::default() };
+        assert!(try_run(&fast, &slow, 0, 255, ground), "faster always escapes");
+        // ARENA_TRAP blocks a grounded runner, flying (or LEVITATE) shrugs it
+        // off (`IS_BATTLER_OF_TYPE(TYPE_FLYING)` / ABILITY_LEVITATE, :3026).
         slow.ability = Some("ARENA_TRAP".into());
-        assert!(!try_run(&fast, &slow, 0, 0, false));
+        assert!(!try_run(&fast, &slow, 0, 0, ground));
+        assert!(try_run(&fast, &slow, 0, 0, Default::default()), "PIDGEY flies away");
         slow.ability = Some("SHADOW_TAG".into());
-        assert!(!try_run(&fast, &slow, 0, 0, false));
+        assert!(!try_run(&fast, &slow, 0, 0, ground));
         // MAGNET_PULL blocks only a Steel player.
         slow.ability = Some("MAGNET_PULL".into());
-        assert!(try_run(&fast, &slow, 0, 0, false));
-        assert!(!try_run(&fast, &slow, 0, 0, true));
+        assert!(try_run(&fast, &slow, 0, 0, ground));
+        assert!(!try_run(&fast, &slow, 0, 0, steel));
     }
 
     use crate::pokedex::Pokedex;
@@ -1695,12 +1747,12 @@ mod tests {
         fast.ability = None;
         slow.ability = None;
         // Faster player always escapes.
-        assert!(try_run(&fast, &slow, 0, 0, false));
+        assert!(try_run(&fast, &slow, 0, 0, Default::default()));
         // Slower player: odds grow with run tries; check both bounds.
         let mut escaped_ever = false;
         for r in 0..8u8 {
             for roll in 0..=255u32 {
-                if try_run(&slow, &fast, r, roll, false) {
+                if try_run(&slow, &fast, r, roll, Default::default()) {
                     escaped_ever = true;
                     // At speedVar = 128*3/10... = 38+30r; escape iff roll < speedVar
                 }
@@ -1711,8 +1763,32 @@ mod tests {
         // speedVar(0 tries) = 9*128/19 = 60 -> roll 59 escapes, 60 doesn't.
         assert_eq!(slow.speed, 9);
         assert_eq!(fast.speed, 19);
-        assert!(try_run(&slow, &fast, 0, 59, false));
-        assert!(!try_run(&slow, &fast, 0, 60, false));
+        assert!(try_run(&slow, &fast, 0, 59, Default::default()));
+        assert!(!try_run(&slow, &fast, 0, 60, Default::default()));
+    }
+
+    /// MEAN_LOOK / WRAP / INGRAIN (`STATUS2_ESCAPE_PREVENTION`,
+    /// `STATUS2_WRAPPED`, `STATUS3_ROOTED`): the holder's own bit set refuses
+    /// the run whatever the speed (battle_main.c:3045-3049), and the verdict
+    /// is FORBIDDEN, not the ability line (:3026).
+    #[test]
+    fn trapped_runners_cannot_flee() {
+        let d = Pokedex::load();
+        let mut fast = Mon::new(&d, "PIDGEY", 10, &[]);
+        let slow = Mon::new(&d, "GEODUDE", 5, &[]);
+        fast.ability = None;
+        assert_eq!(run_check(&fast, &slow, Default::default()), RunCheck::Success);
+        let forbidden = RunState { forbidden: true, ..Default::default() };
+        assert_eq!(run_check(&fast, &slow, forbidden), RunCheck::Forbidden);
+        assert!(!try_run(&fast, &slow, 0, 0, forbidden), "locked out of the run");
+        assert!(try_run(&fast, &slow, 0, 0, Default::default()), "control: free runner");
+        // A foe ability outranks the runner's own state (the ROM returns at
+        // the first refusal), and RUN_AWAY still beats both.
+        let mut trapper = Mon::new(&d, "GEODUDE", 5, &[]);
+        trapper.ability = Some("SHADOW_TAG".into());
+        assert_eq!(run_check(&fast, &trapper, forbidden), RunCheck::Prevented);
+        fast.ability = Some("RUN_AWAY".into());
+        assert_eq!(run_check(&fast, &trapper, forbidden), RunCheck::Success);
     }
 
     /// RUN_AWAY (battle_main.c:3011-3013): its bearer escapes a wild battle
@@ -1724,15 +1800,20 @@ mod tests {
         let mut runner = Mon::new(&d, "PIDGEY", 3, &[]);
         let fast = Mon::new(&d, "RATTATA", 10, &[]);
         runner.ability = None;
-        assert!(!try_run(&runner, &fast, 0, 255, false), "control: the roll fails");
+        assert!(!try_run(&runner, &fast, 0, 255, Default::default()), "control: the roll fails");
         runner.ability = Some("RUN_AWAY".into());
-        assert!(try_run(&runner, &fast, 0, 255, false), "RUN_AWAY escapes");
+        assert!(try_run(&runner, &fast, 0, 255, Default::default()), "RUN_AWAY escapes");
         let mut trapper = Mon::new(&d, "DIGLETT", 10, &[]);
         trapper.ability = Some("ARENA_TRAP".into());
-        assert!(try_run(&runner, &trapper, 0, 255, false), "RUN_AWAY outruns the trapper");
-        // Without it the same trapper pins the plain mon.
+        assert!(try_run(&runner, &trapper, 0, 255, Default::default()), "RUN_AWAY outruns the trapper");
+        // Without it the same trapper pins a grounded mon — but PIDGEY is
+        // FLYING, so ARENA_TRAP never holds it (:3026-3028).
         runner.ability = None;
-        assert!(!try_run(&runner, &trapper, 0, 0, false), "ARENA_TRAP holds");
+        assert!(try_run(&runner, &trapper, 0, 0, Default::default()), "the flyer slips the trap");
+        let mut walker = Mon::new(&d, "RATTATA", 3, &[]);
+        walker.ability = None;
+        let ground = RunState { is_grounded: true, ..Default::default() };
+        assert!(!try_run(&walker, &trapper, 0, 0, ground), "ARENA_TRAP holds the walker");
     }
 
     #[test]
