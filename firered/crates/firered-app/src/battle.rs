@@ -1327,6 +1327,34 @@ struct PendingMagnitude {
     power: u16,
 }
 
+/// The animation a strike's chain has not created yet because its attack
+/// string is still printing (M1014): the payload `StrikeBeat::Anim` consumes
+/// the frame the line is up.  A move's own script is the ordinary case; a
+/// general-table label is the delayed landing's `playanimation` (M1072).
+#[derive(Clone)]
+enum PendingAnim {
+    /// `attackanimation`: the move's own script (`MoveAnim::new`).
+    Move {
+        name: String,
+        attacker_is_player: bool,
+        /// `gDynamicBasePower` for this strike (M892); `None` = the move
+        /// table's own power.
+        power: Option<u16>,
+    },
+    /// `playanimation BS_ATTACKER, B_ANIM_…_HIT`: the general table's script,
+    /// by label (`MoveAnim::from_label`).  `target_is_player` is the battler
+    /// the script's opening `AnimTask_SetAnimTargetToBattlerTarget` would
+    /// point the animation at — the landing's own target, since a
+    /// general-table animation launches with attacker == target and is
+    /// redirected by that task (`battle_gfx_sfx_util.c:230-231`,
+    /// `battle_anim_utility_funcs.c:935-939`).
+    Label {
+        label: &'static str,
+        attacker_is_player: bool,
+        target_is_player: bool,
+    },
+}
+
 // ── 第一场战斗的大木教程页（M1014）─────────────────────────────────────────
 //
 // `BATTLE_TYPE_FIRST_BATTLE` 把两侧的控制器换成
@@ -2301,6 +2329,24 @@ pub enum Step {
         /// table's own `power` is the whole story.
         dyn_power: Option<DynPower>,
     },
+    /// `playanimation BS_ATTACKER, B_ANIM_…_HIT` (M1072): a delayed landing's
+    /// own animation out of the **general** table (`gBattleAnims_General`) —
+    /// today the only such beat is FUTURE_SIGHT's `General_FutureSightHit`
+    /// (`BattleScript_MonTookFutureAttack`, data/battle_scripts_1.s:3471-3480).
+    /// Unlike [`Step::Attack`] there is no line to print and no damage to
+    /// carry: the "took the … attack!" page is its own step before this one,
+    /// and the strike chain below waits the animation out.
+    PlayLabelAnim {
+        /// The general table's label (`General_FutureSightHit`).
+        label: &'static str,
+        /// The landing script's `BS_ATTACKER` — the side the delayed move was
+        /// used from, which is the animation's attacker.
+        attacker_is_player: bool,
+        /// The battler the script's opening `AnimTask_SetAnimTargetToBattlerTarget`
+        /// points the animation at: the landing's `BS_TARGET`, the side the
+        /// blast struck.
+        target_is_player: bool,
+    },
     /// A stat stage changed ("ATTACK fell!").
     StatChange { is_player_target: bool, text: String },
     /// A status was inflicted ("was poisoned!").
@@ -2750,8 +2796,9 @@ fn terrain_column(margin: i32, width: usize, x: i32, dx: i32) -> usize {
 struct FutureShot {
     /// `futureSightAttacker`: the side the landing script's `BS_ATTACKER` is —
     /// the mon the miss line names, and the one whose
-    /// `playanimation … B_ANIM_FUTURE_SIGHT_HIT` beat would belong to (the port
-    /// has no path to that animation yet, docs/regression-m1048 §5).
+    /// `playanimation … B_ANIM_FUTURE_SIGHT_HIT` beat belongs to that side
+    /// (M1072 wires that beat up; before it the port had no path to a
+    /// general-table animation at all, docs/regression-m1048 §5).
     attacker_is_player: bool,
     /// `futureSightCounter`: 3 at the use (`Cmd_trysetfutureattack`,
     /// battle_script_commands.c:8557), one off per turn end; the turn it
@@ -2892,11 +2939,12 @@ pub struct Battle {
     /// MAGNITUDE's strength line and the move whose animation is waiting for
     /// it (M892); `None` for every other strike.
     pending_magnitude: Option<PendingMagnitude>,
-    /// The move whose animation has not been created yet because its attack
-    /// string is still printing (M1014): `(move, attacker, power)`, consumed by
-    /// `StrikeBeat::Anim` the frame the line is up. `None` the rest of the
-    /// time — the same shape `pending_magnitude` gives MAGNITUDE.
-    pending_anim: Option<(String, bool, Option<u16>)>,
+    /// The animation that has not been created yet because its attack string
+    /// is still printing (M1014), consumed by `StrikeBeat::Anim` the frame the
+    /// line is up — a move's own script, or (M1072) a general-table label a
+    /// delayed landing plays.  `None` the rest of the time — the same shape
+    /// `pending_magnitude` gives MAGNITUDE.
+    pending_anim: Option<PendingAnim>,
     /// The first battle's Oak tutorial page while it owns the frame (M1014).
     /// `BATTLE_TYPE_FIRST_BATTLE` hands the controllers to
     /// `battle_controller_oak_old_man.c` / `battle_controller_opponent.c`,
@@ -5666,7 +5714,7 @@ impl Battle {
                             // the line is still printing is the ROM's
                             // `canABSpeedUpPrint`: the line finishes on the
                             // spot and the animation starts with it.
-                            if let Some((name, attacker, power)) = self.pending_anim.clone() {
+                            if let Some(pending) = self.pending_anim.clone() {
                                 if !self.message_typed()
                                     && (input.is_just_pressed(GbButton::A)
                                         || input.is_just_pressed(GbButton::B))
@@ -5675,7 +5723,27 @@ impl Battle {
                                     self.step_beat = t + B_WAIT_TIME_LONG;
                                 }
                                 if self.message_typed() {
-                                    self.start_move_anim(&name, attacker, power);
+                                    match &pending {
+                                        PendingAnim::Move { name, attacker_is_player, power } => {
+                                            self.start_move_anim(
+                                                name,
+                                                *attacker_is_player,
+                                                *power,
+                                            );
+                                        }
+                                        PendingAnim::Label {
+                                            label,
+                                            attacker_is_player,
+                                            target_is_player,
+                                        } => {
+                                            self.start_label_anim(
+                                                label,
+                                                *attacker_is_player,
+                                                *target_is_player,
+                                                None,
+                                            );
+                                        }
+                                    }
                                     self.pending_anim = None;
                                 }
                             }
@@ -6305,7 +6373,11 @@ impl Battle {
                     // (docs/regression-m1014 §1.2).  `StrikeBeat::Anim` starts
                     // it then; the flag it needs (`scripted`) is the same
                     // lookup `start_move_anim` does.
-                    self.pending_anim = Some((move_name.clone(), *attacker_is_player, power));
+                    self.pending_anim = Some(PendingAnim::Move {
+                        name: move_name.clone(),
+                        attacker_is_player: *attacker_is_player,
+                        power,
+                    });
                     firered_data::move_anims::MoveAnimsDb::shared()
                         .script_for(move_name)
                         .is_some()
@@ -6401,6 +6473,29 @@ impl Battle {
                 } else {
                     StrikeBeat::Anim
                 });
+            }
+            Step::PlayLabelAnim { label, attacker_is_player, target_is_player } => {
+                // `playanimation BS_ATTACKER, B_ANIM_…_HIT`
+                // (src/battle_script_commands.c:3849-3889) — a general-table
+                // animation, created on the spot: the landing's "took the …
+                // attack!" page already has its printer through
+                // (`waitmessage` came before `adjustnormaldamage2`) and this
+                // beat leaves the box as it is, so there is nothing to wait
+                // for here.  The chain waits the animation itself out
+                // (`StrikeBeat::Anim`), exactly like a move's own.
+                if self.message_typed() {
+                    self.start_label_anim(label, *attacker_is_player, *target_is_player, None);
+                } else {
+                    // The step before can hand this beat an unprinted line
+                    // (`resolving_beat_done`'s `pass_beat`), so keep the
+                    // printer gate the move's own arm has.
+                    self.pending_anim = Some(PendingAnim::Label {
+                        label: *label,
+                        attacker_is_player: *attacker_is_player,
+                        target_is_player: *target_is_player,
+                    });
+                }
+                self.strike = Some(StrikeBeat::Anim);
             }
             Step::StatChange { is_player_target, text } => {
                 let name = who(*is_player_target, self);
@@ -14807,6 +14902,21 @@ if let Some(mut shot) = self.future_shot.take() {
                     .min(u16::MAX as u32) as u16;
                 let struck_side = if shot.attacker_is_player { &mut self.enemy } else { &mut self.player };
                 struck_side.hp = struck_side.hp.saturating_sub(dmg);
+                // `playanimation BS_ATTACKER, B_ANIM_FUTURE_SIGHT_HIT`
+                // (data/battle_scripts_1.s:3472): the blast's own animation,
+                // the beat between `adjustnormaldamage2` and the
+                // `hitanimation`/`datahpupdate` pair.  `BS_ATTACKER` is the
+                // side the shot was used from; the animation's target is the
+                // side it struck, which the script's own opening
+                // `AnimTask_SetAnimTargetToBattlerTarget` redirects it to
+                // (M1072).  DOOM_DESIRE's twin (`:3475`) has no label here yet
+                // — its effect is not mapped, so this landing is FUTURE_SIGHT's
+                // only (`docs/regression-m1048 §5`).
+                steps.push(Step::PlayLabelAnim {
+                    label: "General_FutureSightHit",
+                    attacker_is_player: shot.attacker_is_player,
+                    target_is_player: !shot.attacker_is_player,
+                });
                 // `tryfaintmon BS_TARGET` + `checkteamslost`: the delayed hit
                 // faints the mon it drops exactly like a strike's own damage
                 // block does. Without it the struck side stayed *in play at 0
@@ -16273,6 +16383,52 @@ for is_player in [true, false] {
                         .map(|m| m.power)
                         .unwrap_or(0)
                 });
+                self.move_anim = Some(anim);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Start a **general-table** animation by label (M1072) — the port's
+    /// `playanimation` (src/battle_script_commands.c:3849-3889): the script
+    /// has no `moves` entry, only its own label (`General_FutureSightHit`,
+    /// data/battle_anim_scripts.s:10804-10822).  Unlike `start_move_anim`,
+    /// the animation target is *not* derived from the attacker:
+    /// `anim_target_is_player` is the battler the script's opening
+    /// `AnimTask_SetAnimTargetToBattlerTarget` would write into
+    /// `gBattleAnimTarget` (battle_anim_utility_funcs.c:935-939), because a
+    /// general-table animation launches with attacker and target both set to
+    /// the battler `playanimation` named (battle_gfx_sfx_util.c:230-231) —
+    /// the port expresses the redirect as a constructor argument instead
+    /// (see `MoveAnim::from_label`).
+    ///
+    /// `power` is a caller's `gAnimMovePower`; `None` leaves it at zero, which
+    /// is what the general table's `EmitBattleAnimation` hands the script
+    /// (`ClearBattleAnimationVars` left zero, src/battle_anim.c:162-198).
+    /// Returns false when the label is not in the database.
+    pub fn start_label_anim(
+        &mut self,
+        label: &str,
+        anim_attacker_is_player: bool,
+        anim_target_is_player: bool,
+        power: Option<u16>,
+    ) -> bool {
+        let db = firered_data::move_anims::MoveAnimsDb::shared();
+        match crate::move_anim::MoveAnim::from_label(
+            db,
+            label,
+            anim_attacker_is_player,
+            anim_target_is_player,
+            0,
+        ) {
+            Some(mut anim) => {
+                // The anchor model's picture offsets need the species (M583).
+                anim.species = [
+                    self.player.species.clone(),
+                    self.enemy.species.clone(),
+                ];
+                anim.move_power = power.map(|p| p.min(255) as u8).unwrap_or(0);
                 self.move_anim = Some(anim);
                 true
             }
@@ -36817,6 +36973,171 @@ mod tests {
         let line_frame = line_frame.expect("the landing line reached the box");
         let menu_frame = menu_frame.expect("the turn came back to the menu");
         assert!(line_frame < menu_frame, "the line is up before the menu returns");
+    }
+
+    /// M1072: the landing's own `playanimation BS_ATTACKER,
+    /// B_ANIM_FUTURE_SIGHT_HIT` beat (`data/battle_scripts_1.s:3472`) — the
+    /// **general** table's `General_FutureSightHit`
+    /// (`data/battle_anim_scripts.s:10804-10822`), stepped in right after the
+    /// "took the … attack!" page.  Its attacker is the shot's side
+    /// (`BS_ATTACKER`) and its target the side the blast struck — the port
+    /// spells the script's own opening `AnimTask_SetAnimTargetToBattlerTarget`
+    /// redirect as the step's two flags.  The step owns the strike chain while
+    /// the animation runs, so the menu only comes back after the label's own
+    /// script has run out, and no other animation belongs to this beat.
+    #[test]
+    fn the_future_sight_landing_plays_its_own_label_anim() {
+        let d = dex();
+        let c = chart();
+        fn plan(b: &mut Battle, d: &Pokedex, c: &TypeChart, mv: &str) {
+            b.script = b.plan_turn(d, c, mv);
+            b.script_pos = 0;
+            b.phase = BattlePhase::Resolving { t: 0 };
+            b.apply_step_text();
+        }
+        fn landing_line(b: &Battle) -> Option<usize> {
+            b.script
+                .iter()
+                .position(|s| matches!(s, Step::ShowTextPage(a, _) if a.contains("took the")))
+        }
+        // Seed 5 lands the blast on the third turn end (`future_sight_strikes_late`).
+        let party = vec![Mon::new(&d, "ALAKAZAM", 30, &["FUTURE_SIGHT", "GROWL"])];
+        let mut b = Battle::new(&d, party, "SNORLAX", 40, 5);
+        b.enemy.hp = 3000;
+        b.enemy.max_hp = 3000;
+        b.enemy_status = StatusCondition::Sleep(9);
+        settle_intro(&mut b, &d, &c);
+        plan(&mut b, &d, &c, "FUTURE_SIGHT");
+        assert!(frames_to_menu(&mut b, &d, &c, 3000).is_some(), "the use turn ends");
+        plan(&mut b, &d, &c, "GROWL");
+        assert!(frames_to_menu(&mut b, &d, &c, 3000).is_some(), "the idle turn ends");
+        plan(&mut b, &d, &c, "GROWL");
+        let line = landing_line(&b).expect("the landing's page is in the plan");
+        let anim_step = line + 1;
+        assert!(
+            matches!(
+                b.script[anim_step],
+                Step::PlayLabelAnim {
+                    label: "General_FutureSightHit",
+                    attacker_is_player: true,
+                    target_is_player: false,
+                }
+            ),
+            "the animation follows the landing's own page, on the shot's side, at the side struck"
+        );
+        // Frame by frame: the landing's beat runs **one** animation, and it is
+        // the label's (its entry is up on the first frame — `script_label`
+        // follows the script into the labels it `call`s, e.g. the psychic
+        // background's).
+        let mut a = InputState::new();
+        let mut line_frame = None;
+        let mut runs: Vec<(String, u32, u32)> = Vec::new();
+        let mut menu_frame = None;
+        for f in 0..3000u32 {
+            a.begin_frame();
+            a.press(GbButton::A);
+            b.update(&d, &c, &a);
+            a.release(GbButton::A);
+            if line_frame.is_none() && b.script_pos >= line {
+                line_frame = Some(f);
+            }
+            if b.script_pos >= line {
+                if let Some(anim) = b.move_anim.as_ref() {
+                    match runs.last_mut() {
+                        // A frame that does not join the last run starts one.
+                        Some(last) if last.2 + 1 != f => {
+                            runs.push((anim.script_label().to_string(), 1, f));
+                        }
+                        Some(last) => {
+                            last.1 += 1;
+                            last.2 = f;
+                        }
+                        None => runs.push((anim.script_label().to_string(), 1, f)),
+                    }
+                }
+            }
+            if matches!(b.phase, BattlePhase::Menu) {
+                menu_frame = Some(f);
+                break;
+            }
+        }
+        let line_frame = line_frame.expect("the landing's page reached the box");
+        let menu_frame = menu_frame.expect("the turn came back to the menu");
+        assert_eq!(runs.len(), 1, "exactly one animation runs in the landing's beat: {runs:?}");
+        let (label, anim_frames, last_anim_frame) = &runs[0];
+        assert_eq!(label, "General_FutureSightHit", "and it is the landing's own label");
+        assert_eq!(*anim_frames, 155, "the label's own 155 frames");
+        assert!(
+            menu_frame - line_frame >= *anim_frames,
+            "the beat is at least as long as its animation ({menu_frame} - {line_frame} vs {anim_frames})"
+        );
+        assert!(
+            *last_anim_frame < menu_frame,
+            "the menu only returns after the animation ends"
+        );
+    }
+
+    /// The other half of M1072: a landing that misses is
+    /// `BattleScript_FutureAttackMiss` (`data/battle_scripts_1.s:3481-3488`) —
+    /// the miss line and nothing else, **no** `playanimation`, so no
+    /// `Step::PlayLabelAnim` and no animation on the beat that carries the
+    /// landing.  FUTURE_SIGHT's landing is a 90-accuracy `accuracycheck`, so
+    /// the seeds are walked until one rolls low.
+    #[test]
+    fn a_missed_future_sight_blast_plays_no_animation() {
+        let d = dex();
+        let c = chart();
+        fn plan(b: &mut Battle, d: &Pokedex, c: &TypeChart, mv: &str) {
+            b.script = b.plan_turn(d, c, mv);
+            b.script_pos = 0;
+            b.phase = BattlePhase::Resolving { t: 0 };
+            b.apply_step_text();
+        }
+        fn landing_line(b: &Battle) -> Option<usize> {
+            b.script
+                .iter()
+                .position(|s| matches!(s, Step::ShowTextPage(a, _) if a.contains("took the")))
+        }
+        let mut found = false;
+        for seed in 1..120u32 {
+            let party = vec![Mon::new(&d, "ALAKAZAM", 30, &["FUTURE_SIGHT", "GROWL"])];
+            let mut b = Battle::new(&d, party, "SNORLAX", 40, seed);
+            b.enemy.hp = 3000;
+            b.enemy.max_hp = 3000;
+            b.enemy_status = StatusCondition::Sleep(9);
+            settle_intro(&mut b, &d, &c);
+            plan(&mut b, &d, &c, "FUTURE_SIGHT");
+            frames_to_menu(&mut b, &d, &c, 3000);
+            plan(&mut b, &d, &c, "GROWL");
+            frames_to_menu(&mut b, &d, &c, 3000);
+            plan(&mut b, &d, &c, "GROWL");
+            let Some(line) = landing_line(&b) else { continue };
+            if b.script.iter().any(|s| matches!(s, Step::PlayLabelAnim { .. })) {
+                continue; // a landing that hit: the animated branch
+            }
+            assert!(
+                b.script[line + 1..].iter().any(
+                    |s| matches!(s, Step::ShowTextPage(_, t) if t == "attack missed!")
+                ),
+                "seed {seed}: the miss branch is the landing's page plus the miss line"
+            );
+            let mut a = InputState::new();
+            for f in 0..3000u32 {
+                a.begin_frame();
+                a.press(GbButton::A);
+                b.update(&d, &c, &a);
+                a.release(GbButton::A);
+                if b.script_pos >= line && b.move_anim.is_some() {
+                    panic!("seed {seed}: the miss branch started an animation (frame {f})");
+                }
+                if matches!(b.phase, BattlePhase::Menu) {
+                    found = true;
+                    break;
+                }
+            }
+            break;
+        }
+        assert!(found, "a missing landing was driven to the menu");
     }
 
     /// M1048 (a): the stored blast is a *damage calculation*, not the old

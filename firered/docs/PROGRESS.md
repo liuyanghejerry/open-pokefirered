@@ -3,8 +3,30 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1071，2026-10-04）：音频（二）——4 组重复文件去重 + 前奏（intro）落地**
-—— M1056 把 91/91 首做到 13379 Hz/6-bit BFP 之后，本片做两件事：A 段把
+**当前状态（M1072，2026-10-04）：按标签起动画的入口 + FUTURE_SIGHT 命中那一拍**
+—— 原作在延迟招式落地那一拍放的是**一般表**动画（`data/battle_scripts_1.s:3472`
+的 `playanimation BS_ATTACKER, B_ANIM_FUTURE_SIGHT_HIT`），端口既没有这一拍、
+`General_*` 标签也只能从 `moves` 表找（`MoveAnimsDb::script_for` 只认招式）。
+本片把入口打通：`MoveAnim::from_label`（按标签构造；`new` 的内核抽成私有的
+`from_entry`，种子哈希源从招式名换成标签名）、`cmd_createvisualtask` 认下
+`AnimTask_SetAnimTargetToBattlerTarget`（原作是一句 `gBattleAnimTarget = gBattlerTarget`
+后当场销毁的重定向，端口没有那个全局 —— 由构造参数表达：一般表动画起手
+attacker == target，依据 `battle_gfx_sfx_util.c:230-231` +
+`battle_controller_player.c:2833`）、`pending_anim` 换成
+`enum PendingAnim { Move, Label }`、新 `Step::PlayLabelAnim` +
+`Battle::start_label_anim`；FUTURE_SIGHT 命中那一拍接上（`adjustnormaldamage2`
+写完 HP 之后 push，**Miss 支路不加** —— 原作 `BattleScript_FutureAttackMiss` 没有
+`playanimation`）。逐帧量过：`General_FutureSightHit` 155 帧、两段 `ShakeMon`
+各 36 次 +4 落在受击方、整条脚本的 `spawn_log` 里**不再有任何** `default_lifetime`
+（改前那句重定向要占一个 25 帧兜底）；落地那一拍从"只有两页台词"变成 286 帧
+（动画 365..519）。**rng 相位一次没动**（新 Step 不抽 rng；m21/m22 两条单腿全绿
+就是这条的证据），"血条在动画前已更新"（M1048 §6.3）按作业单**没有**顺手修。
+DOOM_DESIRE 的映射留给下一片（`EFFECT_DOOM_DESIRE` 仍未映射，落地那处写死
+FUTURE_SIGHT 的标签）。逐条账（原作行号、四步改动、单测钉什么、门控数字）见
+`docs/regression-m1072/notes.md`。
+
+上一片（M1071，2026-10-04）是音频（二）：4 组重复文件去重 + 前奏（intro）落地。
+M1056 把 91/91 首做到 13379 Hz/6-bit BFP 之后，本片做两件事：A 段把
 `assets/bgm/` 里**逐字节相同的渲染**去重（索引从「每行一个文件」变成 **label → 文件**
 的映射，每行带 `file`；3 组各留一份、删掉冗余副本），B 段把 56 首被丢掉的**前奏**
 渲进文件（`render_music` 从 tick 0 起渲 `[0, end)`，索引的 `loop_start_frame`
@@ -39,8 +61,14 @@ BIDE 对手侧、GRUDGE 台词、双打 ENCORE/DISABLE/SPITE 时长 —— `docs
 `docs/regression-mNNN/notes.md`（每片一目录，含原作依据、逐帧账、门控数字与遗留）。
 本节数字以最新一片为准。
 
-* **单测**：app **1588** passed / 0 failed / 11 ignored、data **325** passed
-  （**M1071 加 1 + 1 条、按新现状改写 2 条旧测**：data 的
+* **单测**：app **1592** passed / 0 failed / 11 ignored、data **325** passed
+  （**M1072 加 4 支、零改写**：`the_future_sight_hit_plays_from_its_label`（一般表标签
+  155 帧 + 两段 ShakeMon 各 36 次 +4 + SFX 逐笔 + `spawn_log` 无 `default_lifetime` +
+  镜像朝向再跑一遍）、`the_target_redirect_leaves_no_task_in_the_doom_desire_label`、
+  `the_future_sight_landing_plays_its_own_label_anim`（落地那一拍逐帧：只有一段动画、
+  155 帧、菜单在它之后）、`a_missed_future_sight_blast_plays_no_animation`（走种子到
+  落地未命中：计划里没有 `PlayLabelAnim`、整拍到菜单一次动画都没有））。
+  M1071 的数是 1588/325（**M1071 加 1 + 1 条、按新现状改写 2 条旧测**：data 的
   `sfx::tests::the_duplicate_labels_share_one_render`（三个 alias 与 owner 指向同一个
   `file`、`music_wav` 拿回的是同一个静态切片（`ptr::eq`）、解码逐字节相同、91 首只编
   88 个文件），app 的 `sfx::tests::an_intro_song_carries_its_own_opening`（`mus_oak`
@@ -168,6 +196,21 @@ BIDE 对手侧、GRUDGE 台词、双打 ENCORE/DISABLE/SPITE 时长 —— `docs
   重试梯子 8 → 16。实测：打桩档单腿 `--from m28_indigo --until m29_game_clear`
   **PASS 50.9 s**（殿堂 + credits + 回真新镇全绿）；m19 段与农场首刀各自单跑 PASS。
   门控见 `docs/regression-m1068/notes.md` §5。
+* **常规门（M1072 实测）**：app **1592** passed / 0 failed / 11 ignored（53.1 s）、
+  data **325** passed（2.2 s）、内容回归 **40/40**（79.6 s）、oracle
+  **79/79 场景 + `strict_ok` + `calibration_ok` + `needs_review` 空**（970.9 s，
+  唯一非零仍是 `battle_transition_trainer` 2 px 老账，没有变差）、招式动画四层自检
+  四层全 PASS（L4 `576 sites implemented, 155 missing / 109 names`，`dispatch_exact`
+  56 → 57），两条单腿 `--from m20_silph_co --until m21_marsh_badge`
+  **PASS（48.9 s、8 战、0 白屏）** 与 `--from m21_marsh_badge --until m22_surf_hm`
+  **PASS（745.0 s、19 战、2 白屏）**——两条都绿正是不串 RNG 相位的证据（本片改的
+  是战斗脚本拍，两个抽样一次没动）；报告都在 `/tmp/m1072/gates/`。逐条账见
+  `docs/regression-m1072/notes.md` §4/§5.1（L4 那两条口径实测不成立，见该节）。
+* **并行门（M1072）PASS 34/34（29/29 里程碑）**：`--jobs 8 --budget 700`、最慢段
+  **741.5 s**、整趟 **1187.1 s**、**723 战 / 18 白屏**、`failed: []`
+  （`/tmp/m1072/gates/parallel/first-clear-report.json`）。段数、里程碑数、
+  战斗/白屏数与 M1071/M1070 **逐项相同** —— 本片的改动加的是"落地那一拍的动画"
+  （新 Step 在既有闸门内跑，抽样一次没动），轨迹没有被掀动。
 * **常规门（M1071 实测）**：app **1588** passed / 0 failed / 11 ignored（51.8 s）、
   data **325** passed（2.2 s）、音频自检 `scripts/bgm_audit.py` **exit 0**
   （62.82 MiB / 98.2%、`files: 88 WAVs for 91 songs`、`intros: … the files hold
