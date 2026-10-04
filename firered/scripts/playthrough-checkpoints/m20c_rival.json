@@ -8,7 +8,7 @@
       "species": "CHARIZARD",
       "level": 47,
       "max_hp": 135,
-      "hp": 31,
+      "hp": 123,
       "attack": 91,
       "defense": 86,
       "speed": 125,
@@ -25,19 +25,19 @@
         ],
         [
           "CUT",
-          8
+          30
         ],
         [
           "EMBER",
-          20
+          23
         ],
         [
           "METAL_CLAW",
           35
         ]
       ],
-      "status": "Paralysis",
-      "exp": 96290,
+      "status": "None",
+      "exp": 101162,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 214,
+      "friendship": 216,
       "ivs": [
         0,
         0,
@@ -69,11 +69,11 @@
       "egg_steps": 0,
       "evs": [
         40,
-        63,
-        68,
-        226,
+        64,
+        73,
+        233,
         72,
-        15
+        12
       ],
       "pp_ups": [
         0,
@@ -126,7 +126,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 111,
+      "friendship": 113,
       "ivs": [
         13,
         1,
@@ -195,7 +195,7 @@
         ]
       ],
       "status": null,
-      "exp": 11778,
+      "exp": 11513,
       "known_moves": [
         "TACKLE"
       ],
@@ -204,7 +204,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 135,
+      "friendship": 134,
       "ivs": [
         22,
         18,
@@ -227,7 +227,7 @@
         0,
         46,
         0,
-        76,
+        75,
         2,
         0
       ],
@@ -282,7 +282,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 154,
+      "friendship": 153,
       "ivs": [
         17,
         19,
@@ -351,7 +351,7 @@
       ],
       [
         "ANTIDOTE",
-        2
+        3
       ],
       [
         "LIFT_KEY",
@@ -366,16 +366,12 @@
         1
       ],
       [
+        "ELIXIR",
+        1
+      ],
+      [
         "POKE_FLUTE",
         1
-      ],
-      [
-        "REVIVE",
-        1
-      ],
-      [
-        "X_ATTACK",
-        12
       ],
       [
         "CARD_KEY",
@@ -461,7 +457,6 @@
     "SUPER_NERD_AIDAN",
     "RIVAL_POKEMON_TOWER_SQUIRTLE",
     "CHANNELER_PATRICIA",
-    "CHANNELER_LAUREL",
     "CHANNELER_JODY",
     "CHANNELER_PAULA",
     "CHANNELER_RUTH",
@@ -481,7 +476,7 @@
   ],
   "picked_items": [],
   "ledges_hopped": 5,
-  "money": 12384,
+  "money": 1440,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -715,6 +710,7 @@
     "FLAG_HIDE_SILPH_SCOPE",
     "FLAG_WORLD_MAP_POKEMON_TOWER_1F",
     "FLAG_HIDE_TOWER_RIVAL",
+    "FLAG_HIDE_POKEMON_TOWER_4F_ELIXIR",
     "marowak_calmed",
     "FLAG_HIDE_TOWER_ROCKET_1",
     "fame_MRFUJI_1",
@@ -804,6 +800,7 @@
     "FLAG_HIDE_PEWTER_CITY_GYM_GUIDE",
     "FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY",
     "FLAG_HIDE_POKEDEX",
+    "FLAG_HIDE_POKEMON_TOWER_4F_ELIXIR",
     "FLAG_HIDE_POSTGAME_GOSSIPERS",
     "FLAG_HIDE_RESORT_GORGEOUS_INSIDE_SELPHY",
     "FLAG_HIDE_RESORT_GORGEOUS_SELPHY",
@@ -974,7 +971,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      0
+      3
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1099,8 +1096,8 @@
     2,
     17
   ],
-  "total_steps": 17626,
-  "play_frames": 2445714,
+  "total_steps": 18526,
+  "play_frames": 2511128,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

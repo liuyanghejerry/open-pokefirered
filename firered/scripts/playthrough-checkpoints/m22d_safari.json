@@ -6,14 +6,14 @@
   "party": [
     {
       "species": "CHARIZARD",
-      "level": 52,
-      "max_hp": 148,
-      "hp": 148,
-      "attack": 100,
-      "defense": 95,
-      "speed": 138,
-      "sp_atk": 128,
-      "sp_def": 95,
+      "level": 53,
+      "max_hp": 151,
+      "hp": 151,
+      "attack": 102,
+      "defense": 97,
+      "speed": 141,
+      "sp_atk": 130,
+      "sp_def": 96,
       "type_ids": [
         10,
         2
@@ -37,7 +37,7 @@
         ]
       ],
       "status": "None",
-      "exp": 137427,
+      "exp": 143094,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 228,
+      "friendship": 231,
       "ivs": [
         0,
         0,
@@ -68,12 +68,12 @@
       "is_egg": false,
       "egg_steps": 0,
       "evs": [
-        46,
-        65,
+        45,
+        66,
+        79,
+        233,
         74,
-        226,
-        83,
-        16
+        13
       ],
       "pp_ups": [
         0,
@@ -126,7 +126,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 122,
+      "friendship": 124,
       "ivs": [
         13,
         1,
@@ -195,7 +195,7 @@
         ]
       ],
       "status": null,
-      "exp": 11778,
+      "exp": 11513,
       "known_moves": [
         "TACKLE"
       ],
@@ -204,7 +204,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 146,
+      "friendship": 145,
       "ivs": [
         22,
         18,
@@ -227,7 +227,7 @@
         0,
         46,
         0,
-        76,
+        75,
         2,
         0
       ],
@@ -351,7 +351,7 @@
       ],
       [
         "ANTIDOTE",
-        2
+        3
       ],
       [
         "LIFT_KEY",
@@ -366,16 +366,12 @@
         1
       ],
       [
+        "ELIXIR",
+        1
+      ],
+      [
         "POKE_FLUTE",
         1
-      ],
-      [
-        "REVIVE",
-        1
-      ],
-      [
-        "X_ATTACK",
-        3
       ],
       [
         "CARD_KEY",
@@ -391,7 +387,7 @@
       ],
       [
         "SUPER_POTION",
-        9
+        10
       ],
       [
         "SAFARI_BALL",
@@ -477,7 +473,6 @@
     "SUPER_NERD_AIDAN",
     "RIVAL_POKEMON_TOWER_SQUIRTLE",
     "CHANNELER_PATRICIA",
-    "CHANNELER_LAUREL",
     "CHANNELER_JODY",
     "CHANNELER_PAULA",
     "CHANNELER_RUTH",
@@ -504,18 +499,20 @@
     "PSYCHIC_TYRON",
     "PSYCHIC_CAMERON",
     "LEADER_SABRINA",
-    "FISHERMAN_HANK",
-    "FISHERMAN_CHIP",
     "FISHERMAN_NED",
+    "FISHERMAN_CHIP",
+    "FISHERMAN_HANK",
     "FISHERMAN_ELLIOT",
     "ROCKER_LUCA",
-    "FISHERMAN_ANDREW",
+    "PICNICKER_ALMA",
     "PICNICKER_SUSIE",
-    "BIKER_ALEX"
+    "BIKER_JARED",
+    "BIKER_ALEX",
+    "PICNICKER_YAZMIN"
   ],
   "picked_items": [],
   "ledges_hopped": 5,
-  "money": 3484,
+  "money": 640,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -613,12 +610,12 @@
     "SLOWBRO",
     "MR_MIME",
     "VENOMOTH",
-    "SNORLAX",
-    "TENTACOOL",
     "POLIWAG",
+    "TENTACOOL",
+    "SNORLAX",
     "ELECTRODE",
-    "MAGIKARP",
-    "DODUO"
+    "PARASECT",
+    "NIDORINA"
   ],
   "dex_caught": [
     "CHARMANDER",
@@ -758,6 +755,7 @@
     "FLAG_HIDE_SILPH_SCOPE",
     "FLAG_WORLD_MAP_POKEMON_TOWER_1F",
     "FLAG_HIDE_TOWER_RIVAL",
+    "FLAG_HIDE_POKEMON_TOWER_4F_ELIXIR",
     "marowak_calmed",
     "FLAG_HIDE_TOWER_ROCKET_1",
     "fame_MRFUJI_1",
@@ -864,6 +862,7 @@
     "FLAG_HIDE_PEWTER_CITY_GYM_GUIDE",
     "FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY",
     "FLAG_HIDE_POKEDEX",
+    "FLAG_HIDE_POKEMON_TOWER_4F_ELIXIR",
     "FLAG_HIDE_POSTGAME_GOSSIPERS",
     "FLAG_HIDE_RESORT_GORGEOUS_INSIDE_SELPHY",
     "FLAG_HIDE_RESORT_GORGEOUS_SELPHY",
@@ -1041,7 +1040,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      2
+      1
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1166,8 +1165,8 @@
     7,
     4
   ],
-  "total_steps": 20656,
-  "play_frames": 2820111,
+  "total_steps": 22062,
+  "play_frames": 3123358,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [
@@ -1284,7 +1283,7 @@
       1
     ],
     [
-      "FISHERMAN_HANK",
+      "FISHERMAN_NED",
       1
     ],
     [
@@ -1292,7 +1291,7 @@
       1
     ],
     [
-      "FISHERMAN_NED",
+      "FISHERMAN_HANK",
       1
     ],
     [
@@ -1304,7 +1303,7 @@
       1
     ],
     [
-      "FISHERMAN_ANDREW",
+      "PICNICKER_ALMA",
       1
     ],
     [
@@ -1312,7 +1311,15 @@
       1
     ],
     [
+      "BIKER_JARED",
+      1
+    ],
+    [
       "BIKER_ALEX",
+      1
+    ],
+    [
+      "PICNICKER_YAZMIN",
       1
     ]
   ],

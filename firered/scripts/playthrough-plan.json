@@ -61,14 +61,6 @@
   },
   {
     "from": "m24_secret_key",
-    "until": "m25a_out"
-  },
-  {
-    "from": "m25a_out",
-    "until": "m25b_quiz"
-  },
-  {
-    "from": "m25b_quiz",
     "until": "m25_volcano_badge"
   },
   {
@@ -93,6 +85,34 @@
   },
   {
     "from": "m27e_seeker",
+    "until": "m27e_seeker2"
+  },
+  {
+    "from": "m27e_seeker2",
+    "until": "m27e_seeker3"
+  },
+  {
+    "from": "m27e_seeker3",
+    "until": "m27e_seeker4"
+  },
+  {
+    "from": "m27e_seeker4",
+    "until": "m27e_seeker5"
+  },
+  {
+    "from": "m27e_seeker5",
+    "until": "m27e_seeker6"
+  },
+  {
+    "from": "m27e_seeker6",
+    "until": "m27e_seeker7"
+  },
+  {
+    "from": "m27e_seeker7",
+    "until": "m27e_seeker8"
+  },
+  {
+    "from": "m27e_seeker8",
     "until": "m27_strength"
   },
   {
@@ -110,5 +130,9 @@
   {
     "from": "m28b_victory",
     "until": "m28_indigo"
+  },
+  {
+    "from": "m28_indigo",
+    "until": "m29_game_clear"
   }
 ]
