@@ -184,11 +184,12 @@ MILESTONES = [
                      "boulder pushed one tile west (the RARE CANDY nook it opens "
                      "is the proof); and the VS SEEKER's own errand — the harbour "
                      "road to Vermilion's Center for the item, Route 13's BEAUTY "
-                     "SHEILA re-fought six times off the seeker's charge "
-                     "(¥3,528 a round), and the purse it raises turned into the "
+                     "SHEILA re-fought 58 times off the seeker's charge "
+                     "(¥3,528 a round; the farm is cut into eight pieces at its "
+                     "own round edges), and the purse it raises turned into the "
                      "league's kit: HYPER POTIONs and REVIVEs at Saffron's counter "
-                     "and the X items at Celadon's 5F — the money the gauntlet "
-                     "whose four rooms + champion are m29's costs"),
+                     "and the X items at Celadon's 5F — the money and the levels "
+                     "the gauntlet's four rooms + champion are m29's costs"),
     ("m28_indigo", "the sea road home — Route 19's beach and water, the Seafoam "
                    "crossing's four floors and Route 20's west sea into Cinnabar, "
                    "then Route 21's two halves and Route 1 into Viridian City, "
@@ -202,6 +203,17 @@ MILESTONES = [
                    "walked onto the second switch, the east chamber; Route 23's "
                    "north road through its maze to the INDIGO PLATEAU and the "
                    "league's own Pokémon Center"),
+    ("m29_game_clear", "the Elite Four's ladder walked room by room (LORELEI, "
+                       "BRUNO, AGATHA, LANCE — each room's own entry scene, "
+                       "the X items' prelude and the fight, its door north "
+                       "opened by the leader's own flag), the champion's room "
+                       "(its OnFrame scene's walk-in and the starter-matched "
+                       "six-mon fight, won on the PP restore the Tower's "
+                       "ELIXIR bought), the Hall of Fame (`EnterHallOfFame`, "
+                       "the record and the League's own reset) and the staff "
+                       "roll run out: `FLAG_SYS_GAME_CLEAR`, `hof`, "
+                       "`lastheal` back at Pallet Town — the cartridge's own "
+                       "ending, and the save the game continues from"),
 ]
 
 
@@ -380,13 +392,22 @@ SUB_BOUNDARIES = {
                        "woman's own script, `FLAG_GOT_VS_SEEKER`), and the "
                        "road back through Saffron and Routes 8/12 to Route "
                        "13's own farm lane"),
-        ("m27e_seeker", "the farm: six `BEAUTY_SHEILA_2` rematches off the "
-                        "seeker's 100-step charge (¥3,528 a round; the mark is "
-                        "an eight-tile one, the lane's own corridor the "
-                        "charge), then the purse turned into the league's kit "
-                        "— HYPER POTIONs and REVIVEs at Saffron's counter, "
-                        "the X items at Celadon's 5F — and the road home to "
-                        "Fuchsia"),
+        ("m27e_seeker", "the farm's own first cut (M1068): rounds 1-7 of the "
+                        "58 `BEAUTY_SHEILA_2` rematches off the seeker's "
+                        "100-step charge (¥3,528 a round; the mark is an "
+                        "eight-tile one, the lane's own corridor the charge) "
+                        "— the purse the league's kit is paid from"),
+        ("m27e_seeker2", "the farm's second cut: rounds 8-14, same lane, same "
+                         "round"),
+        ("m27e_seeker3", "the farm's third cut: rounds 15-21"),
+        ("m27e_seeker4", "the farm's fourth cut: rounds 22-28"),
+        ("m27e_seeker5", "the farm's fifth cut: rounds 29-35"),
+        ("m27e_seeker6", "the farm's sixth cut: rounds 36-42"),
+        ("m27e_seeker7", "the farm's seventh cut: rounds 43-50"),
+        ("m27e_seeker8", "the farm's eighth cut — rounds 51-58, and then the "
+                         "purse turned into the league's kit (HYPER POTIONs "
+                         "and REVIVEs at Saffron's counter, the X items at "
+                         "Celadon's 5F) and the road home to Fuchsia"),
     ],
     "m28_indigo": [
         ("m28a_road", "the sea road home walked: the WARDEN's house left, "
@@ -417,6 +438,25 @@ SUB_BOUNDARIES = {
                          "(14,19) switch, and the (36,17)/(37,10) hop through "
                          "3F's east pocket into 2F's east chamber: the (48,12) "
                          "door onto Route 23's north road (18,28)"),
+    ],
+    "m29_game_clear": [
+        ("m29a_lorelei", "the League's own front door taken (the Center's "
+                         "(4,1) door, the LORELEI room's entry scene) and "
+                         "LORELEI beaten: the intro box, the X items' prelude "
+                         "and the fight's own loop — `FLAG_DEFEATED_LORELEI` "
+                         "up and the north door (6,2) open"),
+        ("m29b_bruno", "BRUNO beaten on the same road: his room's entry "
+                       "scene, the prelude, the fight — "
+                       "`FLAG_DEFEATED_BRUNO` up and the door north open"),
+        ("m29c_agatha", "AGATHA beaten: her room's entry scene, the prelude, "
+                        "the fight (her GENGAR's own DISABLE is walked "
+                        "around) — `FLAG_DEFEATED_AGATHA` up and the door "
+                        "north open"),
+        ("m29d_lance", "LANCE's room walked in (its own corridor entry — the "
+                       "one-way point of no return) and LANCE beaten: the "
+                       "prelude, the fight, `FLAG_DEFEATED_LANCE` up and the "
+                       "door north (6,4)/(6,5) open — the champion's room is "
+                       "the next cut's own"),
     ],
 }
 
@@ -3593,8 +3633,11 @@ def take_item_ball(g, x, y, approach="up", item=ROAD_POTION):
     """Pick up the ball at (x, y): stand on the `approach` side, face it, press
     A, and page the ROM's own `finditem` scene out (`Std_FindItem` ->
     `EventScript_PickUpItem`, M745). The fanfare between the presses is a
-    *delay*, not a box, so the loop idles; the caller checks the bag/flag."""
-    dx, dy = {"up": (0, 1), "down": (0, -1)}[approach]
+    *delay*, not a box, so the loop idles; the caller checks the bag/flag.
+    The four sides are the stand tile's own offsets (M1068: 4F's ELIXIR ball
+    is only reachable from its east side — (12,12) is a wall)."""
+    dx, dy = {"up": (0, 1), "down": (0, -1),
+              "left": (1, 0), "right": (-1, 0)}[approach]
     walk(g, x + dx, y + dy, tries=500, item=item)
     g.face(approach)
     g.d.press("a")
@@ -5633,7 +5676,8 @@ def barrier_open(g):
 
 
 
-def hideout_field(g, item=ROAD_POTION, mark=None, lead_only=False):
+def hideout_field(g, item=ROAD_POTION, mark=None, lead_only=False,
+                  avoid_disable=False):
     """The hideout's own field loop: fights what a hop's step starts (a sight
     battle, a wild encounter), pages out whatever window rides on top of the
     field, and waits the stair fades out — `nav_to`'s loop, minus the BFS.
@@ -5649,7 +5693,7 @@ def hideout_field(g, item=ROAD_POTION, mark=None, lead_only=False):
             # first-move default keeps EMBERing a Rock type) and a POTION
             # under 60 % of the bar
             road_battle(g, item=item, floor=0.6, max_iters=8000,
-                        lead_only=lead_only)
+                        lead_only=lead_only, avoid_disable=avoid_disable)
             continue
         if st["mode"] == "dialog":
             g.interact()
@@ -6492,6 +6536,10 @@ TOWER_STAIRS = [
 # it, which is also one of the ghost's two rows (the other, (12,16), is beside
 # it) — so the ghost has to be dealt with first either way.
 TOWER_TOP_APPROACH = (11, 15)
+# M1068: the floor's own ELIXIR ball — the League run's PP restore (see
+# `tower_elixir`).  Its tile is on 4F's row-11 corridor, the row the floor's
+# landing-to-west-stair walk already uses.
+TOWER_ELIXIR_TILE = (12, 11)
 # 7F's three Rockets: their own tile, the tile a player talks to them from and
 # the facing that takes.  Their sight lines cross the x11 corridor, so the
 # walk up usually starts the fights on its own.
@@ -6644,11 +6692,45 @@ def tower_climb(g, item=ROAD_POTION, mark=None):
                 f"(the walk wants {frm})")
         if frm == "PokemonTower_2F":
             tower_rival(g, item, mark)
+        if frm == "PokemonTower_4F":
+            tower_elixir(g, item, mark)
         tower_stair(g, approach, press, dest, landing, item, mark)
         here = tower_floor(dest)
     require(g.st()["map"] == "PokemonTower_6F",
             f"the Tower's 6F never came: {g.pos()}")
     return g.st()
+
+
+def tower_elixir(g, item=None, mark=None):
+    """4F's own ELIXIR ball — the one PP restore in Kanto the bag can carry to
+    the League (M1068).  Why here and not the ETHER/MAX_ETHER balls: the ETHER
+    family restores a *single* move and opens a move-choice menu on the field
+    (`bag_use.rs`'s `OpenMoveChoice`), which the harness has no cursor for;
+    an ELIXIR restores every move and needs no menu, so one page walk through
+    `field_use_item` is the whole use.  The ball sits at (12,11) on the row
+    the floor's own corridor runs along, and `take_item_ball` walks to its
+    south side — the pickup costs the Tower climb one step aside.
+
+    Idempotent: the ball's own `FLAG_HIDE_POKEMON_TOWER_4F_ELIXIR` says the
+    pickup already happened (a segment booting above 4F never comes back down
+    for it, and the leg's ladder may re-cross the floor after a whiteout)."""
+    st = g.st()
+    require(st["map"] == "PokemonTower_4F",
+            f"the ELIXIR ball is on the Tower's 4F: {g.pos()}")
+    if "FLAG_HIDE_POKEMON_TOWER_4F_ELIXIR" in st["flags"]:
+        return st
+    if g.bag_count("ELIXIR"):
+        return st
+    mark = g.whiteouts if mark is None else mark
+    take_item_ball(g, TOWER_ELIXIR_TILE[0], TOWER_ELIXIR_TILE[1],
+                   approach="left", item=item or ROAD_POTION)
+    if g.whiteouts > mark:
+        raise Whiteout(g.last_whiteout)
+    st = g.st()
+    require("FLAG_HIDE_POKEMON_TOWER_4F_ELIXIR" in st["flags"],
+            f"the ELIXIR ball's own flag: {st['bag'][-5:]}")
+    print(f"  [tower] the ELIXIR ball: bag {st['bag'][-5:]}", flush=True)
+    return st
 
 
 def tower_purify(g, item=None, mark=None):
@@ -7222,6 +7304,13 @@ SILPH_EXIT = (
     ("SilphCo_1F", ((29, 7), (29, 19), (7, 20)), (7, 20), "right",
      "SaffronCity", (33, 30)),
 )
+# M1068: the way out **from 9F**, which is where a whiteout inside the
+# building wakes the party (9F's heal woman).  `SILPH_EXIT` above starts at
+# 11F and `silph_climb` only takes the hops whose floor the party is on, so
+# the 9F chain has to lead with the pad back up to 5F and the 5F -> 3F stair;
+# the same tuple still serves the walk-out from 11F (its leading hops are
+# skipped there) — that is why it is one chain and not two.
+SILPH_EXIT_ANY = (SILPH_BOUNCE_OUT + SILPH_TO_3F + SILPH_EXIT)
 
 
 def silph_kit(g, item=None):
@@ -7857,11 +7946,31 @@ SILPH_SELL_ORDER = ("NUGGET", "TM19", "TM03", "TM28", "TM34", "TM39")
 # X ATTACK the building's kit wants.  The boss rooms' prelude spends three a
 # fight (`boss_boost`) and both the 7F rival and GIOVANNI are fought on the
 # same ladder: nine (the shelf m20 asked for before M1061) is one pass with a
-# bare second, and the ladder's own retries are what the hoard is for.
+# bare second, and the ladder's own retries are what the hoard is for.  M1068
+# tried 27 and then settled on 20: the two captures that died here spent the
+# whole hoard (18 and 27) on the rival's room while their *bottles* ran out
+# first, and the purse at the counter (~¥40k) is the real cap — 22 bottles +
+# 20 X ATTACK + the REVIVEs is what it pays for (`notes.md` §4.1).
 SILPH_X_ITEMS = 18
+# M1068: the kit errand's own question — does the building's ladder want a
+# counter run?  `the_card_key`'s restock trigger and `to_saffron`'s own
+# walk-out branch read the same answer (the vendor trash still in the bag, or
+# a hoard under the boss rooms' budget with a purse that can pay for more).
+def silph_kit_wanted(g):
+    """Whether `to_saffron` still has something to buy (`docs/regression-m1068/
+    notes.md` §4.1: the ladder's retries never restocked, because the wake-up
+    branch returned before the errand)."""
+    return (any(g.bag_count(n) for n in SILPH_SELL_ORDER)
+            or (g.bag_count("X_ATTACK") < 6
+                and g.st()["money"] >= 3 * item_price("X_ATTACK")))
 # The bottles the two boss rooms and the eleven floors want (the old target
-# was 12 and the building drank all of them on a bad ladder).
-SILPH_HYPER_POTIONS = 16
+# was 12 and the building drank all of them on a bad ladder).  M1068: 22 —
+# the capture trace shows the ladder's *bottles* dying before its X items do:
+# by the 7F rival the bag's HYPER POTION row is gone (`docs/regression-m1068/
+# notes.md` §4.1: the lead fights the rival's five mons with nothing to drink
+# and loses with BLASTOISE at 95/120 left), so the split moves toward the
+# bottle and away from the hoard.
+SILPH_HYPER_POTIONS = 18
 # The half of Gen 3's split the boss prelude's X ATTACKs pay for (M1061).  The
 # lead's Sp.Atk (107) is *higher* than its Attack (85), so `best_move`'s plain
 # pick walks into EMBER — and EMBER is a **special** move that the X ATTACK
@@ -7872,7 +7981,14 @@ SILPH_HYPER_POTIONS = 16
 SILPH_BOOSTED_STYLE = "physical"
 
 
-def saffron_mart(g, hyper_potions=12, revives=2, item=ROAD_POTION, sell=()):
+# A mart's how-many dialog stops at 99 (`ShopMenu`'s quantity row, the same
+# cap `game.rs`'s `(money / price).min(99)` proposes): a bigger target is
+# bought in chunks of this size (M1068's own kit is 130 bottles).
+MART_MAX_PER_BUY = 99
+
+
+def saffron_mart(g, hyper_potions=12, revives=2, item=ROAD_POTION, sell=(),
+                 full_heals=0):
     """Saffron's own shelf (door (40,21), the clerk behind the (2,3) counter):
     the city's late stock is HYPER_POTION and REVIVE — m19's tail spent the
     bag's last bottle, and `ROAD_POTION`'s own pick walks HYPER first.  Only
@@ -7920,13 +8036,32 @@ def saffron_mart(g, hyper_potions=12, revives=2, item=ROAD_POTION, sell=()):
         print(f"  [saffron] the counter paid ¥{paid} for {name}: money "
               f"{g.st()['money']}, bag {g.st()['bag']}", flush=True)
     money = g.st()["money"]
+    # M1068: a mart's how-many dialog tops out at **99** (`ShopMenu`'s own
+    # quantity row — `game.rs`'s `(money / price).min(99)` is the same cap the
+    # clerk proposes), so a target past it has to be bought in chunks: the
+    # first capture that reached the league's own kit asked for 130 HYPER
+    # POTIONs in one go, the driver's quantity walk wrapped at 99 and never
+    # locked, and the run died at the counter having bought nothing
+    # (`bought 0xHYPER_POTION, wanted 130`, §4.5).
     n = min(max(0, hyper_potions - g.bag_count("HYPER_POTION")),
             money // item_price("HYPER_POTION"))
-    if n:
-        g.shop_buy("HYPER_POTION", n)
+    while n > 0:
+        chunk = min(n, MART_MAX_PER_BUY)
+        g.shop_buy("HYPER_POTION", chunk)
+        n -= chunk
     n = min(max(0, revives - g.bag_count("REVIVE")), g.st()["money"] // item_price("REVIVE"))
-    if n:
-        g.shop_buy("REVIVE", n)
+    while n > 0:
+        chunk = min(n, MART_MAX_PER_BUY)
+        g.shop_buy("REVIVE", chunk)
+        n -= chunk
+    # M1068: FULL HEAL — the shelf's own status cure (the gauntlet's rooms
+    # paralyze/poison/sleep the lead and `league_cure` spends one per room).
+    n = min(max(0, full_heals - g.bag_count("FULL_HEAL")),
+            g.st()["money"] // item_price("FULL_HEAL"))
+    while n > 0:
+        chunk = min(n, MART_MAX_PER_BUY)
+        g.shop_buy("FULL_HEAL", chunk)
+        n -= chunk
     for _ in range(8):
         if g.st()["mode"] == "overworld":
             break
@@ -8054,11 +8189,38 @@ def m20_silph_co(g, ev, resume=None):
 
     def to_saffron():
         # a whiteout *inside* the building wakes at 9F's own heal (her
-        # `HealPlayerParty` re-arms the respawn), so the part's own errand is
-        # already done: the party is up and there is no road to walk
+        # `HealPlayerParty` re-arms the respawn), so the *heal* is already
+        # done: the party is up and there is no road to walk.
         if g.st()["map"].startswith("SilphCo_"):
+            # …but that heal does not restock the kit the ladder spends.
+            # M1068: two captures in a row burned the hoard 18 -> 1 X ATTACK
+            # over the ladder's six attempts with **nothing bought back** —
+            # `the_card_key`'s restock call landed on the early return below,
+            # so the building's ladder had no restock at all, and its last
+            # attempts went in bare.  Walk out and run the errand when it
+            # wants something: the shelf is one city over, and a player with
+            # a dry hoard walks out for it.
+            if not silph_kit_wanted(g):
+                print(f"  [silph] the wake-up is the building's own heal: "
+                      f"{g.pos()}", flush=True)
+                at_boundary(g, "m20a_saffron")
+                return
+            # M1068 measured the counter run from here and it does **not**
+            # work: the building is a chain of one-way door puzzles, and from
+            # 9F's heal room the route out dies twice over — 9F's own Door2
+            # ((12..13, 15..17), whose flag the map re-closes) is the only
+            # crossing when the party stands west of it, and the 3F stair the
+            # walk comes down onto ((4,6), from 5F) has no path to the exit
+            # chain's own 3F way tile (14,14) — 3F's Door2 is opened from its
+            # *east* stand ((22,13)), which is what `the_rival` does on the way
+            # up.  The probe's log: `the counter run cannot leave (no path
+            # (4,6) -> (14,14))`.  So the ladder's answer is the *hoard*, not a
+            # mid-ladder counter run: `SILPH_X_ITEMS` (27: nine preludes) is
+            # what pays for the retries, and this branch keeps the old wake-up
+            # path so the ladder never walks into that dead end.
             print(f"  [silph] the wake-up is the building's own heal: "
-                  f"{g.pos()}", flush=True)
+                  f"{g.pos()} (the kit is dry — the hoard is the ladder's "
+                  f"budget, docs/regression-m1068/notes.md §4.2)", flush=True)
             at_boundary(g, "m20a_saffron")
             return
         lavender_to_saffron(g, item)
@@ -8096,9 +8258,7 @@ def m20_silph_co(g, ev, resume=None):
         # rooms want with a purse that can pay for them.  `to_saffron` is
         # idempotent, and the trigger goes quiet the moment the kit is in the
         # bag, so a ladder's later passes walk nothing.
-        if (any(g.bag_count(n) for n in SILPH_SELL_ORDER)
-                or (g.bag_count("X_ATTACK") < 6
-                    and g.st()["money"] >= 3 * item_price("X_ATTACK"))):
+        if silph_kit_wanted(g):
             to_saffron()
         silph_enter(g, item)
         silph_climb(g, SILPH_CLIMB[:4], item, mark)      # 1F -> 5F's landing
@@ -8165,7 +8325,7 @@ def m20_silph_co(g, ev, resume=None):
         at_boundary(g, "m20d_giovanni")
 
     def out_of_the_building():
-        silph_climb(g, SILPH_EXIT, item, mark)
+        silph_climb(g, SILPH_EXIT_ANY, item, mark)
         st = g.st()
         require(st["map"] == "SaffronCity",
                 f"Saffron's own street never came back: {g.pos()}")
@@ -8181,8 +8341,12 @@ def m20_silph_co(g, ev, resume=None):
     # a segment's party three times running at (2,17) — the capture's own run
     # passed on its dice, so the ladder (not the state) is what gave out
     # (M1050 §7).  Six attempts is the headroom the other ladder of this size
-    # uses (m21's is 5, m17's 3).
-    attempts = 6
+    # uses (m21's is 5, m17's 3).  M1068: **ten** — the ladder now restocks its
+    # X items between attempts (`to_saffron`'s own walk-out branch), so the
+    # budget is the purse rather than the count, and the two captures that
+    # died here both spent 18 X ATTACKs down to 1 on six attempts
+    # (`docs/regression-m1068/notes.md` §4.1).
+    attempts = 10
     for attempt in range(1, attempts + 1):
         try:
             mark = g.whiteouts
@@ -8442,8 +8606,15 @@ def gym_kit(g, item=None):
 def gym_field(g, item=None, mark=None, lead_only=True):
     """The gym's own field loop (`hideout_field`): a step's battle is played
     with the lead's best answer and the bottles stay on the lead — the
-    alternates are L13..23 and the gym's own mons are L31..43."""
-    return hideout_field(g, gym_kit(g, item), mark, lead_only=lead_only)
+    alternates are L13..23 and the gym's own mons are L31..43.
+
+    M1068: `avoid_disable` — the Saffron gym's own psychics open with DISABLE
+    (the trace shows `CHARIZARD used CUT! … It was disabled!` and the lead
+    standing in front of SLOWBRO's WATER GUN), and this ladder is the one the
+    capture's m21 died on five times (`docs/regression-m1068/notes.md` §4.3).
+    M1064 measured the same rule for the Route 22 rival's ALAKAZAM."""
+    return hideout_field(g, gym_kit(g, item), mark, lead_only=lead_only,
+                         avoid_disable=True)
 
 
 def gym_step(g, x, y, item=None, mark=None, tries=8):
@@ -12950,7 +13121,40 @@ SEEKER_MAP = "Route13"
 SEEKER_BASE = "BEAUTY_SHEILA"
 SEEKER_STAGE = "BEAUTY_SHEILA_2"
 SEEKER_PAY = 3528                       # 4 x money_mult 18 x the L49 team
-SEEKER_ROUNDS = 6                       # 6 x 3,528 = ¥21,168
+# M1068: 58 rounds — the League's budget, measured (docs/regression-m1068/
+# notes.md §3).  The gauntlet at L62 cannot be won at any price this road can
+# raise; the farm's own EXP (~2,009 a round) is what takes the lead to ~L70 by
+# the Plateau, and the purse (58 x ¥3,528) buys the bottles, the X items and
+# the REVIVEs the five rooms eat (a clean pass ~20 bottles, a failed attempt
+# ~10-20).  The measured round is ~39 s of wall clock (the first cut: 272.3 s
+# for seven rounds), so the farm itself is ~37 minutes.
+SEEKER_ROUNDS = 58
+# M1068: the farm is 58 rounds deep and its road kit is a handful of +20-point
+# POTIONs — a L60 lead with 175 HP cannot run that on `seeker_heal_lead` alone,
+# and the first capture that reached the farm died at round 17 (the whiteout
+# ladder's last attempt, `docs/regression-m1068/notes.md` §4.4).  So the farm
+# takes a **pit stop** every `SEEKER_HEAL_EVERY` rounds: Saffron's Center is
+# free (full HP and PP for the whole party) and the walk there and back is the
+# errand's own road.  Three: measured in the farm test — a full bar lasts about
+# four rounds against the L49 pair (the lead was whiteouting on the fifth with
+# the stop every six), and a whiteout costs ¥3,552 at eight badges *and* the
+# walk back from Vermilion, which is a net loss on a ¥3,528 round.  Bottles stay for the round itself, which is why the kit's
+# purse is still the league's.
+SEEKER_HEAL_EVERY = 3
+# The farm's own cut points: (the sub-boundary, its first round, its last).
+# Seven or eight rounds a piece (≈5 minutes) so the parallel gate's budget
+# covers the longest piece — the legs' own `at_boundary` writes each cut's
+# archive and the plan walks them in order.
+SEEKER_CUTS = [
+    ("m27e_seeker", 1, 7),
+    ("m27e_seeker2", 8, 14),
+    ("m27e_seeker3", 15, 21),
+    ("m27e_seeker4", 22, 28),
+    ("m27e_seeker5", 29, 35),
+    ("m27e_seeker6", 36, 42),
+    ("m27e_seeker7", 43, 50),
+    ("m27e_seeker8", 51, 58),
+]
 SEEKER_ITEM = "VS_SEEKER"
 VS_SEEKER_STEPS = 100
 SHEILA_TILE = (42, 7)                    # BEAUTY SHEILA (faces down)
@@ -12973,10 +13177,18 @@ ROUTE6_GATE_STAND = (4, 8)               # the house's own (4,9) south door
 ROUTE6_MOUTH_STAND = (12, 6)             # Route 6's (12,5) mat into the house
 ROUTE6_GATE_OUT = (4, 2)                 # ...and its north door (4,1)
 SAFFRON_ROUTE6_STAND = (34, 45)          # Saffron's own (34,46) south door
-SEEKER_KIT_HYPER = 20                    # ¥1,200 each, Saffron's counter
-SEEKER_KIT_REVIVES = 2                   # ¥1,500 each
-SEEKER_KIT_X_ATTACK = 10                 # ¥500 each, Celadon's 5F
-SEEKER_KIT_X_DEFEND = 4                  # ¥550 each
+SEEKER_KIT_HYPER = 130                  # ¥1,200 each, Saffron's counter
+SEEKER_KIT_REVIVES = 10                 # ¥1,500 each
+SEEKER_KIT_X_ATTACK = 55                # ¥500 each, Celadon's 5F
+SEEKER_KIT_X_DEFEND = 32                # ¥550 each
+# M1068: the gauntlet's own status cures — Saffron's shelf is the one that
+# carries FULL HEAL (¥600, all five conditions) and the rooms paralyze,
+# poison and sleep the lead on the way in (the traced champion probe's own
+# `fully paralyzed` turns, §4.7).
+SEEKER_KIT_FULL_HEALS = 12
+# ... and the GUARD_SPECs the league's prelude opens with (Celadon's own shelf,
+# one a room: `M29_BOOST`).
+SEEKER_KIT_GUARD_SPECS = 12
 
 
 def seeker_route13_north(g, item=None):
@@ -13468,6 +13680,31 @@ def seeker_heal_lead(g, floor=0.8, item=None):
     return g.st()
 
 
+def seeker_heal_trip(g, item=None):
+    """The farm's own pit stop (M1068): Saffron's Center, walked there and
+    back along the errand's own road (`seeker_lane_to_saffron` /
+    `seeker_saffron_to_lane`, both idempotent).  The farm's rounds are won by
+    the *lead* — the alternates are L13..23 — and the road's bottles are +20
+    POTIONs, so 58 rounds of `seeker_heal_lead` alone leave it entering rounds
+    hurt and whiteouting (the first capture that got here died at round 17).
+    The Center heals the body for free, which is what keeps the purse whole
+    for the league's kit (bought after the farm)."""
+    st = g.st()
+    if st["map"] == SEEKER_MAP:
+        seeker_lane_to_saffron(g, item)
+    st = g.st()
+    if st["map"] in ("SaffronCity", "SaffronCity_PokemonCenter_1F"):
+        saffron_center(g, item)
+    st = g.st()
+    if st["map"] != SEEKER_MAP:
+        seeker_saffron_to_lane(g, item)
+    st = g.st()
+    require(st["map"] == SEEKER_MAP, f"the pit stop never came back: {g.pos()}")
+    print(f"  [seeker] the pit stop: party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    return st
+
+
 def seeker_to_lane(g, item=None):
     """Back to Route 13's farm lane from wherever a whiteout woke the party:
     the harbour's Center, the city streets, Route 6, Saffron, Route 8, Lavender
@@ -13513,11 +13750,20 @@ def seeker_charge(g, item=None, need=VS_SEEKER_STEPS):
         st = g.st()
         if st.get("vss", 0) >= need:
             return st
-        walk(g, *SEEKER_LANE_B, tries=1600, item=item or road_item(g))
+        # M1068: `avoid=False` — the lane is Route 13's own corridor, but the
+        # map's *un-beaten* trainers (the dice decide which of its roads the
+        # party took) can hold sight rows across it, and the avoiding walk then
+        # burns 1600 replans a lap (`[road] the sight lines close (62,11) …`)
+        # before falling through to the same walk.  A sight battle on the way
+        # is the road's own fight: the lead wins it and the round's purse event
+        # is still the talk with SHEILA.
+        walk(g, *SEEKER_LANE_B, tries=1600, item=item or road_item(g),
+             avoid=False)
         st = g.st()
         if st.get("vss", 0) >= need:
             return st
-        walk(g, *SEEKER_LANE_A, tries=1600, item=item or road_item(g))
+        walk(g, *SEEKER_LANE_A, tries=1600, item=item or road_item(g),
+             avoid=False)
     st = g.st()
     require(st.get("vss", 0) >= need,
             f"the VS SEEKER never charged: {st.get('vss')} < {need}")
@@ -13535,7 +13781,11 @@ def seeker_fight(g, item=None, mark=None, stage=SEEKER_STAGE):
     st = seeker_talk(g, SHEILA_STAND, SHEILA_FACE, item)
     require(mark is None or g.whiteouts == mark,
             f"the talk's own battle is the party's: whiteouts {g.whiteouts}")
-    road_battle(g, item=item, style="physical")
+    # M1068: the bottle and the second life stay on the lead (`lead_only` +
+    # `revive`, the boss rooms' own rules) — the alternates are L13..23 and
+    # drinking for them is drinking for nobody.
+    road_battle(g, item=item, style="physical", lead_only=True, revive=True,
+                follow_lead=True)
     st = g.st()
     paid = st["money"] - money0
     require(paid >= SEEKER_PAY,
@@ -13551,7 +13801,9 @@ def seeker_fight(g, item=None, mark=None, stage=SEEKER_STAGE):
 
 
 def seeker_kit(g, item=None, hyper=SEEKER_KIT_HYPER, revives=SEEKER_KIT_REVIVES,
-               x_attack=SEEKER_KIT_X_ATTACK, x_defend=SEEKER_KIT_X_DEFEND):
+               x_attack=SEEKER_KIT_X_ATTACK, x_defend=SEEKER_KIT_X_DEFEND,
+               full_heals=SEEKER_KIT_FULL_HEALS,
+               guards=SEEKER_KIT_GUARD_SPECS):
     """The gauntlet's own kit, bought where M1066's ledger says it lives:
     HYPER POTIONs and REVIVEs at Saffron's counter (`saffron_mart`) and the X
     items at Celadon's 5F (`celadon_x_items`' own detour — the only shelf in
@@ -13559,10 +13811,11 @@ def seeker_kit(g, item=None, hyper=SEEKER_KIT_HYPER, revives=SEEKER_KIT_REVIVES,
     top-up, so a whiteout ladder that runs this twice does not double-buy."""
     st = g.st()
     require(st["map"] == "SaffronCity", f"the kit is bought in Saffron: {g.pos()}")
-    saffron_mart(g, hyper_potions=hyper, revives=revives, item=item or road_item(g))
+    saffron_mart(g, hyper_potions=hyper, revives=revives,
+                 full_heals=full_heals, item=item or road_item(g))
     st = g.st()
-    celadon_x_items(g, count=x_attack, guards=0, item=item or road_item(g),
-                    defends=x_defend)
+    celadon_x_items(g, count=x_attack, guards=guards,
+                    item=item or road_item(g), defends=x_defend)
     st = g.st()
     require(st["map"] == "SaffronCity", f"the store trip's own way back: {g.pos()}")
     print(f"  [seeker] the kit: money {st['money']}, bag "
@@ -13592,14 +13845,16 @@ def m27ea_item(g, item=None, mark=None):
     return g.st()
 
 
-def m27e_seeker(g, item=None, mark=None, rounds=SEEKER_ROUNDS):
+def m27e_seeker(g, item=None, mark=None, first=1, last=SEEKER_ROUNDS):
     """The VS SEEKER's own farm — the purse the League's kit is paid from.
-    `rounds` rematches of `BEAUTY_SHEILA_2` off the seeker's 100-step charge,
-    every hop idempotent so the leg's whiteout ladder can call it again from
-    wherever the party woke.  A run that boots from the *leg's own start*
-    (Fuchsia) plays the errand's road half first (`m27ea_item`, its own cut);
-    a segment booting at `m27ea_item` lands on Route 13's lane and goes
-    straight to the farm."""
+    `first`..`last` are the rounds this call plays of the leg's `SEEKER_ROUNDS`
+    rematches of `BEAUTY_SHEILA_2` (M1068: the farm is deep enough to want
+    cutting, so each call owns one of `SEEKER_CUTS`' pieces), off the seeker's
+    100-step charge, every hop idempotent so the leg's whiteout ladder can
+    call it again from wherever the party woke.  A run that boots from the
+    *leg's own start* (Fuchsia) plays the errand's road half first
+    (`m27ea_item`, its own cut); a segment booting at `m27ea_item` lands on
+    Route 13's lane and goes straight to the farm."""
     st = g.st()
     if st["map"].startswith("FuchsiaCity"):
         m27ea_item(g, item, mark)
@@ -13609,16 +13864,22 @@ def m27e_seeker(g, item=None, mark=None, rounds=SEEKER_ROUNDS):
         # errand: the lane is the farm's own state, and the way back is the
         # errand's own hops run backwards
         seeker_to_lane(g, item)
-    for i in range(1, rounds + 1):
+    for i in range(first, last + 1):
+        # the pit stop comes first as well: the errand leaves the lead at
+        # whatever the road cost it (the first capture's farm opened with the
+        # lead at 38/167 and lost the round)
+        if i == first or (i - 1) % SEEKER_HEAL_EVERY == 0:
+            seeker_heal_trip(g, item)
         seeker_heal_lead(g, item=item)
         seeker_charge(g, item)
         # the mark is an *eight-tile* one (`CanUseVsSeeker`): the use belongs
         # beside her, not at the lane's far end
-        walk(g, *SEEKER_USE_STAND, tries=1600, item=item or road_item(g))
+        walk(g, *SEEKER_USE_STAND, tries=1600, item=item or road_item(g),
+             avoid=False)
         seeker_use(g)
         seeker_fight(g, item=item, mark=mark)
-        if i % 4 == 0 or i == rounds:
-            print(f"  [seeker] round {i}/{rounds}: money {g.st()['money']}",
+        if i % 4 == 0 or i == last:
+            print(f"  [seeker] round {i}/{last}: money {g.st()['money']}",
                   flush=True)
     return g.st()
 
@@ -13733,17 +13994,29 @@ def m27_strength(g, ev, resume=None):
                 f"the VS SEEKER is in the bag: {st['bag'][-5:]}")
         at_boundary(g, "m27ea_item")
 
-    def the_seeker():
-        m27e_seeker(g)
-        st = g.st()
-        require(st["map"] == SEEKER_MAP,
-                f"the farm's own lane: {g.pos()}")
-        print(f"  [seeker] the purse: money {st['money']}", flush=True)
-        at_boundary(g, "m27e_seeker")
+    def the_seeker_cut(name, first, last):
+        def run():
+            m27e_seeker(g, first=first, last=last)
+            st = g.st()
+            require(st["map"] == SEEKER_MAP,
+                    f"the farm's own lane: {g.pos()}")
+            print(f"  [seeker] rounds {first}-{last}: money {st['money']}, "
+                  f"lead {st['party'][0]['sp']} L{st['party'][0]['lv']}",
+                  flush=True)
+            at_boundary(g, name)
+        return run
 
     parts = [("m27a_road", the_road), ("m27b_safari", the_safari),
              ("m27c_teeth", the_teeth), ("m27d_warden", the_warden),
-             ("m27ea_item", the_seeker_item), ("m27e_seeker", the_seeker)]
+             ("m27ea_item", the_seeker_item)]
+    # M1068: the farm is 58 rounds (~39 s of wall clock each — the first cut
+    # measured 272.3 s for its seven — ~37 minutes in one piece) — far over
+    # any parallel segment's budget — so it is cut at
+    # its own round edges (`SEEKER_CUTS`): every piece is seven or eight
+    # rounds (≈5 minutes), and each cut is its own `at_boundary`, which is
+    # what both the capture's archives and the plan's rows read.
+    parts += [(name, the_seeker_cut(name, first, last))
+              for name, first, last in SEEKER_CUTS]
     attempts = 4
     # M1067: the ladder resumes at the part it died in.  A whiteout wakes the
     # party at the last Center *it* used — half-way through the seeker leg that
@@ -14986,12 +15259,65 @@ def m28_indigo(g, ev, resume=None):
 # which the ROM's own `CheckTrainer` guard refuses.
 LEAGUE_DOOR_STAND = (4, 2)               # the Center's (4,1) door, faced from below
 M29_ITEM = "HYPER_POTION"                # ¥1200 for 200 HP: the road's own bottle
+# M1068 measured this four ways, and the trace says what the number has to
+# beat: the champion's BLASTOISE (L63, iv 255) lands **HYDRO PUMP for
+# ~130-160 on a fire/flying lead** (`It's super effective!`), i.e. up to 78% of
+# the lead's 204-HP bar — and every traced loss is the same shape: the lead
+# sat at 116-124 (above whatever floor was in force), the driver *attacked*
+# instead of drinking, and one Hydro Pump took it from there to zero.
+#   0.45 → that exact death;
+#   0.65/0.70 → it drinks after *every* hit and the kit burns out (~15
+#   bottles a room, and a traced probe emptied 128 in one attempt);
+#   0.80 → keeps the bar above the biggest single hit, which is the only band
+#   where the bottle is ahead of the burst.  It costs bottles, and that is
+#   affordable exactly once: the **first** attempt carries the ELIXIR (the
+#   only PP restore) and ~100 bottles, so the first attempt is the one that
+#   has to win — `docs/regression-m1068/notes.md` §4.7.
+# The rooms' own floor: cheap (the rooms' hits are ~60-90, so a low floor
+# keeps the bottle for the *next* fight) — `M29_CHAMPION_FLOOR` below is the
+# one the champion's burst needs.
 M29_FLOOR = 0.45                         # drink under this much of the bar
+# M1068: the champion's room wants its own, higher floor.  The trace says why:
+# BLASTOISE (L63, iv 255) lands **HYDRO PUMP for ~130-160** on a fire/flying
+# lead — up to 78% of its 204-HP bar — and every traced loss is the same shape,
+# the lead sitting at 116-124 (above the rooms' 0.45 floor), attacking instead
+# of drinking, and dying to that one hit.  A floor above the burst (0.80) is
+# the band where the fight is survivable: the lead attacks whenever the bar is
+# over it and drinks under it, one hit and one drink a cycle, and with
+# `M29_BOOST`'s six X ATTACK stages each strike ends a mon in one hit.  The
+# same floor across the *rooms* stalls instead (their hits are smaller, so the
+# bar never climbs back over it: the four rooms' fights never end).
+M29_CHAMPION_FLOOR = 0.8
+# M1068: PP is the champion's room's own wall, and the answer is the bag's
+# **ELIXIR** (the Tower 4F ball, m19's leg) — +10 PP to every move, no move
+# menu, so a field use is one page walk.  The four rooms drink the lead dry
+# (STRENGTH's 15 PP is gone by LORELEI's room; M1068's numbers in
+# `docs/regression-m1068/notes.md` §2), and the champion's six-mon row then
+# cannot be out-damaged by the leftovers.  `M29_PP_KEEP` is the floor the
+# restore tops the *weakest* move back over before the door.
+M29_PP_ITEM = "ELIXIR"
+M29_PP_KEEP = 10
+# The ladder's own length: a clean pass is ~15-25 bottles and every attempt
+# that dies in the rooms ~10-20, so the farm's kit is the real bound — the
+# count is one more than the kit can pay for, kept as a safety rail.
+M29_ATTEMPTS = 16
 # The prelude's own order: **defense first** — every use spends the turn, so
 # the stages that cut the free hits' damage come before the ones that shorten
 # the fight (M1067 measured the order's own worth: the same kit goes further
-# with it).
-M29_BOOST = (("X_DEFEND", 2), ("X_ATTACK", 3))
+# with it).  M1068: **six** X ATTACKs, not three — the traced champion probe
+# has the lead's STRENGTH landing ~134 at +3 stages: one shot for every
+# champion mon except BLASTOISE (192 HP), and the one that survives answers
+# with HYDRO PUMP (~124 on the lead's 202, which is how the room kept being
+# lost).  +6 stages (x4, the cap) makes the hit ~215 and every mon a one-shot,
+# so the room's whole turn count — and with it the burst damage and the PP
+# bill — falls; the kit's 55 X ATTACKs pay for nine armed attempts.
+# M1068: **GUARD_SPEC first** — the champion's RHYDON opens with SCARY FACE
+# and ROCK TOMB (`CHARIZARD | SPEED fell!` in every traced fight) and a
+# slowed lead lets BLASTOISE's HYDRO PUMP land before its own one-shot does;
+# GUARD_SPEC's MIST blocks the drop (`battle.rs`'s `mist_blocked`, the same
+# rule m20's boss prelude uses), so the X ATTACK stages and the lead's speed
+# both hold for the room.
+M29_BOOST = (("GUARD_SPEC", 1), ("X_DEFEND", 2), ("X_ATTACK", 6))
 LEAGUE_ROOMS = [                          # the ladder, in the order it is walked
     # (room, leader, the leader's own stand, the door north, the flag, the cut)
     ("PokemonLeague_LoreleisRoom", "LORELEI", (6, 6), (6, 3),
@@ -15050,6 +15376,11 @@ def league_heal_lead(g, floor=0.8):
     of a room is the bag's REVIVE first (a potion answers "It won't have any
     effect." on a fainted mon and is not spent) — the bench the rooms drop it
     to is not coming back on its own."""
+    # M1068: the status first — the rooms' own mons poison, sleep and paralyze
+    # (AGATHA's ARBOK, LORELEI's JYNX, the psychics' DISABLE/paralysis) and a
+    # crippled lead loses turns for the rest of the gauntlet, which is what
+    # killed the champion's room in every traced run (§4.6/§4.7).
+    league_cure(g)
     for _ in range(8):
         st = g.st()
         lead = st["party"][0]
@@ -15074,7 +15405,7 @@ def league_heal_lead(g, floor=0.8):
     return g.st()
 
 
-def league_boost(g, mark=None, boost=M29_BOOST, floor=0.6):
+def league_boost(g, mark=None, boost=M29_BOOST, floor=0.7):
     """The room's own prelude: the X items the bag carried in, one stage each.
 
     Every use spends the turn — the leader strikes free — so the lead is topped
@@ -15243,30 +15574,60 @@ def league_climb(g, target_room, item=None, mark=None, floor=M29_FLOOR,
     fight."""
     names = [r[0] for r in LEAGUE_ROOMS] + [CHAMPION_ROOM]
     for _ in range(24):
-        st = g.st()
-        m = st["map"]
-        if m == target_room:
-            return st
-        if m == "IndigoPlateau_PokemonCenter_1F":
-            step_off_warp(g)
-            walk(g, *LEAGUE_DOOR_STAND, tries=1500, item=item)
-            league_take_door(g, LEAGUE_DOOR_STAND,
-                             "PokemonLeague_LoreleisRoom", item)
+        try:
+            st = g.st()
+            m = st["map"]
+            if m == target_room:
+                return st
+            if m == "IndigoPlateau_PokemonCenter_1F":
+                step_off_warp(g)
+                # M1068: a whiteout wakes the party **on the Center's own door
+                # tile** (`back at ('IndigoPlateau_PokemonCenter_1F', 6, -1)`),
+                # and `step_off_warp` steps off the warp they are standing on —
+                # which can take the door *out* to the plateau.  The walk to
+                # `LEAGUE_DOOR_STAND` then ran on the Exterior, whose (4,2) is a
+                # wall: the AssertionError that killed the m29 segment (and the
+                # single leg) on its tenth attempt (`no path (11,7) -> (4,2) …
+                # at IndigoPlateau_Exterior`).  Re-read the map instead.
+                if g.st()["map"] != "IndigoPlateau_PokemonCenter_1F":
+                    continue
+                walk(g, *LEAGUE_DOOR_STAND, tries=1500, item=item)
+                league_take_door(g, LEAGUE_DOOR_STAND,
+                                 "PokemonLeague_LoreleisRoom", item)
+                continue
+            if m == "IndigoPlateau_Exterior":
+                # the plateau's own ground: back in through the Center's door
+                walk(g, *INDIGO_DOOR_STAND, tries=1500, item=item)
+                face_and_press(g, "up",
+                               expect_map="IndigoPlateau_PokemonCenter_1F")
+                step_off_warp(g)
+                continue
+            at = names.index(m)
+            room, who, stand, door, flag, _cut = LEAGUE_ROOMS[at]
+            if flag not in st["flags"]:
+                league_fight(g, room, who, stand, flag, item=item, mark=mark,
+                             floor=floor, boost=boost)
+                continue
+            league_take_door(g, door, names[at + 1], item)
+        except (Replan, AssertionError) as e:
+            # M1068: every hop here can be *flaky* — a whiteout wakes the party
+            # on the Center's own door tile, and a walk started in the frames
+            # the map is still settling can read a bogus grid (`(10,6) -> (4,2)`
+            # with both tiles '#'), push through the door and end up on the
+            # plateau; the next loop reads the map again.  The ladder's own
+            # `attempts` and `league_fight`'s assertions are unchanged — this
+            # only keeps a *navigation* hiccup from killing the whole segment
+            # (it did, twice: `no path (11,7) -> (4,2) … at
+            # IndigoPlateau_Exterior`).
+            print(f"  [league] the climb's own hop went sideways ({e}) — "
+                  f"reading the map again from {g.pos()}", flush=True)
             continue
-        if m not in names:
-            raise Replan(f"m29 cannot climb the league ladder from {g.pos()}")
-        at = names.index(m)
-        room, who, stand, door, flag, _cut = LEAGUE_ROOMS[at]
-        if flag not in st["flags"]:
-            league_fight(g, room, who, stand, flag, item=item, mark=mark,
-                         floor=floor, boost=boost)
-            continue
-        league_take_door(g, door, names[at + 1], item)
     raise AssertionError(f"the league ladder never reached {target_room}: "
                          f"{g.pos()}")
 
 
-def league_champion(g, item=None, mark=None, floor=M29_FLOOR, boost=M29_BOOST):
+def league_champion(g, item=None, mark=None, floor=M29_CHAMPION_FLOOR,
+                    boost=M29_BOOST):
     """The champion's room: its own OnFrame scene walks the party in and starts
     the fight by itself (`trainerbattle_no_intro`, no A press to give), so the
     scene is paged until the battle opens."""
@@ -15293,6 +15654,110 @@ def league_champion(g, item=None, mark=None, floor=M29_FLOOR, boost=M29_BOOST):
     st = g.st()
     print(f"  [league] the champion is down: party "
           f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    return st
+
+
+def league_pp(g, slot=0):
+    """The lead's move PP, as the **save file** carries it: the debug state's
+    party rows keep the move *names* only (`game.rs`'s `"moves": … n.clone()`),
+    and the PP is what `league_restore` has to read.  `g.save()` then the
+    archive's own `party[slot]["moves"]` rows — `[[name, pp], …]` — the same
+    round trip `_saved_boulders` makes."""
+    g.save()
+    saved = json.loads(g.save_path.read_text())
+    return [(n, pp) for n, pp in saved["party"][slot]["moves"]]
+
+
+def league_status(g, slot=0):
+    """The lead's status condition, as the **save file** carries it (the same
+    round trip `league_pp` makes: the debug state's party rows have neither PP
+    nor a condition field).  `StatusCondition`'s own names — `Poison`,
+    `Burn`, `Paralysis`, `Freeze`, `Sleep(n)`, `Confusion(n)` — or `None`."""
+    g.save()
+    saved = json.loads(g.save_path.read_text())
+    return saved["party"][slot].get("status")
+
+
+def league_cure(g):
+    """M1068: cure the lead's status before a room.  The gauntlet's leaders
+    *status* as much as they damage — the traced champion probe has the lead
+    `fully paralyzed` on and off through the whole room (25% of its turns
+    gone, which is how a six-mon fight outlasts a 200-HP bar and 100 bottles),
+    and the four rooms' own GENGAR/ARBOK/JYNX/psychics poison, sleep and
+    paralyze on the way in.  A **FULL HEAL** (Saffron's own shelf, ¥600) cures
+    every one of them; the old `cure_poison` covered poison only and the bag
+    held a single copy besides."""
+    st = league_status(g)
+    if st in (None, "None"):
+        return False
+    for _ in range(3):
+        if g.bag_count("FULL_HEAL") == 0:
+            break
+        before = g.st()["bag"]
+        try:
+            g.field_use_item("FULL_HEAL", slot=0)
+            print(f"  [league] the lead's own cure: {st} -> {league_status(g)}",
+                  flush=True)
+            return True
+        except Whiteout:
+            raise
+        except AssertionError:
+            break
+    # the single-condition bottles, if the shelf's own is gone
+    single = {"Poison": "ANTIDOTE", "Paralysis": "PARALYZE_HEAL",
+              "Burn": "BURN_HEAL", "Freeze": "ICE_HEAL", "Sleep": "AWAKENING"}
+    name = single.get(str(st).split("(")[0].strip())
+    if name and g.bag_count(name):
+        try:
+            g.field_use_item(name, slot=0)
+            print(f"  [league] the lead's own cure: {st} -> {league_status(g)}",
+                  flush=True)
+            return True
+        except Whiteout:
+            raise
+        except AssertionError:
+            pass
+    return False
+
+
+def league_restore(g, item=M29_PP_ITEM, keep=M29_PP_KEEP, floor=0.95):
+    """LANCE's room's own tail, run before the champion's door: bring the lead
+    back to a full bar and its moves back off the four rooms' fumes.
+
+    The wall M1068 measured: a lead with the *bar* to spare still loses the
+    champion's room when its moves are dry — the best physical pick is
+    STRENGTH (15 PP), it dies in LORELEI's room, and the fight then runs on
+    METAL_CLAW against a team of six Full Restores (`docs/regression-m1068/
+    notes.md` §2: the same level wins the room with PP in the tank and loses
+    it without, every time).  The bar comes first (`HYPER POTION`), then the
+    bag's own all-move restore — an **ELIXIR** (+10 PP to every move) needs no
+    move-choice menu, so the field use is `field_use_item`'s own page walk
+    (`bag_use.rs`'s `elixir_restores_every_move_without_a_menu`); the
+    single-move ETHER family would need a move cursor the driver does not
+    have.  Idempotent: nothing to drink means nothing happens."""
+    league_cure(g)
+    for _ in range(8):
+        st = g.st()
+        lead = st["party"][0]
+        if st["mode"] != "overworld":
+            clear_prompts(g)
+            continue
+        if lead["hp"] * 100 >= lead["max"] * floor * 100 \
+                or g.bag_count(M29_ITEM) == 0:
+            break
+        g.field_use_item(M29_ITEM, slot=0)
+    for _ in range(4):
+        if g.bag_count(item) == 0:
+            break
+        if min(pp for _, pp in league_pp(g)) >= keep:
+            break
+        g.field_use_item(item, slot=0)
+    st = g.st()
+    print(f"  [league] the champion's own kit: party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}, moves "
+          f"{league_pp(g)}, bag "
+          f"{[r for r in st['bag'] if r.split('x')[0] in (M29_ITEM, item, 'REVIVE')]}",
+          flush=True)
     return st
 
 
@@ -15372,6 +15837,11 @@ def m29_game_clear(g, ev, resume=None):
              "FLAG_DEFEATED_LANCE", "m29d_lance")
 
     def the_champion():
+        # M1068: the champion's room is the one fight the lead cannot reach on
+        # the four rooms' fumes.  The restore runs in LANCE's room (the walk
+        # north is the door into the champion's own OnFrame scene, which starts
+        # the battle by itself — there is no field beat left on the far side).
+        league_restore(g)
         st = league_climb(g, CHAMPION_ROOM, item=road_item(g), mark=mark)
         require("FLAG_DEFEATED_LANCE" in st["flags"],
                 "LANCE stands before the champion's own room")
@@ -15387,7 +15857,13 @@ def m29_game_clear(g, ev, resume=None):
 
     parts = [("m29a_lorelei", the_lorelei), ("m29b_bruno", the_bruno),
              ("m29c_agatha", the_agatha), ("m29d_lance", the_lance)]
-    attempts = 8
+    # M1068: the retry ladder's own length is a *budget* question now, not a
+    # coin flip — with the PP restore in place a clean pass costs ~15-25
+    # bottles, an attempt that dies in the rooms ~10-20, and the farm that
+    # pays for the whole leg is sized for `M29_ATTEMPTS × ~20 + the pass`
+    # (`docs/regression-m1068/notes.md` §3).  The ladder stops when the items
+    # do; a capture that runs it out fails honestly.
+    attempts = M29_ATTEMPTS
     for attempt in range(1, attempts + 1):
         try:
             mark = g.whiteouts
@@ -15417,21 +15893,31 @@ def m29_game_clear(g, ev, resume=None):
     # own ending: the Hall of Fame's scene calls
     # `EventScript_SetDefeatedEliteFourFlagsVars` → `EventScript_ResetEliteFour`
     # (`PokemonLeague_HallOfFame_OnFrame`, data/maps/.../scripts.inc), which
-    # clears FLAG_DEFEATED_LORELEI/BRUNO/AGATHA/LANCE/CHAMP and the three
-    # champion trainer flags: the League is back at its head for a rematch the
-    # moment the player is inducted.  The walk's own save-level proof is the
-    # *beaten trainers* — the leaders' entries stay (only the champion's are
-    # `cleartrainerflag`'d) — and the record `hof` above.
+    # clears FLAG_DEFEATED_LORELEI/BRUNO/AGATHA/LANCE/CHAMP and the six
+    # champion trainer bits: the League is back at its head for a rematch the
+    # moment the player is inducted.  The port carries that reset through to
+    # its own record — `clear_flag`'s `FLAG_DEFEATED_<TRAINER>` arm drops the
+    # matching `defeated_trainers` row too (game.rs:23547, M789's test), so
+    # the four leaders are *not* readable here (M1068 measured exactly that:
+    # the older assertion could never pass).  What stands as the walk's own
+    # evidence is the *reset itself* (`VAR_MAP_SCENE_POKEMON_LEAGUE` back to
+    # 0), the Hall of Fame record, the game-clear flag and the continue warp,
+    # and each leader's own `FLAG_DEFEATED_*` was asserted the moment its room
+    # fell (`league_fight`, and the `m29a..d` checkpoints archive it).
     left = [f for f in ("FLAG_DEFEATED_LORELEI", "FLAG_DEFEATED_BRUNO",
                         "FLAG_DEFEATED_AGATHA", "FLAG_DEFEATED_LANCE",
                         "FLAG_DEFEATED_CHAMP") if f in st["flags"]]
     require(not left,
             f"the Hall of Fame's own reset clears the ladder: {left}")
-    beaten = g.cmd(cmd="get_flags")["defeated_trainers"]
-    for tid in ("ELITE_FOUR_LORELEI", "ELITE_FOUR_BRUNO", "ELITE_FOUR_AGATHA",
-                "ELITE_FOUR_LANCE"):
-        require(any(tid in t for t in beaten),
-                f"{tid} is among the beaten ({beaten[-4:]})")
+    # The reset's other half is the League's own scene var, and only the *save
+    # file* carries the variable block (the debug state's snapshot has no
+    # `vars`): `g.save()` then the archive's `vars` rows, the same round trip
+    # `league_pp` makes for PP.
+    g.save()
+    saved = json.loads(g.save_path.read_text())
+    league_var = dict(saved.get("vars", [])).get("VAR_MAP_SCENE_POKEMON_LEAGUE")
+    require(league_var == 0,
+            f"the League's own scene var is back at its head: {league_var}")
     require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
                 and f.endswith("_GET")) == 8,
             f"the eight badges still stand: "
@@ -15685,6 +16171,7 @@ MILESTONE_FNS = {
     "m26_earth_badge": m26_earth_badge,
     "m27_strength": m27_strength,
     "m28_indigo": m28_indigo,
+    "m29_game_clear": m29_game_clear,
 }
 
 

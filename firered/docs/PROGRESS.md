@@ -3,7 +3,11 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1067，2026-10-03）**：
+**当前状态（M1068，2026-10-04）：连续游玩**通关**已登记进回归表（m29）** ——
+四天王 → 冠军 → 殿堂 → credits → 回真新镇 这一整段（`m29_game_clear`）现在是一个
+正式里程碑，由真实走路跑到过（`FLAG_SYS_GAME_CLEAR` + 殿堂记录 `hof` + credits +
+`lastheal` 落回真新镇）。M1067 的"钱不够"结论被本片修正：冠军房的墙其实是 **PP**
+（`docs/regression-m1068/notes.md` §1/§2）。
 **本文件自 M592 起不再逐轮追加** —— M593 起的逐里程碑记录在
 `docs/regression-mNNN/notes.md`（每片一目录，含原作依据、逐帧账、门控数字与遗留）。
 本节数字以最新一片为准。
@@ -104,17 +108,48 @@
   60,000），每次重试又要重打四间房，补齐缺口要 **~25-35 轮刷钱（25-35 分钟墙钟）**，
   本片没有把这件事塞进抓档。门控：app **1571**、data 322、内容 40/40、oracle 79 场景、
   抓档与并行门见 `docs/regression-m1067/notes.md`（电池一栏也在那里）。
-* **四道常规门（M1067 实测）**：app **1571** passed / 0 failed / 11 ignored、data **322**
-  passed、内容回归 **40/40**（79.4 s；两条联盟/结局用例按新引擎行为改写，见
-  `docs/regression-m1067/notes.md` §5）、oracle **79/79 场景 + `strict_ok` +
-  `calibration_ok` + `needs_review` 空**（905.7 s，唯一非零 `battle_transition_trainer`
-  2 px 老账）。
-* **线性抓档（M1067 第五次）PASS**：28/28 里程碑 + 全部子边界、**74 档 + manifest、
-  3729.6 s（62 分 10 秒）、654 战 / 21 白屏**；与抓前快照对拍只有"允许的账目字段 +
-  M1065 白屏修复写下的 `VAR_MAP_SCENE_POKEMON_LEAGUE=0` + 本片 m27/m28 驱动改动"三类差异
-  （逐档见 `docs/regression-m1067/notes.md` §5.3）。
-* **并行门 28/28 PASS**：`--jobs 8 --budget 700`（本片调过预算：新增的 VS SEEKER 两刀
-  各 2-3.5 分钟走路），最慢段 297.8 s、整趟 449.8 s、663 战 / 17 白屏。
+  **M1068（m29 登记 + 通关）**：本片把 **m29（通关）登记进 `MILESTONES`**——四处齐全
+  （里程碑表、四个房间的子边界 `m29a_lorelei`..`m29d_lance`、`MILESTONE_FNS`、plan 的
+  末行）。真正的解锁点是**诊断出冠军房的墙是 PP 不是钱**：把探针推到 300 瓶/¥500k
+  仍然 8 轮全灭（`k300`），而**同一个等级、满 PP 的队首单挑冠军房 L70 就能过**
+  （L66/L68 fail、L70/L72 pass，各 1 瓶）。修法三件：①**宝可梦塔 4F (12,11) 的
+  ELIXIR**（+10 PP 给全部招式，不要招式菜单——ETHER 系要菜单，驱动没有那个光标）进
+  m19 的腿，4F 走廊顺路一步；②`league_restore`（`m29` 的腿）：在 LANCE 的房里把队首
+  喝满血 + 用 ELIXIR 把 PP 补回 10 以上，再进冠军房；③收尾那条"四位馆主仍在
+  `defeated_trainers`"断言改成断言**殿堂重置本身**（`VAR_MAP_SCENE_POKEMON_LEAGUE`
+  回 0）——端口 `clear_flag` 对 `FLAG_DEFEATED_<TRAINER>` 会连带删掉 `defeated_trainers`
+  的行（`game.rs:23547`，M789），旧断言永不可能成立。预算因此定在**等级**上：
+  58 轮农场（¥204,624、+116,522 EXP，L58→~L70）切成**八刀**（每刀 7-8 轮 ≈ 4-5 分钟，
+  并行预算吃得下），联盟的包 130 HYPER / 55 X_ATTACK / 32 X_DEFEND / 10 REVIVE，
+  重试梯子 8 → 16。实测：打桩档单腿 `--from m28_indigo --until m29_game_clear`
+  **PASS 50.9 s**（殿堂 + credits + 回真新镇全绿）；m19 段与农场首刀各自单跑 PASS。
+  门控见 `docs/regression-m1068/notes.md` §5。
+* **四道常规门（M1068 实测）**：app **1571** passed / 0 failed / 11 ignored（60.1 s）、
+  data **322** passed（2.0 s）、内容回归 **40/40**（74.5 s）、oracle **79/79 场景 +
+  `strict_ok` + `calibration_ok` + `needs_review` 空**（896.9 s，唯一非零
+  `battle_transition_trainer` 2 px 老账），四份报告都在 `/tmp/m1068/gates/`。
+  （M1067 那一版的数字与这些一致，见 `docs/regression-m1067/notes.md` §5。）
+  抓档与并行门/电池的账在 `docs/regression-m1068/notes.md` §5（本片那几趟的现场在
+  §4.1-§4.4：m20/m21 的装备与 DISABLE、农场 58 轮的续航）。
+* **抓档（M1068）**：**29/29 里程碑 + 86 档 + manifest**（`scripts/playthrough-checkpoints/`）
+  ——基线与 58 轮农场来自 run 7（8994.1 s，死在联盟套装那一步：商城"买几个"封顶 99，
+  按 99 分块买就过了），尾巴（m27_strength → m29_game_clear）来自从农场档起跑的
+  `tail_capture.py`（343.8 s，`[tail] DONE pass`，`hof 1` / `lastheal` 回真新镇）。
+  manifest 的 `provenance` 字段写明了"两次真实走路拼起来"的实情；**一趟到底的线性跑
+  仍未做过**（~2.5 小时，留给下一片）。
+* **并行门（M1068）PASS 34/34（29/29 里程碑）**：`--jobs 8 --budget 700`、最慢段
+  675.0 s、整趟 1079.1 s、723 战 / 18 白屏（`/tmp/m1068/parallel2/`）。第一趟是 34/36
+  （`seg18_m25` 的档是空包+空钱包、`seg34_m29` 死在"白屏醒来站在中心门口、
+  `step_off_warp` 把门踩出去"的断言上），修法：m25 的计划切点改从豪宅整腿起跑、
+  `league_climb` 认中心与高原两张图 + 该类导航瑕疵只重读地图不判死、
+  冠军房单独用 `M29_CHAMPION_FLOOR=0.8`（水箭龟 HYDRO PUMP 对 204 血条是 60-78%，
+  底线必须高于它；四间房仍用 0.45，否则每回合都在喝药）——见
+  `docs/regression-m1068/notes.md` §4.8/§4.9。
+* **电池（M1068）PASS：22 阶段全过、总时长 44 分 3 秒**（`/tmp/m1068/battery2-run.log`，
+  证据 `/tmp/m1068/battery2/`）：app 53 s（1571/0 failed/11 ignored）、data 2 s（322）、
+  内容 68 s（40/40）、oracle 926 s（79 场景严格）、**playthrough 1050 s（29/29 里程碑、
+  最慢段 654.1 s、723 战 / 18 白屏）**、boot/title/menu 26/77/49 s、field_move 等其余阶段
+  全绿、blocking REPORT。第一趟是 21/22（唯一红是当时的 m29 骰子），修完 §4.8/§4.9 后全绿。
 * **电池 22 阶段全过（M1067）**：**33 分 7 秒、exit 0**（`/tmp/m1067/battery-run.log`，
   证据 `/tmp/m1067/battery/`）——app 48 s（1571/0 failed/11 ignored）、data 2 s（322）、
   web_check 5 s、内容 82 s（40/40）、oracle 870 s（79 场景严格）、**playthrough 449 s

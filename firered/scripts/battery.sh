@@ -147,10 +147,12 @@ est_for() {
         # is whatever its slowest segment costs); the estimate is the plan's own
         # worst atomic step (m10b_caught -> m10c_grind, 478 s in the M1050
         # recapture), not the run.  M1067's VS SEEKER cut (`m27ea_item`, then
-        # the farm) is the new longest step — two ~5-8 minute walks — so both
-        # the stage's clock and the runner's own budget move with it (see
-        # docs/regression-m1067/notes.md §...).
-        playthrough) echo 1500 ;;
+        # the farm) became the new longest step; M1068 grew the farm to 58
+        # rounds and cut it into eight seven/eight-round pieces, so the longest
+        # step is again that first piece (~5-6 minutes) and the *total* work
+        # grew by ~45 minutes of farming — at `--jobs 8` that is ~15-25 minutes
+        # of stage wall clock (see docs/regression-m1068/notes.md §4).
+        playthrough) echo 1800 ;;
         # M1050's recapture (m22 in the table): 22/22, 2284.5 s.
         playthrough_full) echo 2300 ;;
         boot)       echo 30 ;;

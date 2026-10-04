@@ -6,14 +6,14 @@
   "party": [
     {
       "species": "CHARIZARD",
-      "level": 43,
-      "max_hp": 124,
-      "hp": 115,
-      "attack": 83,
-      "defense": 78,
-      "speed": 113,
-      "sp_atk": 105,
-      "sp_def": 78,
+      "level": 44,
+      "max_hp": 127,
+      "hp": 109,
+      "attack": 85,
+      "defense": 80,
+      "speed": 116,
+      "sp_atk": 107,
+      "sp_def": 80,
       "type_ids": [
         10,
         2
@@ -36,8 +36,8 @@
           35
         ]
       ],
-      "status": "None",
-      "exp": 77118,
+      "status": "Paralysis",
+      "exp": 77458,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 205,
+      "friendship": 212,
       "ivs": [
         0,
         0,
@@ -70,9 +70,9 @@
       "evs": [
         40,
         61,
-        62,
-        216,
-        61,
+        65,
+        217,
+        58,
         7
       ],
       "pp_ups": [
@@ -126,7 +126,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 111,
+      "friendship": 115,
       "ivs": [
         13,
         1,
@@ -195,7 +195,7 @@
         ]
       ],
       "status": null,
-      "exp": 11778,
+      "exp": 11513,
       "known_moves": [
         "TACKLE"
       ],
@@ -227,7 +227,7 @@
         0,
         46,
         0,
-        76,
+        75,
         2,
         0
       ],
@@ -366,12 +366,16 @@
         1
       ],
       [
+        "ELIXIR",
+        1
+      ],
+      [
         "POKE_FLUTE",
         1
       ],
       [
         "HYPER_POTION",
-        16
+        18
       ],
       [
         "REVIVE",
@@ -469,7 +473,6 @@
     "SUPER_NERD_AIDAN",
     "RIVAL_POKEMON_TOWER_SQUIRTLE",
     "CHANNELER_PATRICIA",
-    "CHANNELER_LAUREL",
     "CHANNELER_JODY",
     "CHANNELER_PAULA",
     "CHANNELER_RUTH",
@@ -484,7 +487,7 @@
   ],
   "picked_items": [],
   "ledges_hopped": 5,
-  "money": 9440,
+  "money": 6304,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -712,6 +715,7 @@
     "FLAG_HIDE_SILPH_SCOPE",
     "FLAG_WORLD_MAP_POKEMON_TOWER_1F",
     "FLAG_HIDE_TOWER_RIVAL",
+    "FLAG_HIDE_POKEMON_TOWER_4F_ELIXIR",
     "marowak_calmed",
     "FLAG_HIDE_TOWER_ROCKET_1",
     "fame_MRFUJI_1",
@@ -798,6 +802,7 @@
     "FLAG_HIDE_PEWTER_CITY_GYM_GUIDE",
     "FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY",
     "FLAG_HIDE_POKEDEX",
+    "FLAG_HIDE_POKEMON_TOWER_4F_ELIXIR",
     "FLAG_HIDE_POSTGAME_GOSSIPERS",
     "FLAG_HIDE_RESORT_GORGEOUS_INSIDE_SELPHY",
     "FLAG_HIDE_RESORT_GORGEOUS_SELPHY",
@@ -963,7 +968,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      0
+      4
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1088,8 +1093,8 @@
     7,
     4
   ],
-  "total_steps": 17266,
-  "play_frames": 2396294,
+  "total_steps": 17272,
+  "play_frames": 2390158,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

@@ -29,7 +29,7 @@
         ],
         [
           "EMBER",
-          24
+          20
         ],
         [
           "METAL_CLAW",
@@ -37,7 +37,7 @@
         ]
       ],
       "status": "None",
-      "exp": 69726,
+      "exp": 69914,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 207,
+      "friendship": 210,
       "ivs": [
         0,
         0,
@@ -72,7 +72,7 @@
         59,
         61,
         208,
-        52,
+        53,
         6
       ],
       "pp_ups": [
@@ -375,7 +375,7 @@
       ],
       [
         "POTION",
-        4
+        3
       ],
       [
         "TM19",
@@ -391,6 +391,10 @@
       ],
       [
         "SILPH_SCOPE",
+        1
+      ],
+      [
+        "ELIXIR",
         1
       ]
     ],
@@ -473,7 +477,6 @@
     "SUPER_NERD_AIDAN",
     "RIVAL_POKEMON_TOWER_SQUIRTLE",
     "CHANNELER_PATRICIA",
-    "CHANNELER_LAUREL",
     "CHANNELER_JODY",
     "CHANNELER_PAULA",
     "CHANNELER_RUTH",
@@ -481,7 +484,7 @@
   ],
   "picked_items": [],
   "ledges_hopped": 5,
-  "money": 23344,
+  "money": 22608,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -706,7 +709,8 @@
     "FLAG_HIDE_ROCKET_HIDEOUT_B2F_MOON_STONE",
     "FLAG_HIDE_SILPH_SCOPE",
     "FLAG_WORLD_MAP_POKEMON_TOWER_1F",
-    "FLAG_HIDE_TOWER_RIVAL"
+    "FLAG_HIDE_TOWER_RIVAL",
+    "FLAG_HIDE_POKEMON_TOWER_4F_ELIXIR"
   ],
   "game_stats": [
     [
@@ -782,6 +786,7 @@
     "FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY",
     "FLAG_HIDE_POKEDEX",
     "FLAG_HIDE_POKEHOUSE_FUJI",
+    "FLAG_HIDE_POKEMON_TOWER_4F_ELIXIR",
     "FLAG_HIDE_POSTGAME_GOSSIPERS",
     "FLAG_HIDE_RESORT_GORGEOUS_INSIDE_SELPHY",
     "FLAG_HIDE_RESORT_GORGEOUS_SELPHY",
@@ -936,7 +941,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      4
+      0
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1061,8 +1066,8 @@
     12,
     9
   ],
-  "total_steps": 16426,
-  "play_frames": 2347797,
+  "total_steps": 16432,
+  "play_frames": 2347331,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

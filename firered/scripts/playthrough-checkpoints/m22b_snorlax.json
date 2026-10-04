@@ -10,9 +10,9 @@
       "max_hp": 146,
       "hp": 146,
       "attack": 98,
-      "defense": 93,
-      "speed": 135,
-      "sp_atk": 126,
+      "defense": 94,
+      "speed": 136,
+      "sp_atk": 125,
       "sp_def": 93,
       "type_ids": [
         10,
@@ -37,7 +37,7 @@
         ]
       ],
       "status": null,
-      "exp": 130034,
+      "exp": 131845,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -48,7 +48,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 224,
+      "friendship": 225,
       "ivs": [
         0,
         0,
@@ -68,12 +68,12 @@
       "is_egg": false,
       "egg_steps": 0,
       "evs": [
-        46,
-        65,
+        45,
+        66,
+        79,
+        233,
         74,
-        226,
-        83,
-        16
+        13
       ],
       "pp_ups": [
         0,
@@ -126,7 +126,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 119,
+      "friendship": 118,
       "ivs": [
         13,
         1,
@@ -195,7 +195,7 @@
         ]
       ],
       "status": null,
-      "exp": 11778,
+      "exp": 11513,
       "known_moves": [
         "TACKLE"
       ],
@@ -204,7 +204,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 143,
+      "friendship": 139,
       "ivs": [
         22,
         18,
@@ -227,7 +227,7 @@
         0,
         46,
         0,
-        76,
+        75,
         2,
         0
       ],
@@ -282,7 +282,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 162,
+      "friendship": 158,
       "ivs": [
         17,
         19,
@@ -351,7 +351,7 @@
       ],
       [
         "ANTIDOTE",
-        2
+        3
       ],
       [
         "LIFT_KEY",
@@ -366,16 +366,12 @@
         1
       ],
       [
+        "ELIXIR",
+        1
+      ],
+      [
         "POKE_FLUTE",
         1
-      ],
-      [
-        "REVIVE",
-        1
-      ],
-      [
-        "X_ATTACK",
-        3
       ],
       [
         "CARD_KEY",
@@ -386,16 +382,12 @@
         1
       ],
       [
-        "HYPER_POTION",
-        2
-      ],
-      [
         "TM04",
         1
       ],
       [
         "SUPER_POTION",
-        9
+        10
       ]
     ],
     "kind": "Field"
@@ -477,7 +469,6 @@
     "SUPER_NERD_AIDAN",
     "RIVAL_POKEMON_TOWER_SQUIRTLE",
     "CHANNELER_PATRICIA",
-    "CHANNELER_LAUREL",
     "CHANNELER_JODY",
     "CHANNELER_PAULA",
     "CHANNELER_RUTH",
@@ -504,13 +495,14 @@
     "PSYCHIC_TYRON",
     "PSYCHIC_CAMERON",
     "LEADER_SABRINA",
-    "FISHERMAN_HANK",
+    "FISHERMAN_NED",
     "FISHERMAN_CHIP",
-    "FISHERMAN_NED"
+    "FISHERMAN_HANK",
+    "FISHERMAN_ELLIOT"
   ],
   "picked_items": [],
   "ledges_hopped": 5,
-  "money": 628,
+  "money": 684,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -608,9 +600,9 @@
     "SLOWBRO",
     "MR_MIME",
     "VENOMOTH",
-    "SNORLAX",
+    "POLIWAG",
     "TENTACOOL",
-    "POLIWAG"
+    "SNORLAX"
   ],
   "dex_caught": [
     "CHARMANDER",
@@ -750,6 +742,7 @@
     "FLAG_HIDE_SILPH_SCOPE",
     "FLAG_WORLD_MAP_POKEMON_TOWER_1F",
     "FLAG_HIDE_TOWER_RIVAL",
+    "FLAG_HIDE_POKEMON_TOWER_4F_ELIXIR",
     "marowak_calmed",
     "FLAG_HIDE_TOWER_ROCKET_1",
     "fame_MRFUJI_1",
@@ -854,6 +847,7 @@
     "FLAG_HIDE_PEWTER_CITY_GYM_GUIDE",
     "FLAG_HIDE_PEWTER_CITY_RUNNING_SHOES_GUY",
     "FLAG_HIDE_POKEDEX",
+    "FLAG_HIDE_POKEMON_TOWER_4F_ELIXIR",
     "FLAG_HIDE_POSTGAME_GOSSIPERS",
     "FLAG_HIDE_RESORT_GORGEOUS_INSIDE_SELPHY",
     "FLAG_HIDE_RESORT_GORGEOUS_SELPHY",
@@ -1154,8 +1148,8 @@
     7,
     4
   ],
-  "total_steps": 19722,
-  "play_frames": 2668754,
+  "total_steps": 20356,
+  "play_frames": 2741443,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [
@@ -1272,7 +1266,7 @@
       1
     ],
     [
-      "FISHERMAN_HANK",
+      "FISHERMAN_NED",
       1
     ],
     [
@@ -1280,7 +1274,11 @@
       1
     ],
     [
-      "FISHERMAN_NED",
+      "FISHERMAN_HANK",
+      1
+    ],
+    [
+      "FISHERMAN_ELLIOT",
       1
     ]
   ],
