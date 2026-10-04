@@ -1219,6 +1219,18 @@ pub fn run_check(player: &Mon, enemy: &Mon, state: RunState) -> RunCheck {
     RunCheck::Success
 }
 
+/// The half of `TryRunFromBattle` that resolves *before* the speed formula:
+/// a HOLD_EFFECT_CAN_ALWAYS_RUN item (Smoke Ball) or RUN_AWAY escapes
+/// outright (`battle_main.c:4244-4249`), and so does a runner that is not
+/// slower than its foe (`:4267-4270`) — the ROM returns from those arms
+/// without reading `Random()`, and without reaching the trailing
+/// `++gBattleStruct->runTries` at `:4273`, so a caller must not spend a try
+/// on them.  (The port models no CAN_ALWAYS_RUN item; RUN_AWAY is the
+/// always-run arm it has.)
+pub fn run_is_free(player: &Mon, enemy: &Mon) -> bool {
+    crate::abilities::run_away(player.ability.as_deref()) || player.speed >= enemy.speed
+}
+
 /// Escape attempt (`TryRunFromBattle`): faster-or-equal player always escapes;
 /// otherwise `playerSpeed * 128 / enemySpeed + runTries * 30 > rand(0..=255)`.
 /// The blockers are `IsRunningFromBattleImpossible`'s own (see [`run_check`]):

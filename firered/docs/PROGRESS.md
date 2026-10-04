@@ -3,7 +3,32 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1072，2026-10-04）：按标签起动画的入口 + FUTURE_SIGHT 命中那一拍**
+**当前状态（M1073，2026-10-04）：四件小尾巴收口（DOOM_DESIRE 映射 / 接触特性口径 /
+BIDE 累计 / runTries）**
+—— A：延迟招式落地那一拍改成**按招式选标签**（`General_FutureSightHit` /
+`General_DoomDesireHit`）。原作的分岔是 `cMULTISTRING_CHOOSER`，而它由**招式 id**
+决定 —— DOOM_DESIRE 的 `gBattleMoves` 行与 FUTURE_SIGHT **同为**
+`EFFECT_FUTURE_SIGHT`（作业单说的"`EFFECT_DOOM_DESIRE`"在 ROM 里不存在），所以端口
+按存着的 `shot.move_name` 分岔（`Cmd_trysetfutureattack` `battle_script_commands.c:
+8562-8565` + 落地走 `battle_util.c:1085-1088` + `battle_scripts_1.s:3471-3475`）。
+B：接触特性抽样收敛到原作 —— STATIC/FLAME_BODY/POISON_POINT 的 30% → `Random() % 3 == 0`
+（一次抽样、位置不动，只有触发集合变），EFFECT_SPORE 的 30% → `% 10 == 0` + 过门后
+`do { Random() & 3 } while (== 0)`（原作 **:1997-2016**；双打本来就是这个口径，单打
+是最后一处例外）。C：BIDE 累计补到 `Cmd_datahpupdate` 的口径（**反伤 / 回合末异常 /
+反噬 / 自砍 / 反击招 / 落地招 / 白打那一击等 17 类站点**（24 处调用）全部接上新的
+`bide_feed`，
+替身吃掉的仍不进；换人那几处按原作接了也观察不到，理由见 notes §3.2）。D：`runTries`
+的**记账点**对齐原作（复位点逐条核过——全引擎只有 `BattleStartClearSetData` 一处清零，
+端口"每场战斗一个 `Battle`"本来就是那个点；真正错的是记账：原作 `++runTries` 在速度
+公式那一支的末尾，RUN_AWAY 与"不比对手慢"的免费逃走不到它，端口原来会白吃一格还多抽
+一格骰子），另补上双打 HEAL_BELL 的 SOUNDPROOF 单测（M1069 只钉了单打）。app
+1592 → **1601**（+9：A4 + B2 + C1 + D2），data 325 不动；另按原作口径收尾 1 条旧测
+（`snore_and_side_shields` 的 SAFEGUARD 段原来和 PIKACHU 的 STATIC 搅在一起 ——
+原作里特性造成的状态**能穿过** SAFEGUARD，`battle_script_commands.c:2135-2137`）。
+逐条账（原作行号、抽样次数实测、站点对照表、门控数字）见
+`docs/regression-m1073/notes.md`。
+
+上一片（M1072，2026-10-04）：按标签起动画的入口 + FUTURE_SIGHT 命中那一拍**
 —— 原作在延迟招式落地那一拍放的是**一般表**动画（`data/battle_scripts_1.s:3472`
 的 `playanimation BS_ATTACKER, B_ANIM_FUTURE_SIGHT_HIT`），端口既没有这一拍、
 `General_*` 标签也只能从 `moves` 表找（`MoveAnimsDb::script_for` 只认招式）。

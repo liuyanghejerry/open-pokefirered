@@ -12942,6 +12942,62 @@ mod tests516 {
         assert!(b.messages.iter().any(|m| m.contains("A bell chimed")));
     }
 
+    /// M1073: the doubles half of M1069 §4's SOUNDPROOF rule — that slice
+    /// pinned the single battle only.  `Cmd_healpartystatus`
+    /// (battle_script_commands.c:7995-8100) walks every member of the side
+    /// and skips the ones whose ability is SOUNDPROOF, printing the
+    /// `B_MSG_BELL_SOUNDPROOF_*` line for the first it skipped
+    /// ("{X}'s SOUNDPROOF blocks HEAL BELL!"); AROMATHERAPY has no such
+    /// exemption.
+    #[test]
+    fn heal_bell_skips_soundproof_members_in_doubles() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(9, &["HEAL_BELL"], &["SPLASH"]);
+        b.player_party.push(Mon::new(&d, "PIDGEY", 20, &["TACKLE"]));
+        // The ally on the field is SOUNDPROOF, asleep and nightmared; the
+        // user and the bench are not.
+        b.player[1].mon.ability = Some("SOUNDPROOF".into());
+        b.player[0].status = StatusCondition::Poison;
+        b.player[1].status = StatusCondition::Sleep(3);
+        b.player[1].nightmare = true;
+        b.player_party[2].status = Some(StatusCondition::Burn);
+        b.choose_action(&d, &c, 0, "HEAL_BELL", 0);
+        b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+        assert!(matches!(b.player[0].status, StatusCondition::None), "the bell cures the user");
+        assert!(
+            matches!(b.player[1].status, StatusCondition::Sleep(_)),
+            "SOUNDPROOF never hears it"
+        );
+        assert!(b.player[1].nightmare, "and its NIGHTMARE stays too");
+        assert!(
+            matches!(b.player_party[2].status, Some(StatusCondition::None)),
+            "the bench is cured as usual"
+        );
+        assert!(
+            b.messages.iter().any(|m| m.contains("SOUNDPROOF blocks HEAL BELL")),
+            "the blocks line names the ability: {:?}",
+            b.messages
+        );
+        // AROMATHERAPY ignores the ability: the same board, cured whole.
+        let mut a = session(9, &["AROMATHERAPY"], &["SPLASH"]);
+        a.player[1].mon.ability = Some("SOUNDPROOF".into());
+        a.player[1].status = StatusCondition::Sleep(3);
+        a.player[1].nightmare = true;
+        a.choose_action(&d, &c, 0, "AROMATHERAPY", 0);
+        a.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
+        assert!(
+            matches!(a.player[1].status, StatusCondition::None),
+            "the aroma cures SOUNDPROOF"
+        );
+        assert!(!a.player[1].nightmare, "and clears the nightmare");
+        assert!(
+            !a.messages.iter().any(|m| m.contains("SOUNDPROOF")),
+            "no blocks line for the aroma: {:?}",
+            a.messages
+        );
+    }
+
     /// The effect-id self boosts: DEFENSE_CURL (EFFECT_DEFENSE_CURL →
     /// StatStage) and COSMIC_POWER (EFFECT_COSMIC_POWER → MultiBoost) used
     /// to fall through the name-based stat parser and do nothing.
