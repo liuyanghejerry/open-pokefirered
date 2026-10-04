@@ -11,8 +11,8 @@
 use firered_data::abilities;
 use firered_data::battle::{
     accuracy_eff, calc_damage_ctx, crit_rolls, crit_stage, hidden_power, move_effect,
-    move_hits, move_high_crit, residual_damage, roll_sleep_duration, secondary_triggers,
-    try_run, MoveEffect, StatKind, StatStages, StatusCondition, TypeChart,
+    move_hits, move_high_crit, residual_damage, roll_sleep_duration, run_check, secondary_triggers,
+    try_run, MoveEffect, RunCheck, RunState, StatKind, StatStages, StatusCondition, TypeChart,
 };
 use firered_data::pokedex::{Mon, Pokedex};
 use firered_data::LatinFont;
@@ -3231,10 +3231,15 @@ pub struct Battle {
     /// Special damage each side took this turn (MIRROR COAT).
     player_took_special: u16,
     enemy_took_special: u16,
-    /// BIDE state: 0 idle, 1/2 charging (absorb), 3 release.
+    /// BIDE state: 0 idle, 1/2 charging (absorb), 3 release. Both sides
+    /// carry the lock (`Cmd_setbide` writes `gLockedMoves` for either
+    /// battler, src/battle_script_commands.c:6839-6846).
     bide_phase: u8,
     bide_stored: u32,
     bide_lock: Option<String>,
+    enemy_bide_phase: u8,
+    enemy_bide_stored: u32,
+    enemy_bide_lock: Option<String>,
     /// SUBSTITUTE decoys' remaining HP (0 = none).
     player_sub: u16,
     enemy_sub: u16,
@@ -3612,8 +3617,8 @@ impl Battle {
             transfer_line: None,
             nicknaming: false,
             dex_info: None,
-            steel_type_id: 255,
-            flying_type_id: 255,
+            steel_type_id: pokedex.type_id("TYPE_STEEL").unwrap_or(255),
+            flying_type_id: pokedex.type_id("TYPE_FLYING").unwrap_or(255),
             player,
             enemy,
             player_stages: StatStages::default(),
@@ -3741,6 +3746,9 @@ impl Battle {
             bide_phase: 0,
             bide_stored: 0,
             bide_lock: None,
+            enemy_bide_phase: 0,
+            enemy_bide_stored: 0,
+            enemy_bide_lock: None,
             player_sub: 0,
             enemy_sub: 0,
             origin: Vec::new(),
@@ -5409,6 +5417,8 @@ impl Battle {
                                 Some(format!("{name} has no energy\nleft to battle!"));
                         } else if self.switch_cursor == 0 {
                             self.switch_msg = Some(format!("{name} is already\nin battle!"));
+                        } else if let Some(refusal) = self.switch_refusal() {
+                            self.switch_msg = Some(refusal);
                         } else {
                             // The switch is deferred into plan_turn so the
                             // foe's PURSUIT can strike the outgoing mon first
@@ -7015,6 +7025,9 @@ impl Battle {
             self.enemy_transformed = false;
             self.enemy_rampage = 0;
             self.enemy_forced_move = None;
+            self.enemy_bide_phase = 0;
+            self.enemy_bide_stored = 0;
+            self.enemy_bide_lock = None;
             if !baton_pass {
                 self.enemy_stages = StatStages::default();
                 self.enemy_sub = 0;
@@ -9885,6 +9898,12 @@ impl Battle {
         if let Some(f) = &self.enemy_forced_move.clone() {
             enemy_move = f.clone();
         }
+        // BIDE's own multi-turn lock: `Cmd_setbide` writes gLockedMoves for
+        // the biding battler (:6841-6842), so the foe keeps charging whatever
+        // the AI picked.
+        if let Some(b) = &self.enemy_bide_lock.clone() {
+            enemy_move = b.clone();
+        }
         if let Some((pn, _)) = &self.player_encore.clone() {
             if player_move_effective != *pn {
                 player_move_effective = pn.clone();
@@ -10529,20 +10548,67 @@ impl Battle {
                 steps.push(Step::ShowText(name.into()));
                 return;
             }
-            // HEAL BELL: cures every status on the user's side.
+            // HEAL BELL / AROMATHERAPY (`Cmd_healpartystatus`,
+            // src/battle_script_commands.c:7995-8100): the user's *whole*
+            // party — the actives and every bench member — loses its status
+            // (and NIGHTMARE). HEAL BELL skips SOUNDPROOF members (active and
+            // bench alike, :8008-8026); AROMATHERAPY cures everyone.
             if matches!(move_effect(&mv), MoveEffect::HealBell) {
+                let aroma = mv_name == "AROMATHERAPY";
+                let blocked_by = |ability: Option<&str>| !aroma && ability == Some("SOUNDPROOF");
+                let mut blocked_line = None;
                 if attacker_is_player {
-                    for m in &mut b.party {
-                        m.status = None;
+                    // The active slot reads its *field* ability (SKILL SWAP /
+                    // TRACE can move it off the party record), the bench each
+                    // record's own.
+                    if blocked_by(b.player.ability.as_deref()) {
+                        blocked_line = Some(format!(
+                            "{}'s SOUNDPROOF blocks {}!",
+                            b.player.display_name(),
+                            move_label(&mv_name)
+                        ));
+                    } else {
+                        b.player_status = StatusCondition::None;
+                        b.player_nightmare = false;
+                        if let Some(first) = b.party.first_mut() {
+                            first.status = None;
+                        }
                     }
-                    b.player_status = StatusCondition::None;
+                    for m in b.party.iter_mut().skip(1) {
+                        if !blocked_by(m.ability.as_deref()) {
+                            m.status = None;
+                        }
+                    }
                 } else {
-                    b.enemy_status = StatusCondition::None;
+                    if blocked_by(b.enemy.ability.as_deref()) {
+                        blocked_line = Some(format!(
+                            "{}'s SOUNDPROOF blocks {}!",
+                            b.enemy.display_name(),
+                            move_label(&mv_name)
+                        ));
+                    } else {
+                        b.enemy_status = StatusCondition::None;
+                        b.enemy_nightmare = false;
+                    }
+                    for m in b.enemy_queue.iter_mut() {
+                        if !blocked_by(m.ability.as_deref()) {
+                            m.status = None;
+                        }
+                    }
                 }
                 steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                     dyn_power: None,
                 });
-                steps.push(Step::ShowText("A bell rang, curing statuses!".into()));
+                // `printfromtable gPartyStatusHealStringIds` comes first, the
+                // SOUNDPROOF block line after it (:1365-1372).
+                steps.push(Step::ShowText(if aroma {
+                    "A soothing aroma wafted through the area!".into()
+                } else {
+                    "A bell chimed!".into()
+                }));
+                if let Some(line) = blocked_line {
+                    steps.push(Step::ShowText(line));
+                }
                 return;
             }
             // SPLASH: literally nothing happens.
@@ -11584,8 +11650,12 @@ impl Battle {
                 return;
             }
             // MEMENTO: the user faints; the target's Attack and Sp. Atk
-            // drop 2 stages (setatkhptozero + statbuffchange ATK|SPATK).
+            // drop 2 stages (setatkhptozero + statbuffchange ATK|SPATK). A
+            // doll on the target skips the drops but not the faint (:2209
+            // `jumpifstatus2 BS_TARGET, STATUS2_SUBSTITUTE,
+            // BattleScript_EffectMementoPrintNoEffect`).
             if matches!(move_effect(&mv), MoveEffect::Memento) {
+                let target_sub = if attacker_is_player { b.enemy_sub > 0 } else { b.player_sub > 0 };
                 let guard = stat_drop_guard(
                     if attacker_is_player { &b.enemy } else { &b.player },
                     StatKind::Attack,
@@ -11596,11 +11666,14 @@ impl Battle {
                 } else {
                     &mut b.player_stages
                 };
-                let a = guard.is_none() && target_stages.modify(StatKind::Attack, -2);
-                let s2 = guard.is_none() && target_stages.modify(StatKind::SpAtk, -2);
+                let a = guard.is_none() && !target_sub && target_stages.modify(StatKind::Attack, -2);
+                let s2 = guard.is_none() && !target_sub && target_stages.modify(StatKind::SpAtk, -2);
                 if let Some(text) = guard {
                     steps.push(used_line(b, attacker_is_player, &mv_name));
                     steps.push(Step::ShowText(text));
+                } else if target_sub {
+                    steps.push(used_line(b, attacker_is_player, &mv_name));
+                    steps.push(Step::ShowText("But it had no effect!".into()));
                 } else if a || s2 {
                     steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                         dyn_power: None,
@@ -12296,6 +12369,16 @@ impl Battle {
             let mut dyn_power: Option<DynPower> = None;
             let (damage, eff_x10, missed, crit) = match move_effect(&mv) {
                 MoveEffect::StatStage { stat, stages: delta } => {
+                    // `BattleScript_EffectStatDown` (:536-538): the substitute
+                    // guard sits ahead of the accuracy roll, so a doll on the
+                    // target eats the drop with "But it failed!" — and no roll
+                    // is spent.
+                    let target_sub = if attacker_is_player { b.enemy_sub > 0 } else { b.player_sub > 0 };
+                    if delta < 0 && target_sub {
+                        steps.push(used_line(b, attacker_is_player, &mv_name));
+                        steps.push(Step::ShowText("But it failed!".into()));
+                        return;
+                    }
                     // Non-damaging stat move: accuracy roll, then apply.
                     let hit = move_hits(acc_pct, b.rng.next(100));
                     if hit {
@@ -12844,35 +12927,33 @@ impl Battle {
                     (0, 10, false, false)
                 }
                 MoveEffect::Bide => {
-                    if attacker_is_player {
-                        if b.bide_phase == 0 {
-                            b.bide_phase = 1;
-                            b.bide_lock = Some(mv_name.clone());
-                            riders.push(Step::ShowText("Biding its time!".into()));
-                        } else if b.bide_phase == 1 || b.bide_phase == 2 {
-                            b.bide_phase += 1;
-                            riders.push(Step::ShowText("Biding its time!".into()));
-                        } else {
-                            let dmg = (b.bide_stored * 2).min(u16::MAX as u32);
-                            b.enemy.hp = b.enemy.hp.saturating_sub(dmg as u16);
-                            if b.enemy.hp == 0 {
-                                b.note_enemy_fainted();
-                                steps.push(Step::Faint { enemy_fainted: true });
-                                // `Cmd_getexp` runs at the faint, inside the battle (M824).
-                                steps.extend(b.grant_faint_exp(pokedex));
-                                steps.push(Step::End(BattleOutcome::Won));
-                            }
-                            riders.push(Step::ShowText("The bide attack returned!".into()));
-                            b.bide_phase = 0;
-                            b.bide_stored = 0;
-                            b.bide_lock = None;
-                        }
+                    // Both sides run the same two-turn dance. `setbide`
+                    // (:6839-6846) arms the counter and the move lock; each
+                    // later turn spends one counter (`CANCELLER_BIDE`,
+                    // src/battle_util.c:1483-1508), and the turn the counter
+                    // empties the stored damage doubles back through the
+                    // ordinary damage channel below.
+                    let (phase, stored, lock) = if attacker_is_player {
+                        (&mut b.bide_phase, &mut b.bide_stored, &mut b.bide_lock)
                     } else {
-                        steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                            dyn_power: None,
-                        });
+                        (&mut b.enemy_bide_phase, &mut b.enemy_bide_stored, &mut b.enemy_bide_lock)
+                    };
+                    let mut released = 0u16;
+                    if *phase == 0 {
+                        *phase = 1;
+                        *lock = Some(mv_name.clone());
+                        riders.push(Step::ShowText("Biding its time!".into()));
+                    } else if *phase == 1 || *phase == 2 {
+                        *phase += 1;
+                        riders.push(Step::ShowText("Biding its time!".into()));
+                    } else {
+                        released = (*stored * 2).min(u16::MAX as u32) as u16;
+                        riders.push(Step::ShowText("The bide attack returned!".into()));
+                        *phase = 0;
+                        *stored = 0;
+                        *lock = None;
                     }
-                    (0, 10, false, false)
+                    (released, 10, false, false)
                 }
                 MoveEffect::Substitute => {
                     let mut ok = false;
@@ -13519,7 +13600,6 @@ impl Battle {
                     };
                     let inflict = match defender_ability {
                         Some("STATIC") if b.rng.next(10) < 3 => Some(StatusCondition::Paralysis),
-                        Some("CUTE_CHARM") if b.rng.next(10) < 3 => None, // handled below
                         Some("FLAME_BODY") if b.rng.next(10) < 3 => Some(StatusCondition::Burn),
                         Some("POISON_POINT") if b.rng.next(10) < 3 => Some(StatusCondition::Poison),
                         // EFFECT_SPORE (Gen3): poison / paralysis / sleep in
@@ -13573,15 +13653,26 @@ impl Battle {
                         }
                     }
                     // OBLIVIOUS also shrugs off the CUTE_CHARM contact roll
-                    // (battle_script_commands.c:2073).
+                    // (battle_script_commands.c:2073), and the two battlers
+                    // must be of opposite, non-genderless sexes (:2074-2077).
+                    // The roll sits where the ROM's own `(Random() % 3) == 0`
+                    // does — ahead of the two vetoes.
                     let attacker_oblivious = abilities::oblivious(if attacker_is_player {
                         b.player.ability.as_deref()
                     } else {
                         b.enemy.ability.as_deref()
                     });
+                    let (att_gender, def_gender) = if attacker_is_player {
+                        (b.player.female, b.enemy.female)
+                    } else {
+                        (b.enemy.female, b.player.female)
+                    };
+                    let compatible =
+                        matches!((att_gender, def_gender), (Some(a), Some(d)) if a != d);
                     if defender_ability == Some("CUTE_CHARM")
-                        && !attacker_oblivious
                         && b.rng.next(10) < 3
+                        && !attacker_oblivious
+                        && compatible
                     {
                         if attacker_is_player {
                             if b.player_love == 0 {
@@ -13885,6 +13976,13 @@ impl Battle {
                         b.enemy_took_special = b.enemy_took_special.saturating_add(damage);
                     }
                     b.enemy_last_hit_type = Some(mv.type_id);
+                    // BIDE: damage dealt to a charging bider feeds its
+                    // counter (Cmd_datahpupdate's `gTakenDmg +=`,
+                    // src/battle_script_commands.c:1804). Any phase but 0 is
+                    // a live bide — the counter only resets at `setbide`.
+                    if b.enemy_bide_phase != 0 {
+                        b.enemy_bide_stored = b.enemy_bide_stored.saturating_add(damage as u32);
+                    }
                     // COLOR_CHANGE (battle_script_commands.c:1967-1980): a
                     // damaging hit retypes the bearer to the striking type.
                     if b.enemy.hp > 0
@@ -13945,13 +14043,19 @@ impl Battle {
                     {
                         b.enemy_status = StatusCondition::None;
                     }
-                    // GRUDGE: the dying side zeroes the killer's move PP.
+                    // GRUDGE: the dying side zeroes the killer's move PP
+                    // (`sText_PkmnLostPPGrudge` names the *attacker* and the
+                    // move it lost, battle_message.c:242).
                     if b.enemy.hp == 0 && b.enemy_grudge {
                         b.enemy_grudge = false;
                         if let Some((_, pp)) = b.player.moves.iter_mut().find(|(n, _)| *n == mv_name) {
                             *pp = 0;
                         }
-                        steps.push(Step::ShowText("The foe's move was forgotten!".into()));
+                        steps.push(Step::ShowText(format!(
+                            "{}'s {} lost all its PP due to the GRUDGE!",
+                            b.player.display_name(),
+                            move_label(&mv_name)
+                        )));
                     }
                     // DESTINY_BOND: the dying side takes the attacker too.
                     if b.enemy.hp == 0 && b.enemy_destiny {
@@ -14163,7 +14267,7 @@ impl Battle {
                             mv.move_type.strip_prefix("TYPE_").unwrap_or(&mv.move_type)
                         )));
                     }
-                    if b.bide_phase == 1 || b.bide_phase == 2 {
+                    if b.bide_phase != 0 {
                         b.bide_stored = b.bide_stored.saturating_add(damage as u32);
                     }
                     if b.player.hp == 0 && b.player_endure {
@@ -14208,7 +14312,11 @@ impl Battle {
                         if let Some((_, pp)) = b.enemy.moves.iter_mut().find(|(n, _)| *n == mv_name) {
                             *pp = 0;
                         }
-                        steps.push(Step::ShowText("The player's move was forgotten!".into()));
+                        steps.push(Step::ShowText(format!(
+                            "{}'s {} lost all its PP due to the GRUDGE!",
+                            b.foe_name(),
+                            move_label(&mv_name)
+                        )));
                     }
                     if b.player.hp == 0 && b.player_destiny {
                         b.player_destiny = false;
@@ -14699,6 +14807,9 @@ if let Some(mut shot) = self.future_shot.take() {
 // BIDE phase advance (charge turns).
 if self.bide_phase == 1 || self.bide_phase == 2 {
     self.bide_phase += 1;
+}
+if self.enemy_bide_phase == 1 || self.enemy_bide_phase == 2 {
+    self.enemy_bide_phase += 1;
 }
 // Infatuation countdown.
 if self.player_love > 0 {
@@ -16426,15 +16537,72 @@ for is_player in [true, false] {
         out
     }
 
+    /// The runner's own half of `IsRunningFromBattleImpossible` —
+    /// `RunState`'s two type/ability facts plus the escape-prevention bits
+    /// the engine keeps beside the battle mon (MEAN_LOOK's
+    /// `STATUS2_ESCAPE_PREVENTION`, the trap moves' `STATUS2_WRAPPED`,
+    /// INGRAIN's `STATUS3_ROOTED`).
+    fn run_state(&self) -> RunState {
+        RunState {
+            is_steel: self.is_type(&self.player, self.steel_type_id),
+            is_grounded: self.player.ability.as_deref() != Some("LEVITATE")
+                && !self.is_type(&self.player, self.flying_type_id),
+            forbidden: self.player_locked || self.player_trapped > 0 || self.player_ingrain,
+        }
+    }
+
+    /// `IsRunningFromBattleImpossible` (:3002-3050) decides the run *before*
+    /// `TryRunFromBattle`'s speed roll, and its two failure kinds carry their
+    /// own lines (STRINGID_PREVENTSESCAPE vs STRINGID_CANTESCAPE).
     fn plan_run(&mut self) -> Vec<Step> {
+        let state = self.run_state();
+        match run_check(&self.player, &self.enemy, state) {
+            RunCheck::Prevented => {
+                return vec![Step::ShowText(format!(
+                    "{} prevents escape with {}!",
+                    self.foe_name(),
+                    self.enemy.ability.as_deref().unwrap_or("")
+                ))];
+            }
+            RunCheck::Forbidden => {
+                return vec![Step::Immobile { is_player: true, reason: "can't escape!" }];
+            }
+            RunCheck::Success => {}
+        }
         let tries = self.run_tries;
         self.run_tries += 1;
         let roll = self.rng.next(256);
-        if try_run(&self.player, &self.enemy, tries, roll, self.is_type(&self.player, self.steel_type_id)) {
+        if try_run(&self.player, &self.enemy, tries, roll, state) {
             vec![Step::End(BattleOutcome::Ran)]
         } else {
             vec![Step::Immobile { is_player: true, reason: "can't escape!" }]
         }
+    }
+
+    /// The switch-menu refusals beyond the party's own HP/slot checks
+    /// (`TrySwitchInPokemon`, src/battle_main.c:3200-3207): the mon on the
+    /// field can't be recalled while WRAPPED / escape-prevented / ROOTED
+    /// (`gText_PkmnCantSwitchOut`), and the foe's SHADOW_TAG / ARENA_TRAP
+    /// (grounded target only) / MAGNET_PULL (Steel target only) pin it
+    /// (`gText_PkmnsXPreventsSwitching`).
+    fn switch_refusal(&self) -> Option<String> {
+        if self.player_trapped > 0 || self.player_locked || self.player_ingrain {
+            return Some(format!("{} can't be switched\nout!", self.player.display_name()));
+        }
+        let pinned = match self.enemy.ability.as_deref() {
+            Some("SHADOW_TAG") => true,
+            Some("ARENA_TRAP") => self.player.ability.as_deref() != Some("LEVITATE")
+                && !self.is_type(&self.player, self.flying_type_id),
+            Some("MAGNET_PULL") => self.is_type(&self.player, self.steel_type_id),
+            _ => false,
+        };
+        pinned.then(|| {
+            format!(
+                "{}'s {}\nprevents switching!",
+                self.foe_name(),
+                self.enemy.ability.as_deref().unwrap_or("")
+            )
+        })
     }
 
     /// Apply a completed battle back to the overworld party.
@@ -29950,6 +30118,91 @@ mod tests {
         );
     }
 
+    /// `Cmd_healpartystatus` (battle_script_commands.c:7995-8100): HEAL BELL
+    /// and AROMATHERAPY cure the user's *whole side* — the actives and every
+    /// bench member — and clear NIGHTMARE. HEAL BELL skips SOUNDPROOF
+    /// members (:8008-8026); AROMATHERAPY does not.
+    #[test]
+    fn heal_bell_cures_the_whole_side() {
+        let d = dex();
+        let c = chart();
+        let board = |move_name: &str, soundproof: bool| {
+            let mut party = vec![Mon::new(&d, "SNORLAX", 30, &[move_name])];
+            party.push(Mon::new(&d, "PIDGEY", 20, &["TACKLE"]));
+            party[1].status = Some(StatusCondition::Poison);
+            let mut b = Battle::new(&d, party, "RATTATA", 22, 6);
+            b.player.speed = 200;
+            b.player_status = StatusCondition::Burn;
+            b.player.status = Some(StatusCondition::Burn);
+            b.player_nightmare = true;
+            if soundproof {
+                b.player.ability = Some("SOUNDPROOF".into());
+            }
+            b.enemy.moves = vec![("TACKLE".into(), 35)];
+            b
+        };
+        // HEAL BELL: the active and the bench both shed their status.
+        let mut b = board("HEAL_BELL", false);
+        b.plan_turn(&d, &c, "HEAL_BELL");
+        assert!(matches!(b.player_status, StatusCondition::None), "the burn is gone");
+        assert_eq!(b.party[0].status, None, "the active's row too");
+        assert_eq!(b.party[1].status, None, "the bench is cured too");
+        assert!(!b.player_nightmare, "NIGHTMARE goes with it");
+        let mut b = board("HEAL_BELL", false);
+        let steps = b.plan_turn(&d, &c, "HEAL_BELL");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "A bell chimed!")),
+            "the bell's own line"
+        );
+        // A SOUNDPROOF user keeps its own status — the bell is blocked for
+        // it — while the bench still heals.
+        let mut b = board("HEAL_BELL", true);
+        let steps = b.plan_turn(&d, &c, "HEAL_BELL");
+        assert!(matches!(b.player_status, StatusCondition::Burn), "SOUNDPROOF keeps the burn");
+        assert_eq!(b.party[1].status, None, "the bench is not SOUNDPROOF");
+        assert!(b.player_nightmare, "the sound move cannot touch it at all");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "SNORLAX's SOUNDPROOF blocks HEAL BELL!")),
+            "the ability line"
+        );
+        // AROMATHERAPY ignores SOUNDPROOF.
+        let mut b = board("AROMATHERAPY", true);
+        let steps = b.plan_turn(&d, &c, "AROMATHERAPY");
+        assert!(matches!(b.player_status, StatusCondition::None), "the aroma cures it");
+        assert!(!b.player_nightmare);
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "A soothing aroma wafted through the area!")),
+            "the aroma line"
+        );
+    }
+
+    /// The foe's own HEAL BELL reaches its bench (`Cmd_healpartystatus` walks
+    /// the whole party of the user's side) — the audit's scenario: a poisoned
+    /// reserve that switched in later still carried the status.
+    #[test]
+    fn the_foes_heal_bell_cures_its_bench() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])];
+        let mut b = Battle::new_trainer(
+            &d,
+            party,
+            vec![
+                Mon::new(&d, "CLEFAIRY", 22, &["HEAL_BELL"]),
+                Mon::new(&d, "PIDGEY", 20, &["TACKLE"]),
+            ],
+            "TESTER".into(),
+            5,
+        );
+        b.enemy_status = StatusCondition::Poison;
+        b.enemy.status = Some(StatusCondition::Poison);
+        b.enemy_queue[0].status = Some(StatusCondition::Burn);
+        b.player.speed = 1; // the foe's HEAL BELL resolves first
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert!(matches!(b.enemy_status, StatusCondition::None), "the foe's poison is gone");
+        assert_eq!(b.enemy_queue[0].status, None, "the foe's reserve is cured too");
+    }
+
     /// Fixed-damage family: SONICBOOM=20, SEISMIC_TOSS=level,
     /// SUPER_FANG=half current HP — regardless of stats.
     #[test]
@@ -32361,7 +32614,12 @@ mod tests {
         let steps = b.plan_turn(&d, &c, "TACKLE");
         assert!(steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "The foe wants to bear a grudge!")), "grudge armed");
         assert_eq!(b.player.moves[0].1, 0, "killer move PP zeroed");
-        assert!(steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "The foe's move was forgotten!")), "grudge message");
+        // The line names the attacker whose PP drained and the move it lost
+        // (`sText_PkmnLostPPGrudge`, src/battle_message.c:242).
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "SNORLAX's TACKLE lost all its PP due to the GRUDGE!")),
+            "the attacker its own name"
+        );
         // DESTINY_BOND: enemy arms it; the player's kill pulls the player
         // down too (backup switch step emitted).
         let party = vec![
@@ -32377,6 +32635,23 @@ mod tests {
         assert!(steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "The foe is trying to take its attacker with it!")), "bond armed");
         assert_eq!(b.player.hp, 0, "attacker dragged down");
         assert!(steps.iter().any(|s| matches!(s, Step::AutoSwitchBackup { .. })), "backup switch");
+        // The other direction: the dying *player* drains the foe's killing
+        // move, and the line names that foe and its move.
+        let party = vec![
+            Mon::new(&d, "SNORLAX", 30, &["TACKLE"]),
+            Mon::new(&d, "PIDGEY", 20, &["TACKLE"]),
+        ];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 9);
+        b.player.hp = 1;
+        b.player.speed = 1; // the foe's TACKLE lands the kill
+        b.player_grudge = true;
+        b.enemy.moves = vec![("TACKLE".into(), 35)];
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert_eq!(b.enemy.moves[0].1, 0, "the foe's killer move drained");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "Wild PIDGEY's TACKLE lost all its PP due to the GRUDGE!")),
+            "the foe is the one named"
+        );
     }
 
     /// FOCUS_PUNCH: -3 priority; taking damage this turn loses the focus.
@@ -32825,6 +33100,106 @@ mod tests {
         let steps = b.plan_turn(&d, &c, "TELEPORT");
         assert!(steps.iter().any(|st| matches!(st, Step::ShowText(t) if t == "But it failed!")), "trainer teleport fails");
         assert!(!steps.iter().any(|st| matches!(st, Step::End(BattleOutcome::Ran))), "no run");
+    }
+
+    /// MEAN_LOOK / BLOCK / SPIDER_WEB (`STATUS2_ESCAPE_PREVENTION`), the trap
+    /// moves (`STATUS2_WRAPPED`) and INGRAIN (`STATUS3_ROOTED`) forbid flight
+    /// and the recall (`IsRunningFromBattleImpossible`, battle_main.c:
+    /// 3002-3050; the switch guard, :3200-3207).
+    #[test]
+    fn trapping_moves_refuse_the_run_and_the_recall() {
+        let d = dex();
+        let c = chart();
+        // The foe's MEAN_LOOK lands (it is its only move).
+        let party = || vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])];
+        let mut b = Battle::new(&d, party(), "MEOWTH", 22, 5);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.player.speed = 200;
+        b.enemy.moves = vec![("MEAN_LOOK".into(), 10)];
+        b.enemy.speed = 1;
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert!(b.player_locked, "MEAN_LOOK armed the escape prevention");
+        let run = b.plan_run();
+        assert!(
+            !run.iter().any(|s| matches!(s, Step::End(BattleOutcome::Ran))),
+            "the locked runner cannot flee"
+        );
+        assert!(
+            run.iter().any(|s| matches!(s, Step::Immobile { is_player: true, .. })),
+            "the refusal prints"
+        );
+        assert_eq!(
+            b.switch_refusal(),
+            Some("SNORLAX can't be switched\nout!".into()),
+            "and the party menu refuses the recall"
+        );
+        // A live bind (WRAP/BIND class) refuses both the same way.
+        let mut b = Battle::new(&d, party(), "MEOWTH", 22, 5);
+        b.player.speed = 200;
+        b.player_trapped = 3;
+        assert!(!b.plan_run().iter().any(|s| matches!(s, Step::End(BattleOutcome::Ran))));
+        assert!(b.switch_refusal().is_some(), "a wrapped mon stays put");
+        // INGRAIN roots it: same two refusals.
+        let mut b = Battle::new(&d, party(), "MEOWTH", 22, 5);
+        b.player.speed = 200;
+        b.player_ingrain = true;
+        assert!(!b.plan_run().iter().any(|s| matches!(s, Step::End(BattleOutcome::Ran))));
+        assert!(b.switch_refusal().is_some(), "a rooted mon stays put");
+        // Control: with none of the three, the run and the recall are free.
+        let mut b = Battle::new(&d, party(), "MEOWTH", 22, 5);
+        b.player.speed = 200;
+        b.enemy.speed = 1;
+        assert!(b.switch_refusal().is_none());
+        assert!(b.plan_run().iter().any(|s| matches!(s, Step::End(BattleOutcome::Ran))));
+    }
+
+    /// ARENA_TRAP only pins a runner that is grounded — not FLYING-typed and
+    /// not LEVITATE (battle_main.c:3026-3028) — and the pin's two lines name
+    /// the ability and its bearer (`STRINGID_PREVENTSESCAPE`,
+    /// `gText_PkmnsXPreventsSwitching`).
+    #[test]
+    fn arena_trap_spares_flyers_and_levitators() {
+        let d = dex();
+        let board = |species: &str, ability: Option<&str>| {
+            let party = vec![Mon::new(&d, species, 30, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, "DIGLETT", 22, 5);
+            b.enemy.ability = Some("ARENA_TRAP".into());
+            b.enemy.hp = 500;
+            b.enemy.max_hp = 500;
+            b.player.speed = 200; // the speed formula never matters
+            b.enemy.speed = 10;
+            b.enemy.moves = vec![("TACKLE".into(), 35)];
+            if let Some(a) = ability {
+                b.player.ability = Some(a.into());
+            }
+            b
+        };
+        // FLYING type: free to go.
+        let mut fly = board("PIDGEY", None);
+        assert!(fly.switch_refusal().is_none(), "a flyer switches out");
+        assert!(
+            fly.plan_run().iter().any(|s| matches!(s, Step::End(BattleOutcome::Ran))),
+            "a flyer flees"
+        );
+        // LEVITATE on a grounded type: free too.
+        let mut lev = board("SNORLAX", Some("LEVITATE"));
+        assert!(lev.switch_refusal().is_none(), "LEVITATE slips the trap");
+        assert!(
+            lev.plan_run().iter().any(|s| matches!(s, Step::End(BattleOutcome::Ran))),
+            "and flees"
+        );
+        // Grounded: pinned, with the ability's own lines on both menus.
+        let mut ground = board("SNORLAX", None);
+        let run = ground.plan_run();
+        assert!(
+            run.iter().any(|s| matches!(s, Step::ShowText(t) if t == "Wild DIGLETT prevents escape with ARENA_TRAP!")),
+            "the ability line names the trapper"
+        );
+        assert_eq!(
+            ground.switch_refusal(),
+            Some("Wild DIGLETT's ARENA_TRAP\nprevents switching!".into())
+        );
     }
 
     /// CURSE (ghost: lay a 1/4-max night drain on the foe, cutting the
@@ -35980,6 +36355,84 @@ mod tests {
         let _ = (before, steps);
     }
 
+    /// The shared stat-DOWN scripts guard a doll on the target first
+    /// (`jumpifstatus2 BS_TARGET, STATUS2_SUBSTITUTE,
+    /// BattleScript_ButItFailedAtkStringPpReduce`, data/battle_scripts_1.s:
+    /// 538): the drop never lands, the doll is untouched and the move still
+    /// pays its PP (`BattleScript_ButItFailed`'s `ppreduce`, :540-541).
+    #[test]
+    fn a_substitute_eats_the_foes_stat_drop() {
+        let d = dex();
+        let c = chart();
+        let board = |sub: u16| {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &["GROWL"])];
+            let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+            b.enemy.hp = 500;
+            b.enemy.max_hp = 500;
+            b.player.speed = 200;
+            b.enemy.moves = vec![("TACKLE".into(), 35)];
+            b.enemy_sub = sub;
+            b
+        };
+        let mut b = board(60);
+        let pp = b.player.moves[0].1;
+        let steps = b.plan_turn(&d, &c, "GROWL");
+        assert_eq!(b.enemy_stages.attack, 0, "the doll ate the drop");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "But it failed!")),
+            "the ROM's own failure line"
+        );
+        assert_eq!(b.enemy_sub, 60, "the doll itself is unharmed");
+        assert_eq!(b.player.moves[0].1, pp - 1, "the PP is still spent");
+        // Control: without the doll the same GROWL lands.
+        let mut b = board(0);
+        let steps = b.plan_turn(&d, &c, "GROWL");
+        assert_eq!(b.enemy_stages.attack, -1, "control");
+    }
+
+    /// MEMENTO behind a doll: `trymemento` and `setatkhptozero` still run —
+    /// the user faints — but the two-stage drop is skipped
+    /// (`BattleScript_EffectMementoPrintNoEffect`, :2229-2232).
+    #[test]
+    fn memento_behind_a_doll_still_faints() {
+        let d = dex();
+        let c = chart();
+        let board = |sub: u16| {
+            let party = vec![
+                Mon::new(&d, "SNORLAX", 30, &["MEMENTO"]),
+                Mon::new(&d, "PIDGEY", 20, &["TACKLE"]),
+            ];
+            let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+            b.enemy.hp = 500;
+            b.enemy.max_hp = 500;
+            b.player.speed = 200;
+            b.player.hp = 400;
+            b.player.max_hp = 400;
+            b.enemy.moves = vec![("TACKLE".into(), 35)];
+            b.enemy_sub = sub;
+            b
+        };
+        let mut b = board(50);
+        let steps = b.plan_turn(&d, &c, "MEMENTO");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "But it had no effect!")),
+            "the no-effect line"
+        );
+        assert_eq!(b.enemy_stages.attack, 0, "no drop through the doll");
+        assert_eq!(b.enemy_stages.sp_atk, 0);
+        assert_eq!(b.player.hp, 0, "the user still faints");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::AutoSwitchBackup { .. })),
+            "the backup takes over"
+        );
+        // Control: without the doll both stages fall two.
+        let mut b = board(0);
+        let steps = b.plan_turn(&d, &c, "MEMENTO");
+        assert_eq!(b.enemy_stages.attack, -2, "control");
+        assert_eq!(b.enemy_stages.sp_atk, -2);
+        assert_eq!(b.player.hp, 0);
+    }
+
     /// BIDE: two charge turns absorbing damage, then double back.
     #[test]
     fn bide_charges_then_returns() {
@@ -36015,6 +36468,47 @@ mod tests {
                 assert!(b.enemy.hp < before2, "release damages");
             }
         }
+    }
+
+    /// BIDE on the foe's side: `Cmd_setbide` (:6839-6846) arms the counter
+    /// and the move lock for *any* battler, and the release doubles whatever
+    /// `gTakenDmg` collected. The port used to just idle the foe's turn.
+    #[test]
+    fn the_foe_bides_and_strikes_back() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, 7);
+        b.enemy.moves = vec![("BIDE".into(), 20)];
+        b.enemy.hp = 2000;
+        b.enemy.max_hp = 2000;
+        b.player.hp = 3000;
+        b.player.max_hp = 3000;
+        b.player.speed = 200; // the player strikes first each turn
+        // Turn 1: the foe arms BIDE; the hit that landed before it started is
+        // not stored (`setbide` zeroes gTakenDmg).
+        let s1 = b.plan_turn(&d, &c, "TACKLE");
+        assert_eq!(b.enemy_bide_phase, 2, "armed, then the end-of-turn tick");
+        assert!(
+            s1.iter().any(|s| matches!(s, Step::ShowText(t) if t == "Biding its time!")),
+            "the storing line"
+        );
+        assert_eq!(b.enemy_bide_stored, 0, "nothing stored yet");
+        // Turn 2: the lock keeps it charging and the player's hit is banked.
+        let hp0 = b.player.hp;
+        let s2 = b.plan_turn(&d, &c, "TACKLE");
+        assert!(b.enemy_bide_stored > 0, "the counter fills");
+        assert_eq!(b.player.hp, hp0, "nothing comes back yet");
+        // Turn 3: the release doubles the stored damage onto the player.
+        let before = b.player.hp;
+        let s3 = b.plan_turn(&d, &c, "TACKLE");
+        assert!(
+            s3.iter().any(|s| matches!(s, Step::ShowText(t) if t == "The bide attack returned!")),
+            "the release line"
+        );
+        assert!(b.player.hp < before, "the doubled damage came back");
+        assert_eq!(b.enemy_bide_phase, 0, "the bide is spent");
+        assert!(b.enemy_bide_lock.is_none());
     }
 
     /// MIRROR COAT: special-attack reflection (double).
@@ -36632,6 +37126,55 @@ mod tests {
         b2.player.moves = vec![("ATTRACT".to_string(), 10)];
         b2.plan_turn(&d, &c, "ATTRACT");
         assert!(b2.enemy_love == 0, "same gender immune");
+    }
+
+    /// CUTE_CHARM (battle_util.c:2065-2082): the contact roll only fires
+    /// between battlers of opposite, non-genderless sexes — the same gate
+    /// ATTRACT carries — and OBLIVIOUS shrugs it off.
+    #[test]
+    fn cute_charm_needs_opposite_genders() {
+        let d = dex();
+        let c = chart();
+        let board = |attacker: &str, defender: &str, seed: u32| {
+            let party = vec![Mon::new(&d, attacker, 25, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, defender, 24, seed);
+            b.enemy.ability = Some("CUTE_CHARM".into());
+            b.enemy.hp = 400;
+            b.enemy.max_hp = 400;
+            b.player.speed = 200;
+            b.enemy.moves = vec![("TACKLE".into(), 35)];
+            b
+        };
+        let charmed = |attacker: &str, defender: &str| -> usize {
+            (0..40u32)
+                .filter(|seed| {
+                    let mut b = board(attacker, defender, *seed);
+                    b.plan_turn(&d, &c, "TACKLE");
+                    b.player_love > 0
+                })
+                .count()
+        };
+        assert!(
+            charmed("NIDORAN_M", "NIDORAN_F") > 0,
+            "the opposite sex catches the charm"
+        );
+        assert_eq!(charmed("NIDORAN_F", "NIDORAN_F"), 0, "same sex is immune");
+        assert_eq!(
+            charmed("MAGNEMITE", "NIDORAN_F"),
+            0,
+            "a genderless attacker is immune"
+        );
+        // OBLIVIOUS shrugs the roll off whatever the genders are.
+        let mut oblivious = 0;
+        for seed in 0..40u32 {
+            let mut b = board("NIDORAN_M", "NIDORAN_F", seed);
+            b.player.ability = Some("OBLIVIOUS".into());
+            b.plan_turn(&d, &c, "TACKLE");
+            if b.player_love > 0 {
+                oblivious += 1;
+            }
+        }
+        assert_eq!(oblivious, 0, "OBLIVIOUS is immune");
     }
 
     /// TEETER_DANCE: confuses every battler (inflict path approximation).
