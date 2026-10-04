@@ -511,6 +511,10 @@ use crate::music_gen::MUSIC_FILES;
 pub struct MusicLoop {
     /// The `gSongTable` label (`mus_pallet`).
     pub label: String,
+    /// The WAV this row's audio lives in, under `assets/bgm/` (M1071). Rows
+    /// that name the same file are one render: the WAV is embedded once and
+    /// two labels play it (the file's own label and its aliases).
+    pub file: String,
     /// The `MUS_*` constant and the id `PlayBGM` takes.
     pub name: String,
     pub id: u16,
@@ -527,10 +531,10 @@ pub struct MusicLoop {
     pub loop_start_tick: u32,
     pub loop_end_tick: u32,
     pub loop_seconds: f32,
-    /// Where the loop starts *inside the file* (M1056): `0` while the render
-    /// starts at the sequence's `[` marker, and the intro's own length if the
-    /// intro were rendered too. The mixer rewinds here instead of to sample 0
-    /// (the ROM's `GOTO` target).
+    /// Where the loop starts *inside the file* (M1056): the intro's own frames
+    /// — the render starts at the sequence's tick 0 since M1071 — and `0` for
+    /// the songs whose `[` sits at tick 0. The mixer rewinds here instead of to
+    /// sample 0 (the ROM's `GOTO` target).
     #[serde(default)]
     pub loop_start_frame: u32,
     /// The loop's own length in frames. `loop_start_frame + loop_frames` is
@@ -603,9 +607,12 @@ pub fn music_loop_of(label: &str) -> Option<&'static MusicLoop> {
     music_loops().iter().find(|m| m.label == label)
 }
 
-/// One rendered loop's WAV bytes.
+/// One rendered loop's WAV bytes: the row's `file`, looked up in the embedded
+/// table (M1071 — the table holds one entry a *file*, so two labels whose rows
+/// name the same one get the same bytes, embedded once).
 pub fn music_wav(label: &str) -> Option<&'static [u8]> {
-    MUSIC_FILES.iter().find(|m| m.label == label).map(|m| m.wav)
+    let file = music_loop_of(label)?.file.as_str();
+    MUSIC_FILES.iter().find(|m| m.file == file).map(|m| m.wav)
 }
 
 /// The songs the size guardrail could not hold, with the converter's reason
@@ -638,9 +645,10 @@ pub fn skipped_songs() -> Vec<(&'static str, &'static str)> {
         .clone()
 }
 
-/// The rendered songs' labels, in converter (journey) order.
-pub fn rendered_music_labels() -> Vec<&'static str> {
-    MUSIC_FILES.iter().map(|m| m.label).collect()
+/// The embedded WAVs, in converter order — one entry a *file* (M1071: 88 for
+/// the 91 songs, three of which share their render with the file's own label).
+pub fn rendered_music_files() -> Vec<&'static str> {
+    MUSIC_FILES.iter().map(|m| m.file).collect()
 }
 
 impl Wav {
@@ -1062,18 +1070,42 @@ mod tests {
         // endgame and the remaining cues; M1056 put all 91 on the ROM's own
         // 13379 Hz band (see the rungs below).
         assert_eq!(music_loops().len(), 91, "the whole song table");
-        assert_eq!(music_loops().len(), rendered_music_labels().len());
+        // The generated table and the index agree on the *files* (M1071): one
+        // embedded WAV a render, in the order the index first names them, and
+        // fewer files than songs — the three duplicated renders share.
+        let files_in_index_order: Vec<&'static str> = {
+            let mut seen: Vec<&'static str> = Vec::new();
+            for m in music_loops() {
+                if !seen.contains(&m.file.as_str()) {
+                    seen.push(m.file.as_str());
+                }
+            }
+            seen
+        };
         assert_eq!(
-            music_loops().iter().map(|m| m.label.as_str()).collect::<Vec<_>>(),
-            rendered_music_labels(),
+            rendered_music_files(),
+            files_in_index_order,
             "the generated table and the index agree, in journey order"
         );
-        // The size guardrails: the set under the converter's own 64 MiB cap,
-        // every song under *its* cap — `index.json`'s `song_bytes_cap` (3 MB
-        // since M1056; the old 1 MB is what stopped 52 songs at 8 kHz) plus
-        // the per-song overrides the index carries (the credits' 8 MB, M947's
+        assert!(
+            rendered_music_files().len() < music_loops().len(),
+            "the duplicated renders are one file each"
+        );
+        // The size guardrails: the set under the converter's own 64 MiB cap —
+        // each *file* once, since three renders are shared (M1071) — and every
+        // song under *its* cap — `index.json`'s `song_bytes_cap` (3 MB since
+        // M1056; the old 1 MB is what stopped 52 songs at 8 kHz) plus the
+        // per-song overrides the index carries (the credits' 8 MB, M947's
         // early-game four).
-        let total: u64 = music_loops().iter().map(|m| m.bytes as u64).sum();
+        let mut counted: Vec<&str> = Vec::new();
+        let mut total = 0u64;
+        for m in music_loops() {
+            if counted.contains(&m.file.as_str()) {
+                continue;
+            }
+            counted.push(m.file.as_str());
+            total += m.bytes as u64;
+        }
         assert!(total <= 64 * 1024 * 1024, "the set is {total} bytes");
         for m in music_loops() {
             let cap = music_song_cap(&m.label);
@@ -1092,10 +1124,10 @@ mod tests {
             let coded = (m.frames as u64).div_ceil(16) * 26 + 44;
             assert!(coded <= cap, "{}: {coded} bytes of blocks (cap {cap})", m.label);
             assert_eq!(m.bytes as u64, coded, "{}: blocks + header", m.label);
-            // The loop's own start inside the file (M1056): the file is the
-            // intro (when one is rendered) then one loop, and the mixer rewinds
-            // to `loop_start_frame` — which is sample 0 exactly when the render
-            // starts at the sequence's `[` marker.
+            // The loop's own start inside the file (M1056/M1071): the file is
+            // the intro then one loop, and the mixer rewinds to
+            // `loop_start_frame` — the intro's own frames, and 0 exactly when
+            // the sequence's `[` sits at tick 0.
             assert_eq!(
                 m.loop_start_frame + m.loop_frames,
                 m.frames,
@@ -1105,6 +1137,15 @@ mod tests {
             assert!(m.loop_frames > 0, "{}: an empty loop", m.label);
             if m.loop_start_tick == 0 {
                 assert_eq!(m.loop_start_frame, 0, "{}: `[` at tick 0 starts the file", m.label);
+            } else {
+                // M1071: the intro is *in* the file — the frames between tick 0
+                // and `[` are its own samples, not a skipped span.
+                assert!(
+                    m.loop_start_frame > 0,
+                    "{}: `[` at tick {} but no intro frames",
+                    m.label,
+                    m.loop_start_tick
+                );
             }
         }
         // The journey's set: the towns, routes, dungeons, battles and cues a
@@ -1148,9 +1189,9 @@ mod tests {
             assert_eq!(w.bits, u16::from(m.bits), "{} bits", m.label);
             assert_eq!(w.sample_rate, m.rate, "{} rate", m.label);
             assert_eq!(w.samples, m.frames, "{}: the file is intro + loop", m.label);
-            // The length is the loop's own length: `frames / rate` is the
-            // `loop_seconds` the converter measured between `[` and `]` (plus
-            // whatever intro frames the file carries, 0 today).
+            // The loop's own length is `loop_frames / rate` — the `loop_seconds`
+            // the converter measured between `[` and `]` (plus the BFP block
+            // padding) — and the file adds the intro's frames to it (M1071).
             let secs = w.samples as f32 / w.sample_rate as f32;
             let loop_secs = m.loop_frames as f32 / m.rate as f32;
             assert!(
@@ -1227,6 +1268,50 @@ mod tests {
         // What the port's own map/battle music constants resolve to.
         assert_eq!(music_for(id_of("MUS_PALLET").unwrap()).unwrap().label, "mus_pallet");
         assert_eq!(music_for(id_of("MUS_VS_WILD").unwrap()).unwrap().label, "mus_vs_wild");
+    }
+
+    /// M1071: three labels render the same bytes as another label (their `.mid`
+    /// sources are identical files, and they take the same volume and
+    /// voicegroup), so the index points both at one WAV and the file is
+    /// embedded once. Two labels on one file must *play* the same audio — the
+    /// lookup hands back the same static slice, and that slice decodes to the
+    /// same samples, so nothing about the mix changes for either label.
+    #[test]
+    fn the_duplicate_labels_share_one_render() {
+        let pairs = [
+            ("mus_pewter", "mus_sevii_123"),
+            ("mus_viridian_forest", "mus_sevii_dungeon"),
+            ("mus_follow_me", "mus_teachy_tv_show"),
+        ];
+        for (alias, owner) in pairs {
+            let a = music_loop_of(alias).unwrap_or_else(|| panic!("{alias} is rendered"));
+            let o = music_loop_of(owner).unwrap_or_else(|| panic!("{owner} is rendered"));
+            assert_eq!(a.file, o.file, "{alias} and {owner} are one file");
+            assert_eq!(a.bytes, o.bytes, "{alias}: the shared file's size");
+            assert_eq!(
+                (a.rate, a.bits, a.frames, a.seconds, a.loop_start_frame, a.loop_frames),
+                (o.rate, o.bits, o.frames, o.seconds, o.loop_start_frame, o.loop_frames),
+                "{alias}: the owner's own audio, sample for sample"
+            );
+            let (wa, wo) = (
+                music_wav(alias).unwrap_or_else(|| panic!("{alias} wav is embedded")),
+                music_wav(owner).unwrap_or_else(|| panic!("{owner} wav is embedded")),
+            );
+            assert!(std::ptr::eq(wa, wo), "{alias}: one embedded WAV, not two copies");
+            assert_eq!(
+                parse_wav(wa).expect("{alias} parses").i16_samples(),
+                parse_wav(wo).expect("{owner} parses").i16_samples(),
+                "{alias} and {owner} decode alike"
+            );
+        }
+        // The table itself holds no duplicate: 91 labels, 88 files.
+        assert_eq!(music_loops().len(), 91);
+        assert_eq!(rendered_music_files().len(), 88, "three pairs share a file");
+        let mut files = rendered_music_files();
+        files.sort_unstable();
+        let embedded = files.len();
+        files.dedup();
+        assert_eq!(files.len(), embedded, "every embedded WAV is embedded once");
     }
 }
 

@@ -933,9 +933,9 @@ mod tests {
         // M1056: the index says where the loop starts *inside the file*, and
         // the mixer rewinds there rather than to sample 0 — the ROM's `GOTO`
         // back to the `[` marker. `mus_pallet`'s `[` is at tick 0, so its file
-        // starts at the loop; the intro-carrying songs would put the intro's
-        // own frames here (0 today: the set's 282 s of intro does not fit the
-        // 64 MiB budget, see docs/regression-m1056/notes.md).
+        // starts at the loop; the 56 intro-carrying songs put the intro's own
+        // frames here since M1071 (the ledger is in
+        // docs/regression-m1071/notes.md).
         assert_eq!(m.loop_start_tick, 0);
         assert_eq!(m.loop_start_frame, 0, "the file starts at the `[` marker");
         assert_eq!(m.loop_start_frame + m.loop_frames, m.frames, "intro + loop");
@@ -992,13 +992,55 @@ mod tests {
                 assert_eq!(m.loop_start_frame, 0, "{}: `[` at tick 0 starts the file", m.label);
             }
         }
-        // The set's own shape: 56 songs open with an intro (their `[` is not at
-        // tick 0) and none of them renders it — 282 s of sequence that the
-        // 64 MiB budget cannot hold beside the loops (`docs/regression-m1056/
-        // notes.md` has the ledger). When a milestone renders them, the second
-        // number moves and this comment goes with it.
+        // The set's own shape (M1071): 56 songs open with an intro — their `[`
+        // is not at tick 0 — and every one of them now *renders* it. The file
+        // is the intro, then the loop, and the mixer rewinds to the loop's own
+        // start inside it (`docs/regression-m1071/notes.md` has the ledger).
         assert_eq!(intros, 56, "the songs whose `[` is not at tick 0");
-        assert_eq!(carrying_intro, 0, "…and the render starts at the loop for all of them");
+        assert_eq!(carrying_intro, 56, "…and every one of them renders it");
+        let intro_secs: f32 = sfx::music_loops()
+            .iter()
+            .map(|m| m.loop_start_frame as f32 / m.rate as f32)
+            .sum();
+        assert!(
+            (intro_secs - 282.1).abs() < 0.5,
+            "the intros the files carry: {intro_secs} s (the sequence's own 282 s)"
+        );
+    }
+
+    /// M1071: an intro song's file opens with its *own* audio — the region the
+    /// mixer skips on every pass after the first. `mus_oak` is the widest of
+    /// them (13.5 s before the loop): the frames before `loop_start_frame` have
+    /// real sound in them, and they are not the loop repeated.
+    #[test]
+    fn an_intro_song_carries_its_own_opening() {
+        let m = sfx::music_loop_of("mus_oak").expect("mus_oak is rendered");
+        assert_eq!(m.loop_start_tick, 864, "its `[` is not at tick 0");
+        assert!(m.loop_start_frame > 0, "…so the file opens with the intro");
+        let w = sfx::parse_wav(sfx::music_wav("mus_oak").expect("embedded")).unwrap();
+        // The set is BFP (M1056), so the samples come from the codec, not the
+        // straight read — the same decode the mixer plays.
+        let samples =
+            firered_data::sfx::decode_bfp(w.pcm, w.channels as usize, w.samples as usize);
+        let intro = &samples[..m.loop_start_frame as usize * 2];
+        let peak = intro.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0);
+        assert!(peak > 4000, "the intro is audio, not padding (peak {peak})");
+        let nonzero = intro.iter().filter(|s| **s != 0).count();
+        assert!(
+            nonzero * 10 > intro.len() * 8,
+            "…and it is not mostly silence ({nonzero} of {} samples)",
+            intro.len()
+        );
+        // The loop's own opening (the tail is what the mixer wraps through):
+        // the intro is its own music, not the loop repeated a second time.
+        let loop_at = m.loop_start_frame as usize * 2;
+        let window = intro.len().min(samples.len() - loop_at);
+        assert!(window > 0, "the file has a loop after the intro");
+        assert_ne!(
+            &intro[..window],
+            &samples[loop_at..][..window],
+            "the intro is not the loop copied in front of itself"
+        );
     }
 
     /// M556: the bus knows which cues *loop*. `loop_se` starts one on its own
