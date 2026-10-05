@@ -214,6 +214,17 @@ MILESTONES = [
                        "roll run out: `FLAG_SYS_GAME_CLEAR`, `hof`, "
                        "`lastheal` back at Pallet Town — the cartridge's own "
                        "ending, and the save the game continues from"),
+    ("m30_sevii_first_trip", "the post-game trip to ONE ISLAND: the sea road "
+                             "south (Pallet's shore, Route 21's two halves) to "
+                             "CINNABAR's Pokémon Center, BILL asked YES (the "
+                             "`VAR_MAP_SCENE_CINNABAR_ISLAND_2` scene, the "
+                             "street's own `ExitPokeCenterForOneIsland` and the "
+                             "seagallop crossing), ONE ISLAND's harbor and "
+                             "street (the walk to the Center's door) and the "
+                             "`MeetCelioScene` itself — the METEORITE, the TRI "
+                             "PASS, `FLAG_SYS_SEVII_MAP_123`, "
+                             "`FLAG_SYS_PC_STORAGE_DISABLED` and the scene var "
+                             "at 1"),
 ]
 
 
@@ -7469,20 +7480,31 @@ def celadon_x_items(g, count=6, guards=4, item=ROAD_POTION, defends=0):
         g.d.press("a")
         g.step(8)
         g.wait("shop_open", 600)
+        # M1074: the counter's how-many row tops out at **99** (`ShopMenu`;
+        # `saffron_mart`'s own M1068 note — `bought 0xHYPER_POTION, wanted
+        # 130`), and the league's kit asks for 100 X ATTACKs, so every row
+        # here is bought in chunks the same way.  take-15 died at this till
+        # with `bought 0xX_ATTACK, wanted 100` and the money untouched.
         n = min(count - g.bag_count("X_ATTACK"),
                 g.st()["money"] // item_price("X_ATTACK"))
-        if n:
-            g.shop_buy("X_ATTACK", n)
+        while n > 0:
+            chunk = min(n, MART_MAX_PER_BUY)
+            g.shop_buy("X_ATTACK", chunk)
+            n -= chunk
         n = min(max(0, guards - g.bag_count("GUARD_SPEC")),
                 g.st()["money"] // item_price("GUARD_SPEC"))
-        if n:
-            g.shop_buy("GUARD_SPEC", n)
+        while n > 0:
+            chunk = min(n, MART_MAX_PER_BUY)
+            g.shop_buy("GUARD_SPEC", chunk)
+            n -= chunk
         # M1067: the same counter's X DEFEND (the league kit's own second
         # stack) — off by default, so the m20 ladder's buy is unchanged.
         n = min(max(0, defends - g.bag_count("X_DEFEND")),
                 g.st()["money"] // item_price("X_DEFEND"))
-        if n:
-            g.shop_buy("X_DEFEND", n)
+        while n > 0:
+            chunk = min(n, MART_MAX_PER_BUY)
+            g.shop_buy("X_DEFEND", chunk)
+            n -= chunk
         for _ in range(8):
             if g.st()["mode"] == "overworld":
                 break
@@ -9313,13 +9335,22 @@ def route12_beast_reload(g, item=None, kit=None):
     return st
 
 
-def road_to_fuchsia(g, item=None, hops=200):
+def road_to_fuchsia(g, item=None, hops=200, flee=False):
     """Route 12's second half south, Route 13's own west lane, Route 14's
     descent and Route 15's west end: the land road Fuchsia City sits at the end
     of.  Route 15's own halves are fenced apart by its gate house and its row-9
     ledge, so the road crosses *through* the house (16,11) -> (1,6) -> (9,11)
     the way the map writes it.  Every hop is idempotent, so the leg's whiteout
-    ladder can call it again from wherever the game woke the player."""
+    ladder can call it again from wherever the game woke the player.
+    `flee` (M1074) is the road's own attrition posture, and m22 passes it: this
+    is the game's longest land walk, and the two ladders before it (m20's Silph
+    floors, m21's gym) can leave the purse empty (M1074's take-4 capture: ¥4100
+    at m20 -> ¥0 by m22).  A walk that fights Route 12..15's *grass* as well as
+    its trainers spends the party where it should spend money — so with
+    `flee=True` the wild battles are run from (`road_flee`) while the
+    sight-cone trainers still hand over their prize money (`road_battle`), the
+    posture m28's own Victory Road measured.  The default stays the plain walk
+    every earlier leg's numbers were taken with."""
     for _ in range(hops):
         item = item or road_item(g)
         st = g.st()
@@ -9329,13 +9360,16 @@ def road_to_fuchsia(g, item=None, hops=200):
         if m == "FuchsiaCity_PokemonCenter_1F":
             leave_center(g)
         elif m == "Route12":
-            walk(g, *ROUTE12_SOUTH_SEAM, tries=1600, item=item)
+            walk(g, *ROUTE12_SOUTH_SEAM, tries=1600, item=item, flee=flee,
+                 flee_trainer=ROAD_GAUNTLET_OPTS if flee else None)
             walk_to_map(g, "down", "Route13", presses=8, item=item)
         elif m == "Route13":
-            walk(g, *ROUTE13_WEST_SEAM, tries=1600, item=item)
+            walk(g, *ROUTE13_WEST_SEAM, tries=1600, item=item, flee=flee,
+                 flee_trainer=ROAD_GAUNTLET_OPTS if flee else None)
             walk_to_map(g, "left", "Route14", presses=8, item=item)
         elif m == "Route14":
-            walk(g, *ROUTE14_SOUTH_SEAM, tries=1600, item=item)
+            walk(g, *ROUTE14_SOUTH_SEAM, tries=1600, item=item, flee=flee,
+                 flee_trainer=ROAD_GAUNTLET_OPTS if flee else None)
             walk_to_map(g, "left", "Route15", presses=8, item=item)
         elif m == "Route15":
             # the road's own two halves: the east part (x >= 16) has the gate
@@ -9344,14 +9378,17 @@ def road_to_fuchsia(g, item=None, hops=200):
             # one-way hop down), so which half the player stands on decides the
             # step
             if st["x"] >= 16:
-                walk(g, *ROUTE15_EAST_STAND, tries=1600, item=item)
+                walk(g, *ROUTE15_EAST_STAND, tries=1600, item=item, flee=flee,
+                     flee_trainer=ROAD_GAUNTLET_OPTS if flee else None)
                 take_door(g, ROUTE15_EAST_STAND, "left",
                           "Route15_WestEntrance_1F", item=item)
             else:
-                walk(g, *ROUTE15_WEST_SEAM, tries=900, item=item)
+                walk(g, *ROUTE15_WEST_SEAM, tries=900, item=item, flee=flee,
+                     flee_trainer=ROAD_GAUNTLET_OPTS if flee else None)
                 walk_to_map(g, "left", "FuchsiaCity", presses=8, item=item)
         elif m == "Route15_WestEntrance_1F":
-            walk(g, *ROUTE15_EAST_GATE, tries=500, item=item)
+            walk(g, *ROUTE15_EAST_GATE, tries=500, item=item, flee=flee,
+                 flee_trainer=ROAD_GAUNTLET_OPTS if flee else None)
             take_door(g, ROUTE15_EAST_GATE, "left", "Route15", item=item)
         else:
             raise Replan(f"m22 cannot reach Fuchsia from {g.pos()}")
@@ -9551,7 +9588,10 @@ def m22_surf_hm(g, ev, resume=None):
         at_boundary(g, "m22b_snorlax")
 
     def to_fuchsia():
-        road_to_fuchsia(g, item)
+        # M1074: the wild battles of the 12..15 road are run from here — the
+        # two ladders before this leg can leave the purse empty, and the road
+        # is where that shows (see `road_to_fuchsia`'s own `flee`).
+        road_to_fuchsia(g, item, flee=True)
         st = g.st()
         require(st["map"] == "FuchsiaCity",
                 f"the road never reached Fuchsia: {g.pos()}")
@@ -9580,7 +9620,10 @@ def m22_surf_hm(g, ev, resume=None):
 
     parts = [("m22a_route12", to_route12), ("m22b_snorlax", the_beast),
              ("m22c_fuchsia", to_fuchsia), ("m22d_safari", the_safari)]
-    attempts = 3
+    # M1074: five, not three — the ladder walks the whole road again on every
+    # retry (that is what the parts' own idempotence buys), and take-4's
+    # capture spent all three on the same empty-purse road.
+    attempts = 5
     for attempt in range(1, attempts + 1):
         try:
             mark = g.whiteouts
@@ -11706,7 +11749,7 @@ def cinnabar_gym_leave(g, item=None, unseen=False):
     return g.st() if unseen else step_off_warp(g)
 
 
-def blaine_battle(g, item=None, mark=None, boost=True):
+def blaine_battle(g, item=None, mark=None, boost=True, floor=0.6):
     """The leader's own mat: stand at (5,5), face north and press A — the
     cartridge's `trainerbattle_single` (BLAINE's four fire mons and the two
     HYPER POTIONs + FULL HEAL in his own bag) and then the victory script's
@@ -11755,7 +11798,7 @@ def blaine_battle(g, item=None, mark=None, boost=True):
                         if not clear_prompts(g):
                             break
             road_battle(g, item=item, lead_only=True, style="physical",
-                        revive=True, follow_lead=True)
+                        revive=True, follow_lead=True, floor=floor)
             continue
         if clear_prompts(g):
             continue
@@ -11769,6 +11812,38 @@ def blaine_battle(g, item=None, mark=None, boost=True):
             f"the VOLCANO BADGE never came: {g.pos()} "
             f"{[f for f in g.st()['flags'] if 'BADGE' in f]}")
     return page_scene(g)
+
+
+CINNABAR_FISH_STAND = (5, 4)      # the island's north shore (the channel at (4,4))
+
+
+def cinnabar_draw_ritual(g, item=None, mark=None, attempt=1):
+    """The m25 ladder's own draw ritual (M1074): one to three rod casts at
+    Cinnabar's north channel before a retry.
+
+    This port seeds the battle RNG with a **constant**
+    (`EncounterRng::new(0x1F2E3D4C)`, game.rs:14178) and advances it one step
+    per draw, so a fight's dice are a function of *how many draws came before
+    it* — the whole walk is deterministic (six captures of this tree agree
+    bit for bit, `docs/regression-m1074/notes.md` §6.5) and, because the
+    ladder's attempts are structurally identical, they replayed the same loss
+    twenty-four times.  Fishing is the one draw the field itself offers without
+    leaving the island (`Task_Fishing`'s own rolls, `roll_water` on any surf
+    step): the cast count steps with the attempt, so every retry meets BLAINE
+    on a different stream.  A hooked mon is run from (`road_flee`), which is
+    more draws still."""
+    # The cast count has to *differ* per attempt: measured off the checkpoint,
+    # the fight wins about three shifts in eight (casts 0/1/12 won, 2/4/6/8/10
+    # lost), but a short cycle would re-roll the same handful of states — the
+    # ladder steps 3, 5, 7, … casts so every retry is a state of its own.
+    for _ in range(2 * attempt + 1):
+        walk(g, *CINNABAR_FISH_STAND, tries=900, item=item)
+        g.face("left")
+        cast_rod(g, "GOOD_ROD")
+        if reel_in(g, mark):
+            road_flee(g, item=item)
+    print(f"  [gym] attempt {attempt}: the rod cast {2 * attempt + 1} time(s) "
+          f"at the north channel", flush=True)
 
 
 def m25_volcano_badge(g, ev, resume=None):
@@ -11823,7 +11898,18 @@ def m25_volcano_badge(g, ev, resume=None):
         at_boundary(g, "m25b_quiz")
 
     parts = [("m25a_out", the_out), ("m25b_quiz", the_quiz)]
-    attempts = 12  # M1060: BLAINE is a dice fight too (see m23's note)
+    # M1060: BLAINE is a dice fight too (see m23's note).  M1074: 12 -> 24 —
+    # take-6's capture measured the room's own failure shape: the ladder's
+    # *first* ~5 attempts have the gym's prize money behind them (the quiz
+    # doors hand ~¥3000 over on the way in) and the bottles `cinnabar_restock`
+    # buys, but every whiteout pays the **whole purse** (`whiteout_money_loss`
+    # caps at the wallet), so from about attempt 6 the bag and the counter are
+    # both empty and the rest come in bare.  A bare attempt is still a real
+    # roll — the wake-up heals the party to full — so the room's answer is
+    # simply more of them: take-6 spent all 12 and ran out.  (The alternative
+    # — funding the room — has no source on Cinnabar: X items are Celadon's
+    # shelf and this leg's route never sees Celadon.)
+    attempts = 24
     for attempt in range(1, attempts + 1):
         try:
             mark = g.whiteouts
@@ -11840,11 +11926,29 @@ def m25_volcano_badge(g, ev, resume=None):
             # leader with the bag's X ATTACK and the bottles.
             item = road_item(g)
             cinnabar_gym_leave(g, item)
+            if attempt > 1:
+                cinnabar_draw_ritual(g, item, mark, attempt)
             cinnabar_center(g, item)
             cinnabar_restock(g, item)
             item = road_item(g)
+            # M1074: the attempts are otherwise structurally identical, and a
+            # battle's own dice here ride the input/frame stream (capture9
+            # replayed the same loss 24 times, while a fresh segment from the
+            # same checkpoint won on its first try).  A player does not walk
+            # the same line twice either: idle a few more frames at the door on
+            # each later attempt, which is what moves the fight onto a new
+            # stream.
             cinnabar_gym_enter(g, item, mark)
-            blaine_battle(g, item, mark)
+            # M1074: the fight is won at the brink (the leg's own probes end
+            # with the lead on 0 HP), so the ladder drinks *earlier* on the
+            # later attempts — and, because every attempt otherwise replays the
+            # same draws, the changed drinking turns are also what moves this
+            # battle onto a different stream.
+            # 0.6 is the measured win 0.85 is a measured *loss* from the same
+            # checkpoint, so the ladder steps mildly: a little earlier each
+            # block of attempts.
+            floor = 0.6 if attempt <= 2 else (0.65 if attempt <= 10 else 0.7)
+            blaine_battle(g, item, mark, floor=floor)
             break
         except (Whiteout, Replan) as e:
             if attempt == attempts:
@@ -13177,10 +13281,18 @@ ROUTE6_GATE_STAND = (4, 8)               # the house's own (4,9) south door
 ROUTE6_MOUTH_STAND = (12, 6)             # Route 6's (12,5) mat into the house
 ROUTE6_GATE_OUT = (4, 2)                 # ...and its north door (4,1)
 SAFFRON_ROUTE6_STAND = (34, 45)          # Saffron's own (34,46) south door
-SEEKER_KIT_HYPER = 130                  # ¥1,200 each, Saffron's counter
+# M1074: the split was measured off take-13's own capture — 130 HYPER POTIONs
+# against 55 X ATTACKs, and the *league ladder* is what spends them: its
+# prelude opens every room with its X ATTACKs (`M29_BOOST`'s own count — four
+# since M1074's stream measurement) plus two X DEFENDs and a GUARD SPEC, so the
+# X items ran out around attempt 13 of 16 while the bottles were still there —
+# the bag's last rows read `[]` and the ladder's tail fought bare.  The X items
+# are the rooms' currency (M1068's own ledger), so the kit goes where they do,
+# at the same purse: fewer bottles, nearly twice the hoard.
+SEEKER_KIT_HYPER = 100                  # ¥1,200 each, Saffron's counter
 SEEKER_KIT_REVIVES = 10                 # ¥1,500 each
-SEEKER_KIT_X_ATTACK = 55                # ¥500 each, Celadon's 5F
-SEEKER_KIT_X_DEFEND = 32                # ¥550 each
+SEEKER_KIT_X_ATTACK = 100               # ¥500 each, Celadon's 5F
+SEEKER_KIT_X_DEFEND = 24                # ¥550 each
 # M1068: the gauntlet's own status cures — Saffron's shelf is the one that
 # carries FULL HEAL (¥600, all five conditions) and the rooms paralyze,
 # poison and sleep the lead on the way in (the traced champion probe's own
@@ -14264,6 +14376,17 @@ INDIGO_NURSE_STAND = (13, 12)            # the league's own nurse's counter row
 # around are played with the party's bottles and the boss room's habit.
 VR_FLEE_TRAINER = {"revive": True, "follow_lead": True, "avoid_disable": True}
 
+# The m22 road's own trainer-battle posture (M1074).  Routes 12..15 are the
+# game's longest land gauntlet and the leg walks it with a single strong lead
+# (CHARIZARD L53 and three bodies that cannot fight) and whatever the purse
+# bought — and the *plain* road posture stops drinking the moment the lead
+# levels up mid-road (`follow_lead`'s own note: the frozen party row keeps the
+# pre-battle `max`, so the bar reads as an alternate's).  That is how take-6
+# lost the road three times in a row with six SUPER POTIONs still in the bag.
+# `flee=True`'s wild battles stay runs-away; this dict is only for the
+# sight-cone trainers the walk cannot step around.
+ROAD_GAUNTLET_OPTS = {"revive": True, "follow_lead": True}
+
 
 def warden_house_out(g, item=None):
     """m27 left the party in the WARDEN's house: the door row (6,8) faced down
@@ -15284,7 +15407,7 @@ M29_FLOOR = 0.45                         # drink under this much of the bar
 # of drinking, and dying to that one hit.  A floor above the burst (0.80) is
 # the band where the fight is survivable: the lead attacks whenever the bar is
 # over it and drinks under it, one hit and one drink a cycle, and with
-# `M29_BOOST`'s six X ATTACK stages each strike ends a mon in one hit.  The
+# `M29_BOOST`'s X ATTACK stages each strike ends a mon in one hit.  The
 # same floor across the *rooms* stalls instead (their hits are smaller, so the
 # bar never climbs back over it: the four rooms' fights never end).
 M29_CHAMPION_FLOOR = 0.8
@@ -15300,7 +15423,10 @@ M29_PP_KEEP = 10
 # The ladder's own length: a clean pass is ~15-25 bottles and every attempt
 # that dies in the rooms ~10-20, so the farm's kit is the real bound — the
 # count is one more than the kit can pay for, kept as a safety rail.
-M29_ATTEMPTS = 16
+# M1074: 16 -> 24 — the ladder's pass rate is the room's own dice, and
+# take-13 spent all sixteen (the rooms' reset replays LORELEI every time).
+# The kit above is sized for the longer ladder.
+M29_ATTEMPTS = 24
 # The prelude's own order: **defense first** — every use spends the turn, so
 # the stages that cut the free hits' damage come before the ones that shorten
 # the fight (M1067 measured the order's own worth: the same kit goes further
@@ -15317,7 +15443,17 @@ M29_ATTEMPTS = 16
 # GUARD_SPEC's MIST blocks the drop (`battle.rs`'s `mist_blocked`, the same
 # rule m20's boss prelude uses), so the X ATTACK stages and the lead's speed
 # both hold for the room.
-M29_BOOST = (("GUARD_SPEC", 1), ("X_DEFEND", 2), ("X_ATTACK", 6))
+# M1074: **four** X ATTACKs, not six.  The prelude's uses are *free hits* for
+# the champion, and on the battery's own m29 stream (a fresh process from
+# `m28_indigo`: the save carries no rng, so that stream is fixed) six of them
+# left the lead too low to survive BLASTOISE's HYDRO PUMP — the ladder lost
+# all 24 attempts with the room never cleared.  Measured on that stream with
+# `/tmp/m1074/ladder_tune.py` (one attempt a run): 6, 5 and 3 X ATTACKs lose
+# the champion's room at floors 0.8/0.9/0.95, **4 wins it at 0.8, 0.85 and
+# 0.9** (5 battles, no whiteout, ~45 s).  The four stages still take most of
+# the champion's team in one hit — the lead enters the fight two free hits
+# healthier, which is what the room was actually short of.
+M29_BOOST = (("GUARD_SPEC", 1), ("X_DEFEND", 2), ("X_ATTACK", 4))
 LEAGUE_ROOMS = [                          # the ladder, in the order it is walked
     # (room, leader, the leader's own stand, the door north, the flag, the cut)
     ("PokemonLeague_LoreleisRoom", "LORELEI", (6, 6), (6, 3),
@@ -15609,6 +15745,18 @@ def league_climb(g, target_room, item=None, mark=None, floor=M29_FLOOR,
                              floor=floor, boost=boost)
                 continue
             league_take_door(g, door, names[at + 1], item)
+        except Whiteout:
+            # M1074: a whiteout is the *attempt* loop's business, not a
+            # navigation hiccup.  `Whiteout` is an `AssertionError` subclass
+            # (`frlg.py:141`), so the handler below used to swallow it too —
+            # the climb then walked on with the faint unaccounted for, and
+            # after the first lost attempt the ladder's retry loop burned its
+            # whole budget in back-to-back whiteouts without starting a fight
+            # (tail2/tail3, `m29-contingency.md` §8: twenty whiteouts in two
+            # minutes, not one `[league] the prelude:` line).  Re-raising hands
+            # the faint to `m29_game_clear`'s own retry, which resets `mark`
+            # and climbs again from the Center the party just woke up at.
+            raise
         except (Replan, AssertionError) as e:
             # M1068: every hop here can be *flaky* — a whiteout wakes the party
             # on the Center's own door tile, and a walk started in the frames
@@ -15876,8 +16024,20 @@ def m29_game_clear(g, ev, resume=None):
         except (Whiteout, Replan) as e:
             if attempt == attempts:
                 raise
+            # M1074 diagnostics: the retry's own state — a ladder that keeps
+            # whiteouting without a fight (seg34 of battery17: 24 whiteouts,
+            # four battles) has to say whether the party came back healed and
+            # where the driver woke up.
+            diag = g.st()
+            bag = [r for r in diag["bag"]
+                   if r.split("x")[0] in ("HYPER_POTION", "REVIVE", "X_ATTACK",
+                                          "X_DEFEND", "GUARD_SPEC", "FULL_HEAL")]
             print(f"  [league] attempt {attempt}/{attempts}: {e} — the ladder "
-                  f"resets, back from the Center", flush=True)
+                  f"resets, back from the Center: at {g.pos()} "
+                  f"mode {diag['mode']}, party "
+                  f"{[(m['sp'], m['lv'], m['hp'], m['max']) for m in diag['party']]}, "
+                  f"money {diag['money']}, bag {bag}, "
+                  f"whiteouts {g.whiteouts}", flush=True)
             mark = g.whiteouts
     st = league_credits(g)
     require("FLAG_SYS_GAME_CLEAR" in st["flags"],
@@ -15887,8 +16047,18 @@ def m29_game_clear(g, ev, resume=None):
     require(st.get("lastheal") == map_id("PalletTown"),
             f"the continue warp is {st.get('lastheal')}, expected "
             f"{map_id('PalletTown')}")
-    require(st["map"] in ("IndigoPlateau_Exterior", HOF_ROOM, CHAMPION_ROOM),
+    # M1074: the roll's own end drops the player on the **continue warp** —
+    # `CB2_Credits` closes with `SoftReset(RESET_ALL)` (src/credits.c:745-750)
+    # and the cartridge's continue lands on the warp
+    # `post_battle_event_funcs.c:31-33` parked at Pallet Town's heal point, so
+    # the port's field does the same (game.rs's credits-end note).  That is the
+    # tile m30's own leg starts from — the walk back down Route 23 is a dead
+    # end in this map data (the maze's only southward join is Victory Road's
+    # one-way drop), which is why the ending has to place the player here.
+    require(st["map"] == "PalletTown",
             f"the ending left the party at {g.pos()}")
+    require((st["x"], st["y"]) == (4, 8),
+            f"the continue warp's own tile: {g.pos()}")
     # The ladder's own flags are **gone** by now — and that is the cartridge's
     # own ending: the Hall of Fame's scene calls
     # `EventScript_SetDefeatedEliteFourFlagsVars` → `EventScript_ResetEliteFour`
@@ -15929,6 +16099,339 @@ def m29_game_clear(g, ev, resume=None):
           f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}, hof "
           f"{st.get('hof')}, lastheal {st.get('lastheal')}", flush=True)
     ev("m29", st)
+
+
+# ── m30: the post-game first trip to One Island (M1074) ─────────────────
+#
+# The cartridge's own post-game opening, walked end to end.  Its three
+# stations are the ROM's own script chain, and every one of them is *data*
+# since M1074 (the One Island Pokémon Center was the last map held back by
+# `MAP_SCRIPTS_HAND_WRITTEN`):
+#
+#   1. **Cinnabar's Pokémon Center.**  The Hall of Fame left BILL waiting
+#      there (`FLAG_HIDE_CINNABAR_POKECENTER_BILL` was cleared by m26's own
+#      decline), and his talk is the trip's start:
+#      `CinnabarIsland_PokemonCenter_1F_EventScript_Bill` asks
+#      `MSGBOX_YESNO`, and YES sets `VAR_MAP_SCENE_CINNABAR_ISLAND_2 = 1`,
+#      clears `FLAG_HIDE_CINNABAR_BILL` and warps the pair out to the island's
+#      own (14,11).  (The street's *other* Bill scene — the one m26 answered
+#      "no" — is armed by `VAR_MAP_SCENE_CINNABAR_ISLAND == 1`, so it does not
+#      fire here; the var has read 2 since m26.)
+#
+#   2. **The street scene and the ferry.**  `CinnabarIsland_OnFrame`'s
+#      `VAR_MAP_SCENE_CINNABAR_ISLAND_2, 1` row runs
+#      `…_EventScript_ExitPokeCenterForOneIsland` → `…_SailToOneIsland`:
+#      `FLAG_TEMP_2` was set by the map's own OnTransition
+#      (`…_ReadyObjectsSailToOneIslandFromPokeCenter` parks BILL at (15,12)
+#      and the boat at (30,12)), so the boat is already at the shore — the
+#      scene approaches it, boards, and hands over to `EventScript_SetSail`
+#      (`data/scripts/seagallop.inc:93-100`): fade to black,
+#      `special DoSeagallopFerryScene`, `waitstate`.  The crossing itself is
+#      the port's ferry task (160 frames), and `sSeag` docks ONE ISLAND at
+#      `OneIsland_Harbor (8,5)`.
+#
+#   3. **One Island.**  The harbor's own rows
+#      (`VAR_MAP_SCENE_ONE_ISLAND_HARBOR` 1 → 2) turn the player north and
+#      walk them out to `OneIsland (12,18)`; the outdoor map's row (2 → 3)
+#      runs BILL's "let's go see CELIO", the walk to the Center's door
+#      (`opendoor 14,5`) and the warp into the 1F at (9,9); and the Center's
+#      own OnFrame row (`VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F == 0`)
+#      plays `…_EventScript_MeetCelioScene` — the meeting the milestone is
+#      named for: the METEORITE hand-over (`msgreceiveditem` + `additem`), the
+#      TRI PASS (`giveitem_msg`), `FLAG_SYS_SEVII_MAP_123`, the TOWN MAP
+#      page, `FLAG_SYS_PC_STORAGE_DISABLED`, and the var at 1.
+#
+# Two things this leg deliberately does **not** do, both recorded in
+# `docs/regression-m1074/notes.md`: the Vermilion harbor's cross-version
+# sailor (the Tri Pass's own gate, `VAR_MAP_SCENE_VERMILION_CITY == 3` +
+# `checkitem ITEM_TRI_PASS`) and Oak's National-Dex upgrade (it needs
+# `FLAG_WORLD_MAP_ONE_ISLAND` + 60 caught, i.e. the trip this leg *makes*).
+# The walk back down Route 23 is a dead end in this map data — the north
+# maze's only southward join is Victory Road's one-way drop — which is why
+# m29's ending now places the player on the continue warp at Pallet Town
+# (game.rs's credits-end note) and this leg starts from the shore there.
+PALLET_SEA_EDGE = (8, 16)            # Pallet's own shore above the south sea
+ROUTE21_NORTH_EDGE = (3, 48)         # Route 21 North's south water row
+ROUTE21_SOUTH_EDGE = (3, 49)         # Route 21 South's own, over Cinnabar
+CINNABAR_NORTH_LAND = (5, 4)         # ...and Cinnabar's north shore
+CINNABAR_BILL_STAND = (10, 5)        # the counter's west end, beside BILL
+ONE_ISLAND_PC_WARP = (9, 9)          # where the outdoor scene's door lands
+M30_HAZARD = ("METEORITE", "TRI_PASS")
+
+
+def route21_southbound(g, item=None, mark=None):
+    """Pallet Town's sea south to Cinnabar's own shore.
+
+    m26's `route21_cross` walked this water the other way; this is the same
+    route in the same order the map's connections lay it out: Pallet's south
+    sea is water at rows 17..19 x=7..10 (the shore is (8,16)), it opens into
+    **Route 21 North**'s channel at x=7..10, that half's south water row is
+    the seam to **Route 21 South**, and the second half's own south row feeds
+    Cinnabar's north channel (x=2..4 of its row 0) — the (5,4) shore the
+    Cinnabar legs already land on."""
+    for _ in range(20):
+        st = g.st()
+        m = st["map"]
+        if m == "CinnabarIsland":
+            # the channel's own shore: Cinnabar's north water is x=2..4 of row
+            # 0 and the (5,4) tile is the land the Cinnabar legs already use
+            if g.grid()["grid"][st["y"]][st["x"]] == "~":
+                walk(g, *CINNABAR_NORTH_LAND, tries=1600, item=item,
+                     water=True, elev_aware=True)
+            return g.st()
+        if m == "PalletTown":
+            walk(g, *PALLET_SEA_EDGE, tries=900, item=item)
+            if not g.st().get("surfing"):
+                surf_water(g, item=item, mark=mark, facing="down")
+            walk_to_map(g, "down", "Route21_North", presses=14, item=item)
+        elif m == "Route21_North":
+            walk(g, *ROUTE21_NORTH_EDGE, tries=2400, item=item, water=True,
+                 elev_aware=True)
+            walk_to_map(g, "down", "Route21_South", presses=12, item=item)
+        elif m == "Route21_South":
+            # the map's own south sea is the Cinnabar connection, and the only
+            # column of it Cinnabar can receive is its own x=2..4 channel
+            # (`map.json`'s down connection; Cinnabar's row 0 is a wall at
+            # x=5..11)
+            walk(g, *ROUTE21_SOUTH_EDGE, tries=2400, item=item, water=True,
+                 elev_aware=True)
+            walk_to_map(g, "down", "CinnabarIsland", presses=12, item=item)
+        elif m == "CinnabarIsland_PokemonCenter_1F":
+            leave_center(g)
+        else:
+            raise Replan(f"m30 cannot reach Cinnabar from {g.pos()}")
+    raise AssertionError(f"Cinnabar's own shore never came: {g.pos()}")
+
+
+def cinnabar_bill_sails(g, item=None, mark=None):
+    """BILL's own scene in Cinnabar's Pokémon Center, answered **YES**, and the
+    street scene it hands over to — the ferry to One Island.
+
+    The Center's door is the island's (14,11) warp; BILL stands at (11,5)
+    behind the counter row, so he is talked to from (11,6) facing up.  His
+    script is the ROM's whole scene (M1074 made his own label runnable long
+    ago — the Center's *map* scripts were what the port held back): the
+    `MSGBOX_YESNO`, the three-way exit walk keyed on `VAR_FACING`, the
+    `setvar VAR_MAP_SCENE_CINNABAR_ISLAND_2, 1` + `clearflag
+    FLAG_HIDE_CINNABAR_BILL` + `warp MAP_CINNABAR_ISLAND, 14, 11`.  The
+    street's own OnFrame row takes it from there, and the leg waits the
+    crossing out (the port's ferry task warps to `sSeag`'s dock).  Returns
+    the boxes it saw."""
+    for _ in range(8):
+        st = g.st()
+        if st["map"] == "CinnabarIsland_PokemonCenter_1F":
+            break
+        if st["map"] == "CinnabarIsland":
+            walk(g, CINNABAR_CENTER_DOOR[0], CINNABAR_CENTER_DOOR[1] + 1,
+                 tries=900, item=item)
+            face_and_press(g, "up", expect_map="CinnabarIsland_PokemonCenter_1F")
+        else:
+            raise Replan(f"m30 cannot reach Cinnabar's Center from {g.pos()}")
+    require(g.st()["map"] == "CinnabarIsland_PokemonCenter_1F",
+            f"the Center's own door never came: {g.pos()}")
+    # BILL stands behind the counter at (11,5): its own row is a wall at
+    # x=11..12 on rows 6 and 7, so the reachable sides are his west tile
+    # (10,5) and his north (11,4) — a player walks around the counter's end
+    # and talks across it.
+    for stand, direction in (((10, 5), "right"), ((11, 4), "down")):
+        walk(g, *stand, tries=900, item=item)
+        g.face(direction)
+        g.d.press("a")
+        g.step(10)
+        st = g.st()
+        if (st.get("dchoice_live") or st.get("script") or st.get("locked")
+                or st["mode"] == "dialog"):
+            break
+    require(g.st().get("script") or g.st().get("locked")
+            or g.st()["mode"] == "dialog",
+            f"BILL's own talk never started from {g.pos()}")
+    texts = []
+    said_yes = False
+    for _ in range(900):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["map"] == "OneIsland_Harbor":
+            break
+        if st.get("dchoice_live") and not said_yes:
+            # `Ready to sail to ONE ISLAND?` -> YES is the grid's first row
+            for _ in range(6):
+                if g.st().get("dchoice_cursor", 0) == 0:
+                    break
+                g.d.press("up")
+                g.step(6)
+            g.d.press("a")
+            g.step(10)
+            said_yes = True
+            continue
+        for t in st.get("dtext") or []:
+            if t not in texts:
+                texts.append(t)
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if clear_prompts(g):
+            continue
+        if st["mode"] == "overworld" and not st.get("script") \
+                and not st.get("locked") and not said_yes:
+            g.face("up")
+            g.d.press("a")
+            g.step(10)
+            continue
+        g.step(6)
+    require(said_yes, f"BILL never asked: {g.pos()}")
+    require(g.st()["map"] == "OneIsland_Harbor",
+            f"the crossing never docked at One Island: {g.pos()}")
+    st = g.st()
+    require(st.get("x") == 8 and st.get("y") == 5,
+            f"`sSeag`'s own dock tile: {g.pos()}")
+    text = " ".join(" ".join(texts).split())
+    print(f"  [sail] BILL asked, YES: {len(texts)} boxes, docked at ONE "
+          f"ISLAND {g.pos()}", flush=True)
+    return text
+
+
+def one_island_arrival(g, item=None, mark=None):
+    """One Island's own two rows: the harbor walks the player out to the
+    street (`VAR_MAP_SCENE_ONE_ISLAND_HARBOR` 1 → 2 → 3) and the street's row
+    runs BILL's walk to the Pokémon Center's door and the warp into its 1F.
+
+    The door is *opened* by the scene (`opendoor 14,5` + `waitdooranim`), the
+    pair walks in and the door closes behind them — the row's own warp lands
+    at (9,9), which is the Center's door tile inside.  The milestone's
+    assertion is the var reading 3, i.e. the outdoor scene ran to its end."""
+    texts = []
+    for _ in range(900):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["map"] == "OneIsland_PokemonCenter_1F":
+            break
+        for t in st.get("dtext") or []:
+            if t not in texts:
+                texts.append(t)
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if clear_prompts(g):
+            continue
+        g.step(6)
+    require(g.st()["map"] == "OneIsland_PokemonCenter_1F",
+            f"the Center's own door never came: {g.pos()}")
+    var = saved_var(g, "VAR_MAP_SCENE_ONE_ISLAND_HARBOR")
+    require(var == 3,
+            f"the outdoor scene's own end: VAR_MAP_SCENE_ONE_ISLAND_HARBOR "
+            f"= {var}, expected 3")
+    print(f"  [harbor] ONE ISLAND's own street: {len(texts)} boxes, in the "
+          f"Center at {g.pos()}", flush=True)
+    return " ".join(" ".join(texts).split())
+
+
+def celio_meet_scene(g, item=None, mark=None):
+    """The Pokémon Center's `MeetCelioScene` — the milestone's own scene.
+
+    `VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F` reads 0, so the map's
+    OnTransition parked BILL (9,8) and CELIO (15,6) for the first meeting and
+    the OnFrame row fires the moment the field is the player's: the two walks
+    to the counter, the "!" beat, CELIO's three boxes, BILL's introduction,
+    the champion line (`FLAG_SYS_GAME_CLEAR` is up, so
+    `…_IntroducePlayerChamp`), the METEORITE (`msgreceiveditem` + `additem`),
+    the TRI PASS (`giveitem_msg`), the TOWN MAP page, `FLAG_SYS_SEVII_MAP_123`,
+    `FLAG_SYS_PC_STORAGE_DISABLED` and the var at 1.  Returns the boxes."""
+    texts = []
+    for _ in range(1200):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        for t in st.get("dtext") or []:
+            if t not in texts:
+                texts.append(t)
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if clear_prompts(g):
+            continue
+        if (st["mode"] == "overworld" and not st.get("script")
+                and not st.get("locked")):
+            break
+        g.step(6)
+    require(not g.st().get("script") and not g.st().get("locked"),
+            f"the meeting never gave the field back: {g.pos()}")
+    text = " ".join(" ".join(texts).split())
+    require("METEORITE" in text or "BILL" in text,
+            f"the meeting's own boxes: {text[:200]!r}")
+    print(f"  [celio] the first meeting: {len(texts)} boxes — "
+          f"{text[:110]!r}", flush=True)
+    return text
+
+
+def m30_sevii_first_trip(g, ev, resume=None):
+    """The post-game first trip to One Island: Cinnabar's Center, BILL's YES,
+    the seagallop crossing, One Island's own street and the CELIO meeting.
+
+    The leg starts on m29's continue warp (Pallet Town's shore, (4,8) — the
+    roll's own end places the player there).
+
+    The leg has **no sub-boundary of its own** (M1074 §5.6).  Every step of it
+    from the ferry on is a *map script that fires by itself* the moment the
+    field is free — the harbor's `OnFrame` walks the player out, OneIsland's
+    runs BILL's walk to the Center, the Center's plays the meeting — so a cut
+    placed anywhere in that cascade lands with the next scene **already
+    running**: `capture_checkpoint`'s `settle_field` would then run the scene
+    out before saving (`m30b_harbor` would *be* the post-meeting state, and the
+    milestone's own capture would have moved nothing but its clock), and the
+    resumed segment would find nothing of its cut left.  A cut placed *after*
+    the meeting has the same problem from the other side: nothing is left to
+    do.  So the whole Cinnabar → One Island run is one segment, and its only
+    checkpoint is the milestone's own.
+
+    The milestone's own assertions are the three the work order names plus the
+    scene's second flag: METEORITE and TRI PASS in the bag,
+    `VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F == 1`,
+    `FLAG_SYS_SEVII_MAP_123` and `FLAG_SYS_PC_STORAGE_DISABLED`."""
+    require(resume is None,
+            f"m30 has no sub-boundary to resume from (its whole run is a chain "
+            f"of self-firing map scenes); got {resume!r}")
+    mark = g.whiteouts
+    # The four stations in the order the cartridge plays them: the sea road,
+    # BILL's ask and the crossing, One Island's own street, the meeting.
+    route21_southbound(g, item=road_item(g), mark=mark)
+    cinnabar_bill_sails(g, item=road_item(g), mark=mark)
+    one_island_arrival(g, item=road_item(g), mark=mark)
+    celio_meet_scene(g, item=road_item(g), mark=mark)
+    settle_field(g)
+    st = g.st()
+    g.save()
+    saved = json.loads(g.save_path.read_text())
+    vars_ = dict(saved.get("vars", []))
+    scene_var = vars_.get("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F")
+    require(scene_var == 1,
+            f"the meeting's own var: VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F"
+            f" = {scene_var}, expected 1")
+    flags = st["flags"]
+    for flag in ("FLAG_SYS_SEVII_MAP_123", "FLAG_SYS_PC_STORAGE_DISABLED"):
+        require(flag in flags, f"the scene's own flag {flag} is not up")
+    bag = {name: count for name, count in
+           (slot for slot in saved.get("bag", {}).get("slots", []))}
+    for name in M30_HAZARD:
+        require(bag.get(name, 0) >= 1,
+                f"the meeting's own hand-over {name}: {sorted(bag.items())}")
+    require(st["map"] == "OneIsland_PokemonCenter_1F",
+            f"the meeting left the party at {g.pos()}")
+    print(f"  [sevii] the trip done: METEORITE x{bag.get('METEORITE')}, "
+          f"TRI PASS x{bag.get('TRI_PASS')}, var {scene_var}, money "
+          f"{st['money']}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    ev("m30", st)
+
+
+def saved_var(g, name):
+    """One script variable as the *save file* carries it — the debug state's
+    snapshot has no `vars`, so a leg that asserts one saves first (the round
+    trip m29's League-var check and `_saved_boulder_var` both make)."""
+    g.save()
+    saved = json.loads(g.save_path.read_text())
+    return dict(saved.get("vars", [])).get(name)
 
 
 def _saved_boulders(g, map_name):
@@ -16057,27 +16560,56 @@ def settle_field(g, frames=900):
     return g.st()
 
 
-def capture_checkpoint(g, mid, ckpt_dir, state, size_must_move=True):
+# The save's own per-frame counters: they move every frame a leg walks or
+# fights, so they are exactly what a "did this checkpoint move?" check must
+# *not* look at (M1074).
+CKPT_VOLATILE = ("play_frames", "total_steps", "ledges_hopped",
+                 "vs_seeker_steps", "game_stats", "escape_warp",
+                 "repel_steps", "safari_steps")
+
+
+def checkpoint_fingerprint(raw: bytes) -> str:
+    """What a checkpoint *is*, without its clock: the save's own content —
+    `map`/`x`/`y`/`facing`, the party, the bag, the flags, the vars, the story
+    markers — hashed with `CKPT_VOLATILE` dropped (M1074).
+
+    The capture's self-check used to compare the archive's *byte count* with
+    the edge before it, and that is a size heuristic, not a content one: m20's
+    own tail (the walk out of Silph Co.) moved the player from
+    `SilphCo_11F (9,10)` to `SaffronCity (33,31)` — a different map **of the
+    same name length**, a different tile and a different facing — while the
+    JSON stayed at 24167 bytes, and the 2026-10-04 capture died on it.  The
+    content is what has to move, so the check reads the content."""
+    saved = json.loads(raw)
+    for key in CKPT_VOLATILE:
+        saved.pop(key, None)
+    return hashlib.sha256(json.dumps(saved, sort_keys=True).encode()).hexdigest()
+
+
+def capture_checkpoint(g, mid, ckpt_dir, state, content_must_move=True):
     """`g.save()` at the milestone's edge, then copy the archive out and check
     it (M1024).  Three ways a checkpoint set can lie, all checked here:
 
     * the write never happened — the archive is missing, empty, or byte-identical
       to what it was before the save (a `save` command that no-ops would hand the
       next segment yesterday's state while the run stays green);
-    * the archive is the *previous* milestone's — the byte count did not move
-      from one checkpoint to the next;
+    * the archive is the *previous* milestone's — its own content (`map`/tile/
+      facing, party, bag, flags, vars, story markers) did not move from one
+      checkpoint to the next, clock aside (`checkpoint_fingerprint`, M1074: the
+      byte-count test this replaces is a *size* heuristic and false-positived on
+      m20's walk-out tail — see the module note above it);
     * the save was taken inside a dialogue, a menu or a battle — the resumed
       segment would boot into a screen none of its legs plan for.  `mode` at the
       write is what says so.
 
-    `size_must_move` is the middle check, and it is a *milestone's* check: a
-    sub-boundary (M1025) can legitimately land on a state whose save is the same
-    size as the edge before it — `m10b_caught` to `m10c_grind` is one level and a
-    few hundred frames when the ODDISH was caught at the cut's own level, and the
-    size heuristic read that as "the archive did not move".  The write check
-    above is the real one there (the bytes always differ: the save carries the
-    run's own frame clock), so a capture passes `size_must_move=False` for the
-    boundaries that are not milestones."""
+    `content_must_move` is the middle check, and it is a *milestone's* check: a
+    sub-boundary (M1025) can legitimately land on a state whose content is the
+    edge before it plus a battle's own bookkeeping (`m10b_caught` to
+    `m10c_grind` is one level when the ODDISH was caught at the cut's own
+    level), so a capture passes `content_must_move=False` for the boundaries
+    that are not milestones.  Note what the check does *not* say: the
+    fingerprint drops the frame clock and the step counters, so "the bytes
+    changed" is **not** the test (they always change) — the content is."""
     settle_field(g)
     st = g.st()
     require(st["mode"] == "overworld",
@@ -16090,18 +16622,32 @@ def capture_checkpoint(g, mid, ckpt_dir, state, size_must_move=True):
     require(src.exists() and src.stat().st_size > 0,
             f"checkpoint {mid}: {src} did not appear after save")
     after = src.read_bytes()
-    require(before != after,
+    fingerprint = checkpoint_fingerprint(after)
+    # M1074 (take-16): a save that wrote *the same bytes* is not automatically a
+    # no-op the set should refuse — `m29_game_clear` itself calls `g.save()` one
+    # line before `ev("m29", st)` (the save file is the only place the League's
+    # own `vars` block is readable, `playthrough_frlg.py:16052`), so the capture's
+    # own save has nothing left to write and the byte test read "the save did not
+    # write" on a walk that had just finished.  What the test is *for* — a stale
+    # file handed to the next segment — is what the content test below reads, so
+    # when the content check is in force (the milestones) the byte test yields to
+    # it; the boundaries keep the byte test (their content is allowed not to
+    # move, so there is nothing else to catch a stale file with).
+    content_moves = (state.get("fingerprint") is None
+                     or fingerprint != state["fingerprint"])
+    require(before != after or (content_must_move and content_moves),
             f"checkpoint {mid}: {src} is byte-identical to what it was before "
             f"the save ({len(after)} bytes) — the save did not write")
-    if size_must_move and state.get("bytes") is not None:
-        require(len(after) != state["bytes"],
-                f"checkpoint {mid}: {len(after)} bytes, the same size as "
-                f"{state.get('id')} — the archive did not change between "
-                f"milestones")
+    if content_must_move and state.get("fingerprint") is not None:
+        require(fingerprint != state["fingerprint"],
+                f"checkpoint {mid}: the save's own content is unchanged from "
+                f"{state.get('id')} ({len(after)} bytes) — only its clock "
+                f"moved, so the leg did not progress between milestones")
     dst = ckpt_dir / f"{mid}.json"
     shutil.copyfile(src, dst)
     digest = hashlib.sha256(after).hexdigest()
-    state.update({"id": mid, "bytes": len(after), "sha256": digest})
+    state.update({"id": mid, "bytes": len(after), "sha256": digest,
+                  "fingerprint": fingerprint})
     return {"id": mid, "file": dst.name, "bytes": len(after), "sha256": digest,
             "map": st["map"], "x": st["x"], "y": st["y"], "mode": st["mode"]}
 
@@ -16172,6 +16718,7 @@ MILESTONE_FNS = {
     "m27_strength": m27_strength,
     "m28_indigo": m28_indigo,
     "m29_game_clear": m29_game_clear,
+    "m30_sevii_first_trip": m30_sevii_first_trip,
 }
 
 
@@ -16185,7 +16732,7 @@ def main():
                          "written to DIR/<milestone>.json plus DIR/manifest.json.  "
                          "With --from it is the read-only source: the segment boots "
                          "from DIR/<from>.json and writes nothing back into the "
-                         "shared set.")
+                         "shared set (--write-set opts out — see below).")
     ap.add_argument("--from", dest="frm", metavar="MID", default=None,
                     help="segment mode: run from the checkpoint named by this "
                          "boundary — a milestone ('that one just finished') or "
@@ -16197,6 +16744,15 @@ def main():
                          "(run it, inclusive; the default is the table's last) "
                          "or one of its sub-boundaries (a leg that then is *not* "
                          "finished: this segment claims no milestone for it)")
+    ap.add_argument("--write-set", action="store_true",
+                    help="segment mode (M1074): write this segment's captures "
+                         "back into --checkpoints instead of the read-only "
+                         "default.  This is the completion path for a capture "
+                         "whose run died at this very boundary — the archives "
+                         "land exactly as the full run would have written them "
+                         "(the boundary hook and the milestone captures are the "
+                         "same code); the battery's segments must keep the "
+                         "default (they run side by side against one set).")
     args = ap.parse_args()
     global _BOUNDARY_HOOK, _STOP_AT
     ids = milestone_ids()
@@ -16241,8 +16797,12 @@ def main():
     capture_dir = None
     if args.checkpoints is not None:
         args.checkpoints.mkdir(parents=True, exist_ok=True)
-        if args.frm in (None, START_MARKER):
+        if args.frm in (None, START_MARKER) or args.write_set:
             capture_dir = args.checkpoints
+            if args.frm not in (None, START_MARKER):
+                print(f"[ckpt] --write-set: this segment's captures land in "
+                      f"{args.checkpoints} (completing the set from "
+                      f"{args.frm})", flush=True)
         else:
             print(f"[ckpt] --from is set: {args.checkpoints} is read-only for "
                   f"this segment (nothing is written back into the shared set)",
@@ -16277,11 +16837,11 @@ def main():
     last_capture = {"wall": 0.0}
 
     def record_capture(full):
-        # The size heuristic is a milestone's check: a sub-boundary may land one
+        # The content check is a milestone's check: a sub-boundary may land one
         # level further along than the edge before it, whose save can be the same
-        # size (see `capture_checkpoint`).
+        # content (see `capture_checkpoint`).
         record = capture_checkpoint(g, full, capture_dir, ckpt_state,
-                                    size_must_move=full in milestone_ids())
+                                    content_must_move=full in milestone_ids())
         record["wall_seconds"] = round(time.monotonic() - started, 1)
         record["leg_seconds"] = round(record["wall_seconds"] - last_capture["wall"], 1)
         last_capture["wall"] = record["wall_seconds"]
@@ -16396,6 +16956,8 @@ def _checkpoint_argv(args):
         argv += ["--from", args.frm]
     if args.until is not None:
         argv += ["--until", args.until]
+    if args.write_set:
+        argv += ["--write-set"]
     argv += ["--output", str(args.output or "(tempdir)")]
     return argv
 

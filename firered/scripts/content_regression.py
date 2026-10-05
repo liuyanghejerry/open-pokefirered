@@ -2691,6 +2691,87 @@ def safari_exit_scene(s):
     s.observe("out in Fuchsia City")
 
 
+@case("sevii-first-trip")
+def sevii_first_trip(s):
+    """M1074: the post-game first visit to One Island's Pokémon Center runs
+    from its own map scripts — the `MeetCelioScene`.
+
+    The Center was the last map held behind `MAP_SCRIPTS_HAND_WRITTEN`, and
+    its object script behind `special SetPostgameFlags` / `special InitRoamer`;
+    with both wired, warping in with the scene var at 0 (the state the One
+    Island harbor's own walk leaves) plays the ROM's whole meeting: the two
+    walks, the boxes, the METEORITE and TRI PASS hand-overs, `FLAG_SYS_SEVII_MAP_123`,
+    `FLAG_SYS_PC_STORAGE_DISABLED` and the var at 1.  Documented setup: the
+    scene var (0) and the two object-hide flags (cleared so BILL and CELIO
+    stand on the field) — everything after the warp is the script's own run."""
+    g = s.g
+    g.cmd(cmd="set_var", name="VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F",
+          value=0)
+    # …and the champion entry is behind us (`call_if_set FLAG_SYS_GAME_CLEAR`
+    # picks the meeting's reigning-champion line).
+    g.cmd(cmd="set_flag", name="FLAG_SYS_GAME_CLEAR", value=True)
+    for flag in ("FLAG_HIDE_ONE_ISLAND_POKECENTER_BILL",
+                 "FLAG_HIDE_ONE_ISLAND_POKECENTER_CELIO"):
+        g.cmd(cmd="set_flag", name=flag, value=False)
+    g.cmd(cmd="warp", map="OneIsland_PokemonCenter_1F", x=9, y=9)
+    g.step(30)
+    g.wait("control_ready", 300)
+    st = g.st()
+    require(st["map"] == "OneIsland_PokemonCenter_1F",
+            f"the Center's own floor: {g.pos()}")
+    # The OnTransition parked the pair for the first meeting and the OnFrame
+    # row is already running (BILL walks up from (9,8) to the counter, so the
+    # *state* is the proof — the row's own label and the lock — not a tile
+    # that is moving).
+    npcs = {n["script"].rsplit("_EventScript_", 1)[-1]: (n["x"], n["y"])
+            for n in g.d.npcs()}
+    require("Bill" in npcs and "Celio" in npcs,
+            f"the pair has to stand for the meeting: {sorted(npcs)}")
+    require(npcs["Celio"] == (15, 6),
+            f"CELIO's own first-meeting tile: {npcs['Celio']}")
+    require(6 <= npcs["Bill"][1] <= 8 and 9 <= npcs["Bill"][0] <= 15,
+            f"BILL's own first-meeting walk: {npcs['Bill']}")
+    require(st.get("script") == "OneIsland_PokemonCenter_1F_OnFrame",
+            f"the meeting is the map's own row: {st.get('script')!r}")
+    s.observe("the pair parked for the meeting")
+    # Page the scene out with real A presses: 29-odd boxes and the two walks,
+    # then the field comes back.
+    texts: list[str] = []
+    for _ in range(1200):
+        st = g.st()
+        for t in st.get("dtext") or []:
+            if t not in texts:
+                texts.append(t)
+        if (st["mode"] == "overworld" and not st.get("script")
+                and not st.get("locked")):
+            break
+        if st["mode"] == "dialog":
+            g.tap("a")
+        else:
+            g.step(6)
+    require(not g.st().get("script") and not g.st().get("locked"),
+            f"the meeting never gave the field back: {g.pos()}")
+    text = " ".join(" ".join(texts).split())
+    require("accepted the METEORITE" in text,
+            f"the METEORITE's own box: {text[:220]!r}")
+    require("Obtained the TRI-PASS" in text,
+            f"the TRI PASS's own box: {text[:220]!r}")
+    require("reigning POKéMON CHAMP" in text,
+            f"the champion introduction: {text[:220]!r}")
+    require(s.qty("METEORITE") == 1, "the METEORITE is in the bag")
+    require(s.qty("TRI_PASS") == 1, "the TRI PASS is in the bag")
+    g.save()
+    saved = json.loads(s.save.read_text())
+    scene_var = dict(saved.get("vars", [])).get(
+        "VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F")
+    require(scene_var == 1,
+            f"the scene's own var: {scene_var}, expected 1")
+    flags = g.st()["flags"]
+    for flag in ("FLAG_SYS_SEVII_MAP_123", "FLAG_SYS_PC_STORAGE_DISABLED"):
+        require(flag in flags, f"the scene's own {flag} is not up")
+    s.observe("the meeting done")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--only", help="comma-separated case IDs")

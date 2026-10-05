@@ -6,14 +6,14 @@
   "party": [
     {
       "species": "CHARIZARD",
-      "level": 59,
-      "max_hp": 167,
-      "hp": 98,
-      "attack": 113,
+      "level": 61,
+      "max_hp": 171,
+      "hp": 146,
+      "attack": 121,
       "defense": 108,
-      "speed": 157,
-      "sp_atk": 144,
-      "sp_def": 107,
+      "speed": 165,
+      "sp_atk": 148,
+      "sp_def": 109,
       "type_ids": [
         10,
         2
@@ -33,11 +33,11 @@
         ],
         [
           "METAL_CLAW",
-          31
+          35
         ]
       ],
-      "status": "None",
-      "exp": 203315,
+      "status": "Paralysis",
+      "exp": 234047,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -49,7 +49,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 238,
+      "friendship": 86,
       "ivs": [
         0,
         0,
@@ -69,12 +69,12 @@
       "is_egg": false,
       "egg_steps": 0,
       "evs": [
-        45,
-        66,
-        79,
-        233,
-        74,
-        13
+        35,
+        94,
+        52,
+        255,
+        68,
+        6
       ],
       "pp_ups": [
         0,
@@ -87,14 +87,14 @@
     },
     {
       "species": "ODDISH",
-      "level": 20,
-      "max_hp": 51,
-      "hp": 51,
-      "attack": 22,
+      "level": 19,
+      "max_hp": 49,
+      "hp": 49,
+      "attack": 23,
       "defense": 31,
-      "speed": 19,
-      "sp_atk": 40,
-      "sp_def": 31,
+      "speed": 18,
+      "sp_atk": 37,
+      "sp_def": 34,
       "type_ids": [
         12,
         3
@@ -118,40 +118,40 @@
         ]
       ],
       "status": null,
-      "exp": 5800,
+      "exp": 5007,
       "known_moves": [
         "TACKLE"
       ],
       "shiny": false,
       "ability": "CHLOROPHYLL",
-      "female": true,
+      "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 151,
+      "friendship": 153,
       "ivs": [
-        13,
-        1,
-        22,
-        11,
-        11,
-        4
+        16,
+        15,
+        31,
+        7,
+        2,
+        23
       ],
       "traded": false,
-      "personality": 2989831990,
+      "personality": 3391923865,
       "ot_id": 3932295394,
       "ot_name": "AAAAAAA",
       "nickname": "ODDISHAAAA",
       "met_place": "ROUTE 24",
-      "met_level": 14,
+      "met_level": 12,
       "beauty": 0,
       "is_egg": false,
       "egg_steps": 0,
       "evs": [
-        9,
-        2,
-        4,
-        11,
+        7,
         1,
+        7,
+        14,
+        4,
         0
       ],
       "pp_ups": [
@@ -165,13 +165,13 @@
     },
     {
       "species": "RATICATE",
-      "level": 22,
-      "max_hp": 61,
-      "hp": 61,
-      "attack": 50,
+      "level": 24,
+      "max_hp": 64,
+      "hp": 64,
+      "attack": 48,
       "defense": 37,
-      "speed": 57,
-      "sp_atk": 32,
+      "speed": 68,
+      "sp_atk": 36,
       "sp_def": 36,
       "type_ids": [
         0,
@@ -196,7 +196,7 @@
         ]
       ],
       "status": null,
-      "exp": 11513,
+      "exp": 14712,
       "known_moves": [
         "TACKLE"
       ],
@@ -205,17 +205,17 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 172,
+      "friendship": 159,
       "ivs": [
-        22,
         18,
-        26,
-        27,
-        24,
-        23
+        8,
+        15,
+        22,
+        29,
+        13
       ],
       "traded": false,
-      "personality": 2021057404,
+      "personality": 3274973939,
       "ot_id": 0,
       "ot_name": "",
       "nickname": "",
@@ -226,11 +226,11 @@
       "egg_steps": 0,
       "evs": [
         0,
-        46,
+        41,
         0,
-        75,
-        2,
-        0
+        99,
+        4,
+        1
       ],
       "pp_ups": [
         0,
@@ -238,19 +238,19 @@
         0,
         0
       ],
-      "nature": 4,
+      "nature": 14,
       "mail": null
     },
     {
       "species": "PIDGEY",
-      "level": 13,
-      "max_hp": 35,
-      "hp": 35,
-      "attack": 19,
-      "defense": 18,
-      "speed": 20,
-      "sp_atk": 16,
-      "sp_def": 17,
+      "level": 15,
+      "max_hp": 39,
+      "hp": 39,
+      "attack": 21,
+      "defense": 20,
+      "speed": 23,
+      "sp_atk": 17,
+      "sp_def": 19,
       "type_ids": [
         0,
         2
@@ -274,7 +274,7 @@
         ]
       ],
       "status": null,
-      "exp": 1326,
+      "exp": 2412,
       "known_moves": [
         "TACKLE"
       ],
@@ -283,7 +283,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 192,
+      "friendship": 219,
       "ivs": [
         17,
         19,
@@ -303,10 +303,10 @@
       "is_egg": false,
       "egg_steps": 0,
       "evs": [
-        2,
-        1,
+        0,
         3,
-        8,
+        0,
+        0,
         0,
         0
       ],
@@ -320,15 +320,15 @@
       "mail": null
     },
     {
-      "species": "HORSEA",
-      "level": 6,
-      "max_hp": 20,
-      "hp": 20,
-      "attack": 10,
+      "species": "KRABBY",
+      "level": 5,
+      "max_hp": 18,
+      "hp": 18,
+      "attack": 14,
       "defense": 15,
-      "speed": 13,
-      "sp_atk": 14,
-      "sp_def": 8,
+      "speed": 10,
+      "sp_atk": 8,
+      "sp_def": 7,
       "type_ids": [
         11,
         11
@@ -339,36 +339,40 @@
           30
         ],
         [
+          "LEER",
+          30
+        ],
+        [
           "SURF",
           15
         ]
       ],
       "status": null,
-      "exp": 216,
+      "exp": 125,
       "known_moves": [
         "TACKLE"
       ],
       "shiny": false,
-      "ability": "SWIFT_SWIM",
-      "female": false,
+      "ability": "SHELL_ARMOR",
+      "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 108,
+      "friendship": 118,
       "ivs": [
-        11,
-        7,
-        31,
-        18,
-        14,
-        11
+        15,
+        28,
+        28,
+        5,
+        28,
+        2
       ],
       "traded": false,
-      "personality": 210361025,
+      "personality": 4283629415,
       "ot_id": 3932295394,
       "ot_name": "AAAAAAA",
-      "nickname": "HORSEAAAAA",
+      "nickname": "KRABBYAAAA",
       "met_place": "ROUTE 19",
-      "met_level": 6,
+      "met_level": 5,
       "beauty": 0,
       "is_egg": false,
       "egg_steps": 0,
@@ -386,7 +390,7 @@
         0,
         0
       ],
-      "nature": 0,
+      "nature": 15,
       "mail": null
     }
   ],
@@ -414,10 +418,6 @@
       ],
       [
         "HM01",
-        1
-      ],
-      [
-        "ANTIDOTE",
         1
       ],
       [
@@ -457,14 +457,6 @@
         1
       ],
       [
-        "SUPER_POTION",
-        1
-      ],
-      [
-        "FULL_HEAL",
-        1
-      ],
-      [
         "SECRET_KEY",
         1
       ],
@@ -477,8 +469,16 @@
         9
       ],
       [
+        "ANTIDOTE",
+        2
+      ],
+      [
         "TM26",
         1
+      ],
+      [
+        "SUPER_POTION",
+        2
       ],
       [
         "HM04",
@@ -506,10 +506,9 @@
     "BUG_CATCHER_GREG",
     "BUG_CATCHER_JAMES",
     "LASS_ROBIN",
+    "TEAM_ROCKET_GRUNT_4",
     "TEAM_ROCKET_GRUNT",
     "SUPER_NERD_MIGUEL",
-    "TEAM_ROCKET_GRUNT_4",
-    "HIKER_MARCOS",
     "RIVAL_CERULEAN_SQUIRTLE",
     "BUG_CATCHER_CALE",
     "LASS_ALI",
@@ -528,16 +527,17 @@
     "CAMPER_FLINT",
     "YOUNGSTER_CHAD",
     "LASS_HALEY",
+    "YOUNGSTER_DAN",
     "TEAM_ROCKET_GRUNT_5",
     "BUG_CATCHER_KEIGO",
     "BUG_CATCHER_ELIJAH",
     "PICNICKER_ISABELLE",
     "CAMPER_JEFF",
     "RIVAL_SS_ANNE_SQUIRTLE",
+    "SAILOR_DWAYNE",
     "ENGINEER_BAILY",
     "GENTLEMAN_TUCKER",
     "LEADER_LT_SURGE",
-    "SAILOR_DWAYNE",
     "PICNICKER_ALICIA",
     "HIKER_JEREMY",
     "BUG_CATCHER_CONNER",
@@ -550,7 +550,6 @@
     "HIKER_LENNY",
     "PICNICKER_SOFIA",
     "HIKER_DUDLEY",
-    "POKEMANIAC_COOPER",
     "PICNICKER_DANA",
     "LASS_JULIA",
     "LASS_KAY",
@@ -563,18 +562,16 @@
     "BEAUTY_LORI",
     "TEAM_ROCKET_GRUNT_7",
     "TEAM_ROCKET_GRUNT_18",
-    "TEAM_ROCKET_GRUNT_13",
     "TEAM_ROCKET_GRUNT_12",
-    "TEAM_ROCKET_GRUNT_8",
     "TEAM_ROCKET_GRUNT_16",
     "TEAM_ROCKET_GRUNT_17",
     "BOSS_GIOVANNI",
+    "TEAM_ROCKET_GRUNT_8",
     "SUPER_NERD_AIDAN",
     "RIVAL_POKEMON_TOWER_SQUIRTLE",
     "CHANNELER_PATRICIA",
     "CHANNELER_JODY",
     "CHANNELER_PAULA",
-    "CHANNELER_RUTH",
     "CHANNELER_KARINA",
     "CHANNELER_JENNIFER",
     "CHANNELER_EMILIA",
@@ -582,11 +579,12 @@
     "TEAM_ROCKET_GRUNT_19",
     "TEAM_ROCKET_GRUNT_20",
     "TEAM_ROCKET_GRUNT_21",
+    "SUPER_NERD_GLENN",
     "TEAM_ROCKET_GRUNT_28",
-    "TEAM_ROCKET_GRUNT_38",
     "SCIENTIST_ED",
-    "TEAM_ROCKET_GRUNT_25",
+    "TEAM_ROCKET_GRUNT_38",
     "SCIENTIST_BEAU",
+    "TEAM_ROCKET_GRUNT_25",
     "RIVAL_SILPH_SQUIRTLE",
     "TEAM_ROCKET_GRUNT_41",
     "BOSS_GIOVANNI_2",
@@ -598,13 +596,14 @@
     "PSYCHIC_TYRON",
     "PSYCHIC_CAMERON",
     "LEADER_SABRINA",
-    "FISHERMAN_NED",
-    "FISHERMAN_CHIP",
     "FISHERMAN_HANK",
     "FISHERMAN_ELLIOT",
+    "FISHERMAN_CHIP",
+    "FISHERMAN_NED",
     "ROCKER_LUCA",
     "PICNICKER_ALMA",
     "PICNICKER_SUSIE",
+    "BIRD_KEEPER_BENNY",
     "BIKER_JARED",
     "BIKER_ALEX",
     "PICNICKER_YAZMIN",
@@ -615,10 +614,8 @@
     "TAMER_EDGAR",
     "JUGGLER_SHAWN",
     "JUGGLER_NATE",
-    "SWIMMER_MALE_TONY",
-    "SWIMMER_FEMALE_SHIRLEY",
+    "SWIMMER_MALE_DAVID",
     "SWIMMER_MALE_DEAN",
-    "SWIMMER_FEMALE_MELISSA",
     "BURGLAR_QUINN",
     "LEADER_BLAINE",
     "SUPER_NERD_ERIK",
@@ -636,21 +633,17 @@
     "BLACK_BELT_KIYO",
     "COOLTRAINER_SAMUEL",
     "COOLTRAINER_YUJI",
-    "FISHERMAN_ANDREW",
-    "BIRD_KEEPER_BENNY",
-    "BIKER_ERNEST",
     "BIRD_KEEPER_CHESTER",
-    "PICNICKER_KINDRA",
     "BEAUTY_OLIVIA",
     "BEAUTY_GRACE",
     "BIRD_KEEPER_BECK",
     "BEAUTY_SHEILA",
     "PICNICKER_VALERIE",
-    "BIRD_KEEPER_SEBASTIAN"
+    "FISHERMAN_ANDREW"
   ],
   "picked_items": [],
-  "ledges_hopped": 6,
-  "money": 11348,
+  "ledges_hopped": 4,
+  "money": 11312,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -691,7 +684,6 @@
     "GRIMER",
     "VOLTORB",
     "KOFFING",
-    "CLEFAIRY",
     "SPEAROW",
     "MANKEY",
     "RATICATE",
@@ -707,18 +699,19 @@
     "STARYU",
     "STARMIE",
     "MACHOP",
+    "SLOWPOKE",
     "DROWZEE",
+    "CHARIZARD",
     "BUTTERFREE",
     "KADABRA",
     "WARTORTLE",
-    "MAGNEMITE",
     "PIKACHU",
+    "MAGNEMITE",
     "RAICHU",
     "VENONAT",
+    "CLEFAIRY",
     "CUBONE",
-    "SLOWPOKE",
     "BULBASAUR",
-    "CHARIZARD",
     "MEOWTH",
     "GRAVELER",
     "WEEPINBELL",
@@ -737,26 +730,27 @@
     "MAROWAK",
     "HAUNTER",
     "GOLBAT",
-    "HYPNO",
+    "MUK",
     "MAGNETON",
+    "HYPNO",
+    "WEEZING",
     "PIDGEOT",
     "ALAKAZAM",
     "BLASTOISE",
-    "WEEZING",
     "NIDORINO",
     "NIDOQUEEN",
     "SLOWBRO",
     "MR_MIME",
     "VENOMOTH",
     "POLIWAG",
-    "TENTACOOL",
     "SNORLAX",
+    "TENTACOOL",
     "ELECTRODE",
-    "PARASECT",
-    "NIDORINA",
+    "FEAROW",
     "DODUO",
-    "MUK",
-    "SEADRA",
+    "NIDORINA",
+    "CHANSEY",
+    "KRABBY",
     "SEAKING",
     "DITTO",
     "VULPIX",
@@ -764,11 +758,11 @@
     "PONYTA",
     "RAPIDASH",
     "ARCANINE",
+    "MAGIKARP",
     "MACHOKE",
     "DUGTRIO",
     "NIDOKING",
-    "MAGIKARP",
-    "FEAROW",
+    "PARASECT",
     "DODRIO",
     "WIGGLYTUFF"
   ],
@@ -780,7 +774,7 @@
     "RATICATE",
     "ODDISH",
     "CHARIZARD",
-    "HORSEA"
+    "KRABBY"
   ],
   "story_flags": [
     "FLAG_HIDE_OAK_IN_PALLET_TOWN",
@@ -990,7 +984,7 @@
     ],
     [
       "GAME_STAT_FISHING_CAPTURES",
-      1
+      97
     ],
     [
       "GAME_STAT_EVOLVED_POKEMON",
@@ -998,7 +992,7 @@
     ],
     [
       "GAME_STAT_USED_POKECENTER",
-      90
+      124
     ],
     [
       "GAME_STAT_USED_CUT",
@@ -1281,7 +1275,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      2
+      3
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1414,8 +1408,8 @@
     7,
     4
   ],
-  "total_steps": 29445,
-  "play_frames": 3730863,
+  "total_steps": 39288,
+  "play_frames": 5275701,
   "roamer": null,
   "vs_seeker_steps": 100,
   "rematch_wins": [
@@ -1492,6 +1486,10 @@
       1
     ],
     [
+      "YOUNGSTER_DAN",
+      1
+    ],
+    [
       "BUG_CATCHER_KEIGO",
       1
     ],
@@ -1532,11 +1530,7 @@
       1
     ],
     [
-      "FISHERMAN_NED",
-      1
-    ],
-    [
-      "FISHERMAN_CHIP",
+      "SUPER_NERD_GLENN",
       1
     ],
     [
@@ -1545,6 +1539,14 @@
     ],
     [
       "FISHERMAN_ELLIOT",
+      1
+    ],
+    [
+      "FISHERMAN_CHIP",
+      1
+    ],
+    [
+      "FISHERMAN_NED",
       1
     ],
     [
@@ -1560,6 +1562,10 @@
       1
     ],
     [
+      "BIRD_KEEPER_BENNY",
+      1
+    ],
+    [
       "BIKER_JARED",
       1
     ],
@@ -1572,11 +1578,7 @@
       1
     ],
     [
-      "SWIMMER_MALE_TONY",
-      1
-    ],
-    [
-      "SWIMMER_FEMALE_SHIRLEY",
+      "SWIMMER_MALE_DAVID",
       1
     ],
     [
@@ -1584,27 +1586,7 @@
       1
     ],
     [
-      "SWIMMER_FEMALE_MELISSA",
-      1
-    ],
-    [
-      "FISHERMAN_ANDREW",
-      1
-    ],
-    [
-      "BIRD_KEEPER_BENNY",
-      1
-    ],
-    [
-      "BIKER_ERNEST",
-      1
-    ],
-    [
       "BIRD_KEEPER_CHESTER",
-      1
-    ],
-    [
-      "PICNICKER_KINDRA",
       1
     ],
     [
@@ -1628,7 +1610,7 @@
       1
     ],
     [
-      "BIRD_KEEPER_SEBASTIAN",
+      "FISHERMAN_ANDREW",
       1
     ]
   ],

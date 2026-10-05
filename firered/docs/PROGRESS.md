@@ -3,7 +3,61 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1073，2026-10-04）：四件小尾巴收口（DOOM_DESIRE 映射 / 接触特性口径 /
+**当前状态（M1074，2026-10-04）：m30 开线 —— 一岛初会（Sevii 后日谈第一段）**
+—— 四件事：①`special SetPostgameFlags` 接上（原作 `src/save_location.c:105-112`，
+两个字段都只被联机读，端口按 `SetUnlockedPokedexFlags` 的先例记语义不落状态）；
+②`special InitRoamer` 接上（兽种跟初选、L50、随机 IV；**原作那一句在 Sapphire 一幕**，
+端口手写版原来放在 Ruby 一幕，编译脚本接管后归位）；③`OneIsland_PokemonCenter_1F`
+从 `MAP_SCRIPTS_HAND_WRITTEN` 出表 —— 它的 map script 三族本来就可跑，挡着的是 Celio
+的对象脚本；④Celio 的整段对话（Bill 三个事实 / 全国图鉴请求 / Ruby→RAINBOW PASS /
+Sapphire→`FLAG_SYS_CAN_LINK_WITH_RS` + `SetPostgameFlags` + `InitRoamer`）改由他
+自己的编译脚本拥有，手写版**删除**（它会在初会前后串味、还在 Ruby 一幕就放兽）。
+顺带对齐两处 ROM 旗标（`FLAG_GOT_RUBY` 在 Mt. Ember 拾取、`FLAG_RECOVERED_SAPPHIRE`
+在 Gideon 战败）并把 MYSTIC/AURORA TICKET 的来源从 Celio 搬到**名人堂**
+（`post_battle_event_funcs.c:53-63` 的 rev-0xA 块，ROM 自己的那一段代码）。
+片尾 roll 结束现在落在 **continue warp**（Pallet Town (4,8)）—— 本仓库 Route 23
+从联盟往南是死路（北迷宫唯一的南向出口是 Victory Road 的单向落洞，BFS 实测），
+"存档继续"才是 m30 的起点，与卡带一致。新增 m30 腿
+（`m30_sevii_first_trip`，一条直线、无子边界（整条链都是地图自己开演的过场，切点会被抓档的 settle_field 吞掉），
+从 m29 档起跑：真新镇海岸 → Route 21 水路 → 红莲 PC 的 BILL 答 YES → 渡轮 →
+一岛港 → 户外 → PC 的 `MeetCelioScene`）与内容用例 `sevii-first-trip`（第 41 例）；
+断言 METEORITE / TRI PASS / `VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F == 1` /
+`FLAG_SYS_SEVII_MAP_123`。app **1605 passed / 0 failed**（+3 条新测、0 删；3 条旧测按新数据路径改写），
+data 325 不动；覆盖对象 runnable 1234 → **1235**（+1，Celio）；内容回归 **41/41**；
+oracle **79 场景严格 PASS**；m30 单腿与 `m28_indigo → m30` 一条龙全绿。
+抓档自检的一处字节数启发式（`m20_silph_co` 与 `m20d_giovanni` 同尺寸误报）改成
+**内容指纹**口径（`checkpoint_fingerprint`，去掉帧钟类计数器）。抓档这一跳的账：
+take-13 全过到 m28、死在 m29 的钱包（16 次梯子、X 道具先空）；m29 钱包重排后
+take-15 与 take-13 **逐行相同**地走到 m27（m25 又是第 13 次尝试 27 竿、农场终点
+¥216,632 分文不差），却死在新钱包的副作用上 —— `celadon_x_items` 一次买 100 发
+X_ATTACK、撞上柜台数量行的 **99 上限**（M1068 在 `saffron_mart` 踩过同一颗钉子），
+已按 `MART_MAX_PER_BUY` 分块修好；改后的 tail 探针
+（`--from m27e_seeker8 --until m30_sevii_first_trip`）**370.8 s / 16 战 / 0 白屏
+一次走完 m27→m30**（梯子首轮全过、m30 的 BILL→一岛→CELIO 链首次在真档上跑通）。
+完整抓档与 22 阶段电池由 nohup 链条 take-17（链 **28596**，
+`--checkpoints scripts/playthrough-checkpoints --output /tmp/m1074/capture17`，
+16:08:31 起）跑：**抓档 exit=0 / PASS —— 30/30 里程碑 + 全部子边界，885 战、
+38 白屏、10330.0 s**（m29 `m29_game_clear` `7ce545705504`、**m30
+`m30_sevii_first_trip` `88ab6043d899`**）；抓前快照（86 档）对拍全绿：new 87 档、
+`UNEXPECTED` 0、`missing` []、`added ['m30_sevii_first_trip']`、m29 位置
+`IndigoPlateau_Exterior (11,14) → PalletTown (4,8)`（本片故意的 continue warp）；
+电池 17 由同一链条自动接上（22 阶段，19:00:45 起）：**21/22 阶段 PASS（42 分 45 秒），
+唯一红 = `playthrough` 的 seg34**（`m28_indigo → m29_game_clear`，35 段里 34 过、30 里程碑齐）。
+seg34 的诊断证据（重试确实在打、白屏扣钱、队伍满血复活）指向**冠军房**：prelude 的每一次
+X 道具使用都是给对手的免费打，M1068 的六发 X ATTACK 把主将打得太低。用
+`/tmp/m1074/ladder_tune.py`（in-process 补丁 + 单次尝试，45 秒一轮）在同一条流上量测：
+**6/5/3 发全败，4 发在 floor 0.8/0.85/0.9 下全胜** ⇒ `M29_BOOST` 的 X ATTACK **6 → 4**；
+源码级 seg34 复检 **PASS 48.0 s / 5 战 / 0 白屏**，随后**电池 18 全量收绿：22/22 阶段、42 分 23 秒、
+`playthrough` 35/35 段 + 30/30 里程碑（`failed: []`）、内容 41/41、oracle 79 场景严格**
+（`/tmp/m1074/gates/battery18.log`）。take-16 的死因（**不是骰子、不是游戏**：
+`m29_game_clear` 自己先存过档，抓档自检的"写档必须动字节"误报）也已修 —— 里程碑上让位给
+内容指纹判据，另加 `--write-set`（段跑补档的显式开关）；m29 的梯子同时被证明是
+**高方差骰子阶梯**、且"同档起跑的段跑必抽同一条流"（tail2/tail3 同 sha），
+**`league_climb` 吞 Whiteout 那处 bug** 也已修（`except Whiteout: raise`）。
+逐条账见 `docs/regression-m1074/notes.md`（§5.5 判据、§6.9 take-15、§6.10 take-16、
+§6.11 seg34 与 6→4 的量测）与 `gates.txt` 的 PID/日志/对拍。
+
+上一片（M1073，2026-10-04）：四件小尾巴收口（DOOM_DESIRE 映射 / 接触特性口径 /
 BIDE 累计 / runTries）**
 —— A：延迟招式落地那一拍改成**按招式选标签**（`General_FutureSightHit` /
 `General_DoomDesireHit`）。原作的分岔是 `cMULTISTRING_CHOOSER`，而它由**招式 id**

@@ -282,6 +282,138 @@ LANCE 的房门进来站 collision=1 的入场台），而端口原来挂在 `ST
 刷钱（25-35 分钟墙钟）**。逐条账、四个探针的原始数字与下一片的三个候选见
 `docs/regression-m1067/notes.md` §4。
 
+**m30_sevii_first_trip（M1074 开线）**：通关之后的第一趟七岛行——
+**真新镇海岸 (8,16) 冲浪**→21 号路南北两段（m26 那条水路的反向）→**红莲镇北水道 (5,4)**
+上岸→红莲宝可梦中心：**BILL 的「Ready to sail to ONE ISLAND?」答 YES**（他站 (11,5) 柜台后，
+从 (10,5) 隔柜对话；三向 exit movement 由 `VAR_FACING` 挑，`setvar
+VAR_MAP_SCENE_CINNABAR_ISLAND_2, 1` + `clearflag FLAG_HIDE_CINNABAR_BILL` + 两人一起 warp
+出去到 (14,11)）→红莲街头的 `OnFrame` 行自演（`FLAG_TEMP_2` 已由 OnTransition 置上，
+船就停在岸边）→**渡轮**（`EventScript_SetSail` → `fadescreen` + `special
+DoSeagallopFerryScene`，端口 160 帧的船戏，`sSeag` 靠 `OneIsland_Harbor (8,5)`）→
+**一岛港**（OnWarp 转身 + OnFrame 走三段、`VAR_MAP_SCENE_ONE_ISLAND_HARBOR` 1→2，
+`warp MAP_ONE_ISLAND, 12, 18`）→**一岛户外**（OnFrame 2→3：BILL「Let's go see CELIO」、
+两人走到中心门口、`opendoor 14,5`、进门 warp 到 (9,9)）→**一岛 PC 的 `MeetCelioScene`**
+（OnTransition 把 BILL 停 (9,8)、CELIO 停 (15,6)；OnFrame 读数 0 开演：两段走位、五段台词、
+冠军口径（`FLAG_SYS_GAME_CLEAR`）→ `msgreceiveditem` METEORITE + `additem` →
+`giveitem_msg` TRI PASS → TOWN MAP 页 → `setflag FLAG_SYS_SEVII_MAP_123` →
+`setflag FLAG_SYS_PC_STORAGE_DISABLED` → `setvar VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F, 1`）。
+**没有子边界**：从渡轮靠岸到初会结束，每一步都是地图自己按 var 开演的过场
+（港口 `OnFrame` → 户外 `OnFrame` → PC `OnFrame`），切点无论放哪都落在"下一场戏已经
+开演"的瞬间 —— 抓档的 `settle_field` 会把它翻完再存（切点抓到的其实是初会之后的
+状态），放在初会之后又会让续跑的段无事可做。m30 于是是**一段**，唯一存档是里程碑
+自己那份；plan 里它占 1 行（34 → **35** 段 / 30 里程碑）。**M1074 已绿**：单腿
+`--from m29_game_clear --until m30_sevii_first_trip` **PASS（8.4 s、2 战、0 白屏、
+`reached ["m30"]`）**，内容用例 `sevii-first-trip` PASS（1.0 s）；登记四处
+（`MILESTONES`/`MILESTONE_FNS` + `playthrough-plan.json`：34 → **35** 段 / 30 里程碑）。
+**真档上的证据**（2026-10-05 13:02）：`--from m27e_seeker8 --until
+m30_sevii_first_trip` **PASS 370.8 s / 16 战 / 0 白屏 / reached ["m27","m28","m29","m30"]**
+—— 从农场最后一档起跑，把 m27 的柜台、m28 的 22/23 号路与冠军之路、m29 的整条联盟梯子
+（首轮全过、`GAME CLEAR` + `hof 1` + continue warp 落 Pallet Town (4,8)）与 m30 的自跑链
+（BILL→渡轮→一岛→CELIO 初会）在**一个进程**里一次走完（`/tmp/m1074/gates/tail1.log`）。
+**整趟真档上的证据**（2026-10-05 19:00，take-17）：**单链抓档 exit=0 / PASS —— 30/30
+里程碑 + 全部子边界、885 战 / 38 白屏 / 10330.0 s**，其中 m29 写档
+`m29_game_clear` `7ce545705504`（Pallet Town (4,8)、`hof 1`、`FLAG_SYS_GAME_CLEAR`）、
+**m30 `m30_sevii_first_trip` `88ab6043d899`**（METEORITE + TRI PASS +
+`VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F == 1`）；对拍（vs 抓前 86 档快照）全绿：
+new 87 档、`UNEXPECTED` 0、`missing` []、`added ['m30_sevii_first_trip']`
+（`/tmp/m1074/gates/capture17.log`、`/tmp/m1074/gates/chain17.status`）。
+**片尾那一步也归位了**：roll 结束时玩家落在 **continue warp**（Pallet Town (4,8)）——
+`CB2_Credits` 的最后一拍是软复位 + Continue（`src/credits.c:745-750` +
+`src/overworld.c:1706-1712` + `post_battle_event_funcs.c:31-33`）；这不是风格问题，是
+**本仓库 Route 23 从联盟往南走不通**（北迷宫唯一的南向出口是冠军之路的单向落洞，
+BFS 实测从 (11,0) 可达 222 格、到不了 y=33 以下），m30 只能从"存档继续"的位置起步。
+原作链、两处顺带对齐（`FLAG_GOT_RUBY` / `FLAG_RECOVERED_SAPPHIRE`）、票从 Celio 搬到
+**名人堂**（`post_battle_event_funcs.c:53-63` 的 rev-0xA 块）与遗留见
+`docs/regression-m1074/notes.md`。
+
+**m22 的 12→15 路改成"逃野生"姿势（M1074）**：`road_to_fuchsia` 新增 `flee` 形参，
+m22 的 `to_fuchsia` 传 `flee=True`（草丛的野生战逃跑、视线锥里的训练家照打），
+m22 的梯子 3 → 5。起因是抓档 take-4 在这条路白屏三次（`docs/regression-m1074/notes.md`
+§6.2：钱在 m20/m21 的梯子上烧光，然后 15 个训练家 + 四个路由的草丛把队伍耗死）；
+修后 `--from m22a_route12 --until m22_surf_hm` **PASS 503.2 s / 14 战 / 1 白屏**。
+
+**m22 的 12→15 路补第三处（M1074）**：`road_to_fuchsia(..., flee=True)` 的
+视线锥训练家战改用 `ROAD_GAUNTLET_OPTS = {"revive": True, "follow_lead": True}`
+（野生仍逃）—— 主将在长路上中途升级会让默认的瓶子规则停止喝药（M1062 的
+`follow_lead` 账），这正是"袋里还有 6 瓶却打光"的形状；同档重跑
+**PASS 209.0 s / 15 战 / 0 白屏**（修前 503.2 s / 1 白屏）。
+
+**m25（BLAINE）的梯子加长（M1074）**：`attempts` 12 → 24。抓档 take-6 在这里用尽
+12 次：前 ~5 次有答题门的奖金和瓶子，每次白屏都把整只钱包罚光，第 6 次起裸打，
+12 次用完就抛白屏（11:50 那趟改动前同款配置赢过，是骰子）。红莲买不到 X 道具
+（满金市 5F 是唯一货架），所以这条腿能动的只有梯子长度。修后
+`--from m24_secret_key --until m25_volcano_badge` **PASS 35.3 s / 2 战 / 0 白屏**。
+逐条见 `docs/regression-m1074/notes.md` §6.3。
+
+**m25 的"抽签仪式"（M1074）：本端口的战斗骰子是 draws 的函数**。`rng` 用**常量种子**
+（`EncounterRng::new(0x1F2E3D4C)`，`game.rs:14178`）+ GBA LCG 每 draw 前进一格，而战斗的
+种子是开打时从它抽的（`self.rng.next(0xFFFF_FFFF)` → `Battle::new(..., seed)`，
+`game.rs:28397/30943`）⇒ **一场仗的骰子只取决于"在它之前抽了多少次"**。于是抓档端到端
+确定性（六趟抓档逐档 sha256 相同）、同一梯子的结构相同的尝试**重放同一串骰子**
+（m25 连输 24 次），而**帧/idle 完全没用**（实测 `g.step(900)` 与 `g.step(0)` 同结果）。
+只有 battle / fishing / 水上一格（`roll_water`）会抽；镇/馆里走路不抽
+（`encounters.rs:275-277` 提前返回）。修法：m25 的梯子从第 2 次尝试起在红莲北岸
+**钓 `2×attempt+1` 竿**（每尝试一个独立的 draws 状态）。实测（同档新进程探针）：
+`casts=0/1/12` 赢、`2/4/6/8/10` 输 ⇒ **每换一次 draws 约 3/8 赢面**；第一版
+`1+attempt%3` 只有 3 个状态循环，连输 11 次（正常）。逐条见
+`docs/regression-m1074/notes.md` §6.5/§6.6。
+
+**抓档自检的口径改了（M1074）**：`capture_checkpoint` 的"这道档动没动"原来比**字节数**
+（"与上一档同尺寸就是没动"），2026-10-04 那趟抓档死在它的盲区上 —— `m20_silph_co` 与
+`m20d_giovanni` 都是 **24167 字节**，可内容明明动了：`map` 从 `SilphCo_11F` 走到
+`SaffronCity`（两个名字都 11 字符）、`(9,10)` → `(33,31)`、朝向 1 → 0、party 也不同。
+现在改成 **内容指纹**：`checkpoint_fingerprint` = 存档 JSON 去掉每帧都在动的计数器
+（`play_frames`/`total_steps`/`ledges_hopped`/`vs_seeker_steps`/`game_stats`/
+`escape_warp`/`repel_steps`/`safari_steps`）后 `sort_keys` 取 sha256，里程碑要求它
+与上一档**不同**（子边界照旧豁免；写入检查 `before != after` 保留）。不是"比上一档的
+sha256" —— 存档每次 save 都带帧钟，那样写等于永远通过。验证：旧档全集 86 个档按抓取
+顺序配出的 29 对里程碑**零碰撞**、m20 那对放行、`--until m03_to_viridian` 的真抓档冒烟
+PASS。逐条见 `docs/regression-m1074/notes.md` §5.5。
+
+**柜台的 99 上限：买法要分块（M1074，take-15 的教训）**：本端口商场的数量行走位上限是
+**99**（`ShopMenu` 的数量行，`game.rs` 的 `(money / price).min(99)` 是同一个口径）。
+`shop_buy(item, qty)` 是把数量**走到 qty** 再确认的，qty > 99 时走位永远锁不上、钱一分不动
+（`bought 0xX_ATTACK, wanted 100 (money 74432 -> 74432)`，take-15 就死在 Celadon 5F 的
+X 柜台）。规矩：**任何一次买超过 99 件的调用都要按 `MART_MAX_PER_BUY`（99）分块**；
+`saffron_mart` 的 HYPER 从 M1068 起就这么做，`celadon_x_items` 的三行
+（X_ATTACK/GUARD_SPEC/X_DEFEND）在 M1074 补上 —— n ≤ 99 时仍是**同一次**
+`shop_buy`，所以 m20 的梯子与 m27 以前的买法一个字节都没动。逐条见
+`docs/regression-m1074/notes.md` §6.9。
+
+**写档自检里"字节没动"的那一处例外（M1074，take-16 的教训）**：`capture_checkpoint`
+的"存档真的写了吗"原来只比字节（`before != after`）。take-16 的 walk 绿到 m29
+（`GAME CLEAR`、`[ok] m29`）却死在这一条上 —— `m29_game_clear` **自己**在报里程碑之前
+存过一次档（存档文件是联赛 `vars` 块唯一的读处，`playthrough_frlg.py:16052`），
+抓档再存一次自然是同一批字节。现在：**里程碑**上这条让位给紧随其后的**内容指纹**
+判据（"文件还是上一档的内容"才是它真正要抓的），**子边界**仍走字节判据（它们的内容
+本就允许不动）。语义只在一处变松：同一个 state 被里程碑自己先写过一次。逐条见
+notes §6.10。
+
+**联赛梯子的重试路径：`Whiteout` 不能再被导航兜底吞掉（M1074，tail2/tail3 的教训）**：
+`league_climb` 的 `except (Replan, AssertionError)` 原意是让"地图还在沉降时读到的假网格"
+不致命，但 `Whiteout` 是 `AssertionError` 的子类（`scripts/frlg.py:141`），于是**白屏也被
+吞掉**：梯子带着"已经团灭"的状态继续走，`m29_game_clear` 的尝试循环根本看不到它 ——
+第一次尝试输掉之后，剩下的尝试变成连续白屏空转（tail2/tail3 实测 2 分钟 20 次、
+一次 `[league] the prelude:` 都没有）。修法：`except Whiteout: raise` 放在兜底之前，
+其余（导航打嗝）行为不变。**同一档起跑的段跑每次抽同一条骰子流**（存/读档不带 rng），
+所以 m29 的并行段（`m28_indigo → m29_game_clear`）的输赢完全由这条流决定 ——
+梯子此前实测是高方差（take-16 整趟、tail1 都首轮全过；tail2 那条流 24 次全败）。逐条见
+notes §6.10 与 `/tmp/m1074/m29-contingency.md` §8。
+
+**联赛 prelude 的 X ATTACK 6 → 4（M1074，seg34 的量测）**：修好上面的吞并之后，
+seg34 的尝试循环有了诊断打印（队伍/钱/包/位置），证据显示**重试确实在打**、白屏照扣钱、
+队伍每次满血复活 —— 但那条流上**冠军房过不去**。prelude 的每一次 X 道具使用都是给
+对手的**免费打**，M1068 的六发 X ATTACK（九次免费打）把主将打得太低，
+BLASTOISE 的 HYDRO PUMP（~130-160）就成了必杀。用
+`/tmp/m1074/ladder_tune.py`（在进程内给 `league_champion` 的默认参数打补丁 +
+`M29_ATTEMPTS=1`，一次 45 秒）在**同一条流**上量测：**6/5/3 发全败，4 发在 floor
+0.8/0.85/0.9 下全胜** ⇒ `M29_BOOST` 改成 `(("GUARD_SPEC", 1), ("X_DEFEND", 2),
+("X_ATTACK", 4))`（`playthrough_frlg.py:15456`），源码级 seg34 复检
+**PASS 48.0 s / 5 战 / 0 白屏**，**电池 18 全量收绿：22/22 阶段、42 分 23 秒、
+`playthrough` 35/35 段 + 30/30 里程碑（seg34 = 47.3 s）、内容 41/41、oracle 79 场景严格**
+（`/tmp/m1074/gates/battery18.log`）。规矩：**梯子的 prelude 不是越长越好，
+每一次使用都要用"主将还能挨几下"来记账**。逐条见 notes §6.11。
+
 **M1073 的门控数字**（全部实测，报告在 `/tmp/m1073/gates/` 与 `/tmp/m1073/battery/`）：
 `app 1601 passed / 0 failed / 11 ignored`（+9）、`data 325 passed`（不动）、四层招式动画自检
 **四层全 PASS**（L1 356 招帧数+SFX 一致；L4 `576 impl / 155 missing / 109 names` 与 M1072 逐项相同）、

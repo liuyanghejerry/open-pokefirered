@@ -1,0 +1,85 @@
+# M1074 门控的长任务（PID / 日志 / 状态）
+
+窗口 ~2 小时，抓档与电池跨窗口，按作业单 nohup 化。**全部任务已收尾**：
+抓档 take-17 exit=0（30/30 + 全部子边界 + 对拍全绿）、电池 18 **22/22 阶段全过**。
+状态以本文件与日志为准。
+
+| 任务 | 命令 | PID | 日志 | 起始 | 状态 |
+|---|---|---|---|---|---|
+| ~~抓档 take-1~~ | `python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --output /tmp/m1074/capture` | 链 89152 | `/tmp/m1074/gates/capture.log` | 21:45:43 | **exit=1（22:23）**：`m20_silph_co` 撞上字节数启发式的误报，见 `notes.md` §5.5 |
+| ~~电池 take-1~~ | `bash scripts/battery.sh --out /tmp/m1074/battery` | 链 89152 | `/tmp/m1074/gates/battery.log` | 22:23 | **21/22 PASS**（26 分 43 秒）：唯一红的是 `playthrough`（checkpoint 集缺 `m30a_sail`/`m30b_harbor`，抓档半途而废的预期后果）|
+| ~~抓档 take-2/take-3~~ | `... --output /tmp/m1074/capture{2,3}` | 链 64807 / 73230 | `gates/capture2.log` / `gates/capture3.log` | 22:50 / 22:59 | **手动叫停**：§5.6 那处（m30 的切点）在开跑后被照出，继续跑也会在最后一个里程碑上红 |
+| ~~抓档 take-4~~ | `... --output /tmp/m1074/capture4` | 链 74922 | `/tmp/m1074/gates/capture4.log` | 23:01:50 | **exit=1（00:03:28）**：**23:45:56 过了 m20**（§5.5 的原地验证）、**m21 也过了**（那一段钱 0、X 道具 0，硬打过去），最后死在 **m22 的骰子**上（Whiteout，3405.6 s / 21 里程碑 / 704 战 / 24 白屏；钱在 m20 的梯子后剩 4100，m21 花光，m22 上路无补给）—— 见 notes §6.3 |
+| ~~电池 take-4~~ | `bash scripts/battery.sh --out /tmp/m1074/battery4` | 链 74922 | `/tmp/m1074/gates/battery4.log` | 00:03 | **手动叫停（00:05）**：take-4 的抓档已红，这趟电池的 `playthrough` 只会重复 take-1 那个红，没必要占着 mGBA 的共享脚本文件 |
+| ~~抓档 take-5~~ | `... --output /tmp/m1074/capture5` | 链 26055 | `/tmp/m1074/gates/capture5.log` | 00:05:45 | **手动叫停（00:50）**：m10..m15 与 take-4 逐档同 sha256（同一份骰子的复演），会在 m22 再撞一次同一面墙 |
+| ~~抓档 take-6~~ | `... --output /tmp/m1074/capture6` | 链 60585 | `/tmp/m1074/gates/capture6.log` | 00:50:10 | **exit=1（02:02:30）**：m22 过了（司机修法生效），死在 **m25**（12 次尝试用尽；钱在 ~第 6 次后归零、此后裸打）—— 见 notes §6.2 |
+| **驱动修法（m25）** | m25 的 `attempts` 12 → 24（见 notes §6.2） | — | `/tmp/m1074/gates/m25fix.log` | — | **验证 PASS**：`--from m24_secret_key --until m25_volcano_badge` **35.3 s / 2 战 / 0 白屏 / reached ["m25"]** |
+| **驱动修法（m22）** | `road_to_fuchsia(..., flee=True)` + m22 的 `attempts` 3→5（见 notes §6.2） | — | `/tmp/m1074/gates/m22fix.log` | — | **验证 PASS**：`--from m22a_route12 --until m22_surf_hm` **503.2 s / 14 战 / 1 白屏 / reached ["m22"]** |
+| ~~抓档 take-9~~ | `... --output /tmp/m1074/capture9` | 链 18875 | `/tmp/m1074/gates/capture9.log` | 02:13:00 | **exit=1（03:26:44）**：过了 m22（+m23/m24），死在 m25 —— 24 次尝试**重放了同一串骰子**（§6.4）；同档的**分段**跑却 16.2 s 就赢 |
+| **驱动修法（m25 的骰子串）** | 第 2 次尝试起进门多等 `37 + 11*attempt` 帧（见 notes §6.4） | — | — | — | 已落地 |
+| ~~抓档 take-10~~ | `... --output /tmp/m1074/capture10` | 链 70954 | `/tmp/m1074/gates/capture10.log` | 03:31:47 | **exit=1（04:42:58）**：过了 m22/m23/m24，m25 又是 24 次全白屏（与 take-9 **逐档 sha256 相同**，50 白屏）—— 见 notes §6.5 |
+| **驱动修法（m25 的喝药阈值）** | `blaine_battle(..., floor=…)`，梯子按尝试取 0.6 / 0.65 / 0.7 | — | — | — | 实测是杠杆：同档 `floor=0.6` 赢、`0.85` 输（notes §6.5）|
+| ~~抓档 take-11~~ | `... --output /tmp/m1074/capture11` | 链 20925 | `/tmp/m1074/gates/capture11.log` | 04:51:35 | **exit=1（06:03:34）**：过了 m22/m23/m24，m25 又是 24 次全白屏（与 take-9/10 同 50 白屏）—— floor 杠杆翻不动线性串，见 notes §6.5 |
+| 电池 take-11 | `bash scripts/battery.sh --out /tmp/m1074/battery11` | 链 20925 | `/tmp/m1074/gates/battery11.log` | 06:03 | **已按下（06:04:24）**：抓档红 ⇒ `playthrough` 段必红（档集里 m29/m30 不在），不占机器；机器现在**空闲**，等下一片的修法 |
+| 链条状态 | 链 20925 | — | `/tmp/m1074/gates/chain11.status` | 04:51:35 | **done**（capture11 exit=1、battery11 exit=143）|
+| **驱动修法（m25 的抽签仪式）** | `cinnabar_draw_ritual`：第 2 次尝试起在红莲北岸钓 1-3 竿（`cast_rod`+`reel_in`，咬钩就 `road_flee`）——本端口 `rng` 是**常量种子**（`game.rs:14178`）按 draws 前进，钓鱼是"不离开岛就能加 draws"的那一手（见 notes §6.5）| — | — | — | 探针验证：仪式 0.8 s 跑通、随后的 BLAINE 仍能赢（10.1 s）|
+| ~~抓档 take-12~~ | `... --output /tmp/m1074/capture12` | 链 76345 | `/tmp/m1074/gates/capture12.log` | 06:06:57 | **手动叫停（07:17）**：仪式第一版 `1+attempt%3` 只有 3 个状态在循环，m25 连输 11 次（正常概率） |
+| **win-rate 实测** | 同档新进程探针：`casts=0/1/12` 赢、`2/4/6/8/10` 输 | — | `/tmp/m1074/wr*` | — | ⇒ 每次换 draws 约 **3/8 赢面**；仪式改成 `2×attempt+1`（每尝试一个独立状态）|
+| ~~抓档 take-13~~ | `... --output /tmp/m1074/capture13` | 链 37987 | `/tmp/m1074/gates/capture13.log` | 07:18:01 | **exit=1（10:05:25）**：**m25 第 13 次尝试（27 竿）拿下** ✓、**m26/m27（58 轮农场）/m28 全过** ✓，死在 **m29**（16 次尝试、包被吃空、后段裸打）—— 见 notes §6.7 |
+| **驱动修法（m29 钱包）** | `SEEKER_KIT_X_ATTACK` 55→100、`X_DEFEND` 32→24、`HYPER` 130→100；`M29_ATTEMPTS` 16→24 | — | — | — | 落地（同钱包重排）|
+| ~~抓档 take-14~~ | `... --output /tmp/m1074/capture14` | 链 68583 | `/tmp/m1074/gates/capture14.log` | 10:06:49 | **手动叫停（10:07:5x）**：我在清理 battery13 的残留时用了 `pkill -f target/release/firered-app`，把这一趟的**游戏进程也杀了**（日志里 `transport stall … reconnecting`）——教训记在 §6.7 末尾：清残留别用宽匹配 |
+| 抓档 take-15 | `python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --output /tmp/m1074/capture15` | 链 **69827**（抓档本体 69829）| `/tmp/m1074/gates/capture15.log` | 10:07:51 起 | **exit=1（12:52:41）**：m01..m26 全过 ✓（与 take-13 **逐行相同**、m25 又是第 13 次尝试 27 竿）、58 轮农场全过（终点钱 ¥216,632 与 take-13 同），**死在 m27 的柜台**：`bought 0xX_ATTACK, wanted 100 (money 74432 -> 74432)` —— 见下 |
+| ↳ take-15 现场（11:30） | — | — | 同上 | — | `capture15.log` 前 293 行与 `capture13.log` 前 293 行**逐行相同**（只差 `t=` 计时/`money` 显示），m26 档 `1d4803abfb58` —— 骰子链与 take-13 完全重合，m22 三处修法没改动任何档 |
+| ↳ **根因** | `celadon_x_items`（`playthrough_frlg.py:7483`）把 `shop_buy("X_ATTACK", 100)` 一次下出去，而**柜台的数量行上限是 99**（M1068 已经在 `saffron_mart` 踩过：`bought 0xHYPER_POTION, wanted 130`）；数量走位在 1..99 之间回绕、永远锁不上，钱一动不动 | — | — | — | 与 m29 钱包同一处改动的副作用（55→100 跨过了 99）|
+| **驱动修法（99 上限分块）** | `celadon_x_items` 的三行（X_ATTACK/GUARD_SPEC/X_DEFEND）照 `saffron_mart` 的 `MART_MAX_PER_BUY=99` 分块；n≤99 时行为与原来**完全一致**（一次 `shop_buy`）| — | — | — | `python3 -m py_compile scripts/playthrough_frlg.py` ✓ |
+| **tail1 探针（改后）** | `--from m27e_seeker8 --until m30_sevii_first_trip --checkpoints scripts/playthrough-checkpoints --output /tmp/m1074/tail1` | 本体 68802 | `/tmp/m1074/gates/tail1.log` | 12:56:27 起 | **exit=0（13:02:58）PASS 370.8 s / 16 战 / 0 白屏 / reached ["m27","m28","m29","m30"]**：柜台买到 `money 2832, bag ['HYPER_POTIONx100','REVIVEx10','X_ATTACKx100','X_DEFENDx24']`（与预案算的 213,800 分文不差）、**m29 的梯子首轮全过**（LORELEI→BRUNO→AGATHA→LANCE→冠军，主将 L72→L75）、m30 整条链（BILL→帆船→一岛→CELIO 初会、METEORITE+TRI PASS+var 1）✓ |
+| 抓档 take-16 | `python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --output /tmp/m1074/capture16` | 链 **74773**（抓档本体 74776）| `/tmp/m1074/gates/capture16.log` | 13:05:31 起 | **exit=1（15:56:47）**：m01…m28 全过 ✓（与 take-15 逐行相同；m20_silph_co `840ac2cfc885`/m20d_giovanni `ee5f55ec9914` 同尺寸那对过了内容判据）、农场终点 ¥216,632、**柜台按分块买通**（`money 2832, bag ['HYPER_POTIONx100','REVIVEx10','X_ATTACKx100','X_DEFENDx24']`）、**m29 梯子首轮全过**（LORELEI→BRUNO→AGATHA→LANCE→冠军，`GAME CLEAR`、hof 1、continue warp 落 PalletTown (4,8)、`[ok] m29 t=10419.8s`）—— **死在 m29 的写档那一步**：`checkpoint m29_game_clear: …/play.json is byte-identical to what it was before the save (35519 bytes) — the save did not write` |
+| ↳ **根因（不是骰子、不是游戏）** | `m29_game_clear` 自己先 `g.save()` 了一次（存档文件是联赛 `vars` 块唯一的读处，`playthrough_frlg.py:16052`），紧接着抓档的 `g.save()` 写出的字节与它完全相同 ⇒ 我 M1074 加的那条"写档必须动字节"自检误报。walk 本身是绿的（GAME CLEAR 已打印）| — | — | — | take-15 的两处修法都在里面且生效 |
+| **驱动修法（写档自检让位内容判据）** | `capture_checkpoint`：`before == after` 时不再一律报错——里程碑（`content_must_move`）改由紧接着的**内容指纹**判据裁决（"存档还是上一档的内容"才是它要抓的），子边界仍走字节判据（它们的内容本就允许不动）| — | — | — | 语义与原来只有一处不同：**同一个 state 被里程碑自己先写过一次**的情形放行 |
+| **驱动新增 `--write-set`（补档路径）** | `--from` 的段跑默认仍**只读**（电池的并行段共用一套档集，必须保持）；`--write-set` 显式打开"把本段的抓档写回档集"，专门用于"整趟死在某个边界、用本段补齐它" | — | — | — | 写回的是**同一套抓档代码**（boundary hook + 里程碑 capture），manifest 的 `command` 也会记上 `--write-set` |
+| **tail2/tail3 探针（同档同流）** | `--from m28_indigo --until m30_sevii_first_trip --write-set --output /tmp/m1074/tail2`（tail3 = chain16c 的重试）| 26803 / 27898 | `/tmp/m1074/gates/tail2.log`、`tail3.1.log` | 16:01:56 / 16:06:08 起 | **两次抽到同一条流**（`m29d_lance` 都是 `5bea9100cbf4`、失败形状逐行相同）⇒ 同档重跑**换不了骰子**；这条流上第 1 次四天王全倒、冠军房输掉，之后 23 次尝试退化成连续白屏（2 分钟 20 次、落点从 Center 门口变柜台前、连 `prelude` 都不打印）—— 梯子高方差 + 重试路径 bug，见 notes §6.10 与预案 §8 |
+| **驱动修法（`league_climb` 把 Whiteout 放行）** | `Whiteout` 是 `AssertionError` 子类，原来被 `except (Replan, AssertionError)` 一起吞掉 ⇒ 白屏不冒到 `m29_game_clear` 的尝试循环、重试退化成空转。现在 `except Whiteout: raise` 放在前面，其余（导航打嗝）行为不变 | — | — | — | `py_compile` ✓；只在"第一次尝试输掉"之后才有行为差异 |
+| 抓档 take-17 | `python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --output /tmp/m1074/capture17` | 链 **28596**（抓档本体 28598）| `/tmp/m1074/gates/capture17.log` | 16:08:31 起 | **exit=0（19:00:43）PASS**：**30/30 里程碑** + 全部子边界，`battles 885 / whiteouts 38 / wall_seconds 10330.0`；m01…m26 与 take-16 逐档同 sha，柜台 `money 2832, bag ['HYPER_POTIONx100','REVIVEx10','X_ATTACKx100','X_DEFENDx24']`、m29 梯子首轮全过、**m29 的写档这次真的落了**（`[ckpt] m29_game_clear: 35519 bytes, sha256 7ce545705504`）、**m30 首次在整趟真档上跑通**（`[ckpt] m30_sevii_first_trip: 36528 bytes, sha256 88ab6043d899`）|
+| ↳ 对拍（`diff_ckpt.py`） | `python3 /tmp/m1074/diff_ckpt.py`（vs `/tmp/m1074/ckpt-before`，86 档）| — | — | 19:02 | **archives old 86 → new 87、`UNEXPECTED` 0、`missing` []、`added ['m30_sevii_first_trip']`**；`m29_game_clear` 位置 `IndigoPlateau_Exterior (11,14) → PalletTown (4,8)`（片尾 continue warp，本片故意的那处）|
+| 电池 take-17 | `bash scripts/battery.sh --out /tmp/m1074/battery17` | 链 28596，抓档 exit=0 后自动接上 | `/tmp/m1074/gates/battery17.log` | 19:00:45–19:43:28 | **21/22 阶段 PASS、42 分 45 秒、`FAIL:playthrough`**：app 50 s / data 2 s / web_check / content 82 s（40/40）/ oracle 885 s（79 场景严格）/ **playthrough FAIL 1074 s（35 段里 34 过、30 里程碑齐，唯一红 seg34）** / boot 24 s / title 67 s / menu 45 s / field_move 279 s / level_up 12 s / dex 13 s / evolution 22 s / coverage / calibrate / story_text / pokemon_data / trainers_data / field_moves_table / move_anim / bgm_audit / blocking |
+| ↳ **seg34 的根因（诊断打印取证）** | 给 `m29_game_clear` 的尝试循环加诊断（队伍/钱/包/位置）后跑 `--from m28_indigo --until m29_game_clear` | 93606 | `/tmp/m1074/gates/ladderprobe.log` | 19:44 起 | 重试**确实在打**（每尝试 `GUARD_SPEC` −1、`X_DEFEND` −2、`X_ATTACK` −5~6；白屏扣钱 22,890 → 13,890 → 4,890 → 0；每次满血复活 208/208）——**墙是冠军房**：第 1 次四天王全倒、死在冠军，之后 X 道具越打越薄。这条流（同档同流）固定 ⇒ 确定性红 |
+| **策略量测（`/tmp/m1074/ladder_tune.py`）** | in-process 打补丁 + `M29_ATTEMPTS=1`，一次 45 秒：`OUTDIR 1 <floor> <n_x>` | — | `/tmp/m1074/gates/tune_*.log` | 19:47–19:55 | 同一条流上 **n_x=6 ✗（floor 0.8/0.9/0.95）、5 ✗、4 ✓（0.8/0.85/0.9 都过）、3 ✗** ⇒ prelude 的每一次使用都是给对手的**免费打**，六发把主将打得太低 |
+| **驱动修法（`M29_BOOST` X ATTACK 6 → 4）** | `playthrough_frlg.py:15456`，量测依据写在注释里 | — | — | 19:56 | 源码级复检 `--from m28_indigo --until m29_game_clear`：**PASS 48.0 s / 5 战 / 0 白屏**（`/tmp/m1074/gates/seg34check.log`）|
+| 电池 18（全绿那份）| `bash scripts/battery.sh --out /tmp/m1074/battery18` | 97702 | `/tmp/m1074/gates/battery18.log` | 19:57:35–20:40 | **22/22 阶段全过、42 分 23 秒、`PASS: 全部阶段通过`**：app 49 s（`--lib` 口径 1604/0/11）/ data 3 s（325/0）/ web_check / content 82 s（**41/41**，含 `sevii-first-trip`）/ oracle 876 s（79 场景严格）/ **playthrough 1060 s（35/35 段、30/30 里程碑、`failed: []`、846 战 / 23 白屏、最慢段 seg28 783.4 s；seg34 = 47.3 s / 5 战 / 0 白屏）** / boot 24 s / title 67 s / menu 45 s / field_move 280 s / level_up 12 s / dex 13 s / evolution 22 s / coverage 1 s / calibrate 8 s / story_text / pokemon_data / trainers_data / field_moves_table 1 s / move_anim / bgm_audit / blocking(REPORT) |
+| ~~补档 chain16c~~ | `bash /tmp/m1074/chain16c.sh` | 27895 | `/tmp/m1074/gates/chain16c.status` | 16:06:08 | **手动叫停（16:08）**：tail3 第一次已证明"重试 = 同一条流"，循环无意义 |
+| ~~链条 take-15~~ | `bash /tmp/m1074/chain15.sh` | 69827 | `/tmp/m1074/gates/chain15.status` | 10:07:51 | **done（12:55:53）**：capture15 exit=1、battery15 停在 `content` 之后被我按 PID 按下（exit=143）——它的档集缺 m27_strength 起的所有档，`playthrough` 段必红，且要占 mGBA 的共享 `visual_script.txt` 与 CPU，挡着 tail/整趟 |
+
+**抓前快照**：`/tmp/m1074/ckpt-before/`（`cp -a scripts/playthrough-checkpoints`，
+86 个档 + manifest.json，`captured_at 2026-10-04T11:50:30+0800`、`wall_seconds 8994.1`、
+`battles 681`、`whiteouts 30`、`status pass`）。对拍用：
+
+```bash
+python3 - <<'EOF'
+import json, pathlib
+old = pathlib.Path("/tmp/m1074/ckpt-before"); new = pathlib.Path("scripts/playthrough-checkpoints")
+for f in sorted(new.glob("*.json")):
+    o = old / f.name
+    if not o.exists():
+        print("new", f.name); continue
+    a, b = json.loads(o.read_text()), json.loads(f.read_text())
+    keys = ("map","x","y","money","party","bag","flags","vars","defeated_trainers","story_flags","last_heal")
+    diff = [k for k in keys if a.get(k) != b.get(k)]
+    if diff: print("diff", f.name, diff)
+EOF
+```
+允许的差异只有账目字段（money/party/bag/flags/vars/defeated_trainers/story_flags —— 骰子
+与新增的两个旗标/两张票）与 m29 起的位置（片尾 continue warp 的 4 行：m29_game_clear
+的 `map/x/y/last_heal`），驱动差异的解释见 `notes.md` §2.4/§2.6。
+
+会话内已经跑完的门控见 `notes.md` §6（单测 / 覆盖 / 内容 41/41 / m30 腿 / 旧腿 /
+`m28_indigo → m30` 一条龙 **PASS 87.2 s（reached ["m29","m30"]）**）。
+
+## 会话内另起的短任务
+
+| 任务 | 命令 | 日志 | 结果 |
+|---|---|---|---|
+| 旧腿 | `--from m25_volcano_badge --until m26_earth_badge`（读快照档） | `/tmp/m1074/gates/oldleg.log` | **PASS 32.9 s / 11 战 / 0 白屏** |
+| m29→m30 一条龙 | `--from m28_indigo --until m30_sevii_first_trip`（读快照档） | `/tmp/m1074/gates/e2e.log` | **PASS 87.2 s / 11 战 / 2 白屏 / reached ["m29","m30"]** |
+| 内容回归全集 | `python3 scripts/content_regression.py --output /tmp/m1074/content-full` | `/tmp/m1074/gates/content.log` | **41/41 PASS（68.6 s）** |
+| m30 腿（改后重跑） | `--from m29_game_clear --until m30_sevii_first_trip` | `/tmp/m1074/seg5`（无日志文件，命令见 notes §6） | **PASS 8.3 s / 2 战 / 0 白屏 / reached ["m30"]** |
+| m29→m30 一条龙（改后重跑） | `--from m28_indigo --until m30_sevii_first_trip` | `/tmp/m1074/gates/e2e2.log` | **PASS 86.7 s / 11 战 / 2 白屏 / reached ["m29","m30"]** |
