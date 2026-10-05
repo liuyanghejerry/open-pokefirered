@@ -968,7 +968,16 @@ pub fn calc_base_damage_ctx(
             | "TYPE_STEEL"
     );
     let (atk, def) = if physical {
-        let mut a = attacker_stages.apply(StatKind::Attack, attacker.attack);
+        // CHOICE BAND multiplies the physical Attack *stat* by 1.5 before the
+        // stage modifier (`CalculateBaseDamage`, src/pokemon.c:2463-2464:
+        // `attack = (150 * attack) / 100` — the special branch reads spAttack,
+        // so only physical moves are boosted).
+        let raw_attack = if attacker.held_item.as_deref() == Some("CHOICE_BAND") {
+            attacker.attack * 150 / 100
+        } else {
+            attacker.attack
+        };
+        let mut a = attacker_stages.apply(StatKind::Attack, raw_attack);
         if matches!(attacker_status, StatusCondition::Burn) {
             a /= 2; // burn halves physical attack
         }

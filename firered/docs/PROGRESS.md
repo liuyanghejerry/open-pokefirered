@@ -3,7 +3,30 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1074，2026-10-04）：m30 开线 —— 一岛初会（Sevii 后日谈第一段）**
+**当前状态（M1075，2026-10-05）：战斗机制审计第三批 —— 道具侧 + 天气/地形**
+—— 先只读审计（`docs/regression-m1075/notes.md` §1 两张表：**天气 17 项、道具 19 项**，
+每项给原作 `路径:行号` 与端口位置），再把 **10 条真偏差**修掉、每条带正/负例单测
+（单双打都查）：①SOLAR_BEAM 在雨/沙/雹减半（`src/pokemon.c:2624-2626`，两引擎）；
+②沙暴的 SAND_VEIL 豁免（`battle_script_commands.c:7225`，两引擎）；③天气招在**同种天气**
+上失败且不重置计时器（`Cmd_setrain`/`setsunny`/`setsandstorm`/`sethail`，两引擎）；
+④WEATHER_BALL 随天气改类型（`Cmd_setweatherballtype` `:9345-9367`）；⑤睡眠树果连
+NIGHTMARE 一起清（`:2757-2762`/`:2774-2779`）；⑥FOCUS_BAND **不消耗** + 抽取从"只致死"
+改成"每次伤害命中一次"（`:1587-1612`）；⑦KING'S_ROCK 补 `FLAG_KINGS_ROCK_AFFECTED` 门
+（`:2995-3007`）；⑧CHOICE_BAND 物理攻 ×1.5（`src/pokemon.c:2463-2464`，写在两引擎共用的
+`calc_base_damage_ctx`）；⑨CHOICE_BAND **锁招**（写 `:4133-4162`、读
+`battle_util.c:397-399`、换人清 `battle_main.c:2426`）；⑩BRIGHT_POWDER / LAX_INCENSE 的
+命中 `(100-param)/100`（`:1085-1090`，两引擎）；⑪按原作口径改写 1 条旧测
+（`weatherball_brick_magiccoat` 的天气段：晴天改火类型后走特攻，改用 ALAKAZAM+RATTATA
+把攻/特攻、防/特防钉平，只让"沙暴=岩"这条杠杆动，断言没放宽）。
+app **1604 → 1615 passed / 0 failed**（+11：单打 10 + 双打 1），data **325 不动**。
+门控全实测：内容 **41/41**（80.8 s）、oracle **79/79 严格**（877.0 s，唯一非零仍是
+`battle_transition_trainer` **2 px** 老账）、单腿 `m29_game_clear → m30_sevii_first_trip`
+**PASS**（9.2 s、2 战、0 白屏）、并行门 **35 段 / 30 里程碑**（781.6 s、846 战 / 23 白屏）、
+电池 **22 阶段全 PASS、42 分 22 秒、exit 0**（`/tmp/m1075/battery/`）。
+链式串行：`/tmp/m1075/gates/run_chain.sh`（PID 20108）→ 电池（PID 31306），全程
+没有两道重活并发（build 一次建成，之后跑链与电池的 release 二进制没被重编）。
+
+**上一轮（M1074，2026-10-04）：m30 开线 —— 一岛初会（Sevii 后日谈第一段）**
 —— 四件事：①`special SetPostgameFlags` 接上（原作 `src/save_location.c:105-112`，
 两个字段都只被联机读，端口按 `SetUnlockedPokedexFlags` 的先例记语义不落状态）；
 ②`special InitRoamer` 接上（兽种跟初选、L50、随机 IV；**原作那一句在 Sapphire 一幕**，

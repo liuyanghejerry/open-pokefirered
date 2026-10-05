@@ -3177,6 +3177,13 @@ pub struct Battle {
     enemy_tormented: bool,
     player_last_move: Option<String>,
     enemy_last_move: Option<String>,
+    /// `gBattleStruct->choicedMove` (include/battle.h:440) — the move a CHOICE
+    /// BAND holder is locked into. Written once by `MOVEEND_CHOICE_MOVE`
+    /// (src/battle_script_commands.c:4133-4162) and cleared by a switch-in
+    /// (`SwitchInClearSetData`, src/battle_main.c:2426) or a faint
+    /// (`FaintClearSetData`, :2490).
+    player_choiced: Option<String>,
+    enemy_choiced: Option<String>,
     /// The player's used-move history (decomp BATTLE_HISTORY.usedMoves fed by
     /// `RecordLastUsedMoveByTarget`, battle_ai_script_commands.c:458-470): the
     /// AI's `if_has_move_with_effect AI_TARGET` tests read this list, not the
@@ -3743,6 +3750,8 @@ impl Battle {
             enemy_tormented: false,
             player_last_move: None,
             enemy_last_move: None,
+            player_choiced: None,
+            enemy_choiced: None,
             player_used_moves: Vec::new(),
             player_cursed: false,
             enemy_cursed: false,
@@ -7054,6 +7063,7 @@ impl Battle {
             self.player_charged = 0;
             self.player_imprison = false;
             self.player_last_move = None;
+            self.player_choiced = None;
             self.player_last_hit_type = None;
             self.player_flash_fire = false;
             self.player_foresight = false;
@@ -7112,6 +7122,7 @@ impl Battle {
             self.enemy_charged = 0;
             self.enemy_imprison = false;
             self.enemy_last_move = None;
+            self.enemy_choiced = None;
             self.enemy_last_hit_type = None;
             self.enemy_flash_fire = false;
             self.enemy_foresight = false;
@@ -10013,6 +10024,32 @@ impl Battle {
         } else if self.enemy_uproar > 0 && enemy_move != "UPROAR" {
             enemy_move = "UPROAR".to_string();
         }
+        // CHOICE BAND: the locked move is the only one the holder may select
+        // (`CheckMoveLimitations`'s choice arm, src/battle_util.c:397-399, and
+        // the menu's `TrySetCantSelectMoveBattleScript`, :345-350). The port
+        // has no grey-out phase, so the pick is answered with the locked move
+        // instead. A lock whose move is gone or out of PP lapses
+        // (`MOVEEND_CHOICE_MOVE`'s re-scan, battle_script_commands.c:4155-4161)
+        // and STRUGGLE stays STRUGGLE.
+        let choice_lock = |b: &mut Battle, is_player: bool,
+                              pick: &mut String| {
+            let held = if is_player { &b.player } else { &b.enemy };
+            if held.held_item.as_deref() != Some("CHOICE_BAND") {
+                return;
+            }
+            let locked = if is_player { b.player_choiced.clone() } else { b.enemy_choiced.clone() };
+            let Some(locked) = locked else { return };
+            let usable = held.moves.iter().any(|(n, pp)| *n == locked && *pp > 0);
+            if usable {
+                *pick = locked;
+            } else if is_player {
+                b.player_choiced = None;
+            } else {
+                b.enemy_choiced = None;
+            }
+        };
+        choice_lock(self, true, &mut player_move_effective);
+        choice_lock(self, false, &mut enemy_move);
 
         // Priority (QUICK_ATTACK class) beats speed; ties fall to speed.
         let p_prio = pokedex.move_(&player_move_effective).map(|m| m.priority).unwrap_or(0);
@@ -10284,6 +10321,27 @@ impl Battle {
                     });
                     steps.push(Step::ShowText("It hit itself in its confusion!".into()));
                     return;
+                }
+                // MOVEEND_CHOICE_MOVE (battle_script_commands.c:4133-4162): a
+                // CHOICE BAND holder that *got to move* is locked into the move
+                // it picked (`gHitMarker & HITMARKER_OBEYS`, not STRUGGLE, no
+                // lock recorded yet). A successful BATON_PASS is exempt
+                // (:4149-4153) and is skipped here.
+                let holds_band = if attacker_is_player {
+                    b.player.held_item.as_deref() == Some("CHOICE_BAND")
+                } else {
+                    b.enemy.held_item.as_deref() == Some("CHOICE_BAND")
+                };
+                let recorded = if attacker_is_player { &b.player_choiced } else { &b.enemy_choiced };
+                if holds_band
+                    && recorded.is_none()
+                    && !matches!(mv_name.as_str(), "STRUGGLE" | "BATON_PASS")
+                {
+                    if attacker_is_player {
+                        b.player_choiced = Some(mv_name.clone());
+                    } else {
+                        b.enemy_choiced = Some(mv_name.clone());
+                    }
                 }
                 if mv_name == "METRONOME" {
                     // Cmd_metronome (battle_script_commands.c:7519-7548): roll
@@ -10633,8 +10691,20 @@ impl Battle {
             }
             // Weather moves: set 5-turn weather + message. The move overwrites
             // the permanent ability weather with its own timed bits
-            // (battle_script_commands.c:6408/7209 write the _TEMPORARY flag).
+            // (battle_script_commands.c:6408/7209 write the _TEMPORARY flag) —
+            // but only when that weather is not already up: `Cmd_setrain` /
+            // `Cmd_setsunny` / `Cmd_setsandstorm` / `Cmd_sethail`
+            // (:6427-6442, :6894-6909, :7202-7216, :7990-8005) fail with
+            // B_MSG_WEATHER_FAILED ("But it failed!", gWeatherMoveStringIds)
+            // otherwise, leaving the timer untouched.
             if let MoveEffect::SetWeather(w) = move_effect(&mv) {
+                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
+                    dyn_power: None,
+                });
+                if b.weather == w {
+                    steps.push(Step::ShowText("But it failed!".into()));
+                    return;
+                }
                 b.weather = w;
                 b.weather_turns = 5;
                 b.weather_permanent = false;
@@ -10644,9 +10714,6 @@ impl Battle {
                     3 => "A sandstorm brewed!",
                     _ => "It started to hail!",
                 };
-                steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
-                    dyn_power: None,
-                });
                 steps.push(Step::ShowText(name.into()));
                 return;
             }
@@ -12470,6 +12537,26 @@ impl Battle {
                     * abilities::accuracy_percent(atk_ability, def_ability, b.eff_weather())
                     / 100;
             }
+            // The *defender's* EVASION_UP hold item (BRIGHT_POWDER param 10,
+            // LAX_INCENSE param 5) scales the finished accuracy down by
+            // `(100 - param)/100` — the last step of `Cmd_accuracycheck`
+            // (battle_script_commands.c:1085-1090), after COMPOUND_EYES /
+            // SAND_VEIL / HUSTLE.
+            {
+                let def_item = if attacker_is_player {
+                    b.enemy.held_item.as_deref()
+                } else {
+                    b.player.held_item.as_deref()
+                };
+                let param = match def_item {
+                    Some("BRIGHT_POWDER") => 10,
+                    Some("LAX_INCENSE") => 5,
+                    _ => 0,
+                };
+                if param > 0 {
+                    acc_pct = acc_pct * (100 - param) / 100;
+                }
+            }
             // SCOPE_LENS (+1 crit stage), LUCKY_PUNCH/STICK (+2 for
             // CHANSEY/FARFETCHD) — decomp critChance accumulation.
             let held_crit = {
@@ -13579,10 +13666,27 @@ impl Battle {
                                 }
                             }
                             MoveEffect::WeatherBall => {
-                                // 100 power during any weather change.
-                                let power = if b.eff_weather() != 0 { 100 } else { 50 };
+                                // `Cmd_setweatherballtype`
+                                // (battle_script_commands.c:9345-9367): any
+                                // weather doubles the 50 power *and* retypes the
+                                // blast — rain WATER, sandstorm ROCK, sun FIRE,
+                                // hail ICE; a clear field leaves it NORMAL.
+                                let weather = b.eff_weather();
                                 let mut mv2 = mv.clone();
-                                mv2.power = power;
+                                mv2.power = if weather != 0 { 100 } else { 50 };
+                                let retype = match weather {
+                                    1 => Some("TYPE_WATER"),
+                                    2 => Some("TYPE_FIRE"),
+                                    3 => Some("TYPE_ROCK"),
+                                    4 => Some("TYPE_ICE"),
+                                    _ => None,
+                                };
+                                if let Some(name) = retype {
+                                    if let Some(id) = pokedex.type_id(name) {
+                                        mv2.type_id = id;
+                                    }
+                                    mv2.move_type = name.to_string();
+                                }
                                 calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
                                                 def_mon, d_stages, &mv2)
                             }
@@ -13681,13 +13785,26 @@ impl Battle {
                             ("TYPE_FIRE", (_, w)) if w > 0 => d / 2,
                             _ => d,
                         };
-                        // Weather damage modifiers (Gen3 simplified).
+                        // Weather damage modifiers (`CalculateBaseDamage`,
+                        // src/pokemon.c:2608-2636 — applied to the number the
+                        // base calc returned, i.e. after its trailing +2).
                         let d = match (b.eff_weather(), mv.move_type.as_str()) {
                             (1, "TYPE_WATER") => (d as u32 * 15 / 10).min(u16::MAX as u32) as u16,
                             (1, "TYPE_FIRE") => (d as u32 / 2) as u16,
                             (2, "TYPE_FIRE") => (d as u32 * 15 / 10).min(u16::MAX as u32) as u16,
                             (2, "TYPE_WATER") => (d as u32 / 2) as u16,
                             _ => d,
+                        };
+                        // "Any weather except sun weakens solar beam"
+                        // (src/pokemon.c:2624-2626): rain, sandstorm and hail
+                        // all halve SOLAR_BEAM's damage (sunlight alone leaves
+                        // it whole).
+                        let d = if mv_name == "SOLAR_BEAM"
+                            && matches!(b.eff_weather(), 1 | 3 | 4)
+                        {
+                            (d as u32 / 2) as u16
+                        } else {
+                            d
                         };
                         // Crit roll (decomp critcalc): only meaningful when the
                         // move actually deals damage and isn't a fixed-value
@@ -14190,20 +14307,31 @@ impl Battle {
                     if b.enemy_rage {
                         b.enemy_stages.modify(StatKind::Attack, 1);
                     }
-                    if b.enemy.hp == 0
-                        && b.enemy.held_item.as_deref() == Some("FOCUS_BAND")
-                        && b.rng.next(10) == 0
+                    // FOCUS BAND: `Cmd_adjustnormaldamage`
+                    // (battle_script_commands.c:1587-1612) draws the 10%
+                    // (`(Random() % 100) < param`) on *every* damaging hit that
+                    // reaches the script — the hit above is exactly that point
+                    // in the sequence — and the band is **not** consumed: the
+                    // save clamps the blow to `hp - 1` (`MOVE_RESULT_FOE_HUNG_ON`)
+                    // and the item stays put.
+                    if b.enemy.held_item.as_deref() == Some("FOCUS_BAND")
+                        && b.rng.next(100) < 10
+                        && b.enemy.hp == 0
+                        && b.enemy_sub == 0
                     {
                         b.enemy.hp = 1;
-                        b.enemy.held_item = None;
                         steps.push(Step::ShowText("The FOCUS BAND saved it!".into()));
                     }
-                    // KING'S_ROCK: 10% (param 10) to flinch the damaged
-                    // target (simplified: any damaging move; decomp filters
-                    // FLAG_KINGS_ROCK_AFFECTED).
+                    // KING'S_ROCK: `HOLD_EFFECT_FLINCH` — the draw comes first
+                    // (`(Random() % 100) < battlerHoldEffectParam`,
+                    // battle_script_commands.c:2995-3007), then the gate needs
+                    // a living target and a `FLAG_KINGS_ROCK_AFFECTED` move
+                    // (the ROM's `&& gBattleMoves[gCurrentMove].flags &
+                    // FLAG_KINGS_ROCK_AFFECTED`).
                     if b.enemy.hp > 0
                         && b.player.held_item.as_deref() == Some("KINGS_ROCK")
                         && b.rng.next(100) < 10
+                        && mv.kings_rock
                     {
                         b.enemy_flinched = true;
                         steps.push(Step::ShowText("The foe flinched!".into()));
@@ -14463,18 +14591,22 @@ impl Battle {
                     if b.player_rage {
                         b.player_stages.modify(StatKind::Attack, 1);
                     }
-                    if b.player.hp == 0
-                        && b.player.held_item.as_deref() == Some("FOCUS_BAND")
-                        && b.rng.next(10) == 0
+                    // FOCUS BAND, player side: same `Cmd_adjustnormaldamage`
+                    // draw (battle_script_commands.c:1587-1612) — one roll per
+                    // damaging hit, no consumption.
+                    if b.player.held_item.as_deref() == Some("FOCUS_BAND")
+                        && b.rng.next(100) < 10
+                        && b.player.hp == 0
+                        && b.player_sub == 0
                     {
                         b.player.hp = 1;
-                        b.player.held_item = None;
                         steps.push(Step::ShowText("The FOCUS BAND saved it!".into()));
                     }
                     // KING'S_ROCK / SHELL_BELL, defender side (see above).
                     if b.player.hp > 0
                         && b.enemy.held_item.as_deref() == Some("KINGS_ROCK")
                         && b.rng.next(100) < 10
+                        && mv.kings_rock
                     {
                         b.player_flinched = true;
                         steps.push(Step::ShowText("The foe flinched!".into()));
@@ -15154,11 +15286,19 @@ if item == "LEPPA_BERRY" && !move_turn {
     }
 }
 if status_cure || heal > 0 || pp_restored {
+    // The sleep berries clear the nightmare with the sleep
+    // (`HOLD_EFFECT_CURE_SLP` :2757-2762 and `HOLD_EFFECT_CURE_STATUS`'s
+    // sleep arm :2774-2779 both `status2 &= ~STATUS2_NIGHTMARE`).
+    let was_asleep = matches!(status, StatusCondition::Sleep(_));
+    let clears_nightmare = was_asleep && matches!(item.as_str(), "CHESTO_BERRY" | "LUM_BERRY");
     if is_player {
         self.player_last_consumed = self.player.held_item.clone();
         self.player.held_item = None;
         if status_cure {
             self.player_status = StatusCondition::None;
+            if clears_nightmare {
+                self.player_nightmare = false;
+            }
         }
         if heal > 0 {
             self.player.hp = (self.player.hp + heal).min(self.player.max_hp);
@@ -15173,6 +15313,9 @@ if status_cure || heal > 0 || pp_restored {
         self.enemy.held_item = None;
         if status_cure {
             self.enemy_status = StatusCondition::None;
+            if clears_nightmare {
+                self.enemy_nightmare = false;
+            }
         }
         if heal > 0 {
             self.enemy.hp = (self.enemy.hp + heal).min(self.enemy.max_hp);
@@ -15982,16 +16125,21 @@ if self.weather_turns > 0 {
     /// the same.
     fn ent_weather_chip(&mut self, pokedex: &Pokedex, is_player: bool, steps: &mut Vec<Step>) {
         if matches!(self.eff_weather(), 3 | 4) {
-    let (hp, max_hp, type_ids) = if is_player {
-        (self.player.hp, self.player.max_hp, self.player.type_ids.clone())
+    let (hp, max_hp, type_ids, ability) = if is_player {
+        (self.player.hp, self.player.max_hp, self.player.type_ids.clone(),
+         self.player.ability.clone())
     } else {
-        (self.enemy.hp, self.enemy.max_hp, self.enemy.type_ids.clone())
+        (self.enemy.hp, self.enemy.max_hp, self.enemy.type_ids.clone(),
+         self.enemy.ability.clone())
     };
     let weather = self.eff_weather();
     let immune = weather == 3
-        && type_ids.iter().any(|t| {
+        && (type_ids.iter().any(|t| {
             matches!(pokedex.type_name(*t), Some("TYPE_ROCK" | "TYPE_GROUND" | "TYPE_STEEL"))
         })
+            // `Cmd_weatherdamage`'s SAND_VEIL arm (:7225): the ability's bearer
+            // shrugs the sandstorm off whatever its types are.
+            || ability.as_deref() == Some("SAND_VEIL"))
         || weather == 4
             && type_ids.iter().any(|t| pokedex.type_name(*t) == Some("TYPE_ICE"));
     if hp > 0 && !immune {
@@ -34159,20 +34307,37 @@ mod tests {
     fn weatherball_brick_magiccoat() {
         let d = dex();
         let c = chart();
-        // WEATHER_BALL: sun boosts 50 -> 100.
+        // WEATHER_BALL: the weather doubles the 50 power *and* retypes the
+        // blast (`Cmd_setweatherballtype`, battle_script_commands.c:9345-9367),
+        // so the doubling is only isolated when both sides of the retype stay
+        // physical, neutral and STAB-free: SANDSTORM's ROCK against a plain
+        // NORMAL target (ALAKAZAM carries neither type), with the two attack
+        // stats and two defense stats pinned equal.
         let hit = |weather: u8| -> u16 {
-            let party = vec![Mon::new(&d, "SNORLAX", 30, &["WEATHER_BALL"])];
-            let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+            let party = vec![Mon::new(&d, "ALAKAZAM", 30, &["WEATHER_BALL"])];
+            let mut b = Battle::new(&d, party, "RATTATA", 22, 5);
+            b.player.attack = 200;
+            b.player.sp_atk = 200;
             b.enemy.hp = 500;
             b.enemy.max_hp = 500;
+            b.enemy.defense = 100;
+            b.enemy.sp_def = 100;
             b.enemy_status = StatusCondition::Sleep(3);
             b.weather = weather;
-            b.plan_turn(&d, &c, "WEATHER_BALL");
-            500 - b.enemy.hp
+            b.weather_turns = if weather == 0 { 0 } else { 5 };
+            b.weather_permanent = false;
+            let steps = b.plan_turn(&d, &c, "WEATHER_BALL");
+            steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { move_name, damage, .. } if move_name == "WEATHER_BALL" => Some(*damage),
+                    _ => None,
+                })
+                .unwrap_or(0)
         };
         let plain = hit(0);
-        let sunny = hit(2);
-        assert!(sunny >= plain * 2 - 4 && sunny <= plain * 2 + 4, "weather doubling ({plain} -> {sunny})");
+        let sandy = hit(3);
+        assert!(sandy >= plain * 2 - 4 && sandy <= plain * 2 + 4, "weather doubling ({plain} -> {sandy})");
         // BRICK_BREAK: a hit clears the foe's reflect.
         let party = vec![Mon::new(&d, "SNORLAX", 30, &["BRICK_BREAK"])];
         let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
@@ -35285,7 +35450,7 @@ mod tests {
         assert_eq!(b.player.type_ids, b.enemy.type_ids, "types copied");
     }
 
-    /// FOCUS_BAND: 10% chance to survive a lethal blow (consumed on save).
+    /// FOCUS_BAND: 10% chance to survive a lethal blow.
     #[test]
     fn focus_band_survives_rarely() {
         let d = dex();
@@ -35305,6 +35470,352 @@ mod tests {
             }
         }
         assert!(saves > 0, "band saves at least once in 120");
+    }
+
+    /// M1075: the FOCUS BAND is **not** consumed by its save — the ROM never
+    /// clears the item (`Cmd_adjustnormaldamage`, battle_script_commands.c:
+    /// 1587-1612 only sets `focusBanded`), so the same band may hang on again
+    /// later. The old port took the item away on the save.
+    #[test]
+    fn focus_band_is_not_consumed_by_its_save() {
+        let d = dex();
+        let c = chart();
+        let mut saves = 0usize;
+        for seed in 0..200u32 {
+            let party = vec![Mon::new(&d, "MAGIKARP", 5, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, "FEAROW", 50, seed);
+            b.enemy.hp = 500;
+            b.enemy.max_hp = 500;
+            b.player.hp = 1;
+            b.player.held_item = Some("FOCUS_BAND".into());
+            b.player.speed = 1; // enemy kills first
+            let steps = b.plan_turn(&d, &c, "TACKLE");
+            if steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "The FOCUS BAND saved it!")) {
+                saves += 1;
+                assert_eq!(
+                    b.player.held_item.as_deref(),
+                    Some("FOCUS_BAND"),
+                    "the band stays on after the save (seed {seed})"
+                );
+                assert_eq!(b.player.hp, 1, "clamped to 1 HP");
+            }
+        }
+        assert!(saves > 0, "at least one save in 200 seeds ({saves})");
+    }
+
+    /// M1075: a weather move fails when its own weather is already up
+    /// (`Cmd_setrain`/`setsunny`/`setsandstorm`/`sethail`,
+    /// battle_script_commands.c:6427-6442 / :6894-6909 / :7202-7216 /
+    /// :7990-8005) — the *timer* is not reset either; a different weather
+    /// still replaces it.
+    #[test]
+    fn a_weather_move_fails_on_its_own_weather() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "PIKACHU", 30, &["RAIN_DANCE", "SUNNY_DAY"])];
+        let mut b = Battle::new(&d, party, "SNORLAX", 40, 3);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.weather = 1;
+        b.weather_turns = 3;
+        b.weather_permanent = false;
+        let steps = b.plan_turn(&d, &c, "RAIN_DANCE");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "But it failed!")),
+            "rain on rain fails"
+        );
+        assert_eq!(b.weather, 1, "still raining");
+        // End-turn tick only: a reset would have armed five fresh turns.
+        assert_eq!(b.weather_turns, 2, "the timer was not reset");
+        // A *different* weather is a legal replacement.
+        let steps2 = b.plan_turn(&d, &c, "SUNNY_DAY");
+        assert_eq!(b.weather, 2, "sun replaced the rain");
+        assert_eq!(b.weather_turns, 4, "five armed, one spent");
+        assert!(
+            steps2.iter().any(|s| matches!(s, Step::ShowText(t) if t == "The sunlight turned harsh!")),
+            "the sun line shows"
+        );
+    }
+
+    /// M1075: SAND_VEIL's bearer takes no sandstorm chip
+    /// (`Cmd_weatherdamage`'s `ability != ABILITY_SAND_VEIL` arm,
+    /// battle_script_commands.c:7225) — including a bearer the types would
+    /// otherwise bill.
+    #[test]
+    fn sand_veil_shrugs_off_the_sandstorm() {
+        let d = dex();
+        let c = chart();
+        let run = |ability: Option<&str>| -> i32 {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, "GEODUDE", 30, 5);
+            b.player.ability = ability.map(|s| s.to_string());
+            b.enemy.hp = 500;
+            b.enemy.max_hp = 500;
+            b.enemy_status = StatusCondition::Sleep(3);
+            b.weather = 3;
+            b.weather_turns = 5;
+            b.weather_permanent = false;
+            let before = b.player.hp as i32;
+            b.plan_turn(&d, &c, "TACKLE");
+            before - b.player.hp as i32
+        };
+        let billed = run(None);
+        assert!(billed > 0, "the plain mon is buffeted ({billed})");
+        assert_eq!(run(Some("SAND_VEIL")), 0, "SAND_VEIL shrugs it off");
+    }
+
+    /// M1075: SOLAR_BEAM is halved by every weather but sunlight
+    /// ("Any weather except sun weakens solar beam", src/pokemon.c:2624-2626).
+    #[test]
+    fn solar_beam_is_halved_outside_the_sun() {
+        let d = dex();
+        let c = chart();
+        let damage_in = |weather: u8| -> u16 {
+            let party = vec![Mon::new(&d, "VENUSAUR", 30, &["SOLAR_BEAM", "TACKLE"])];
+            let mut b = Battle::new(&d, party, "GEODUDE", 30, 11);
+            b.enemy.hp = 3000;
+            b.enemy.max_hp = 3000;
+            b.enemy_status = StatusCondition::Sleep(3);
+            b.weather = weather;
+            b.weather_turns = if weather == 0 { 0 } else { 5 };
+            b.weather_permanent = false;
+            b.plan_turn(&d, &c, "SOLAR_BEAM"); // the charge turn
+            let steps = b.plan_turn(&d, &c, "TACKLE"); // the release
+            steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { move_name, damage, .. } if move_name == "SOLAR_BEAM" => Some(*damage),
+                    _ => None,
+                })
+                .unwrap_or(0)
+        };
+        let clear = damage_in(0);
+        assert!(clear > 10, "the charged blast lands ({clear})");
+        for weather in [1u8, 3, 4] {
+            assert_eq!(
+                damage_in(weather),
+                clear / 2,
+                "weather {weather} halves the blast"
+            );
+        }
+    }
+
+    /// M1075: the defender's EVASION_UP hold item — BRIGHT_POWDER (param 10)
+    /// and LAX_INCENSE (param 5) — scales the finished accuracy, the last step
+    /// of `Cmd_accuracycheck` (battle_script_commands.c:1085-1090).
+    #[test]
+    fn evasion_items_shave_the_accuracy() {
+        let d = dex();
+        let c = chart();
+        let misses = |item: Option<&str>| -> usize {
+            let mut n = 0usize;
+            for seed in 0..200u32 {
+                let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])];
+                let mut b = Battle::new(&d, party, "PIDGEY", 22, seed);
+                b.enemy.hp = 500;
+                b.enemy.max_hp = 500;
+                b.enemy_status = StatusCondition::Sleep(3);
+                b.enemy.held_item = item.map(|s| s.into());
+                let steps = b.plan_turn(&d, &c, "TACKLE");
+                if steps.iter().any(|s| matches!(s, Step::Attack { move_name, missed, .. } if move_name == "TACKLE" && *missed)) {
+                    n += 1;
+                }
+            }
+            n
+        };
+        // TACKLE is a 95-accuracy move, so the bare misses are the baseline.
+        let bare = misses(None);
+        let powder = misses(Some("BRIGHT_POWDER"));
+        let incense = misses(Some("LAX_INCENSE"));
+        assert!(bare > 0, "the baseline whiffs at all ({bare}/200)");
+        assert!(incense > bare, "LAX_INCENSE adds its 5% ({bare} -> {incense})");
+        assert!(powder > incense, "BRIGHT_POWDER adds 10% ({incense} -> {powder})");
+    }
+
+    /// M1075: CHOICE_BAND — the physical Attack stat is ×1.5
+    /// (`CalculateBaseDamage`, src/pokemon.c:2463-2464) and the holder is
+    /// locked into the move it used (`MOVEEND_CHOICE_MOVE`,
+    /// battle_script_commands.c:4133-4162), a lock a switch clears.
+    #[test]
+    fn choice_band_boosts_and_locks() {
+        let d = dex();
+        let c = chart();
+        let damage = |item: Option<&str>, mv: &str| -> u16 {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE", "EMBER"])];
+            let mut b = Battle::new(&d, party, "GEODUDE", 30, 7);
+            b.enemy.hp = 3000;
+            b.enemy.max_hp = 3000;
+            b.enemy_status = StatusCondition::Sleep(3);
+            b.player.held_item = item.map(|s| s.into());
+            let steps = b.plan_turn(&d, &c, mv);
+            steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { move_name, damage, .. } if move_name == mv => Some(*damage),
+                    _ => None,
+                })
+                .unwrap_or(0)
+        };
+        let plain_phys = damage(None, "TACKLE");
+        let band_phys = damage(Some("CHOICE_BAND"), "TACKLE");
+        assert!(plain_phys > 0 && band_phys > plain_phys, "physical hit grows ({plain_phys} -> {band_phys})");
+        assert!(band_phys <= plain_phys * 3 / 2 + 1, "…but only by half");
+        // The special side reads spAttack, which the band does not touch.
+        assert_eq!(
+            damage(Some("CHOICE_BAND"), "EMBER"),
+            damage(None, "EMBER"),
+            "a special move is untouched"
+        );
+        // The lock: TACKLE first, then GROWL is answered with TACKLE.
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE", "GROWL"])];
+        let mut b = Battle::new(&d, party, "MAGIKARP", 5, 3);
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b.player.held_item = Some("CHOICE_BAND".into());
+        b.player.speed = 500;
+        b.plan_turn(&d, &c, "TACKLE");
+        assert_eq!(b.player_choiced.as_deref(), Some("TACKLE"), "the band recorded the move");
+        let steps = b.plan_turn(&d, &c, "GROWL");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::Attack { move_name, .. } if move_name == "TACKLE")),
+            "the locked move is used"
+        );
+        assert!(
+            !steps.iter().any(|s| matches!(s, Step::ShowTextPage(_, t) if t.contains("GROWL"))),
+            "GROWL never went out"
+        );
+        // A switch-in wipes the lock (`SwitchInClearSetData`,
+        // src/battle_main.c:2426).
+        b.switch_in_clear(true, false);
+        assert!(b.player_choiced.is_none(), "the bench clears the choice");
+    }
+
+    /// M1075: the foe's own CHOICE_BAND locks it too — the AI's pick is
+    /// answered with the recorded move.
+    #[test]
+    fn the_foes_choice_band_locks_its_ai_pick() {
+        let d = dex();
+        let c = chart();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])];
+        let mut b = Battle::new(&d, party, "MAGIKARP", 30, 3);
+        b.player.hp = 3000;
+        b.player.max_hp = 3000;
+        b.player.speed = 500;
+        b.enemy.hp = 3000;
+        b.enemy.max_hp = 3000;
+        b.enemy.moves = vec![("TACKLE".into(), 30), ("SPLASH".into(), 30)];
+        b.enemy.held_item = Some("CHOICE_BAND".into());
+        b.enemy.speed = 1;
+        b.plan_turn(&d, &c, "TACKLE");
+        let locked = b.enemy_choiced.clone();
+        assert!(locked.is_some(), "the foe locked something");
+        let steps = b.plan_turn(&d, &c, "TACKLE");
+        assert!(
+            steps.iter().any(|s| matches!(s, Step::Attack { attacker_is_player: false, move_name, .. } if Some(move_name) == locked.as_ref())),
+            "the foe repeats its locked move"
+        );
+    }
+
+    /// M1075: the sleep berries clear the NIGHTMARE with the sleep
+    /// (`HOLD_EFFECT_CURE_SLP` :2757-2762, `HOLD_EFFECT_CURE_STATUS`'s sleep
+    /// arm :2774-2779) — and LUM's *non*-sleep cures leave the flag alone.
+    #[test]
+    fn the_sleep_berries_clear_the_nightmare() {
+        let d = dex();
+        let c = chart();
+        let run = |item: &str, status: StatusCondition, nightmare: bool| -> (StatusCondition, bool) {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, "PIDGEY", 22, 5);
+            b.enemy.hp = 500;
+            b.enemy.max_hp = 500;
+            b.enemy_status = StatusCondition::Sleep(3);
+            b.player_status = status;
+            b.player_nightmare = nightmare;
+            b.player.held_item = Some(item.into());
+            b.plan_turn(&d, &c, "TACKLE");
+            (b.player_status, b.player_nightmare)
+        };
+        assert_eq!(
+            run("CHESTO_BERRY", StatusCondition::Sleep(2), true),
+            (StatusCondition::None, false),
+            "CHESTO wakes it and the nightmare goes"
+        );
+        assert_eq!(
+            run("LUM_BERRY", StatusCondition::Sleep(2), true),
+            (StatusCondition::None, false),
+            "LUM's sleep arm does the same"
+        );
+        assert_eq!(
+            run("LUM_BERRY", StatusCondition::Poison, true),
+            (StatusCondition::None, true),
+            "a poison cure is not a sleep cure"
+        );
+    }
+
+    /// M1075: KING'S_ROCK's flinch needs `FLAG_KINGS_ROCK_AFFECTED`
+    /// (battle_script_commands.c:2995-3007 checks the flag *after* the 10%
+    /// draw, so the RNG stream is unchanged by the gate).
+    #[test]
+    fn kings_rock_needs_the_move_flag() {
+        let d = dex();
+        let c = chart();
+        assert!(!d.move_("EMBER").unwrap().kings_rock, "EMBER carries no flinch flag");
+        assert!(d.move_("TACKLE").unwrap().kings_rock, "TACKLE does");
+        let flinches = |mv: &str| -> usize {
+            let mut n = 0usize;
+            for seed in 0..300u32 {
+                let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE", "EMBER"])];
+                let mut b = Battle::new(&d, party, "PIDGEY", 22, seed);
+                b.enemy.hp = 500;
+                b.enemy.max_hp = 500;
+                b.enemy_status = StatusCondition::Sleep(3);
+                b.player.held_item = Some("KINGS_ROCK".into());
+                let steps = b.plan_turn(&d, &c, mv);
+                if steps.iter().any(|s| matches!(s, Step::ShowText(t) if t == "The foe flinched!")) {
+                    n += 1;
+                }
+            }
+            n
+        };
+        assert!(flinches("TACKLE") > 0, "the flagged move flinches sometimes");
+        assert_eq!(flinches("EMBER"), 0, "an unflagged move never does");
+    }
+
+    /// M1075: WEATHER_BALL retypes with the weather
+    /// (`Cmd_setweatherballtype`, battle_script_commands.c:9345-9367).
+    #[test]
+    fn weather_ball_retypes_with_the_weather() {
+        let d = dex();
+        let c = chart();
+        let shot = |weather: u8| -> (u16, u16) {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &["WEATHER_BALL"])];
+            let mut b = Battle::new(&d, party, "GEODUDE", 30, 11);
+            b.enemy.hp = 3000;
+            b.enemy.max_hp = 3000;
+            b.enemy_status = StatusCondition::Sleep(3);
+            b.weather = weather;
+            b.weather_turns = if weather == 0 { 0 } else { 5 };
+            b.weather_permanent = false;
+            let steps = b.plan_turn(&d, &c, "WEATHER_BALL");
+            steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { move_name, damage, eff_x10, .. } if move_name == "WEATHER_BALL" => {
+                        Some((*damage, *eff_x10))
+                    }
+                    _ => None,
+                })
+                .unwrap_or((0, 0))
+        };
+        let clear = shot(0);
+        assert_eq!(clear.1, 5, "NORMAL vs ROCK/GROUND is a quarter");
+        let rain = shot(1);
+        assert_eq!(rain.1, 40, "rain retypes it WATER: 4x on ROCK/GROUND");
+        let sun = shot(2);
+        assert_eq!(sun.1, 5, "sun retypes it FIRE: a quarter there");
+        assert!(rain.0 > clear.0, "the retype moves the damage ({clear:?} -> {rain:?})");
     }
 
     /// Hold-item berries: PECHA_BERRY cures poison, ORAN_BERRY heals 10 HP
