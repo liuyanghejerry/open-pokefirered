@@ -5582,11 +5582,18 @@ impl DoubleBattle {
             let (dmg0, eff) = calc_damage_ctx(
                 dex, chart, &attacker, &a.stages, a.status.clone(), &defender, &d.stages, &mv_use,
             );
-            // The ability damage modifiers the shared core does not carry:
-            // HUGE_POWER / PURE_POWER / HUSTLE / THICK_FAT / MARVEL_SCALE
-            // (the singles engine's `ability_dmg_mult`), plus FLASH_FIRE's
-            // armed ×1.5 (pokemon.c:2644).
+            // The item / ability damage modifiers the shared core does not
+            // carry: the type-boost family (SILK_SCARF / MYSTIC_WATER /
+            // SEA_INCENSE …), the species items (THICK_CLUB, LIGHT_BALL,
+            // METAL_POWDER …), HUGE_POWER / PURE_POWER / HUSTLE / THICK_FAT /
+            // MARVEL_SCALE (the singles engine's `ability_dmg_mult`), plus
+            // FLASH_FIRE's armed ×1.5 (pokemon.c:2450-2644). All of them read
+            // `mv_use`, the dynamic-type view.
+            let phys = is_physical_type(&mv_use);
             let dmg0 = (dmg0 as u32
+                * crate::battle::held_type_boost(&attacker, &mv_use.move_type) / 100
+                * crate::battle::held_species_atk_mult(&attacker, phys) / 100
+                * crate::battle::held_species_def_mult(&defender, phys) / 100
                 * crate::battle::ability_dmg_mult(&attacker, &defender, &mv_use, d.status.clone())
                 / 100
                 * abilities::flash_fire_percent(a.flash_fire, &mv_use.move_type)
@@ -5758,7 +5765,11 @@ impl DoubleBattle {
         // battlers up on the defending side the shield is worth
         // `2 * (damage / 3)` instead of `/2`: the double-battle grade.
         if !crit {
-            let screened = if is_physical_type(mv) {
+            // The screen arm sits inside `CalculateBaseDamage`, so it reads
+            // the *dynamic* type (`IS_TYPE_PHYSICAL(type)`, pokemon.c:2540 /
+            // :2590) — a rain WEATHER_BALL is blocked by LIGHT_SCREEN, a
+            // sandstorm one by REFLECT.
+            let screened = if is_physical_type(&mv_use) {
                 self.reflect[side_index(foe_side)] > 0
             } else {
                 self.light_screen[side_index(foe_side)] > 0
@@ -5806,7 +5817,16 @@ impl DoubleBattle {
             return true;
         }
         let mut ko;
-        let class_phys = is_physical_type(mv);
+        // `Cmd_datahpupdate`'s physical/special buckets
+        // (battle_script_commands.c:1751-1756/:1827/:1841) read the dynamic
+        // type — except when `F_DYNAMIC_TYPE_1` is set, which is exactly
+        // HIDDEN_POWER, so that one books against the move table's type.
+        let mv_class: &MoveData = if matches!(effect, MoveEffect::HiddenPower) {
+            mv
+        } else {
+            &mv_use
+        };
+        let class_phys = is_physical_type(mv_class);
         {
             let d = self.battler_mut(foe_side, target_slot);
             d.mon.hp = d.mon.hp.saturating_sub(dmg as u16);
@@ -6654,9 +6674,12 @@ impl DoubleBattle {
             _ => false,
         };
         let heal = if crisis && !move_turn {
+            // `HOLD_EFFECT_RESTORE_HP`'s own param (battle_util.c:2562-2572):
+            // ORAN 10, SITRUS 30, BERRY_JUICE 20 (`src/data/items.json`).
             match item.as_str() {
                 "ORAN_BERRY" => 10,
                 "SITRUS_BERRY" => 30,
+                "BERRY_JUICE" => 20,
                 _ => 0,
             }
         } else {
@@ -7181,10 +7204,30 @@ impl DoubleBattle {
     /// INTIMIDATE on entry (battle start / bench-in): both opposing
     /// battlers lose one ATTACK stage.
     /// `getmoneyreward`'s win half (src/battle_script_commands.c:5363): 4 ×
-    /// the trainer's last mon's level × the class's money multiple — the same
-    /// number the win's own "got ¥N" page prints (M713).
+    /// the trainer's last mon's level × the class's money multiple ×
+    /// `gBattleStruct->moneyMultiplier` (:5373) — the same number the win's
+    /// own "got ¥N" page prints (M713).
     pub fn prize(&self) -> u32 {
-        4 * self.enemy_max_level as u32 * self.money_mult as u32
+        4 * self.enemy_max_level as u32 * self.money_mult as u32 * self.money_multiplier()
+    }
+
+    /// `gBattleStruct->moneyMultiplier` (battle_main.c:2289 starts it at 1;
+    /// `HOLD_EFFECT_DOUBLE_PRIZE` raises it to 2 when an AMULET_COIN holder
+    /// takes the field, battle_util.c:2535-2537). Read off the active battlers
+    /// plus every party row that has been sent in.
+    pub fn money_multiplier(&self) -> u32 {
+        let holder = |m: &Mon| m.held_item.as_deref() == Some("AMULET_COIN");
+        let mut doubled = self.player.iter().any(|b| holder(&b.mon));
+        for (i, m) in self.player_party.iter().enumerate() {
+            if self.sent_in.get(i).copied().unwrap_or(false) && holder(m) {
+                doubled = true;
+            }
+        }
+        if doubled {
+            2
+        } else {
+            1
+        }
     }
 
     /// `ComputeWhiteOutMoneyLoss` as the doubles see it — what `DoWhiteOut`
@@ -12722,6 +12765,145 @@ mod tests354 {
         assert!(powder > incense, "BRIGHT_POWDER shaves 10% ({incense} -> {powder})");
     }
 
+}
+
+/// M1077 — the second batch of held items, doubles side: BERRY_JUICE's
+/// `HOLD_EFFECT_RESTORE_HP` param 20 (battle_util.c:2562-2572), SEA_INCENSE's
+/// `HOLD_EFFECT_WATER_POWER` param 5 (pokemon.c:1461-1480 + :2450-2461) and
+/// AMULET_COIN's `HOLD_EFFECT_DOUBLE_PRIZE`
+/// (`gBattleStruct->moneyMultiplier`, battle_util.c:2535-2537).
+#[cfg(test)]
+mod tests1077 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn strong(species: &str, moves: &[&str], speed: u16) -> Mon {
+        let mut m = Mon::new(&dex(), species, 40, moves);
+        m.speed = speed;
+        m.max_hp = 400;
+        m.hp = 400;
+        m
+    }
+
+    fn session(seed: u32, player_moves: &[&str], enemy_species: &str) -> DoubleBattle {
+        let d = dex();
+        let player = vec![
+            strong("CHARMANDER", player_moves, 200),
+            strong("SQUIRTLE", &["TACKLE"], 90),
+        ];
+        let mut b = DoubleBattle::new_trainer(
+            &d,
+            &player,
+            "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES",
+            20,
+            vec![
+                strong(enemy_species, &["TACKLE"], 10),
+                strong("RATTATA", &["TACKLE"], 20),
+            ],
+            seed,
+        );
+        let c = chart();
+        settle_intro(&mut b, &d, &c);
+        b
+    }
+
+    /// BERRY_JUICE heals its param (20) at ≤ 1/2 HP and is consumed; above the
+    /// line nothing happens (the ORAN/SITRUS trigger face).
+    #[test]
+    fn berry_juice_heals_in_doubles() {
+        let d = dex();
+        let c = chart();
+        let harmless = |b: &mut DoubleBattle| {
+            // GROWL deals no damage, so the only HP movement is the berry.
+            for i in 0..2 {
+                b.enemy[i].mon.moves = vec![("GROWL".to_string(), 40)];
+            }
+        };
+        let mut b = session(3, &["WATER_GUN"], "MEOWTH");
+        harmless(&mut b);
+        b.player[0].mon.held_item = Some("BERRY_JUICE".into());
+        b.player[0].mon.hp = 40;
+        b.player[0].mon.max_hp = 400;
+        b.choose_action(&d, &c, 0, "WATER_GUN", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert_eq!(b.player[0].mon.hp, 60, "+20 from the crisis line");
+        assert_eq!(b.player[0].mon.held_item, None, "the juice was drunk");
+        assert!(
+            b.messages.iter().any(|m| m.contains("regained health")),
+            "the heal line: {:?}",
+            b.messages
+        );
+        // Negative: above half HP the juice stays in the pack.
+        let mut b2 = session(3, &["WATER_GUN"], "MEOWTH");
+        harmless(&mut b2);
+        b2.player[0].mon.held_item = Some("BERRY_JUICE".into());
+        b2.player[0].mon.hp = 250;
+        b2.player[0].mon.max_hp = 400;
+        b2.choose_action(&d, &c, 0, "WATER_GUN", 0);
+        b2.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert_eq!(b2.player[0].mon.hp, 250, "no heal above the line");
+        assert_eq!(
+            b2.player[0].mon.held_item.as_deref(),
+            Some("BERRY_JUICE"),
+            "still held"
+        );
+    }
+
+    /// SEA_INCENSE's ×1.05 (`HOLD_EFFECT_WATER_POWER` param 5) lands on water
+    /// strikes and nothing else.
+    #[test]
+    fn sea_incense_boosts_water_in_doubles() {
+        let d = dex();
+        let c = chart();
+        let dealt = |item: Option<&str>| -> u32 {
+            let mut sum = 0u32;
+            for seed in 0..12u32 {
+                let mut b = session(seed, &["WATER_GUN"], "MEOWTH");
+                b.player[0].mon.held_item = item.map(|s| s.to_string());
+                b.enemy[0].mon.hp = 300;
+                b.enemy[0].mon.max_hp = 300;
+                let before = b.enemy[0].mon.hp;
+                b.choose_action(&d, &c, 0, "WATER_GUN", 0);
+                b.choose_action(&d, &c, 1, "TACKLE", 0);
+                sum += before.saturating_sub(b.enemy[0].mon.hp) as u32;
+            }
+            sum
+        };
+        let plain = dealt(None);
+        let incense = dealt(Some("SEA_INCENSE"));
+        let mystic = dealt(Some("MYSTIC_WATER"));
+        assert!(incense > plain, "SEA_INCENSE lifts water ({plain} -> {incense})");
+        assert!(
+            mystic > incense,
+            "MYSTIC_WATER's ×1.1 beats it ({incense} -> {mystic})"
+        );
+    }
+
+    /// AMULET_COIN doubles the prize (`HOLD_EFFECT_DOUBLE_PRIZE` →
+    /// `moneyMultiplier = 2`) — from the field, not from the bag.
+    #[test]
+    fn amulet_coin_doubles_the_prize_in_doubles() {
+        let mut b = session(3, &["WATER_GUN"], "MEOWTH");
+        b.money_mult = 20;
+        b.enemy_max_level = 30;
+        let base = b.prize();
+        assert_eq!(base, 4 * 30 * 20, "the class multiplier alone");
+        b.player[0].mon.held_item = Some("AMULET_COIN".into());
+        assert_eq!(b.prize(), base * 2, "AMULET_COIN doubles it");
+        // Negative: the same field off a different battle with no coin.
+        let mut b2 = session(3, &["WATER_GUN"], "MEOWTH");
+        b2.money_mult = 20;
+        b2.enemy_max_level = 30;
+        assert_eq!(b2.prize(), base, "no coin, no multiplier");
+    }
 }
 
 /// M515 — doubles fidelity pass: the MOVE_TARGET_* damage/target rules

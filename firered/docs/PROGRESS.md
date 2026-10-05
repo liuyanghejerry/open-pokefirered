@@ -3,7 +3,46 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1076，2026-10-05）：道具侧第二批 —— 双打补齐 + 草药/树果族**
+**当前状态（M1077，2026-10-06）：单打动态类型统一 + 剩余道具第二批**
+—— 两件事，范围全取自 `docs/regression-m1076/notes.md` §5 遗留。
+**A：把单打侧「该读动态类型却读招式表类型」的读处统一**（双打 M1076 已按 ROM 的
+`dynamicMoveType` 改对，单打只剩类型喂给了伤害计算、其余读处还看表）：新增共享视图
+`dynamic_move_view`（HIDDEN_POWER 的 IV 类型/威力、WEATHER_BALL 的天气类型/威力，
+`include/battle.h:463-471` 的 `GET_MOVE_TYPE`），`strike_inner` 在命中判定**之前**算
+一次 `mv_use`（不抽骰，RNG 相位不变），八处读处改读它：①WONDER_GUARD 免疫门与
+LEVITATE；②吸收特性/FLASH_FIRE 的火招判定；③属性强化道具·种族道具·特性倍率·
+FLASH_FIRE ×1.5 那一串 `boost`；④运动（MUD/WATER SPORT）减半；⑤**天气乘算
+（作业单点名的 `battle.rs:13791`）—— 雨天 WEATHER_BALL 的 ×1.5 现在吃得到**；
+⑥MOVEEND_DEFROST 从「效果驱动」改成 ROM 的「类型驱动」（EMBER 等普通火招也解冻；
+火 HIDDEN_POWER 因 `F_DYNAMIC_TYPE_1` 按表上的 NORMAL 记成物理、**不解冻**，火
+WEATHER_BALL 解冻 —— 两半都在单测里钉住）；⑦最后命中属性 / COLOR_CHANGE；
+⑧Counter/Mirror Coat 的物/特记账（`Cmd_datahpupdate:1751-1756` 的半动态口径），
+另有 HUSTLE 命中与敌方 free hit 两处。**顺带修**：原先 WEATHER_BALL / HIDDEN_POWER
+两支算出 `mv2` 后直接返回、没乘外层 `boost`，属性道具与 FLASH_FIRE 等整串挂不上；
+CHARGE ×2 与预知未来的盾保持 ROM 自己的静态读法（注释写明）。双打侧同族两处
+（`datahpupdate` 记账、反射/光墙选面）一并归位。
+**B：剩余道具第二批**：BERRY_JUICE（`HOLD_EFFECT_RESTORE_HP` param 20，两引擎
+`ent_items` 各加一行）、SEA_INCENSE（属性道具家族的 param 5 → ×1.05，
+`held_type_boost` 改成带百分比的表）、METAL_POWDER（未变身 DITTO 防御 ×2，
+`pokemon.c:2476`；「未变身」由 TRANSFORM 抄 species 免费保证）、AMULET_COIN
+（`HOLD_EFFECT_DOUBLE_PRIZE` → 训练家奖金 ×2，两引擎各加 `money_multiplier()`，
+认「上过场」的持有者）；LUCKY_EGG 复核为 M824 已实现（`exp_awards` 的顺序与
+`Cmd_getexp` case 2 逐行一致），本片无改动。双打顺带补齐属性道具/种族道具**整族**
+（此前双打只有 `ability_dmg_mult` 与 FLASH_FIRE）。**CASTFORM/FORECAST 不做（记遗留）**：
+端口没有形态基础设施（`Mon` 无 form 字段；`battle_fronts/backs.json` 里查不到
+castform，`icons.rs` 自述 "castform has no front sheet"），机制那一半挂在五个脚本级
+事件上（`BattleScript_WeatherFormChanges` 四处 + 倒下结算 + ON_SWITCHIN +
+CLOUD_NINE/AIR_LOCK 扫场），照搬是另开一片的结构改造。
+app **1627 → 1638 passed / 0 failed / 11 ignored**（+11：单打 8 + 双打 3），
+data **326 不动**。门控全实测：内容 **41/41**（71.2 s）、oracle **79/79 严格**
+（893.6 s，唯一非零仍是 `battle_transition_trainer` **2 px** 老账）、单腿
+`m29_game_clear → m30_sevii_first_trip` **PASS**（9.4 s、2 战、0 白屏）、并行门
+**35 段 / 30 里程碑**（端到端 1037.1 s、最慢段 765.0 s、846 战 / 23 白屏）、
+电池 **22 阶段全 PASS、43 分 10 秒、exit 0**（`/tmp/m1077/battery/`）。
+链式串行：`/tmp/m1077/gates/run_chain.sh`（PID 4057，00:22:38 → 00:56:37、全 exit 0）
+→ 电池（PID 15767），全程没有两道重活并发（release 二进制在所有代码改完后一次建成）。
+
+**上一轮（M1076，2026-10-05）：道具侧第二批 —— 双打补齐 + 草药/树果族**
 —— 两件事，范围全取自 `docs/regression-m1075/notes.md` §5 遗留。
 **A：把 M1075 §5 点名的六处双打缺口补上**（单打口径移植，双打的目标/顺序差异回原作核过，
 逐条依据见 `docs/regression-m1076/notes.md` §1）：①FOCUS_BAND（
