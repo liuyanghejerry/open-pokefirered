@@ -843,6 +843,10 @@ pub struct PendingBall {
     pub outcome: firered_data::CatchOutcome,
     pub ball: String,
     pub safari: bool,
+    /// The turn's own `if_random_safari_flee` roll, made when the action was
+    /// picked: the mon's slot in the turn order spends it once the throw has
+    /// landed (src/battle_main.c:3534-3546).
+    pub safari_flee: bool,
 }
 
 /// `B_EXPBAR_NUM_TILES * 8` (src/battle_interface.c:1851-1852): the exp strip
@@ -2952,6 +2956,14 @@ pub struct Battle {
     /// Safari Zone bounce-escape chance (%) — per species
     /// (safariZoneFleeRate, decomp safariEscapeFactor formula).
     pub safari_flee_pct: u8,
+    /// `safariEscapeFactor` itself: `safariZoneFleeRate * 100 / 1275`, floored
+    /// at 2 (src/battle_main.c:2285-2287). The per-turn table is built from
+    /// *this* number, in `Cmd_if_random_safari_flee`'s own integer order.
+    safari_escape_factor: u32,
+    /// `gNumSafariBalls == 0` when the ball script asked
+    /// (`BattleScript_ShakeBallThrow`, data/battle_scripts_2.s:107-113): the
+    /// field runs `CB2_EndSafariBattle`'s out-of-balls branch.
+    pub safari_no_balls: bool,
     /// Safari steps remaining (visit snapshot for the status panel).
     pub safari_steps_left: u32,
     /// Thrown-rock / bait counters (decomp safariRockThrowCounter).
@@ -3611,8 +3623,11 @@ impl Battle {
         let mut b = Self::new_with_ivs(pokedex, party, species, level, seed, ivs);
         b.safari = true;
         let flee_rate = pokedex.species(species).map(|s| s.flee_rate).unwrap_or(0);
-        let factor = ((flee_rate as u32 * 100 / 1275).max(2)) as u8;
-        b.safari_flee_pct = factor * 5;
+        // safariEscapeFactor = safariZoneFleeRate * 100 / 1275, floored at 2
+        // (src/battle_main.c:2285-2287).
+        let factor = (flee_rate as u32 * 100 / 1275).max(2);
+        b.safari_escape_factor = factor;
+        b.safari_flee_pct = (factor * 5) as u8;
         // safariCatchFactor = catchRate * 100 / 1275 (battle_main.c:2284).
         let catch_rate = pokedex.species(species).map(|s| s.catch_rate).unwrap_or(45);
         b.safari_catch_factor = catch_rate as u32 * 100 / 1275;
@@ -3673,6 +3688,8 @@ impl Battle {
             trainer_items: TrainerItems::default(),
             safari: false,
             safari_flee_pct: 20,
+            safari_escape_factor: 2,
+            safari_no_balls: false,
             safari_steps_left: 0,
             safari_rock: 0,
             safari_bait: 0,
@@ -4047,6 +4064,27 @@ impl Battle {
         self.safari_flee_pct
     }
 
+    /// This turn's own flee chance (`Cmd_if_random_safari_flee`'s table).
+    #[cfg(test)]
+    pub fn debug_safari_flee_pct_now(&self) -> u32 {
+        self.safari_flee_pct_now()
+    }
+
+    /// Pin the species' own `safariEscapeFactor` so the flee branch of a test
+    /// is deterministic (0 = never, 20 = always in the rock branch).
+    #[cfg(test)]
+    pub fn debug_set_safari_escape_factor(&mut self, v: u32) {
+        self.safari_escape_factor = v;
+        self.safari_flee_pct = (v * 5) as u8;
+    }
+
+    /// Park the rock/bait counters so the flee table can be read directly.
+    #[cfg(test)]
+    pub fn debug_set_safari_counters(&mut self, rock: u32, bait: u32) {
+        self.safari_rock = rock;
+        self.safari_bait = bait;
+    }
+
     #[cfg(test)]
     pub fn debug_safari_catch_factor(&self) -> u32 {
         self.safari_catch_factor
@@ -4256,6 +4294,12 @@ impl Battle {
     #[cfg(test)]
     pub fn debug_message_waits_for_a(&self) -> bool {
         self.message_waits_for_a()
+    }
+
+    /// Test helper: how many steps the running script has left.
+    #[cfg(test)]
+    pub fn debug_script_len(&self) -> usize {
+        self.script.len()
     }
 
     /// Test helper: which move the FIGHT list has its cursor on.
@@ -5248,39 +5292,56 @@ impl Battle {
                         // RUN (`gText_SafariZoneMenu`'s "BALL BAIT\nROCK RUN"
                         // over the switch at battle_controller_safari.c:168):
                         // the top-right slot is BAIT and the bottom-left ROCK.
+                        //
+                        // Every action but RUN opens the same two beats: the
+                        // mon's own action for the turn is rolled *here* — the
+                        // AI's `AI_Safari` script runs while the actions are
+                        // being picked, i.e. before the player's throw lands
+                        // (data/battle_ai_scripts.s:3242-3244,
+                        // src/battle_ai_script_commands.c:1713-1736) — and is
+                        // spent after it (`SetActionsAndBattlersTurnOrder`'s
+                        // safari branch keeps the player's battler first,
+                        // src/battle_main.c:3534-3546).
+                        let fled = self.safari_flee_roll();
                         match self.cursor {
                             0 => {
-                                self.throw_safari_ball();
+                                self.throw_safari_ball(fled);
                                 return;
                             }
                             1 => {
                                 // BAIT: calm — flee factor /4, catch factor
                                 // /2 (min 3), 2..6-turn counter
-                                // (HandleAction_ThrowBait).
+                                // (HandleAction_ThrowBait, :4383-4395).
                                 self.safari_bait += self.rng.next(5) + 2;
                                 self.safari_bait = self.safari_bait.min(6);
                                 self.safari_rock = 0;
                                 self.safari_catch_factor = (self.safari_catch_factor / 2).max(3);
-                                self.safari_watch_tick();
-                                self.message = vec![
-                                    "You threw BAIT!".into(),
-                                    "The target got calmed!".into(),
-                                ];
+                                let line = format!(
+                                    "{} threw some BAIT\nat the {}!",
+                                    self.player_name,
+                                    self.enemy.display_name()
+                                );
+                                let mut steps = vec![Step::ShowText(line)];
+                                self.safari_mon_action(fled, &mut steps);
+                                self.play_steps(steps);
                                 return;
                             }
                             2 => {
                                 // ROCK: enrage — flee factor *2, catch factor
                                 // *2 (cap 20), 2..6-turn counter
-                                // (HandleAction_ThrowRock).
+                                // (HandleAction_ThrowRock, :4399-4411).
                                 self.safari_rock += self.rng.next(5) + 2;
                                 self.safari_rock = self.safari_rock.min(6);
                                 self.safari_bait = 0;
                                 self.safari_catch_factor = (self.safari_catch_factor * 2).min(20);
-                                self.safari_watch_tick();
-                                self.message = vec![
-                                    "You threw a ROCK!".into(),
-                                    "The target got angered!".into(),
-                                ];
+                                let line = format!(
+                                    "{} threw a ROCK\nat the {}!",
+                                    self.player_name,
+                                    self.enemy.display_name()
+                                );
+                                let mut steps = vec![Step::ShowText(line)];
+                                self.safari_mon_action(fled, &mut steps);
+                                self.play_steps(steps);
                                 return;
                             }
                             _ => {
@@ -16681,6 +16742,7 @@ for is_player in [true, false] {
                 name.to_string(),
                 outcome,
                 false,
+                false,
             );
             return;
         }
@@ -17011,6 +17073,7 @@ for is_player in [true, false] {
         ball: String,
         outcome: firered_data::CatchOutcome,
         safari: bool,
+        safari_flee: bool,
     ) {
         let (shakes, caught) = match outcome {
             firered_data::CatchOutcome::Caught => (3, true),
@@ -17026,11 +17089,27 @@ for is_player in [true, false] {
                 crate::ball_anim::BallOutcome::BrokeFree
             },
         ));
-        self.message = vec![format!("{} used\n{}!", self.player.display_name(), ball)];
-        self.pending_ball = Some(PendingBall { outcome, ball, safari });
+        // `BattleScript_ThrowBall` / `BattleScript_ThrowSafariBall` print
+        // `STRINGID_PLAYERUSEDITEM` = "{PLAYER} used the {B_LASTRESULT}!"
+        // (data/battle_scripts_2.s:54-70, src/battle_message.c).
+        let dex = firered_data::ItemDb::load();
+        self.message = vec![format!(
+            "{} used\n{}!",
+            self.player.display_name(),
+            dex.display_name(&ball)
+        )];
+        self.pending_ball = Some(PendingBall { outcome, ball, safari, safari_flee });
         // Hold the script until the animation finishes (update() gates the
         // Resolving timer on ball_anim).
         self.phase = BattlePhase::Resolving { t: 0 };
+    }
+
+    /// Hand a freshly built step list to the battle's own script runner.
+    fn play_steps(&mut self, steps: Vec<Step>) {
+        self.script = steps;
+        self.script_pos = 0;
+        self.phase = BattlePhase::Resolving { t: 0 };
+        self.apply_step_text();
     }
 
     /// The ball animation landed: print the result and continue the turn
@@ -17062,12 +17141,11 @@ for is_player in [true, false] {
                     // battle rebuilt under it (M861).
                     script.push(Step::DexInfo { species: who.clone() });
                 }
-                // The ask is skipped for the SAFARI BALL, whose catch script
-                // ends at the caught line (`BattleScript_SafariNoIncGameStat`
-                // shares the head only up to the stat).
-                if !pending.safari {
-                    script.push(Step::NicknameAsk);
-                }
+                // `BattleScript_SafariNoIncGameStat` skips only the capture
+                // stat (data/battle_scripts_2.s:74-76); the rest of the tail —
+                // the dex line, `displaydexinfo`, the nickname ask and
+                // `givecaughtmon` — runs for a SAFARI BALL like any other.
+                script.push(Step::NicknameAsk);
                 if let Some(line) = self.transfer_line.clone() {
                     script.push(Step::ShowText(line));
                 }
@@ -17087,19 +17165,20 @@ for is_player in [true, false] {
                 };
                 let mut script = vec![Step::ShowText(line.to_string())];
                 if pending.safari {
-                    // Safari ball miss: the flee roll happens after the
-                    // wobble (throw_safari_ball's post-animation path).
-                    self.safari_watch_tick();
-                    let pct = if self.safari_rock > 0 {
-                        (self.safari_flee_pct as u32 * 2).min(100)
-                    } else if self.safari_bait > 0 {
-                        (self.safari_flee_pct as u32 / 4).max(5)
-                    } else {
-                        self.safari_flee_pct as u32
-                    };
-                    if self.rng.next(100) < pct {
-                        script.push(Step::ShowText("The wild POKéMON fled!".into()));
+                    // `BattleScript_ShakeBallThrow` (data/battle_scripts_2.s:
+                    // 104-113): the last ball's break ends the visit instead —
+                    // the ANNOUNCER line, `B_OUTCOME_NO_SAFARI_BALLS`, and
+                    // neither the mon's action nor the flee roll.
+                    if self.bag.count("SAFARI_BALL") == 0 {
+                        script.push(Step::ShowText(
+                            "ANNOUNCER: You're out of\nSAFARI BALLS! Game over!".into(),
+                        ));
+                        self.safari_no_balls = true;
                         script.push(Step::End(BattleOutcome::Ran));
+                    } else {
+                        // The mon's own action for the turn comes after the
+                        // player's throw (`SetActionsAndBattlersTurnOrder`).
+                        self.safari_mon_action(pending.safari_flee, &mut script);
                     }
                 } else {
                     // Failed capture: the enemy attacks.
@@ -17113,38 +17192,26 @@ for is_player in [true, false] {
         }
     }
 
-    /// Safari Zone THROW BALL: consumes one SAFARI_BALL, catches with the
-    /// standard formula (SAFARI bonus x15/10); on a break the mon has a 20%
-    /// chance to flee (the FRLG odds feel).
-    /// The enemy's "watches carefully" step each safari turn (decomp
-    /// HandleAction_WatchesCarefully): decrement the active counter; when a
-    /// rock counter expires the catch factor resets to base.
-    fn safari_watch_tick(&mut self) {
-        if self.safari_rock > 0 {
-            self.safari_rock -= 1;
-            if self.safari_rock == 0 {
-                self.safari_catch_factor = self.safari_catch_base;
-            }
-        } else if self.safari_bait > 0 {
-            self.safari_bait -= 1;
-        }
-    }
-
-    fn throw_safari_ball(&mut self) {
+    /// Safari Zone THROW BALL: consumes one SAFARI_BALL and rolls
+    /// `Cmd_handleballthrow` with the safari catch factor standing in for the
+    /// species rate (src/battle_script_commands.c:9493-9497,
+    /// `sBallCatchBonuses[SAFARI_BALL] = 15`), then plays the ball's own
+    /// animation (`BattleScript_ThrowSafariBall`, data/battle_scripts_2.s:68-70).
+    /// `fled` is this turn's own `if_random_safari_flee` roll, spent when the
+    /// wobbles land (or dropped when the ball catches).
+    fn throw_safari_ball(&mut self, fled: bool) {
         if !self.bag.take("SAFARI_BALL") {
-            // No balls left: the visit is over — leave the battle.
-            self.script = vec![
-                Step::ShowText("Out of SAFARI_BALLs!".into()),
+            // Unreachable in the ROM — the visit ends with the last ball, so
+            // the menu never opens on an empty case. Kept so the port cannot
+            // throw a ball the bag does not hold.
+            self.play_steps(vec![
+                Step::ShowText("Out of SAFARI BALLs!".into()),
                 Step::End(BattleOutcome::Ran),
-            ];
-            self.script_pos = 0;
-            self.phase = BattlePhase::Resolving { t: 0 };
-            self.apply_step_text();
+            ]);
             return;
         }
         let rands = [self.rng.next(65536), self.rng.next(65536), self.rng.next(65536)];
-        // Safari balls use the catch factor instead of the species rate
-        // (decomp: catchRate = safariCatchFactor * 1275 / 100).
+        // `catchRate = safariCatchFactor * 1275 / 100` (battle_script_commands.c:9497).
         let factor_rate = (self.safari_catch_factor * 1275 / 100).min(255) as u8;
         let outcome = firered_data::try_capture(
             factor_rate,
@@ -17155,46 +17222,81 @@ for is_player in [true, false] {
             false,
             rands,
         );
-        match outcome {
-            firered_data::CatchOutcome::Caught => {
-                self.caught = Some(self.enemy.clone());
-                self.script = vec![
-                    Step::ShowText(format!("Gotcha! {} was caught!", self.enemy.display_name())),
-                    Step::End(BattleOutcome::Won),
-                ];
-                self.script_pos = 0;
-                self.phase = BattlePhase::Resolving { t: 0 };
-                self.apply_step_text();
+        self.start_ball_anim("SAFARI_BALL".into(), outcome, true, fled);
+    }
+
+    /// This turn's own flee chance, in `Cmd_if_random_safari_flee`'s own
+    /// integer order (src/battle_ai_script_commands.c:1713-1736): a thrown
+    /// rock doubles the escape factor (cap 20), bait quarters it (floor 1),
+    /// and the result is `* 5` percent. The bait branch divides *before* the
+    /// multiply, so a CHANSEY (factor 9) calms to 10%, not 11%.
+    fn safari_flee_pct_now(&self) -> u32 {
+        let factor = self.safari_escape_factor;
+        let rate = if self.safari_rock > 0 {
+            (factor * 2).min(20)
+        } else if self.safari_bait > 0 {
+            (factor / 4).max(1)
+        } else {
+            factor
+        };
+        rate * 5
+    }
+
+    /// `AI_Safari`'s own roll (data/battle_ai_scripts.s:3242-3244): the AI
+    /// picks its action while the player's is being chosen, so the counters it
+    /// reads are the ones the previous turn's watch left behind.
+    fn safari_flee_roll(&mut self) -> bool {
+        let pct = self.safari_flee_pct_now();
+        self.rng.next(100) < pct
+    }
+
+    /// The wild mon's slot in the turn — second, after the player's throw
+    /// (`SetActionsAndBattlersTurnOrder`'s safari branch, src/battle_main.c:
+    /// 3534-3546): `AI_CHOICE_FLEE` runs off with `B_OUTCOME_MON_FLED`
+    /// (`HandleAction_Run`), otherwise it watches carefully
+    /// (`HandleAction_WatchesCarefully`, :4334-4366).
+    fn safari_mon_action(&mut self, fled: bool, steps: &mut Vec<Step>) {
+        if fled {
+            // `sText_WildPkmnFled` (src/battle_message.c:323).
+            steps.push(Step::ShowText(format!(
+                "Wild {} fled!",
+                self.enemy.display_name()
+            )));
+            steps.push(Step::End(BattleOutcome::Ran));
+        } else {
+            steps.push(Step::ShowText(self.safari_watch_tick()));
+        }
+    }
+
+    /// `HandleAction_WatchesCarefully` (src/battle_main.c:4334-4366): tick the
+    /// live counter down; a rock that expires puts the catch factor back to
+    /// its base. The line is the matching `gSafariReactionStringIds` entry
+    /// (src/battle_message.c:1188-1193) — "watching carefully" whenever the
+    /// counter has just run out.
+    fn safari_watch_tick(&mut self) -> String {
+        let reaction = if self.safari_rock > 0 {
+            self.safari_rock -= 1;
+            if self.safari_rock == 0 {
+                self.safari_catch_factor = self.safari_catch_base;
+                "watching"
+            } else {
+                "angry"
             }
-            firered_data::CatchOutcome::BrokeOut(_shakes) => {
-                // Rock/bait adjust the flee odds (decomp Cmd_if_random_safari_flee).
-                let pct = if self.safari_rock > 0 {
-                    (self.safari_flee_pct as u32 * 2).min(100)
-                } else if self.safari_bait > 0 {
-                    (self.safari_flee_pct as u32 / 4).max(5)
-                } else {
-                    self.safari_flee_pct as u32
-                };
-                // The thrown ball consumed a turn: the wild mon watches,
-                // ticking the active counter down (rock expiry resets the
-                // catch factor).
-                self.safari_watch_tick();
-                if self.rng.next(100) < pct {
-                    self.script = vec![
-                        Step::ShowText("Oh no! It broke free!".into()),
-                        Step::ShowText("The wild Pokemon fled!".into()),
-                        Step::End(BattleOutcome::Ran),
-                    ];
-                    self.script_pos = 0;
-                    self.phase = BattlePhase::Resolving { t: 0 };
-                    self.apply_step_text();
-                } else {
-                    self.message = vec![
-                        "Oh no! It broke free!".into(),
-                        format!("{} were thrown!", "THROW BALL"),
-                    ];
-                }
+        } else if self.safari_bait > 0 {
+            self.safari_bait -= 1;
+            if self.safari_bait == 0 {
+                "watching"
+            } else {
+                "eating"
             }
+        } else {
+            "watching"
+        };
+        let mon = self.enemy.display_name().to_string();
+        match reaction {
+            "angry" => format!("{mon} is angry!"),
+            "eating" => format!("{mon} is eating!"),
+            _ => format!("{mon} is watching\ncarefully!"),
         }
     }
 
@@ -40849,6 +40951,179 @@ mod tests {
         assert!(left_px > 10, "Left: N ink drawn ({left_px} px)");
     }
 
+    /// The safari flee table is `Cmd_if_random_safari_flee`'s own
+    /// (src/battle_ai_script_commands.c:1713-1736): a live rock counter
+    /// doubles the escape factor (cap 20), bait quarters it (floor 1), and
+    /// either is `* 5` percent. The bait branch divides *before* it
+    /// multiplies, so a CHANSEY (factor 9) calms to 10%, not the 11% a
+    /// `(factor * 5) / 4` reading gives.
+    #[test]
+    fn the_safari_flee_table_is_the_ais_own() {
+        let d = dex();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
+        // MAGIKARP's own flee rate is 0, so the factor floors at 2.
+        let mut magi = Battle::new_safari(&d, party.clone(), "MAGIKARP", 20, 3, [0; 6]);
+        assert_eq!(magi.debug_safari_flee_pct_now(), 10, "no counter");
+        magi.debug_set_safari_counters(1, 0);
+        assert_eq!(magi.debug_safari_flee_pct_now(), 20, "rock doubles");
+        magi.debug_set_safari_counters(0, 1);
+        assert_eq!(magi.debug_safari_flee_pct_now(), 5, "bait quarters");
+        let mut chansey = Battle::new_safari(&d, party, "CHANSEY", 20, 3, [0; 6]);
+        assert_eq!(chansey.debug_safari_flee_pct_now(), 45, "125 -> factor 9");
+        chansey.debug_set_safari_counters(1, 0);
+        assert_eq!(chansey.debug_safari_flee_pct_now(), 90, "9 * 2 * 5");
+        chansey.debug_set_safari_counters(0, 1);
+        assert_eq!(chansey.debug_safari_flee_pct_now(), 10, "9 / 4 = 2 -> 10%");
+        // The rock's doubling caps at 20 before the ×5, so 100% is its ceiling.
+        chansey.debug_set_safari_escape_factor(15);
+        chansey.debug_set_safari_counters(1, 0);
+        assert_eq!(chansey.debug_safari_flee_pct_now(), 100, "cap 20");
+    }
+
+    /// Every safari turn ends with the mon's own action — its slot comes
+    /// second in `SetActionsAndBattlersTurnOrder`'s safari branch
+    /// (src/battle_main.c:3534-3546), after the player's throw. The roll was
+    /// made when the action was picked (`AI_Safari`, data/battle_ai_scripts.s:
+    /// 3242-3244): a "watch" ticks the live counter with
+    /// `HandleAction_WatchesCarefully`'s own line, a "flee" runs off with
+    /// `B_OUTCOME_MON_FLED` and the watch beat never happens.
+    #[test]
+    fn the_wild_mon_watches_or_flees_after_the_ball() {
+        let lines = |b: &Battle| -> Vec<String> {
+            b.script
+                .iter()
+                .filter_map(|s| match s {
+                    Step::ShowText(t) => Some(t.clone()),
+                    _ => None,
+                })
+                .collect()
+        };
+        let d = dex();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
+        // Watch with a rock still running: the counter ticks 2 -> 1, the box
+        // says "is angry!" and the catch factor keeps its doubled value.
+        let mut b = Battle::new_safari(&d, party.clone(), "CHANSEY", 20, 3, [0; 6]);
+        b.bag.add("SAFARI_BALL", 5);
+        let base = b.debug_safari_catch_factor();
+        b.debug_set_safari_counters(2, 0);
+        b.debug_set_safari_catch_factor((base * 2).min(20));
+        b.pending_ball = Some(PendingBall {
+            outcome: firered_data::CatchOutcome::BrokeOut(0),
+            ball: "SAFARI_BALL".into(),
+            safari: true,
+            safari_flee: false,
+        });
+        b.finish_ball_throw();
+        let shown = lines(&b);
+        assert!(shown[0].contains("broke free"), "{shown:?}");
+        assert_eq!(shown[1], "CHANSEY is angry!", "the watch's own line");
+        assert_eq!(b.debug_safari_rock(), 1, "the watch ticked it down");
+        assert_eq!(b.debug_safari_catch_factor(), (base * 2).min(20));
+        assert_eq!(b.debug_script_len(), 2, "the throw's line and the watch's");
+        assert!(matches!(b.script.last(), Some(Step::ShowText(_))), "battle runs on");
+        // The rock's last turn: 1 -> 0 is `B_MSG_MON_WATCHING`, and the expiry
+        // puts the catch factor back to its base (battle_main.c:4343-4345).
+        let mut b = Battle::new_safari(&d, party.clone(), "CHANSEY", 20, 3, [0; 6]);
+        b.bag.add("SAFARI_BALL", 5);
+        let base = b.debug_safari_catch_factor();
+        b.debug_set_safari_counters(1, 0);
+        b.debug_set_safari_catch_factor((base * 2).min(20));
+        b.pending_ball = Some(PendingBall {
+            outcome: firered_data::CatchOutcome::BrokeOut(0),
+            ball: "SAFARI_BALL".into(),
+            safari: true,
+            safari_flee: false,
+        });
+        b.finish_ball_throw();
+        assert_eq!(lines(&b)[1], "CHANSEY is watching\ncarefully!");
+        assert_eq!(b.debug_safari_catch_factor(), base, "expiry resets the factor");
+        // Bait, same beat: "is eating!" while the counter still has turns on it.
+        let mut b = Battle::new_safari(&d, party.clone(), "CHANSEY", 20, 3, [0; 6]);
+        b.bag.add("SAFARI_BALL", 5);
+        b.debug_set_safari_counters(0, 2);
+        b.pending_ball = Some(PendingBall {
+            outcome: firered_data::CatchOutcome::BrokeOut(0),
+            ball: "SAFARI_BALL".into(),
+            safari: true,
+            safari_flee: false,
+        });
+        b.finish_ball_throw();
+        assert_eq!(lines(&b)[1], "CHANSEY is eating!");
+        assert_eq!(b.debug_safari_bait(), 1, "one turn spent");
+        // Flee: the mon runs, the counter is left alone, the battle is over.
+        let mut b = Battle::new_safari(&d, party, "CHANSEY", 20, 3, [0; 6]);
+        b.bag.add("SAFARI_BALL", 5);
+        b.debug_set_safari_counters(3, 0);
+        b.pending_ball = Some(PendingBall {
+            outcome: firered_data::CatchOutcome::BrokeOut(0),
+            ball: "SAFARI_BALL".into(),
+            safari: true,
+            safari_flee: true,
+        });
+        b.finish_ball_throw();
+        let shown = lines(&b);
+        assert_eq!(shown[1], "Wild CHANSEY fled!");
+        assert_eq!(b.debug_safari_rock(), 3, "no watch on the turn it leaves");
+        assert!(b.script.iter().any(|s| matches!(
+            s,
+            Step::End(BattleOutcome::Ran)
+        )));
+    }
+
+    /// `BattleScript_ShakeBallThrow` (data/battle_scripts_2.s:104-113): the
+    /// break that empties the count prints the ANNOUNCER line and sets
+    /// `B_OUTCOME_NO_SAFARI_BALLS` — the field reads `safari_no_balls` and
+    /// runs the visit's own way out, and neither the watch beat nor the flee
+    /// roll happens.
+    #[test]
+    fn the_last_ball_that_breaks_ends_the_visit() {
+        let d = dex();
+        let party = vec![Mon::new(&d, "CHARMANDER", 12, &["SCRATCH"])];
+        // One ball left: the break is the visit's last beat.
+        let mut b = Battle::new_safari(&d, party.clone(), "CHANSEY", 20, 3, [0; 6]);
+        b.debug_set_safari_counters(2, 0);
+        b.pending_ball = Some(PendingBall {
+            outcome: firered_data::CatchOutcome::BrokeOut(0),
+            ball: "SAFARI_BALL".into(),
+            safari: true,
+            safari_flee: false,
+        });
+        b.finish_ball_throw();
+        assert!(b.safari_no_balls, "the field runs the out-of-balls branch");
+        let shown: Vec<&String> = b
+            .script
+            .iter()
+            .filter_map(|s| match s {
+                Step::ShowText(t) => Some(t),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            shown.iter().any(|l| l.contains("ANNOUNCER: You're out of")),
+            "{shown:?}"
+        );
+        assert_eq!(b.debug_safari_rock(), 2, "the watch beat never came");
+        assert!(b.script.iter().any(|s| matches!(
+            s,
+            Step::End(BattleOutcome::Ran)
+        )));
+        // A ball still in the bag leaves the turn to the mon's watch instead.
+        let mut b = Battle::new_safari(&d, party, "CHANSEY", 20, 3, [0; 6]);
+        b.bag.add("SAFARI_BALL", 1);
+        b.pending_ball = Some(PendingBall {
+            outcome: firered_data::CatchOutcome::BrokeOut(0),
+            ball: "SAFARI_BALL".into(),
+            safari: true,
+            safari_flee: false,
+        });
+        b.finish_ball_throw();
+        assert!(!b.safari_no_balls);
+        assert!(!b
+            .script
+            .iter()
+            .any(|s| matches!(s, Step::ShowText(t) if t.contains("ANNOUNCER"))));
+    }
+
     /// M913: the player's send-out ball's own flight
     /// (`InitAnimArcTranslation` + `TranslateAnimHorizontalArc`): from the
     /// trainer's hand (48, 70) it rises, hangs mid-flight in the three-fold
@@ -42978,6 +43253,7 @@ mod tests {
                 outcome: firered_data::CatchOutcome::BrokeOut(shakes),
                 ball: "POKE_BALL".into(),
                 safari: false,
+                safari_flee: false,
             });
             b.ball_anim = Some(crate::ball_anim::BallAnim::start(
                 crate::ball_anim::BallKind::Poke,
