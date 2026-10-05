@@ -15910,6 +15910,44 @@ money: 3000,
         self.notice = Some("Thanks for visiting the Safari Zone!".into());
     }
 
+    /// `CB2_EndSafariBattle`'s out-of-balls branch (src/safari_zone.c:60-77):
+    /// a safari battle that ends with no SAFARI BALL held never returns to
+    /// the field where it stood.
+    ///
+    /// * The battle's own script said so (`gBattleOutcome ==
+    ///   B_OUTCOME_NO_SAFARI_BALLS`, its ANNOUNCER line already played) →
+    ///   `SafariZone_EventScript_OutOfBallsMidBattle`
+    ///   (data/scripts/safari_zone.inc:1-5): var 3, `ExitSafariMode`,
+    ///   `setwarp` into the entrance — where that house's OnFrame row 3
+    ///   (`ExitWalkIn`, the "ran out of balls mid-battle" row) says goodbye
+    ///   and walks the player out.
+    /// * Catching the mon with the last ball → `SafariZone_EventScript_
+    ///   OutOfBalls` (:31-36, the PA's own line) and then the same `Exit`
+    ///   (:7-12): var 1, `ExitSafariMode`, the same warp (row 1, `ExitWarpIn`).
+    fn safari_out_of_balls_scene(&mut self, mid_battle: bool) {
+        if mid_battle {
+            self.battle_outcome = 8; // B_OUTCOME_NO_SAFARI_BALLS
+            // `ReturnFromBattleToOverworld` (src/battle_main.c:3921-3924)
+            // hands the same value to VAR_RESULT.
+            self.vars.set("VAR_RESULT", 8);
+            self.vars
+                .set("VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE", 3);
+        } else {
+            self.vars
+                .set("VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE", 1);
+        }
+        self.exit_safari();
+        if !mid_battle {
+            // `SafariZone_Text_OutOfBalls` (data/text/safari_zone.inc:12) —
+            // the ROM prints it in the ZONE before the warp.
+            self.notice = Some(
+                "PA: Ding-dong!\nYou are out of SAFARI BALLS!\nPA: Your SAFARI GAME is over!"
+                    .into(),
+            );
+        }
+        self.enter_map("FuchsiaCity_SafariZone_Entrance", 4, 1);
+    }
+
     /// Use bag slot `index` on the lead mon (overworld BAG page). Returns the
     /// feedback message; the item is consumed only when it has an effect.
     /// Re-roll the picked renewable hidden items (SampleRenewableItemFlags):
@@ -50535,6 +50573,79 @@ mod tests {
         );
     }
 
+    /// `CB2_EndSafariBattle` (src/safari_zone.c:60-77): a safari battle that
+    /// drank the last SAFARI BALL never hands the field back where it stood.
+    /// The ball script's own verdict (`gBattleOutcome ==
+    /// B_OUTCOME_NO_SAFARI_BALLS`, the battle's `safari_no_balls`) runs
+    /// `SafariZone_EventScript_OutOfBallsMidBattle`'s var 3 and the warp into
+    /// the entrance house, whose OnFrame row 3 (`ExitWalkIn`) says goodbye and
+    /// walks the player out; catching the mon with the last ball is
+    /// `SafariZone_EventScript_OutOfBalls` (the PA's own line) and the same
+    /// `Exit`'s var 1 row.
+    #[test]
+    fn safari_out_of_balls_ends_the_visit() {
+        // 1) Mid-battle: the field hook runs off the battle's own flag.
+        let mut g = game_on("SafariZone_Center", 26, 28);
+        g.safari_active = true;
+        g.safari_steps = 30;
+        g.pending_encounter = Some(("PARAS".to_string(), 20));
+        let mut input = InputState::new();
+        input.begin_frame();
+        g.update(&input);
+        pump_encounter(&mut g);
+        {
+            let b = g.battle.as_mut().expect("the safari encounter started");
+            assert!(b.safari);
+            // The battle's own last act: the flag the field's hook reads.
+            b.safari_no_balls = true;
+            b.outcome = Some(crate::battle::BattleOutcome::Ran);
+        }
+        for _ in 0..240 {
+            if g.battle.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.battle.is_none(), "the battle ended");
+        assert_eq!(g.map.name(), "FuchsiaCity_SafariZone_Entrance");
+        assert_eq!(g.actor.tile(), (4, 1), "the mid-battle setwarp's own tile");
+        assert!(!g.safari_active, "ExitSafariMode ran on the way out");
+        assert_eq!(g.safari_steps, 0);
+        assert_eq!(g.bag.count("SAFARI_BALL"), 0);
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE"), 3,
+            "OutOfBallsMidBattle's own row"
+        );
+        assert_eq!(g.battle_outcome, 8, "B_OUTCOME_NO_SAFARI_BALLS");
+        // The house's row 3 scene runs from the map data and clears the var.
+        page_until(&mut g, "the house's other goodbye", |g| {
+            g.vars.get("VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE") == 0
+        });
+
+        // 2) Caught with the last ball: the PA's line, then the var 1 row.
+        let mut g = game_on("SafariZone_Center", 26, 28);
+        g.safari_active = true;
+        g.safari_steps = 12;
+        g.bag.add("SAFARI_BALL", 1);
+        g.safari_out_of_balls_scene(false);
+        assert_eq!(g.map.name(), "FuchsiaCity_SafariZone_Entrance");
+        assert_eq!(g.actor.tile(), (4, 1));
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE"), 1
+        );
+        assert!(!g.safari_active);
+        assert_eq!(g.safari_steps, 0);
+        assert_eq!(g.bag.count("SAFARI_BALL"), 0, "the last ball is not handed back");
+        assert!(
+            g.notice.as_deref().unwrap_or("").contains("out of SAFARI BALLS"),
+            "`SafariZone_Text_OutOfBalls`: {:?}",
+            g.notice
+        );
+        page_until(&mut g, "the house's own goodbye", |g| {
+            g.vars.get("VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE") == 0
+        });
+    }
+
     /// M1054：毒发那一步不扣狩猎地带的步数。原作 `TryStartStepCountScript`
     /// （src/field_control_avatar.c:649-679）先跑毒/蛋的分支，毒分支 `return TRUE`
     /// 之后 **`SafariZoneTakeStep` 根本没被调用**；不照这个顺序，`TimesUp` 会在
@@ -53445,8 +53556,9 @@ mod tests {
         assert_eq!(g.bag.count("BIG_MUSHROOM"), 1, "nothing was paid");
     }
 
-    /// Safari bait/rock: the menu gains THROW ROCK and BAIT; a broken-out
-    /// mon then flees at the adjusted odds (rock doubles, bait quarters).
+    /// Safari bait/rock: the menu gains THROW ROCK and BAIT; the counter each
+    /// throw sets is ticked down once by the mon's own "watch carefully" beat
+    /// (rock doubles the flee factor while it runs, bait quarters it).
     #[test]
     fn safari_rock_and_bait_menu() {
         let mut g = game_on("SafariZone_Center", 26, 28);
@@ -53472,6 +53584,24 @@ mod tests {
             }
         }
         assert!(in_menu, "safari menu reached");
+        // A mon that never flees keeps the two throws' own bookkeeping
+        // readable: the turn's roll is `if_random_safari_flee`'s, and a
+        // successful one ends the battle before the watch tick runs.
+        g.battle
+            .as_mut()
+            .unwrap()
+            .debug_set_safari_escape_factor(0);
+        // The throw and the mon's own watch beat are two boxes: let the beat
+        // clock run them out until the action menu is live again.
+        let mut to_menu = |g: &mut FireRedGame| {
+            for _ in 0..240 {
+                if g.battle.as_ref().is_some_and(|b| b.debug_phase_is_menu()) {
+                    return true;
+                }
+                press(g, GbButton::A);
+            }
+            false
+        };
         // ROCK rides the grid's bottom-left cell — the Safari string reads
         // "BALL BAIT / ROCK RUN" (`gText_SafariZoneMenu`) and the handler's
         // slot 2 is `B_ACTION_SAFARI_GO_NEAR` (`HandleAction_ThrowRock`).
@@ -53479,6 +53609,29 @@ mod tests {
         let base = g.battle.as_ref().unwrap().debug_safari_catch_factor();
         battle_action_to(&mut g, 2);
         press(&mut g, GbButton::A);
+        {
+            let b = g.battle.as_ref().unwrap();
+            assert!(
+                b.message.join(" ").contains("threw a ROCK"),
+                "the throw's own line: {:?}",
+                b.message
+            );
+        }
+        // `HandleAction_WatchesCarefully` names the reaction from
+        // `gSafariReactionStringIds` on the same turn — its own box, after the
+        // throw's beat has run out.
+        let mut saw_reaction = false;
+        for _ in 0..240 {
+            if g.battle
+                .as_ref()
+                .is_some_and(|b| b.message.join(" ").contains("is angry!"))
+            {
+                saw_reaction = true;
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(saw_reaction, "the watch's reaction line never came");
         let b = g.battle.as_ref().unwrap();
         assert!(
             b.debug_safari_rock() >= 1 && b.debug_safari_rock() <= 5,
@@ -53488,6 +53641,7 @@ mod tests {
         assert_eq!(b.debug_safari_catch_factor(), (base * 2).min(20));
         // BAIT is the top-right cell (slot 1, `HandleAction_ThrowBait`):
         // halves the catch factor (min 3) and clears the rock counter.
+        assert!(to_menu(&mut g), "the menu is back after the rock's beats");
         battle_action_to(&mut g, 1);
         press(&mut g, GbButton::A);
         let b = g.battle.as_ref().unwrap();
@@ -77844,6 +77998,12 @@ impl FireRedGame {
                             );
                         }
                     }
+                }
+                // `CB2_EndSafariBattle` (src/safari_zone.c:60-77): a safari
+                // battle ends on the balls, not on the outcome — no balls left
+                // is the visit's own way out.
+                if self.safari_active && self.bag.count("SAFARI_BALL") == 0 {
+                    self.safari_out_of_balls_scene(b.safari_no_balls);
                 }
                 if let Some(tid) = defeated {
                     // Trainer Tower floors settle their own prizes.

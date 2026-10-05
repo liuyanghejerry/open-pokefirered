@@ -3,7 +3,40 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1077，2026-10-06）：单打动态类型统一 + 剩余道具第二批**
+**当前状态（M1078，2026-10-06）：Safari 机制审计与对齐**
+—— 范围取自 `.kimi-code/m1060-audit.md` 结尾点名的"SAFARI 未查"，方法照 m1075：
+先只读审计、再修**真偏差**、每条带正/负例单测。四个审计面全部走完（Safari 战斗 /
+入场与步数 / 四区遇敌表 / CatchRate 抽样口径），落表见
+`docs/regression-m1078/notes.md` §1，4 条真偏差修掉：
+**①野怪每回合自己行动一次** —— 原作 `AI_Safari`（`data/battle_ai_scripts.s:3242-3247`）
+在**选行动时**跑 `if_random_safari_flee`（`battle_ai_script_commands.c:1713-1736`），
+与玩家选什么无关；端口改前只在 SAFARI BALL 碎壳后掷一次、掷石/喂食回合完全不掷。
+现在菜单确认处先掷（读的是上回合 tick 后的计数器），投掷执行完由野怪的行动位收尾
+（`SetActionsAndBattlersTurnOrder` 的 SAFARI 分支不排序，`battle_main.c:3534-3546`）：
+逃 → `Wild {mon} fled!` + `B_OUTCOME_MON_FLED`；不逃 → `HandleAction_WatchesCarefully`
+（`:4334-4366`）递减当前计数器（rock 归零把 catchFactor 复位）并印
+`gSafariReactionStringIds`（`battle_message.c:1188-1193`）对应的 watching/angry/eating。
+顺带修正喂食支的整数序（原作先除后乘：`max(factor/4,1)*5`，CHANSEY 是 10% 不是 11%）。
+**②用尽 SAFARI BALL 的收场**：`BattleScript_ShakeBallThrow`（`data/battle_scripts_2.s:
+104-113`）的 ANNOUNCER 行 + `B_OUTCOME_NO_SAFARI_BALLS`，战后
+`CB2_EndSafariBattle`（`safari_zone.c:60-77`）走 `OutOfBallsMidBattle`（var 3）或
+抓住最后一颗时的 `OutOfBalls`（PA 句 + var 1），都 warp 进入口屋、由那房子的 OnFrame
+row 3 / row 1 送客 —— 改前端口把 visit 留在 0 球状态不散场。
+**③SAFARI BALL 也掷球动画**（`BattleScript_ThrowSafariBall` 与普通球共用
+`handleballthrow` 的球动画），**④捕获尾巴不再跳过昵称询问**（
+`BattleScript_SafariNoIncGameStat` 只跳过捕获计数那一条，标签就在 `incrementgamestat`
+之后、后面全部线性照跑）—— 改前端口注释读反了。文案也按 ROM 原句归位
+（threw a ROCK/BAIT、watching carefully/angry/eating、`Wild {mon} fled!`、ANNOUNCER）。
+app **1638 → 1642 passed / 0 failed / 11 ignored**（+4：flee 表、每回合行动、
+最后一颗球的收场、场上的 OutOfBalls 戏），data **326 不动**。
+门控：内容 **41/41**、oracle **79/79 严格**、单腿 `m29_game_clear → m30_sevii_first_trip`
+**PASS**（9.4 s、2 战、0 白屏）、并行门 **35 段 / 30 里程碑**、电池 **22 阶段全 PASS**
+（数字见 §4 与 `docs/regression-m1078/notes.md` §4）。
+**只审计不改**的一条：摇晃骰原作是懒抽（碎壳即停，1–3 抽），端口在调用点抽满 3 个 ——
+位置/顺序一致、只是多用 1–2 个骰子；修它会平移整条 RNG 流，按作业单"动 RNG 要极小心"
+记进 §5 遗留。
+
+**上一轮（M1077，2026-10-06）：单打动态类型统一 + 剩余道具第二批**
 —— 两件事，范围全取自 `docs/regression-m1076/notes.md` §5 遗留。
 **A：把单打侧「该读动态类型却读招式表类型」的读处统一**（双打 M1076 已按 ROM 的
 `dynamicMoveType` 改对，单打只剩类型喂给了伤害计算、其余读处还看表）：新增共享视图
