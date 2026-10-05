@@ -131,6 +131,8 @@ SPECIALS = frozenset(
     Script_FadeOutMapMusic
     SetUnlockedPokedexFlags
     EnableNationalPokedex
+    SetPostgameFlags
+    InitRoamer
     HasAllMons
     GetProfOaksRatingMessage
     BackupHelpContext

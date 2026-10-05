@@ -6,14 +6,14 @@
   "party": [
     {
       "species": "CHARMELEON",
-      "level": 24,
-      "max_hp": 62,
+      "level": 21,
+      "max_hp": 55,
       "hp": 0,
-      "attack": 36,
-      "defense": 34,
-      "speed": 50,
-      "sp_atk": 43,
-      "sp_def": 36,
+      "attack": 31,
+      "defense": 29,
+      "speed": 43,
+      "sp_atk": 38,
+      "sp_def": 32,
       "type_ids": [
         10,
         10
@@ -21,7 +21,7 @@
       "moves": [
         [
           "SCRATCH",
-          5
+          7
         ],
         [
           "GROWL",
@@ -37,7 +37,7 @@
         ]
       ],
       "status": "Poison",
-      "exp": 10945,
+      "exp": 7513,
       "known_moves": [
         "SCRATCH",
         "GROWL"
@@ -47,7 +47,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 128,
+      "friendship": 137,
       "ivs": [
         0,
         0,
@@ -67,10 +67,10 @@
       "is_egg": false,
       "egg_steps": 0,
       "evs": [
-        17,
-        12,
-        25,
-        120,
+        15,
+        4,
+        15,
+        103,
         0,
         0
       ],
@@ -85,14 +85,14 @@
     },
     {
       "species": "PIDGEY",
-      "level": 13,
-      "max_hp": 35,
-      "hp": 17,
-      "attack": 19,
-      "defense": 18,
-      "speed": 20,
-      "sp_atk": 16,
-      "sp_def": 17,
+      "level": 6,
+      "max_hp": 21,
+      "hp": 21,
+      "attack": 11,
+      "defense": 11,
+      "speed": 11,
+      "sp_atk": 9,
+      "sp_def": 10,
       "type_ids": [
         0,
         2
@@ -100,23 +100,15 @@
       "moves": [
         [
           "TACKLE",
-          16
+          35
         ],
         [
           "SAND_ATTACK",
           15
-        ],
-        [
-          "GUST",
-          35
-        ],
-        [
-          "QUICK_ATTACK",
-          30
         ]
       ],
       "status": "None",
-      "exp": 1326,
+      "exp": 179,
       "known_moves": [
         "TACKLE"
       ],
@@ -125,7 +117,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 107,
+      "friendship": 73,
       "ivs": [
         17,
         19,
@@ -145,10 +137,10 @@
       "is_egg": false,
       "egg_steps": 0,
       "evs": [
-        2,
-        1,
-        3,
-        8,
+        0,
+        0,
+        0,
+        0,
         0,
         0
       ],
@@ -181,6 +173,10 @@
         1
       ],
       [
+        "REPEL",
+        2
+      ],
+      [
         "DOME_FOSSIL",
         1
       ]
@@ -198,14 +194,13 @@
     "BUG_CATCHER_GREG",
     "BUG_CATCHER_JAMES",
     "LASS_ROBIN",
-    "TEAM_ROCKET_GRUNT",
-    "SUPER_NERD_MIGUEL",
     "TEAM_ROCKET_GRUNT_4",
-    "HIKER_MARCOS"
+    "TEAM_ROCKET_GRUNT",
+    "SUPER_NERD_MIGUEL"
   ],
   "picked_items": [],
-  "ledges_hopped": 3,
-  "money": 412,
+  "ledges_hopped": 1,
+  "money": 1476,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -246,7 +241,6 @@
     "GRIMER",
     "VOLTORB",
     "KOFFING",
-    "CLEFAIRY",
     "SPEAROW"
   ],
   "dex_caught": [
@@ -618,8 +612,8 @@
     7,
     4
   ],
-  "total_steps": 5244,
-  "play_frames": 628988,
+  "total_steps": 4198,
+  "play_frames": 483682,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [

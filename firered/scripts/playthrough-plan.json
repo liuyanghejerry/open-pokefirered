@@ -134,5 +134,9 @@
   {
     "from": "m28_indigo",
     "until": "m29_game_clear"
+  },
+  {
+    "from": "m29_game_clear",
+    "until": "m30_sevii_first_trip"
   }
 ]

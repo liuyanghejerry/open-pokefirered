@@ -692,7 +692,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1234,
+ "runnable": 1235,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "gap": null,
@@ -60778,8 +60778,8 @@
    }
   },
   "OneIsland_PokemonCenter_1F_EventScript_Celio": {
-   "gap": "special SetPostgameFlags",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_RestorePrevTextColor": [
      [

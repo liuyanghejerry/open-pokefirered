@@ -20173,12 +20173,17 @@ money: 3000,
             "the tower lobby's own OnLoad/OnFrame ride the tower's port-side state machine",
         ),
         ("TrainerTower", "the tower floors' OnResume rides the same state machine"),
-        (
-            "OneIsland_PokemonCenter_1F",
-            "Celio's meet / RUBY / SAPPHIRE scenes are hand-written reconstructions; the \
-             data path became runnable in M688 (call_if_lt) but needs ShowFieldMessageStringVar4 \
-             and the specials that ride it",
-        ),
+        // M1074: `OneIsland_PokemonCenter_1F` left this table.  Its whole map
+        // script family was already runnable (on_load/on_transition/on_frame,
+        // M688's `call_if_lt`); the one thing that had kept the *data* out was
+        // Celio's object script being stuck behind `special SetPostgameFlags`
+        // and `special InitRoamer`.  With both wired, the meet scene, the
+        // Bill's-fact rows and the RUBY/SAPPHIRE chain all run from
+        // `data/maps/OneIsland_PokemonCenter_1F/scripts.inc` — and Celio's
+        // hand-written reconstruction (which contradicted the compiled scene)
+        // is gone with them.  Its OnResume is `CableClub_OnResume`, still not
+        // runnable (the link club's own `special InitUnionRoom`) — the same
+        // skip every other Pokémon Center takes.
     ];
 
     /// Whether `map`'s `tag` script may run from data (see
@@ -21291,6 +21296,26 @@ money: 3000,
                     // `SetUnlockedPokedexFlags` (src/save_location.c:98-103)
                     // sets three GCN-link flags — the port has no GCN link, so
                     // there is nothing to unlock.
+                }
+                // ── M1074: the post-game Network Machine's own two ──
+                "SetPostgameFlags" => {
+                    // `SetPostgameFlags` (src/save_location.c:105-112) stamps
+                    // `specialSaveWarpFlags |= CHAMPION_SAVEWARP` and four
+                    // `gcnLinkFlags` bits.  Both fields are link-session
+                    // bookkeeping: the save-warp bit is read only by the Union
+                    // Room's cross-version trade gate
+                    // (`IsTryingToTradeAcrossVersionTooSoon`,
+                    // src/union_room.c:1507) and the GCN bits only by the
+                    // GameCube link — the port models neither, so there is
+                    // nothing here to stamp (the same shape as
+                    // `SetUnlockedPokedexFlags` above).  The scene's own
+                    // field-level marks are the `setflag`s around this call.
+                }
+                "InitRoamer" => {
+                    // `InitRoamer` (src/roamer.c:53-79): the beast the Network
+                    // Machine's Sapphire scene unleashes — species from the
+                    // starter, level 50, random IVs, one random location set.
+                    self.init_roamer();
                 }
                 "BackupHelpContext"
                 | "RestoreHelpContext"
@@ -23502,6 +23527,12 @@ money: 3000,
                 "FLAG_GOT_NEST_BALL_FROM_WATER_PATH_HOUSE_1",
                 "got_nest_ball_from_water_path_house_1",
             ),
+            // M1074: the Sapphire hand-over is Celio's compiled scene now, so
+            // it is the ROM's `FLAG_SYS_CAN_LINK_WITH_RS` that moves — the
+            // port's own readers of the event (Two Island's third shop tier,
+            // the Indigo Plateau door guard) still ask for the lowercase
+            // spelling.
+            ("FLAG_SYS_CAN_LINK_WITH_RS", "sapphire_given"),
         ] {
             if flag == upper && !self.story_flags.iter().any(|f| f == lower) {
                 self.story_flags.push(lower.into());
@@ -25324,6 +25355,24 @@ money: 3000,
         if gave {
             self.game_stats.increment("GAME_STAT_RECEIVED_RIBBONS");
             self.set_flag("FLAG_SYS_RIBBON_GET");
+            // M1074: the event islands' two tickets ride the first Hall of
+            // Fame entry — `post_battle_event_funcs.c:53-63`'s rev-0xA block
+            // ("The player has entered the Hall of Fame for the first time",
+            // inside the same `gaveAtLeastOneRibbon` branch).  In the mainline
+            // releases they were Mystery Gift distributions and FRLG carries
+            // no in-game source for them; the port has no Mystery Gift, and
+            // this is the ROM's own code for the hand-out (the flags it
+            // raises are the ROM's, so a save still reads them).  Moved here
+            // in M1074: the One Island Celio scene had been handing them over
+            // as a stand-in, which the data path now owns without them.
+            if self.bag.count("AURORA_TICKET") == 0 {
+                self.bag.add("AURORA_TICKET", 1);
+                self.set_flag("FLAG_ENABLE_SHIP_BIRTH_ISLAND");
+                self.set_flag("FLAG_RECEIVED_AURORA_TICKET");
+                self.bag.add("MYSTIC_TICKET", 1);
+                self.set_flag("FLAG_ENABLE_SHIP_NAVEL_ROCK");
+                self.set_flag("FLAG_RECEIVED_MYSTIC_TICKET");
+            }
         }
         // The record itself and the scenes that ride with it.
         let record = self
@@ -44128,6 +44177,35 @@ mod tests {
         said
     }
 
+    /// Talk to the NPC ahead and page the whole scene out (M1074): the
+    /// interact press starts the script a frame or two later — `drive_scene`
+    /// alone would see nothing running and return at once — and an ask
+    /// (`MSGBOX_YESNO`) is answered by the same A taps, whose cursor starts on
+    /// the first row (YES). Returns the boxes it read.
+    fn talk_and_drive(g: &mut FireRedGame, budget: usize) -> Vec<String> {
+        press(g, GbButton::A);
+        for _ in 0..12 {
+            if g.script_run.is_some() || g.dialogue.is_some() {
+                break;
+            }
+            idle_frames(g, 1);
+        }
+        let said = drive_scene(g, budget);
+        // The scene's own tail: a `waitbuttonpress` after the last box holds
+        // the field with nothing on screen (`drive_scene` stops there).
+        for _ in 0..600 {
+            if g.script_run.is_none() && g.dialogue.is_none() {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(g, GbButton::A);
+            } else {
+                idle_frames(g, 1);
+            }
+        }
+        said
+    }
+
     /// Tap A until the box is gone (the port's Dialogue needs one tap to
     /// finish the reveal and one to close).
     fn close_box(g: &mut FireRedGame) {
@@ -48942,6 +49020,11 @@ mod tests {
             // M718: the POKéDEX chain's own (two are no-ops: the GCN-link
             // flags and the help system's context stack).
             "SetUnlockedPokedexFlags",
+            // M1074: the post-game pair the Network Machine's scenes reach —
+            // `SetPostgameFlags` (link-session bookkeeping, a no-op here) and
+            // `InitRoamer` (the beast itself).
+            "SetPostgameFlags",
+            "InitRoamer",
             "EnableNationalPokedex",
             "BackupHelpContext",
             "RestoreHelpContext",
@@ -51199,20 +51282,36 @@ mod tests {
         let mut g1 = FireRedGame::new("CeruleanCave_B1F").unwrap();
         g1.load_save(&restored);
         assert!(!on_field(&g1).any(|n| n.sprite_name == "mewtwo"));
-        // Celio (One Island PC): RUBY -> RAINBOW PASS, one time.
+        // Celio (One Island PC): RUBY -> RAINBOW PASS, one time — his own
+        // compiled scene since M1074, so the ROM's flag (`FLAG_GOT_RUBY`, the
+        // one Mt. Ember's pickup raises) is what opens the branch and the
+        // scene's ask is answered YES.
         let mut g2 = game_on("OneIsland_PokemonCenter_1F", 15, 7);
+        // The meeting is behind us (`MeetCelioScene` sets the var to 1), so
+        // the Center's OnFrame row is quiet and Celio's own talk is next.
+        g2.vars
+            .set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 1);
         g2.bag.add("RUBY", 1);
+        g2.set_flag("FLAG_GOT_RUBY");
         press(&mut g2, GbButton::Up); // face Celio (15,6)
-        press(&mut g2, GbButton::A);
-        assert!(g2.story_flags.iter().any(|f| f == "rainbow_pass"));
-        assert!(g2.bag.count("RUBY") == 0, "ruby consumed");
+        let boxes = talk_and_drive(&mut g2, 4000);
+        assert!(g2.bag.count("RUBY") == 0, "ruby consumed: {boxes:?}");
         assert!(g2.bag.count("RAINBOW_PASS") >= 1, "rainbow pass in bag");
-        press(&mut g2, GbButton::A);
-        assert!(
-            g2.story_flags.iter().filter(|f| f.as_str() == "rainbow_pass").count() == 1,
-            "no second rainbow pass"
+        assert_eq!(
+            g2.vars.get("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F"),
+            5,
+            "the Rainbow Pass is the var's 5 (`…_EventScript_GiveRainbowPass`)"
         );
-        assert!(g2.bag.count("RAINBOW_PASS") == 1);
+        assert!(g2.has_flag("FLAG_SYS_SEVII_MAP_4567"));
+        // `InitRoamer` is the **Sapphire** scene's (the machine is only
+        // complete then); the old hand-written Celio ran it on the ruby,
+        // which the compiled script corrects.
+        assert!(g2.roamer.is_none(), "the beast waits for the sapphire");
+        // Talking again is the var's 5 row ("this pass gets you to all the
+        // islands"), not a second machine scene.
+        talk_and_drive(&mut g2, 400);
+        assert!(g2.bag.count("RAINBOW_PASS") == 1, "no second rainbow pass");
+        assert_eq!(g2.bag.count("RUBY"), 0);
         // National Dex: Oak upgrades after the champion run (one time).
         let mut g3 = game_on("PalletTown_ProfessorOaksLab", 6, 4);
         g3.story_flags.push("oak_intro_seen".into()); // skip the intro speech
@@ -52240,6 +52339,33 @@ mod tests {
             );
         }
         assert!(!g.camera_locked, "RemoveCameraObject releases the camera");
+    }
+
+    /// M1074：片尾 roll 跑完落在 **continue warp** 上。  `CB2_Credits` 的最后
+    /// 一拍是 `FlagClear(FLAG_DONT_SHOW_MAP_NAME_POPUP)` + `SoftReset(RESET_ALL)`
+    /// （src/credits.c:745-750）——回标题画面；从标题 Continue 会走
+    /// `CB2_ContinueSavedGame`（src/overworld.c:1706-1712），落到名人堂留下的
+    /// continue warp（`SetContinueGameWarpToHealLocation(HEAL_LOCATION_PALLET_TOWN)`，
+    /// src/post_battle_event_funcs.c:31-33）。  port 没有中途的标题画面，所以把
+    /// 这一步放在 roll 结束处：玩家醒在存档的 `last_heal`，也就是 m29 档里的
+    /// Pallet Town (4,8)——一岛那趟的起点。
+    #[test]
+    fn the_credits_end_wakes_on_the_continue_warp() {
+        let mut g = game_on("IndigoPlateau_Exterior", 11, 14);
+        g.last_heal = Some(("PalletTown".to_string(), 4, 8));
+        g.credits = Some(CreditsScreen::new());
+        let mut frames = 0;
+        while g.credits.is_some() && frames < 60_000 {
+            press(&mut g, GbButton::A); // a player skips the roll's pages
+            frames += 1;
+        }
+        assert!(g.credits.is_none(), "the roll ran out ({frames} pages)");
+        assert_eq!(
+            g.map.name(),
+            "PalletTown",
+            "the continue warp's own map, not the plateau"
+        );
+        assert_eq!(g.actor.tile(), (4, 8), "and its own tile");
     }
 
     /// 过场的节拍：镜头锁住时地图不跟人（玩家被推到门边的墙上也不会滚屏）、
@@ -59268,28 +59394,49 @@ mod tests {
         assert!(g.battle.is_none(), "Gideon battle must finish");
         assert!(g.story_flags.iter().any(|f| f == "got_sapphire"));
         assert!(g.bag.count("SAPPHIRE") == 1, "sapphire obtained");
-        // Celio (FRLG order): the RUBY comes first and earns the RAINBOW
-        // PASS; the SAPPHIRE only completes the machine afterwards.
+        // …and the ROM's own flag rides with it
+        // (`FiveIsland_RocketWarehouse_EventScript_DefeatedGideon`'s
+        // `setflag FLAG_RECOVERED_SAPPHIRE`): Celio's compiled scene branches
+        // on it (M1074).
+        assert!(g.has_flag("FLAG_RECOVERED_SAPPHIRE"));
+        // Celio (FRLG order, his own compiled scene since M1074): the RUBY
+        // comes first and earns the RAINBOW PASS; the SAPPHIRE only completes
+        // the machine afterwards — and neither branch opens without the ROM's
+        // own flag (the item alone is refused, which is the "poor host" line).
         let mut g2 = game_on("OneIsland_PokemonCenter_1F", 15, 7);
+        // Past the meeting (see the m30 tests): the OnFrame row is quiet.
+        g2.vars
+            .set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 1);
         g2.bag.add("SAPPHIRE", 1);
         press(&mut g2, GbButton::Up); // face Celio (15,6)
-        press(&mut g2, GbButton::A);
+        talk_and_drive(&mut g2, 900);
         assert!(
             !g2.story_flags.iter().any(|f| f == "sapphire_given"),
             "sapphire refused before the ruby"
         );
         assert!(g2.bag.count("SAPPHIRE") == 1, "sapphire kept");
-        g2.dialogue = None;
+        // The ruby scene: `FLAG_GOT_RUBY` is what opens it, the ask is
+        // answered YES, and the pass replaces the gem (var 5).
         g2.bag.add("RUBY", 1);
-        press(&mut g2, GbButton::A);
-        assert!(g2.story_flags.iter().any(|f| f == "rainbow_pass"));
+        g2.set_flag("FLAG_GOT_RUBY");
+        talk_and_drive(&mut g2, 4000);
         assert!(g2.bag.count("RUBY") == 0, "ruby consumed");
         assert_eq!(g2.bag.count("RAINBOW_PASS"), 1, "rainbow pass earned");
-        // Now the sapphire completes the network machine.
-        press(&mut g2, GbButton::A);
-        assert!(g2.story_flags.iter().any(|f| f == "sapphire_given"));
+        assert_eq!(
+            g2.vars.get("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F"),
+            5
+        );
+        // Now the sapphire completes the network machine: the ROM's flag is
+        // what the compiled scene asks for, and `FLAG_SYS_CAN_LINK_WITH_RS`
+        // (the flag it sets) mirrors into the port's own `sapphire_given`.
+        g2.set_flag("FLAG_RECOVERED_SAPPHIRE");
+        talk_and_drive(&mut g2, 4000);
+        assert!(
+            g2.story_flags.iter().any(|f| f == "sapphire_given"),
+            "the sapphire scene ran"
+        );
+        assert!(g2.has_flag("FLAG_SYS_CAN_LINK_WITH_RS"));
         assert!(g2.bag.count("SAPPHIRE") == 0, "sapphire consumed");
-        press(&mut g2, GbButton::A);
         assert!(g2.bag.count("RAINBOW_PASS") == 1, "no third gem reward");
         // Dept Store 3F tutor machine: COUNTER once on the lead.
         let mut g3 = game_on("CeladonCity_DepartmentStore_3F", 10, 10);
@@ -59739,9 +59886,13 @@ mod tests {
         assert!(no.contains("You reject it"), "{no}");
     }
 
-    /// Ticket routes (期4): Celio hands out MYSTIC/AURORA TICKET once the
-    /// National Dex is live; the Vermilion dock lanes sail to Navel Rock /
-    /// Birth Island only with the matching ticket.
+    /// Ticket routes (期4; M1074 moved the hand-out): the MYSTIC/AURORA
+    /// TICKET the Vermilion dock lanes want for Navel Rock / Birth Island come
+    /// from the **first Hall of Fame entry** — `post_battle_event_funcs.c:53-63`'s
+    /// rev-0xA block, which the mainline releases never had in-game (they were
+    /// Mystery Gift items) and which the port adopts because it has no Mystery
+    /// Gift.  Celio used to hand them over as the stand-in; his talk is his own
+    /// compiled scene now and holds no such gift, so the HOF carries it.
     #[test]
     fn ticket_routes_to_event_islands() {
         // No ticket: the sailors refuse on both event lanes.
@@ -59752,17 +59903,23 @@ mod tests {
         g.teleport(13, 33);
         step(&mut g, GbButton::Down, STEP);
         assert!(g.notice.as_deref().unwrap_or("").contains("AURORA"));
-        // Celio grants both tickets once the National Dex is live.
-        let mut g2 = game_on("OneIsland_PokemonCenter_1F", 15, 7);
-        g2.story_flags.push("national_dex_ready".into());
-        press(&mut g2, GbButton::Up); // face Celio (15,6)
-        press(&mut g2, GbButton::A);
-        assert!(g2.story_flags.iter().any(|f| f == "sevii_tickets_given"));
+        // The Hall of Fame entry's own band hands both over.
+        let mut g2 = game_on("PokemonLeague_HallOfFame", 6, 6);
+        assert_eq!(g2.bag.count("MYSTIC_TICKET"), 0);
+        g2.enter_hall_of_fame();
         assert_eq!(g2.bag.count("MYSTIC_TICKET"), 1);
         assert_eq!(g2.bag.count("AURORA_TICKET"), 1);
-        // Repeat visit: no second set.
-        press(&mut g2, GbButton::A);
-        assert_eq!(g2.bag.count("MYSTIC_TICKET"), 1);
+        assert!(g2.has_flag("FLAG_RECEIVED_MYSTIC_TICKET"));
+        assert!(g2.has_flag("FLAG_RECEIVED_AURORA_TICKET"));
+        assert!(g2.has_flag("FLAG_ENABLE_SHIP_NAVEL_ROCK"));
+        assert!(g2.has_flag("FLAG_ENABLE_SHIP_BIRTH_ISLAND"));
+        // Celio's own talk is the compiled scene and grants no tickets.
+        let mut g2b = game_on("OneIsland_PokemonCenter_1F", 15, 7);
+        press(&mut g2b, GbButton::Up); // face Celio (15,6)
+        press(&mut g2b, GbButton::A);
+        drive_scene(&mut g2b, 400);
+        assert_eq!(g2b.bag.count("MYSTIC_TICKET"), 0);
+        assert_eq!(g2b.bag.count("AURORA_TICKET"), 0);
         // Ticketed lanes sail; the dock lane at the west end sails home.
         let mut g3 = game_on("VermilionCity", 14, 33);
         g3.bag.add("MYSTIC_TICKET", 1);
@@ -59777,6 +59934,99 @@ mod tests {
         g3.teleport(13, 33);
         step(&mut g3, GbButton::Down, STEP);
         assert_eq!(g3.map.name(), "BirthIsland_Harbor", "aurora lane sails");
+    }
+
+    /// M1074：一岛 PC 的初会戏改由数据接管。  这张图的整族 map script
+    /// （OnLoad/OnTransition/OnFrame）本来就可跑，挡着的是 `MAP_SCRIPTS_HAND_WRITTEN`
+    /// 里那一行；Celio 的对象脚本又卡在 `special SetPostgameFlags` /
+    /// `special InitRoamer`。两个 special 接上、那一行拿掉之后，`MeetCelioScene`
+    /// 的整条链（站位、两段走位、台词、METEORITE、TRI PASS、
+    /// `FLAG_SYS_SEVII_MAP_123`、`FLAG_SYS_PC_STORAGE_DISABLED`、var=1）都在
+    /// `data/maps/OneIsland_PokemonCenter_1F/scripts.inc` 里跑完。
+    #[test]
+    fn the_one_island_pc_runs_the_celio_meeting_from_data() {
+        for tag in ["on_frame", "on_transition", "on_load"] {
+            assert!(
+                FireRedGame::map_script_wired("OneIsland_PokemonCenter_1F", tag),
+                "the Center's `{tag}` script has to be wired"
+            );
+        }
+        let mut g = game_on("OneIsland_PokemonCenter_1F", 9, 9);
+        g.set_flag("FLAG_SYS_GAME_CLEAR");
+        g.enter_map("OneIsland_PokemonCenter_1F", 9, 9);
+        // The OnFrame row takes the field over a frame or two after the load
+        // (the warp's own landing first) — `drive_scene` would see nothing
+        // running and return at once.
+        for _ in 0..60 {
+            if g.script_run.is_some() {
+                break;
+            }
+            idle_frames(&mut g, 1);
+        }
+        assert!(
+            g.script_run.is_some(),
+            "the Center's OnFrame row has to start the meeting"
+        );
+        // OnTransition's own row `VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F
+        // == 0` parked the pair for the first meeting
+        // (`…_EventScript_SetBillCelioFirstMeetingPos`).
+        let bill = on_field(&g)
+            .find(|n| n.script == "OneIsland_PokemonCenter_1F_EventScript_Bill")
+            .expect("BILL is on the field");
+        assert_eq!(bill.tile(), (9, 8), "BILL's own first-meeting tile");
+        let celio = on_field(&g)
+            .find(|n| n.script == "OneIsland_PokemonCenter_1F_EventScript_Celio")
+            .expect("CELIO is on the field");
+        assert_eq!(celio.tile(), (15, 6), "CELIO's own first-meeting tile");
+        let said = drive_scene(&mut g, 12000);
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F"),
+            1,
+            "the scene's own var"
+        );
+        assert!(g.has_flag("FLAG_SYS_SEVII_MAP_123"));
+        assert!(g.has_flag("FLAG_SYS_PC_STORAGE_DISABLED"));
+        assert_eq!(g.bag.count("METEORITE"), 1, "the METEORITE hand-over");
+        assert_eq!(g.bag.count("TRI_PASS"), 1, "the TRI PASS hand-over");
+        assert!(
+            said.iter().any(|t| t.contains("METEORITE")),
+            "the hand-over's own boxes: {said:?}"
+        );
+        // The champion introduction (`call_if_set FLAG_SYS_GAME_CLEAR` picks
+        // `…_IntroducePlayerChamp`: "RED, this is my buddy CELIO" is followed
+        // by "a rising contender as the POKéMON CHAMP!" — the reigning line
+        // is the one the *unset* branch says).
+        assert!(
+            said.iter().any(|t| t.contains("the reigning POKéMON CHAMP!")),
+            "the champion line: {said:?}"
+        );
+        assert!(
+            !said.iter().any(|t| t.contains("rising contender")),
+            "the not-yet branch must not have run: {said:?}"
+        );
+        // …and the row is one-shot: the var reads 1, so no second run.
+        idle_frames(&mut g, 60);
+        assert!(g.script_run.is_none(), "no second meeting");
+        assert_eq!(g.bag.count("METEORITE"), 1);
+    }
+
+    /// M1074：`special InitRoamer` —— 网络机房的蓝宝石一幕放的野兽。
+    /// Celio 的编译脚本在 Sapphire 一幕末尾 `special InitRoamer`，port 的
+    /// 兽种跟着初选御三家（`GetRoamerSpecies`）。
+    #[test]
+    fn the_sapphire_scene_unleashes_the_roamer() {
+        let mut g = game_on("OneIsland_PokemonCenter_1F", 15, 7);
+        assert!(g.roamer.is_none(), "nothing roams before the machine");
+        g.vars
+            .set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 1);
+        g.set_flag("FLAG_RECOVERED_SAPPHIRE");
+        g.bag.add("SAPPHIRE", 1);
+        press(&mut g, GbButton::Up); // face Celio (15,6)
+        talk_and_drive(&mut g, 8000);
+        assert!(g.has_flag("FLAG_SYS_CAN_LINK_WITH_RS"));
+        assert!(g.bag.count("SAPPHIRE") == 0, "the gem went in the machine");
+        let roamer = g.roamer.as_ref().expect("the beast is out");
+        assert_eq!(roamer.species, "RAIKOU", "CHARMANDER's starter line");
     }
 
     /// Dunsparce Tunnel prospector (§4.14): flavor talk until the National
@@ -77188,6 +77438,23 @@ impl FireRedGame {
                 // after writing the record) fades its music out on the way
                 // out: `FadeOutBGM(4)` (src/hall_of_fame.c:649-655).
                 self.sfx.fade_music(4, false);
+                // M1074: the roll's own end is a reset — `CB2_Credits`'s last
+                // case is `FlagClear(FLAG_DONT_SHOW_MAP_NAME_POPUP)` +
+                // `SoftReset(RESET_ALL)` (src/credits.c:745-750): the game
+                // drops back to the title screen, and *continuing* from there
+                // warps to the **continue warp** the Hall of Fame left behind
+                // (`SetContinueGameWarpStatus` +
+                // `SetContinueGameWarpToHealLocation(HEAL_LOCATION_PALLET_TOWN)`,
+                // src/post_battle_event_funcs.c:31-33, taken by
+                // `CB2_ContinueSavedGame`, src/overworld.c:1706-1712).  The
+                // port keeps the run going instead of resetting to a title
+                // screen, so the continue is taken here: the player wakes on
+                // the save's own `last_heal` — the same Pallet Town heal point
+                // the checkpoint's `lastheal` has named since m29 — and the
+                // post-game walk starts from home, as the cartridge's does.
+                if let Some((map, x, y)) = self.last_heal.clone() {
+                    self.enter_map(&map, x, y);
+                }
             }
             return;
         }
@@ -77811,6 +78078,13 @@ impl FireRedGame {
                     {
                         self.bag.add("SAPPHIRE", 1);
                         self.story_flags.push("got_sapphire".into());
+                        // M1074: the same defeat scene raises
+                        // `FLAG_RECOVERED_SAPPHIRE`
+                        // (`FiveIsland_RocketWarehouse_EventScript_DefeatedGideon`,
+                        // scripts.inc:55-60), and Celio's compiled talk
+                        // branches on it — the port's hand-written defeat
+                        // scene has to raise it too.
+                        self.set_flag("FLAG_RECOVERED_SAPPHIRE");
                         got_sapphire = true;
                     }
                     // Silph Co 11F Giovanni beaten: the Saffron rockets flee
@@ -79532,56 +79806,24 @@ impl FireRedGame {
                     }
                     return;
                 }
-                if self.npcs[i].script == "OneIsland_PokemonCenter_1F_EventScript_Celio" {
-                    // Post-champion: the completed Network Machine scans the
-                    // distant event islands — Celio hands over both tickets
-                    // (FRLG distributed MYSTIC/AURORA TICKET via Mystery
-                    // Gift; simplified to a one-time Celio gift).
-                    if self.story_flags.iter().any(|f| f == "national_dex_ready")
-                        && !self
-                            .story_flags
-                            .iter()
-                            .any(|f| f == "sevii_tickets_given")
-                    {
-                        self.bag.add("MYSTIC_TICKET", 1);
-                        self.bag.add("AURORA_TICKET", 1);
-                        self.story_flags.push("sevii_tickets_given".into());
-                        self.notice = Some(
-                            "The NETWORK MACHINE hums loudly!\nReceived MYSTIC TICKET and AURORA TICKET!"
-                                .into(),
-                        );
-                        return;
-                    }
-                    let ruby_given = self.story_flags.iter().any(|f| f == "rainbow_pass");
-                    if !ruby_given && self.bag.count("RUBY") >= 1 {
-                        self.bag.take("RUBY");
-                        self.bag.add("RAINBOW_PASS", 1);
-                        self.story_flags.push("rainbow_pass".into());
-                        // The same Network Machine scene runs InitRoamer in
-                        // the decomp (OneIsland scripts.inc): the beast
-                        // starts roaming once the machine is powered.
-                        self.init_roamer();
-                        self.notice = Some(
-                            "Powered the machine with the RUBY! Obtained RAINBOW PASS!\n\"Now I need the SAPPHIRE...\""
-                                .into(),
-                        );
-                    } else if ruby_given
-                        && self.bag.count("SAPPHIRE") >= 1
-                        && !self.story_flags.iter().any(|f| f == "sapphire_given")
-                    {
-                        self.bag.take("SAPPHIRE");
-                        self.story_flags.push("sapphire_given".into());
-                        self.notice = Some(
-                            "Handed the SAPPHIRE to CELIO.\nThe NETWORK MACHINE sprang to life!".into(),
-                        );
-                    } else if let Some(text) = self.npcs[i].text.clone() {
-                        self.dialogue = Some(Dialogue::new(&text));
-                    }
-                    return;
-                }
+                // One Island's Celio (M1074): every branch of his talk — the
+                // Bill facts, the National-Dex request, the RUBY hand-over
+                // (RAINBOW PASS + `special InitRoamer`) and the SAPPHIRE
+                // scene — is his own compiled script now, so the generic
+                // `start_object_script` last stop handles him and the
+                // hand-written reconstruction that used to live here is gone
+                // (it also handed over the two event tickets, which the Hall
+                // of Fame now does the way `post_battle_event_funcs.c` does).
                 // Mt. Ember RubyPath: the ruby the rockets were digging for
                 // (FRLG FLAG_GOT_RUBY; picked_items persists the pickup).
                 if self.npcs[i].script == "MtEmber_RubyPath_B5F_EventScript_Ruby" {
+                    // The ROM's scene is `setflag FLAG_GOT_RUBY` +
+                    // `removeobject` + `giveitem_msg`
+                    // (`MtEmber_RubyPath_B5F_EventScript_Ruby`, which lives in
+                    // the B3F file, scripts.inc:4-10): Celio's compiled talk
+                    // branches on exactly that flag, so the pickup has to
+                    // raise it too.
+                    self.set_flag("FLAG_GOT_RUBY");
                     self.pick_up_item(i, "RUBY");
                     return;
                 }

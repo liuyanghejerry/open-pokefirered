@@ -7,13 +7,13 @@
     {
       "species": "ODDISH",
       "level": 16,
-      "max_hp": 42,
-      "hp": 0,
-      "attack": 18,
-      "defense": 26,
+      "max_hp": 43,
+      "hp": 10,
+      "attack": 20,
+      "defense": 27,
       "speed": 16,
-      "sp_atk": 33,
-      "sp_def": 26,
+      "sp_atk": 31,
+      "sp_def": 29,
       "type_ids": [
         12,
         3
@@ -21,7 +21,7 @@
       "moves": [
         [
           "ABSORB",
-          6
+          3
         ],
         [
           "SWEET_SCENT",
@@ -37,40 +37,40 @@
         ]
       ],
       "status": "None",
-      "exp": 2568,
+      "exp": 2603,
       "known_moves": [
         "TACKLE"
       ],
       "shiny": false,
       "ability": "CHLOROPHYLL",
-      "female": true,
+      "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 69,
+      "friendship": 61,
       "ivs": [
-        13,
-        1,
-        22,
-        11,
-        11,
-        4
+        16,
+        15,
+        31,
+        7,
+        2,
+        23
       ],
       "traded": false,
-      "personality": 2989831990,
+      "personality": 3391923865,
       "ot_id": 3932295394,
       "ot_name": "AAAAAAA",
       "nickname": "ODDISHAAAA",
       "met_place": "ROUTE 24",
-      "met_level": 14,
+      "met_level": 12,
       "beauty": 0,
       "is_egg": false,
       "egg_steps": 0,
       "evs": [
-        9,
-        0,
-        2,
         7,
         0,
+        6,
+        11,
+        3,
         0
       ],
       "pp_ups": [
@@ -84,14 +84,14 @@
     },
     {
       "species": "CHARMELEON",
-      "level": 30,
-      "max_hp": 76,
-      "hp": 69,
-      "attack": 45,
-      "defense": 42,
-      "speed": 65,
-      "sp_atk": 54,
-      "sp_def": 44,
+      "level": 34,
+      "max_hp": 84,
+      "hp": 79,
+      "attack": 54,
+      "defense": 46,
+      "speed": 80,
+      "sp_atk": 62,
+      "sp_def": 49,
       "type_ids": [
         10,
         10
@@ -99,7 +99,7 @@
       "moves": [
         [
           "SCRATCH",
-          33
+          34
         ],
         [
           "GROWL",
@@ -115,7 +115,7 @@
         ]
       ],
       "status": "None",
-      "exp": 22815,
+      "exp": 35157,
       "known_moves": [
         "SCRATCH",
         "GROWL"
@@ -125,7 +125,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 170,
+      "friendship": 209,
       "ivs": [
         0,
         0,
@@ -145,11 +145,11 @@
       "is_egg": false,
       "egg_steps": 0,
       "evs": [
-        20,
-        34,
-        33,
-        165,
-        26,
+        18,
+        69,
+        25,
+        255,
+        47,
         0
       ],
       "pp_ups": [
@@ -164,13 +164,13 @@
     {
       "species": "RATICATE",
       "level": 22,
-      "max_hp": 61,
-      "hp": 61,
-      "attack": 50,
-      "defense": 37,
-      "speed": 57,
-      "sp_atk": 32,
-      "sp_def": 36,
+      "max_hp": 60,
+      "hp": 60,
+      "attack": 44,
+      "defense": 34,
+      "speed": 62,
+      "sp_atk": 33,
+      "sp_def": 34,
       "type_ids": [
         0,
         0
@@ -194,7 +194,7 @@
         ]
       ],
       "status": null,
-      "exp": 11081,
+      "exp": 11263,
       "known_moves": [
         "TACKLE"
       ],
@@ -203,17 +203,17 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 114,
+      "friendship": 63,
       "ivs": [
-        22,
         18,
-        26,
-        27,
-        24,
-        23
+        8,
+        15,
+        22,
+        29,
+        13
       ],
       "traded": false,
-      "personality": 2021057404,
+      "personality": 3274973939,
       "ot_id": 0,
       "ot_name": "",
       "nickname": "",
@@ -224,10 +224,10 @@
       "egg_steps": 0,
       "evs": [
         0,
-        46,
+        41,
         0,
-        75,
-        0,
+        94,
+        2,
         0
       ],
       "pp_ups": [
@@ -236,19 +236,19 @@
         0,
         0
       ],
-      "nature": 4,
+      "nature": 14,
       "mail": null
     },
     {
       "species": "PIDGEY",
-      "level": 13,
-      "max_hp": 35,
-      "hp": 35,
-      "attack": 19,
-      "defense": 18,
-      "speed": 20,
-      "sp_atk": 16,
-      "sp_def": 17,
+      "level": 7,
+      "max_hp": 23,
+      "hp": 23,
+      "attack": 12,
+      "defense": 12,
+      "speed": 12,
+      "sp_atk": 11,
+      "sp_def": 11,
       "type_ids": [
         0,
         2
@@ -261,18 +261,10 @@
         [
           "SAND_ATTACK",
           15
-        ],
-        [
-          "GUST",
-          35
-        ],
-        [
-          "QUICK_ATTACK",
-          30
         ]
       ],
       "status": null,
-      "exp": 1326,
+      "exp": 267,
       "known_moves": [
         "TACKLE"
       ],
@@ -281,7 +273,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 133,
+      "friendship": 137,
       "ivs": [
         17,
         19,
@@ -301,10 +293,10 @@
       "is_egg": false,
       "egg_steps": 0,
       "evs": [
-        2,
+        0,
         1,
-        3,
-        8,
+        0,
+        0,
         0,
         0
       ],
@@ -321,10 +313,6 @@
   "bag": {
     "slots": [
       [
-        "POKE_BALL",
-        2
-      ],
-      [
         "TEACHY_TV",
         1
       ],
@@ -337,8 +325,16 @@
         1
       ],
       [
+        "REPEL",
+        2
+      ],
+      [
         "DOME_FOSSIL",
         1
+      ],
+      [
+        "POTION",
+        4
       ],
       [
         "FAME_CHECKER",
@@ -362,10 +358,9 @@
     "BUG_CATCHER_GREG",
     "BUG_CATCHER_JAMES",
     "LASS_ROBIN",
+    "TEAM_ROCKET_GRUNT_4",
     "TEAM_ROCKET_GRUNT",
     "SUPER_NERD_MIGUEL",
-    "TEAM_ROCKET_GRUNT_4",
-    "HIKER_MARCOS",
     "RIVAL_CERULEAN_SQUIRTLE",
     "BUG_CATCHER_CALE",
     "LASS_ALI",
@@ -376,7 +371,7 @@
     "CAMPER_SHANE"
   ],
   "picked_items": [],
-  "ledges_hopped": 3,
+  "ledges_hopped": 1,
   "money": 2000,
   "berry_powder": 0,
   "berry_pressing_speeds": [
@@ -418,7 +413,6 @@
     "GRIMER",
     "VOLTORB",
     "KOFFING",
-    "CLEFAIRY",
     "SPEAROW",
     "MANKEY",
     "RATICATE",
@@ -539,7 +533,7 @@
     ],
     [
       "GAME_STAT_USED_POKECENTER",
-      61
+      96
     ]
   ],
   "flags": [
@@ -697,7 +691,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      1
+      4
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -814,8 +808,8 @@
     7,
     4
   ],
-  "total_steps": 11797,
-  "play_frames": 1893158,
+  "total_steps": 16448,
+  "play_frames": 2755438,
   "roamer": null,
   "vs_seeker_steps": 0,
   "rematch_wins": [
