@@ -15248,8 +15248,15 @@ if *ticks > 0 {
     /// ENDTURN_ITEMS1 / ENDTURN_ITEMS2 — `ItemBattleEffects(ITEMEFFECT_NORMAL,
     /// battler, moveTurn)` (battle_util.c:780-788). The `move_turn` flag is
     /// the ROM's own: every HP / PP / flavour / stat branch carries
-    /// `&& !moveTurn`, so the second pass only re-checks the status berries
-    /// (and WHITE_HERB / MENTAL_HERB, which the port does not model).
+    /// `&& !moveTurn`, so the second pass only re-checks the status berries,
+    /// the two herbs and the flavour cure.
+    ///
+    /// M1076 adds the rest of the ROM's ITEMEFFECT_NORMAL arms that were still
+    /// missing here: WHITE_HERB (`HOLD_EFFECT_RESTORE_STATS` :2609-2624),
+    /// MENTAL_HERB (`HOLD_EFFECT_CURE_ATTRACT` :2819-2827), the five flavor
+    /// berries (`TRY_EAT_CONFUSE_BERRY` :2454-2469), the five pinch stat
+    /// berries (:2655-2688), LANSAT (`HOLD_EFFECT_CRITICAL_UP` :2681-2687) and
+    /// STARF (`HOLD_EFFECT_RANDOM_STAT_UP` :2690-2718).
     fn ent_items(&mut self, is_player: bool, move_turn: bool, steps: &mut Vec<Step>) {
 let (item, status, hp, max_hp) = if is_player {
     (self.player.held_item.clone(), self.player_status, self.player.hp, self.player.max_hp)
@@ -15277,6 +15284,70 @@ let heal = if crisis && !move_turn {
 } else {
     0
 };
+// ── M1076: the remaining ITEMEFFECT_NORMAL arms ──
+let stages = if is_player { &self.player_stages } else { &self.enemy_stages };
+// Flavor berries (FIGY/WIKI/MAGO/AGUAV/IAPAPA): at ≤ 1/2 HP, heal
+// `maxHP / param(8)` (at least 1) and — when the eater's nature dislikes
+// that flavor (`GetFlavorRelationByPersonality(personality, flavor) < 0`,
+// pokemon.c:5959) — confuse it on the way (`BattleScript_BerryConfuseHealEnd2`,
+// battle_scripts_1.s:4346-4358).
+let flavor = firered_data::battle::flavor_berry_flavor(&item);
+let flavor_heal = if crisis && !move_turn && flavor.is_some() {
+    (max_hp / 8).max(1)
+} else {
+    0
+};
+let flavor_confuses = flavor_heal > 0
+    && flavor
+        .map(|f| {
+            let nature = if is_player { self.player.nature } else { self.enemy.nature };
+            firered_data::battle::flavor_relation(nature, f) < 0
+        })
+        .unwrap_or(false);
+// Pinch stat berries: at ≤ maxHP/4 (param 4), one stage, stat below +6.
+let pinch = if !move_turn && hp > 0 && (hp as u32) * 4 <= max_hp as u32 {
+    firered_data::battle::pinch_stat_berry(&item).filter(|k| stage_of(stages, *k) < 6)
+} else {
+    None
+};
+// STARF: the same trigger, +2 on a random atk..spDef that isn't maxed
+// (the ROM's do-while re-rolls until it finds one).
+let starf = item == "STARF_BERRY"
+    && !move_turn
+    && hp > 0
+    && (hp as u32) * 4 <= max_hp as u32
+    && [
+        StatKind::Attack,
+        StatKind::Defense,
+        StatKind::Speed,
+        StatKind::SpAtk,
+        StatKind::SpDef,
+    ]
+    .iter()
+    .any(|k| stage_of(stages, *k) < 6);
+// LANSAT: grants FOCUS_ENERGY (STATUS2_FOCUS_ENERGY) at the same blood line.
+let focus_up = item == "LANSAT_BERRY"
+    && !move_turn
+    && hp > 0
+    && (hp as u32) * 4 <= max_hp as u32
+    && !(if is_player { self.player_focus } else { self.enemy_focus });
+// WHITE_HERB: every lowered stage snaps back to neutral.
+let restore_stats = item == "WHITE_HERB"
+    && [
+        StatKind::Attack,
+        StatKind::Defense,
+        StatKind::Speed,
+        StatKind::SpAtk,
+        StatKind::SpDef,
+        StatKind::Accuracy,
+        StatKind::Evasion,
+    ]
+    .iter()
+    .any(|k| stage_of(stages, *k) < 0);
+// MENTAL_HERB: `HOLD_EFFECT_CURE_ATTRACT` — Gen III's herb sheds
+// infatuation only (no taunt/encore/disable arm exists in this ROM).
+let cure_attract = item == "MENTAL_HERB"
+    && (if is_player { self.player_love } else { self.enemy_love }) > 0;
 // LEPPA_BERRY: restores 10 PP on the first exhausted move.
 let mut pp_restored = false;
 if item == "LEPPA_BERRY" && !move_turn {
@@ -15285,48 +15356,117 @@ if item == "LEPPA_BERRY" && !move_turn {
         pp_restored = true;
     }
 }
-if status_cure || heal > 0 || pp_restored {
+if status_cure
+    || heal > 0
+    || pp_restored
+    || flavor_heal > 0
+    || pinch.is_some()
+    || starf
+    || focus_up
+    || restore_stats
+    || cure_attract
+{
     // The sleep berries clear the nightmare with the sleep
     // (`HOLD_EFFECT_CURE_SLP` :2757-2762 and `HOLD_EFFECT_CURE_STATUS`'s
     // sleep arm :2774-2779 both `status2 &= ~STATUS2_NIGHTMARE`).
     let was_asleep = matches!(status, StatusCondition::Sleep(_));
     let clears_nightmare = was_asleep && matches!(item.as_str(), "CHESTO_BERRY" | "LUM_BERRY");
-    if is_player {
-        self.player_last_consumed = self.player.held_item.clone();
-        self.player.held_item = None;
-        if status_cure {
-            self.player_status = StatusCondition::None;
-            if clears_nightmare {
-                self.player_nightmare = false;
-            }
-        }
-        if heal > 0 {
-            self.player.hp = (self.player.hp + heal).min(self.player.max_hp);
-        }
-        if pp_restored {
-            if let Some((_, pp)) = self.player.moves.iter_mut().find(|(_, p)| *p == 0) {
-                *pp = 10;
-            }
-        }
+    let eater = if is_player { self.player.display_name().to_string() } else { self.foe_name() };
+    // The apply half reads/writes the eater's own fields; a STARF pick rolls
+    // its stat here (`Random() % NUM_STATS-1` until the slot isn't maxed).
+    let (stages, love, focus, nightmare, status_slot, hp_slot, moves) = if is_player {
+        (
+            &mut self.player_stages,
+            &mut self.player_love,
+            &mut self.player_focus,
+            &mut self.player_nightmare,
+            &mut self.player_status,
+            &mut self.player.hp,
+            &mut self.player.moves,
+        )
     } else {
-        self.enemy_last_consumed = self.enemy.held_item.clone();
-        self.enemy.held_item = None;
-        if status_cure {
-            self.enemy_status = StatusCondition::None;
-            if clears_nightmare {
-                self.enemy_nightmare = false;
-            }
-        }
-        if heal > 0 {
-            self.enemy.hp = (self.enemy.hp + heal).min(self.enemy.max_hp);
-        }
-        if pp_restored {
-            if let Some((_, pp)) = self.enemy.moves.iter_mut().find(|(_, p)| *p == 0) {
-                *pp = 10;
-            }
+        (
+            &mut self.enemy_stages,
+            &mut self.enemy_love,
+            &mut self.enemy_focus,
+            &mut self.enemy_nightmare,
+            &mut self.enemy_status,
+            &mut self.enemy.hp,
+            &mut self.enemy.moves,
+        )
+    };
+    if status_cure {
+        *status_slot = StatusCondition::None;
+        if clears_nightmare {
+            *nightmare = false;
         }
     }
+    if heal > 0 {
+        *hp_slot = (*hp_slot + heal).min(max_hp);
+    }
+    let mut became_confused = false;
+    if flavor_heal > 0 {
+        *hp_slot = (*hp_slot + flavor_heal).min(max_hp);
+        if flavor_confuses && !matches!(*status_slot, StatusCondition::Confusion(_)) {
+            *status_slot = StatusCondition::Confusion(2 + self.rng.next(4) as u8);
+            became_confused = true;
+        }
+    }
+    if pp_restored {
+        if let Some((_, pp)) = moves.iter_mut().find(|(_, p)| *p == 0) {
+            *pp = 10;
+        }
+    }
+    if let Some(kind) = pinch {
+        stages.modify(kind, 1);
+        steps.push(Step::ShowText(format!(
+            "Using its {item}, {eater}'s {} rose!",
+            stat_label(kind)
+        )));
+    }
+    if starf {
+        // The ROM draws `Random() % 5` and re-rolls while that stat is maxed.
+        let pool = [
+            StatKind::Attack,
+            StatKind::Defense,
+            StatKind::Speed,
+            StatKind::SpAtk,
+            StatKind::SpDef,
+        ];
+        let kind = loop {
+            let k = pool[self.rng.next(5) as usize];
+            if stage_of(stages, k) < 6 {
+                break k;
+            }
+        };
+        stages.modify(kind, 2);
+        steps.push(Step::ShowText(format!(
+            "Using its {item}, {eater}'s {} sharply rose!",
+            stat_label(kind)
+        )));
+    }
+    if focus_up {
+        *focus = true;
+        steps.push(Step::ShowText(format!("{eater} used its {item} to get pumped!")));
+    }
+    if restore_stats {
+        stages.restore_lowered();
+        steps.push(Step::ShowText(format!("{eater}'s {item} restored its status!")));
+    }
+    if cure_attract {
+        *love = 0;
+        steps.push(Step::ShowText(format!("{eater}'s {item} cured its infatuation!")));
+    }
+    if is_player {
+        self.player_last_consumed = self.player.held_item.take();
+    } else {
+        self.enemy_last_consumed = self.enemy.held_item.take();
+    }
     steps.push(Step::ShowText(format!("It ate its {}!", item)));
+    if became_confused {
+        // `BattleScript_BerryConfuseHealEnd2`'s "…became confused!" line.
+        steps.push(Step::ShowText(format!("{eater} became confused!")));
+    }
 }
     }
 
@@ -43573,5 +43713,215 @@ mod tests581 {
             matches!(b.player_status, StatusCondition::Sleep(_)),
             "the sleep lands"
         );
+    }
+}
+
+/// M1076 — the held-item first batch, singles side: WHITE_HERB, MENTAL_HERB,
+/// the five flavor berries, the five pinch stat berries, LANSAT and STARF
+/// (`ItemBattleEffects`'s `ITEMEFFECT_NORMAL` arms, src/battle_util.c:
+/// 2609-2624 / 2819-2827 / 2454-2469 / 2655-2718).
+#[cfg(test)]
+mod tests1076 {
+    use super::*;
+
+    fn dex() -> Pokedex {
+        Pokedex::load()
+    }
+
+    fn chart() -> TypeChart {
+        TypeChart::load()
+    }
+
+    fn test_battle(seed: u32) -> Battle {
+        let d = dex();
+        let party = vec![Mon::new(&d, "SNORLAX", 30, &["TACKLE"])];
+        let mut b = Battle::new(&d, party, "PIDGEY", 22, seed);
+        b.player.hp = 3000;
+        b.player.max_hp = 3000;
+        b.enemy.hp = 500;
+        b.enemy.max_hp = 500;
+        b.enemy_status = StatusCondition::Sleep(3);
+        b
+    }
+
+    /// WHITE_HERB (`HOLD_EFFECT_RESTORE_STATS`, battle_util.c:2609-2624) and
+    /// MENTAL_HERB (`HOLD_EFFECT_CURE_ATTRACT`, :2819-2827). Positive halves:
+    /// a lowered stage snaps back, an infatuated battler is cured — both eat
+    /// the herb. Negative halves: nothing to fix keeps the herb.
+    #[test]
+    fn herbs_clean_up_in_singles() {
+        // WHITE_HERB: atk -2 and evasion -1 both go home.
+        let mut b = test_battle(7);
+        b.player_stages.attack = -2;
+        b.player_stages.evasion = -1;
+        b.player.held_item = Some("WHITE_HERB".into());
+        let mut steps = Vec::new();
+        b.ent_items(true, false, &mut steps);
+        assert_eq!(b.player_stages.attack, 0, "the drop is undone");
+        assert_eq!(b.player_stages.evasion, 0, "evasion too");
+        assert!(b.player.held_item.is_none(), "herb spent");
+        assert_eq!(b.player_last_consumed.as_deref(), Some("WHITE_HERB"));
+        assert!(
+            steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t.contains("restored its status!"))),
+            "the herb announces itself"
+        );
+        // Negative: nothing lowered.
+        let mut b = test_battle(7);
+        b.player.held_item = Some("WHITE_HERB".into());
+        let mut steps = Vec::new();
+        b.ent_items(true, false, &mut steps);
+        assert_eq!(b.player.held_item.as_deref(), Some("WHITE_HERB"));
+        assert!(steps.is_empty(), "no line without a restore");
+        // MENTAL_HERB: infatuation is Gen III's whole list.
+        let mut b = test_battle(7);
+        b.player_love = 3;
+        b.player_taunted = 2;
+        b.player.held_item = Some("MENTAL_HERB".into());
+        let mut steps = Vec::new();
+        b.ent_items(true, false, &mut steps);
+        assert_eq!(b.player_love, 0, "the infatuation is shed");
+        assert_eq!(b.player_taunted, 2, "TAUNT is untouched by this ROM's herb");
+        assert!(b.player.held_item.is_none(), "herb spent");
+        // Negative: not infatuated.
+        let mut b = test_battle(7);
+        b.player.held_item = Some("MENTAL_HERB".into());
+        let mut steps = Vec::new();
+        b.ent_items(true, false, &mut steps);
+        assert_eq!(b.player.held_item.as_deref(), Some("MENTAL_HERB"));
+    }
+
+    /// The five flavor berries (`TRY_EAT_CONFUSE_BERRY`, battle_util.c:
+    /// 2454-2469): ≤ 1/2 HP heals `maxHP / 8`; a nature that dislikes the
+    /// flavor takes a confusion with it, a friendly one doesn't, and above
+    /// half HP nothing is eaten.
+    #[test]
+    fn flavor_berries_heal_and_may_confuse_in_singles() {
+        let eat = |nature: u8, hp: u16, item: &str| -> (u16, bool, bool) {
+            let mut b = test_battle(3);
+            b.player.nature = nature;
+            b.player.held_item = Some(item.into());
+            b.player.hp = hp;
+            let before = b.player.hp;
+            let mut steps = Vec::new();
+            b.ent_items(true, false, &mut steps);
+            (
+                b.player.hp - before,
+                matches!(b.player_status, StatusCondition::Confusion(_)),
+                b.player.held_item.is_none(),
+            )
+        };
+        // Bold (5) dislikes spicy — FIGY's flavor.
+        let (heal, confused, eaten) = eat(5, 1500, "FIGY_BERRY");
+        assert_eq!(heal, 375, "1/8 of 3000 HP");
+        assert!(confused, "the disliked flavor confuses");
+        assert!(eaten, "the berry is eaten");
+        // Hardy (0) is indifferent to spicy.
+        let (heal, confused, eaten) = eat(0, 1500, "FIGY_BERRY");
+        assert_eq!(heal, 375, "still heals");
+        assert!(!confused, "an indifferent nature is not confused");
+        assert!(eaten);
+        // Above half HP the berry stays put.
+        let (heal, confused, eaten) = eat(5, 1501, "FIGY_BERRY");
+        assert_eq!((heal, confused, eaten), (0, false, false));
+        // The other four flavors each read their own column.
+        for (item, flavor) in [
+            ("WIKI_BERRY", 1u8),
+            ("MAGO_BERRY", 2),
+            ("AGUAV_BERRY", 3),
+            ("IAPAPA_BERRY", 4),
+        ] {
+            let nature = (0..25u8)
+                .find(|&n| firered_data::battle::flavor_relation(n, flavor) < 0)
+                .expect("a hater exists");
+            let (heal, confused, eaten) = eat(nature, 1500, item);
+            assert_eq!(heal, 375, "{item} heals");
+            assert!(confused && eaten, "{item} confuses a hater");
+        }
+    }
+
+    /// The pinch stat berries, LANSAT and STARF (battle_util.c:2655-2718).
+    /// Positive: each raises its own stat by one at ≤ maxHP/4, STARF two
+    /// stages on a random one, LANSAT arms FOCUS_ENERGY. Negative: above the
+    /// blood line nothing is eaten, and an already-maxed or already-focused
+    /// target keeps its item.
+    #[test]
+    fn pinch_berries_raise_their_stat_in_singles() {
+        let eat = |item: &str, hp: u16| -> Battle {
+            let mut b = test_battle(3);
+            b.player.held_item = Some(item.into());
+            b.player.hp = hp;
+            let mut steps = Vec::new();
+            b.ent_items(true, false, &mut steps);
+            b
+        };
+        // maxHP 3000 → the line is 750.
+        type Getter = fn(&StatStages) -> i8;
+        for (item, get, label) in [
+            ("LIECHI_BERRY", (|s: &StatStages| s.attack) as Getter, "ATTACK"),
+            ("GANLON_BERRY", (|s: &StatStages| s.defense) as Getter, "DEFENSE"),
+            ("SALAC_BERRY", (|s: &StatStages| s.speed) as Getter, "SPEED"),
+            ("PETAYA_BERRY", (|s: &StatStages| s.sp_atk) as Getter, "SP. ATK"),
+            ("APICOT_BERRY", (|s: &StatStages| s.sp_def) as Getter, "SP. DEF"),
+        ] {
+            let b = eat(item, 750);
+            assert_eq!(get(&b.player_stages), 1, "{item} +1");
+            assert!(b.player.held_item.is_none(), "{item} eaten");
+            assert_eq!(b.player_last_consumed.as_deref(), Some(item));
+            // Negative: one HP above the quarter line.
+            let b = eat(item, 751);
+            assert_eq!(get(&b.player_stages), 0, "{item} at 751/3000");
+            assert_eq!(
+                b.player.held_item.as_deref(),
+                Some(item),
+                "{item} stays put above the blood line"
+            );
+            let _ = label;
+        }
+        // STARF: +2 on exactly one of atk..spDef.
+        let b = eat("STARF_BERRY", 750);
+        let shifts = [
+            b.player_stages.attack,
+            b.player_stages.defense,
+            b.player_stages.speed,
+            b.player_stages.sp_atk,
+            b.player_stages.sp_def,
+        ];
+        assert_eq!(shifts.iter().filter(|s| **s != 0).count(), 1, "{shifts:?}");
+        assert!(shifts.contains(&2), "sharply (+2): {shifts:?}");
+        assert!(b.player.held_item.is_none());
+        // Negative: all five already maxed.
+        let mut b = test_battle(3);
+        b.player_stages.attack = 6;
+        b.player_stages.defense = 6;
+        b.player_stages.speed = 6;
+        b.player_stages.sp_atk = 6;
+        b.player_stages.sp_def = 6;
+        b.player.hp = 750;
+        b.player.held_item = Some("STARF_BERRY".into());
+        let mut steps = Vec::new();
+        b.ent_items(true, false, &mut steps);
+        assert_eq!(
+            b.player.held_item.as_deref(),
+            Some("STARF_BERRY"),
+            "nothing to raise, nothing eaten"
+        );
+        // LANSAT: FOCUS_ENERGY, and an already-pumped battler keeps its berry.
+        let b = eat("LANSAT_BERRY", 750);
+        assert!(b.player_focus, "LANSAT arms FOCUS_ENERGY");
+        assert!(b.player.held_item.is_none());
+        let mut b = test_battle(3);
+        b.player_focus = true;
+        b.player.hp = 750;
+        b.player.held_item = Some("LANSAT_BERRY".into());
+        let mut steps = Vec::new();
+        b.ent_items(true, false, &mut steps);
+        assert_eq!(
+            b.player.held_item.as_deref(),
+            Some("LANSAT_BERRY"),
+            "already focused, nothing eaten"
+        );
+        let _ = chart();
     }
 }

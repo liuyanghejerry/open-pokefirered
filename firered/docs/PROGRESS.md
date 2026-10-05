@@ -3,7 +3,40 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1075，2026-10-05）：战斗机制审计第三批 —— 道具侧 + 天气/地形**
+**当前状态（M1076，2026-10-05）：道具侧第二批 —— 双打补齐 + 草药/树果族**
+—— 两件事，范围全取自 `docs/regression-m1075/notes.md` §5 遗留。
+**A：把 M1075 §5 点名的六处双打缺口补上**（单打口径移植，双打的目标/顺序差异回原作核过，
+逐条依据见 `docs/regression-m1076/notes.md` §1）：①FOCUS_BAND（
+`battle_script_commands.c:1587-1612`：**每次造成伤害的命中都抽**、**不消耗**；
+顺带把双打 OHKO 从"尾部直接置 0"改成原作 `Cmd_tryKO` 的"整条 HP 走伤害通道"，
+ENDURE/FOCUS_BAND 才拦得住）；②QUICK_CLAW（`GetWhoStrikesFirst` `battle_main.c:3447-3480`，
+在排序**之前**抽）；③CHOICE_BAND 锁招（写 `:4133-4162`、读 `battle_util.c:397-399`、
+换人重建即清 `battle_main.c:2426`）；④LEPPA（`battle_util.c:2573-2607`）；
+⑤睡眠树果连 NIGHTMARE 清（`:2757-2762`/`:2774-2779`）；⑥WEATHER_BALL
+（`Cmd_setweatherballtype` `:9345-9367`：**改类型 + 威力**，并把双打 `strike` 里所有读
+招式类型的地方都换成 `mv_use`，与 ROM 的 `dynamicMoveType` 同序）。
+**B：未实现道具第一批（草药 + 树果族，两引擎同时实现）**：WHITE_HERB
+（`:2609-2624`，<0 的能力级全归零再消耗）、MENTAL_HERB（`:2819-2827`，**Gen III 只清着迷**
+—— 作业单里写的 TAUNT/ENCORE/DISABLE 是四代口径，本 ROM 没有那支）、五种混乱果
+FIGY/WIKI/MAGO/AGUAV/IAPAPA（`TRY_EAT_CONFUSE_BERRY` `:2454-2469`：≤1/2 HP 回
+`maxHP/8`，性格**讨厌该口味**再自己混乱；口味-性格表 `pokemon.c:1398-1426`）、
+五种能力上昇果 LIECHI/GANLON/SALAC/PETAYA/APICOT + LANSAT（焦点）+ STARF（随机一项 +2）
+（`:2655-2718`）。共享表落 `firered-data/src/battle.rs`（`flavor_berry_flavor` /
+`pinch_stat_berry` / `flavor_relation` / `StatStages::restore_lowered`）。
+**ENIGMA BERRY 不做（记遗留）**：原作里它是**存档携带的自定义树果**
+（`battle_main.c:762-788` + `berry.c:984-994` 的 `IsEnigmaBerryValid`），普通卡带
+`HOLD_EFFECT_NONE` 即**无效**；"受克制伤害回血"是四代规则，照四代做反而**引入**偏差。
+app **1615 → 1627 passed / 0 failed / 11 ignored**（+12：双打 9 + 单打 3），
+data **325 → 326**（+1 张共享表核对）。
+门控全实测：内容 **41/41**（71.7 s）、oracle **79/79 严格**（901.1 s，唯一非零仍是
+`battle_transition_trainer` **2 px** 老账）、单腿 `m29_game_clear → m30_sevii_first_trip`
+**PASS**（9.3 s、2 战、0 白屏）、并行门 **35 段 / 30 里程碑**（端到端 1023.4 s、
+最慢段 776.2 s、846 战 / 23 白屏）、电池 **22 阶段全 PASS、40 分 38 秒、exit 0**
+（`/tmp/m1076/battery/`）。
+链式串行：`/tmp/m1076/gates/run_chain.sh`（PID 51587）→ 电池（PID 70439），全程
+没有两道重活并发（build 一次建成，之后跑链与电池的 release 二进制没被重编）。
+
+**上一轮（M1075，2026-10-05）：战斗机制审计第三批 —— 道具侧 + 天气/地形**
 —— 先只读审计（`docs/regression-m1075/notes.md` §1 两张表：**天气 17 项、道具 19 项**，
 每项给原作 `路径:行号` 与端口位置），再把 **10 条真偏差**修掉、每条带正/负例单测
 （单双打都查）：①SOLAR_BEAM 在雨/沙/雹减半（`src/pokemon.c:2624-2626`，两引擎）；
@@ -26,7 +59,7 @@ app **1604 → 1615 passed / 0 failed**（+11：单打 10 + 双打 1），data *
 链式串行：`/tmp/m1075/gates/run_chain.sh`（PID 20108）→ 电池（PID 31306），全程
 没有两道重活并发（build 一次建成，之后跑链与电池的 release 二进制没被重编）。
 
-**上一轮（M1074，2026-10-04）：m30 开线 —— 一岛初会（Sevii 后日谈第一段）**
+**再上一轮（M1074，2026-10-04）：m30 开线 —— 一岛初会（Sevii 后日谈第一段）**
 —— 四件事：①`special SetPostgameFlags` 接上（原作 `src/save_location.c:105-112`，
 两个字段都只被联机读，端口按 `SetUnlockedPokedexFlags` 的先例记语义不落状态）；
 ②`special InitRoamer` 接上（兽种跟初选、L50、随机 IV；**原作那一句在 Sapphire 一幕**，
