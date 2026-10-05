@@ -100,6 +100,32 @@ impl StatStages {
         let (num, den) = STAGE_RATIOS[(self.get(k) + 6) as usize];
         (base as u32 * num as u32 / den as u32).min(65535) as u16
     }
+
+    /// `HOLD_EFFECT_RESTORE_STATS`'s sweep (WHITE_HERB; `ItemBattleEffects`,
+    /// src/battle_util.c:2609-2624 and the ITEMEFFECT_MOVE_END copy at
+    /// :2965-2990): every stage below the neutral `DEFAULT_STAT_STAGE` snaps
+    /// back to zero — all `NUM_BATTLE_STATS` = 8 entries in the ROM
+    /// (include/constants/pokemon.h:178), which is atk/def/spe/spAtk/spDef
+    /// plus accuracy and evasion (there is no HP stage). Returns whether
+    /// anything was restored; the caller only consumes the herb when it was.
+    pub fn restore_lowered(&mut self) -> bool {
+        let mut restored = false;
+        for k in [
+            StatKind::Attack,
+            StatKind::Defense,
+            StatKind::Speed,
+            StatKind::SpAtk,
+            StatKind::SpDef,
+            StatKind::Accuracy,
+            StatKind::Evasion,
+        ] {
+            if self.get(k) < 0 {
+                self.set(k, 0);
+                restored = true;
+            }
+        }
+        restored
+    }
 }
 
 // ── status conditions ────────────────────────────────────────────────────────
@@ -797,6 +823,72 @@ pub fn secret_power_effect(terrain: u8) -> &'static str {
         TERRAIN_CAVE => "EFFECT_FLINCH_HIT",
         _ => "EFFECT_PARALYZE_HIT", // BUILDING / PLAIN
     }
+}
+
+/// The five flavor berries that heal and may confuse
+/// (`HOLD_EFFECT_CONFUSE_SPICY`..`_SOUR`, src/battle_util.c:2640-2654):
+/// the item's flavor in the ROM's FLAVOR_* order (include/berry.h:16-23 —
+/// spicy, dry, sweet, bitter, sour). The ROM's `TRY_EAT_CONFUSE_BERRY` macro
+/// (:2454-2469) is the whole trigger.
+pub fn flavor_berry_flavor(item: &str) -> Option<u8> {
+    match item {
+        "FIGY_BERRY" => Some(0),   // FLAVOR_SPICY
+        "WIKI_BERRY" => Some(1),   // FLAVOR_DRY
+        "MAGO_BERRY" => Some(2),   // FLAVOR_SWEET
+        "AGUAV_BERRY" => Some(3),  // FLAVOR_BITTER
+        "IAPAPA_BERRY" => Some(4), // FLAVOR_SOUR
+        _ => None,
+    }
+}
+
+/// The five pinch stat berries (`HOLD_EFFECT_ATTACK_UP`..`_SP_DEFENSE_UP`,
+/// src/battle_util.c:2655-2688): each raises one stage by one when the
+/// holder is at or below `maxHP / holdEffectParam` (4 for all of them —
+/// src/data/items.json) and that stat isn't at +6 yet.
+pub fn pinch_stat_berry(item: &str) -> Option<StatKind> {
+    match item {
+        "LIECHI_BERRY" => Some(StatKind::Attack),
+        "GANLON_BERRY" => Some(StatKind::Defense),
+        "SALAC_BERRY" => Some(StatKind::Speed),
+        "PETAYA_BERRY" => Some(StatKind::SpAtk),
+        "APICOT_BERRY" => Some(StatKind::SpDef),
+        _ => None,
+    }
+}
+
+/// `GetFlavorRelationByPersonality` (src/pokemon.c:5959-5963) over
+/// `sPokeblockFlavorCompatibilityTable` (src/pokemon.c:1398-1426), rows in
+/// `NATURE_*` order and columns in flavor order: -1 means the nature dislikes
+/// that flavor (the confusion berries' confusion arm), +1 that it likes it.
+pub fn flavor_relation(nature: u8, flavor: u8) -> i8 {
+    const TABLE: [[i8; 5]; 25] = [
+        [0, 0, 0, 0, 0],    // Hardy
+        [1, 0, 0, 0, -1],   // Lonely
+        [1, 0, -1, 0, 0],   // Brave
+        [1, -1, 0, 0, 0],   // Adamant
+        [1, 0, 0, -1, 0],   // Naughty
+        [-1, 0, 0, 0, 1],   // Bold
+        [0, 0, 0, 0, 0],    // Docile
+        [0, 0, -1, 0, 1],   // Relaxed
+        [0, -1, 0, 0, 1],   // Impish
+        [0, 0, 0, -1, 1],   // Lax
+        [-1, 0, 1, 0, 0],   // Timid
+        [0, 0, 1, 0, -1],   // Hasty
+        [0, 0, 0, 0, 0],    // Serious
+        [0, -1, 1, 0, 0],   // Jolly
+        [0, 0, 1, -1, 0],   // Naive
+        [-1, 1, 0, 0, 0],   // Modest
+        [0, 1, 0, 0, -1],   // Mild
+        [0, 1, -1, 0, 0],   // Quiet
+        [0, 0, 0, 0, 0],    // Bashful
+        [0, 1, 0, -1, 0],   // Rash
+        [-1, 0, 0, 1, 0],   // Calm
+        [0, 0, 0, 1, -1],   // Gentle
+        [0, 0, -1, 1, 0],   // Sassy
+        [0, -1, 0, 1, 0],   // Careful
+        [0, 0, 0, 0, 0],    // Quirky
+    ];
+    TABLE[(nature % 25) as usize][(flavor % 5) as usize]
 }
 
 /// Secondary effects apply `chance`% of the time (0 = 100% for direct-effect
@@ -1516,6 +1608,45 @@ pub fn hp_bar_level(hp: u16, max_hp: u16) -> HpBarLevel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// M1076: the held-item tables the two engines now share. The flavor
+    /// table is `sPokeblockFlavorCompatibilityTable` (pokemon.c:1398-1426,
+    /// rows in NATURE_* order) and the pinch berries are
+    /// `HOLD_EFFECT_ATTACK_UP`..`_SP_DEFENSE_UP` (battle_util.c:2655-2688).
+    #[test]
+    fn held_item_tables_match_the_decomp() {
+        // Bold (5) dislikes spicy; Rash (19) dislikes smart (bitter); Lonely
+        // (1) likes cool (spicy) and dislikes tough (sour).
+        assert_eq!(flavor_relation(5, 0), -1, "Bold dislikes spicy");
+        assert_eq!(flavor_relation(19, 3), -1, "Rash dislikes bitter");
+        assert_eq!(flavor_relation(1, 0), 1, "Lonely likes spicy");
+        assert_eq!(flavor_relation(1, 4), -1, "Lonely dislikes sour");
+        assert_eq!(flavor_relation(0, 0), 0, "Hardy is indifferent");
+        // Every nature has a hater column somewhere (the berries rely on it).
+        for flavor in 0..5u8 {
+            assert!(
+                (0..25u8).any(|n| flavor_relation(n, flavor) < 0),
+                "some nature dislikes flavor {flavor}"
+            );
+        }
+        assert_eq!(flavor_berry_flavor("FIGY_BERRY"), Some(0));
+        assert_eq!(flavor_berry_flavor("IAPAPA_BERRY"), Some(4));
+        assert_eq!(flavor_berry_flavor("SITRUS_BERRY"), None);
+        assert_eq!(pinch_stat_berry("LIECHI_BERRY"), Some(StatKind::Attack));
+        assert_eq!(pinch_stat_berry("APICOT_BERRY"), Some(StatKind::SpDef));
+        assert_eq!(pinch_stat_berry("STARF_BERRY"), None);
+        // WHITE_HERB's sweep: every negative stage snaps back, positives and
+        // accuracy/evasion included in the wipe stay as they were.
+        let mut st = StatStages {
+            attack: -2,
+            defense: 1,
+            evasion: -1,
+            ..StatStages::default()
+        };
+        assert!(st.restore_lowered());
+        assert_eq!((st.attack, st.defense, st.evasion), (0, 1, 0));
+        assert!(!StatStages::default().restore_lowered(), "nothing to do");
+    }
 
     /// M1048: `calc_damage_ctx` is [`calc_base_damage_ctx`] plus the move
     /// script's `typecalc` — the split `Cmd_trysetfutureattack` reads (its
