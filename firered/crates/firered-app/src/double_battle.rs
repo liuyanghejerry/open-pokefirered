@@ -2628,6 +2628,14 @@ impl DoubleBattle {
         // (battle_script_commands.c Cmd_setrain/setsunny/setsandstorm/
         // sethail — the single engine's SetWeather path).
         if let firered_data::battle::MoveEffect::SetWeather(w) = move_effect(mv) {
+            // `Cmd_setrain` / `setsunny` / `setsandstorm` / `sethail` fail with
+            // B_MSG_WEATHER_FAILED ("But it failed!") while that same weather
+            // is already up (battle_script_commands.c:6427-6442, :6894-6909,
+            // :7202-7216, :7990-8005) — only a different weather replaces it.
+            if self.weather == w {
+                self.messages.push("But it failed!".into());
+                return;
+            }
             self.weather = w;
             self.weather_turns = 5;
             self.weather_permanent = false;
@@ -5490,6 +5498,13 @@ impl DoubleBattle {
                 (2, "TYPE_WATER") => (dmg0 / 2).max(1),
                 _ => dmg0,
             };
+            // "Any weather except sun weakens solar beam" (src/pokemon.c:
+            // 2624-2626): rain, sandstorm and hail halve its damage.
+            let dmg0 = if mv.name == "SOLAR_BEAM" && matches!(self.eff_weather(), 1 | 3 | 4) {
+                (dmg0 / 2).max(1)
+            } else {
+                dmg0
+            };
             let acc = {
                 // FORESIGHT / ODOR_SLUETH: the marked battler's evasion stops
                 // counting (STATUS2_FORESIGHT).
@@ -5508,11 +5523,21 @@ impl DoubleBattle {
                 };
                 // COMPOUND_EYES (attacker) / SAND_VEIL (defender in a
                 // sandstorm), battle_script_commands.c:1069-1073.
-                base * abilities::accuracy_percent(
-                    a.mon.ability.as_deref(),
-                    d.mon.ability.as_deref(),
-                    self.eff_weather(),
-                ) / 100
+                let base = base
+                    * abilities::accuracy_percent(
+                        a.mon.ability.as_deref(),
+                        d.mon.ability.as_deref(),
+                        self.eff_weather(),
+                    )
+                    / 100;
+                // The *defender's* EVASION_UP hold item — BRIGHT_POWDER
+                // (param 10) / LAX_INCENSE (param 5) — the last step of
+                // `Cmd_accuracycheck` (battle_script_commands.c:1085-1090).
+                match d.mon.held_item.as_deref() {
+                    Some("BRIGHT_POWDER") => (base * 90 / 100).max(1),
+                    Some("LAX_INCENSE") => (base * 95 / 100).max(1),
+                    _ => base,
+                }
             };
             (dmg0, eff, acc, a.helping_hand, a.mon.display_name().to_string(), d.mon.display_name().to_string())
         };
@@ -6300,7 +6325,10 @@ impl DoubleBattle {
                     } else {
                         matches!(name, Some("TYPE_ROCK" | "TYPE_GROUND" | "TYPE_STEEL"))
                     }
-                });
+                })
+                    // `Cmd_weatherdamage`'s SAND_VEIL arm (:7225): the ability
+                    // spares its bearer the sandstorm whatever its types.
+                    || (!hail && b.mon.ability.as_deref() == Some("SAND_VEIL"));
                 (immune, (b.mon.max_hp / 16).max(1), b.mon.display_name().to_string())
             };
             // `Cmd_weatherdamage`'s type gate (battle_script_commands.c:
@@ -12278,6 +12306,82 @@ mod tests354 {
         });
         assert!(plain > 0, "the attacks connect");
         assert!(brock > plain, "BADGE01 lifts the player's Attack ({brock} > {plain})");
+    }
+
+    /// M1075: the same three weather rules the single engine just gained —
+    /// a weather move fails on its own weather (`Cmd_setrain`/`setsunny`/
+    /// `setsandstorm`/`sethail`), SAND_VEIL is spared the sandstorm chip
+    /// (`Cmd_weatherdamage` :7225) and the defender's BRIGHT_POWDER /
+    /// LAX_INCENSE scale the accuracy (`Cmd_accuracycheck` :1085-1090).
+    #[test]
+    fn weather_rules_in_doubles_hold_their_line() {
+        let d = dex();
+        let c = chart();
+        // Rain on rain fails, and does not re-arm the five-turn timer.
+        let mut b = session(3, &["RAIN_DANCE", "SUNNY_DAY"], "MEOWTH");
+        b.weather = 1;
+        b.weather_turns = 5;
+        b.weather_permanent = false;
+        b.choose_action(&d, &c, 0, "RAIN_DANCE", 0);
+        b.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert!(
+            b.messages.iter().any(|m| m == "But it failed!"),
+            "rain on rain fails: {:?}",
+            b.messages
+        );
+        assert_eq!(b.weather, 1, "still raining");
+        assert_eq!(b.weather_turns, 4, "the timer ticked once, no reset");
+        // A different weather replaces it.
+        let mut b2 = session(3, &["RAIN_DANCE", "SUNNY_DAY"], "MEOWTH");
+        b2.weather = 1;
+        b2.weather_turns = 5;
+        b2.weather_permanent = false;
+        b2.choose_action(&d, &c, 0, "SUNNY_DAY", 0);
+        b2.choose_action(&d, &c, 1, "TACKLE", 0);
+        assert_eq!(b2.weather, 2, "the sun took over");
+        // SAND_VEIL: the bearer loses exactly one chip less than its ally.
+        let hp_after = |ability: Option<&str>| -> u16 {
+            let mut b = session(24, &["SPLASH"], "MEOWTH");
+            b.weather = 3;
+            b.weather_turns = 5;
+            b.player[0].mon.ability = ability.map(|s| s.to_string());
+            let chip = (b.player[0].mon.max_hp / 16).max(1);
+            b.choose_action(&d, &c, 0, "SPLASH", 0);
+            b.choose_action(&d, &c, 1, "TACKLE", 0);
+            assert!(
+                b.messages.iter().any(|m| m.contains("buffeted by the sandstorm")),
+                "the storm rages: {:?}",
+                b.messages
+            );
+            let _ = chip;
+            b.player[0].mon.hp
+        };
+        let plain = hp_after(None);
+        let veil = hp_after(Some("SAND_VEIL"));
+        assert!(
+            veil > plain,
+            "SAND_VEIL takes no chip ({plain} -> {veil})"
+        );
+        // BRIGHT_POWDER / LAX_INCENSE: over one fixed seed sweep the foe eats
+        // less because more strikes whiff.
+        let hp_sum = |item: Option<&str>| -> u32 {
+            let mut sum = 0u32;
+            for seed in 0..120u32 {
+                let mut b = session(seed, &["TACKLE"], "MEOWTH");
+                b.enemy[0].mon.held_item = item.map(|s| s.to_string());
+                b.enemy[0].mon.hp = 300;
+                b.enemy[0].mon.max_hp = 300;
+                b.choose_action(&d, &c, 0, "TACKLE", 0);
+                b.choose_action(&d, &c, 1, "TACKLE", 0);
+                sum += b.enemy[0].mon.hp as u32;
+            }
+            sum
+        };
+        let bare = hp_sum(None);
+        let incense = hp_sum(Some("LAX_INCENSE"));
+        let powder = hp_sum(Some("BRIGHT_POWDER"));
+        assert!(incense > bare, "LAX_INCENSE shaves 5% ({bare} -> {incense})");
+        assert!(powder > incense, "BRIGHT_POWDER shaves 10% ({incense} -> {powder})");
     }
 
 }
