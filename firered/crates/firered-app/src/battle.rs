@@ -77,32 +77,89 @@ fn is_sound_move(name: &str) -> bool {
     )
 }
 
-/// Type-boost hold items (decomp sHoldEffectToType, all param 10 → ×1.1):
-/// the held item boosts moves of its type only (both sides).
-fn held_type_boost(mon: &firered_data::Mon, mv_type: &str) -> u32 {
-    const BOOSTS: &[(&str, &str)] = &[
-        ("SILVER_POWDER", "TYPE_BUG"),
-        ("METAL_COAT", "TYPE_STEEL"),
-        ("SOFT_SAND", "TYPE_GROUND"),
-        ("HARD_STONE", "TYPE_ROCK"),
-        ("MIRACLE_SEED", "TYPE_GRASS"),
-        ("BLACK_GLASSES", "TYPE_DARK"),
-        ("BLACK_BELT", "TYPE_FIGHTING"),
-        ("MAGNET", "TYPE_ELECTRIC"),
-        ("MYSTIC_WATER", "TYPE_WATER"),
-        ("SHARP_BEAK", "TYPE_FLYING"),
-        ("POISON_BARB", "TYPE_POISON"),
-        ("NEVER_MELT_ICE", "TYPE_ICE"),
-        ("SPELL_TAG", "TYPE_GHOST"),
-        ("TWISTED_SPOON", "TYPE_PSYCHIC"),
-        ("CHARCOAL", "TYPE_FIRE"),
-        ("DRAGON_FANG", "TYPE_DRAGON"),
-        ("SILK_SCARF", "TYPE_NORMAL"),
+/// `dynamicMoveType` (include/battle.h:463-471): the two effects that retype a
+/// strike at use time — HIDDEN_POWER's IVs (`Cmd_hiddenpowercalc`,
+/// battle_script_commands.c:8503-8535: power 30..70, type from the IV bits) and
+/// WEATHER_BALL's weather (`Cmd_setweatherballtype`, :9345-9367: any weather
+/// doubles the 50 power, rain WATER / sun FIRE / sandstorm ROCK / hail ICE, a
+/// clear field NORMAL). Returns the move's `MoveData` with both the power and
+/// the type retyped, or `None` when the move carries no dynamic type (the
+/// caller keeps the move table's own entry).
+///
+/// The ROM's `GET_MOVE_TYPE` macro is what every type read of a strike goes
+/// through — the damage core (`CalculateBaseDamage`'s `typeOverride`,
+/// pokemon.c:2404), the immunity tables (`Cmd_typecalc` :1285,
+/// `CheckWonderGuardAndLevitate` :1354), the absorbing abilities / COLOR_CHANGE
+/// (`AbilityBattleEffects`, battle_util.c:1696), the fire-thaw
+/// (`Cmd_moveend` :4080) and the HUSTLE accuracy cut (`Cmd_accuracycheck`
+/// :1073) — so callers pass this view anywhere the move's type is read.
+pub(crate) fn dynamic_move_view(
+    dex: &Pokedex,
+    mv: &firered_data::MoveData,
+    ivs: &[u8; 6],
+    weather: u8,
+) -> Option<firered_data::MoveData> {
+    match move_effect(mv) {
+        MoveEffect::HiddenPower => {
+            let (power, type_id) = hidden_power(ivs);
+            let mut out = mv.clone();
+            out.power = power;
+            out.type_id = type_id;
+            if let Some(name) = dex.type_name(type_id) {
+                out.move_type = name.to_string();
+            }
+            Some(out)
+        }
+        MoveEffect::WeatherBall => {
+            let mut out = mv.clone();
+            out.power = if weather != 0 { 100 } else { 50 };
+            let name = match weather {
+                1 => "TYPE_WATER",
+                2 => "TYPE_FIRE",
+                3 => "TYPE_ROCK",
+                4 => "TYPE_ICE",
+                _ => "TYPE_NORMAL",
+            };
+            if let Some(id) = dex.type_id(name) {
+                out.type_id = id;
+            }
+            out.move_type = name.to_string();
+            Some(out)
+        }
+        _ => None,
+    }
+}
+
+/// Type-boost hold items (decomp `sHoldEffectToType`, pokemon.c:1461-1480 +
+/// the param read at :2450-2461): the held item boosts moves of its type only,
+/// and by its **own** `holdEffectParam` — the ten-percent family plus
+/// SEA_INCENSE's `HOLD_EFFECT_WATER_POWER` param 5 (×1.05, `src/data/items.json`
+/// :3525-3575). Shared by both engines.
+pub(crate) fn held_type_boost(mon: &firered_data::Mon, mv_type: &str) -> u32 {
+    const BOOSTS: &[(&str, &str, u32)] = &[
+        ("SILVER_POWDER", "TYPE_BUG", 110),
+        ("METAL_COAT", "TYPE_STEEL", 110),
+        ("SOFT_SAND", "TYPE_GROUND", 110),
+        ("HARD_STONE", "TYPE_ROCK", 110),
+        ("MIRACLE_SEED", "TYPE_GRASS", 110),
+        ("BLACK_GLASSES", "TYPE_DARK", 110),
+        ("BLACK_BELT", "TYPE_FIGHTING", 110),
+        ("MAGNET", "TYPE_ELECTRIC", 110),
+        ("MYSTIC_WATER", "TYPE_WATER", 110),
+        ("SEA_INCENSE", "TYPE_WATER", 105),
+        ("SHARP_BEAK", "TYPE_FLYING", 110),
+        ("POISON_BARB", "TYPE_POISON", 110),
+        ("NEVER_MELT_ICE", "TYPE_ICE", 110),
+        ("SPELL_TAG", "TYPE_GHOST", 110),
+        ("TWISTED_SPOON", "TYPE_PSYCHIC", 110),
+        ("CHARCOAL", "TYPE_FIRE", 110),
+        ("DRAGON_FANG", "TYPE_DRAGON", 110),
+        ("SILK_SCARF", "TYPE_NORMAL", 110),
     ];
     let Some(item) = mon.held_item.as_deref() else { return 100 };
-    for (it, ty) in BOOSTS {
+    for (it, ty, percent) in BOOSTS {
         if *it == item && *ty == mv_type {
-            return 110;
+            return *percent;
         }
     }
     100
@@ -110,7 +167,7 @@ fn held_type_boost(mon: &firered_data::Mon, mv_type: &str) -> u32 {
 
 /// Species-specific attack-side hold items (decomp CalculateBaseDamage):
 /// THICK_CLUB doubles attack, the others double the special attack.
-fn held_species_atk_mult(mon: &firered_data::Mon, physical: bool) -> u32 {
+pub(crate) fn held_species_atk_mult(mon: &firered_data::Mon, physical: bool) -> u32 {
     let Some(item) = mon.held_item.as_deref() else { return 100 };
     match (item, mon.species.as_str(), physical) {
         ("THICK_CLUB", "CUBONE" | "MAROWAK", true) => 200,
@@ -123,12 +180,16 @@ fn held_species_atk_mult(mon: &firered_data::Mon, physical: bool) -> u32 {
 
 /// Defense-side species hold items: DEEP_SEA_SCALE doubles CLAMPERL
 /// spDef, SOUL_DEW ×1.5 for the Lati twins — the incoming hit scales by
-/// the inverse (50 ~ ×2 spDef, 67 ≈ 2/3 of ×1.5).
-fn held_species_def_mult(mon: &firered_data::Mon, physical: bool) -> u32 {
+/// the inverse (50 ~ ×2 spDef, 67 ≈ 2/3 of ×1.5). METAL_POWDER doubles a
+/// DITTO's Defense for physical strikes (`pokemon.c:2476-2477`), which the
+/// species check makes "untransformed only": TRANSFORM copies the target's
+/// species into the battle mon (`Cmd_transformdataexecution`, :7420-7422).
+pub(crate) fn held_species_def_mult(mon: &firered_data::Mon, physical: bool) -> u32 {
     let Some(item) = mon.held_item.as_deref() else { return 100 };
     match (item, mon.species.as_str(), physical) {
         ("DEEP_SEA_SCALE", "CLAMPERL", false) => 50,
         ("SOUL_DEW", "LATIAS" | "LATIOS", false) => 67,
+        ("METAL_POWDER", "DITTO", true) => 50,
         _ => 100,
     }
 }
@@ -534,7 +595,7 @@ fn ai_hold_effect(name: Option<&str>) -> AiHoldEffect {
     match name {
         Some("CHESTO_BERRY") => AiHoldEffect::CureSlp,
         Some("LUM_BERRY") => AiHoldEffect::CureStatus,
-        Some("ORAN_BERRY") | Some("SITRUS_BERRY") => AiHoldEffect::RestoreHp,
+        Some("ORAN_BERRY") | Some("SITRUS_BERRY") | Some("BERRY_JUICE") => AiHoldEffect::RestoreHp,
         Some("LAX_INCENSE") => AiHoldEffect::EvasionUp,
         Some("LEFTOVERS") => AiHoldEffect::Leftovers,
         Some("LIGHT_BALL") => AiHoldEffect::LightBall,
@@ -6113,9 +6174,33 @@ impl Battle {
     }
 
     /// `getmoneyreward` (src/battle_script_commands.c): 4 × the trainer's
-    /// last mon's level × the class's money multiple.
+    /// last mon's level × the class's money multiple × `gBattleStruct->
+    /// moneyMultiplier` (:5373). The multiplier starts at 1 (battle_main.c:
+    /// 2289) and `HOLD_EFFECT_DOUBLE_PRIZE` raises it to 2 when an AMULET_COIN
+    /// holder takes the field (`battle_util.c:2535-2537`, the
+    /// ITEMEFFECT_ON_SWITCH_IN half); nothing ever resets it, so it is read
+    /// off the party rows that have been sent in (plus the live battler,
+    /// whose item can change mid-battle).
     pub fn prize(&self) -> u32 {
-        4 * self.trainer_last_level as u32 * self.trainer_money_mult
+        4 * self.trainer_last_level as u32 * self.trainer_money_mult * self.money_multiplier()
+    }
+
+    /// `gBattleStruct->moneyMultiplier` (1, or 2 with an AMULET_COIN holder
+    /// on the player's side — battle_util.c:2535-2537).
+    pub fn money_multiplier(&self) -> u32 {
+        let holder = |m: &Mon| m.held_item.as_deref() == Some("AMULET_COIN");
+        // Slot 0 is the battler that is out: read the live copy, not the row.
+        let mut doubled = holder(&self.player);
+        for (i, m) in self.party.iter().enumerate().skip(1) {
+            if self.sent_in.get(i).copied().unwrap_or(false) && holder(m) {
+                doubled = true;
+            }
+        }
+        if doubled {
+            2
+        } else {
+            1
+        }
     }
 
     /// A text's pages as the battle box shows them: `GameText::pages` splits
@@ -12518,9 +12603,44 @@ impl Battle {
                     _ => acc_pct,
                 };
             }
-            // HUSTLE: physical moves lose 20% accuracy (decomp ×80/100).
+            // `dynamicMoveType` for this strike (HIDDEN_POWER's IVs /
+            // WEATHER_BALL's weather): every type read below — the HUSTLE
+            // accuracy cut, the immunity tables, the damage core's item / sport
+            // / weather / FLASH_FIRE modifiers — goes through this view, like
+            // the ROM's `GET_MOVE_TYPE` (include/battle.h:463-471). `None` for
+            // every move without a dynamic type.
+            let mv_dyn = dynamic_move_view(
+                pokedex,
+                &mv,
+                if attacker_is_player { &b.player.ivs } else { &b.enemy.ivs },
+                b.eff_weather(),
+            );
+            // `mv_use` is that view for the whole strike (the damage core, the
+            // item/ability chain, sports, weather, FLASH_FIRE, the immunity and
+            // COLOR_CHANGE tables); `mv_dmg_class` is `Cmd_datahpupdate`'s
+            // narrower one (see below).
+            let mv_use = mv_dyn.clone().unwrap_or_else(|| mv.clone());
+            // `Cmd_datahpupdate` (battle_script_commands.c:1751-1756) splits
+            // damage into the physical/special buckets Counter and Mirror Coat
+            // read — through the dynamic type, *except* when
+            // `F_DYNAMIC_TYPE_1` is set, which is exactly HIDDEN_POWER
+            // (`Cmd_hiddenpowercalc` :8527 sets both flags,
+            // `Cmd_setweatherballtype` :9352 only flag 2), so a hidden-power
+            // strike books against the move table's type.
+            let mv_dmg_class = if matches!(move_effect(&mv), MoveEffect::HiddenPower) {
+                mv.clone()
+            } else {
+                mv_use.clone()
+            };
+            // HUSTLE: physical moves lose 20% accuracy (decomp ×80/100 —
+            // `Cmd_accuracycheck`'s `IS_TYPE_PHYSICAL(type)` reads the dynamic
+            // type, battle_script_commands.c:1073).
+            let mv_phys = match &mv_dyn {
+                Some(d) => is_physical_type(&d.move_type),
+                None => is_physical(&mv),
+            };
             if (if attacker_is_player { b.player.ability.as_deref() } else { b.enemy.ability.as_deref() }) == Some("HUSTLE")
-                && is_physical(&mv)
+                && mv_phys
             {
                 acc_pct = acc_pct * 80 / 100;
             }
@@ -12899,7 +13019,9 @@ impl Battle {
                     };
                     // CalculateBaseDamage's own screen arm reads the *target*
                     // side's SIDE_STATUS_* (`gSideStatuses[GET_BATTLER_SIDE(
-                    // gBattlerTarget)]`, battle_script_commands.c:8556).
+                    // gBattlerTarget)]`, battle_script_commands.c:8556) — and
+                    // `Cmd_trysetfutureattack` passes typeOverride 0 there, so
+                    // this one screen pick stays on the move table's type.
                     let screen_half = if is_physical(&mv) {
                         if attacker_is_player { b.enemy_reflect > 0 } else { b.player_reflect > 0 }
                     } else if attacker_is_player {
@@ -13248,12 +13370,28 @@ impl Battle {
                     (0, 10, false, false)
                 }
                 _ => {
+                    // `dynamicMoveType` (include/battle.h:463-471): the two
+                    // effects that retype a move at use time — HIDDEN_POWER's
+                    // IVs and WEATHER_BALL's weather — feed **every** type read
+                    // of the strike, not just the damage core: the immunity
+                    // tables (`CheckWonderGuardAndLevitate` :1354,
+                    // `Cmd_typecalc` :1285), the absorbing abilities and
+                    // COLOR_CHANGE (`AbilityBattleEffects`, battle_util.c:
+                    // 1897-1976), the fire-thaw (`Cmd_moveend` :4080) and
+                    // everything `CalculateBaseDamage` reads `type` for —
+                    // type-boost items, the physical/special split, THICK_FAT,
+                    // the sports, the pinch abilities, weather and FLASH_FIRE
+                    // (pokemon.c:2404-2632). `mv_use` (built above) is that
+                    // view; the move-table reads that survive are the ones the
+                    // ROM itself makes statically (CHARGE's ×2 at
+                    // `Cmd_damagecalc` :1217, and `Cmd_datahpupdate`'s
+                    // Counter/Mirror Coat bookkeeping — `mv_dmg_class`).
                     // WONDER_GUARD (IsTypesWonderGuardImmune): only super
                     // effective strikes land; everything else is blocked
                     // with the "it doesn't affect" message.
                     {
                         let def_mon = if attacker_is_player { &b.enemy } else { &b.player };
-                        if firered_data::wonder_guard_blocks(pokedex, chart, &mv, def_mon) {
+                        if firered_data::wonder_guard_blocks(pokedex, chart, &mv_use, def_mon) {
                             steps.push(Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 0, missed: false,
                                 dyn_power: None,
                             });
@@ -13266,7 +13404,7 @@ impl Battle {
                         // chart; here the absorbing side heals 1/4 max HP
                         // instead of taking nothing silently (battle ability
                         // slot, Cmd_typeimmunity heal branch).
-                        let move_type = pokedex.type_name(mv.type_id);
+                        let move_type = pokedex.type_name(mv_use.type_id);
                         let absorbed = match (def_mon.ability.as_deref(), move_type) {
                             (Some("WATER_ABSORB"), Some("TYPE_WATER")) => true,
                             (Some("VOLT_ABSORB"), Some("TYPE_ELECTRIC")) => true,
@@ -13485,7 +13623,7 @@ impl Battle {
                         // the only way either type reads 0 against it.
                         let marked = if attacker_is_player { b.enemy_foresight } else { b.player_foresight };
                         let def_mon = if marked
-                            && matches!(mv.move_type.as_str(), "TYPE_NORMAL" | "TYPE_FIGHTING")
+                            && matches!(mv_use.move_type.as_str(), "TYPE_NORMAL" | "TYPE_FIGHTING")
                         {
                             let ghost = pokedex.type_id("TYPE_GHOST");
                             let mut bare = def_mon;
@@ -13497,18 +13635,21 @@ impl Battle {
                         let def_mon = &def_mon;
                         // Type-boost/species/ability modifiers (SILK_SCARF
                         // ×1.1, THICK_CLUB ×2, HUGE_POWER ×2, ...).
-                        let mut boost = held_type_boost(atk_mon, &mv.move_type)
-                            * held_species_atk_mult(atk_mon, is_physical(&mv)) / 100
-                            * held_species_def_mult(def_mon, is_physical(&mv)) / 100
-                            * ability_dmg_mult(atk_mon, def_mon, &mv, d_status) / 100
+                        let mut boost = held_type_boost(atk_mon, &mv_use.move_type)
+                            * held_species_atk_mult(atk_mon, is_physical(&mv_use)) / 100
+                            * held_species_def_mult(def_mon, is_physical(&mv_use)) / 100
+                            * ability_dmg_mult(atk_mon, def_mon, &mv_use, d_status) / 100
                             // FLASH_FIRE's armed ×1.5 (pokemon.c:2644).
                             * abilities::flash_fire_percent(
                                 if attacker_is_player { b.player_flash_fire } else { b.enemy_flash_fire },
-                                &mv.move_type,
+                                &mv_use.move_type,
                             ) / 100;
                         // CHARGE (Cmd_damagecalc:1217): an electric strike
                         // doubles while the STATUS3_CHARGED_UP timer runs; the
                         // timer is not spent here — ENDTURN_CHARGE clears it.
+                        // The ROM reads the move *table*'s type on this one
+                        // (:1217 `gBattleMoves[gCurrentMove].type`), so a
+                        // retyped strike does not arm it — kept static.
                         // REVENGE: doubled when hit this turn.
                         let charged = if attacker_is_player { b.player_charged } else { b.enemy_charged };
                         if charged > 0 && mv.move_type == "TYPE_ELECTRIC" {
@@ -13671,39 +13812,24 @@ impl Battle {
                                 // weather doubles the 50 power *and* retypes the
                                 // blast — rain WATER, sandstorm ROCK, sun FIRE,
                                 // hail ICE; a clear field leaves it NORMAL.
-                                let weather = b.eff_weather();
-                                let mut mv2 = mv.clone();
-                                mv2.power = if weather != 0 { 100 } else { 50 };
-                                let retype = match weather {
-                                    1 => Some("TYPE_WATER"),
-                                    2 => Some("TYPE_FIRE"),
-                                    3 => Some("TYPE_ROCK"),
-                                    4 => Some("TYPE_ICE"),
-                                    _ => None,
-                                };
-                                if let Some(name) = retype {
-                                    if let Some(id) = pokedex.type_id(name) {
-                                        mv2.type_id = id;
-                                    }
-                                    mv2.move_type = name.to_string();
-                                }
-                                calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                                                def_mon, d_stages, &mv2)
+                                // `mv_use` already carries both halves (built
+                                // above), and the item/ability chain rides it
+                                // like any other strike — `CalculateBaseDamage`
+                                // reads the retyped `type` on every one of them.
+                                let base = calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
+                                                def_mon, d_stages, &mv_use);
+                                ((base.0 as u32 * boost / 100) as u16, base.1)
                             }
                             MoveEffect::HiddenPower => {
                                 // Cmd_hiddenpowercalc (battle_script_commands.c:
                                 // 8503-8535): both the power (30..70) and the
                                 // type come from the attacker's IVs — bit 1 of
                                 // each IV for the power, bit 0 for the type.
-                                let (power, type_id) = hidden_power(&atk_mon.ivs);
-                                let mut mv2 = mv.clone();
-                                mv2.power = power;
-                                mv2.type_id = type_id;
-                                if let Some(name) = pokedex.type_name(type_id) {
-                                    mv2.move_type = name.to_string();
-                                }
-                                calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                                                def_mon, d_stages, &mv2)
+                                // Same as WEATHER_BALL: `mv_use` is the IV-typed
+                                // view the item/ability chain reads.
+                                let base = calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
+                                                def_mon, d_stages, &mv_use);
+                                ((base.0 as u32 * boost / 100) as u16, base.1)
                             }
                             MoveEffect::BeatUp => {
                                 // Every healthy party member strikes once
@@ -13776,9 +13902,11 @@ impl Battle {
                             d
                         };
                         // Sport halvers: electric vs MUD SPORT, fire vs
-                        // WATER SPORT (the defender's side owns it).
+                        // WATER SPORT (the defender's side owns it) — read off
+                        // the dynamic type, like the ROM's `type` at
+                        // pokemon.c:2487-2490.
                         let d = match (
-                            mv.move_type.as_str(),
+                            mv_use.move_type.as_str(),
                             if attacker_is_player { (b.enemy_mud_sport, b.enemy_water_sport) } else { (b.player_mud_sport, b.player_water_sport) },
                         ) {
                             ("TYPE_ELECTRIC", (m, _)) if m > 0 => d / 2,
@@ -13788,7 +13916,10 @@ impl Battle {
                         // Weather damage modifiers (`CalculateBaseDamage`,
                         // src/pokemon.c:2608-2636 — applied to the number the
                         // base calc returned, i.e. after its trailing +2).
-                        let d = match (b.eff_weather(), mv.move_type.as_str()) {
+                        // Read off the dynamic type: rain WEATHER_BALL is a
+                        // WATER strike and eats the ×1.5 (the M1076 doubles
+                        // fix's singles half).
+                        let d = match (b.eff_weather(), mv_use.move_type.as_str()) {
                             (1, "TYPE_WATER") => (d as u32 * 15 / 10).min(u16::MAX as u32) as u16,
                             (1, "TYPE_FIRE") => (d as u32 / 2) as u16,
                             (2, "TYPE_FIRE") => (d as u32 * 15 / 10).min(u16::MAX as u32) as u16,
@@ -13824,11 +13955,13 @@ impl Battle {
                             && crit_rolls(stage, b.rng.next(65536));
                         let mut dmg = if crit { (d as u32 * 2).min(u16::MAX as u32) as u16 } else { d };
                         // REFLECT/LIGHT_SCREEN halve the hit unless it crits
-                        // (decomp Apply Reflect under gCritMultiplier == 1).
+                        // (decomp Apply Reflect under gCritMultiplier == 1) —
+                        // the arm sits inside CalculateBaseDamage and reads the
+                        // dynamic type (pokemon.c:2540 / :2590).
                         if !crit {
                             let shield_up = if attacker_is_player {
-                                if is_physical(&mv) { b.enemy_reflect > 0 } else { b.enemy_light_screen > 0 }
-                            } else if is_physical(&mv) {
+                                if is_physical(&mv_use) { b.enemy_reflect > 0 } else { b.enemy_light_screen > 0 }
+                            } else if is_physical(&mv_use) {
                                 b.player_reflect > 0
                             } else {
                                 b.player_light_screen > 0
@@ -13978,8 +14111,21 @@ impl Battle {
                         }
                     }
                 }
-                // THAW_HIT (FLAME_WHEEL): a fire strike thaws the foe.
-                        if mv.effect == "EFFECT_THAW_HIT" && e > 0 {
+                // MOVEEND_DEFROST (`Cmd_moveend`'s defrosting check,
+                // battle_script_commands.c:4099-4117): the frozen *target*
+                // thaws when the strike that damaged it was FIRE — the check
+                // is on `moveType` (`GET_MOVE_TYPE` :4080), i.e. the dynamic
+                // type — **and** on `gSpecialStatuses[target].specialDmg`
+                // (:4104), the bucket `Cmd_datahpupdate` fills from that same
+                // `moveType` with its `F_DYNAMIC_TYPE_1` exception. A fire
+                // HIDDEN_POWER therefore books as NORMAL/physical and never
+                // thaws; a fire WEATHER_BALL does. (The user's own
+                // `EFFECT_THAW_HIT` self-thaw is the attack-canceller's
+                // CANCELLER_THAW, `battle_util.c:1513-1524`.)
+                        if mv_use.move_type == "TYPE_FIRE"
+                            && e > 0
+                            && !is_physical(&mv_dmg_class)
+                        {
                             if attacker_is_player {
                                 if matches!(b.enemy_status, StatusCondition::Freeze) {
                                     b.enemy_status = StatusCondition::None;
@@ -14269,12 +14415,15 @@ impl Battle {
                         }
                         b.enemy.hp = b.enemy.hp.saturating_sub(dmg_eff);
                     }
-                    if is_physical(&mv) {
+                    // `Cmd_datahpupdate`'s buckets (`IS_TYPE_PHYSICAL(moveType)`
+                    // :1827/1841) — through the dynamic type except for
+                    // HIDDEN_POWER's `F_DYNAMIC_TYPE_1`.
+                    if is_physical(&mv_dmg_class) {
                         b.enemy_took_phys = b.enemy_took_phys.saturating_add(damage);
                     } else {
                         b.enemy_took_special = b.enemy_took_special.saturating_add(damage);
                     }
-                    b.enemy_last_hit_type = Some(mv.type_id);
+                    b.enemy_last_hit_type = Some(mv_use.type_id);
                     // BIDE: damage dealt to a charging bider feeds its
                     // counter — any phase but 0 is a live bide, and the
                     // counter only resets at `setbide` — unless the doll ate
@@ -14282,21 +14431,24 @@ impl Battle {
                     if !enemy_had_sub {
                         b.bide_feed(false, damage as u32);
                     }
-                    // COLOR_CHANGE (battle_script_commands.c:1967-1980): a
-                    // damaging hit retypes the bearer to the striking type.
+                    // COLOR_CHANGE (battle_util.c:1966-1980): a damaging hit
+                    // retypes the bearer to the striking type — the *dynamic*
+                    // one (`gLastHitByType[target] = GET_MOVE_TYPE(...)`,
+                    // battle_script_commands.c:4274; the power gate stays the
+                    // move table's, `gBattleMoves[move].power`).
                     if b.enemy.hp > 0
                         && abilities::color_changes_to(
                             b.enemy.ability.as_deref(),
                             mv.power,
-                            mv.type_id,
+                            mv_use.type_id,
                             &b.enemy.type_ids,
                         )
                     {
-                        b.enemy.type_ids = vec![mv.type_id];
+                        b.enemy.type_ids = vec![mv_use.type_id];
                         steps.push(Step::ShowText(format!(
                             "{}'s COLOR CHANGE made it the {} type!",
                             b.enemy.display_name(),
-                            mv.move_type.strip_prefix("TYPE_").unwrap_or(&mv.move_type)
+                            mv_use.move_type.strip_prefix("TYPE_").unwrap_or(&mv_use.move_type)
                         )));
                     }
                     if b.enemy.hp == 0 && b.enemy_endure {
@@ -14558,26 +14710,27 @@ impl Battle {
                         }
                         b.player.hp = b.player.hp.saturating_sub(dmg_eff);
                     }
-                    if is_physical(&mv) {
+                    if is_physical(&mv_dmg_class) {
                         b.player_took_phys = b.player_took_phys.saturating_add(damage);
                     } else {
                         b.player_took_special = b.player_took_special.saturating_add(damage);
                     }
-                    b.player_last_hit_type = Some(mv.type_id);
-                    // COLOR_CHANGE (battle_script_commands.c:1967-1980).
+                    b.player_last_hit_type = Some(mv_use.type_id);
+                    // COLOR_CHANGE (battle_util.c:1966-1980) — the dynamic
+                    // striking type, as on the player's side above.
                     if b.player.hp > 0
                         && abilities::color_changes_to(
                             b.player.ability.as_deref(),
                             mv.power,
-                            mv.type_id,
+                            mv_use.type_id,
                             &b.player.type_ids,
                         )
                     {
-                        b.player.type_ids = vec![mv.type_id];
+                        b.player.type_ids = vec![mv_use.type_id];
                         steps.push(Step::ShowText(format!(
                             "{}'s COLOR CHANGE made it the {} type!",
                             b.player.display_name(),
-                            mv.move_type.strip_prefix("TYPE_").unwrap_or(&mv.move_type)
+                            mv_use.move_type.strip_prefix("TYPE_").unwrap_or(&mv_use.move_type)
                         )));
                     }
                     if !player_had_sub {
@@ -15276,9 +15429,13 @@ let status_cure = match item.as_str() {
 };
 let crisis = hp > 0 && hp as u32 * 2 <= max_hp as u32;
 let heal = if crisis && !move_turn {
+    // `HOLD_EFFECT_RESTORE_HP` (battle_util.c:2562-2572): the item's own
+    // param is the flat heap — ORAN 10, SITRUS 30 (`src/data/items.json`),
+    // BERRY_JUICE 20 (the same branch; M1077).
     match item.as_str() {
         "ORAN_BERRY" => 10,
         "SITRUS_BERRY" => 30,
+        "BERRY_JUICE" => 20,
         _ => 0,
     }
 } else {
@@ -17089,6 +17246,11 @@ for is_player in [true, false] {
         let dex = firered_data::Pokedex::load();
         let chart = firered_data::TypeChart::load();
         let Some(mv) = dex.move_(&mv_name).cloned() else { return steps };
+        // The enemy's own `dynamicMoveType` view (HIDDEN_POWER / WEATHER_BALL):
+        // the free hit is a full strike, so its type reads go through the same
+        // view the player's does.
+        let mv_use = dynamic_move_view(&dex, &mv, &self.enemy.ivs, self.eff_weather())
+            .unwrap_or_else(|| mv.clone());
         // Enemy accuracy check uses its accuracy stage and the player's evasion,
         // plus the ability riders (COMPOUND_EYES / SAND_VEIL).
         let acc_pct = accuracy_eff(mv.accuracy, self.enemy_stages.accuracy, self.player_stages.evasion)
@@ -17104,12 +17266,12 @@ for is_player in [true, false] {
             });
             return steps;
         }
-        let boost = held_type_boost(&self.enemy, &mv.move_type)
-            * held_species_atk_mult(&self.enemy, is_physical(&mv)) / 100
-            * held_species_def_mult(&self.player, is_physical(&mv)) / 100
-            * ability_dmg_mult(&self.enemy, &self.player, &mv, self.player_status) / 100;
+        let boost = held_type_boost(&self.enemy, &mv_use.move_type)
+            * held_species_atk_mult(&self.enemy, is_physical(&mv_use)) / 100
+            * held_species_def_mult(&self.player, is_physical(&mv_use)) / 100
+            * ability_dmg_mult(&self.enemy, &self.player, &mv_use, self.player_status) / 100;
         let (d, e) = calc_damage_ctx(&dex, &chart, &self.enemy, &self.enemy_stages,
-                                     self.enemy_status, &self.player, &self.player_stages, &mv);
+                                     self.enemy_status, &self.player, &self.player_stages, &mv_use);
         let d = (d as u32 * boost / 100) as u16;
         let crit = e > 0
             && !abilities::crit_immune(self.player.ability.as_deref())
@@ -35958,6 +36120,428 @@ mod tests {
         assert!(rain.0 > clear.0, "the retype moves the damage ({clear:?} -> {rain:?})");
     }
 
+    /// M1077: every type read of a singles strike goes through
+    /// `dynamicMoveType`, not the move table — so the weather's ×1.5 and the
+    /// type-boost items land on a WEATHER_BALL blast the weather has retyped
+    /// (`CalculateBaseDamage`'s `type`, src/pokemon.c:2404-2407 + :2454-2632).
+    ///
+    /// Sand is the control: same 100 power, same 1×-effective matchup against a
+    /// NORMAL defender, and with the attacker's Attack/Special Attack and the
+    /// defender's Defense/Special Defense levelled off it is the same strike
+    /// minus the rain's WATER boost.
+    #[test]
+    fn weather_ball_takes_the_weather_boost_in_singles() {
+        let d = dex();
+        let c = chart();
+        let shot = |weather: u8, item: Option<&str>| -> (u16, u16) {
+            let party = vec![Mon::new(&d, "ALAKAZAM", 30, &["WEATHER_BALL"])];
+            let mut b = Battle::new(&d, party, "RATTATA", 30, 21);
+            // Equal Attack/Special Attack and Defense/Special Defense so the
+            // physical ROCK blast and the special WATER blast read the same
+            // numbers; NORMAL (clear) is 1× against RATTATA too.
+            b.player.attack = 100;
+            b.player.sp_atk = 100;
+            b.enemy.defense = 100;
+            b.enemy.sp_def = 100;
+            b.player.held_item = item.map(|s| s.to_string());
+            b.enemy.hp = 3000;
+            b.enemy.max_hp = 3000;
+            b.enemy_status = StatusCondition::Sleep(3);
+            b.weather = weather;
+            b.weather_turns = if weather == 0 { 0 } else { 5 };
+            b.weather_permanent = false;
+            let steps = b.plan_turn(&d, &c, "WEATHER_BALL");
+            steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { move_name, damage, eff_x10, .. } if move_name == "WEATHER_BALL" => {
+                        Some((*damage, *eff_x10))
+                    }
+                    _ => None,
+                })
+                .unwrap_or((0, 0))
+        };
+        let clear = shot(0, None);
+        let sand = shot(3, None);
+        let rain = shot(1, None);
+        assert_eq!(clear.1, 10, "NORMAL vs NORMAL is neutral");
+        assert_eq!(sand.1, 10, "ROCK vs NORMAL is neutral");
+        assert_eq!(rain.1, 10, "WATER vs NORMAL is neutral");
+        // The same 100-power, 1×-effective blast: rain must add the ×1.5 the
+        // move table's NORMAL type never saw (the M1075 gap).
+        assert!(
+            rain.0 > sand.0,
+            "rain's WATER ×1.5 lands on the retyped blast (sand {sand:?}, rain {rain:?})"
+        );
+        let want = sand.0 as i32 * 15 / 10;
+        assert!(
+            (rain.0 as i32 - want).abs() <= 2,
+            "rain ≈ 1.5× the identical sand blast (sand {sand:?}, rain {rain:?})"
+        );
+        // Type-boost items read the same retyped type: MYSTIC_WATER's ×1.1 hits
+        // the rain blast and leaves the ROCK one alone.
+        let rain_item = shot(1, Some("MYSTIC_WATER"));
+        let want_item = rain.0 as i32 * 11 / 10;
+        assert!(
+            (rain_item.0 as i32 - want_item).abs() <= 2,
+            "MYSTIC_WATER boosts the WATER blast (plain {rain:?}, item {rain_item:?})"
+        );
+        let sand_item = shot(3, Some("MYSTIC_WATER"));
+        assert_eq!(
+            sand_item.0, sand.0,
+            "a WATER item leaves the ROCK blast alone ({sand:?} vs {sand_item:?})"
+        );
+    }
+
+    /// M1077: SEA_INCENSE is the type-boost family's own param-5 member
+    /// (`HOLD_EFFECT_WATER_POWER` → ×1.05, `src/data/items.json`:3525-3575 +
+    /// `sHoldEffectToType`, pokemon.c:1461-1480), and METAL_POWDER doubles an
+    /// (untransformed) DITTO's Defense on physical strikes (`pokemon.c:2476`).
+    #[test]
+    fn sea_incense_and_metal_powder_hold_items() {
+        let d = dex();
+        let c = chart();
+        // The table itself: the param-5 water item, and nothing off-type.
+        let mon = |item: &str, species: &str| {
+            let mut m = Mon::new(&d, species, 30, &["TACKLE"]);
+            m.held_item = Some(item.to_string());
+            m
+        };
+        assert_eq!(held_type_boost(&mon("MYSTIC_WATER", "SNORLAX"), "TYPE_WATER"), 110);
+        assert_eq!(held_type_boost(&mon("SEA_INCENSE", "SNORLAX"), "TYPE_WATER"), 105);
+        assert_eq!(held_type_boost(&mon("SEA_INCENSE", "SNORLAX"), "TYPE_FIRE"), 100);
+        // Damage: a water strike gets the ×1.05, and it is the smaller of the
+        // two water items.
+        let shot = |item: Option<&str>| -> u16 {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &["WATER_GUN"])];
+            let mut b = Battle::new(&d, party, "CHARMELEON", 30, 17);
+            b.player.held_item = item.map(|s| s.to_string());
+            b.enemy.hp = 3000;
+            b.enemy.max_hp = 3000;
+            b.enemy_status = StatusCondition::Sleep(3);
+            let steps = b.plan_turn(&d, &c, "WATER_GUN");
+            steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { move_name, damage, .. } if move_name == "WATER_GUN" => Some(*damage),
+                    _ => None,
+                })
+                .unwrap_or(0)
+        };
+        let plain = shot(None);
+        let incense = shot(Some("SEA_INCENSE"));
+        let mystic = shot(Some("MYSTIC_WATER"));
+        let want = plain as i32 * 105 / 100;
+        assert!(
+            (incense as i32 - want).abs() <= 1,
+            "SEA_INCENSE ×1.05 ({plain} -> {incense}, want ~{want})"
+        );
+        assert!(mystic > incense, "MYSTIC_WATER ×1.1 stays bigger ({incense} -> {mystic})");
+        // METAL_POWDER: a physical hit halves against DITTO, a special one does
+        // not, and a non-DITTO keeper gets nothing.
+        let ditto = |item: Option<&str>, mv: &str| -> u16 {
+            let party = vec![Mon::new(&d, "SNORLAX", 40, &[mv])];
+            let mut b = Battle::new(&d, party, "DITTO", 30, 23);
+            b.enemy.held_item = item.map(|s| s.to_string());
+            b.enemy.hp = 3000;
+            b.enemy.max_hp = 3000;
+            b.enemy_status = StatusCondition::Sleep(3);
+            let steps = b.plan_turn(&d, &c, mv);
+            steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { move_name, damage, .. } if move_name == mv => Some(*damage),
+                    _ => None,
+                })
+                .unwrap_or(0)
+        };
+        let plain_phys = ditto(None, "TACKLE");
+        let powder_phys = ditto(Some("METAL_POWDER"), "TACKLE");
+        assert!(
+            powder_phys < plain_phys,
+            "METAL_POWDER's Defense ×2 cuts the physical hit ({plain_phys} -> {powder_phys})"
+        );
+        let half = plain_phys as i32 / 2;
+        assert!(
+            (powder_phys as i32 - half).abs() <= 2,
+            "about half ({plain_phys} -> {powder_phys}, want ~{half})"
+        );
+        assert_eq!(
+            ditto(Some("METAL_POWDER"), "WATER_GUN"),
+            ditto(None, "WATER_GUN"),
+            "the special side is untouched"
+        );
+        let rattata = |item: Option<&str>| -> u16 {
+            let party = vec![Mon::new(&d, "SNORLAX", 40, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, "RATTATA", 30, 23);
+            b.enemy.held_item = item.map(|s| s.to_string());
+            b.enemy.hp = 3000;
+            b.enemy.max_hp = 3000;
+            b.enemy_status = StatusCondition::Sleep(3);
+            let steps = b.plan_turn(&d, &c, "TACKLE");
+            steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { move_name, damage, .. } if move_name == "TACKLE" => Some(*damage),
+                    _ => None,
+                })
+                .unwrap_or(0)
+        };
+        assert_eq!(
+            rattata(Some("METAL_POWDER")),
+            rattata(None),
+            "only DITTO is doubled (pokemon.c:2476's species gate)"
+        );
+    }
+
+    /// M1077: AMULET_COIN doubles the prize money
+    /// (`HOLD_EFFECT_DOUBLE_PRIZE` → `gBattleStruct->moneyMultiplier`,
+    /// battle_util.c:2535-2537 + battle_script_commands.c:5373), and only from
+    /// a battler that actually took the field.
+    #[test]
+    fn amulet_coin_doubles_the_prize() {
+        let d = dex();
+        let party = || {
+            vec![
+                Mon::new(&d, "SNORLAX", 30, &["TACKLE"]),
+                Mon::new(&d, "RATTATA", 20, &["TACKLE"]),
+            ]
+        };
+        let mut b = Battle::new(&d, party(), "PIDGEY", 20, 3);
+        b.trainer_last_level = 20;
+        b.trainer_money_mult = 10;
+        let base = b.prize();
+        assert_eq!(base, 4 * 20 * 10, "4 × last level × class multiple");
+        // Negative: no coin anywhere.
+        assert_eq!(b.money_multiplier(), 1);
+        // A coin on a bench mon that never came out does not count.
+        b.party[1].held_item = Some("AMULET_COIN".into());
+        assert_eq!(b.prize(), base, "a never-sent holder is not on the field");
+        // The lead's own coin does, and the win's line names the doubled sum.
+        b.player.held_item = Some("AMULET_COIN".into());
+        assert_eq!(b.money_multiplier(), 2);
+        assert_eq!(b.prize(), base * 2, "AMULET_COIN doubles it");
+        // Swapping the coin holder in lights it up the same way (the switch is
+        // the ITEMEFFECT_ON_SWITCH_IN trigger).
+        let mut b2 = Battle::new(&d, party(), "PIDGEY", 20, 3);
+        b2.trainer_last_level = 20;
+        b2.trainer_money_mult = 10;
+        b2.party[1].held_item = Some("AMULET_COIN".into());
+        assert_eq!(b2.prize(), base);
+        b2.try_switch_with(1, false).expect("a healthy bench mon");
+        assert_eq!(b2.prize(), base * 2, "the coin entered with it");
+    }
+
+    /// M1077: HIDDEN_POWER's IV type is the dynamic type too — the absorbing
+    /// abilities (`AbilityBattleEffects`, battle_util.c:1897-1919) and the
+    /// type-boost items read it, not the move table's NORMAL.
+    #[test]
+    fn hidden_power_reads_its_iv_type_in_singles() {
+        let d = dex();
+        let c = chart();
+        // IVs [2,3,2,2,2,3] → bit 0 of each IV = 0b100010 = 34 → FIRE (id 10),
+        // bit 1 → 63 → power 70 (the same table the data-layer test pins).
+        const FIRE_IVS: [u8; 6] = [2, 3, 2, 2, 2, 3];
+        // All-even IVs give the minimum spread: FIGHTING (id 1), power 30.
+        const FIGHT_IVS: [u8; 6] = [0, 0, 0, 0, 0, 0];
+        assert_eq!(firered_data::battle::hidden_power(&FIRE_IVS), (70, 10), "fire, 70");
+        assert_eq!(firered_data::battle::hidden_power(&FIGHT_IVS), (30, 1), "fighting, 30");
+        let shot = |ivs: [u8; 6], enemy: &str| -> (u16, bool, bool) {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &["HIDDEN_POWER"])];
+            let mut b = Battle::new(&d, party, enemy, 30, 7);
+            b.player.ivs = ivs;
+            b.enemy.hp = 3000;
+            b.enemy.max_hp = 3000;
+            b.enemy_status = StatusCondition::Sleep(3);
+            let steps = b.plan_turn(&d, &c, "HIDDEN_POWER");
+            let damage = steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { move_name, damage, .. } if move_name == "HIDDEN_POWER" => Some(*damage),
+                    _ => None,
+                })
+                .unwrap_or(0);
+            let absorbed = steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t.contains("absorbed")));
+            (damage, absorbed, b.enemy_flash_fire)
+        };
+        // Positive: VULPIX's FLASH_FIRE swallows the fire-typed strike and arms.
+        let (dmg, absorbed, armed) = shot(FIRE_IVS, "VULPIX");
+        assert!(absorbed, "the fire hidden power is absorbed");
+        assert_eq!(dmg, 0, "absorbed = no damage");
+        assert!(armed, "the absorb armed FLASH_FIRE");
+        // Negative: the same defender takes the fighting-typed strike.
+        let (dmg2, absorbed2, armed2) = shot(FIGHT_IVS, "VULPIX");
+        assert!(!absorbed2, "a FIGHTING hidden power is not absorbed");
+        assert!(dmg2 > 0, "and it deals damage ({dmg2})");
+        assert!(!armed2, "nothing armed the foe");
+        // The type-boost item reads the IV type as well: CHARCOAL ×1.1 on the
+        // fire spread, MYSTIC_WATER nothing.
+        let plain = |item: Option<&str>| -> u16 {
+            let party = vec![Mon::new(&d, "SNORLAX", 30, &["HIDDEN_POWER"])];
+            let mut b = Battle::new(&d, party, "RATTATA", 30, 7);
+            b.player.ivs = FIRE_IVS;
+            b.player.held_item = item.map(|s| s.to_string());
+            b.enemy.hp = 3000;
+            b.enemy.max_hp = 3000;
+            b.enemy_status = StatusCondition::Sleep(3);
+            let steps = b.plan_turn(&d, &c, "HIDDEN_POWER");
+            steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { move_name, damage, .. } if move_name == "HIDDEN_POWER" => Some(*damage),
+                    _ => None,
+                })
+                .unwrap_or(0)
+        };
+        let base = plain(None);
+        let coal = plain(Some("CHARCOAL"));
+        let want = base as i32 * 11 / 10;
+        assert!(
+            (coal as i32 - want).abs() <= 1,
+            "CHARCOAL boosts the FIRE hidden power ({base} -> {coal}, want ~{want})"
+        );
+        assert_eq!(
+            plain(Some("MYSTIC_WATER")),
+            base,
+            "a WATER item leaves the FIRE hidden power alone"
+        );
+    }
+
+    /// M1077: the immunity table and the sport halvers read the dynamic type
+    /// too — `CheckWonderGuardAndLevitate` (`battle_script_commands.c:1354`)
+    /// and `CalculateBaseDamage`'s two sport arms (`pokemon.c:2487-2490`).
+    #[test]
+    fn immunity_and_sports_read_the_dynamic_type() {
+        let d = dex();
+        let c = chart();
+        // GEODUDE (ROCK/GROUND) resists NORMAL (0.5×) but is 4× weak to WATER:
+        // under WONDER_GUARD only the rain blast is allowed through.
+        let guard = |weather: u8| -> (u16, bool) {
+            let party = vec![Mon::new(&d, "ALAKAZAM", 30, &["WEATHER_BALL"])];
+            let mut b = Battle::new(&d, party, "GEODUDE", 30, 11);
+            b.enemy.ability = Some("WONDER_GUARD".into());
+            b.enemy.hp = 3000;
+            b.enemy.max_hp = 3000;
+            b.weather = weather;
+            b.weather_turns = if weather == 0 { 0 } else { 5 };
+            b.weather_permanent = false;
+            let steps = b.plan_turn(&d, &c, "WEATHER_BALL");
+            let dmg = steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { move_name, damage, .. } if move_name == "WEATHER_BALL" => Some(*damage),
+                    _ => None,
+                })
+                .unwrap_or(0);
+            let blocked = steps.iter().any(|s| {
+                matches!(s, Step::ShowText(t) if t.contains("can only be hit"))
+            });
+            (dmg, blocked)
+        };
+        let (clear_dmg, clear_blocked) = guard(0);
+        assert!(clear_blocked, "NORMAL's 0.5× never passes WONDER_GUARD");
+        assert_eq!(clear_dmg, 0, "blocked = no damage");
+        let (rain_dmg, rain_blocked) = guard(1);
+        assert!(!rain_blocked, "the retyped WATER blast is super effective");
+        assert!(rain_dmg > 0, "and it lands ({rain_dmg})");
+        // WATER SPORT halves FIRE strikes: a sunny WEATHER_BALL is FIRE, a
+        // rain one is WATER and MUD SPORT (electric) leaves both alone.
+        let sport = |weather: u8, water: u8, mud: u8| -> u16 {
+            let party = vec![Mon::new(&d, "ALAKAZAM", 30, &["WEATHER_BALL"])];
+            let mut b = Battle::new(&d, party, "RATTATA", 30, 11);
+            b.player.attack = 100;
+            b.player.sp_atk = 100;
+            b.enemy.defense = 100;
+            b.enemy.sp_def = 100;
+            b.enemy.hp = 3000;
+            b.enemy.max_hp = 3000;
+            b.weather = weather;
+            b.weather_turns = 5;
+            b.weather_permanent = false;
+            b.enemy_water_sport = water;
+            b.enemy_mud_sport = mud;
+            let steps = b.plan_turn(&d, &c, "WEATHER_BALL");
+            steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { move_name, damage, .. } if move_name == "WEATHER_BALL" => Some(*damage),
+                    _ => None,
+                })
+                .unwrap_or(0)
+        };
+        let sun_plain = sport(2, 0, 0);
+        let sun_wet = sport(2, 5, 0);
+        assert!(sun_wet < sun_plain, "WATER SPORT halves the FIRE blast");
+        let want = sun_plain as i32 / 2;
+        assert!(
+            (sun_wet as i32 - want).abs() <= 2,
+            "about half ({sun_plain} -> {sun_wet}, want ~{want})"
+        );
+        assert_eq!(
+            sport(2, 0, 5),
+            sun_plain,
+            "MUD SPORT (electric) leaves the FIRE blast alone"
+        );
+        assert_eq!(
+            sport(1, 5, 0),
+            sport(1, 0, 0),
+            "WATER SPORT leaves the WATER blast alone"
+        );
+    }
+
+    /// M1077: COLOR_CHANGE copies the *dynamic* striking type
+    /// (`gLastHitByType[target] = GET_MOVE_TYPE(...)`,
+    /// battle_script_commands.c:4274 → battle_util.c:1966-1980).
+    #[test]
+    fn color_change_reads_the_dynamic_type_in_singles() {
+        let d = dex();
+        let c = chart();
+        let shot = |weather: u8| -> (Option<String>, Option<Vec<u8>>, Vec<String>) {
+            let party = vec![Mon::new(&d, "ALAKAZAM", 30, &["WEATHER_BALL"])];
+            let mut b = Battle::new(&d, party, "KECLEON", 30, 13);
+            b.player.attack = 100;
+            b.player.sp_atk = 100;
+            b.enemy.defense = 100;
+            b.enemy.sp_def = 100;
+            b.enemy.hp = 3000;
+            b.enemy.max_hp = 3000;
+            b.weather = weather;
+            b.weather_turns = 5;
+            b.weather_permanent = false;
+            let steps = b.plan_turn(&d, &c, "WEATHER_BALL");
+            let types = b.enemy.type_ids.clone();
+            let lines: Vec<String> = steps
+                .iter()
+                .filter_map(|s| match s {
+                    Step::ShowText(t) => Some(t.clone()),
+                    _ => None,
+                })
+                .collect();
+            let retyped = lines
+                .iter()
+                .find(|t| t.contains("COLOR CHANGE"))
+                .map(|t| {
+                    t.split("the ")
+                        .nth(1)
+                        .and_then(|rest| rest.split(' ').next())
+                        .unwrap_or("")
+                        .to_string()
+                });
+            (retyped, Some(types), lines)
+        };
+        let water_id = d.type_id("TYPE_WATER");
+        let rock_id = d.type_id("TYPE_ROCK");
+        let (rain_type, rain_ids, rain_lines) = shot(1);
+        assert_eq!(rain_type.as_deref(), Some("WATER"), "rain blast retypes it WATER");
+        assert_eq!(rain_ids, Some(vec![water_id.unwrap()]));
+        assert!(rain_lines.iter().any(|t| t.contains("COLOR CHANGE")));
+        let (sand_type, sand_ids, _) = shot(3);
+        assert_eq!(sand_type.as_deref(), Some("ROCK"), "sandstorm blast retypes it ROCK");
+        assert_eq!(sand_ids, Some(vec![rock_id.unwrap()]));
+    }
+
     /// Hold-item berries: PECHA_BERRY cures poison, ORAN_BERRY heals 10 HP
     /// at <= 1/4 max HP — both consumed at turn end.
     #[test]
@@ -36003,6 +36587,43 @@ mod tests {
             "45% hp eats the berry (<=1/2 rule)"
         );
         assert!(b3.player.held_item.is_none(), "consumed at half");
+    }
+
+    /// M1077: BERRY_JUICE is the same `HOLD_EFFECT_RESTORE_HP` branch with its
+    /// own param — 20 flat HP (`src/data/items.json`) — at ≤ 1/2 HP.
+    #[test]
+    fn berry_juice_heals_twenty_at_half_hp() {
+        let d = dex();
+        let c = chart();
+        let run = |max_hp: u16, hp: u16| -> (u16, Option<String>, bool) {
+            let party = vec![Mon::new(&d, "RATTATA", 10, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, "PIDGEY", 5, 6);
+            b.enemy.hp = 500;
+            b.enemy.max_hp = 500;
+            b.enemy_status = StatusCondition::Sleep(3);
+            b.player.max_hp = max_hp;
+            b.player.hp = hp;
+            b.player.held_item = Some("BERRY_JUICE".into());
+            let steps = b.plan_turn(&d, &c, "TACKLE");
+            let named = steps
+                .iter()
+                .any(|s| matches!(s, Step::ShowText(t) if t.contains("BERRY_JUICE")));
+            (b.player.hp, b.player.held_item.clone(), named)
+        };
+        // Positive: 50% HP (the crisis line) heals its 20 and consumes.
+        let (hp, item, named) = run(100, 50);
+        assert_eq!(hp, 70, "+20 from the crisis line");
+        assert_eq!(item, None, "the juice was drunk");
+        assert!(named, "the line names the item");
+        // The cap: only the missing HP comes back (15 missing, 20 would heal).
+        let (full, item2, _) = run(30, 15);
+        assert_eq!(full, 30, "the heal caps at max HP");
+        assert_eq!(item2, None, "still consumed");
+        // Negative: above half HP nothing happens.
+        let (hp3, item3, named3) = run(100, 60);
+        assert_eq!(hp3, 60, "no heal above the line");
+        assert_eq!(item3.as_deref(), Some("BERRY_JUICE"), "still held");
+        assert!(!named3, "no line");
     }
 
     /// Contact abilities: STATIC (PIKACHU) paralyses the attacker 30% of
@@ -38653,6 +39274,59 @@ mod tests {
             steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("thawed"))),
             "thaw message"
         );
+    }
+
+    /// M1077: the thaw is **type**-driven, not effect-driven — `Cmd_moveend`'s
+    /// defrost arm reads `moveType` (`GET_MOVE_TYPE`, battle_script_commands.c:
+    /// 4080 + :4099-4117), so any FIRE strike that lands as a *special* hit
+    /// thaws the frozen target. The special-bucket half is
+    /// `gSpecialStatuses[target].specialDmg` (:4104), whose own `moveType` has
+    /// `Cmd_datahpupdate`'s `F_DYNAMIC_TYPE_1` exception — a fire
+    /// HIDDEN_POWER books as the table's NORMAL/physical, so it does **not**
+    /// thaw, while a fire WEATHER_BALL (flag 2 only) does.
+    #[test]
+    fn any_fire_strike_thaws_in_singles() {
+        let d = dex();
+        let c = chart();
+        let shot = |mv: &str, ivs: [u8; 6], weather: u8, foe: &str| -> (StatusCondition, u16) {
+            let party = vec![Mon::new(&d, "ARCANINE", 30, &[mv])];
+            let mut b = Battle::new(&d, party, foe, 30, 5);
+            b.player.ivs = ivs;
+            b.enemy.hp = 900;
+            b.enemy.max_hp = 900;
+            b.enemy_status = StatusCondition::Freeze;
+            b.weather = weather;
+            b.weather_turns = if weather == 0 { 0 } else { 5 };
+            b.weather_permanent = false;
+            let steps = b.plan_turn(&d, &c, mv);
+            let dmg = steps
+                .iter()
+                .find_map(|s| match s {
+                    Step::Attack { move_name, damage, .. } if move_name == mv => Some(*damage),
+                    _ => None,
+                })
+                .unwrap_or(0);
+            (b.enemy_status, dmg)
+        };
+        // A plain fire move (EMBER's effect is the burn rider, not THAW_HIT).
+        let (status, dmg) = shot("EMBER", [0; 6], 0, "TENTACRUEL");
+        assert_eq!(status, StatusCondition::None, "EMBER thaws the frozen foe");
+        assert!(dmg > 0, "and it hits ({dmg})");
+        // A fire WEATHER_BALL: the dynamic type reaches both the thaw check
+        // and the special bucket (only flag 2 is set for it).
+        let (status2, dmg2) = shot("WEATHER_BALL", [0; 6], 2, "TENTACRUEL");
+        assert_eq!(status2, StatusCondition::None, "a fire WEATHER_BALL thaws too");
+        assert!(dmg2 > 0, "and it hits ({dmg2})");
+        // Negative 1: a non-fire strike leaves the freeze alone.
+        let (status3, dmg3) = shot("TACKLE", [0; 6], 0, "TENTACRUEL");
+        assert_eq!(status3, StatusCondition::Freeze, "TACKLE does not thaw");
+        assert!(dmg3 > 0, "but it still hits ({dmg3})");
+        // Negative 2: the F_DYNAMIC_TYPE_1 quirk — a fire HIDDEN_POWER books
+        // as NORMAL (physical), so `specialDmg` stays 0 and the ROM never
+        // reaches the defrost.
+        let (status4, dmg4) = shot("HIDDEN_POWER", [2, 3, 2, 2, 2, 3], 0, "TENTACRUEL");
+        assert_eq!(status4, StatusCondition::Freeze, "a fire HIDDEN_POWER does not thaw");
+        assert!(dmg4 > 0, "it hits for real ({dmg4})");
     }
 
     /// EXPLOSION: heavy damage and the user faints after the hit.
