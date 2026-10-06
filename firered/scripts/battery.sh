@@ -152,6 +152,17 @@ est_for() {
         # step is again that first piece (~5-6 minutes) and the *total* work
         # grew by ~45 minutes of farming — at `--jobs 8` that is ~15-25 minutes
         # of stage wall clock (see docs/regression-m1068/notes.md §4).
+        # M1081 adds m33's catch tour: the plan is 43 segments now (37 + 6),
+        # and the tour's own measured legs are the six new steps — the whole
+        # 11-sub-boundary walk that landed (m33a_kit … m33k_sea, the linear
+        # capture's own account) was 954.5 s over 84 battles / 61 catches, and
+        # the *slowest step* of the parallel run is its tail
+        # `seg43_m33k_sea` at 780.1 s (the run's own slowest segment, the
+        # m27e_seeker8 farm, is still the 755-780 s neighbourhood).  The
+        # estimate below is the stage's own budget (the plan's shape) — the
+        # whole set is captured now, so the number only has to cover that
+        # slowest segment plus the stage's own start-up slack.  See
+        # docs/regression-m1081/notes.md §6/§7.
         playthrough) echo 1800 ;;
         # M1050's recapture (m22 in the table): 22/22, 2284.5 s.
         playthrough_full) echo 2300 ;;

@@ -21477,8 +21477,13 @@ money: 3000,
                 }
                 "EnableNationalPokedex" => {
                     // `EnableNationalPokedex` (src/event_data.c:99-104): the
-                    // flag *is* the state here (`IsNationalPokedexEnabled`,
-                    // :106-113, is what the port's own check reads).
+                    // magic word in `SaveBlock2`'s pokedex block, the *var* it
+                    // is mirrored in (`VAR_NATIONAL_DEX = 0x6258`) and the flag
+                    // — `IsNationalPokedexEnabled` (:106-113) reads all three,
+                    // so setting the flag alone leaves the port's own
+                    // `IsNationalPokedexEnabled` (below) answering FALSE on a
+                    // save whose scene has just run (M1081: Oak's upgrade).
+                    self.vars.set("VAR_NATIONAL_DEX", 0x6258);
                     self.set_flag("FLAG_SYS_NATIONAL_DEX");
                 }
                 "GetProfOaksRatingMessage" => {
@@ -51915,6 +51920,39 @@ mod tests {
             u8::from(g3.has_flag("FLAG_SYS_NATIONAL_DEX")) as usize,
             1,
             "dex upgraded once"
+        );
+        // …and the *pair* the flag rides with (M1081): `EnableNationalPokedex`
+        // is the magic word, the var it is mirrored in and the flag
+        // (src/event_data.c:99-104), so the scene has to leave the var too —
+        // `IsNationalPokedexEnabled` reads all three.
+        assert_eq!(
+            g3.vars.get("VAR_NATIONAL_DEX"),
+            0x6258,
+            "the scene wrote the var `IsNationalPokedexEnabled` reads"
+        );
+        assert_eq!(g3.value_special("IsNationalPokedexEnabled"), Some(1));
+    }
+
+    /// M1081：`IsNationalPokedexEnabled`（src/event_data.c:106-113）读的是三样
+    /// 东西一起 —— 存档里的魔数、`VAR_NATIONAL_DEX`（0x6258）与
+    /// `FLAG_SYS_NATIONAL_DEX`。端口把三样都写全的地方是
+    /// `EnableNationalPokedex`（Oak 那一幕的 `special`），这条钉住"缺一样就不算"：
+    /// 单有旗标答 0、补上 var 才答 1，也就是 m33 之后端口自己会答 TRUE 的前提。
+    #[test]
+    fn the_national_dex_needs_the_flag_and_the_var_together() {
+        let mut g = game_on("PalletTown", 8, 9);
+        assert_eq!(g.value_special("IsNationalPokedexEnabled"), Some(0));
+        g.set_flag("FLAG_SYS_NATIONAL_DEX");
+        assert_eq!(
+            g.value_special("IsNationalPokedexEnabled"),
+            Some(0),
+            "the flag alone is not the state"
+        );
+        g.vars.set("VAR_NATIONAL_DEX", 0x6258);
+        assert_eq!(
+            g.value_special("IsNationalPokedexEnabled"),
+            Some(1),
+            "the magic pair together is"
         );
     }
 

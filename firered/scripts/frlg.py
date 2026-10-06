@@ -806,10 +806,21 @@ class Game:
                     # the dex flag before `displaydexinfo` (so the count moves
                     # while the battle is still up), and the registration page
                     # plus the nickname ask run before it hands the field back
-                    # (M861). A pages them, then the field comes back.
+                    # (M861). A pages them, then the field comes back — except
+                    # that `trygivecaughtmonnick`'s own box must be answered
+                    # **NO** (row 0 is YES, and A there opens the naming
+                    # keyboard, which the field then keeps: M1081's tour found
+                    # every *new* species leaving it up).
                     for _ in range(600):
-                        if self.battle_state() is None:
+                        b2 = self.battle_state()
+                        if b2 is None:
                             break
+                        if b2.get("phase") == "nickname_ask":
+                            self.d.press("down")
+                            self.step(4)
+                            self.d.press("a")
+                            self.step(4)
+                            continue
                         self.tap("a")
                     self.wait("control_ready", 900, must=False)
                     return "caught"
