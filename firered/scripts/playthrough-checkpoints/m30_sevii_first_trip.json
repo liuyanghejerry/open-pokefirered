@@ -8,7 +8,7 @@
       "species": "CHARIZARD",
       "level": 75,
       "max_hp": 208,
-      "hp": 156,
+      "hp": 201,
       "attack": 148,
       "defense": 131,
       "speed": 202,
@@ -29,7 +29,7 @@
         ],
         [
           "STRENGTH",
-          10
+          13
         ],
         [
           "METAL_CLAW",
@@ -37,7 +37,7 @@
         ]
       ],
       "status": "None",
-      "exp": 440514,
+      "exp": 430861,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -49,7 +49,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": true,
-      "friendship": 229,
+      "friendship": 228,
       "ivs": [
         0,
         0,
@@ -127,7 +127,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": true,
-      "friendship": 235,
+      "friendship": 234,
       "ivs": [
         16,
         15,
@@ -205,7 +205,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": true,
-      "friendship": 238,
+      "friendship": 237,
       "ivs": [
         18,
         8,
@@ -357,7 +357,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": true,
-      "friendship": 218,
+      "friendship": 217,
       "ivs": [
         15,
         28,
@@ -462,7 +462,7 @@
       ],
       [
         "ANTIDOTE",
-        1
+        2
       ],
       [
         "SUPER_POTION",
@@ -478,7 +478,7 @@
       ],
       [
         "HYPER_POTION",
-        64
+        65
       ],
       [
         "REVIVE",
@@ -486,11 +486,11 @@
       ],
       [
         "FULL_HEAL",
-        10
+        12
       ],
       [
         "X_ATTACK",
-        66
+        76
       ],
       [
         "GUARD_SPEC",
@@ -671,12 +671,11 @@
     "BEAUTY_SHEILA_2",
     "BIRD_KEEPER_SEBASTIAN",
     "BIKER_ERNEST",
-    "RIVAL_ROUTE22_LATE_SQUIRTLE",
-    "SWIMMER_MALE_ROLAND"
+    "RIVAL_ROUTE22_LATE_SQUIRTLE"
   ],
   "picked_items": [],
   "ledges_hopped": 4,
-  "money": 38318,
+  "money": 38190,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -839,9 +838,7 @@
     "AERODACTYL",
     "DRAGONITE",
     "RHYDON",
-    "EXEGGUTOR",
-    "POLIWHIRL",
-    "SEADRA"
+    "EXEGGUTOR"
   ],
   "dex_caught": [
     "CHARMANDER",
@@ -1078,7 +1075,7 @@
   "game_stats": [
     [
       "GAME_STAT_FIRST_HOF_PLAY_TIME",
-      3024688
+      3024673
     ],
     [
       "GAME_STAT_POKEMON_CAPTURES",
@@ -1103,6 +1100,10 @@
     [
       "GAME_STAT_RECEIVED_RIBBONS",
       1
+    ],
+    [
+      "GAME_STAT_JUMPED_DOWN_LEDGES",
+      4
     ]
   ],
   "flags": [
@@ -1439,7 +1440,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      0
+      4
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1706,7 +1707,7 @@
     4
   ],
   "total_steps": 69453,
-  "play_frames": 10091599,
+  "play_frames": 10088634,
   "roamer": null,
   "vs_seeker_steps": 100,
   "rematch_wins": [
@@ -1916,10 +1917,6 @@
     ],
     [
       "BIKER_ERNEST",
-      1
-    ],
-    [
-      "SWIMMER_MALE_ROLAND",
       1
     ]
   ],

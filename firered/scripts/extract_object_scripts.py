@@ -107,6 +107,11 @@ SUPPORTED = frozenset(
     call_if_lt call_if_gt
     fadeoutbgm fadeinbgm fadenewbgm
     multichoicedefault
+    messageautoscroll
+    setescapewarp
+    setmaplayoutindex
+    erasebox
+    hideobjectat
     """.split()
 )
 
@@ -255,6 +260,15 @@ SPECIALS = frozenset(
     EnterColosseumPlayerSpot
     GetPlayerFacingDirection
     ExitSafariMode
+    BufferBigGuyOrBigGirlString
+    QuestLog_StartRecordingInputsAfterDeferredEvent
+    Field_AskSaveTheGame
+    IsWirelessAdapterConnected
+    IsPokemonJumpSpeciesInParty
+    IsDodrioInParty
+    ChooseMonForWirelessMinigame
+    TryBecomeLinkLeader
+    TryJoinLinkGroup
     """.split()
 )
 

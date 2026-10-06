@@ -286,10 +286,12 @@ def main():
     if "--calibrate" in sys.argv:
         hits = 0
         # 1: a runnable script grows an unsupported command. The fault has to
-        # name one the runtime really does not carry (`hideobjectat` is the
-        # standing example since M579 took the tower's `ttower_*`), or the
+        # name one the runtime really does not carry (`seteventmon` is the
+        # standing example since M1079 wired `hideobjectat` — the Cable Club's
+        # own `EnterMinigame`, which the Joyful Game Corner's Daddy reaches
+        # through `VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER == 4`), or the
         # injection proves nothing.
-        fault = "hideobjectat"
+        fault = "seteventmon"
         assert fault not in set(
             scripts["supported"]
         ), "calibration fault 1 must be an unsupported command"

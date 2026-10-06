@@ -8,7 +8,7 @@
       "species": "CHARIZARD",
       "level": 73,
       "max_hp": 202,
-      "hp": 199,
+      "hp": 15,
       "attack": 144,
       "defense": 128,
       "speed": 196,
@@ -29,16 +29,14 @@
         ],
         [
           "STRENGTH",
-          10
+          5
         ],
         [
           "METAL_CLAW",
           34
         ]
       ],
-      "status": {
-        "Confusion": 4
-      },
+      "status": "None",
       "exp": 397030,
       "known_moves": [
         "SCRATCH",
@@ -484,7 +482,7 @@
       ],
       [
         "HYPER_POTION",
-        88
+        89
       ],
       [
         "REVIVE",
@@ -496,7 +494,7 @@
       ],
       [
         "X_ATTACK",
-        90
+        92
       ],
       [
         "GUARD_SPEC",
@@ -1604,7 +1602,7 @@
     12
   ],
   "total_steps": 69138,
-  "play_frames": 10040713,
+  "play_frames": 10042917,
   "roamer": null,
   "vs_seeker_steps": 100,
   "rematch_wins": [

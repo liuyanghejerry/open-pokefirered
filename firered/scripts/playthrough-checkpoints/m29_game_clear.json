@@ -37,7 +37,7 @@
         ]
       ],
       "status": null,
-      "exp": 437340,
+      "exp": 430216,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -49,7 +49,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": true,
-      "friendship": 229,
+      "friendship": 228,
       "ivs": [
         0,
         0,
@@ -127,7 +127,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": true,
-      "friendship": 235,
+      "friendship": 234,
       "ivs": [
         16,
         15,
@@ -205,7 +205,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": true,
-      "friendship": 238,
+      "friendship": 237,
       "ivs": [
         18,
         8,
@@ -357,7 +357,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": true,
-      "friendship": 218,
+      "friendship": 217,
       "ivs": [
         15,
         28,
@@ -462,7 +462,7 @@
       ],
       [
         "ANTIDOTE",
-        1
+        2
       ],
       [
         "SUPER_POTION",
@@ -478,7 +478,7 @@
       ],
       [
         "HYPER_POTION",
-        64
+        65
       ],
       [
         "REVIVE",
@@ -486,11 +486,11 @@
       ],
       [
         "FULL_HEAL",
-        10
+        12
       ],
       [
         "X_ATTACK",
-        66
+        76
       ],
       [
         "GUARD_SPEC",
@@ -1055,7 +1055,7 @@
   "game_stats": [
     [
       "GAME_STAT_FIRST_HOF_PLAY_TIME",
-      3024688
+      3024673
     ],
     [
       "GAME_STAT_POKEMON_CAPTURES",
@@ -1080,6 +1080,10 @@
     [
       "GAME_STAT_RECEIVED_RIBBONS",
       1
+    ],
+    [
+      "GAME_STAT_JUMPED_DOWN_LEDGES",
+      4
     ]
   ],
   "flags": [
@@ -1663,7 +1667,7 @@
     8
   ],
   "total_steps": 69243,
-  "play_frames": 10082106,
+  "play_frames": 10081210,
   "roamer": null,
   "vs_seeker_steps": 100,
   "rematch_wins": [

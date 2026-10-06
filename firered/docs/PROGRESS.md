@@ -3,7 +3,45 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1078，2026-10-06）：Safari 机制审计与对齐**
+**当前状态（M1079，2026-10-06）：m31 开线 —— 二岛游戏厅 → 三岛比克 → Berry Forest 救 Lostelle**
+—— 后日谈第二段，腿从 `m30_sevii_first_trip` 档起跑，六站全走：
+**①一岛港的水手菜单（Tri Pass）**选 TWO ISLAND → `TwoIsland_Harbor (8,5)`；
+**②二岛 Joyful Game Corner**：一进门 `OnFrame` 行 0 就开演（Daddy 踱步、五段台词、
+痞子 `addobject`/`removeobject`、`clearflag FLAG_HIDE_THREE_ISLAND_LONE_BIKER`、
+`VAR_MAP_SCENE_THREE_ISLAND = 2`）；
+**③再走一次菜单**选 THREE ISLAND；
+**④三岛的两条 tile 行**：y=27（门 var 2）是 Gang 的争执戏、把它推到 3；y=26 是四场
+`trainerbattle_no_intro`（GOON×3 + PAXTON）、`fadescreen` 撤走七人、var → 4；
+**⑤Bond Bridge 西去 Berry Forest**（该图 `OnTransition` 的 `setescapewarp` 指回
+Bond Bridge (12,6)）：Lostelle 的两段台词 → 野生 **HYPNO L30** → IAPAPA BERRY →
+`FLAG_RESCUED_LOSTELLE` + 两个 home 旗标 → warp 回游戏厅 (6,6)；
+**⑥重逢（OnFrame 行 2，var → 3）与 Daddy 交陨石**：METEORITE 归零、MOON STONE 入手、
+`VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F = 2`（正是下一片 Bill 那场戏的门）。
+**这六站现在全是数据自己的脚本**：命令面 +5（`messageautoscroll`、`setescapewarp`、
+`setmaplayoutindex`、`erasebox`（原作自己注掉的空操作）、`hideobjectat`），special 面 +9
+（`BufferBigGuyOrBigGirlString`、`QuestLog_StartRecordingInputsAfterDeferredEvent`、
+脚本版存档 `Field_AskSaveTheGame` + 无线小游戏那五个"没有适配器"的答案），
+`run_coord_script` 接上 `ThreeIsland` 与 `OneIsland_PokemonCenter_1F` 两张图；
+**删**掉三岛比克四行 STORY_TRAINERS、手写 Lostelle/Daddy/AntiBiker 五处、以及两条
+免票免菜单的替身航线（一岛港→二岛港、二岛港→三岛港）—— m31 的"坐船"因此**只能**
+走 Tri Pass 菜单，证据是真的。覆盖：对象 runnable 1235 → **1238**（+3）、非可跑缺口
+15 → **12**、地图脚本 runnable 185 → **192**（其中六条真从数据跑，Dunsparce 隧道那条
+按 §6.1 的"结构性等价"留在端口自己的装载路径上）。app **1642 → 1650 passed /
+0 failed / 11 ignored**（+8 条新测、0 删、2 条旧测按新数据路径改写），data **326 不动**。
+门控：内容 **42/42**（新增用例 `sevii-lostelle`）、m31 单腿
+`--from m30_sevii_first_trip --until m31_lostelle` **PASS**（37.7 s、26 战、0 白屏）、
+旧腿 `--from m29_game_clear --until m30_sevii_first_trip` **PASS**（8.9 s、2 战、0 白屏）、
+oracle **79/79 严格**（唯一非零仍是 `battle_transition_trainer` 2 px 老账）、
+**并行门 36 段 / 31/31 里程碑 PASS**（872 战 / 23 白屏、`failed: []`）、
+电池 **22 阶段全 PASS / 41 分 58 秒**；抓档的线性跑 **28/31 ×3 趟**
+（前两趟死在驱动的换人缺陷、第三趟死在 m29 联盟梯子的骰子），档集由 `--write-set`
+的尾段补齐到 **31/31 + 全部子边界**（m01…m28 与抓前快照逐字节相同，
+`added ['m31_lostelle']`）——逐条账见 `docs/regression-m1079/notes.md` §5。
+顺带对齐一处**既有偏差**：`token_value` 不认 `USING_MINIGAME`，`CableClub_OnFrame`
+的 `map_script_2 VAR_CABLE_CLUB_STATE, USING_MINIGAME, …` 于是拿 0 去比、每次进
+宝可梦中心 2F 都开演"小游戏退场"（补上 `cable_club.h` 的 `USING_*`/`LINKUP_*` 常量后归位）。
+
+**上一轮（M1078，2026-10-06）：Safari 机制审计与对齐**
 —— 范围取自 `.kimi-code/m1060-audit.md` 结尾点名的"SAFARI 未查"，方法照 m1075：
 先只读审计、再修**真偏差**、每条带正/负例单测。四个审计面全部走完（Safari 战斗 /
 入场与步数 / 四区遇敌表 / CatchRate 抽样口径），落表见

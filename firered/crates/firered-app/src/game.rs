@@ -12494,6 +12494,15 @@ enum ChoiceAction {
     /// …and its "There is already a saved file. Is it okay to overwrite it?"
     /// (`SaveDialogCB_AskOverwriteOrReplacePreviousFileHandleInput`, :767).
     SaveOverwrite,
+    /// The same two questions asked by a **script**
+    /// (`special Field_AskSaveTheGame`, src/start_menu.c:620-627, reached
+    /// through `EventScript_AskSaveGame`): the answer lands in `VAR_RESULT`
+    /// (TRUE when the game was saved, FALSE when the player backed out,
+    /// `task50_save_game`'s own cases at :651-669) and the run waits the whole
+    /// dialog out (M1079).
+    SaveFieldAsk,
+    /// …and its overwrite half for the scripted path.
+    SaveFieldOverwrite,
     /// The field party page's TELEPORT row: the ROM asks first
     /// (`gText_ReturnToHealingSpot` — "Want to return to the healing spot used
     /// last in {PLACE}?"), then `FldEff_UseTeleport` warps (`Overworld_
@@ -14816,6 +14825,19 @@ money: 3000,
                 // switch-in with fewer moves is a different list.
                 "move_count": b.debug_move_count(),
                 "switch_cursor": b.debug_switch_cursor_dbg(),
+                // …and the screen's own refusal line, if the row under the
+                // cursor was turned down (M1079: without it a driver walking
+                // the party screen cannot tell "the switch is resolving" from
+                // "this row is refused and the screen is still up").
+                "switch_msg": b.debug_switch_msg_dbg(),
+                // The battle's own party order (`name, hp, max` a row): the
+                // field's `party` above is frozen at the battle's start, so a
+                // driver that has to switch a *particular* mon in reads the
+                // row from here (M1079 — the m29 ladder's own aim).
+                "party": b.debug_party_rows_dbg()
+                    .into_iter()
+                    .map(|(name, hp, max)| json!({"sp": name, "hp": hp, "max": max}))
+                    .collect::<Vec<_>>(),
                 "bag": (b.debug_phase() == "bag").then(|| {
                     let rows: Vec<&str> = b
                         .bag_state
@@ -19602,6 +19624,8 @@ money: 3000,
             }
             Some(ChoiceAction::SaveConfirm) => self.save_confirm_answer(yes),
             Some(ChoiceAction::SaveOverwrite) => self.save_overwrite_answer(yes),
+            Some(ChoiceAction::SaveFieldAsk) => self.save_field_ask_answer(yes),
+            Some(ChoiceAction::SaveFieldOverwrite) => self.save_field_overwrite_answer(yes),
             Some(ChoiceAction::PrizeConfirm) => {
                 // The answer runs the counter's own `TryGivePrize`.
                 if let Some(mut pm) = self.prize_menu.take() {
@@ -20189,6 +20213,23 @@ money: 3000,
         (
             "SaffronCity_PokemonTrainerFanClub",
             "the first-fans scene is hand-written (fan counters, per-member poses)",
+        ),
+        // M1079: the Dunsparce Tunnel's OnTransition is the port side's, not
+        // the data's. Both halves of it are already here — the dug-out layout
+        // (`apply_map_onload`'s dunsparce branch) and the prospector's own tile
+        // (`start_object`'s `MoveProspectorToWall` rule) — and they read the
+        // port's post-game marker (`national_dex_ready`, raised by the Hall of
+        // Fame), while the compiled row reads the ROM's National-Dex flag
+        // (`specialvar VAR_RESULT, IsNationalPokedexEnabled` →
+        // `FLAG_SYS_NATIONAL_DEX`, which only Oak's 60-species scene raises).
+        // Letting the data path run would un-dig the room and park the
+        // prospector in the west half for every save that is past the league
+        // but not yet past Oak — the port's own two writers agree with each
+        // other, so they keep the map until that scene lands and the flags
+        // become the same state.
+        (
+            "ThreeIsland_DunsparceTunnel",
+            "the layout swap's gate is the port's post-game marker, not the ROM's National-Dex flag yet",
         ),
         // M1065: the four Elite Four rooms left this table.  They were listed
         // as "banners are hand-written", but no hand-written scene exists —
@@ -20804,7 +20845,7 @@ money: 3000,
                     self.npcs[i].facing = d;
                 }
             }
-            "msgbox" | "message" => {
+            "msgbox" | "message" | "messageautoscroll" => {
                 // `gStringVar4` (M579) is the buffer the tower's `special`s
                 // fill; the rest of the labels come from the corpus.
                 let owned;
@@ -20848,6 +20889,21 @@ money: 3000,
                 // `multichoice` ask shows its question while the box is up,
                 // and a `playfanfare` gift plays over the text that announced
                 // it. `waitmessage` is what waits, and only for the printer.
+                //
+                // `messageautoscroll` (M1079) is `ScrCmd_messageautoscroll`
+                // (src/scrcmd.c:1291-1299 → `ShowFieldAutoScrollMessage`,
+                // src/field_message_box.c:74-81): the same field box, flagged
+                // AUTO_SCROLL — its pages turn by themselves instead of on a
+                // press. That flag is about the *printer*, not the script: the
+                // box is up and `waitmessage` still waits only for the text to
+                // finish printing, exactly like `message`. The port's boxes
+                // page on the A button, and every corpus use of the command
+                // (the Cable Club's `CableClub_EventScript_EnterColosseum` /
+                // `…_EnterMinigame`, both behind `IsWirelessAdapterConnected`)
+                // closes the box itself a few statements later — so no page of
+                // theirs ever needed the auto-advance. The run reaches the
+                // Daddy's minigame branch only with a wireless adapter, which
+                // this port has none of (see the special below).
                 run.wait = if stmt.cmd == "msgbox" { ScriptWait::Box } else { ScriptWait::None };
                 if run.wait == ScriptWait::Box {
                     return ScriptFlow::Wait;
@@ -21048,6 +21104,21 @@ money: 3000,
                 let handle = self.script_handle(arg(0), run.owner);
                 self.remove_object(&handle);
             }
+            // `ScrCmd_hideobjectat` (src/scrcmd.c:1112-1120):
+            // `SetObjectInvisibility(localId, mapNum, mapGroup, TRUE)` — the
+            // object *disappears* without its flag going up, so the next load
+            // brings it back (unlike `removeobject`). The five uses are all in
+            // the Cable Club's link-room entries (`data/scripts/cable_club.inc`:
+            // 306, 404, 792, 1069, 1249), where the player object steps through
+            // the door and out of sight; the local id is `LOCALID_PLAYER`, so
+            // M1079 wires the object half of the command and records why the
+            // player half has nothing to hide here (see the notes).
+            "hideobjectat" => self.hide_object_at(arg(0), arg(1)),
+            // `ScrCmd_erasebox` (src/scrcmd.c:1494-1503): its body is
+            // `// Menu_EraseWindowRect(left, top, right, bottom);` — the call
+            // is commented out in the ROM, so the command is a no-op there and
+            // here. Its own uses are the link club's minigame windows.
+            "erasebox" => {}
             "applymovement" => {
                 let who = self.script_object_arg(arg(0), run.owner);
                 let label = arg(1).to_string();
@@ -21286,6 +21357,16 @@ money: 3000,
                     }
                 }
                 "Script_ClearHeldMovement" | "QuestLog_CutRecording" => {}
+                // `QuestLog_StartRecordingInputsAfterDeferredEvent`
+                // (src/quest_log.c:732-742): arms the input recorder once the
+                // link club's deferred event has run — the row that follows
+                // `CableClub_EventScript_ExitMinigameRoom`
+                // (data/scripts/cable_club.inc:113-124) and the Joyful Game
+                // Corner's own OnFrame table. The port records and replays no
+                // Quest Log (see the `goto_if_questlog` row in the executor),
+                // so there is no recorder to arm: a no-op, the same shape as
+                // `QuestLog_CutRecording` above (M1079).
+                "QuestLog_StartRecordingInputsAfterDeferredEvent" => {}
                 // ── M710: the field-poison chain (`EventScript_FieldPoison`,
                 // data/scripts/white_out.inc:34-70) ──
                 "TryFieldPoisonWhiteOut" => {
@@ -21638,6 +21719,40 @@ money: 3000,
                 "BrailleCursorToggle" => {}
                 "BufferUnionRoomPlayerName" => self.vars.set("VAR_RESULT", 0),
                 "SetUsedPkmnCenterQuestLogEvent" => {}
+                // ── M1079: the link club's own save ask ──
+                // The Joyful Game Corner's attendant hands a four-badge player
+                // to the wireless minigames
+                // (`TwoIsland_JoyfulGameCorner_EventScript_LostellesDaddy`'s
+                // `VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER == 4` branch →
+                // `JoyfulGameCorner_EventScript_MinigameAttendant`), and that
+                // tree is the only thing in the corpus that needs the five
+                // value-answering specials below (they live in
+                // `value_special`, so `specialvar` reaches them too).
+                //
+                // `Field_AskSaveTheGame` (src/start_menu.c:620-627): the same
+                // save dialog the START menu's SAVE row runs, started from a
+                // script — `EventScript_AskSaveGame` (`special` + `waitstate`,
+                // data/scripts/std_msgbox.inc:57-60) is what the link club's
+                // scenes call before a link-up. The ROM stops the script
+                // context (`CreateTask(task50_save_game)`) and re-enables it
+                // when the dialog is done, with the answer in
+                // `gSpecialVar_Result`; the port opens the dialog and parks the
+                // run on the box until it closes (the `SaveFieldAsk` pair
+                // above writes VAR_RESULT).
+                "Field_AskSaveTheGame" => {
+                    self.save_dialog = Some(SaveDialog {
+                        stage: SaveStage::Ask,
+                        timer: 0,
+                        failed: false,
+                    });
+                    self.pending_choice = Some(ChoiceAction::SaveFieldAsk);
+                    self.dialogue = Some(Dialogue::with_choice(
+                        "Would you like to save the game?",
+                        &["YES", "NO"],
+                    ));
+                    run.wait = ScriptWait::Box;
+                    return ScriptFlow::Wait;
+                }
                 // `famechecker PERSON, INDEX` (asm/macros/event.inc:1824-1829)
                 // puts the person in VAR_0x8004 and the page in VAR_0x8005 and
                 // calls this (fame_checker.c:1222-1230). The port's own Fame
@@ -21679,6 +21794,19 @@ money: 3000,
                         .get(slot)
                         .map(|m| m.display_name().to_string())
                         .unwrap_or_default();
+                }
+                // `BufferBigGuyOrBigGirlString` (src/field_specials.c:137-143):
+                // `gStringVar1` gets "Big guy" for a male player, "Big girl"
+                // for a female one (`gText_BigGuy`/`gText_BigGirl`,
+                // src/strings.c:553-554). Two Lostelles call it — the Berry
+                // Forest rescue and Three Island's house 1 — right before a
+                // box that reads `{STR_VAR_1}`.
+                "BufferBigGuyOrBigGirlString" => {
+                    self.script_strings[0] = if self.player_female {
+                        "Big girl".to_string()
+                    } else {
+                        "Big guy".to_string()
+                    };
                 }
                 // `DaisyMassageServices` (src/field_specials.c:2075-2079): the
                 // massage's friendship gain plus the cooldown reset.
@@ -22677,6 +22805,38 @@ money: 3000,
                     self.last_heal = Some((map, x, y));
                 }
             }
+            // `ScrCmd_setescapewarp` (src/scrcmd.c:855-865) —
+            // `SetEscapeWarp(mapGroup, mapNum, warpId, x, y)` →
+            // `gSaveBlock1Ptr->escapeWarp` (src/overworld.c:651-654): where DIG
+            // / ESCAPE ROPE / TELEPORT put the player back, and where the region
+            // map's own "you are here" marker sits. The port has carried that
+            // field since M580 (`escape_warp`); before M1079 the only writer
+            // was `UpdateEscapeWarp`'s outdoor→indoor record
+            // (src/overworld.c:642-648, `warp_record` below). The macro's own
+            // three-vs-four argument shapes (`formatwarp`,
+            // asm/macros/event.inc:405-424) both end in an x/y pair, so the
+            // last two tokens are the destination tile either way — Berry
+            // Forest uses the three-argument one (`MAP_THREE_ISLAND_BOND_BRIDGE,
+            // 12, 6`), the Pattern Bush the four-argument one (`…, 255, 64,
+            // 10`, i.e. `WARP_ID_NONE` + coords) (M1079).
+            "setescapewarp" => {
+                if let Some(map) = firered_data::maps::GameMap::name_of_map_id(arg(0)) {
+                    let last = stmt.args.len().saturating_sub(1);
+                    let (x, y) = (
+                        self.token_value(arg(last - 1)) as i32,
+                        self.token_value(arg(last)) as i32,
+                    );
+                    self.escape_warp = Some((map.to_string(), x, y));
+                }
+            }
+            // `ScrCmd_setmaplayoutindex` (src/scrcmd.c:711-717) →
+            // `SetCurrentMapLayout(index)`: the map swaps to another layout
+            // (the DUG_OUT tunnel, the calm-water Seafoam floors, the open-door
+            // Seven Island room). The port keeps one layout per map and carries
+            // the *difference* of each swapped-to layout, so the command applies
+            // that diff (see `apply_map_layout_index`); the swaps the port has
+            // no data for are named in the notes.
+            "setmaplayoutindex" => self.apply_map_layout_index(arg(0)),
             // M580: the braille box (`ScrCmd_braillemessage`, src/scrcmd.c:
             // 1558-1568). The ROM draws the standard frame and prints the slab
             // with FONT_BRAILLE; the port's box prints the slab's text (the
@@ -23398,6 +23558,37 @@ money: 3000,
             "MOVETUTOR_EXPLOSION" => 12,
             "MOVETUTOR_ROCK_SLIDE" => 13,
             "MOVETUTOR_SUBSTITUTE" => 14,
+            // `VAR_CABLE_CLUB_STATE`'s answers (`USING_*`,
+            // include/constants/cable_club.h:5-13) and the link-up results
+            // (`LINKUP_*`, :17-26). They matter because the *unmodelled* name
+            // used to fall back to `vars.get(name)` = 0, and
+            // `map_script_2 VAR_CABLE_CLUB_STATE, USING_MINIGAME, …` — the row
+            // every Pokémon Center 2F and the Joyful Game Corner carries for
+            // the minigame's exit (`CableClub_OnFrame`) — then matched a state
+            // of 0 and ran the exit scene on every visit (M1079 walked into it
+            // when `CableClub_OnFrame` became runnable). With the constants in
+            // place the row reads the state the ROM means, and the link club's
+            // own `goto_if_eq VAR_RESULT, LINKUP_*` comparisons answer their
+            // real values too.
+            "USING_SINGLE_BATTLE" => 1,
+            "USING_DOUBLE_BATTLE" => 2,
+            "USING_TRADE_CENTER" => 3,
+            "USING_RECORD_CORNER" => 4,
+            "USING_MULTI_BATTLE" => 5,
+            "USING_UNION_ROOM" => 6,
+            "USING_BERRY_CRUSH" => 7,
+            "USING_MINIGAME" => 8,
+            "USING_BATTLE_TOWER" => 9,
+            "LINKUP_ONGOING" => 0,
+            "LINKUP_SUCCESS" => 1,
+            "LINKUP_SOMEONE_NOT_READY" => 2,
+            "LINKUP_DIFF_SELECTIONS" => 3,
+            "LINKUP_WRONG_NUM_PLAYERS" => 4,
+            "LINKUP_FAILED" => 5,
+            "LINKUP_CONNECTION_ERROR" => 6,
+            "LINKUP_PLAYER_NOT_READY" => 7,
+            "LINKUP_RETRY_ROLE_ASSIGN" => 8,
+            "LINKUP_PARTNER_NOT_READY" => 9,
             // `setvar VAR_TEMP_4, LOCALID_CHARMANDER_BALL` (M719): a local id
             // is its number wherever a var holds one.
             _ if token.starts_with("LOCALID_") => {
@@ -24866,6 +25057,26 @@ money: 3000,
             self.vars.set("VAR_MAP_SCENE_SAFFRON_CITY_DOJO", 1);
             return false; // the sight battle itself is his own object script
         }
+        // Three Island's two biker rows and One Island's Pokémon Center exit
+        // rows run from the compiled table now (M1079). Three Island's y=27
+        // row is the gang's boss intro (armed while `VAR_MAP_SCENE_THREE_ISLAND`
+        // reads 2: PAXTON's walk-in, the five-box argument, `setvar … 3`), and
+        // its y=26 row is the four-fight scene at 3 (the goons' own
+        // `trainerbattle_no_intro`s, PAXTON's, the `fadescreen` sweep of the
+        // seven of them and `setvar … 4`) — data/maps/ThreeIsland/scripts.inc:
+        // 150-258. The Center's own four tiles are Bill's "we got it done"
+        // scene (armed at `VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F == 2`,
+        // which is what handing the METEORITE over leaves behind;
+        // OneIsland_PokemonCenter_1F/scripts.inc:413-470). Each tile is armed
+        // by its own coord event (`coord_armed`), so the var is the whole gate
+        // — and both maps' rows were answered by hand before (see
+        // STORY_TRAINERS' note and the biker-defeat block below), which is why
+        // they are wired here.
+        if matches!(self.map.name(), "ThreeIsland" | "OneIsland_PokemonCenter_1F")
+            && firered_data::object_scripts::is_trigger_runnable(script)
+        {
+            return self.start_script(script, None);
+        }
         false
     }
 
@@ -25137,6 +25348,70 @@ money: 3000,
             if let Some(flag) = flag {
                 self.set_flag(&flag);
             }
+        }
+    }
+
+    /// `ScrCmd_hideobjectat` (src/scrcmd.c:1112-1120) →
+    /// `SetObjectInvisibility(localId, mapNum, mapGroup, TRUE)`: the object at
+    /// that local id goes off the field **without** raising its flag, so the
+    /// next map load brings it back (that is what tells it apart from
+    /// `removeobject`).
+    ///
+    /// Every use in the corpus names the map the game is on
+    /// (`hideobjectat LOCALID_PLAYER, 0`, data/scripts/cable_club.inc) and
+    /// targets the **player** object, which in this port is `self.actor` and
+    /// not an object event at all — so nothing matches and nothing hides (the
+    /// link-room scenes that use it are unreachable here anyway: they sit
+    /// behind `IsWirelessAdapterConnected`). The object half is wired for
+    /// real, so a `hideobjectat LOCALID_X, <this map>` moves that NPC off the
+    /// field.
+    fn hide_object_at(&mut self, id_token: &str, _map_token: &str) {
+        if id_token == "LOCALID_PLAYER" {
+            return;
+        }
+        let handle = self.script_handle(id_token, None);
+        if let Some(i) = self.scene_object(&handle) {
+            self.npcs[i].hidden = true;
+        }
+    }
+
+    /// `ScrCmd_setmaplayoutindex` (src/scrcmd.c:711-717) →
+    /// `SetCurrentMapLayout`: the current map swaps to the layout the token
+    /// names. The port carries one layout per map plus the **difference** of
+    /// each layout FRLG swaps to, so the command applies that difference —
+    /// by the time the next frame draws, the map *is* the other layout:
+    ///
+    ///   * `LAYOUT_THREE_ISLAND_DUNSPARCE_TUNNEL_DUG_OUT` — the room the
+    ///     National Dex opens (`assets/maps/ThreeIsland_DunsparceTunnel/
+    ///     dugout.json`, 152 blocks);
+    ///   * `LAYOUT_SEAFOAM_ISLANDS_{B3F,B4F}_CURRENT_STOPPED` — the calm
+    ///     water a drained current leaves behind (`SEAFOAM_*_CALM`).
+    ///
+    /// The corpus' third swap, `LAYOUT_SEVEN_ISLAND_HOUSE_ROOM1_DOOR_OPEN`,
+    /// never reaches the command: that room's OnTransition is still held out
+    /// of the runnable set by `special ValidateEReaderTrainer`, so the port
+    /// keeps no diff for it and an unknown token leaves the map as it is
+    /// (the same shape the ROM has for a layout index the map header cannot
+    /// take).
+    fn apply_map_layout_index(&mut self, token: &str) {
+        let map = self.map.name().to_string();
+        let edits: Vec<(i32, i32, u16)> = match (map.as_str(), token) {
+            ("ThreeIsland_DunsparceTunnel", "LAYOUT_THREE_ISLAND_DUNSPARCE_TUNNEL_DUG_OUT") => {
+                firered_data::maps::dunsparce_dugout_diff()
+                    .iter()
+                    .map(|&(x, y, block)| (x as i32, y as i32, block))
+                    .collect()
+            }
+            ("SeafoamIslands_B3F", "LAYOUT_SEAFOAM_ISLANDS_B3F_CURRENT_STOPPED") => {
+                Self::SEAFOAM_B3F_CALM.to_vec()
+            }
+            ("SeafoamIslands_B4F", "LAYOUT_SEAFOAM_ISLANDS_B4F_CURRENT_STOPPED") => {
+                Self::SEAFOAM_B4F_CALM.to_vec()
+            }
+            _ => Vec::new(),
+        };
+        for (x, y, block) in edits {
+            self.map.set_block(x, y, block);
         }
     }
 
@@ -26947,6 +27222,45 @@ money: 3000,
                 let (x, _) = self.actor.tile();
                 u16::from(self.map.name() == "VermilionCity" && x < 24)
             }
+            // ── M1079: the wireless minigames' own four ──
+            // The port has no wireless link, so each answers the branch the ROM
+            // itself takes when no adapter is plugged in — and the whole tree
+            // is behind this first one.
+            //
+            // `IsWirelessAdapterConnected` (src/link.c:243-261) probes the RFU
+            // and answers FALSE when the ID does not come back: the attendant's
+            // own first question, whose FALSE arm is
+            // `CableClub_EventScript_AdapterNotConnectedMinigame`
+            // ("You need a Wireless Adapter…").
+            "IsWirelessAdapterConnected" => 0,
+            // `IsDodrioInParty` (src/dodrio_berry_picking.c:2911-2926): a plain
+            // party test — DODRIO or not.
+            "IsDodrioInParty" => {
+                u16::from(self.party.iter().any(|m| m.species == "DODRIO" && !m.is_egg))
+            }
+            // `IsPokemonJumpSpeciesInParty` (src/pokemon_jump.c:2687-2705) walks
+            // `sPokeJumpMons` (:766-830) — sixty-odd species the port does not
+            // carry. It sits behind the adapter gate above, so the answer is
+            // the script's own no-eligible-POKéMON arm; the roster is recorded
+            // as a leftover in the notes.
+            "IsPokemonJumpSpeciesInParty" => 0,
+            // `ChooseMonForWirelessMinigame` (src/party_menu.c:5818-5821) opens
+            // the party page for the minigame and leaves the slot in
+            // `gSpecialVar_0x8004` — `PARTY_SIZE` (6) on a cancel, which is what
+            // the script reads back (`goto_if_ge VAR_0x8004, PARTY_SIZE,
+            // …AbortMinigame`). With no page to open, the answer is that cancel.
+            "ChooseMonForWirelessMinigame" => {
+                self.vars.set("VAR_0x8004", 6);
+                0
+            }
+            // `TryBecomeLinkLeader` (src/union_room.c:382-394) and
+            // `TryJoinLinkGroup` (:1126-1136) start the RFU link-up task and
+            // hand `LINKUP_ONGOING` (0) back to the script's `waitstate`. The
+            // task is what answers later; with no wireless link it can only
+            // fail, and the port answers that failure (`LINKUP_FAILED` = 5,
+            // include/constants/cable_club.h:22) — the branch that ends the
+            // attempt.
+            "TryBecomeLinkLeader" | "TryJoinLinkGroup" => 5,
             _ => return None,
         })
     }
@@ -27748,6 +28062,47 @@ money: 3000,
             self.save_dialog = None;
             return;
         }
+        self.save_write();
+    }
+
+    /// The scripted pair (`special Field_AskSaveTheGame`): the same two
+    /// questions, but the answer is the one `task50_save_game`
+    /// (src/start_menu.c:651-669) leaves in `gSpecialVar_Result` — TRUE once
+    /// the write is under way, FALSE when the player backed out of either ask
+    /// (`SaveDialogCB_Ask{Save,OverwriteOrReplacePreviousFile}HandleInput`
+    /// answer both refusals with `SAVECB_RETURN_CANCEL`, :729-744 / :767-786).
+    /// The box that follows each answer (the overwrite ask, "SAVING…", the
+    /// result line) keeps the waiting script parked: the run's
+    /// `ScriptWait::Box` is only released once the dialog takes the box down.
+    fn save_field_ask_answer(&mut self, yes: bool) {
+        if !yes {
+            self.vars.set("VAR_RESULT", 0);
+            self.save_dialog = None;
+            return;
+        }
+        if crate::storage::read_save().is_some() {
+            if let Some(d) = self.save_dialog.as_mut() {
+                d.stage = SaveStage::Overwrite;
+                d.timer = 0;
+            }
+            self.pending_choice = Some(ChoiceAction::SaveFieldOverwrite);
+            self.dialogue = Some(Dialogue::with_choice(
+                "There is already a saved file.\\nIs it okay to overwrite it?",
+                &["YES", "NO"],
+            ));
+            return;
+        }
+        self.vars.set("VAR_RESULT", 1);
+        self.save_write();
+    }
+
+    fn save_field_overwrite_answer(&mut self, yes: bool) {
+        if !yes {
+            self.vars.set("VAR_RESULT", 0);
+            self.save_dialog = None;
+            return;
+        }
+        self.vars.set("VAR_RESULT", 1);
         self.save_write();
     }
 
@@ -29471,6 +29826,20 @@ money: 3000,
         ("IndigoPlateau_Exterior", 11, 1, "PokemonLeague_LoreleisRoom", 6, 12),
         // The Seagallop ferry network has no map data (the reference keeps the
         // ferry as a scripted event): bridge the docks directly.
+        //
+        // M1079's caveat: these rows are a **stand-in** for the crossings, and
+        // the crossings themselves have been the harbors' sailors' own
+        // `EventScript_ChooseDestFrom{Island,…}` menus + `DoSeagallopFerryScene`
+        // since M576 — an honest path exists and the m31 leg walks it (it talks
+        // to the sailor both hops, `/tmp/m1079/gates/leg`).  What the rows add
+        // is a *free* crossing: stepping on (3,3) in the One Island harbor or
+        // (15,3) in Two Island's sails you without the Tri Pass the sailors'
+        // menu is reached through (`VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F
+        // >= 1`, VermilionCity/scripts.inc:68-74 — the same ticket the
+        // work order names).  Keeping them keeps the *legs* honest (they never
+        // touch these tiles) and the islands reachable for the user playing
+        // the port by hand; taking them out is a one-line change per row for
+        // whoever wants the crossing to be menu-only everywhere.
         ("VermilionCity", 15, 34, "OneIsland_Harbor", 8, 3),
         ("OneIsland_Harbor", 3, 3, "TwoIsland_Harbor", 8, 3),
         ("TwoIsland_Harbor", 15, 3, "ThreeIsland_Harbor", 8, 3),
@@ -29515,13 +29884,16 @@ money: 3000,
         // Silph Co 7F rival (scriptless, trigger tiles (2,4)/(2,5) north of him).
         // Pokémon Tower 2F rival (scriptless, trigger tiles (16,6)/(17,5)
         // around his spot at (16,5); FRLG RivalTriggerDown/Right).
-        // Three Island bike gang (FRLG BikerArgumentScene): goons ×3 then
-        // Paxton, all talk-triggered (trainerbattle_no_intro); the whole
-        // gang leaves town once the four fall (see bikers_gone).
-        ("ThreeIsland", 8, 24, "BIKER_GOON", Direction::Down, 0),
-        ("ThreeIsland", 9, 24, "BIKER_GOON_2", Direction::Down, 0),
-        ("ThreeIsland", 9, 23, "BIKER_GOON_3", Direction::Left, 0),
-        ("ThreeIsland", 10, 24, "CUE_BALL_PAXTON", Direction::Down, 0),
+        // M1079: the Three Island bike gang left this table.  Its four rows
+        // stood in for the town's own scene — the y=27 boss-intro row and the
+        // y=26 four-fight row are the map's compiled coord events
+        // (`ThreeIsland_EventScript_BikerBossIntroTrigger` /
+        // `BattleBikersTrigger{Left,MidLeft,Mid,MidRight,Right}`), and with the
+        // rows wired in `run_coord_script` the data runs the whole thing: the
+        // walk-in, the intro boxes, the four `trainerbattle_no_intro`s, the
+        // gang's `removeobject` sweep and `setvar VAR_MAP_SCENE_THREE_ISLAND,
+        // 4`.  Keeping the bindings would double-fire it — the binding's own
+        // talk row sits on the tile the scene's walk-in has to cross.
     ];
 
     /// Cinnabar Gym quiz doors (decomp EventScript_OpenDoor1-6): (quiz, tiles
@@ -49099,6 +49471,19 @@ mod tests {
             // the house's OnFrame rows and the engine's `TimesUp` chain
             // (`SafariZone_EventScript_Exit`) name it.
             "ExitSafariMode",
+            // M1079: the Joyful Game Corner's whole tail — the Lostelle chain's
+            // own two specials plus the link club five the Daddy's fourth-var
+            // branch reaches (`IsWirelessAdapterConnected` is the gate every
+            // one of them sits behind).
+            "BufferBigGuyOrBigGirlString",
+            "QuestLog_StartRecordingInputsAfterDeferredEvent",
+            "Field_AskSaveTheGame",
+            "IsWirelessAdapterConnected",
+            "IsPokemonJumpSpeciesInParty",
+            "IsDodrioInParty",
+            "ChooseMonForWirelessMinigame",
+            "TryBecomeLinkLeader",
+            "TryJoinLinkGroup",
         ];
         let mut g = game_on("PalletTown", 5, 6);
         for label in firered_data::object_scripts::runnable_labels() {
@@ -59794,14 +60179,38 @@ mod tests {
         );
     }
 
-    /// Lostelle rescue chain (FRLG §4.2): the Berry Forest plea starts a
-    /// wild HYPNO battle; winning it rewards the IAPAPA BERRY and warps
-    /// straight home to the Joyful Game Corner, where Lostelle waits.
+    /// Lostelle rescue chain (FRLG §4.2), **from the compiled script** (M1079):
+    /// the Berry Forest plea is a `setwildbattle SPECIES_HYPNO, 30` +
+    /// `dowildbattle` the scene wakes from, and everything after it — the
+    /// IAPAPA BERRY thanks, the two flags that move her home and the
+    /// `warp MAP_TWO_ISLAND_JOYFUL_GAME_CORNER, 6, 6` — is that same script.
+    /// The hand-written copy of all of it is gone (it double-fired the scene).
     #[test]
     fn lostelle_rescue_chain() {
         let mut g = game_on("ThreeIsland_BerryForest", 4, 9);
         press(&mut g, GbButton::Up); // face Lostelle (4,8)
         press(&mut g, GbButton::A);
+        // The plea's own two boxes, then the HYPNO the script wakes.
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.label.as_str()),
+            Some("ThreeIsland_BerryForest_EventScript_Lostelle"),
+            "the compiled scene owns the talk"
+        );
+        let mut seen = Vec::new();
+        for _ in 0..900 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text().to_string();
+                if !seen.contains(&t) {
+                    seen.push(t);
+                }
+            }
+            if g.battle.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(seen.iter().any(|t| t.contains("scary POKéMON")), "{seen:?}");
+        assert!(seen.iter().any(|t| t.contains("Here it comes again")), "{seen:?}");
         let b = g.battle.as_ref().expect("hypno battle");
         assert_eq!(b.enemy.species, "HYPNO");
         assert_eq!(b.enemy.level, 30);
@@ -59826,23 +60235,42 @@ mod tests {
             }
         }
         assert!(g.battle.is_none(), "hypno battle finishes");
-        assert!(g.story_flags.iter().any(|f| f == "lostelle_rescued"));
+        settle_field(&mut g);
+        assert!(g.has_flag("FLAG_RESCUED_LOSTELLE"), "the scene's own flag");
+        assert!(g.has_flag("FLAG_HIDE_LOSTELLE_IN_BERRY_FOREST"));
+        assert!(!g.has_flag("FLAG_HIDE_TWO_ISLAND_GAME_CORNER_LOSTELLE"));
         assert_eq!(g.bag.count("IAPAPA_BERRY"), 1, "berry reward");
-        // The scene warped straight home to the game corner (FRLG warp 6,6).
+        // The scene warped straight home to the game corner (FRLG warp 6,6),
+        // where its OnFrame row 2 plays the reunion and moves the var to 3.
         assert_eq!(g.map.name(), "TwoIsland_JoyfulGameCorner");
+        settle_field(&mut g);
         assert!(
             on_field(&g).any(|n| n.script == "TwoIsland_JoyfulGameCorner_EventScript_Lostelle"),
             "Lostelle waits at home"
         );
-        // Her father celebrates now.
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER"),
+            3,
+            "the reunion scene moved the var"
+        );
+        // Her father celebrates now — and his own compiled talk hands the
+        // MOON STONE over for the METEORITE.
+        g.bag.add("METEORITE", 1);
         g.teleport(5, 6);
         press(&mut g, GbButton::Up); // face the father (5,5)
         press(&mut g, GbButton::A);
         assert!(g.dialogue.is_some());
+        settle_field(&mut g);
+        assert_eq!(g.bag.count("METEORITE"), 0, "the meteorite was handed over");
+        assert_eq!(g.bag.count("MOON_STONE"), 1);
+        assert!(g.has_flag("FLAG_GOT_MOON_STONE_FROM_JOYFUL_GAME_CORNER"));
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F"),
+            2,
+            "Bill's counter is armed"
+        );
         // Re-entering Berry Forest: Lostelle's forest spot is empty.
-        let mut g2 = game_on("ThreeIsland_BerryForest", 4, 9);
-        g2.set_flag("FLAG_HIDE_LOSTELLE_IN_BERRY_FOREST");
-        let save = g2.to_save();
+        let save = g.to_save();
         let mut g3 = FireRedGame::new("ThreeIsland_BerryForest").unwrap();
         g3.load_save(&save);
         assert!(
@@ -59851,9 +60279,14 @@ mod tests {
         );
     }
 
-    /// Three Island bike gang (FRLG §4.1, simplified): the four fights
-    /// (goons ×3 + Paxton) send the whole gang packing; the AntiBiker
-    /// resident rewards a FULL_RESTORE afterwards.
+    /// Three Island bike gang (FRLG §4.1), **from the town's two tile rows**
+    /// (M1079): the y=27 row (armed at `VAR_MAP_SCENE_THREE_ISLAND == 2`) runs
+    /// PAXTON's walk-in and the five-box argument, which moves the var to 3;
+    /// the y=26 row at 3 runs the whole fight scene — the three goons, then
+    /// PAXTON, each `trainerbattle_no_intro` — and sweeps the seven of them
+    /// off the street (`removeobject`, so their own flags go up) with the var
+    /// at 4. The four rows that used to stand in for this are gone from
+    /// STORY_TRAINERS.
     #[test]
     fn three_island_bikers_gang() {
         let mut g = game_on("ThreeIsland", 8, 25);
@@ -59864,21 +60297,34 @@ mod tests {
                 .count()
         };
         assert_eq!(bikers(&g), 7, "gang present");
-        // The four FRLG fights in order; each is talk-triggered.
-        for (px, py, tid, btn) in [
-            (8, 25, "BIKER_GOON", GbButton::Up),
-            (9, 25, "BIKER_GOON_2", GbButton::Up),
-            (10, 23, "BIKER_GOON_3", GbButton::Left),
-            (10, 25, "CUE_BALL_PAXTON", GbButton::Up),
-        ] {
-            g.teleport(px, py);
-            press(&mut g, btn);
-            press(&mut g, GbButton::A);
-            assert_eq!(
-                g.battle.as_ref().expect("biker battle").trainer_id.as_deref(),
-                Some(tid)
-            );
+        // The var the rows are armed on is the Joyful Game Corner scene's own
+        // write (`setvar VAR_MAP_SCENE_THREE_ISLAND, 2`,
+        // TwoIsland_JoyfulGameCorner/scripts.inc:88) — the leg that brings the
+        // player here sets it, so the unit test stands it up directly.
+        g.vars.set("VAR_MAP_SCENE_THREE_ISLAND", 2);
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_THREE_ISLAND"), 2, "the row is armed");
+        // y=26 first: its own row is armed at 3, so nothing fires yet.
+        step(&mut g, GbButton::Down, STEP);
+        settle_field(&mut g);
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_THREE_ISLAND"), 2, "y=26 is silent here");
+        // …and y=27 runs the boss intro.
+        step(&mut g, GbButton::Down, STEP);
+        settle_field(&mut g);
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_THREE_ISLAND"),
+            3,
+            "the argument scene moved the var"
+        );
+        // Back onto y=26: the four fights, in the scene's own order.
+        step(&mut g, GbButton::Up, STEP);
+        let mut fought: Vec<String> = Vec::new();
+        let mut seen: Vec<String> = Vec::new();
+        for _ in 0..40000 {
             if let Some(b) = g.battle.as_mut() {
+                let tid = b.trainer_id.clone().unwrap_or_default();
+                if !fought.contains(&tid) {
+                    fought.push(tid);
+                }
                 b.player.level = 50;
                 b.player.max_hp = 180;
                 b.player.hp = 180;
@@ -59887,37 +60333,458 @@ mod tests {
                 b.player.speed = 140;
                 b.player.sp_atk = 180;
                 b.debug_weaken_enemies(1);
+                run_battle_to_completion(&mut g);
+                continue;
             }
-            let mut input = InputState::new();
-            for _ in 0..12000 {
-                input.begin_frame();
-                input.press(GbButton::A);
-                g.update(&input);
-                input.release(GbButton::A);
-                if g.battle.is_none() {
-                    break;
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text().to_string();
+                if !seen.contains(&t) {
+                    seen.push(t);
                 }
             }
-            assert!(g.battle.is_none(), "{tid} battle finishes");
-            settle_field(&mut g);
+            if g.script_run.is_none() && g.dialogue.is_none() && g.movements.is_empty() {
+                break;
+            }
+            press(&mut g, GbButton::A);
         }
-        assert!(
-            g.story_flags.iter().any(|f| f == "bikers_gone"),
-            "gang leaves after four fights"
+        assert_eq!(
+            fought,
+            ["BIKER_GOON", "BIKER_GOON_2", "BIKER_GOON_3", "CUE_BALL_PAXTON"],
+            "the four fights in the scene's own order"
         );
-        // Reload: every biker object is gone from the town.
+        assert!(
+            seen.iter().any(|t| t.contains("You wanna make something of it or what?")),
+            "the YES/NO that opens the scene: {seen:?}"
+        );
+        assert!(
+            seen.iter().any(|t| t.contains("We'll leave like you wanted")),
+            "and the gang's exit line: {seen:?}"
+        );
+        settle_field(&mut g);
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_THREE_ISLAND"),
+            4,
+            "the gang is gone"
+        );
+        // Reload: every biker object is gone from the town, and each one's own
+        // `FLAG_HIDE_THREE_ISLAND_BIKERS`-family flag is up.
         let save = g.to_save();
         let mut g2 = FireRedGame::new("ThreeIsland").unwrap();
         g2.load_save(&save);
         assert_eq!(bikers(&g2), 0, "gang left town");
-        // The AntiBiker resident rewards a FULL_RESTORE, once.
+        // The AntiBiker resident rewards a FULL_RESTORE, once — his own
+        // compiled row at var 4.
         g2.teleport(7, 25);
         press(&mut g2, GbButton::Up); // face AntiBiker1 (7,24)
         press(&mut g2, GbButton::A);
+        settle_field(&mut g2);
         assert_eq!(g2.bag.count("FULL_RESTORE"), 1);
-        g2.dialogue = None;
+        assert!(g2.has_flag("FLAG_GOT_FULL_RESTORE_FROM_THREE_ISLAND_DEFENDER"));
         press(&mut g2, GbButton::A);
+        settle_field(&mut g2);
         assert_eq!(g2.bag.count("FULL_RESTORE"), 1, "rewarded once");
+    }
+
+    /// The Joyful Game Corner's own opening act (M1079): the map's OnFrame row
+    /// 0 runs `…_HelpFindLostelleScene` the frame the player walks in — the
+    /// father's pacing, his four boxes, the punk who walks in and out again
+    /// (`addobject` + `removeobject` on `LOCALID_JOYFUL_GAME_CORNER_BIKER`),
+    /// and the two writes that send the player to Three Island.
+    #[test]
+    fn the_game_corner_opens_with_the_fathers_plea() {
+        let mut g = game_on("TwoIsland_JoyfulGameCorner", 5, 8);
+        // The row is armed on `VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER` 0.
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER"), 0);
+        let mut seen: Vec<String> = Vec::new();
+        let mut biker_seen = false;
+        let mut started = false;
+        for _ in 0..4000 {
+            if let Some(n) = g
+                .npcs
+                .iter()
+                .find(|n| n.local_id.as_deref() == Some("LOCALID_JOYFUL_GAME_CORNER_BIKER"))
+            {
+                if !n.hidden {
+                    biker_seen = true;
+                }
+            }
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text().to_string();
+                if !seen.contains(&t) {
+                    seen.push(t);
+                }
+            }
+            if g.script_run.is_some() || !g.movements.is_empty() {
+                started = true;
+            }
+            if started && g.script_run.is_none() && g.dialogue.is_none() && g.movements.is_empty() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(started, "the OnFrame row started the scene");
+        assert!(
+            seen.iter().any(|t| t.contains("where's LOSTELLE gotten to")),
+            "the father's own plea: {seen:?}"
+        );
+        assert!(
+            seen.iter().any(|t| t.contains("Is this the only THREE ISLAND")),
+            "the punk's own line: {seen:?}"
+        );
+        assert!(biker_seen, "`addobject` brought him in");
+        assert!(
+            !on_field(&g)
+                .any(|n| n.local_id.as_deref() == Some("LOCALID_JOYFUL_GAME_CORNER_BIKER")),
+            "`removeobject` took him off the field"
+        );
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER"),
+            1,
+            "the scene is done"
+        );
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_THREE_ISLAND"), 2, "Three Island is armed");
+        assert!(
+            !g.has_flag("FLAG_HIDE_THREE_ISLAND_LONE_BIKER"),
+            "the gang's own `clearflag`"
+        );
+    }
+
+    /// The wireless minigame's whole tail, answered without a link (M1079):
+    /// past the moon stone the father is the minigame attendant
+    /// (`VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER == 4`), and his first
+    /// question — `specialvar VAR_RESULT, IsWirelessAdapterConnected` — comes
+    /// back FALSE, which is the ROM's own "You need a Wireless Adapter" arm.
+    #[test]
+    fn the_minigame_attendant_answers_without_a_wireless_adapter() {
+        let mut g = game_on("TwoIsland_JoyfulGameCorner", 5, 8);
+        g.set_flag("FLAG_GOT_MOON_STONE_FROM_JOYFUL_GAME_CORNER");
+        g.enter_map("TwoIsland_JoyfulGameCorner", 5, 8);
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER"),
+            4,
+            "the OnTransition row put him behind the counter"
+        );
+        // `…_SetLostelleReturnedPos` moved him behind the counter at (6,2).
+        assert!(g
+            .npcs
+            .iter()
+            .any(|n| n.local_id.as_deref() == Some("LOCALID_JOYFUL_GAME_CORNER_DADDY")
+                && n.tile() == (6, 2)));
+        g.teleport(6, 3);
+        press(&mut g, GbButton::Up); // face him (6,2)
+        press(&mut g, GbButton::A);
+        let mut seen: Vec<String> = Vec::new();
+        let mut started = false;
+        for _ in 0..600 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text().to_string();
+                if !seen.contains(&t) {
+                    seen.push(t);
+                }
+            }
+            if g.script_run.is_some() {
+                started = true;
+            }
+            if started && g.script_run.is_none() && g.dialogue.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(started, "his own talk started");
+        assert!(
+            seen.iter().any(|t| t.to_lowercase().contains("wireless adapter")),
+            "the ROM's own no-adapter line: {seen:?}"
+        );
+        assert!(
+            seen.last()
+                .is_some_and(|t| t.to_lowercase().contains("wireless adapter")),
+            "the no-adapter box is the scene's own last stop — nothing after it \
+             half-runs: {seen:?}"
+        );
+    }
+
+    /// The One Island Pokémon Center's four exit rows are the compiled scene's
+    /// now (M1079): they are armed at
+    /// `VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F == 2` — which is exactly
+    /// what handing the METEORITE over leaves behind — and BILL's own "we got
+    /// it done" scene is what runs.
+    #[test]
+    fn one_island_centers_exit_rows_are_the_scenes_own() {
+        let mut g = game_on("OneIsland_PokemonCenter_1F", 12, 7);
+        assert!(g.vars.get("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F") == 0);
+        // The row is disarmed for every other value.
+        step(&mut g, GbButton::Down, STEP);
+        settle_field(&mut g);
+        assert!(g.script_run.is_none(), "nothing ran at var 0");
+        // At 2 (where the meteorite hand-over leaves it) the row fires.
+        g.vars.set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 2);
+        g.teleport(12, 6);
+        step(&mut g, GbButton::Down, STEP);
+        let mut seen: Vec<String> = Vec::new();
+        let mut started = false;
+        for _ in 0..600 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text().to_string();
+                if !seen.contains(&t) {
+                    seen.push(t);
+                }
+            }
+            if let Some(r) = g.script_run.as_ref() {
+                started = true;
+                assert!(
+                    r.frames.iter().any(|(l, _)| l.contains("LeaveOneIsland")),
+                    "the row's own scene owns the talk: {} -> {:?}",
+                    r.label,
+                    r.frames.iter().map(|(l, _)| l.clone()).collect::<Vec<_>>(),
+                );
+            }
+            if seen.iter().any(|t| t.contains("Oh, hey")) {
+                break;
+            }
+            press(&mut g, GbButton::A);
+            idle_frames(&mut g, 2);
+        }
+        assert!(started, "the row fired at var 2");
+        assert!(
+            seen.iter().any(|t| t.contains("Oh, hey")),
+            "BILL's own opening box: {seen:?}"
+        );
+    }
+
+    /// `setescapewarp` (M1079) is the Berry Forest's own OnTransition line —
+    /// the warp DIG / ESCAPE ROPE come back to is Bond Bridge (12,6).
+    #[test]
+    fn the_berry_forest_escape_warp_is_the_scenes_own() {
+        let mut g = game_on("ThreeIsland_BondBridge", 12, 7);
+        g.escape_warp = None;
+        g.enter_map("ThreeIsland_BerryForest", 6, 20);
+        assert_eq!(
+            g.escape_warp,
+            Some(("ThreeIsland_BondBridge".to_string(), 12, 6)),
+            "the map's own `setescapewarp MAP_THREE_ISLAND_BOND_BRIDGE, 12, 6`"
+        );
+    }
+
+    /// `setmaplayoutindex` (M1079) swaps the map to the layout the token
+    /// names: the port carries the difference of each swapped-to layout, so
+    /// the calm-water Seafoam floor and the DUG_OUT tunnel both work — and a
+    /// token the port has no layout for leaves the map alone.
+    #[test]
+    fn setmaplayoutindex_swaps_the_layouts_the_port_carries() {
+        // The stub's own root only has to be a label in the **object** table
+        // (`step_script` looks the run's root up there) — the command itself
+        // reads the map the player is on.
+        let root = "ThreeIsland_BerryForest_EventScript_Lostelle";
+        let run = || ScriptRun {
+            label: root.to_string(),
+            owner: None,
+            frames: vec![(root.to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        let mut g = game_on("SeafoamIslands_B3F", 6, 16);
+        // Both of the floor's drain boulders are still pushed out, so the
+        // current is running and neither the port's own map-load path nor the
+        // map's OnTransition swaps the layout.
+        g.set_flag("FLAG_HIDE_SEAFOAM_B3F_BOULDER_1");
+        g.set_flag("FLAG_HIDE_SEAFOAM_B3F_BOULDER_2");
+        g.story_flags.retain(|f| f != "seafoam_b3f_current_stopped");
+        g.enter_map("SeafoamIslands_B3F", 6, 16);
+        assert_ne!(
+            g.map.block_at(15, 5),
+            0x0720,
+            "the calm block is not there yet"
+        );
+        g.script_run = Some(run());
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+            cmd: "setmaplayoutindex",
+            args: vec!["LAYOUT_SEAFOAM_ISLANDS_B3F_CURRENT_STOPPED"],
+        });
+        g.tick_script_run_budget(1);
+        assert_eq!(g.map.block_at(15, 5), 0x0720, "the calm layout landed");
+        // A layout the port carries no diff for: nothing moves.
+        let before = g.map.block_at(15, 5);
+        g.script_run = Some(run());
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+            cmd: "setmaplayoutindex",
+            args: vec!["LAYOUT_SEVEN_ISLAND_HOUSE_ROOM1_DOOR_OPEN"],
+        });
+        g.tick_script_run_budget(1);
+        assert_eq!(g.map.block_at(15, 5), before, "an unknown layout is a no-op");
+    }
+
+    /// The link club's own three commands (M1079): `erasebox` is the ROM's own
+    /// no-op (its body has the `Menu_EraseWindowRect` call commented out),
+    /// `hideobjectat` takes an object off the field **without** its flag, and
+    /// `messageautoscroll` opens the box like `message` — and
+    /// `BufferBigGuyOrBigGirlString` fills `{STR_VAR_1}` for the two Lostelles.
+    #[test]
+    fn the_link_clubs_own_commands_do_what_they_say() {
+        let root = "ThreeIsland_BerryForest_EventScript_Lostelle";
+        let run = || ScriptRun {
+            label: root.to_string(),
+            owner: None,
+            frames: vec![(root.to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        let mut g = game_on("ThreeIsland_BerryForest", 4, 10);
+        assert!(on_field(&g)
+            .any(|n| n.local_id.as_deref() == Some("LOCALID_BERRY_FOREST_LOSTELLE")));
+        // `hideobjectat`: off the field, and her flag stays down.
+        g.script_run = Some(run());
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+            cmd: "hideobjectat",
+            args: vec!["LOCALID_BERRY_FOREST_LOSTELLE", "0"],
+        });
+        g.tick_script_run_budget(1);
+        assert!(
+            !on_field(&g).any(|n| n.local_id.as_deref() == Some("LOCALID_BERRY_FOREST_LOSTELLE")),
+            "hidden"
+        );
+        assert!(
+            !g.has_flag("FLAG_HIDE_LOSTELLE_IN_BERRY_FOREST"),
+            "no flag — a `removeobject` would have raised it"
+        );
+        // `erasebox`: the ROM's own no-op.
+        g.script_run = Some(run());
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+            cmd: "erasebox",
+            args: vec!["0", "0", "29", "19"],
+        });
+        g.tick_script_run_budget(1);
+        assert!(g.script_run.is_some(), "the run walked straight on");
+        // `messageautoscroll` shows its text and does not wait for a press.
+        g.script_run = Some(run());
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+            cmd: "messageautoscroll",
+            args: vec!["CableClub_Text_PleaseEnter"],
+        });
+        g.tick_script_run_budget(1);
+        assert!(g.dialogue.is_some(), "the box is up");
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.wait.clone()),
+            Some(ScriptWait::None),
+            "like `message`, it does not wait for the box"
+        );
+        // `BufferBigGuyOrBigGirlString`: the two spellings.
+        g.script_run = Some(run());
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+            cmd: "special",
+            args: vec!["BufferBigGuyOrBigGirlString"],
+        });
+        g.tick_script_run_budget(1);
+        assert_eq!(g.script_strings[0], "Big guy");
+        g.player_female = true;
+        g.script_run = Some(run());
+        g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+            cmd: "special",
+            args: vec!["BufferBigGuyOrBigGirlString"],
+        });
+        g.tick_script_run_budget(1);
+        assert_eq!(g.script_strings[0], "Big girl");
+    }
+
+    /// `special Field_AskSaveTheGame` (M1079): the START menu's own save
+    /// dialog, asked from a script — YES writes the slot and answers
+    /// `VAR_RESULT` TRUE, NO answers FALSE and writes nothing. The repo's own
+    /// `save.json` is put back on the way out (M879's guard), so the tree is
+    /// left exactly as it was found.
+    #[test]
+    fn field_ask_save_the_game_answers_the_script() {
+        let _guard = RestoreSaveFile::snapshot();
+        // `EventScript_AskSaveGame` is a *label* in the corpus (the link
+        // club's scenes `call` it), so it rides the table of one of them.
+        let root = "TwoIsland_JoyfulGameCorner_EventScript_LostellesDaddy";
+        let run = || ScriptRun {
+            label: root.to_string(),
+            owner: None,
+            frames: vec![("EventScript_AskSaveGame".to_string(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        };
+        let mut g = game_on("TwoIsland_JoyfulGameCorner", 5, 8);
+        // NO first: the box goes up, the answer is FALSE, nothing is written.
+        g.script_run = Some(run());
+        g.vars.set("VAR_RESULT", 9);
+        g.tick_script_run_budget(1);
+        assert_eq!(g.script_run.as_ref().map(|r| r.wait.clone()), Some(ScriptWait::Box));
+        assert!(g.dialogue.as_ref().is_some_and(|d| d.text().contains("save the game")));
+        g.resolve_choice(Some(1)); // NO
+        assert_eq!(g.vars.get("VAR_RESULT"), 0, "the refusal lands in VAR_RESULT");
+        assert!(g.save_dialog.is_none());
+        // YES: the overwrite ask (the repo's slot exists), then the write.
+        g.dialogue = None;
+        g.script_run = Some(run());
+        g.tick_script_run_budget(1);
+        g.resolve_choice(Some(0)); // YES
+        assert!(
+            g.dialogue.as_ref().is_some_and(|d| d.text().contains("already a saved file")),
+            "the ROM's own second question"
+        );
+        g.resolve_choice(Some(0)); // YES, overwrite
+        assert_eq!(g.vars.get("VAR_RESULT"), 1, "the save answered TRUE");
+        assert_eq!(
+            g.script_run.as_ref().map(|r| r.wait.clone()),
+            Some(ScriptWait::Box),
+            "the run is parked on the SAVING… box"
+        );
+        // …and the box takes itself down 60 frames later, which is what
+        // releases the script (the stage hold in `tick_save_dialog`).
+        for _ in 0..200 {
+            idle_frames(&mut g, 1);
+            g.tick_script_run();
+            if g.dialogue.is_none() {
+                break;
+            }
+        }
+        assert!(g.dialogue.is_none(), "the dialog came down");
+        assert!(crate::storage::read_save().is_some(), "the slot was written");
+    }
+
+    /// The One Island sailor's Tri Pass menu (M1079): the two-island leg's own
+    /// first hop is a `multichoice` pick — TWO ISLAND is the first row — and
+    /// the crossing docks at `sSeag`'s (8,5).
+    #[test]
+    fn the_one_island_sailor_sails_to_two_island() {
+        let mut g = game_on("OneIsland_Harbor", 8, 5);
+        g.vars.set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 1);
+        g.teleport(8, 5);
+        g.actor.set_facing(Direction::Down); // he stands at (8,6), south of the pier
+        press(&mut g, GbButton::A);
+        // "Ahoy, there! Where do you want to sail?" is a plain box; the A that
+        // closes it drops into the sailor's own `multichoice`
+        // (`EventScript_ChooseDestFromOneIsland`'s `MULTICHOICE_ISLAND_23`).
+        for _ in 0..200 {
+            if g.multichoice.is_some() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.multichoice.is_some(), "the Tri Pass menu is up");
+        assert_eq!(g.vars.get("VAR_0x8004"), 1, "SEAGALLOP_ONE_ISLAND");
+        assert_eq!(
+            g.multichoice.as_ref().unwrap().rows(),
+            ["TWO ISLAND", "THREE ISLAND", "EXIT"],
+            "the One Island menu before the Vermilion page opens"
+        );
+        press(&mut g, GbButton::A); // row 0: TWO ISLAND
+        for _ in 0..900 {
+            if g.map.name() == "TwoIsland_Harbor" {
+                break;
+            }
+            if g.dialogue.is_some() {
+                press(&mut g, GbButton::A);
+            } else {
+                idle_frames(&mut g, 1);
+            }
+        }
+        assert_eq!(g.vars.get("VAR_0x8006"), 2, "the pick became TWO ISLAND");
+        assert_eq!(g.map.name(), "TwoIsland_Harbor", "the ship docked");
+        assert_eq!(g.actor.tile(), (8, 5), "at `sSeag`'s own dock tile");
     }
 
     /// Sevii side quests (§4.8c/§4.8a): the egg gentleman's TOGEPI (full
@@ -62777,8 +63644,11 @@ mod tests {
         assert!(stock.contains(&"GREAT_BALL".to_string()));
         assert!(!stock.contains(&"ULTRA_BALL".to_string()), "initial tier");
         g.shop = None;
-        // Lostelle rescued: EXPANDED1 adds ULTRA_BALL.
-        g.story_flags.push("lostelle_rescued".into());
+        // Lostelle rescued: EXPANDED1 adds ULTRA_BALL. The gate is the ROM's
+        // own `FLAG_RESCUED_LOSTELLE` (`TwoIsland_EventScript_SetShopStateAfter
+        // LostelleRescue`, TwoIsland/scripts.inc:32-35), which is what the
+        // Berry Forest scene raises (M1079).
+        g.set_flag("FLAG_RESCUED_LOSTELLE");
         press(&mut g, GbButton::A);
         let stock = g.shop.as_ref().expect("expanded1").stock.clone();
         assert!(stock.contains(&"ULTRA_BALL".to_string()));
@@ -64245,22 +65115,20 @@ mod tests {
     /// M565：不支持的命令 → **整条**回退，不是半执行。例子跟着支持面走：最早是
     /// 胖男人（`famechecker`，M566 起编译成宏那三条），中间是护士（`multichoice`，
     /// M575 起支持），再是御三家的球（`givemon`）与富士老人（`warp`，M577/M578
-    /// 起支持），`ttower_*`（M579 起支持），现在是**连线房的 `hideobjectat` 一族**
-    /// ——`CableClub_EventScript_*` 整片都还挂着它（连同 `messageautoscroll` 与
-    /// `special CloseLink`），最挡路的命令就是它。
+    /// 起支持），`ttower_*`（M579 起支持），连线房那一片（`hideobjectat` /
+    /// `messageautoscroll`，M1079 起支持）——现在是 **`seteventmon`**：它只剩
+    /// Birth Island 的三角与 Navel Rock 的洛奇亚两处（两幕都还没接），是当前
+    /// 最挡路的那条命令。
     #[test]
     fn an_unsupported_command_falls_back_whole() {
-        let mut g = game_on("TwoIsland_JoyfulGameCorner", 12, 8);
+        let mut g = game_on("BirthIsland_Exterior", 10, 10);
         assert!(
-            !g.start_object_script(
-                "TwoIsland_JoyfulGameCorner_EventScript_LostellesDaddy",
-                None
-            ),
+            !g.start_object_script("BirthIsland_Exterior_EventScript_Triangle", None),
             "the executor declines a script it cannot run whole"
         );
         assert!(g.script_run.is_none(), "nothing half-ran");
         assert!(
-            !firered_data::object_scripts::supported().contains(&"hideobjectat"),
+            !firered_data::object_scripts::supported().contains(&"seteventmon"),
             "the standing blocker is still unsupported"
         );
 
@@ -77921,10 +78789,8 @@ impl FireRedGame {
                 // its rule — the ghost needs a win, Mewtwo leaves on win OR
                 // capture (FRLG FLAG_FOUGHT_MEWTWO).
                 if let Some(flag) = self.story_battle.take() {
-                    let done = if flag == "mewtwo_fought" || flag == "lostelle_rescued" {
-                        // Mewtwo leaves on win OR capture; the Berry Forest
-                        // HYPNO is a plain wild battle — catching it also
-                        // resolves Lostelle's rescue.
+                    let done = if flag == "mewtwo_fought" {
+                        // Mewtwo leaves on win OR capture.
                         matches!(b.outcome, Some(crate::battle::BattleOutcome::Won))
                             || b.caught.is_some()
                     } else {
@@ -77977,26 +78843,14 @@ impl FireRedGame {
                             self.remove_object("BirthIsland_Exterior_EventScript_Triangle");
                             self.hide_object_with_script("BirthIsland_Exterior_EventScript_Triangle");
                         }
-                        // Berry Forest rescue resolved: the IAPAPA BERRY
-                        // thanks and the scene warps straight home to the
-                        // Joyful Game Corner (FRLG BerryForest warp 6,6) —
-                        // where Lostelle's own two flags move her home
-                        // (`setflag FLAG_HIDE_LOSTELLE_IN_BERRY_FOREST` +
-                        // `clearflag FLAG_HIDE_TWO_ISLAND_GAME_CORNER_LOSTELLE`).
-                        if flag == "lostelle_rescued" {
-                            self.hide_object_with_script("ThreeIsland_BerryForest_EventScript_Lostelle");
-                            self.set_flag("FLAG_HIDE_LOSTELLE_IN_BERRY_FOREST");
-                            self.clear_flag("FLAG_HIDE_TWO_ISLAND_GAME_CORNER_LOSTELLE");
-                            // `CinnabarIsland/scripts.inc:75`: she is home from
-                            // here on.
-                            self.clear_flag("FLAG_HIDE_LOSTELLE_IN_HER_HOME");
-                            self.bag.add("IAPAPA_BERRY", 1);
-                            self.enter_map("TwoIsland_JoyfulGameCorner", 6, 6);
-                            self.notice = Some(
-                                "The HYPNO fled! LOSTELLE was rescued!\nReceived IAPAPA BERRY!"
-                                    .into(),
-                            );
-                        }
+                        // M1079: the Berry Forest rescue left this block.  Its
+                        // whole tail — the IAPAPA BERRY, the two flags that
+                        // move Lostelle home, and the warp to the Joyful Game
+                        // Corner (6,6) — is the compiled scene's own
+                        // (`ThreeIsland_BerryForest_EventScript_Lostelle`, a
+                        // `dowildbattle` the script wakes from and then walks
+                        // on), so the rescue is a scripted wild battle like any
+                        // other and nothing here has to follow it.
                     }
                 }
                 // `CB2_EndSafariBattle` (src/safari_zone.c:60-77): a safari
@@ -78035,32 +78889,14 @@ impl FireRedGame {
                             Self::base_trainer_id(r) != Self::base_trainer_id(&tid)
                         });
                     }
-                    // Three Island: the last of the bike gang's four fights
-                    // sends the whole gang packing
-                    // (FRLG VAR_MAP_SCENE_THREE_ISLAND = 4).
-                    const BIKER_TIDS: [&str; 4] = [
-                        "BIKER_GOON",
-                        "BIKER_GOON_2",
-                        "BIKER_GOON_3",
-                        "CUE_BALL_PAXTON",
-                    ];
-                    if BIKER_TIDS.contains(&tid.as_str())
-                        && BIKER_TIDS
-                            .iter()
-                            .all(|t| self.defeated_trainers.contains(&t.to_string()))
-                        && !self.story_flags.iter().any(|f| f == "bikers_gone")
-                    {
-                        self.story_flags.push("bikers_gone".into());
-                        // The gang's own object flags (`FLAG_HIDE_THREE_ISLAND_
-                        // BIKERS`): the data rule takes them off the street.
-                        self.set_flag("FLAG_HIDE_THREE_ISLAND_BIKERS");
-                        // The lone biker who hangs around the port is hidden by
-                        // his own flag too (`FLAG_HIDE_THREE_ISLAND_LONE_BIKER`
-                        // is one of the reference's new-game flags).
-                        self.set_flag("FLAG_HIDE_THREE_ISLAND_LONE_BIKER");
-                        self.notice =
-                            Some("The bike gang sped off Three Island!".into());
-                    }
+                    // M1079: the Three Island bike gang's own "the last of the
+                    // four sends the rest packing" block left with the
+                    // STORY_TRAINERS rows it served.  The town's compiled scene
+                    // does it now — `ThreeIsland_EventScript_BattleBikersScene`
+                    // `removeobject`s all seven bikers (each raising its own
+                    // `FLAG_HIDE_THREE_ISLAND_BIKERS`) and sets
+                    // `VAR_MAP_SCENE_THREE_ISLAND` to 4, which is what the
+                    // AntiBikers' own scripts and the town's OnTransition read.
                     // Cerulean robbed-yard grunt defeat: he returns the
                     // stolen TM28 (FRLG RecoveredTM28FromGrunt).
                     if tid == "TEAM_ROCKET_GRUNT_5"
@@ -80017,74 +80853,17 @@ impl FireRedGame {
                     }
                     return;
                 }
-                // Berry Forest Lostelle (FRLG): her plea ends with a wild
-                // HYPNO battle (setwildbattle 30 — catchable; catching
-                // resolves the rescue just like winning it).
-                if self.npcs[i].script == "ThreeIsland_BerryForest_EventScript_Lostelle" {
-                    if !self.story_flags.iter().any(|f| f == "lostelle_rescued") {
-                        self.dex_see("HYPNO");
-                        self.pending_encounter = Some(("HYPNO".to_string(), 30));
-                        self.story_battle = Some("lostelle_rescued");
-                    }
-                    return;
-                }
-                // Joyful Game Corner: the father pleads before the rescue,
-                // celebrates afterwards; Lostelle waits at home once back.
-                if self.npcs[i].script
-                    == "TwoIsland_JoyfulGameCorner_EventScript_LostellesDaddy"
-                {
-                    let rescued =
-                        self.story_flags.iter().any(|f| f == "lostelle_rescued");
-                    self.dialogue = Some(Dialogue::new(if rescued {
-                        "DADDY: My LOSTELLE! You found her!\\nThank you, thank you!\\pEveryone! Let's play at the\\nJOYFUL GAME CORNER together!"
-                    } else {
-                        "DADDY: My daughter LOSTELLE ran off to\\nBERRY FOREST on THREE ISLAND...\\pPlease, find her! I'm begging you!"
-                    }));
-                    return;
-                }
-                if self.npcs[i].script
-                    == "TwoIsland_JoyfulGameCorner_EventScript_Lostelle"
-                {
-                    self.dialogue = Some(Dialogue::new(
-                        "LOSTELLE: ...I'm hungry.\\nLet's go home, Daddy.",
-                    ));
-                    return;
-                }
-                // Three Island AntiBiker pair: the resident "resistance" —
-                // a FULL_RESTORE reward once the gang leaves
-                // (FLAG_GOT_FULL_RESTORE_FROM_THREE_ISLAND_DEFENDER).
-                if self.npcs[i].script == "ThreeIsland_EventScript_AntiBiker1" {
-                    let gone = self.story_flags.iter().any(|f| f == "bikers_gone");
-                    let got = self
-                        .story_flags
-                        .iter()
-                        .any(|f| f == "got_full_restore_three_island");
-                    if gone && !got {
-                        self.bag.add("FULL_RESTORE", 1);
-                        self.story_flags.push("got_full_restore_three_island".into());
-                        self.dialogue = Some(Dialogue::new(
-                            "You drove those BIKERS off!\\nThank you! Please, take this.\\pReceived FULL RESTORE!",
-                        ));
-                    } else if gone {
-                        self.dialogue = Some(Dialogue::new(
-                            "The town's been peaceful since\\nyou faced down those BIKERS.",
-                        ));
-                    } else {
-                        self.dialogue = Some(Dialogue::new(
-                            "Those BIKERS are terrorizing our\\ntown... Will no one stand up to them?",
-                        ));
-                    }
-                    return;
-                }
-                if self.npcs[i].script == "ThreeIsland_EventScript_AntiBiker2" {
-                    let gone = self.story_flags.iter().any(|f| f == "bikers_gone");
-                    self.dialogue = Some(Dialogue::new(if gone {
-                        "The BIKERS didn't even say sorry...\\nBut at least they're gone!"
-                    } else {
-                        "I want to complain to the BIKERS,\\nbut I don't have the guts..."
-                    }));
-                    return;
-                }
+                // M1079: the Lostelle chain's four hand-written scenes left
+                // here — Berry Forest's Lostelle (the plea, the `setwildbattle
+                // SPECIES_HYPNO, 30`, the IAPAPA BERRY thanks and the warp home
+                // to the Joyful Game Corner), the father's two moods, Lostelle
+                // at home, and the Two Island AntiBiker pair's "those BIKERS"
+                // lines.  All four labels are `runnable` and the executor runs
+                // them from `data/maps/*/scripts.inc` now, which is the point:
+                // the hand-written copies double-fired the scenes the compiled
+                // ones start (the same shape M1067 removed from the League's
+                // champion room).  What is left of them is the generic
+                // `start_object_script` stop below.
                 // Water Labyrinth egg gentleman (FRLG giveegg): the egg is
                 // modelled as its hatched Lv5 TOGEPI (gen 3 eggs hatch into
                 // level-5 mons); a full party refuses it
@@ -80927,7 +81706,13 @@ impl FireRedGame {
                         "TwoIsland_Items_ShopExpanded3"
                     } else if self.story_flags.iter().any(|f| f == "national_dex_ready") {
                         "TwoIsland_Items_ShopExpanded2"
-                    } else if self.story_flags.iter().any(|f| f == "lostelle_rescued") {
+                    } else if self.has_flag("FLAG_RESCUED_LOSTELLE") {
+                        // The ROM's own gate for the first expansion is the
+                        // rescue (`TwoIsland_EventScript_SetShopStateAfter
+                        // LostelleRescue`, TwoIsland/scripts.inc:32-35); the
+                        // Berry Forest scene raises exactly this flag (M1079 —
+                        // the port's own `lostelle_rescued` spelling is gone
+                        // with the hand-written rescue).
                         "TwoIsland_Items_ShopExpanded1"
                     } else {
                         "TwoIsland_Items_ShopInitial"
