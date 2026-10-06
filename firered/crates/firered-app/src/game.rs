@@ -14177,6 +14177,10 @@ impl FireRedGame {
             picked: &[],
             flags: &flags,
             story_flags: &[],
+            // A brand-new game: no vars have been set, so the Dunsparce
+            // Tunnel's National-Dex question answers FALSE (spawn_npcs only
+            // asks it for that map's prospector).
+            vars: &firered_data::vars::VarStore::new(),
             boulders: &[],
             hof_clears: 0,
             entry: spawn,
@@ -20242,23 +20246,16 @@ money: 3000,
             "SaffronCity_PokemonTrainerFanClub",
             "the first-fans scene is hand-written (fan counters, per-member poses)",
         ),
-        // M1079: the Dunsparce Tunnel's OnTransition is the port side's, not
-        // the data's. Both halves of it are already here — the dug-out layout
-        // (`apply_map_onload`'s dunsparce branch) and the prospector's own tile
-        // (`start_object`'s `MoveProspectorToWall` rule) — and they read the
-        // port's post-game marker (`national_dex_ready`, raised by the Hall of
-        // Fame), while the compiled row reads the ROM's National-Dex flag
+        // M1082: the Dunsparce Tunnel left this table.  Its `OnTransition`
         // (`specialvar VAR_RESULT, IsNationalPokedexEnabled` →
-        // `FLAG_SYS_NATIONAL_DEX`, which only Oak's 60-species scene raises).
-        // Letting the data path run would un-dig the room and park the
-        // prospector in the west half for every save that is past the league
-        // but not yet past Oak — the port's own two writers agree with each
-        // other, so they keep the map until that scene lands and the flags
-        // become the same state.
-        (
-            "ThreeIsland_DunsparceTunnel",
-            "the layout swap's gate is the port's post-game marker, not the ROM's National-Dex flag yet",
-        ),
+        // `setmaplayoutindex LAYOUT_…_DUG_OUT` / `setobjectxyperm
+        // LOCALID_PROSPECTOR, 6, 3`) used to disagree with the two port-side
+        // writers, which read the port's post-game marker (`national_dex_ready`,
+        // raised by the Hall of Fame) while the compiled row reads the ROM's
+        // National-Dex pair.  M1081 made Oak's scene write the pair together
+        // (`EnableNationalPokedex`), and M1082 moved both writers onto the same
+        // `IsNationalPokedexEnabled` rule, so the compiled row can run: a save
+        // past the league but not past Oak keeps the room undug on both paths.
         // M1065: the four Elite Four rooms left this table.  They were listed
         // as "banners are hand-written", but no hand-written scene exists —
         // what the block did was drop their whole map script family, and the
@@ -30657,6 +30654,7 @@ money: 3000,
             picked: &self.picked_items,
             flags: &self.flags,
             story_flags: &self.story_flags,
+            vars: &self.vars,
             boulders: &self.boulder_moves,
             hof_clears: self.hall_of_fame.len(),
             entry,
@@ -30685,6 +30683,7 @@ money: 3000,
             picked,
             flags,
             story_flags,
+            vars,
             boulders,
             hof_clears,
             template_writes,
@@ -30859,12 +30858,14 @@ money: 3000,
                 last
             };
             // FRLG MoveProspectorToWall: before the National Dex the
-            // prospector stands by the west wall at (6,3). The dug-out
-            // layout swap (his post-Dex room at 23,2) is not reproduced,
-            // so he keeps this spot in both phases.
+            // prospector stands by the west wall at (6,3); once Oak's scene
+            // has raised the ROM's pair he is back at his dig in the dug-out
+            // room.  The question is the compiled `OnTransition`'s own —
+            // `specialvar VAR_RESULT, IsNationalPokedexEnabled` — so this
+            // rule and the script it mirrors cannot drift apart (M1082).
             let (ox, oy) =
                 if o.script == "ThreeIsland_DunsparceTunnel_EventScript_Prospector"
-                    && !story_flags.iter().any(|f| f == "national_dex_ready")
+                    && !national_dex_enabled(story_flags, vars)
                 {
                     (6, 3)
                 } else {
@@ -48244,6 +48245,7 @@ mod tests {
                 picked: &[],
                 flags: &firered_data::flags::FlagSet::new(),
                 story_flags: &[],
+                vars: &firered_data::vars::VarStore::new(),
                 boulders: &[],
                 hof_clears: 0,
                 entry,
@@ -61370,7 +61372,23 @@ mod tests {
         // Post-Dex (fresh load applies the DUG_OUT layout): the prospector
         // is back at his dig (23,2), reachable through the opened east
         // corridor that now also exposes the Port shortcut warp (25,5).
+        // The question is the ROM's `IsNationalPokedexEnabled` (M1082), so the
+        // save carries the pair Oak's scene writes — the port's own
+        // `national_dex_ready` marker alone must not dig the room out.
         g.story_flags.push("national_dex_ready".into());
+        let marker_only = g.to_save();
+        let mut gm = FireRedGame::new("ThreeIsland_DunsparceTunnel").unwrap();
+        gm.load_save(&marker_only);
+        assert!(
+            on_field(&gm).any(|n| n.script
+                == "ThreeIsland_DunsparceTunnel_EventScript_Prospector"
+                && n.tile() == (6, 3)),
+            "the Hall-of-Fame marker is not the National Dex: he stays west"
+        );
+        assert!(gm.map.is_blocked(25, 4), "and the corridor stays shut");
+        drop(gm);
+        g.vars.set("VAR_NATIONAL_DEX", 0x6258);
+        g.set_flag("FLAG_SYS_NATIONAL_DEX");
         let save = g.to_save();
         let mut g2 = FireRedGame::new("ThreeIsland_DunsparceTunnel").unwrap();
         g2.load_save(&save);
@@ -84320,6 +84338,9 @@ struct SpawnState<'a> {
     picked: &'a [String],
     flags: &'a firered_data::flags::FlagSet,
     story_flags: &'a [String],
+    /// `IsNationalPokedexEnabled`'s own half (M1082): the Dunsparce Tunnel's
+    /// prospector/dug-out rule is the ROM's pair, so the spawn needs the vars.
+    vars: &'a firered_data::vars::VarStore,
     boulders: &'a [firered_data::BoulderMove],
     hof_clears: usize,
     entry: (i32, i32),
@@ -84647,6 +84668,18 @@ fn roll_vermilion_switches(rng: &mut EncounterRng) -> (u8, u8) {
 // FLAG_SILPH_*_DOOR_*, EventScript_Close*Door*` → `setmetatile`,
 // SilphCo_2F/scripts.inc:5-8) with the same flags and the same metatiles.
 
+/// `IsNationalPokedexEnabled` (src/event_data.c:106-113), the question the
+/// Dunsparce Tunnel's `OnTransition` asks (`specialvar VAR_RESULT,
+/// IsNationalPokedexEnabled`): the magic word in the save — the port keeps it
+/// only in the var it is mirrored in — **and** `VAR_NATIONAL_DEX == 0x6258`
+/// **and** `FLAG_SYS_NATIONAL_DEX`.  All three, or FALSE; the port's own
+/// `IsNationalPokedexEnabled` special is this same rule (M1081 made Oak's
+/// scene write the pair together).
+fn national_dex_enabled(story_flags: &[String], vars: &firered_data::vars::VarStore) -> bool {
+    vars.get("VAR_NATIONAL_DEX") == 0x6258
+        && story_flags.iter().any(|f| f == "FLAG_SYS_NATIONAL_DEX")
+}
+
 /// Map-load tile edits (the decomp's MAP_SCRIPT_ON_LOAD setmetatile family),
 /// applied identically on fresh construction and every `enter_map`: the
 /// Game Corner stairwell, Victory Road rock barriers, and the Seafoam
@@ -84658,10 +84691,12 @@ fn apply_map_onload(
 ) {
     // Dunsparce Tunnel (FRLG OnTransition setmaplayoutindex): with the
     // National Dex enabled the tunnel loads the DUG_OUT layout — the east
-    // room (prospector at 23,2 and the Port shortcut warp) opens up.
-    if map.name() == "ThreeIsland_DunsparceTunnel"
-        && story_flags.iter().any(|f| f == "national_dex_ready")
-    {
+    // room (prospector at 23,2 and the Port shortcut warp) opens up.  Since
+    // M1082 the gate is the ROM's own rule (`IsNationalPokedexEnabled`), not
+    // the port's post-game marker: the compiled `OnTransition` now runs too
+    // (the hand-written table entry is gone), and this load-time copy makes a
+    // game that *constructs* on the map ask the same question.
+    if map.name() == "ThreeIsland_DunsparceTunnel" && national_dex_enabled(story_flags, vars) {
         for (x, y, block) in firered_data::maps::dunsparce_dugout_diff() {
             map.set_block(*x as i32, *y as i32, *block);
         }
