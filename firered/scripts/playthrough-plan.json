@@ -146,5 +146,29 @@
   {
     "from": "m31_lostelle",
     "until": "m32_return_to_kanto"
+  },
+  {
+    "from": "m32_return_to_kanto",
+    "until": "m33c_mansion"
+  },
+  {
+    "from": "m33c_mansion",
+    "until": "m33e_viridian"
+  },
+  {
+    "from": "m33e_viridian",
+    "until": "m33g_route3"
+  },
+  {
+    "from": "m33g_route3",
+    "until": "m33i_vermilion"
+  },
+  {
+    "from": "m33i_vermilion",
+    "until": "m33k_sea"
+  },
+  {
+    "from": "m33k_sea",
+    "until": "m33_national_dex"
   }
 ]

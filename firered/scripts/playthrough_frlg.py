@@ -257,6 +257,21 @@ MILESTONES = [
                             "row is behind the var at 4; the leg reads the "
                             "list's *before* side, three rows, at the harbour "
                             "it passes through)"),
+    ("m33_national_dex", "OAK's own sixty: the catch tour out of Cinnabar's "
+                         "checkpoint — the north channel's HORSEA/MAGIKARP/"
+                         "TENTACOOL, the MANSION's four, Route 21's TANGELA, "
+                         "Viridian's pond and Route 22, Route 2's and Viridian "
+                         "Forest's five, Route 3 and Mt Moon, Route 4 and "
+                         "Route 24, Route 5's MEOWTH and Saffron's road to "
+                         "Vermilion, Route 9/10's VOLTORB and Rock Tunnel, "
+                         "Lavender's road west and Route 12..15 down to "
+                         "Fuchsia, and the sea home over the Seafoam Islands "
+                         "(SEEL, GOLBAT, GOLDUCK, DEWGONG) — then Pallet "
+                         "Town's lab, OAK's own `TryStartNationalDexScene` "
+                         "(the 60-caught gate), the two dex units and "
+                         "`EnableNationalPokedex`: `FLAG_SYS_NATIONAL_DEX` and "
+                         "`VAR_NATIONAL_DEX = 0x6258` up, with the port's own "
+                         "`national_dex_ready` left as the Hall of Fame's"),
 ]
 
 
@@ -500,6 +515,42 @@ SUB_BOUNDARIES = {
                        "prelude, the fight, `FLAG_DEFEATED_LANCE` up and the "
                        "door north (6,4)/(6,5) open — the champion's room is "
                        "the next cut's own"),
+    ],
+    "m33_national_dex": [
+        ("m33a_kit", "Cinnabar's own counter: the tour's balls bought "
+                     "(GREAT BALLs and a few ULTRA BALLs), on the island's "
+                     "street"),
+        ("m33b_shore", "Cinnabar's north channel fished and surfed: HORSEA, "
+                       "MAGIKARP and TENTACOOL in the dex, back on the shore"),
+        ("m33c_mansion", "the Pokémon Mansion's first floor walked for its "
+                         "own table — GRIMER, KOFFING, GROWLITHE and WEEZING "
+                         "— and the front door walked back out to Cinnabar's "
+                         "street"),
+        ("m33d_route21", "Route 21's two halves surfed north and TANGELA's "
+                         "own island grass walked: Pallet Town's shore"),
+        ("m33e_viridian", "Route 1 walked, Viridian's pond fished and surfed "
+                          "(POLIWAG, GOLDEEN, PSYDUCK), the Mart's ball shelf "
+                          "taken and Route 22's grass walked (MANKEY, "
+                          "SPEAROW): back on Viridian's street"),
+        ("m33f_forest", "Route 2's south grass (CATERPIE, WEEDLE) and "
+                        "Viridian Forest crossed (METAPOD, KAKUNA, PIKACHU): "
+                        "Pewter City"),
+        ("m33g_route3", "Pewter's east road: Route 3's grass (JIGGLYPUFF, "
+                        "NIDORAN_M, NIDORAN_F) and Mt Moon's first room "
+                        "(ZUBAT, GEODUDE, PARAS, CLEFAIRY), inside the cave"),
+        ("m33h_cerulean", "Mt Moon's east crossing, Route 4's grass (EKANS), "
+                          "Cerulean's Center and Route 24's grass (ABRA): back "
+                          "on Cerulean's street"),
+        ("m33i_vermilion", "Cerulean's south strip, Route 5's grass (MEOWTH), "
+                           "Saffron's own Center and Route 6's road down: "
+                           "Vermilion City"),
+        ("m33j_tunnel", "the road east again — Route 9's ledges, Route 10's "
+                        "grass (VOLTORB) and Rock Tunnel's own crossing "
+                        "(MACHOP, ONIX): Lavender Town"),
+        ("m33k_sea", "the road south — Route 12/13/14/15 down to Fuchsia, "
+                     "Route 19's beach and sea, the Seafoam crossing's own "
+                     "four floors (SEEL, GOLBAT, GOLDUCK, DEWGONG) and Route "
+                     "20's west sea onto Cinnabar"),
     ],
 }
 
@@ -1859,6 +1910,370 @@ def catch_partner(g, patch=((34, 12), (44, 12)), tries=40, balls=4, heal=None,
     raise AssertionError(
         f"{map_name}'s grass showed no {species or 'catchable mon'} in "
         f"{tries} laps (dex caught {caught0} -> {g.st()['dex'][1]})")
+
+
+# ── M1081: the catch tour — "catch what is still new here" ──────────────
+#
+# Oak's own scene wants **60 caught** (`PalletTown_ProfessorOaksLab_
+# EventScript_TryStartNationalDexScene`'s `goto_if_lt VAR_0x8009, 60,
+# …_DontStartNationalDexScene`, PalletTown_ProfessorOaksLab/scripts.inc:
+# 904-908) and the save the post-game tour starts from has eight.  Everything
+# this leg does to close that gap is the two helpers below: which ball the
+# purse bought (`catch_ball`) and the reusable leg part that walks a map's own
+# encounter tiles until the species its table offers are in the dex (`hunt`).
+#
+# The stop's own bookkeeping is the *count* (`st["dex"][1]`, the number of
+# entries in `dex_caught`) — the debug state carries no names — so the tour
+# keeps the species it has caught in a set of its own and every stop is handed
+# only the ones still missing.  A mon the party cannot hold (six slots) goes to
+# the PC box on its own (`BattleScript_SuccessBallThrow`'s `SendMonToPC`), so
+# the tour never has to manage the boxes.
+
+# The poké balls a stop throws.  Which one is a *purse* decision, not a
+# preference: a GREAT BALL is three times a POKé BALL's price for about
+# 1.4x its throw (`a = (3N-2H)*rate*ball/(3N)`, `src/battle_script_commands.c`),
+# so the cheap ball is the better buy for everything with a decent catch rate
+# and only the low-rate species are worth the better ball.  The table they are
+# read off is the ROM's own (`assets/pokedex.json`'s `catch_rate`).
+BALL_ORDER = ("ULTRA_BALL", "GREAT_BALL", "POKE_BALL")
+CATCH_RATE_CACHE = {}
+
+
+def catch_rate_of(species):
+    """`assets/pokedex.json`'s `catch_rate` for `species` (0 when unknown)."""
+    if not CATCH_RATE_CACHE:
+        for entry in json.loads((ROOT / "assets" / "pokedex.json").read_text()
+                                )["species"]:
+            CATCH_RATE_CACHE[entry["name"]] = entry.get("catch_rate", 0)
+    return CATCH_RATE_CACHE.get(species, 0)
+
+
+def catch_ball(g, species=None):
+    """The ball this catch throws: the cheap one for a species with a decent
+    catch rate, the best the bag holds for a hard one (`catch_rate_of`), and
+    `BALL_ORDER` as the fallback when the species is unknown.  An empty pocket
+    is this tour's own "the kit is spent" answer: a caller that means to walk
+    to a counter catches the Replan, a throw into an empty page would be a
+    refused `bag_use` assertion instead."""
+    rate = catch_rate_of(species) if species else 0
+    if rate >= 100:
+        order = ("POKE_BALL", "GREAT_BALL", "ULTRA_BALL")
+    elif rate and rate < 60:
+        order = ("ULTRA_BALL", "GREAT_BALL", "POKE_BALL")
+    else:
+        order = BALL_ORDER
+    for ball in order:
+        if g.bag_count(ball):
+            return ball
+    raise Replan("the ball pocket is empty — the tour's kit is spent")
+
+
+def foe_species(b):
+    """The wild foe's species out of a battle snapshot (`foe` is the name;
+    the older shapes nested a dict, so both are read)."""
+    foe = b.get("foe")
+    if isinstance(foe, dict):
+        return foe.get("sp")
+    return foe
+
+
+def grass_patch(g, want=2, tries=4):
+    """Two tiles of the map's own encounter table, as far apart as its largest
+    *reachable* run of `g` tiles allows — the default patch a `hunt` lap
+    crosses (M1081).  The grid's `g` is `encounter_type == 1`
+    (`debug_map_snapshot`), so this is the ROM's own land table's ground; the
+    flood fill keeps the pair inside one region, and the `bfs` check keeps it
+    inside the one the player is actually standing in (Route 22's two grass
+    halves are fenced apart, Cave 1F is several pockets: the largest run is not
+    always the one the stop arrives in)."""
+    grid = g.grid()
+    h, w = len(grid["grid"]), len(grid["grid"][0])
+    seen, comps = set(), []
+    for y in range(h):
+        for x in range(w):
+            if (x, y) in seen or grid["grid"][y][x] != "g":
+                continue
+            stack, seen2 = [(x, y)], [(x, y)]
+            seen.add((x, y))
+            while stack:
+                cx, cy = stack.pop()
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy),
+                               (cx, cy + 1), (cx, cy - 1)):
+                    if (0 <= nx < w and 0 <= ny < h and (nx, ny) not in seen
+                            and grid["grid"][ny][nx] == "g"):
+                        seen.add((nx, ny))
+                        seen2.append((nx, ny))
+                        stack.append((nx, ny))
+            comps.append(seen2)
+    require(comps, f"no encounter tiles on {g.pos()}")
+
+    def far_pair(comp):
+        """The component's own extremes: the four bounding-box corners as
+        tiles (the Manhattan-farthest pair is one of those)."""
+        cand = [min(comp, key=lambda p: p[0]), max(comp, key=lambda p: p[0]),
+                min(comp, key=lambda p: p[1]), max(comp, key=lambda p: p[1])]
+        return max(((abs(a[0] - b[0]) + abs(a[1] - b[1]), a, b)
+                    for a in cand for b in cand), key=lambda t: t[0])
+
+    # The nearest-tile distance to the player first (a map can be several
+    # pockets — Route 12's north strip and its south half are fenced apart by
+    # the inlet, Cave 1F is four rooms), then the flood-fill size; the `bfs`
+    # check is the elevation-aware one `nav_to` learns against, because the
+    # engine refuses a cliff step whether the plan models it or not.
+    st = g.st()
+    start = (st["x"], st["y"])
+
+    def near(comp):
+        return min(abs(a[0] - start[0]) + abs(a[1] - start[1]) for a in comp)
+
+    comps.sort(key=lambda c: (near(c), -len(c)))
+    for comp in comps[:tries]:
+        far = far_pair(comp)
+        a, b = far[1], far[2]
+        if a != start and b != start:
+            try:
+                if g.bfs(grid, start, a, True, elev_aware=True) is None:
+                    continue
+            except AssertionError:
+                continue
+        return [a, b][:want]
+    far = far_pair(comps[0])
+    return [far[1], far[2]][:want]
+
+
+def page_caught_mon(g, tries=600):
+    """Page out the screens a landed ball leaves behind (M1081): the nickname
+    ask is answered **NO** (row 0 is YES — the naming keyboard would take the
+    tour off the road), the name screen is backed out of, the dex registration
+    page is A'd, and the field is waited back.  Returns the state."""
+    for _ in range(tries):
+        st = g.st()
+        b = st.get("battle") or {}
+        if st["mode"] == "name":
+            # The caught mon's own naming screen (`DoNamingScreen`,
+            # `NAMING_SCREEN_NICKNAME`): its keyboard has **no B** — the only
+            # way out is the OK column, and a fresh screen opens on the upper
+            # page's (0,0), so the walk is eight RIGHTs onto the button column
+            # and two DOWNs onto OK (`KEY_ROW_TO_BUTTON_ROW`'s own map, and the
+            # button column is where `button_at_cursor` answers).  An empty
+            # confirm keeps the species name, which is what the tour wants —
+            # the ask itself is answered NO, so this is the backstop for a
+            # screen that got up anyway.
+            for _ in range(8):
+                g.d.press("right")
+                g.step(2)
+            for _ in range(2):
+                g.d.press("down")
+                g.step(2)
+            g.tap("a")
+            g.step(8)
+            continue
+        if b.get("phase") == "nickname_ask":
+            g.d.press("down")
+            g.step(4)
+            g.d.press("a")
+            g.step(4)
+            continue
+        if g.in_battle_chain(st):
+            g.tap("a")
+            continue
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        if st["mode"] == "menu":
+            g.d.press("b")
+            g.step(6)
+            continue
+        return st
+    return g.st()
+
+
+def hunt(g, targets, patch=None, map_name=None, laps=60, item=None, water=False,
+         mark=None, heal=None, tries=300, drink="HYPER_POTION", floor=0.5):
+    """Walk `patch`'s encounter tiles until every species in `targets` is in
+    the dex — the reusable "catch what is new here" leg part (M1081).
+
+    `targets` is the list of species still missing at this stop.  Each
+    encounter is read off the battle itself: a foe whose species is on the list
+    takes the best ball in the bag **as it stands** (the tour's lead is twenty
+    to seventy levels above the wild mons of the roads it walks, so the
+    softening round the early legs use would knock the catch out instead), and
+    anything else is Run from (`road_flee`) — the walks between two patch tiles
+    are what make the next encounter roll.
+
+    `patch` is one `(x, y)` or a list of them, walked round robin, so a grass
+    patch wider than one screen gets its whole table rolled; `water` plans the
+    walk over the sea the way a surfer walks it (a shore stop).  `heal` is the
+    stop's own "walk to a Center and back" callback, spent when the lead drops
+    under `floor` of its bar (a REVIVE would hand the tour back a body at half
+    HP; a real heal is what keeps the catches coming); `drink` is the bottle
+    taken *inside* a battle with a target on the hook when the same floor is
+    under it.
+
+    Returns the ledger rows `{"sp", "ball", "balls", "lv"}`, one per species
+    actually caught, which is also what the caller records."""
+    if isinstance(patch, tuple) and patch and isinstance(patch[0], int):
+        patch = [patch]
+    if patch is None:
+        patch = grass_patch(g)
+    require(patch, "hunt needs at least one patch tile")
+    want = list(dict.fromkeys(targets))
+    caught = []
+    sipped = None
+    for lap in range(laps):
+        if not want:
+            break
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        if clear_prompts(g):
+            continue
+        if g.in_battle_chain(st):
+            b = g.battle_state()
+            if not b:
+                # the sight/encounter intro is still rolling
+                g.wait("battle", 900, must=False)
+                b = g.battle_state()
+            if not b:
+                continue
+            here = (foe_species(b), b.get("foe_lv"))
+            if here != sipped:
+                sipped = None
+            if b.get("trainer"):
+                road_battle(g, item=item)     # a sight on the way
+                continue
+            sp = foe_species(b)
+            if sp not in want:
+                road_flee(g, item=item)
+                continue
+            # The bottle lands on the *active* mon, not the party's first row
+            # (a faint auto-switches), so the battle's own hp is the read —
+            # and one sip per battle: a refusal ("It won't have any effect.")
+            # is that battle's answer, and asking again is a loop.
+            hp, mx = b.get("hp"), b.get("max")
+            if (drink and not sipped and hp is not None and mx
+                    and hp * 2 < mx and g.bag_count(drink)):
+                sipped = here
+                try:
+                    g.use_item_in_battle(drink)
+                except AssertionError as e:
+                    print(f"  [catch] the bottle did not land ({e}) — "
+                          f"playing on", flush=True)
+                continue
+            ball = catch_ball(g, sp)
+            before = sum(g.bag_count(b) for b in BALL_ORDER)
+            result = g.catch_mon(ball=ball, balls=6, weaken=False)
+            spent = before - sum(g.bag_count(b) for b in BALL_ORDER)
+            if result == "caught":
+                # The ball's own tail can still be up: `trysetcaughtmondexflags`
+                # writes the dex *before* `displaydexinfo`, and
+                # `trygivecaughtmonnick`'s YES/NO comes after that — the
+                # `catch_mon` docstring's own order — so a catch that took the
+                # dex count up can leave the nickname ask (row 0 is YES: the
+                # naming keyboard is the wrong answer) or the naming screen on
+                # the field.  Answer NO / back out and let the field return.
+                page_caught_mon(g)
+                caught.append({"sp": sp, "ball": ball, "balls": spent,
+                               "lv": b.get("foe_lv")})
+                want = [t for t in want if t != sp]
+                print(f"  [catch] {sp} Lv{b.get('foe_lv')} with {ball} "
+                      f"({spent} ball(s)) — {len(want)} left on this stop: "
+                      f"{want}", flush=True)
+            elif g.in_battle_chain():
+                road_flee(g, item=item)
+            continue
+        if heal is not None:
+            lead = st["party"][0]
+            if lead["max"] and lead["hp"] * 2 < lead["max"]:
+                heal()
+                continue
+        x, y = patch[lap % len(patch)]
+        if map_name and st["map"] != map_name:
+            # The patch walked through a door (Route 10's grass runs into the
+            # Rock Tunnel mouth): the stop is over, and the caller's next hop
+            # walks on from wherever the map left the player.
+            print(f"  [catch] the hunt left {map_name} for {st['map']} at "
+                  f"{g.pos()} — the stop ends here", flush=True)
+            break
+        try:
+            g.nav_to(x, y, tries=tries, avoid_grass=False, fight=False,
+                     water=water)
+        except AssertionError as e:
+            # The patch is not walkable from where the stop stands (a fenced
+            # half, a cliff): the budget is not worth burning on it — say so
+            # and hand the walk back.
+            print(f"  [catch] the patch at {(x, y)} is not reachable "
+                  f"({e}) — the stop ends here", flush=True)
+            break
+    if want:
+        print(f"  [catch] {map_name or patch}: the lap budget ran out with "
+              f"{want} still missing (dex caught {g.st()['dex'][1]})", flush=True)
+    return caught
+
+
+def fish_new(g, targets, laps=60, item=None, mark=None, rod="GOOD_ROD",
+             drink="HYPER_POTION"):
+    """Cast `rod` from where the player stands until every species in
+    `targets` is in the dex (M1081's shore stop).  A hooked mon that is not on
+    the list is Run from, the same as `hunt`'s — the rod's own slots are the
+    table here, and the cast is the "walk"."""
+    want = list(dict.fromkeys(targets))
+    caught = []
+    for cast in range(laps):
+        if not want:
+            break
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        if clear_prompts(g):
+            continue
+        if g.in_battle_chain(st):
+            b = g.battle_state()
+            if not b:
+                g.wait("battle", 900, must=False)
+                b = g.battle_state()
+            if not b:
+                continue
+            if b.get("trainer"):
+                road_battle(g, item=item)
+                continue
+            sp = foe_species(b)
+            if sp not in want:
+                road_flee(g, item=item)
+                continue
+            lead = st["party"][0]
+            if (drink and lead["max"] and lead["hp"] * 2 < lead["max"]
+                    and g.bag_count(drink)):
+                g.use_item_in_battle(drink)
+                continue
+            ball = catch_ball(g, sp)
+            before = sum(g.bag_count(x) for x in BALL_ORDER)
+            result = g.catch_mon(ball=ball, balls=6, weaken=False)
+            spent = before - sum(g.bag_count(x) for x in BALL_ORDER)
+            if result == "caught":
+                page_caught_mon(g)
+                caught.append({"sp": sp, "ball": ball, "balls": spent,
+                               "lv": b.get("foe_lv")})
+                want = [t for t in want if t != sp]
+                print(f"  [fish] {sp} Lv{b.get('foe_lv')} with {ball} "
+                      f"({spent} ball(s)) — {len(want)} left: {want}",
+                      flush=True)
+            elif g.in_battle_chain():
+                road_flee(g, item=item)
+            continue
+        cast_rod(g, rod)
+        if not reel_in(g, mark):
+            continue
+    if want:
+        print(f"  [fish] the cast budget ran out with {want} still missing "
+              f"(dex caught {g.st()['dex'][1]})", flush=True)
+    return caught
 
 
 def m08_route3(g, ev):
@@ -10976,7 +11391,8 @@ def cinnabar_center(g, item=None):
 
 
 def cinnabar_mart(g, super_potions=4, hyper_potions=2, revives=0, item=None,
-                  sell=(), repels=0):
+                  sell=(), repels=0, poke_balls=0, great_balls=0,
+                  ultra_balls=0):
     """Cinnabar's own shelf (door (19,11), the clerk behind the (2,3)
     counter): the late-game stock is HYPER_POTION (and REVIVE), and only what
     is missing is bought.  The shelf carries no plain SUPER_POTION, so a caller
@@ -11014,7 +11430,10 @@ def cinnabar_mart(g, super_potions=4, hyper_potions=2, revives=0, item=None,
             and g.bag_count("SUPER_POTION") >= super_potions
             and g.bag_count("REVIVE") >= revives and not pending
             and g.bag_count("REPEL") + g.bag_count("SUPER_REPEL")
-            + g.bag_count("MAX_REPEL") >= repels):
+            + g.bag_count("MAX_REPEL") >= repels
+            and g.bag_count("POKE_BALL") >= poke_balls
+            and g.bag_count("GREAT_BALL") >= great_balls
+            and g.bag_count("ULTRA_BALL") >= ultra_balls):
         return leave_mart_cinnabar(g)
     g.nav_to(2, 5, tries=60)
     g.face("up")
@@ -11032,7 +11451,10 @@ def cinnabar_mart(g, super_potions=4, hyper_potions=2, revives=0, item=None,
     # SUPER_POTION — so a caller that wants none of a row asks for 0 and the
     # counter is never walked to it (M1057: m25 heals at this Center with an
     # empty bag, where m24 only ever topped up its Fuchsia kit).
-    for name, want in (("HYPER_POTION", hyper_potions),
+    for name, want in (("POKE_BALL", poke_balls),
+                       ("GREAT_BALL", great_balls),
+                       ("ULTRA_BALL", ultra_balls),
+                       ("HYPER_POTION", hyper_potions),
                        ("SUPER_POTION", super_potions),
                        ("REVIVE", revives),
                        ("MAX_REPEL", repels)):
@@ -12332,7 +12754,7 @@ def viridian_center(g, item=None):
     return g.st()
 
 
-def viridian_mart(g, potions=0, antidotes=0, item=None):
+def viridian_mart(g, potions=0, antidotes=0, item=None, balls=0, sell=()):
     """Viridian's own shelf (door (36,19), the clerk behind the (2,3)
     counter).  It is the *early* stock — POKé BALL, POTION, ANTIDOTE,
     PARALYZE HEAL (`ViridianCity_Mart_Items`, scripts.inc:65-70) — because the
@@ -12360,17 +12782,28 @@ def viridian_mart(g, potions=0, antidotes=0, item=None):
     require(g.st()["map"] == "ViridianCity_Mart",
             f"Viridian's own shelf never came: {g.pos()}")
     wants = [(name, want) for name, want in (("POTION", potions),
-                                             ("ANTIDOTE", antidotes))
+                                             ("ANTIDOTE", antidotes),
+                                             ("POKE_BALL", balls))
              if want > g.bag_count(name)]
-    if wants:
+    pending = [name for name in sell if g.bag_count(name)]
+    if wants or pending:
         g.nav_to(2, 5, tries=60)
         g.face("up")
         g.d.press("a")
         g.step(8)
         g.wait("shop_open", 600)
+        for name in pending:
+            paid = g.shop_sell(name, qty=sell[name])
+            print(f"  [mart] the counter paid ¥{paid} for {name}: money "
+                  f"{g.st()['money']}", flush=True)
         for name, want in wants:
-            n = min(want - g.bag_count(name), g.st()["money"] // item_price(name))
-            if n > 0:
+            # The how-many dial is walked one step at a time (`shop_buy`),
+            # so a big buy is asked for in 60s rather than one run of 200.
+            while g.bag_count(name) < want:
+                n = min(want - g.bag_count(name),
+                        g.st()["money"] // item_price(name), 60)
+                if n <= 0:
+                    break
                 g.shop_buy(name, qty=n)
         for _ in range(8):
             if g.st()["mode"] == "overworld":
@@ -17312,6 +17745,883 @@ def m32_return_to_kanto(g, ev, resume=None):
     ev("m32", st)
 
 
+# ── m33: Oak's own sixty — the NATIONAL DEX ─────────────────────────────
+#
+# The gate is the ROM's, in the lab's own two scripts:
+#
+#   * `PalletTown_ProfessorOaksLab_EventScript_ProfOak` sends a game-cleared
+#     save to `…_TryStartNationalDexScene` (`goto_if_set FLAG_SYS_GAME_CLEAR`,
+#     PalletTown_ProfessorOaksLab/scripts.inc:565);
+#   * that scene rates the dex in person and only goes on when **60 Kanto
+#     species are caught** and `FLAG_WORLD_MAP_ONE_ISLAND` is up
+#     (`goto_if_lt VAR_0x8009, 60, …_DontStartNationalDexScene`, :904-908);
+#   * it then plays the two dex units, the upgrade fanfare and
+#     `special EnableNationalPokedex` (:107) — which is `FLAG_SYS_NATIONAL_DEX`
+#     *and* the `VAR_NATIONAL_DEX = 0x6258` it is mirrored in
+#     (src/event_data.c:99-113) — and the lab's own OnTransition moves the scene
+#     var on as the player walks back in (:17-18).
+#
+# `PalletTown`'s street scene (`PalletTown_OnFrame`'s `VAR_MAP_SCENE_PALLET_
+# TOWN_OAK == 2`, PalletTown/scripts.inc:38) is the *other* door into the same
+# scene, and this save has **already spent it**: m26 walked through Pallet
+# Town after the league and the var reads 3 (the "honest effort" row, the
+# sub-sixty branch).  So the leg walks into the lab, which is where a player
+# who has already been rated once would go.
+#
+# Two states that are easy to confuse, and this leg keeps them apart:
+# `national_dex_ready` is the **port's** own post-game marker (raised by the
+# Hall of Fame in m29) and `FLAG_SYS_NATIONAL_DEX` is the **ROM's**
+# `IsNationalPokedexEnabled`.  The leg reads both *before* the scene — the
+# marker is up (the league is done) and the flag is not (Oak has not spoken) —
+# and both after it, so the upgrade is the thing that raised the flag and
+# nothing here re-raises the marker.  The Dunsparce Tunnel's port-side writers
+# still read the port's marker (M1079 §6.1), which is the one place the two
+# are not yet the same state; that table entry stays until they are.
+M33_ALREADY = ("CHARMANDER", "CHARMELEON", "CHARIZARD", "PIDGEY", "RATTATA",
+               "RATICATE", "ODDISH", "KRABBY")
+M33_LAB_DOOR = (16, 13)          # the lab's own door tile on Pallet's street
+M33_LAB_STAND = (16, 14)         # ...faced from below
+M33_OAK_STAND = (6, 4)           # OAK's desk (6,3), faced from below
+CERULEAN_CAVE_DOOR = (1, 12)     # Cerulean's own cave warp
+CERULEAN_CAVE_STAND = (1, 13)    # ...whose approach is the tile below
+VIRIDIAN_POND_STAND = (14, 25)   # the pond's (11..16, 26..30) north bank
+VIRIDIAN_POND_PATCH = [(11, 26), (16, 30)]
+ROUTE22_PATCH = [(35, 10), (38, 12)]   # the east half's grass (the fence row
+                                       # splits the route; the walk arrives in
+                                       # the east half)
+CINNABAR_CHANNEL_PATCH = [(4, 4), (4, 1)]  # the north channel (rate 2)
+
+
+def oak_national_dex(g, ev, caught, ledger, mark):
+    """The leg's tail: Pallet Town's lab, OAK's desk and the upgrade scene.
+
+    The two-state check the work order asks for is the pair of reads at the
+    door: `national_dex_ready` (the Hall of Fame's own marker, m29) is up and
+    `FLAG_SYS_NATIONAL_DEX` is **not** — so the scene is what raises the ROM
+    flag, and the port's marker is not a re-spelling of it."""
+    for _ in range(12):
+        st = g.st()
+        m = st["map"]
+        if m == "PalletTown_ProfessorOaksLab":
+            break
+        if m == "CinnabarIsland":
+            # The sea road home leaves the player *on* Cinnabar's water: the
+            # north channel's own crossing starts from the island's shore, so
+            # the surfer climbs out first.
+            walk(g, *CINNABAR_SHORE, tries=900, item=road_item(g), water=True,
+                 elev_aware=True)
+            st = g.st()
+            if g.grid()["grid"][st["y"]][st["x"]] == "~":
+                continue
+        if m in ("CinnabarIsland", "Route21_South", "Route21_North",
+                 "PalletTown"):
+            route21_cross(g, road_item(g), mark)
+            st = g.st()
+            # The crossing lands the player in Pallet's *sea*: the lab's door
+            # is on the grass above it.
+            if (st["map"] == "PalletTown"
+                    and g.grid()["grid"][st["y"]][st["x"]] == "~"):
+                walk(g, *PALLET_SHORE, tries=900, item=road_item(g),
+                     water=True, elev_aware=True)
+            continue
+        if m == "PalletTown_PokemonCenter_1F":
+            leave_center(g)
+            continue
+        raise Replan(f"m33 cannot reach Oak's lab from {g.pos()}")
+    st = g.st()
+    require("FLAG_SYS_NATIONAL_DEX" not in st["flags"],
+            "the national dex was already enabled before the scene ran")
+    walk(g, *M33_LAB_STAND, tries=900, item=road_item(g))
+    g.face("up")
+    g.d.press("up")
+    g.step(20)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "PalletTown_ProfessorOaksLab",
+            f"the lab's own door: {g.pos()}")
+    for _ in range(30):
+        if g.st()["map"] == "PalletTown_ProfessorOaksLab":
+            break
+        g.step(10)
+    walk(g, *M33_OAK_STAND, tries=900, item=road_item(g))
+    # Face the desk with real presses: `face` alone leaves the first A on the
+    # turn's own frames (the content case's `national-dex-upgrade` measured the
+    # same thing — the box only opens once the facing has landed).
+    for _ in range(2):
+        g.d.press("up")
+        g.step(4)
+    # The scene is a run of boxes, `waitbuttonpress` beats, two `delay`s and a
+    # fanfare — a player leaning on A.  The naming screen cannot come up here
+    # (no mon is caught), so `clear_prompts` is only the level-up/evolution
+    # safety net.
+    for _ in range(6000):
+        st = g.st()
+        if "FLAG_SYS_NATIONAL_DEX" in st["flags"]:
+            break
+        if clear_prompts(g):
+            continue
+        g.tap("a")
+    st = g.st()
+    require("FLAG_SYS_NATIONAL_DEX" in st["flags"],
+            f"the upgrade scene never ran: {g.pos()} mode {st['mode']}")
+    saved_var(g, "VAR_NATIONAL_DEX")
+    saved = json.loads(g.save_path.read_text())
+    vars_ = dict(saved.get("vars", []))
+    require(vars_.get("VAR_NATIONAL_DEX") == 0x6258,
+            f"VAR_NATIONAL_DEX = {vars_.get('VAR_NATIONAL_DEX')!r}, expected "
+            f"0x6258 (`EnableNationalPokedex`'s own magic pair)")
+    require("national_dex_ready" in saved.get("story_flags", []),
+            "the Hall of Fame's own marker is still up next to the ROM flag — "
+            f"story flags {saved.get('story_flags', [])[-4:]}")
+    require(vars_.get("VAR_MAP_SCENE_PALLET_TOWN_OAK") == 3,
+            "the street scene's own var moved")
+    settle_field(g)
+    st = g.st()
+    print(f"  [oak] the dex upgraded: {len(caught)} caught, "
+          f"{len(ledger)} this leg, money {st['money']}, party "
+          f"{[(m['sp'], m['lv']) for m in st['party']]}", flush=True)
+    ev("m33", st)
+    return st
+
+
+def safari_catch(g, targets, patch=None, laps=60, item=None, mark=None,
+                 balls_floor=2):
+    """The Safari Zone's own ball (M1081): the action menu's first row is
+    **BALL** (`gText_SafariZoneMenu`'s "BALL BAIT\\nROCK RUN",
+    src/battle_main.c's safari branch), and the throw is
+    `throw_safari_ball` — no weakening round, no bag page, and a Safari Ball's
+    own 1.5x factor.  A target takes the ball until it lands or the visit runs
+    out of balls; anything else is RUN (the menu's fourth row).
+
+    Returns the same ledger rows `hunt` does."""
+    want = list(dict.fromkeys(targets))
+    caught = []
+    for lap in range(laps):
+        if not want:
+            break
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st.get("safari") and not st["safari"][0]:
+            print(f"  [safari] the visit is over: {st['safari']}", flush=True)
+            break
+        if g.bag_count("SAFARI_BALL") <= balls_floor:
+            print(f"  [safari] {g.bag_count('SAFARI_BALL')} balls left — "
+                  f"leaving the rest of the list {want}", flush=True)
+            break
+        if st["mode"] == "dialog":
+            g.interact()
+            continue
+        if clear_prompts(g):
+            continue
+        if g.in_battle_chain(st):
+            b = g.battle_state()
+            if not b:
+                g.wait("battle", 900, must=False)
+                b = g.battle_state()
+            if not b:
+                continue
+            if b.get("trainer"):
+                road_battle(g, item=item)
+                continue
+            sp = foe_species(b)
+            before = st["dex"][1]
+            if sp in want:
+                g.battle_menu_to(0)          # BALL
+                g.d.press("a")
+                g.step(12)
+                for _ in range(600):
+                    st2 = g.st()
+                    if st2["dex"][1] > before:
+                        page_caught_mon(g)
+                        caught.append({"sp": sp, "ball": "SAFARI_BALL",
+                                       "balls": 0, "lv": b.get("foe_lv")})
+                        want = [t for t in want if t != sp]
+                        print(f"  [safari] {sp} Lv{b.get('foe_lv')} in the "
+                              f"ball — {len(want)} left: {want}", flush=True)
+                        break
+                    if not g.in_battle_chain(st2):
+                        break
+                    if (st2.get("battle") or {}).get("phase") == "menu":
+                        g.battle_menu_to(0)
+                        g.d.press("a")
+                        g.step(12)
+                        continue
+                    g.tap("a")
+                continue
+            # not this one: RUN (the menu's fourth row)
+            g.battle_menu_to(3)
+            g.d.press("a")
+            g.step(12)
+            for _ in range(120):
+                if not g.in_battle_chain(g.st()):
+                    break
+                g.tap("a")
+            continue
+        if patch is None:
+            patch = grass_patch(g)
+        x, y = patch[lap % len(patch)]
+        g.nav_to(x, y, tries=300, avoid_grass=False, fight=False)
+    if want:
+        print(f"  [safari] the visit ended with {want} still missing "
+              f"(dex caught {g.st()['dex'][1]})", flush=True)
+    return caught
+
+
+def leave_map_by_warp(g, dest_map, item=None, tries=30):
+    """Step onto a warp tile of the current map whose destination is
+    `dest_map` (M1081: a cave's or a building's way out, where the leg only
+    knows the name it came from).
+
+    The driver's planner refuses `w` tiles (`NAV_BLOCKED`) and a warp fires on
+    *arrival*, so this is `take_door`'s shape: stand on a walkable neighbour
+    of the map's own warp and press toward it.  A floor can have several
+    neighbours and only one of them in the player's own pocket (the Tower's 6F
+    is a warren), so every candidate is tried before the stop gives up."""
+    for _ in range(tries):
+        st = g.st()
+        if st["map"] == dest_map:
+            return st
+        snap = g.d.map()
+        grid = snap["grid"]
+        if grid[st["y"]][st["x"]] == "w":
+            # Standing on a warp tile (the stair a climb just landed on): the
+            # planner refuses `w`, so step off it first.
+            step_off_warp(g)
+            continue
+        cands = []
+        for cand in snap["warps"]:
+            if cand["dest"] != dest_map:
+                continue
+            if grid[cand["y"]][cand["x"]] != "w":
+                continue
+            for dx, dy, direction in ((0, 1, "up"), (0, -1, "down"),
+                                      (1, 0, "left"), (-1, 0, "right")):
+                ax, ay = cand["x"] + dx, cand["y"] + dy
+                if (0 <= ay < len(grid) and 0 <= ax < len(grid[0])
+                        and grid[ay][ax] in ".g"):
+                    cands.append(((ax, ay), direction))
+        require(cands, f"no warp from {st['map']} to {dest_map}")
+        for approach, direction in cands:
+            try:
+                take_door(g, approach, direction, dest_map, item=item)
+                break
+            except (AssertionError, Replan):
+                continue
+        else:
+            raise Replan(f"no walkable approach to the {dest_map} warp from "
+                         f"{g.pos()}")
+    require(g.st()["map"] == dest_map,
+            f"the warp to {dest_map} never fired: {g.pos()}")
+    return g.st()
+
+
+def the_tower(g, tour, item=None, mark=None):
+    """Lavender's Pokémon Tower up to 6F and back — its own table is GASTLY
+    (20) and CUBONE (5), and 7F (HAUNTER at ten) is one stair further than
+    m19's `tower_climb` walks.  The climb is the leg's own helpers; the way
+    down is the floors' stair warps (`leave_map_by_warp`, each floor's first
+    warp to the floor below)."""
+    st = g.st()
+    if not st["map"].startswith("PokemonTower_"):
+        tower_gate(g, item)
+    st = g.st()
+    if st["map"] != "PokemonTower_6F":
+        tower_climb(g, item, mark)
+    st = g.st()
+    if st["map"] == "PokemonTower_6F":
+        # 7F is one more stair — 6F's own (11,16) warp, which is the floor's
+        # first to `PokemonTower_7F`.  GASTLY (20), CUBONE (5) and HAUNTER
+        # (10) are its table.
+        leave_map_by_warp(g, "PokemonTower_7F", item=item)
+        st = g.st()
+        if st["map"] == "PokemonTower_7F":
+            tour(["GASTLY", "CUBONE", "HAUNTER"], map_name="PokemonTower_7F",
+                 laps=300)
+            leave_map_by_warp(g, "PokemonTower_6F", item=item)
+    for floor in ("PokemonTower_5F", "PokemonTower_4F", "PokemonTower_3F",
+                  "PokemonTower_2F", "PokemonTower_1F"):
+        if g.st()["map"] == floor:
+            break
+        leave_map_by_warp(g, floor, item=item)
+    leave_map_by_warp(g, "LavenderTown", item=item)
+    require(g.st()["map"] == "LavenderTown",
+            f"the Tower's own door: {g.pos()}")
+    return g.st()
+
+
+def the_cerulean_cave(g, tour, item=None, mark=None):
+    """Cerulean Cave's first floor — the post-game cave behind the city.
+
+    Its table (rate 7, levels 46..61) is where the tour's last Kanto species
+    live: PARASECT and MAGNETON in its twenty-weight slots, MACHOKE, PRIMEAPE
+    and DITTO at ten, ELECTRODE and WOBBUFFET at five and four.  The cave is
+    *dangerous* for this party (the wilds are five levels under the lead and
+    hit back), so the stop drinks its HYPER POTIONs through `hunt`'s own
+    `drink` and walks back out to Cerulean's Center whenever the lead is under
+    half — the city is one warp away."""
+    st = g.st()
+    require(st["map"] == "CeruleanCity", f"the cave's doorstep: {g.pos()}")
+
+    def top_up():
+        leave_map_by_warp(g, "CeruleanCity", item=item)
+        cerulean_center(g)
+        walk(g, *CERULEAN_CAVE_STAND, tries=900, item=item)
+        enter_warp(g, CERULEAN_CAVE_DOOR, "up",
+                   expect_map="CeruleanCave_1F", item=item)
+
+    walk(g, *CERULEAN_CAVE_STAND, tries=900, item=item)
+    enter_warp(g, CERULEAN_CAVE_DOOR, "up", expect_map="CeruleanCave_1F",
+               item=item)
+    tour(["PARASECT", "MACHOKE", "ELECTRODE", "PRIMEAPE", "WOBBUFFET",
+          "MAGNETON", "DITTO"], map_name="CeruleanCave_1F", laps=280,
+         heal=top_up)
+    leave_map_by_warp(g, "CeruleanCity", item=item)
+    return g.st()
+
+
+def m33_national_dex(g, ev, resume=None):
+    """Oak's sixty: the catch tour out of Cinnabar and back, and the upgrade
+    scene in his lab.
+
+    Run from **m32**'s own checkpoint (Cinnabar's street, BILL's good-bye done,
+    eight species caught).  The tour is the reusable `hunt`/`fish_new` parts:
+    a stop is one map's own encounter table plus the species this tour has not
+    caught yet, and the ledger is folded into `caught` as it goes.  The
+    sub-boundaries are the stops' own ends, so the parallel plan can cut the
+    long walk the way it cuts m27's seeker farm."""
+    mark = g.whiteouts
+    caught = set(M33_ALREADY)
+    ledger = []
+
+    def tour(targets, **kw):
+        """One stop: hand the hunt only what is still missing, fold what lands
+        back in, and keep the ledger."""
+        todo = [t for t in targets if t not in caught]
+        fish = kw.pop("fish", False)
+        if not todo:
+            return []
+        rows = (fish_new if fish else hunt)(g, todo, item=road_item(g),
+                                            mark=mark, **kw)
+        for row in rows:
+            caught.add(row["sp"])
+            ledger.append(row)
+        st = g.st()
+        print(f"  [tour] dex caught {st['dex'][1]} ({len(caught)} accounted, "
+              f"{len(ledger)} this leg); bags "
+              f"{[(b, g.bag_count(b)) for b in BALL_ORDER if g.bag_count(b)]}",
+              flush=True)
+        return rows
+
+    def the_kit():
+        st = g.st()
+        require(st["map"] in ("CinnabarIsland", "CinnabarIsland_Mart"),
+                f"m32 left the party on Cinnabar's street: {g.pos()}")
+        cinnabar_mart(g, super_potions=0, hyper_potions=0, repels=0,
+                      great_balls=40, ultra_balls=0, item=road_item(g))
+        st = g.st()
+        balls = sum(g.bag_count(b) for b in BALL_ORDER)
+        require(balls >= 30, f"the kit never came: {st['bag'][-6:]}")
+        print(f"  [kit] {balls} balls, purse {st['money']}", flush=True)
+        at_boundary(g, "m33a_kit")
+
+    def the_shore():
+        """Cinnabar's own water: the rod's HORSEA/MAGIKARP off the north
+        channel, then TENTACOOL out of the sea itself."""
+        st = g.st()
+        if st["map"] == "CinnabarIsland_PokemonCenter_1F":
+            leave_center(g)
+        elif st["map"] == "CinnabarIsland_Mart":
+            leave_mart_cinnabar(g)
+        walk(g, *CINNABAR_FISH_STAND, tries=900, item=road_item(g))
+        g.face("left")
+        tour(["HORSEA", "MAGIKARP"], fish=True, laps=40)
+        if "TENTACOOL" not in caught:
+            # the channel in front of the stand is the sea's own table (rate
+            # 2) and the whole of it is TENTACOOL: the surf walk is the roll,
+            # and the channel's own column (4, 0..14) is the lap
+            surf_water(g, facing="left")
+            tour(["TENTACOOL"], patch=[(4, 1), (4, 14)], water=True, laps=140)
+            walk(g, *CINNABAR_FISH_STAND, tries=900, item=road_item(g),
+                 water=True, elev_aware=True)
+            require(g.st()["map"] == "CinnabarIsland"
+                    and (g.st()["x"], g.st()["y"]) == CINNABAR_FISH_STAND,
+                    f"the shore walk back: {g.pos()}")
+        at_boundary(g, "m33b_shore")
+
+    def the_mansion():
+        mansion_enter(g, item=road_item(g), mark=mark)
+        tour(["GRIMER", "KOFFING", "GROWLITHE", "WEEZING"],
+             map_name="PokemonMansion_1F", laps=300)
+        walk(g, 8, 32, tries=900, item=road_item(g))
+        g.face("down")
+        g.d.press("down")
+        g.step(20)
+        g.wait("control_ready", 600, must=False)
+        require(g.st()["map"] == "CinnabarIsland",
+                f"the mansion's front door: {g.pos()}")
+        at_boundary(g, "m33c_mansion")
+
+    def the_road_home():
+        """Route 21 north: the surf home, and TANGELA's own island."""
+        route21_cross(g, road_item(g), mark)
+        st = g.st()
+        require(st["map"] == "PalletTown", f"Pallet's shore: {g.pos()}")
+        if "TANGELA" not in caught:
+            walk(g, *PALLET_SEA_EDGE, tries=900, item=road_item(g), water=True,
+                 elev_aware=True)
+            if g.st()["map"] == "PalletTown":
+                walk_to_map(g, "down", "Route21_North", presses=12,
+                            item=road_item(g))
+            tour(["TANGELA"], map_name="Route21_North", laps=160, water=True,
+                 tries=900)
+            for _ in range(20):
+                if g.st()["map"] == "PalletTown":
+                    break
+                if g.st()["map"] == "Route21_North":
+                    walk(g, *ROUTE21_NORTH_GATE, tries=900, item=road_item(g),
+                         water=True, elev_aware=True)
+                    walk_to_map(g, "up", "PalletTown", presses=10,
+                                item=road_item(g))
+                else:
+                    raise Replan(f"m33 is off Route 21: {g.pos()}")
+        st = g.st()
+        require(st["map"] == "PalletTown", f"Pallet Town: {g.pos()}")
+        at_boundary(g, "m33d_route21")
+
+    def the_west_road():
+        """Route 1 to Viridian: the pond's own table, the ball shelf, and
+        Route 22's grass."""
+        pallet_to_viridian(g, road_item(g), mark)
+        viridian_center(g, road_item(g))
+        # The counter first: the tour's purse is the seeker farm's own and the
+        # early shelf's POKé BALL is a fifth of Cinnabar's GREAT BALL — the
+        # stack of HYPER POTIONs m27's farm left is what buys the 200-odd
+        # balls the rest of the walk spends.
+        viridian_mart(g, potions=0, antidotes=0, item=road_item(g), balls=218,
+                      sell={"HYPER_POTION": 45})
+        st = g.st()
+        require(g.bag_count("POKE_BALL") >= 100,
+                f"Viridian's ball shelf never came: {st['bag'][-5:]}")
+        require(st["money"] >= 500,
+                f"the Safari Zone's ¥500 has to survive the counter: "
+                f"money {st['money']}")
+        if "POLIWAG" not in caught or "GOLDEEN" not in caught:
+            st = g.st()
+            if (st["x"], st["y"]) != VIRIDIAN_POND_STAND:
+                walk(g, *VIRIDIAN_POND_STAND, tries=900, item=road_item(g))
+            g.face("down")
+            tour(["POLIWAG", "GOLDEEN"], fish=True, laps=40)
+        if "PSYDUCK" not in caught:
+            walk(g, *VIRIDIAN_POND_STAND, tries=900, item=road_item(g))
+            surf_water(g, facing="down")
+            tour(["PSYDUCK"], patch=VIRIDIAN_POND_PATCH, water=True, laps=80)
+            # …and off the water again: the pond's north bank is (14,25)
+            walk(g, 14, 26, tries=900, item=road_item(g), water=True,
+                 elev_aware=True)
+            walk(g, *VIRIDIAN_POND_STAND, tries=900, item=road_item(g),
+                 water=True, elev_aware=True)
+            require(g.st()["map"] == "ViridianCity",
+                    f"the pond's bank: {g.pos()}")
+            require(g.grid()["grid"][g.st()["y"]][g.st()["x"]] != "~",
+                    f"still on the pond: {g.pos()}")
+        route22_cross(g, road_item(g), mark)
+        tour(["MANKEY", "SPEAROW"], map_name="Route22", patch=ROUTE22_PATCH,
+             laps=200)
+        # back across the seam (the city sits two tiles past it): m28's own
+        # `viridian_road_back` walks this way and then crosses to Route 22
+        # *again* for the gates, so the tour does its own two hops
+        walk(g, 46, 7, tries=2400, item=road_item(g))
+        walk_to_map(g, "right", "ViridianCity", presses=8, item=road_item(g))
+        st = g.st()
+        require(st["map"] == "ViridianCity",
+                f"Viridian's own street: {g.pos()}")
+        at_boundary(g, "m33e_viridian")
+
+    def the_forest():
+        """Route 2's south grass, Viridian Forest's own five, and Pewter.
+
+        `cross_forest` (m06's crossing) walks the whole hop but fights what it
+        meets; this leg wants the forest's table *caught*, so the same four
+        warps are walked here with a `hunt` on each half."""
+        st = g.st()
+        require(st["map"] == "ViridianCity", f"Viridian's street: {g.pos()}")
+        to_route2_south(g)
+        tour(["CATERPIE", "WEEDLE"], map_name="Route2", laps=220)
+        enter_warp(g, (5, 51), "up",
+                   expect_map="Route2_ViridianForest_SouthEntrance",
+                   item=road_item(g))
+        enter_warp(g, (7, 1), "up", expect_map="ViridianForest",
+                   item=road_item(g))
+        tour(["METAPOD", "KAKUNA", "PIKACHU"], map_name="ViridianForest",
+             laps=260)
+        # out of the maze by its own north door, then Route 2's north half
+        g.nav_to(5, 10, tries=200)
+        enter_warp(g, (5, 9), "up",
+                   expect_map="Route2_ViridianForest_NorthEntrance",
+                   item=road_item(g))
+        enter_warp(g, (7, 1), "up", expect_map="Route2", item=road_item(g))
+        # Diglett's Cave's own north mouth is on this half (17,11): the two
+        # Digletts live in B1F, DROWZEE's grass is out the *south* mouth on
+        # Route 11, and the trip is an out-and-back through the same cave.
+        if not {"DIGLETT", "DUGTRIO", "DROWZEE"} <= caught:
+            # Route 2's north half is split by its own CUT tree at (11,13):
+            # the east pocket (the cave's mouth) is reached only through it.
+            if g.npc_at(11, 13) is not None:
+                cut_tree(g, (11, 13), item=road_item(g))
+            leave_map_by_warp(g, "DiglettsCave_NorthEntrance",
+                              item=road_item(g))
+            leave_map_by_warp(g, "DiglettsCave_B1F", item=road_item(g))
+            st = g.st()
+            if st["map"] == "DiglettsCave_B1F":
+                tour(["DIGLETT", "DUGTRIO"], map_name="DiglettsCave_B1F",
+                     laps=300)
+                if "DROWZEE" not in caught:
+                    leave_map_by_warp(g, "DiglettsCave_SouthEntrance",
+                                      item=road_item(g))
+                    leave_map_by_warp(g, "Route11", item=road_item(g))
+                    if g.st()["map"] == "Route11":
+                        tour(["DROWZEE"], map_name="Route11", laps=260)
+                        leave_map_by_warp(g, "DiglettsCave_SouthEntrance",
+                                          item=road_item(g))
+                        leave_map_by_warp(g, "DiglettsCave_B1F",
+                                          item=road_item(g))
+                leave_map_by_warp(g, "DiglettsCave_NorthEntrance",
+                                  item=road_item(g))
+                leave_map_by_warp(g, "Route2", item=road_item(g))
+        st = g.st()
+        require(st["map"] == "Route2", f"back on Route 2: {g.pos()}")
+        # The cut tree's own state is the *save's* (`cut_trees`), so a map
+        # reload can put the object back: the walk north is guarded, and the
+        # tree is felled again if it stands.
+        for _ in range(3):
+            if g.npc_at(11, 13) is not None:
+                cut_tree(g, (11, 13), item=road_item(g))
+            try:
+                g.nav_to(9, 3, tries=200)
+                break
+            except AssertionError as e:
+                print(f"  [forest] the north walk again ({e})", flush=True)
+        walk_to_map(g, "up", "PewterCity", presses=12, item=road_item(g))
+        st = g.st()
+        require(st["map"] == "PewterCity", f"the forest crossing: {g.pos()}")
+        print(f"  [forest] through: {st['map']} "
+              f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}",
+              flush=True)
+        at_boundary(g, "m33f_forest")
+
+    def the_route3():
+        """Pewter's east road: Route 3's grass and Mt Moon's first room."""
+        st = g.st()
+        require(st["map"] == "PewterCity", f"the forest crossing: {g.pos()}")
+        pewter_to_route3(g)
+        tour(["JIGGLYPUFF", "NIDORAN_M", "NIDORAN_F"], map_name="Route3",
+             laps=300)
+        to_mt_moon(g, road_item(g))
+        tour(["ZUBAT", "GEODUDE", "PARAS", "CLEFAIRY"],
+             map_name="MtMoon_1F", laps=300)
+        at_boundary(g, "m33g_route3")
+
+    def the_cerulean():
+        """Mt Moon's east crossing, Route 4's grass and Route 24's."""
+        mt_moon_east(g, road_item(g), mark)
+        st = g.st()
+        require(st["map"] == "Route4", f"Mt Moon's east door: {g.pos()}")
+        # The one-way ledge at (76,10) is the only way east (m27's own hop),
+        # and the grass EKANS lives in sits just past it — so the hop comes
+        # first and the hunt after it.
+        g.nav_to(ROUTE4_LEDGE[0], ROUTE4_LEDGE[1], tries=600,
+                 item=road_item(g))
+        st = g.st()
+        if (st["x"], st["y"]) == ROUTE4_LEDGE:
+            g.face("down")
+            g.d.press("down")
+            g.step(36)
+            g.wait("control_ready", 600, must=False)
+        require(g.pos()[2] >= 11,
+                f"the ledge hop did not land: {g.pos()}")
+        tour(["EKANS"], map_name="Route4", patch=[(78, 12), (86, 16)],
+             laps=200)
+        route4_to_cerulean(g, road_item(g))
+        cerulean_center(g)
+        cerulean_to_route24(g)
+        tour(["ABRA"], map_name="Route24", laps=200)
+        route24_to_cerulean(g)
+        # Cerulean Cave's own first floor is off this walk until the pond's
+        # west pocket can be reached (`the_cerulean_cave`): the warp is at
+        # (1,12) and the pocket around it is walled off from the city by the
+        # water at x=4..6, so a leg that has no surf plan for the pond cannot
+        # get to it.  Recorded in docs/regression-m1081/notes.md §7.
+        at_boundary(g, "m33h_cerulean")
+
+    def the_east_road():
+        """Cerulean's south strip, Saffron's own Center, and Route 6."""
+        cerulean_to_route5(g, road_item(g), mark)
+        route5_to_saffron(g, road_item(g), mark)
+        seeker_saffron_to_route6(g, road_item(g))
+        st = g.st()
+        require(st["map"] == "Route6", f"Route 6's own mouth: {g.pos()}")
+        # Route 5's grass sits behind the route's own one-way ledges (the
+        # driver's `nav_to` cannot hop them), so MEOWTH comes off Route 6's
+        # open grass instead — the same table row, weight 20 either way.
+        tour(["MEOWTH"], map_name="Route6", laps=220)
+        seeker_route6_south(g, road_item(g))
+        st = g.st()
+        require(st["map"] == "VermilionCity",
+                f"Saffron's Route 6 road: {g.pos()}")
+        at_boundary(g, "m33i_vermilion")
+
+    def the_south_road():
+        """Route 9 and 10, Rock Tunnel's own crossing, and Lavender Town."""
+        st = g.st()
+        require(st["map"] == "VermilionCity", f"Vermilion's street: {g.pos()}")
+        road_to_cerulean(g, road_item(g))
+        cerulean_to_route9(g, road_item(g))
+        route9_cross(g, road_item(g))
+        st = g.st()
+        if st["map"] == "Route10":
+            # The Power Plant is off Route 10's own river: the north pool's
+            # bank at (18,4) is the only land that touches the water, the
+            # column x=19..21 runs the whole map, and the plant's door tile
+            # (7,40) is reached from the west bank at (18,45)/(7,41).  The
+            # trip is an out-and-back over the same water (the plant's own
+            # exit lands on Route 10's *south* half, which is a different
+            # walk), so the surf is played twice.
+            walk(g, 18, 4, tries=900, item=road_item(g))
+            surf_water(g, item=road_item(g), facing="right")
+            for target in ((19, 20), (19, 45), (18, 45), (14, 44), (7, 41)):
+                walk(g, *target, tries=1200, item=road_item(g), water=True,
+                     elev_aware=True)
+            st = g.st()
+            if st["map"] == "Route10" and (st["x"], st["y"]) == (7, 41):
+                g.face("up")
+                g.d.press("up")
+                g.step(24)
+                g.wait("control_ready", 600, must=False)
+            st = g.st()
+            if st["map"] == "PowerPlant":
+                tour(["VOLTORB", "MAGNEMITE", "MAGNETON", "ELECTABUZZ"],
+                     map_name="PowerPlant", laps=300)
+                # …and back the same way: the plant's own door out, then the
+                # river north to the bank the walk left from
+                leave_map_by_warp(g, "Route10", item=road_item(g))
+                st = g.st()
+                if st["map"] == "Route10":
+                    walk(g, 18, 45, tries=900, item=road_item(g), water=True,
+                         elev_aware=True)
+                    surf_water(g, item=road_item(g), facing="right")
+                    for target in ((19, 40), (19, 20), (19, 4), (18, 4)):
+                        walk(g, *target, tries=1200, item=road_item(g),
+                             water=True, elev_aware=True)
+            # Route 10's grass (VOLTORB's own four slots) is behind the plant
+            # then: only the missing ones are hunted
+            tour(["VOLTORB"], map_name="Route10", patch=[(6, 6), (16, 10)],
+                 laps=200)
+        # …and only then the cave road south (`route10_north_to_tunnel` walks
+        # the player *into* the tunnel, which is why the plant trip has to
+        # happen first)
+        route10_north_to_tunnel(g, road_item(g))
+        st = g.st()
+        if st["map"] == "Route10":
+            take_door(g, (8, 20), "up", "RockTunnel_1F", item=road_item(g))
+        # Rock Tunnel's own floor: MACHOP at ten and ONIX at four (the rest of
+        # its table is ZUBAT/GEODUDE/MANKEY, all caught already)
+        tour(["MACHOP", "ONIX"], map_name="RockTunnel_1F", laps=420)
+        rock_tunnel_cross(g, road_item(g))
+        road_to_lavender(g, road_item(g))
+        st = g.st()
+        require(st["map"] == "LavenderTown", f"Lavender: {g.pos()}")
+        # The Tower is *not* walked: its 2F west pocket (where the 3F stair
+        # lands) has no walk to the 1F stair in the port — the pocket's only
+        # exits are the stairs themselves — so a tour that climbs in cannot
+        # walk back out (`the_tower` is kept for a run that can, and the
+        # finding is written up in docs/regression-m1081/notes.md §7.5).
+        # Route 8's own grass is one map west of the town (GROWLITHE at ten;
+        # the rest of its table is already caught): m16's own out-and-back.
+        if "GROWLITHE" not in caught:
+            st = g.st()
+            if st["map"] == "LavenderTown":
+                lavender_to_route8(g, road_item(g))
+                if g.st()["map"] == "Route8":
+                    tour(["GROWLITHE"], map_name="Route8", laps=260)
+                route8_to_lavender(g, road_item(g))
+        at_boundary(g, "m33j_tunnel")
+
+    def the_pallet():
+        """The road home: Route 12's own grass, the SAFARI ZONE's table on the
+        ¥500 ticket, and the sea's crossing over the Seafoam Islands."""
+        st = g.st()
+        require(st["map"] == "LavenderTown", f"Lavender: {g.pos()}")
+        # Route 12's own grass sits on the strip the inlet fences off from the
+        # town (the same split `route12_gate_bypass` exists for), and the
+        # hunt's patch cannot be reached from Lavender's side — so the road
+        # south is walked the way m22 built it and the stop's species come
+        # from the Safari Zone instead.
+        lavender_to_route12(g, road_item(g))
+        # The gate house puts the player on Route 12's *south* half — the one
+        # whose grass is reachable: GLOOM (4) and VENONAT (20) are its own
+        # additions.
+        route12_gate_bypass(g, road_item(g))
+        st = g.st()
+        if st["map"] == "Route12":
+            tour(["GLOOM", "VENONAT"], map_name="Route12", patch=None,
+                 laps=260)
+        # The road south is `road_to_fuchsia` in hops, so each of its own maps
+        # gets its table looked at (DITTO is Route 14's own ten-weight slot,
+        # PIDGEOTTO the four-weight one on 14/15).
+        for _ in range(16):
+            st = g.st()
+            if st["map"] == "FuchsiaCity":
+                break
+            if st["map"] in ("Route12", "Route13", "Route14", "Route15"):
+                tour(["GLOOM", "DITTO", "PIDGEOTTO"], map_name=st["map"],
+                     laps=240)
+            try:
+                # one hop at a time: the road's own `require` wants Fuchsia, so
+                # a short call stops wherever the hop lands
+                road_to_fuchsia(g, road_item(g), hops=1)
+            except AssertionError as e:
+                print(f"  [road] a hop at a time ({e})", flush=True)
+        st = g.st()
+        require(st["map"] == "FuchsiaCity", f"the road south: {g.pos()}")
+        st = g.st()
+        require(st["map"] == "FuchsiaCity", f"the road south: {g.pos()}")
+        fuchsia_center(g, road_item(g))
+        # …the SAFARI ZONE: the ¥500 ticket, 30 SAFARI BALLs and the visit's
+        # 600 steps (m22's own `safari_enter`), then the CENTER area's table
+        # on the menu's own first row (BALL) — the one place in Kanto where
+        # the ball is thrown without a battle round.
+        safari_enter(g, road_item(g), mark)
+        take_door(g, SAFARI_INNER_STAND, "up", "SafariZone_Center",
+                  item=road_item(g))
+        rows = safari_catch(g, ["EXEGGCUTE", "RHYHORN", "NIDORINA", "NIDORINO",
+                                "PARASECT", "VENONAT", "DODUO", "CHANSEY",
+                                "SCYTHER", "KANGASKHAN", "TAUROS",
+                                "VENOMOTH"],
+                            item=road_item(g), mark=mark, laps=90)
+        for row in rows:
+            caught.add(row["sp"])
+            ledger.append(row)
+        print(f"  [tour] dex caught {g.st()['dex'][1]} after the safari "
+              f"({len(ledger)} this leg)", flush=True)
+        # …and a second ticket for the **EAST** area's table (DODUO,
+        # KANGASKHAN, NIDORAN_F, PARASECT, SCYTHER are not in the CENTER's):
+        # the mouth is (42,15) faced right at (43,16), and the walk there is
+        # elevation-aware (the area's halves meet on the cliffs).
+        if not {"DODUO", "KANGASKHAN"} <= caught:
+          try:
+            safari_enter(g, road_item(g), mark)
+            take_door(g, SAFARI_INNER_STAND, "up", "SafariZone_Center",
+                      item=road_item(g))
+            walk(g, 42, 15, tries=900, item=road_item(g), elev_aware=True)
+            take_door(g, SAFARI_EAST_STAND, "right", "SafariZone_East",
+                      item=road_item(g), elev_aware=True)
+            rows = safari_catch(g, ["DODUO", "KANGASKHAN", "NIDORAN_F",
+                                    "PARASECT", "SCYTHER", "VENOMOTH"],
+                                item=road_item(g), mark=mark, laps=90)
+            for row in rows:
+                caught.add(row["sp"])
+                ledger.append(row)
+            # …and the NORTH area is one mouth further on (CHANSEY, TAUROS and
+            # VENOMOTH are in neither of the other two areas' tables)
+            if g.st()["map"] == "SafariZone_East":
+                walk(g, SAFARI_NORTH_STAND[0], SAFARI_NORTH_STAND[1] + 1,
+                     tries=900, item=road_item(g), elev_aware=True)
+                take_door(g, SAFARI_NORTH_STAND, "up", "SafariZone_North",
+                          item=road_item(g), elev_aware=True)
+                rows = safari_catch(g, ["CHANSEY", "TAUROS", "VENOMOTH",
+                                        "NIDORINA", "NIDORINO"],
+                                    item=road_item(g), mark=mark, laps=90)
+                for row in rows:
+                    caught.add(row["sp"])
+                    ledger.append(row)
+            print(f"  [tour] dex caught {g.st()['dex'][1]} after the safari's "
+                  f"second ticket ({len(ledger)} this leg)", flush=True)
+          except (AssertionError, Replan) as e:
+            print(f"  [safari] the second ticket ended early ({e})",
+                  flush=True)
+        # out of the zone the way the house writes it (m23's own four-mouth
+        # walk backwards, every hop elevation-aware), then the sea
+        safari_leave(g, road_item(g))
+        st = g.st()
+        require(st["map"] == "FuchsiaCity", f"Fuchsia's street: {g.pos()}")
+        fuchsia_center(g, road_item(g))
+        # Route 18 is Fuchsia's own west connection (the city's left edge is
+        # open only at rows 18..20): its grass is DODUO (20) and FEAROW (4),
+        # and the way back is the east lane's own right edge.
+        if not {"DODUO", "FEAROW"} <= caught:
+            walk(g, 2, 19, tries=900, item=road_item(g))
+            walk_to_map(g, "left", "Route18", presses=20, item=road_item(g))
+            if g.st()["map"] == "Route18":
+                st = g.st()
+                start = (st["x"], st["y"])
+                tour(["DODUO", "FEAROW"], map_name="Route18", laps=300)
+                st = g.st()
+                if st["map"] == "Route18":
+                    # the way back is the east lane's own top-right corner
+                    # ((58,8)); the right edge off *there* is the seam
+                    walk(g, 58, 8, tries=900, item=road_item(g),
+                         elev_aware=True)
+                    walk_to_map(g, "right", "FuchsiaCity", presses=20,
+                                item=road_item(g))
+                    if g.st()["map"] != "FuchsiaCity":
+                        walk(g, 49, 12, tries=900, item=road_item(g))
+                        walk_to_map(g, "up", "Route17", presses=20,
+                                    item=road_item(g))
+        st = g.st()
+        require(st["map"] == "FuchsiaCity", f"Fuchsia's own street: {g.pos()}")
+        route19_beach(g, road_item(g))
+        route19_sea(g, road_item(g), mark)
+        route20_to_seafoam(g, road_item(g), mark)
+        # The cave's own chain down to B3F (m24's three stair hops): its table
+        # is the one with SEEL (20/10), GOLDUCK (10) and DEWGONG (4) in it —
+        # 1F's is only ZUBAT/PSYDUCK/GOLBAT.  The way out is
+        # `route20_to_cinnabar`'s own (`seafoam_cross` climbs from wherever
+        # the hunt left the player).
+        for frm, approach, press, dest in (
+                ("SeafoamIslands_1F", SEAFOAM_1F_STAIR_APPROACH, "right",
+                 "SeafoamIslands_B1F"),
+                ("SeafoamIslands_B1F", SEAFOAM_B1F_STAIR_APPROACH, "left",
+                 "SeafoamIslands_B2F"),
+                ("SeafoamIslands_B2F", SEAFOAM_B2F_STAIR_APPROACH, "right",
+                 "SeafoamIslands_B3F")):
+            if g.st()["map"] == frm:
+                take_door(g, approach, press, dest, item=road_item(g),
+                          elev_aware=True)
+        st = g.st()
+        if st["map"] == "SeafoamIslands_B3F":
+            # The landing tile is the channel's own water (the (24,8) hole
+            # drops the player *onto* the sea), so the lap plans over the sea
+            # the way the crossing's own walks do.
+            tour(["SEEL", "GOLDUCK", "DEWGONG", "GOLBAT"],
+                 map_name="SeafoamIslands_B3F", laps=320, water=True)
+            # …and back to the landing tile the crossing's own chain expects
+            walk(g, *SEAFOAM_B3F_LANDING, tries=900, item=road_item(g),
+                 water=True, elev_aware=True)
+        route20_to_cinnabar(g, road_item(g), mark)
+        cinnabar_land(g, road_item(g), mark)
+        at_boundary(g, "m33k_sea")
+
+    parts = [
+        ("m33a_kit", the_kit),
+        ("m33b_shore", the_shore),
+        ("m33c_mansion", the_mansion),
+        ("m33d_route21", the_road_home),
+        ("m33e_viridian", the_west_road),
+        ("m33f_forest", the_forest),
+        ("m33g_route3", the_route3),
+        ("m33h_cerulean", the_cerulean),
+        ("m33i_vermilion", the_east_road),
+        ("m33j_tunnel", the_south_road),
+        ("m33k_sea", the_pallet),
+    ]
+    for part in leg_parts(resume, parts, "m33"):
+        part()
+    # The tail is *outside* the parts: a segment that resumes at the last
+    # sub-boundary (`--from m33k_sea`) has no parts left to run, and the Oak
+    # walk is the whole of what it owes the milestone.
+    oak_national_dex(g, ev, caught, ledger, mark)
+
+
 def saved_var(g, name):
     """One script variable as the *save file* carries it — the debug state's
     snapshot has no `vars`, so a leg that asserts one saves first (the round
@@ -17608,6 +18918,7 @@ MILESTONE_FNS = {
     "m30_sevii_first_trip": m30_sevii_first_trip,
     "m31_lostelle": m31_lostelle,
     "m32_return_to_kanto": m32_return_to_kanto,
+    "m33_national_dex": m33_national_dex,
 }
 
 

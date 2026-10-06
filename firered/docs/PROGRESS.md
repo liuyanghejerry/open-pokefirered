@@ -3,7 +3,42 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1080，2026-10-06）：m32 开线 —— 回关都收尾（Bill 送船 + 红莲街头的 `ReturnFromSeviiIslands`）**
+**当前状态（M1081，2026-10-06）：m33 开线 —— Oak 全国图鉴升级（"按 species 去重地真抓"）**
+—— 本片把两件事一起做了：**任务 A** 是驱动里第一套"真抓"的腿部件
+（`playthrough_frlg.py` 的 catch-tour 块：`hunt` / `fish_new` / `catch_ball` /
+`grass_patch` / `page_caught_mon`，按 `assets/pokedex.json` 的 `catch_rate` 挑球、
+按遭遇表走图、按 species 去重），**任务 B** 是把 Oak 那一幕（原作门：
+`FLAG_SYS_GAME_CLEAR` + 60 捕获 + `FLAG_WORLD_MAP_ONE_ISLAND`，
+`PalletTown_ProfessorOaksLab/scripts.inc:565,904-912`）做成 **m33**
+（11 个子边界 + `oak_national_dex` 尾段），四处登记（`MILESTONES` /
+`SUB_BOUNDARIES` / `MILESTONE_FNS` / `playthrough-plan.json` 37 → 43 段）
+与内容用例 `national-dex-upgrade`（第 44 例）。顺带修好一处真缺陷：
+`EnableNationalPokedex` 原来只写 `FLAG_SYS_NATIONAL_DEX`，漏了
+`VAR_NATIONAL_DEX = 0x6258`（`src/event_data.c:99-104` 的三件套），于是 Oak 那一幕
+之后端口自己的 `IsNationalPokedexEnabled` 仍答 FALSE；现在三件套一起写，并有一条
+新单测把"缺一样就不算"钉住。
+**两态语义**（作业单点名）：`national_dex_ready` 是端口自己的战后标记（名人堂举），
+`FLAG_SYS_NATIONAL_DEX` 是原作旗标（只有 Oak 那一幕举）—— m33 腿在门口与场景之后
+各读一次，断言钉住"是这一幕举的旗标、不是名人堂"。
+**门控（实测）**：app **1653 → 1654**（+1 新测、1 条改写、0 删）、data **326** 不动、
+内容 **44/44**（86.5 s；新例单跑 1.4 s）、oracle 见下。
+**捕捉段通了（第 3 轮）：dex 捕获 8 → 61**，`m33_national_dex` 已产出
+（`scripts/playthrough-checkpoints/m33_national_dex.json`，119551 bytes）。
+最重的一趟 `--from m32_return_to_kanto --until m33_national_dex --write-set`
+（`/tmp/m1081/capD.log`）**954.5 s / 84 战 / 0 白屏**：11 个子边界 + 里程碑全产出，
+尾段 `oak_national_dex` 在 Oak 书桌前把原作那一幕走完（60 种的
+`goto_if_lt VAR_0x8009, 60` 这次放行）—— 档里 `FLAG_SYS_NATIONAL_DEX` 在、
+`VAR_NATIONAL_DEX = 0x6258`、实验室场景 var 8、`national_dex_ready` 仍是名人堂的。
+这一轮接进来的站：**发电厂**（4 种，10 号路的水路往返）、**地鼠洞**（2，先砍 2 号路
+(11,13) 的 CUT 树）、**11 号路**（DROWZEE）、**Safari 的 CENTER + EAST 两张票**（7 种）、
+**13/14/15 号路**（GLOOM/DITTO/PIDGEOTTO，`road_to_fuchsia` 一跳一停）、
+**18 号路**（DODUO/FEAROW，菊石城西缘 y=18..20 的开口）、**Seafoam B3F**（4 种）、
+**8 号路**（GROWLITHE）。
+**两处结构性没做成**（写在 `docs/regression-m1081/notes.md` §7.1.1）：宝可梦塔
+（端口 2F 西口袋是单向陷阱，走不回来 —— 要修地图连接）与华蓝洞窟（守卫
+`FLAG_HIDE_CERULEAN_CAVE_GUARD` 挂在 Network Machine 那场戏上，这份档没做）。
+**对拍**：`m01…m32` 的 89 档 **SAME 89 / DIFF 0**。
+**上一轮（M1080，2026-10-06）：m32 开线 —— 回关都收尾（Bill 送船 + 红莲街头的 `ReturnFromSeviiIslands`）**
 —— 后日谈第三段，腿从 `m31_lostelle` 档起跑，五站全走：
 **①二岛游戏厅出门**（门 (5,8)，房间唯一的 warp）→ 二岛港的水手 Tri Pass 菜单选 ONE ISLAND；
 **②一岛港**（船靠上时玩家正站在水手旁边）先读一次菜单当**门的前一侧**：

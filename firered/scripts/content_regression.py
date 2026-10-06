@@ -2992,6 +2992,115 @@ def g_saved_var(g, s, name):
     return dict(json.loads(s.save.read_text()).get("vars", [])).get(name)
 
 
+# The sixty the upgrade scene's own gate counts (`goto_if_lt VAR_0x8009, 60`):
+# Kanto 1..60 by the dex's own numbering, as the case's documented setup.
+M33_SIXTY = [
+    "BULBASAUR", "IVYSAUR", "VENUSAUR", "CHARMANDER", "CHARMELEON", "CHARIZARD",
+    "SQUIRTLE", "WARTORTLE", "BLASTOISE", "CATERPIE", "METAPOD", "BUTTERFREE",
+    "WEEDLE", "KAKUNA", "BEEDRILL", "PIDGEY", "PIDGEOTTO", "PIDGEOT",
+    "RATTATA", "RATICATE", "SPEAROW", "FEAROW", "EKANS", "ARBOK",
+    "PIKACHU", "RAICHU", "SANDSHREW", "SANDSLASH", "NIDORAN_F", "NIDORINA",
+    "NIDOQUEEN", "NIDORAN_M", "NIDORINO", "NIDOKING", "CLEFAIRY", "CLEFABLE",
+    "VULPIX", "NINETALES", "JIGGLYPUFF", "WIGGLYTUFF", "ZUBAT", "GOLBAT",
+    "ODDISH", "GLOOM", "VILEPLUME", "PARAS", "PARASECT", "VENONAT",
+    "VENOMOTH", "DIGLETT", "DUGTRIO", "MEOWTH", "PERSIAN", "PSYDUCK",
+    "GOLDUCK", "MANKEY", "PRIMEAPE", "GROWLITHE", "ARCANINE", "POLIWAG",
+]
+
+
+@case("national-dex-upgrade")
+def national_dex_upgrade(s):
+    """M1081: OAK's own upgrade — the lab's `TryStartNationalDexScene`.
+
+    Documented setup only: the two gates the scene reads (`FLAG_SYS_GAME_CLEAR`
+    and `FLAG_WORLD_MAP_ONE_ISLAND`), the lab's own scene var where m18 left it
+    (6 — the "which one will you choose" row), the sixty caught the count needs,
+    and a clean `FLAG_SYS_NATIONAL_DEX` / `VAR_NATIONAL_DEX` pair so the case
+    can see the scene write them.  Everything after the warp is the ROM's own
+    run: `ProfOak` → `…_TryStartNationalDexScene` → the rating → the two dex
+    units → `special EnableNationalPokedex`, which is the flag **and** the var
+    it is mirrored in (src/event_data.c:99-113).
+
+    The last two checks are the two-state point M1079 §6.1 left open: the
+    port's own post-game marker (`national_dex_ready`, the Hall of Fame's) is
+    *not* what this scene raises — the case runs without it and the scene
+    still upgrades the dex — and the ROM's pair is what a save has to carry
+    afterwards."""
+    g = s.g
+
+    def page_scene(stop, budget=4000, label=""):
+        texts: list[str] = []
+        for _ in range(budget):
+            st = g.st()
+            for t in st.get("dtext") or []:
+                if t not in texts:
+                    texts.append(t)
+            if stop(st):
+                return st, texts
+            # A on the field *starts* the interaction and A in a box pages it:
+            # the same press does both (a player leaning on A), so the loop
+            # never waits for a box that only the press can open.
+            g.tap("a")
+        raise AssertionError(f"the scene never settled ({label}): {g.pos()} "
+                             f"{g.st().get('script')!r}")
+
+    for flag in ("FLAG_SYS_GAME_CLEAR", "FLAG_WORLD_MAP_ONE_ISLAND"):
+        g.cmd(cmd="set_flag", name=flag, value=True)
+    g.cmd(cmd="set_flag", name="FLAG_SYS_NATIONAL_DEX", value=False)
+    g.cmd(cmd="set_var", name="VAR_NATIONAL_DEX", value=0)
+    g.cmd(cmd="set_var", name="VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB",
+          value=6)
+    g.cmd(cmd="set_var", name="VAR_MAP_SCENE_CERULEAN_CITY_RIVAL", value=0)
+    g.cmd(cmd="set_dex", seen=M33_SIXTY, caught=M33_SIXTY)
+    g.cmd(cmd="warp", map="PalletTown_ProfessorOaksLab", x=6, y=4)
+    g.step(20)
+    g.wait("control_ready", 300)
+    st = g.st()
+    require(st["map"] == "PalletTown_ProfessorOaksLab",
+            f"the lab's own floor: {g.pos()}")
+    require(st["dex"][1] >= 60, f"the sixty the gate counts: {st['dex']}")
+    require("FLAG_SYS_NATIONAL_DEX" not in st["flags"],
+            "the case starts with the dex not upgraded")
+    require("national_dex_ready" not in st["flags"],
+            "…and without the port's own Hall-of-Fame marker: this scene is "
+            "the only thing that raises the ROM flag")
+    s.observe("the lab, before OAK is asked: sixty caught, dex not upgraded")
+
+    # Face the desk and press: `face` turns in place, the A starts the script.
+    for _ in range(2):
+        g.d.press("up")
+        g.step(4)
+    st, texts = page_scene(lambda st: "FLAG_SYS_NATIONAL_DEX" in st["flags"],
+                           label="the upgrade scene")
+    text = " ".join(" ".join(texts).split())
+    require("WROOOAAARRR" in text or "national" in text.lower()
+            or "POKéDEX" in text,
+            f"the scene's own rating box: {text[:240]!r}")
+    require("FLAG_SYS_NATIONAL_DEX" in st["flags"],
+            "the upgrade's own `special EnableNationalPokedex`")
+    s.observe("the dex upgraded: FLAG_SYS_NATIONAL_DEX is up")
+
+    require(g_saved_var(g, s, "VAR_NATIONAL_DEX") == 0x6258,
+            "`EnableNationalPokedex` writes the var the flag is mirrored in "
+            "(src/event_data.c:99-104) — `IsNationalPokedexEnabled` reads "
+            "both")
+    # The flag is raised *mid*-scene (the `special` comes before the rival's
+    # exit and the scene's own `setvar`), so the rest is paged out before the
+    # var is read.
+    for _ in range(900):
+        st = g.st()
+        if st["mode"] == "overworld" and not st.get("script") and not st.get("locked"):
+            break
+        g.tap("a")
+    require(g_saved_var(g, s, "VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB") == 8,
+            "the scene's own var write (the lab's OnTransition moves it to 9 "
+            "on the next load)")
+    saved = json.loads(s.save.read_text())
+    require("national_dex_ready" not in saved.get("story_flags", []),
+            "the scene did not borrow the port's own post-game marker")
+    s.observe("the magic pair is written and the two states stay apart")
+
+
 @case("sevii-first-trip")
 def sevii_first_trip(s):
     """M1074: the post-game first visit to One Island's Pokémon Center runs
