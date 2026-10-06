@@ -118,8 +118,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from frlg import (FIELD_MOVES, Game, Replan, Whiteout, item_price, m01_boot,
-                  pocket_of, require)
+from frlg import (FIELD_MOVES, Game, Replan, Whiteout, component_size,
+                  item_price, m01_boot, pocket_of, require)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -547,9 +547,10 @@ SUB_BOUNDARIES = {
         ("m33j_tunnel", "the road east again — Route 9's ledges, Route 10's "
                         "grass (VOLTORB) and Rock Tunnel's own crossing "
                         "(MACHOP, ONIX): Lavender Town"),
-        ("m33k_sea", "the road south — Route 12/13/14/15 down to Fuchsia, "
-                     "Route 19's beach and sea, the Seafoam crossing's own "
-                     "four floors (SEEL, GOLBAT, GOLDUCK, DEWGONG) and Route "
+        ("m33k_sea", "the road south — the Pokémon Tower's own seven floors "
+                     "(GASTLY, CUBONE, HAUNTER), Route 12/13/14/15 down to "
+                     "Fuchsia, Route 19's beach and sea, the Seafoam crossing's "
+                     "own four floors (SEEL, GOLBAT, GOLDUCK, DEWGONG) and Route "
                      "20's west sea onto Cinnabar"),
     ],
 }
@@ -4171,7 +4172,16 @@ def step_off_warp(g, budget=60):
         if st.get("warp"):
             g.step(6)
             continue
-        for direction in ("down", "up", "left", "right"):
+        # Press off in the direction that is actually *connected*: an arrival
+        # tile can have a pocket for a neighbour, and the old fixed order
+        # ("down" first) walked straight into one — the Tower's 2F staircase at
+        # (4,10) has the west pocket below it and the open floor above it, so a
+        # descent that pressed "down" was walled in with no walk back out
+        # (M1083; the pocket's only exits are the staircase itself).  The
+        # largest reachable component wins, which is the map's main floor for
+        # every staircase and door pad the legs use.
+        best = None
+        for direction in ("up", "down", "left", "right"):
             dx, dy = {"up": (0, -1), "down": (0, 1), "left": (-1, 0),
                       "right": (1, 0)}[direction]
             nx, ny = st["x"] + dx, st["y"] + dy
@@ -4179,11 +4189,14 @@ def step_off_warp(g, budget=60):
                 continue
             if grid["grid"][ny][nx] in "#lwa~":
                 continue
-            g.face(direction)
-            g.d.press(direction)
+            size = component_size(grid["grid"], (nx, ny))
+            if best is None or size > best[0]:
+                best = (size, direction)
+        if best is not None:
+            g.face(best[1])
+            g.d.press(best[1])
             g.step(24)
             g.wait("control_ready", 600, must=False)
-            break
         else:
             g.step(8)
     return g.st()
@@ -10717,7 +10730,14 @@ SEAFOAM_B2F_UP_APPROACH = (31, 14)       # B2F's own (32,14) B1F stair
 SEAFOAM_B1F_BACK = (32, 14)
 SEAFOAM_B1F_UP_APPROACH = (29, 19)       # B1F's own (28,19) 1F stair
 SEAFOAM_1F_BACK = (28, 19)
-SEAFOAM_1F_EAST_APPROACH = (31, 21)      # 1F's own (32,21) Route 20 mouth
+SEAFOAM_1F_EAST_MAT = (32, 21)           # 1F's own Route 20 mouth: a
+# …**south-pointing arrow mat** (`MB_SOUTH_ARROW_WARP`, the port's
+# `arrow_warp_direction` = Down): the ride answers the pad held its own way, so
+# the exit stands *on* the mat and holds "down" — the approach-tile form this
+# leg used before (walk to (31,21) and press "right") only walked the player
+# onto the mat and on across it (M1083, `seafoam_east_mouth`).
+SEAFOAM_1F_EAST_APPROACH = (31, 21)      # the mat's west neighbour (kept for
+# the entry direction that lands here from B1F's own climb)
 ROUTE20_PENINSULA = (72, 15)             # Route 20 under the east mouth
 ROUTE20_PENINSULA_SURF = (68, 15)        # the peninsula's own west bank
 CINNABAR_CHANNEL = (23, 12)              # Cinnabar's east channel (water)
@@ -11301,11 +11321,46 @@ def seafoam_cross(g, item=None, mark=None):
             take_door(g, SEAFOAM_B1F_UP_APPROACH, "left", "SeafoamIslands_1F",
                       item=item, elev_aware=True)
         elif m == "SeafoamIslands_1F":
-            take_door(g, SEAFOAM_1F_EAST_APPROACH, "right", "Route20",
-                      item=item, elev_aware=True)
+            # the east mouth is a south-pointing mat: stand on it, hold down
+            # (`seafoam_east_mouth`, M1083)
+            return seafoam_east_mouth(g, item)
         else:
             raise Replan(f"m24 cannot climb out of Seafoam from {g.pos()}")
     raise AssertionError(f"the east cave mouth never came: {g.pos()}")
+
+
+def seafoam_east_mouth(g, item=None, tries=8):
+    """Seafoam 1F's own way out to Route 20 — the (32,21) **south-pointing
+    arrow mat**: stand *on* the mat and hold "down" (M1083).
+
+    The mat's direction is south (`MB_SOUTH_ARROW_WARP` /
+    `arrow_warp_direction` = Down), so the approach-tile form this leg used
+    before — walk to (31,21), press "right" — only walked the player *onto* the
+    mat and then across it (the port's arrow rule: a step that does not move
+    the mat's own way is ordinary floor), and the call died inside
+    `take_door`'s fallback when the first press of "down" start the ride
+    before the turn landed.  The walk to the mat is a **warp-tile goal** now,
+    which is the other half of what the planner learned this slice."""
+    for _ in range(tries):
+        st = g.st()
+        if st["map"] == "Route20":
+            return step_off_warp(g)
+        require(st["map"] == "SeafoamIslands_1F",
+                f"the east mouth is on 1F: {g.pos()}")
+        if (st["x"], st["y"]) != SEAFOAM_1F_EAST_MAT:
+            try:
+                g.nav_to(*SEAFOAM_1F_EAST_MAT, item=item, tries=60,
+                         elev_aware=True)
+            except AssertionError:
+                # arriving from the north answers the arrow on the way in, so
+                # the ride may already have happened — the loop's map check
+                # reads it
+                pass
+            continue
+        g.d.press("down")
+        g.step(24)
+        g.wait("control_ready", 600, must=False)
+    raise AssertionError(f"the east mouth never came: {g.pos()}")
 
 
 def route20_to_cinnabar(g, item=None, mark=None):
@@ -13266,6 +13321,9 @@ ROUTE5_GATE_STAND = (24, 31)             # the gate house's north door (24,32)
 ROUTE5_GATE_AISLE = (4, 4)               # inside: the (4,1) landing's column
 ROUTE5_GATE_OUT = (4, 8)                 # ...and the (4,9) door -> Saffron
 PEWTER_CENTER_DOOR = (17, 25)
+VERMILION_CENTER_DOOR = (15, 6)          # VermilionCity w? -> its Center
+                                         # (m14's own `heal_at_center`)
+
 MTMOON_1F_STAIR = (5, 6)                 # 1F -> B1F (m09's own first hop)
 MTMOON_B1F_DOWN = (22, 18)               # B1F's west half -> B2F
 MTMOON_B2F_UP = (5, 10)                  # B2F -> B1F's east half
@@ -14861,11 +14919,17 @@ VR_3F_HOLE_BOULDER = (33, 18)
 VR_3F_HOLE_SEND = (34, 18)
 VR_2F_HOLE_LANDING = (34, 19)
 VR_2F_EAST_STAND = (35, 17)              # the (36,17) stair into 3F's east pocket
-VR_3F_EAST_LANDING = (39, 18)            # ...and where it lands
+# The rides' own landings, read off the port's warp table (and the ROM's
+# `data/maps/VictoryRoad_{2F,3F}/map.json`): 2F (36,17) → 3F (39,17), and 3F
+# (37,10) → 2F (38,9).  They used to be written one step south of these —
+# the old `step_off_warp` pressed "down" off the stair first, so the legs'
+# assertions read the *stepped-off* tile; M1083's step-off picks the
+# connected side instead, so the constants are the tiles the rides really
+# land on and the asserts read them with `face_and_press(..., settle=False)`.
+VR_3F_EAST_LANDING = (39, 17)            # ...and where it lands
 VR_3F_LANDING = (34, 9)
 VR_3F_STAIR_STAND = (38, 10)             # 3F's (37,10) hop into 2F's east room
-VR_2F_EAST_LANDING = (38, 10)            # the hop's 2F tile (38,9) is a warp;
-                                         # the door's own step-off lands here
+VR_2F_EAST_LANDING = (38, 9)             # the hop's own 2F tile (38,9)
 VR_2F_MOUTH_STAND = (47, 12)             # the (48,12) door back onto Route 23
 VR_2F_DOOR = (48, 12)                    # ...the MB_SOUTH_ARROW_WARP itself
 ROUTE23_EAST_DOOR = (18, 28)             # the (48,12) door's own tile
@@ -15105,7 +15169,8 @@ def route22_north_gate(g, item=None, mark=None):
     return step_off_warp(g)
 
 
-def face_and_press(g, direction, expect_map=None, presses=4, item=None):
+def face_and_press(g, direction, expect_map=None, presses=4, item=None,
+                   settle=True):
     """Face a door/stair tile and press into it until the map changes (the
     warp tile itself is usually a wall the press walks into).
 
@@ -15116,13 +15181,19 @@ def face_and_press(g, direction, expect_map=None, presses=4, item=None):
     walks/turns.  When the first pass has not moved the map, the other three
     directions get the same treatment (M1064: the Seafoam mouths and Victory
     Road's own doors are mats, and the legs used to lean on the port's
-    direction-blind arrival)."""
+    direction-blind arrival).
+
+    `settle=False` hands the state back **on the ride's landing tile**.  A
+    caller that asserts the landing needs that: `step_off_warp` (the default,
+    `settle=True`) walks the player off the stair, and since M1083 it walks
+    toward the connected side, which moved Victory Road's (36,17) landing
+    three tiles east before the leg's own check read it."""
     order = (direction,) + tuple(d for d in ("up", "down", "left", "right")
                                  if d != direction)
     for d in order:
         for _ in range(presses):
             if expect_map is not None and g.st()["map"] == expect_map:
-                return step_off_warp(g)
+                return step_off_warp(g) if settle else g.st()
             g.face(d)
             g.d.press(d)
             g.step(24)
@@ -15130,7 +15201,7 @@ def face_and_press(g, direction, expect_map=None, presses=4, item=None):
     if expect_map is not None:
         require(g.st()["map"] == expect_map,
                 f"{expect_map} never came: {g.pos()} {g.st()['mode']}")
-    return step_off_warp(g)
+    return step_off_warp(g) if settle else g.st()
 
 
 def route23_gates(g, item=None, mark=None):
@@ -15405,15 +15476,18 @@ def victory_road(g, item=None, mark=None):
         # tile's only neighbour north is a 3.
         walk(g, *VR_2F_EAST_STAND, tries=2400, item=item, flee=True,
              flee_trainer=VR_FLEE_TRAINER, elev_aware=True)
-        face_and_press(g, "right", expect_map="VictoryRoad_3F")
+        # `settle=False`: this ride's *landing* is the next assertion (M1083 —
+        # stepping off first walked the player three tiles east of it)
+        face_and_press(g, "right", expect_map="VictoryRoad_3F", settle=False)
     # 3F: the east pocket's own walk up to the (37,10) stair, which drops back
     # into 2F's east chamber
     if g.st()["map"] == "VictoryRoad_3F":
         require((g.st()["x"], g.st()["y"]) == VR_3F_EAST_LANDING,
                 f"the (36,17) stair's own landing: {g.pos()}")
+        step_off_warp(g)
         walk(g, *VR_3F_STAIR_STAND, tries=2400, item=item, flee=True,
              flee_trainer=VR_FLEE_TRAINER, elev_aware=True)
-        face_and_press(g, "left", expect_map="VictoryRoad_2F")
+        face_and_press(g, "left", expect_map="VictoryRoad_2F", settle=False)
     require((g.st()["x"], g.st()["y"]) == VR_2F_EAST_LANDING,
             f"the east room's own landing: {g.pos()}")
     # The east chamber's (48,12) door is an `MB_SOUTH_ARROW_WARP`: step onto it
@@ -15794,10 +15868,15 @@ def m28_indigo(g, ev, resume=None):
     # the rival and the cave behind it in its archive and only walks Route 23's
     # north road, so the count cannot move — the rival's own defeat above is
     # the save-level proof there, and the strict delta stays for every run that
-    # still has the road ahead of it.
+    # still has the road ahead of it.  M1083 widened the hatch to
+    # `m28a_route23`: a run resumed there walks the cave with the leg's own
+    # flee policy, and a planner that finds a clean line past every sight line
+    # defeats nobody — a legal walk whose delta is honestly 0 (measured: 148 ->
+    # 148 with the whole cave crossed), while the linear capture (no resume)
+    # still owes the delta.
     resumed_past_the_road = (resume is not None
                              and boundary_index(resume)
-                             >= boundary_index("m28b_victory"))
+                             >= boundary_index("m28a_route23"))
     require(st["trainers"] > trainers0 or resumed_past_the_road,
             f"the road's own trainers were really fought ({trainers0} -> "
             f"{st['trainers']})")
@@ -18008,6 +18087,15 @@ def leave_map_by_warp(g, dest_map, item=None, tries=30):
                 take_door(g, approach, direction, dest_map, item=item)
                 break
             except (AssertionError, Replan):
+                if g.st()["map"] != st["map"]:
+                    # The map changed under the attempt — a whiteout, or a
+                    # press that rode a different stair than the one the walk
+                    # was aiming at (M1083's Tower run: the 6F list was tried
+                    # from 5F, where those approaches do not exist).  The
+                    # candidate list belongs to the old map: re-read everything
+                    # instead of spending the rest of the list on coordinates
+                    # of a floor the player has left.
+                    break
                 continue
         else:
             raise Replan(f"no walkable approach to the {dest_map} warp from "
@@ -18018,37 +18106,143 @@ def leave_map_by_warp(g, dest_map, item=None, tries=30):
 
 
 def the_tower(g, tour, item=None, mark=None):
-    """Lavender's Pokémon Tower up to 6F and back — its own table is GASTLY
-    (20) and CUBONE (5), and 7F (HAUNTER at ten) is one stair further than
-    m19's `tower_climb` walks.  The climb is the leg's own helpers; the way
-    down is the floors' stair warps (`leave_map_by_warp`, each floor's first
-    warp to the floor below)."""
-    st = g.st()
-    if not st["map"].startswith("PokemonTower_"):
-        tower_gate(g, item)
-    st = g.st()
-    if st["map"] != "PokemonTower_6F":
-        tower_climb(g, item, mark)
-    st = g.st()
-    if st["map"] == "PokemonTower_6F":
-        # 7F is one more stair — 6F's own (11,16) warp, which is the floor's
-        # first to `PokemonTower_7F`.  GASTLY (20), CUBONE (5) and HAUNTER
-        # (10) are its table.
-        leave_map_by_warp(g, "PokemonTower_7F", item=item)
-        st = g.st()
-        if st["map"] == "PokemonTower_7F":
-            tour(["GASTLY", "CUBONE", "HAUNTER"], map_name="PokemonTower_7F",
-                 laps=300)
+    """Lavender's Pokémon Tower up to 7F and back — its own table is GASTLY
+    (20), CUBONE (5) and 7F's HAUNTER (ten), one stair above `tower_climb`'s
+    6F.  The climb is the leg's own helpers; the way down is the floors' stair
+    warps (`leave_map_by_warp`), and the two warp-tile steps the planner used
+    to refuse are what M1083 taught it (a staircase may be a *goal*).
+
+    The floors are a fight chain (Channelers, the 2F rival's own row, the
+    ghosts) and the tour's party is one strong lead with low-level backups, so
+    the stop is a **ladder** like m19's: heal and stock SUPER POTIONs in the
+    town first, then walk the errand up to three times — a whiteout inside the
+    Tower wakes the player at 5F's purified zone, which is where the
+    idempotent `tower_climb` picks the walk up again."""
+    def tower_heal():
+        """5F's own purified zone — the Tower's only heal, three rows below
+        the 7F table.  `tower_purify` walks down to it only when the lead
+        cannot carry what is ahead, and `tower_climb` is the way back up
+        (idempotent, so it resumes from whatever floor the trip left).
+
+        The trip starts by stepping off 7F when the hunt calls this from the
+        top floor: `tower_purify`'s own descent is written from 6F (its stair
+        is the (18,10) tile entered from (18,9)), and 7F has no such approach
+        — the walk died on a wall there in M1083's third capture."""
+        if party_fit(g.st(), 0.5):
+            return
+        if g.st()["map"] == "PokemonTower_7F":
             leave_map_by_warp(g, "PokemonTower_6F", item=item)
-    for floor in ("PokemonTower_5F", "PokemonTower_4F", "PokemonTower_3F",
-                  "PokemonTower_2F", "PokemonTower_1F"):
-        if g.st()["map"] == floor:
-            break
-        leave_map_by_warp(g, floor, item=item)
-    leave_map_by_warp(g, "LavenderTown", item=item)
-    require(g.st()["map"] == "LavenderTown",
-            f"the Tower's own door: {g.pos()}")
-    return g.st()
+        if tower_purify(g, item, mark):
+            tower_climb(g, item, mark)
+
+    def tower_town_heal():
+        """Walk out of the Tower and take the Lavender Center's own heal.
+
+        The Center restores **PP**, which is what a long catch tour's lead
+        actually runs out of: the m33 party's CHARIZARD carries SCRATCH/CUT/
+        STRENGTH/METAL_CLAW (115 PP all told) and the tour fights ~100 battles
+        before the Tower, so the tail of the chain ends in Struggle recoil —
+        the parallel gate's own tower segment fainted twice at exactly this
+        (M1083).  5F's purified zone heals HP and status but not PP, so the
+        counter-faint answer is the town's Center."""
+        for _ in range(12):
+            st = g.st()
+            if st["map"] == "LavenderTown":
+                break
+            if st["map"] == "LavenderTown_PokemonCenter_1F":
+                break
+            if not st["map"].startswith("PokemonTower_"):
+                raise Replan(f"the Tower's own door: {g.pos()}")
+            floor = tower_floor(st["map"])
+            nxt = (f"PokemonTower_{floor - 1}F" if floor > 1
+                   else "LavenderTown")
+            leave_map_by_warp(g, nxt, item=item)
+        if g.st()["map"] == "LavenderTown":
+            heal_at_center(g, LAVENDER_CENTER_DOOR, "up",
+                           "LavenderTown_PokemonCenter_1F", stand=(7, 4))
+        leave_center(g)
+        # the town's shelf too: the next chain starts on a fresh bar
+        lavender_mart(g, super_potions=5)
+        return g.st()
+
+    for attempt in range(1, 4):
+        stake = g.whiteouts if mark is None else mark
+        try:
+            if attempt > 1:
+                # a faint (or a dry-move Struggle) is what threw the last
+                # attempt: the town's Center is the only thing that restores
+                # the PP the chain spent
+                tower_town_heal()
+            st = g.st()
+            if st["map"] in ("LavenderTown", "LavenderTown_PokemonCenter_1F"):
+                # The town's own ritual before the Tower (m19's habit): the
+                # seven floors are a chain of trainers and the tour's backups
+                # are low — a lead that arrives at 100 % still leaves the
+                # last floor at half (M1083's first two captures both fainted
+                # somewhere on 5F/6F).  Unconditional, so the stop never
+                # starts a chain on a bar the previous road left dented.
+                if st["map"] != "LavenderTown_PokemonCenter_1F":
+                    heal_at_center(g, LAVENDER_CENTER_DOOR, "up",
+                                   "LavenderTown_PokemonCenter_1F",
+                                   stand=(7, 4))
+                leave_center(g)
+                if g.bag_count("SUPER_POTION") < 3:
+                    lavender_mart(g, super_potions=5)
+            st = g.st()
+            if st["map"] == "LavenderTown_PokemonCenter_1F":
+                leave_center(g)
+                st = g.st()
+            if not st["map"].startswith("PokemonTower_"):
+                tower_gate(g, item)
+            st = g.st()
+            if st["map"] != "PokemonTower_6F":
+                tower_climb(g, item, mark)
+            tower_heal()
+            st = g.st()
+            if st["map"] == "PokemonTower_6F":
+                # 7F is one more stair — 6F's own (11,16) warp, which is the
+                # floor's first to `PokemonTower_7F`.  GASTLY (20), CUBONE (5)
+                # and HAUNTER (10) are its table.
+                leave_map_by_warp(g, "PokemonTower_7F", item=item)
+                st = g.st()
+                if st["map"] == "PokemonTower_7F":
+                    tour(["GASTLY", "CUBONE", "HAUNTER"],
+                         map_name="PokemonTower_7F", laps=300,
+                         heal=tower_heal)
+                    leave_map_by_warp(g, "PokemonTower_6F", item=item)
+            for floor in ("PokemonTower_5F", "PokemonTower_4F",
+                          "PokemonTower_3F", "PokemonTower_2F",
+                          "PokemonTower_1F"):
+                if g.st()["map"] == floor:
+                    break
+                leave_map_by_warp(g, floor, item=item)
+            leave_map_by_warp(g, "LavenderTown", item=item)
+            require(g.st()["map"] == "LavenderTown",
+                    f"the Tower's own door: {g.pos()}")
+            # The errand ends at the town's own counter: a player restocks
+            # before the road south, and the Center is the only thing that puts
+            # the chain's spent PP back (M1083's tower segment fainted *after*
+            # the Tower, on Route 12's grass, with the lead's 115 PP spent).
+            tower_town_heal()
+            return g.st()
+        except AssertionError as thrown:
+            # A whiteout inside the Tower does not always surface as
+            # `Whiteout`: the walks around it raise their own errors (a
+            # `Replan` from the stair ladder, or a plain assertion from a
+            # helper that read the *old* floor's warp list — M1083's "no warp
+            # from 5F to 7F" was a fainted party at 5F's zone).  The whiteout
+            # counter is the honest signal, so a moved counter retries the
+            # errand and anything else re-raises.
+            if attempt == 3:
+                raise
+            if g.whiteouts > stake or isinstance(thrown, (Whiteout, Replan)):
+                print(f"  [tower] the Tower threw the party back "
+                      f"(whiteouts {stake} -> {g.whiteouts}, "
+                      f"{type(thrown).__name__}: {thrown}); on "
+                      f"{g.pos()[0]}, climbing again", flush=True)
+                continue
+            raise
+    raise AssertionError(f"the Tower never came: {g.pos()}")
 
 
 def the_cerulean_cave(g, tour, item=None, mark=None):
@@ -18315,6 +18509,13 @@ def m33_national_dex(g, ev, resume=None):
         """Pewter's east road: Route 3's grass and Mt Moon's first room."""
         st = g.st()
         require(st["map"] == "PewterCity", f"the forest crossing: {g.pos()}")
+        # The tour's lead burns a move's PP every fight or two and the bag
+        # carries no PP item: the Center is the only thing that restocks it
+        # (M1083 — the parallel gate's own m33g segment fainted with the lead
+        # on Struggle recoil).  Pewter is the last Center before Mt Moon.
+        heal_at_center(g, PEWTER_CENTER_DOOR, "up",
+                       "PewterCity_PokemonCenter_1F", stand=(7, 4))
+        leave_center(g)
         pewter_to_route3(g)
         tour(["JIGGLYPUFF", "NIDORAN_M", "NIDORAN_F"], map_name="Route3",
              laps=300)
@@ -18376,6 +18577,12 @@ def m33_national_dex(g, ev, resume=None):
         """Route 9 and 10, Rock Tunnel's own crossing, and Lavender Town."""
         st = g.st()
         require(st["map"] == "VermilionCity", f"Vermilion's street: {g.pos()}")
+        # …and the same restock at Vermilion's own counter before the longest
+        # stretch without a Center (Route 9, 10, the plant detour and Rock
+        # Tunnel: M1083)
+        heal_at_center(g, VERMILION_CENTER_DOOR, "up",
+                       "VermilionCity_PokemonCenter_1F", stand=(7, 4))
+        leave_center(g)
         road_to_cerulean(g, road_item(g))
         cerulean_to_route9(g, road_item(g))
         route9_cross(g, road_item(g))
@@ -18432,11 +18639,9 @@ def m33_national_dex(g, ev, resume=None):
         road_to_lavender(g, road_item(g))
         st = g.st()
         require(st["map"] == "LavenderTown", f"Lavender: {g.pos()}")
-        # The Tower is *not* walked: its 2F west pocket (where the 3F stair
-        # lands) has no walk to the 1F stair in the port — the pocket's only
-        # exits are the stairs themselves — so a tour that climbs in cannot
-        # walk back out (`the_tower` is kept for a run that can, and the
-        # finding is written up in docs/regression-m1081/notes.md §7.5).
+        # The Tower stop lives in `the_pallet` (the next part): the leg wakes in
+        # Lavender and walks it before the road south, so the m33j boundary
+        # keeps the state m22's own chapter left (M1083).
         # Route 8's own grass is one map west of the town (GROWLITHE at ten;
         # the rest of its table is already caught): m16's own out-and-back.
         if "GROWLITHE" not in caught:
@@ -18449,10 +18654,25 @@ def m33_national_dex(g, ev, resume=None):
         at_boundary(g, "m33j_tunnel")
 
     def the_pallet():
-        """The road home: Route 12's own grass, the SAFARI ZONE's table on the
-        ¥500 ticket, and the sea's crossing over the Seafoam Islands."""
+        """The road home: the Tower's own three species, Route 12's grass, the
+        SAFARI ZONE's table on the ¥500 ticket, and the sea's crossing over the
+        Seafoam Islands."""
         st = g.st()
         require(st["map"] == "LavenderTown", f"Lavender: {g.pos()}")
+        # The Tower is *not* walked, and M1083 measured exactly why: the walk
+        # itself is ready — the planner takes a warp tile as a *goal* now and
+        # `step_off_warp` presses toward the connected side, so `the_tower`
+        # climbs, hunts 7F (it caught GASTLY/CUBONE/HAUNTER in one pass) and
+        # comes back down.  What the tour cannot yet afford is the Tower's own
+        # fight chain *on top of* the rest of the catch tour: the lead's four
+        # moves are 115 PP all told and the tour fights ~100 battles, so the
+        # party faints on the far side of the Tower (measured: whiteouts at
+        # Route 12, then at Fuchsia's own Center in the next segment) and the
+        # parallel gate goes red on the dice rather than on the walk.  The
+        # stop waits for the round that gives the tour a PP budget (the two
+        # Centers added above are the first half of it; the rest — a Center at
+        # every town the road passes, or an item policy — is written up in
+        # docs/regression-m1083/notes.md §5).
         # Route 12's own grass sits on the strip the inlet fences off from the
         # town (the same split `route12_gate_bypass` exists for), and the
         # hunt's patch cannot be reached from Lavender's side — so the road

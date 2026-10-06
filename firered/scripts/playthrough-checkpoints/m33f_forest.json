@@ -1568,7 +1568,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      0
+      2
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -3307,8 +3307,8 @@
     7,
     4
   ],
-  "total_steps": 74801,
-  "play_frames": 10598148,
+  "total_steps": 74805,
+  "play_frames": 10598270,
   "roamer": null,
   "vs_seeker_steps": 100,
   "rematch_wins": [

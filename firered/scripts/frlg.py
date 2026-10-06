@@ -91,6 +91,15 @@ def ensure_mgba(path=None) -> Path:
 # Grid characters that block BFS pathing (from debug_map_snapshot).
 NAV_BLOCKED = set("#lwa~")
 
+# …but two of them are steps *when the walk ends on them*.  `w` (a standing
+# warp: a staircase, a door pad) and `a` (an arrow warp: a mat that answers a
+# held direction) are where the player leaves a room, so a hop whose GOAL is one
+# of them is a real errand — while neither may ever be *crossed*, because
+# stepping in triggers the ride (M1083: Pokemon Tower 2F's west pocket, whose
+# only exit is the (4,10) staircase, made every `nav_to(<stair tile>)` report
+# "no path" for a map that is walkable in the game).
+WARP_GOAL_CHARS = set("wa")
+
 _built_this_run = False
 
 
@@ -169,6 +178,40 @@ def tile_ch(grid, pos):
         return grid[y][x]
     except IndexError:
         return "?"
+
+
+# Grid characters a *walking* plan may stand on and cross: ordinary floor, tall
+# grass (encounters, not walls) and ice.  `w`/`a` are one-way rides, `l` is a
+# ledge (jumped, never walked), `#` is solid and `~` is water.
+NAV_PASSABLE = set(".gi")
+
+
+def component_size(rows, start, passable=NAV_PASSABLE):
+    """How many tiles are reachable from `start` on foot (4-way, `passable`).
+
+    The driver uses this to tell a *pocket* from the map's main floor: an
+    arrival tile can have both (the Tower's 2F staircase at (4,10) — the west
+    pocket below it, the open floor above), and pressing off into the small
+    one walls the player in (M1083)."""
+    h = len(rows)
+    w = len(rows[0]) if h else 0
+    if not (0 <= start[0] < w and 0 <= start[1] < h):
+        return 0
+    if rows[start[1]][start[0]] not in passable:
+        return 0
+    seen = {start}
+    stack = [start]
+    while stack:
+        x, y = stack.pop()
+        for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            nx, ny = x + dx, y + dy
+            if not (0 <= nx < w and 0 <= ny < h):
+                continue
+            if (nx, ny) in seen or rows[ny][nx] not in passable:
+                continue
+            seen.add((nx, ny))
+            stack.append((nx, ny))
+    return len(seen)
 
 
 class Game:
@@ -1283,7 +1326,13 @@ class Game:
         crossing is water, which is the port's own `Collide` rule while a
         party mon knows SURF (`game.rs`: `!(self.can_surf && (is_water(here)
         || is_water(there)))`).  Off by default: a land walk must not route
-        through the sea on a map whose water is a wall for it."""
+        through the sea on a map whose water is a wall for it.
+
+        The **goal** may be a warp tile (`w`/`a`): those two characters stay
+        blocked as pass-through tiles — a step onto one rides the warp — but a
+        plan is allowed to *end* on one, which is what "take the staircase"
+        means (M1083).  The path walks up to it and the last step is the ride;
+        `nav_to` hands the state back on the destination map."""
         w, h, g = grid["w"], grid["h"], grid["grid"]
         elev = grid.get("elev") if elev_aware else None
         if elev is not None:
@@ -1311,7 +1360,11 @@ class Game:
                     continue
                 ch = g[ny][nx]
                 if ch in NAV_BLOCKED and not (water and ch == "~"):
-                    continue
+                    # A warp tile is only ever a *destination* (M1083): the
+                    # plan may end on it, never cross it — one step past it and
+                    # the ride would fire under the walk.
+                    if not (ch in WARP_GOAL_CHARS and (nx, ny) == goal):
+                        continue
                 if elev is not None:
                     here, there = int(elev[y][x], 16), int(elev[ny][nx], 16)
                     if here != 0 and there != 0 and there != 15 and there != here:
@@ -1431,7 +1484,15 @@ class Game:
         `elev_aware` hands `bfs` the snapshot's elevation layer: the plan then
         refuses the steps the engine refuses (`IsElevationMismatchAt`) instead
         of learning a cliff one tile per replan (M1050).  `water` plans over
-        the sea the way a surfer walks it (M1055; see `bfs`)."""
+        the sea the way a surfer walks it (M1055; see `bfs`).
+
+        A **warp-tile goal** is a ride, not a standing place (M1083): the walk
+        takes the player to the tile and the step onto it warps, so the hop
+        ends on the *destination* map (the returned state is wherever the ride
+        left the player) instead of at `(x, y)`.  Callers that need to land on
+        a named tile of the next map (the tower's staircases, `enter_warp`'s
+        own contract) keep using the approach-tile form; callers that only
+        want to leave the room can name the stair itself."""
         learned_blocks = set()
         extra_blocked = set(extra_blocked)
         drop_npcs = False
@@ -1599,16 +1660,26 @@ class Game:
                     now = self.st()
                     if (now["x"], now["y"]) != (was["x"], was["y"]):
                         break
+                    if now["map"] != was["map"]:
+                        # the step rode a warp (this segment's last tile is the
+                        # goal, and a `w`/`a` goal is a ride — M1083): pressing
+                        # again would walk the player off the landing on the
+                        # *new* map. The loop's next pass sees the map change
+                        # and hands the state back.
+                        break
                 if self.in_battle_chain():
                     if not fight:
                         # the caller wanted this encounter (the catch errand)
                         return self.st()
                     self.battle_loop(item=item, max_iters=6000)
-            after = (self.st()["x"], self.st()["y"])
-            if after == before:
-                # the next tile refused the step (hidden NPC, edge case):
-                # learn it and re-plan around.
-                learned_blocks.add((before[0] + dx, before[1] + dy))
+            after_state = self.st()
+            if after_state["map"] == map_at_start:
+                after = (after_state["x"], after_state["y"])
+                if after == before:
+                    # the next tile refused the step (hidden NPC, edge case):
+                    # learn it and re-plan around.  A warp landing is not a
+                    # refusal, so it is only learned while the map is the same.
+                    learned_blocks.add((before[0] + dx, before[1] + dy))
         raise AssertionError(f"nav_to({x},{y}) failed after {tries} replans "
                              f"at {self.pos()}")
 
@@ -1620,6 +1691,7 @@ class Game:
             # the ROM and the port — a real player just leans on the d-pad.
             # One shot plus two frames is too tight: the in-place walk lengths
             # alone moved a few cutscenes by a handful of frames (M652).
+            map_before = s["map"]
             for _ in range(8):
                 # A box or a menu eats the d-pad too, and both can open *after*
                 # the battle that banked them (the level-up "learn this move?"
@@ -1635,11 +1707,25 @@ class Game:
                         self.step(6)
                     elif st["mode"] == "dialog":
                         self.interact()
+                    elif st["mode"] == "warp":
+                        # A warp animation owns the frames: an arrow mat fires
+                        # the ride on the very press that would have turned the
+                        # player (Seafoam 1F's east mouth is a south-pointing
+                        # mat, M1083), so the turn never lands and `dir` keeps
+                        # the old value.  Wait the ride out — the caller's map
+                        # check reads where it went.
+                        self.step(10)
                     else:
                         break
                 self.d.press(direction)
                 self.step(3)
                 s = self.st()
+                if s["map"] != map_before:
+                    # The press rode a warp instead of turning the player
+                    # (M1083): the caller's own map check reads where it went,
+                    # and asking for a facing on the destination map is not
+                    # this call's business.
+                    return
                 if s["dir"] == direction:
                     # The turn was `PlayerTurnInPlace`'s beat (M994): its held
                     # movement still owns the pad for a few more frames, so a
