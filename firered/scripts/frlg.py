@@ -171,6 +171,19 @@ class Replan(AssertionError):
         self.where = where
 
 
+_MOVE_PP_BOOK = None
+
+
+def _move_pp_book():
+    """`{move name: book PP}` from `assets/pokedex.json` (the same table the
+    port's dex carries), loaded once."""
+    global _MOVE_PP_BOOK
+    if _MOVE_PP_BOOK is None:
+        data = json.loads((ROOT / "assets" / "pokedex.json").read_text())
+        _MOVE_PP_BOOK = {m["name"]: m["pp"] for m in data["moves"]}
+    return _MOVE_PP_BOOK
+
+
 def tile_ch(grid, pos):
     """The tile character a grid row holds at `pos` — diagnostics only."""
     x, y = pos
@@ -960,6 +973,29 @@ class Game:
         require(heal > 0,
                 f"{item} gained nothing: {(self.battle_state() or b0).get('msg')}")
         return heal
+
+    def pp_left(self, mon=0):
+        """The PP `mon`'s moves have left, summed — the endurance a long catch
+        tour runs out of (M1084: the lead's four moves are the whole budget;
+        the bag carries no PP item and the marts sell none, so a POKéMON
+        CENTER is the only refill)."""
+        party = self.st().get("party") or []
+        if mon >= len(party):
+            return 0
+        return sum(party[mon].get("pp") or [])
+
+    def pp_frac(self, mon=0):
+        """`pp_left` over the same moves' book PP (`assets/pokedex.json`), so a
+        policy can ask "is the lead still good for a long chain?"."""
+        party = self.st().get("party") or []
+        if mon >= len(party):
+            return 0.0
+        row = party[mon]
+        book = _move_pp_book()
+        total = sum(book.get(name, 0) for name in row.get("moves") or [])
+        if total <= 0:
+            return 0.0
+        return sum(row.get("pp") or []) / total
 
     def bag_count(self, item):
         """How many of `item` the bag holds (the state rows read "ITEMxN")."""

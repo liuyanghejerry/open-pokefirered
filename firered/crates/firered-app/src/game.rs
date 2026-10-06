@@ -14672,6 +14672,12 @@ money: 3000,
                 "id": self.pokedex.national_no(&m.species),
                 // Move names: the field tests (bag teach, field moves) read.
                 "moves": m.moves.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>(),
+                // …and the PP each of them has left, same order (M1084): a
+                // long catch tour runs its lead dry and the harness's restock
+                // policy reads this instead of guessing — a POKéMON CENTER is
+                // the only refill on a fresh capture (the bag carries no PP
+                // item and the marts sell none).
+                "pp": m.moves.iter().map(|(_, pp)| *pp).collect::<Vec<_>>(),
                 // The mon's own held item (`MON_DATA_HELD_ITEM`): the trade
                 // mons carry one (FARFETCHD@STICK and friends, M807), and the
                 // harness's item checks read it.
@@ -61346,6 +61352,42 @@ mod tests {
         assert!(g.bag.count("SAPPHIRE") == 0, "the gem went in the machine");
         let roamer = g.roamer.as_ref().expect("the beast is out");
         assert_eq!(roamer.species, "RAIKOU", "CHARMANDER's starter line");
+    }
+
+    /// M1084：调试面的队伍行带上**每招还剩多少 PP**（`moves` 的同序兄弟）。
+    /// 一条捕猎团要打上百场，主力的四招合计 PP 就是它的续航上限；带里没有
+    /// PP 道具、商店也不卖，宝可梦中心是唯一能回满的地方 —— 驱动的"回满"
+    /// 政策靠这个字段判断，不再靠猜（M1083 §5 的白out 账：SCRATCH/CUT/
+    /// STRENGTH/METAL_CLAW 合计 115 PP，整团 ~100 场）。
+    #[test]
+    fn the_debug_state_carries_the_pp_of_each_move() {
+        let mut g = game_on("PalletTown", 8, 12);
+        let state = g.debug_server_state();
+        let lead = &state["party"][0];
+        let moves: Vec<String> = lead["moves"]
+            .as_array()
+            .expect("moves")
+            .iter()
+            .map(|m| m.as_str().unwrap().to_string())
+            .collect();
+        let pp: Vec<u64> = lead["pp"]
+            .as_array()
+            .expect("pp (M1084)")
+            .iter()
+            .map(|v| v.as_u64().expect("PP is numeric"))
+            .collect();
+        assert!(!moves.is_empty(), "the starter knows moves");
+        assert_eq!(moves.len(), pp.len(), "one PP counter per move slot");
+        let dex = firered_data::pokedex::Pokedex::shared();
+        for (name, pp) in moves.iter().zip(pp.iter()) {
+            let table = dex.move_(name).map(|m| m.pp as u64).unwrap_or(0);
+            assert_eq!(*pp, table, "{name}'s fresh PP is the move's own");
+        }
+        // …and it is the *remaining* PP, not the book value: spend the first
+        // slot and read it back.
+        g.party[0].moves[0].1 = 3;
+        let state = g.debug_server_state();
+        assert_eq!(state["party"][0]["pp"][0], 3, "the spent slot reads 3");
     }
 
     /// Dunsparce Tunnel prospector (§4.14): flavor talk until the National
