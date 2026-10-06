@@ -8,7 +8,7 @@
       "species": "CHARIZARD",
       "level": 76,
       "max_hp": 210,
-      "hp": 210,
+      "hp": 200,
       "attack": 150,
       "defense": 133,
       "speed": 204,
@@ -29,7 +29,7 @@
         ],
         [
           "STRENGTH",
-          6
+          4
         ],
         [
           "METAL_CLAW",
@@ -37,7 +37,7 @@
         ]
       ],
       "status": "None",
-      "exp": 460608,
+      "exp": 461363,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -757,11 +757,12 @@
     "YOUNGSTER_JOSH",
     "SUPER_NERD_JOVAN",
     "LASS_MIRIAM",
-    "HIKER_BRICE"
+    "HIKER_BRICE",
+    "PICNICKER_CAROL"
   ],
   "picked_items": [],
   "ledges_hopped": 7,
-  "money": 4198,
+  "money": 4618,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -1591,7 +1592,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      4
+      0
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -4507,8 +4508,8 @@
     7,
     4
   ],
-  "total_steps": 78194,
-  "play_frames": 10913637,
+  "total_steps": 78206,
+  "play_frames": 10915433,
   "roamer": null,
   "vs_seeker_steps": 100,
   "rematch_wins": [
@@ -4734,6 +4735,10 @@
     ],
     [
       "HIKER_BRICE",
+      1
+    ],
+    [
+      "PICNICKER_CAROL",
       1
     ]
   ],

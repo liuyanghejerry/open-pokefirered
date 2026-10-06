@@ -3,7 +3,25 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1082，2026-10-07）：Dunsparce 隧道的两态合一 —— `OnTransition` 交还给原作**
+**当前状态（M1083，2026-10-07）：驱动能"以 warp 格为终点" —— 塔 2F 的死结解开**
+—— 作业单是 M1082 §7 的第一条。`bfs`/`nav_to` 现在把 `w`/`a` 当**终点**（仍不许
+横穿，"踩上去就是骑"），`nav_to` 换图后把落点状态交回；`face()` 容忍 warp 动画；
+新的 `component_size` 让 `step_off_warp` 挑**连通分量最大**的一侧（塔 2F 楼梯下
+就是那个"西口袋"，旧的 `down` 优先正是把下塔的腿送进去的那一下）。
+腿侧三处被这条走法照出来的缺陷一并修掉：**海之洞穴东口**是朝南的箭头垫（要站
+在垫子上按住"下"，旧的"走到 (31,21) 按右"只把人走过去），**胜利之路两架东口袋
+楼梯的落点常量**写的是"落点 + 旧 step-off 的 down 那一步"（真实落点是
+(39,17)/(38,9)，探针逐帧读的），`leave_map_by_warp` 遇到中途换图就重读。
+**塔那一站没有接线**：走法已经能跑（一趟就把 GASTLY/CUBONE/HAUNTER 抓全，
+`m33_national_dex` 的 dex 61 → 63），挡住它的是捕猎团自己的 **PP**（主力四招合计
+115 PP，整团要打 ~100 场，带里没有 PP 道具）—— 塔之后的路上连着白屏，并行门
+因此红在骰子上。先补了 Pewter/Vermilion 两次柜台治疗，剩下的留给下一片
+（`docs/regression-m1083/notes.md` §5 有完整的账）。
+**门控（实测）**：app **1654** / data **326**、0 failed；内容 **45/45**；oracle
+79 场景严格 `needs_review=[]`；并行门 **43 段 = 33/33**、986 战/24 白屏、最慢段
+778.0 s、`failed: []`；抓档 12 档 + `m33_national_dex`（122826 bytes）。
+
+**上一片（M1082，2026-10-07）：Dunsparce 隧道的两态合一 —— `OnTransition` 交还给原作**
 —— M1081 §7.3 的作业单：端口那两台写者（`apply_map_onload` 的挖开布局、
 `spawn_npcs` 的 `MoveProspectorToWall`）原来读端口自己的战后标记
 `national_dex_ready`，而原作那一行问的是 `specialvar VAR_RESULT,
