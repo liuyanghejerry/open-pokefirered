@@ -142,5 +142,9 @@
   {
     "from": "m30_sevii_first_trip",
     "until": "m31_lostelle"
+  },
+  {
+    "from": "m31_lostelle",
+    "until": "m32_return_to_kanto"
   }
 ]

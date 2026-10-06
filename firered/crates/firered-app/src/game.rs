@@ -10455,6 +10455,26 @@ impl ScriptMultichoice {
         self.menu.cursor
     }
 
+    /// Debug-server: the rows' own labels (`MultichoiceRow::label`, the
+    /// strings `assets/multichoice.json` carries). A harness that has to tell
+    /// *which* list a script opened — the island harbours' Tri Pass menu swaps
+    /// `MULTICHOICE_ISLAND_23` for `MULTICHOICE_SEAGALLOP_V23` when
+    /// `VAR_MAP_SCENE_CINNABAR_ISLAND` reads 4 (`data/scripts/seagallop.inc:
+    /// 3-13`), the two lists' only difference being the VERMILION row — needs
+    /// the text, not the count (M1080).
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn row_labels(&self) -> Vec<&str> {
+        self.menu
+            .rows
+            .iter()
+            .map(|r| {
+                // The window draws `label` in two columns (the `{CLEAR_TO}`
+                // half is the tail); the label alone is what the row *is*.
+                r.label.trim_end().trim_start()
+            })
+            .collect()
+    }
+
     /// One frame of input: `None` while the window stays up, `Some(answer)`
     /// once it closes — the row index, or `SCR_MENU_CANCEL` when B backed out.
     pub(crate) fn update(&mut self, pressed: &[GbButton]) -> Option<u16> {
@@ -15079,11 +15099,19 @@ money: 3000,
         // but sits outside the `mode` chain above (the script tick keeps it up
         // while the field is otherwise idle), so a harness driving a business
         // that answers one (the Poké Center nurses' YES/NO) has to be able to
-        // see it: rows + cursor, the two things answering needs (M588).
+        // see it: rows + cursor, the two things answering needs (M588) — and,
+        // since M1080, the rows' own labels: whose list it is is the other
+        // half of a gate the *same* command arm picks between
+        // (`MULTICHOICE_ISLAND_23` vs `MULTICHOICE_SEAGALLOP_V23` is one
+        // VERMILION row).
         if let Some(mc) = &self.multichoice {
             obj.insert(
                 "mchoice".into(),
-                json!({ "rows": mc.row_count(), "cursor": mc.row_cursor() }),
+                json!({
+                    "rows": mc.row_count(),
+                    "cursor": mc.row_cursor(),
+                    "items": mc.row_labels(),
+                }),
             );
         }
         // The rod's own task (M766): its state, the round's dots and the
@@ -30370,6 +30398,11 @@ money: 3000,
     /// (`clearflag`/`addobject`); the port's scenes are hand-written, so the
     /// entry is the reveal. Everything else stays hidden until its own beat
     /// (`BROCK` → the running-shoes aide, the tower rescue → FUJI, …).
+    ///
+    /// M1080 pruned the four entries whose scenes are the data's own now (the
+    /// Joyful Game Corner's punk and Cinnabar's three flags) — they were doing
+    /// the reveal a *second* time, on top of the scripts', and undoing the
+    /// `removeobject`s the scenes end with. See the two notes below.
     fn revealed_on_entry(map_name: &str) -> &'static [&'static str] {
         match map_name {
             // `PalletTown_ProfessorOaksLab/scripts.inc:63,207` (the starter and
@@ -30384,19 +30417,47 @@ money: 3000,
             "SSAnne_2F_Corridor" => &["FLAG_HIDE_SS_ANNE_RIVAL"],
             "CeruleanCity" => &["FLAG_HIDE_CERULEAN_RIVAL"],
             "PokemonLeague_ChampionsRoom" => &["FLAG_HIDE_OAK_IN_CHAMP_ROOM"],
-            // Cinnabar's post-game arrivals and Two Island's crowd: the port has
-            // no scene for those beats, so standing there is the reveal.
-            "CinnabarIsland" => &[
-                "FLAG_HIDE_CINNABAR_BILL",
-                "FLAG_HIDE_CINNABAR_SEAGALLOP",
-            ],
-            "CinnabarIsland_PokemonCenter_1F" => &["FLAG_HIDE_CINNABAR_POKECENTER_BILL"],
+            // M1080: Cinnabar's three left this table with the Joyful Game
+            // Corner's punk (below) — the same double-fire, and the data owns
+            // all of them: Blaine's defeat clears `FLAG_HIDE_CINNABAR_BILL`
+            // (`CinnabarIsland_Gym/scripts.inc:62`), so does the Center's own
+            // scene (`CinnabarIsland_PokemonCenter_1F/scripts.inc:46`) and the
+            // Center's send-off to KANTO
+            // (`OneIsland_PokemonCenter_1F/scripts.inc:484`); the pier's
+            // decline clears `FLAG_HIDE_CINNABAR_POKECENTER_BILL`
+            // (`CinnabarIsland/scripts.inc:161-170`); and the boat is the
+            // scenes' own `addobject LOCALID_CINNABAR_SEAGALLOP`
+            // (`CinnabarIsland/scripts.inc:193`), put away by
+            // `setflag FLAG_HIDE_CINNABAR_SEAGALLOP` when it sails (:203).  The
+            // reveal cleared all three on **every** entry to the island, which
+            // undid the `removeobject`s that end the two post-game scenes
+            // (`remove_object` raises the object's own flag): BILL stood on the
+            // pier again every time the player came back, and the boat with him
+            // — the pier m32's leg lands on (`playthrough_frlg.py`'s
+            // `cinnabar_return_scene`) is the one that shows it.
             "TwoIsland" => &[
                 "FLAG_HIDE_TWO_ISLAND_WOMAN",
                 "FLAG_HIDE_TWO_ISLAND_BEAUTY",
                 "FLAG_HIDE_TWO_ISLAND_POKE_MANIAC",
             ],
-            "TwoIsland_JoyfulGameCorner" => &["FLAG_HIDE_TWO_ISLAND_GAME_CORNER_BIKER"],
+            // M1080: the Joyful Game Corner's punk left this table.  M1079 gave
+            // the room's opening act to the data (it deleted the hand-written
+            // stand-ins; §2.4 there), and this entry was the leftover: the
+            // room's own scene —
+            // `TwoIsland_JoyfulGameCorner_EventScript_HelpFindLostelleScene`
+            // (`data/maps/TwoIsland_JoyfulGameCorner/scripts.inc:59-91`) — owns
+            // him now, `addobject LOCALID_JOYFUL_GAME_CORNER_BIKER` for the
+            // walk-in and `removeobject` when he leaves.  The reveal cleared his
+            // hide flag on **every** entry to the room, so the `removeobject`
+            // (which is what raises `FLAG_HIDE_TWO_ISLAND_GAME_CORNER_BIKER`,
+            // `remove_object` above) was undone by the next door: he spawned on
+            // his template tile (5,8) — the room's **only** warp — and the
+            // player who walked back in after m31 could not leave.  m32 is the
+            // leg that walks out of that door (`playthrough_frlg.py`'s
+            // `leave_game_corner`); with the flag back to the new-game default
+            // (`EventScript_ResetAllMapFlags`, data/event_scripts.s:1038) the
+            // scene's own `addobject` is the only thing that puts him on the
+            // field, which is what the cartridge does.
             "FourIsland" => &["FLAG_HIDE_FOUR_ISLAND_RIVAL"],
             // `FourIsland_IcefallCave_Back/scripts.inc:84`.
             "FourIsland_IcefallCave_Back" => &["FLAG_HIDE_LORELEI_IN_HER_HOUSE"],
@@ -60548,6 +60609,203 @@ mod tests {
         assert!(
             seen.iter().any(|t| t.contains("Oh, hey")),
             "BILL's own opening box: {seen:?}"
+        );
+    }
+
+    /// The room's punk is the **scene's** business (M1080): m31's own act ends
+    /// with `removeobject LOCALID_JOYFUL_GAME_CORNER_BIKER`, and that raises his
+    /// hide flag — the half that survives a map reload
+    /// (`RemoveObjectEventByLocalIdAndMap`, src/event_object_movement.c:1520
+    /// —1528).  The port's `revealed_on_entry` used to clear the flag on
+    /// **every** entry to the room, which put him back on his template tile
+    /// (5,8) — the room's only warp — so the player who walked in after the
+    /// moon stone could not walk out again.  m32's leg is the walk out of that
+    /// door.
+    #[test]
+    fn the_game_corners_punk_stays_off_the_door_between_visits() {
+        let mut g = game_on("TwoIsland_JoyfulGameCorner", 5, 7);
+        // The post-scene state: the father's own OnTransition row (the moon
+        // stone flag) and the punk's flag up, which is how the new game's
+        // `EventScript_ResetAllMapFlags` leaves it (data/event_scripts.s:1038).
+        g.set_flag("FLAG_GOT_MOON_STONE_FROM_JOYFUL_GAME_CORNER");
+        g.enter_map("TwoIsland_JoyfulGameCorner", 5, 7);
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER"), 4);
+        assert!(
+            g.has_flag("FLAG_HIDE_TWO_ISLAND_GAME_CORNER_BIKER"),
+            "the scene's own `removeobject` is what keeps him off the field"
+        );
+        assert!(
+            !on_field(&g).any(|n| n.local_id.as_deref()
+                == Some("LOCALID_JOYFUL_GAME_CORNER_BIKER")),
+            "…so a later visit does not respawn him: {:?}",
+            on_field(&g).map(|n| (n.local_id.clone(), n.tile())).collect::<Vec<_>>()
+        );
+        // The door the leg takes: (5,8) is the room's only warp.
+        step(&mut g, GbButton::Down, STEP);
+        pump_warp(&mut g);
+        settle_field(&mut g);
+        assert_eq!(g.map.name(), "TwoIsland", "the doorway is walkable again");
+    }
+
+    /// The island harbours' Tri Pass menu and the var that unlocks VERMILION
+    /// (M1080): `EventScript_ChooseDestFromOneIsland`
+    /// (data/scripts/seagallop.inc:3-13) swaps `MULTICHOICE_ISLAND_23` for
+    /// `MULTICHOICE_SEAGALLOP_V23` at `VAR_MAP_SCENE_CINNABAR_ISLAND >= 4` —
+    /// the value `CinnabarIsland_EventScript_ReturnFromSeviiIslands` writes.
+    /// The row the menu gains is the crossing back to KANTO: Vermilion's pier.
+    #[test]
+    fn the_island_harbours_menu_gains_vermilion_at_cinnabar_4() {
+        let mut g = game_on("OneIsland_Harbor", 8, 5);
+        for (ticket_var, want) in [
+            (3, vec!["TWO ISLAND", "THREE ISLAND", "EXIT"]),
+            (4, vec!["VERMILION", "TWO ISLAND", "THREE ISLAND", "EXIT"]),
+        ] {
+            g.vars.set("VAR_MAP_SCENE_CINNABAR_ISLAND", ticket_var);
+            g.script_run = Some(ScriptRun {
+                label: "OneIsland_Harbor_EventScript_Sailor".to_string(),
+                owner: None,
+                frames: vec![("OneIsland_Harbor_EventScript_Sailor".to_string(), 0)],
+                last_trainer: None,
+                wait: ScriptWait::None,
+                delay: 0,
+            });
+            // "Where do you want to sail?" (a plain box: A closes it), then
+            // the list the script's own `multichoice` opens.
+            for _ in 0..60 {
+                if g.multichoice.is_some() {
+                    break;
+                }
+                if g.dialogue.is_some() {
+                    press(&mut g, GbButton::A);
+                } else {
+                    idle_frames(&mut g, 1);
+                }
+            }
+            let rows: Vec<String> = g
+                .multichoice
+                .as_ref()
+                .expect("the sailor's own list is up")
+                .menu
+                .rows
+                .iter()
+                .map(|r| r.label.clone())
+                .collect();
+            assert_eq!(rows, want, "the var {ticket_var} picks the list");
+            // …and the debug state carries the same labels (the field M1080
+            // added for exactly this: whose list the script opened).
+            assert_eq!(
+                g.debug_server_state()["mchoice"]["items"],
+                serde_json::json!(want),
+                "the harness sees the rows, not just their count"
+            );
+            assert_eq!(g.vars.get("VAR_0x8004"), 1, "SEAGALLOP_ONE_ISLAND");
+            if ticket_var == 3 {
+                // …and the list closes without sailing (B's own cancel).
+                press(&mut g, GbButton::B);
+                idle_frames(&mut g, 8);
+                assert!(g.multichoice.is_none(), "B backs out of the list");
+                settle_field(&mut g);
+                continue;
+            }
+            // VERMILION is row 0: A takes it, and `sSeag` docks at (23,32).
+            press(&mut g, GbButton::A);
+            for _ in 0..800 {
+                if g.map.name() == "VermilionCity" {
+                    break;
+                }
+                if g.dialogue.is_some() {
+                    press(&mut g, GbButton::A);
+                } else {
+                    idle_frames(&mut g, 1);
+                }
+            }
+            assert_eq!(g.vars.get("VAR_0x8006"), 0, "the pick became VERMILION");
+            assert_eq!(g.map.name(), "VermilionCity", "the ship docked in KANTO");
+            assert_eq!(g.actor.tile(), (23, 32), "`sSeag`'s own Vermilion tile");
+        }
+    }
+
+    /// The Center's send-off end to end (M1080): the four exit tiles'
+    /// `LeaveOneIslandScene` (`OneIsland_PokemonCenter_1F/scripts.inc:413-470`)
+    /// walks the pair out, hands the player to `EventScript_SetSail` with
+    /// `SEAGALLOP_ONE_ISLAND → SEAGALLOP_CINNABAR_ISLAND`, and the crossing
+    /// docks at Cinnabar's own (21,7) — where the street's OnFrame row
+    /// (`…_ReturnFromSeviiIslands`) runs BILL's good-bye and the var to 4.
+    #[test]
+    fn the_centers_send_off_hands_the_player_to_cinnabar() {
+        let mut g = game_on("OneIsland_PokemonCenter_1F", 11, 9);
+        // The scene's own arming state: what the METEORITE hand-over leaves
+        // (m31's edge) and the pair standing behind the counter.
+        g.vars.set("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 2);
+        g.vars.set("VAR_MAP_SCENE_CINNABAR_ISLAND", 2);
+        g.clear_flag("FLAG_HIDE_ONE_ISLAND_POKECENTER_BILL");
+        g.set_flag("FLAG_HIDE_LOSTELLE_IN_HER_HOME");
+        g.enter_map("OneIsland_PokemonCenter_1F", 11, 9);
+        assert!(g.vars.get("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F") == 2);
+        // The southern-most exit tile (12,9) is one step east.
+        step(&mut g, GbButton::Right, STEP);
+        let mut send_off: Vec<String> = Vec::new();
+        for _ in 0..9000 {
+            if g.map.name() == "CinnabarIsland" {
+                break;
+            }
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text().to_string();
+                if !send_off.contains(&t) {
+                    send_off.push(t);
+                }
+            }
+            press(&mut g, GbButton::A);
+        }
+        let text = send_off.join(" ");
+        assert!(
+            text.contains("head back to KANTO"),
+            "the scene's own send-off line: {text:.220}"
+        );
+        assert_eq!(g.map.name(), "CinnabarIsland", "the crossing docked");
+        assert_eq!(g.actor.tile(), (21, 7), "`sSeag`'s own Cinnabar tile");
+        assert_eq!(
+            g.vars.get("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F"),
+            3,
+            "the scene's own write"
+        );
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_CINNABAR_ISLAND"), 3);
+        assert!(g.has_flag("FLAG_HIDE_ONE_ISLAND_POKECENTER_BILL"));
+        // …and the street's own row takes the field the moment it lands: the
+        // good-bye, the `removeobject` (flag up) and the var the menu reads.
+        let mut goodbye: Vec<String> = Vec::new();
+        for _ in 0..4000 {
+            if let Some(d) = g.dialogue.as_ref() {
+                let t = d.text().to_string();
+                if !goodbye.contains(&t) {
+                    goodbye.push(t);
+                }
+            }
+            if g.script_run.is_none()
+                && g.dialogue.is_none()
+                && g.vars.get("VAR_MAP_SCENE_CINNABAR_ISLAND") == 4
+            {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        let text = goodbye.join(" ");
+        assert!(text.contains("TRI-PASS") && text.contains("VERMILION"),
+                "the box that names the menu's new row: {text:.240}");
+        assert_eq!(g.vars.get("VAR_MAP_SCENE_CINNABAR_ISLAND"), 4);
+        assert!(
+            g.has_flag("FLAG_HIDE_CINNABAR_BILL"),
+            "`removeobject` raised his hide flag"
+        );
+        assert!(
+            g.has_flag("FLAG_HIDE_TWO_ISLAND_GAME_CORNER_LOSTELLE")
+                && !g.has_flag("FLAG_HIDE_LOSTELLE_IN_HER_HOME"),
+            "the scene sends her home"
+        );
+        assert!(
+            on_field(&g).all(|n| n.tile().0 != 21 || !(7..=15).contains(&n.tile().1)),
+            "the pier is empty: {:?}",
+            on_field(&g).map(|n| (n.sprite_name.clone(), n.tile())).collect::<Vec<_>>()
         );
     }
 

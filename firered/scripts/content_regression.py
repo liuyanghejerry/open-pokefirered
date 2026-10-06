@@ -2833,6 +2833,157 @@ def sevii_lostelle(s):
     s.observe("the MOON STONE handed over")
 
 
+@case("sevii-return-to-kanto")
+def sevii_return_to_kanto(s):
+    """M1080: the post-game's way back to KANTO runs from the maps' own
+    scripts — One Island's Center empties out, BILL takes the player across to
+    **Cinnabar's** street, and the island harbours' Tri Pass menu gains its
+    VERMILION row.
+
+    Documented setup: the two variables the stations are armed on — the Center's
+    own at 2 (the state the METEORITE hand-over leaves, m31's edge) and
+    Cinnabar's at 2 (where m26's decline left it) — and the pair of hide flags
+    that put BILL and CELIO behind the counter.  Everything after each warp is
+    the script's own run: the four exit tiles, `LeaveOneIslandScene`,
+    `EventScript_SetSail`'s crossing to `sSeag`'s Cinnabar dock, the street's
+    `ReturnFromSeviiIslands`, and then the harbour menu the story's own
+    `VAR_MAP_SCENE_CINNABAR_ISLAND == 4` unlocks
+    (`data/scripts/seagallop.inc:3-13`)."""
+    g = s.g
+
+    def page_scene(stop, budget=1200, label=""):
+        """Page a scene out with real A presses until `stop(state)` holds."""
+        texts: list[str] = []
+        for _ in range(budget):
+            st = g.st()
+            for t in st.get("dtext") or []:
+                if t not in texts:
+                    texts.append(t)
+            if stop(st):
+                return st, texts
+            if st["mode"] == "dialog":
+                g.tap("a")
+            else:
+                g.step(6)
+        raise AssertionError(f"the scene never settled ({label}): {g.pos()} "
+                             f"{g.st().get('script')!r}")
+
+    def settled(st):
+        return (st["mode"] == "overworld" and not st.get("script")
+                and not st.get("locked"))
+
+    def sailor_menu():
+        """Talk the harbour's sailor up and hand back the open menu."""
+        g.face("down")          # he stands at (8,6), one tile south
+        g.d.press("a")
+        g.step(10)
+        for _ in range(300):
+            st = g.st()
+            mc = st.get("mchoice")
+            if mc:
+                return mc
+            if st["mode"] == "dialog":
+                g.tap("a")
+            else:
+                g.step(4)
+        raise AssertionError(f"the Tri Pass menu never opened: {g.pos()}")
+
+    g.cmd(cmd="set_var", name="VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F",
+          value=2)
+    g.cmd(cmd="set_var", name="VAR_MAP_SCENE_CINNABAR_ISLAND", value=2)
+    for flag in ("FLAG_HIDE_ONE_ISLAND_POKECENTER_BILL",
+                 "FLAG_HIDE_ONE_ISLAND_POKECENTER_CELIO"):
+        g.cmd(cmd="set_flag", name=flag, value=False)
+    g.cmd(cmd="warp", map="OneIsland_PokemonCenter_1F", x=9, y=9)
+    g.step(20)
+    g.wait("control_ready", 300)
+    require(g.st()["map"] == "OneIsland_PokemonCenter_1F",
+            f"the Center's own floor: {g.pos()}")
+    # ① The four exit tiles at x=12: the door tile (9,9) is a step west of the
+    #    southern-most one (12,9), and stepping onto it is what fires the row.
+    g.nav_to(11, 9)
+    require((g.st()["x"], g.st()["y"]) == (11, 9),
+            f"the tile before the row: {g.pos()}")
+    g.face("right")
+    g.d.press("right")
+    g.step(6)
+    for _ in range(60):
+        if g.st().get("script"):
+            break
+        g.step(4)
+    require((g.st()["x"], g.st()["y"]) == (12, 9),
+            f"the exit row's own tile: {g.pos()}")
+    require(str(g.st().get("script") or "").startswith(
+                "OneIsland_PokemonCenter_1F_EventScript_LeaveOneIsland"),
+            f"the row is the scene's own: {g.st().get('script')!r}")
+    s.observe("the exit row fired at var 2")
+    st, texts = page_scene(
+        lambda st: st["map"] == "CinnabarIsland",
+        label="the send-off and its crossing")
+    text = " ".join(" ".join(texts).split())
+    require("Oh, hey" in text, f"BILL's own opening: {text[:220]!r}")
+    require("head back to KANTO" in text,
+            f"the send-off's own line: {text[:220]!r}")
+    require("show you around" in text, f"CELIO's own promise: {text[:220]!r}")
+    require((st["x"], st["y"]) == (21, 7),
+            f"`sSeag`'s own Cinnabar dock: {g.pos()}")
+    require(g_saved_var(g, s, "VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F") == 3,
+            "the scene's own var write")
+    require("FLAG_HIDE_ONE_ISLAND_POKECENTER_BILL" in st["flags"],
+            "BILL left the counter")
+    s.observe("docked on CINNABAR's street")
+
+    # ② The street's own OnFrame row (armed at 3 by the scene that just landed
+    #    the player): BILL's good-bye, his `removeobject` and the var at 4.
+    st, texts = page_scene(
+        lambda st: settled(st)
+        and g_saved_var(g, s, "VAR_MAP_SCENE_CINNABAR_ISLAND") == 4,
+        label="the return from the SEVII ISLANDS")
+    text = " ".join(" ".join(texts).split())
+    require("TRI-PASS" in text and "VERMILION" in text,
+            f"the box that names the new row: {text[:240]!r}")
+    flags = st["flags"]
+    require("FLAG_HIDE_CINNABAR_BILL" in flags,
+            "BILL's own `removeobject` raised his hide flag")
+    require("FLAG_HIDE_TWO_ISLAND_GAME_CORNER_LOSTELLE" in flags,
+            "the scene sends LOSTELLE home")
+    require("FLAG_HIDE_LOSTELLE_IN_HER_HOME" not in flags,
+            "…and clears the flag that hid her there")
+    require(not any(n["x"] == 21 and 7 <= n["y"] <= 15 for n in g.d.npcs()),
+            f"BILL's own `removeobject` emptied the pier: {g.d.npcs()}")
+    require(not any(n["sprite"] == "seagallop" for n in g.d.npcs()),
+            f"and the boat he came on is put away: {g.d.npcs()}")
+    s.observe("the return scene ran: the island var is 4")
+
+    # ③ The gate itself, at the harbour the story sails from: the same menu
+    #    that read `TWO ISLAND / THREE ISLAND / EXIT` one var ago now starts
+    #    with VERMILION (`EventScript_ChooseDestFromOneIsland`, seagallop.inc:
+    #    3-13), and picking it sails back to KANTO — Vermilion's own pier.
+    g.cmd(cmd="warp", map="OneIsland_Harbor", x=8, y=5)
+    g.step(20)
+    g.wait("control_ready", 300)
+    mc = sailor_menu()
+    require(mc["items"] == ["VERMILION", "TWO ISLAND", "THREE ISLAND", "EXIT"],
+            f"`MULTICHOICE_SEAGALLOP_V23`'s own rows: {mc['items']}")
+    require(mc["cursor"] == 0, f"the cursor starts on VERMILION: {mc}")
+    s.observe("the Tri Pass menu's VERMILION row")
+    g.d.press("a")
+    g.step(10)
+    for _ in range(6000):
+        st = g.st()
+        if st["map"] == "VermilionCity":
+            break
+        if st["mode"] == "dialog":
+            g.tap("a")
+        else:
+            g.step(6)
+    require(g.st()["map"] == "VermilionCity",
+            f"the crossing never docked at KANTO: {g.pos()}")
+    require((g.st()["x"], g.st()["y"]) == (23, 32),
+            f"`sSeag[SEAGALLOP_VERMILION_CITY]`'s own tile: {g.pos()}")
+    s.observe("sailed ONE ISLAND -> VERMILION")
+
+
 
 def g_saved_var(g, s, name):
     """One script variable as the *save file* carries it (the debug state's own

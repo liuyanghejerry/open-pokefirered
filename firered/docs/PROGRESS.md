@@ -3,7 +3,40 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1079，2026-10-06）：m31 开线 —— 二岛游戏厅 → 三岛比克 → Berry Forest 救 Lostelle**
+**当前状态（M1080，2026-10-06）：m32 开线 —— 回关都收尾（Bill 送船 + 红莲街头的 `ReturnFromSeviiIslands`）**
+—— 后日谈第三段，腿从 `m31_lostelle` 档起跑，五站全走：
+**①二岛游戏厅出门**（门 (5,8)，房间唯一的 warp）→ 二岛港的水手 Tri Pass 菜单选 ONE ISLAND；
+**②一岛港**（船靠上时玩家正站在水手旁边）先读一次菜单当**门的前一侧**：
+`['TWO ISLAND','THREE ISLAND','EXIT']` —— 三行、没有 VERMILION；
+**③一岛街 → PC → 四格（x=12、y=6..9，门 `VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F == 2`）**
+踩上去，`LeaveOneIslandScene` 整场开演（BILL 的 "Oh, hey!"、按 `VAR_TEMP_1` 的四支走位、
+CELIO 的承诺、两人出门）→ `setflag FLAG_HIDE_ONE_ISLAND_POKECENTER_BILL`、
+`…PC… = 3`、`clearflag FLAG_HIDE_CINNABAR_BILL`、`VAR_MAP_SCENE_CINNABAR_ISLAND = 3`
+→ `EventScript_SetSail`；
+**④渡轮落红莲街头 (21,7)** —— `sSeag[SEAGALLOP_CINNABAR_ISLAND]`，**不是枯叶**；
+**⑤红莲的 OnFrame 行（var 3）`…_ReturnFromSeviiIslands`**：那句 "…you can always take
+a ferry there from VERMILION PORT"、BILL 六步下码头 + `removeobject`、var → **4**、
+LOSTELLE 两个旗标翻转。**这五站现在全是数据自己的脚本**，腿只按键。
+`VAR_MAP_SCENE_CINNABAR_ISLAND == 4` 正是三座岛港菜单位里 **VERMILION 行**的门
+（`EventScript_ChooseDestFromOneIsland` 的 `goto_if_ge`）："一岛港坐船回 VERMILION"
+由内容用例 `sevii-return-to-kanto` 走满（读菜单 → 选 VERMILION → 落枯叶码头 (23,32)），
+腿把门的前一侧与变量夹住。**顺带修掉两处"进门即清旗标"的双击火**：二岛游戏厅的痞子
+（他把 (5,8) 那扇唯一的门堵住 —— 本片腿的第一个拦路虎，实测 `plan stale`）与红莲的
+三个旗标（BILL 与那条船每次回红莲都重新站回码头，本片腿落地就抓到）；M1079 让这些
+场景都跑数据之后，"进门即现"就成了第二遍。调试面 +1：`mchoice.items`（菜单行的**文本**，
+菜单门的两张表只差一行，光数行数说不清）。app **1650 → 1653 passed / 0 failed /
+11 ignored**（+3 条新测、0 删），data **326 不动**；内容**新增 `sevii-return-to-kanto`
+（第 43 例）**。门控（全实测，报告 `/tmp/m1080/gates/`）：m32 单腿 **PASS 3.2 s /
+0 战 / 0 白屏**、旧腿两条（`m29→m30` 9.2 s、`m25→m26` 49.8 s，后者正是红莲旗标那处
+改动的当事人）、覆盖数字**全不动**（本片没加命令/special；四格与两行早就是 runnable 的）、
+内容 **43/43**（85 s）、oracle **79/79 严格**（唯一非零仍是 `battle_transition_trainer`
+的 2 px 老账）、**并行门 37 段 / 32/32 里程碑 PASS**（1038.2 s、872 战 / 23 白屏、
+`failed: []`）、电池 **22 阶段全 PASS / 43 分 31 秒**；
+抓档沿用 M1079 的口径：`--write-set` 尾段把 m31 重抓（37123 → 37196 bytes）+ m32 新增
+（37282 bytes），m01…m30 **逐字节与 M1079 那套相同**，manifest 89 条逐条核对
+（provenance 写在 `command` 里）——逐条账见 `docs/regression-m1080/notes.md`。
+
+**上一轮（M1079，2026-10-06）：m31 开线 —— 二岛游戏厅 → 三岛比克 → Berry Forest 救 Lostelle**
 —— 后日谈第二段，腿从 `m30_sevii_first_trip` 档起跑，六站全走：
 **①一岛港的水手菜单（Tri Pass）**选 TWO ISLAND → `TwoIsland_Harbor (8,5)`；
 **②二岛 Joyful Game Corner**：一进门 `OnFrame` 行 0 就开演（Daddy 踱步、五段台词、

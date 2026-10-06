@@ -1,14 +1,14 @@
 {
   "kind": "playthrough-checkpoints",
-  "engine_commit": "ebd13036fd605cbd7dc7d79a7099b92cfb46d48d",
-  "captured_at": "2026-10-06T14:33:09+08:00",
+  "engine_commit": "4c4eb6ba (m01\u2026m30 inherited from M1079's set, captured from ebd13036)",
+  "captured_at": "2026-10-06T15:23:34+08:00",
   "captured_from": "/Users/liuyanghe02/develop/open-pokefirered/firered",
-  "command": "python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --output /tmp/m1079/capture3 (--from m28_indigo --until m31_lostelle --write-set \u8865\u5c3e)",
-  "capture_output": "/tmp/m1079/capture3",
+  "command": "python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --output /tmp/m1079/capture3 (M1079: \u7ebf\u6027 take-3 \u5230 28/31 + --from m28_indigo --until m31_lostelle --write-set \u8865\u5c3e) ; M1080 \u5c3e\u6bb5: --from m30_sevii_first_trip --until m32_return_to_kanto --write-set --output /tmp/m1080/capture (m31 \u91cd\u6293 + m32 \u65b0\u589e\uff1bm01\u2026m30 \u9010\u5b57\u8282\u4e0d\u53d8)",
+  "capture_output": "/tmp/m1079/capture3 + /tmp/m1080/capture",
   "status": "pass",
   "segment_run": true,
-  "wall_seconds": 10703.0,
-  "battles": 893,
+  "wall_seconds": 10750.7,
+  "battles": 919,
   "whiteouts": 47,
   "checkpoints": [
     {
@@ -971,16 +971,27 @@
     {
       "id": "m31_lostelle",
       "file": "m31_lostelle.json",
-      "bytes": 37123,
-      "sha256": "ce2c47f9709f",
+      "bytes": 37196,
+      "sha256": "dc01c7a01001b3a5c8def809cb9384472ad47739771a5834cffdb3dfb9b83544",
       "map": "TwoIsland_JoyfulGameCorner",
       "x": 5,
       "y": 6,
-      "wall_seconds": 0.0,
-      "leg_seconds": 0.0
+      "wall_seconds": 44.3,
+      "leg_seconds": 44.3
+    },
+    {
+      "id": "m32_return_to_kanto",
+      "file": "m32_return_to_kanto.json",
+      "bytes": 37282,
+      "sha256": "40cde0757b5274006e3eba47b9e72a676085a628ecc4c9359f22b4cfb45386c9",
+      "map": "CinnabarIsland",
+      "x": 21,
+      "y": 7,
+      "wall_seconds": 47.7,
+      "leg_seconds": 3.4
     }
   ],
-  "checkpoint_count": 88,
+  "checkpoint_count": 89,
   "resume_one": "python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --from <MID> --until <MID> --output <empty dir>",
   "resume_parallel": "python3 scripts/playthrough_parallel.py --checkpoints scripts/playthrough-checkpoints --jobs 4 --output <empty dir>",
   "recapture_when": [

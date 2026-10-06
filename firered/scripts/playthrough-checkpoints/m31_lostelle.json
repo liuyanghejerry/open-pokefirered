@@ -6,14 +6,14 @@
   "party": [
     {
       "species": "CHARIZARD",
-      "level": 75,
-      "max_hp": 208,
-      "hp": 167,
-      "attack": 148,
-      "defense": 131,
-      "speed": 202,
-      "sp_atk": 181,
-      "sp_def": 133,
+      "level": 76,
+      "max_hp": 210,
+      "hp": 174,
+      "attack": 150,
+      "defense": 133,
+      "speed": 204,
+      "sp_atk": 183,
+      "sp_def": 134,
       "type_ids": [
         10,
         2
@@ -21,7 +21,7 @@
       "moves": [
         [
           "SCRATCH",
-          23
+          21
         ],
         [
           "CUT",
@@ -33,11 +33,11 @@
         ],
         [
           "METAL_CLAW",
-          32
+          21
         ]
       ],
-      "status": "None",
-      "exp": 446464,
+      "status": "Paralysis",
+      "exp": 448191,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -49,7 +49,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": true,
-      "friendship": 229,
+      "friendship": 230,
       "ivs": [
         0,
         0,
@@ -89,7 +89,7 @@
       "species": "ODDISH",
       "level": 20,
       "max_hp": 51,
-      "hp": 51,
+      "hp": 50,
       "attack": 25,
       "defense": 33,
       "speed": 19,
@@ -127,7 +127,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": true,
-      "friendship": 237,
+      "friendship": 236,
       "ivs": [
         16,
         15,
@@ -205,7 +205,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": true,
-      "friendship": 238,
+      "friendship": 237,
       "ivs": [
         18,
         8,
@@ -357,7 +357,7 @@
       "female": true,
       "held_item": null,
       "champion_ribbon": true,
-      "friendship": 218,
+      "friendship": 217,
       "ivs": [
         15,
         28,
@@ -461,6 +461,10 @@
         9
       ],
       [
+        "ANTIDOTE",
+        1
+      ],
+      [
         "SUPER_POTION",
         2
       ],
@@ -474,7 +478,7 @@
       ],
       [
         "HYPER_POTION",
-        60
+        61
       ],
       [
         "REVIVE",
@@ -677,12 +681,11 @@
     "BIKER_GOON_3",
     "CUE_BALL_PAXTON",
     "TWINS_JOY_MEG",
-    "AROMA_LADY_VIOLET",
-    "AROMA_LADY_NIKKI"
+    "AROMA_LADY_VIOLET"
   ],
   "picked_items": [],
   "ledges_hopped": 4,
-  "money": 43874,
+  "money": 42838,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -862,6 +865,7 @@
     "FLAG_HIDE_CREDITS_RIVAL",
     "FLAG_HIDE_CREDITS_OAK",
     "FLAG_HIDE_LORELEI_IN_HER_HOUSE",
+    "FLAG_HIDE_TWO_ISLAND_GAME_CORNER_BIKER",
     "FLAG_HIDE_LOSTELLE_IN_HER_HOME",
     "FLAG_HIDE_FOUR_ISLAND_RIVAL",
     "FLAG_HIDE_DOTTED_HOLE_SCIENTIST",
@@ -1232,6 +1236,7 @@
     "FLAG_HIDE_TOWER_ROCKET_2",
     "FLAG_HIDE_TOWER_ROCKET_3",
     "FLAG_HIDE_TOWN_MAP",
+    "FLAG_HIDE_TWO_ISLAND_GAME_CORNER_BIKER",
     "FLAG_HIDE_VICTORY_ROAD_2F_BOULDER",
     "FLAG_OPENED_START_MENU",
     "FLAG_PALLET_LADY_NOT_BLOCKING_SIGN",
@@ -1732,7 +1737,7 @@
     4
   ],
   "total_steps": 69964,
-  "play_frames": 10126249,
+  "play_frames": 10138574,
   "roamer": null,
   "vs_seeker_steps": 100,
   "rematch_wins": [
@@ -1946,10 +1951,6 @@
     ],
     [
       "AROMA_LADY_VIOLET",
-      1
-    ],
-    [
-      "AROMA_LADY_NIKKI",
       1
     ]
   ],
