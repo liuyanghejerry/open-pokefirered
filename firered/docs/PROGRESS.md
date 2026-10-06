@@ -3,7 +3,30 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1081，2026-10-06）：m33 开线 —— Oak 全国图鉴升级（"按 species 去重地真抓"）**
+**当前状态（M1082，2026-10-07）：Dunsparce 隧道的两态合一 —— `OnTransition` 交还给原作**
+—— M1081 §7.3 的作业单：端口那两台写者（`apply_map_onload` 的挖开布局、
+`spawn_npcs` 的 `MoveProspectorToWall`）原来读端口自己的战后标记
+`national_dex_ready`，而原作那一行问的是 `specialvar VAR_RESULT,
+IsNationalPokedexEnabled`（`ThreeIsland_DunsparceTunnel/scripts.inc:5-20`）——
+**三处状态术语第一次统一**：新 free fn `national_dex_enabled(story_flags, vars)`
+（`VAR_NATIONAL_DEX == 0x6258 && FLAG_SYS_NATIONAL_DEX`），两台写者改读它，
+`MAP_SCRIPTS_HAND_WRITTEN` 里那一条**删掉**，整族 map script 开始按数据跑。
+`SpawnState` 为此增 `vars` 字段（3 处构造）。
+新内容用例 `dunsparce-tunnel-national-dex`（第 45 例）走编译行并读它自己的证人
+（`setworldmapflag`，端口里只有脚本写它）：m33 档（三件套齐）→ 挖开、prospector
+(23,2)；只有 `national_dex_ready` → 未挖开、prospector (6,3)、通道仍堵；
+旗标在而 var 不在 → **仍未挖开**（配对才算数）。
+**门控（实测）**：app **1654**（改的是既有 `dunsparce_prospector_nugget` 的对照臂，
+条数不变）/ data **326**、0 failed；内容 **45/45**（88 s，新例 0.5 s）；oracle
+79 场景严格 `needs_review=[]`；并行门 **43 段 = 33/33**、976 战/23 白屏、最慢段
+791.7 s（与 M1081 逐项相同）；电池 **22 阶段 50 分 31 秒 exit 0**。
+顺带查清 M1081 §7.1.1 的第一条：**宝可梦塔 2F 的"单向口袋"不是端口缺陷** ——
+`map.bin` 与原作逐字节相同，格子上口袋的出口本来就是 (4,10) 那格楼梯；
+是驱动 `NAV_BLOCKED = set("#lwa~")` 把 `w`（站立 warp）当墙，`nav_to` 因此
+"进得去出不来"（复现了四条 `no path`）。要补的是驱动的一条"终点是 warp 格"的
+走法（`enter_warp` 已是那个形状），`docs/regression-m1082/notes.md` §4 有完整账。
+
+**上一片（M1081，2026-10-06）：m33 开线 —— Oak 全国图鉴升级（"按 species 去重地真抓"）**
 —— 本片把两件事一起做了：**任务 A** 是驱动里第一套"真抓"的腿部件
 （`playthrough_frlg.py` 的 catch-tour 块：`hunt` / `fish_new` / `catch_ball` /
 `grass_patch` / `page_caught_mon`，按 `assets/pokedex.json` 的 `catch_rate` 挑球、

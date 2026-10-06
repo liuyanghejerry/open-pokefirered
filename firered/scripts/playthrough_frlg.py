@@ -17774,9 +17774,11 @@ def m32_return_to_kanto(g, ev, resume=None):
 # `IsNationalPokedexEnabled`.  The leg reads both *before* the scene — the
 # marker is up (the league is done) and the flag is not (Oak has not spoken) —
 # and both after it, so the upgrade is the thing that raised the flag and
-# nothing here re-raises the marker.  The Dunsparce Tunnel's port-side writers
-# still read the port's marker (M1079 §6.1), which is the one place the two
-# are not yet the same state; that table entry stays until they are.
+# nothing here re-raises the marker.  The Dunsparce Tunnel's two port-side
+# writers used to read the port's marker instead (M1079 §6.1); M1082 moved them
+# onto this same rule and let the map's compiled `OnTransition` run, so the two
+# spellings are the same state everywhere the field asks.  The control lives in
+# the content case `dunsparce-tunnel-national-dex`.
 M33_ALREADY = ("CHARMANDER", "CHARMELEON", "CHARIZARD", "PIDGEY", "RATTATA",
                "RATICATE", "ODDISH", "KRABBY")
 M33_LAB_DOOR = (16, 13)          # the lab's own door tile on Pallet's street

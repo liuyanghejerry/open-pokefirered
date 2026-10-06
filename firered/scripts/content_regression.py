@@ -3182,6 +3182,76 @@ def sevii_first_trip(s):
     s.observe("the meeting done")
 
 
+@case("dunsparce-tunnel-national-dex")
+def dunsparce_tunnel_national_dex(s):
+    """M1082: the Dunsparce Tunnel's own `OnTransition` is the ROM's again.
+
+    The map sat behind `MAP_SCRIPTS_HAND_WRITTEN` since M1079, with two
+    port-side writers standing in for its question
+    (`data/maps/ThreeIsland_DunsparceTunnel/scripts.inc:5-20`:
+    `specialvar VAR_RESULT, IsNationalPokedexEnabled` →
+    `setmaplayoutindex LAYOUT_…_DUG_OUT` or `setobjectxyperm
+    LOCALID_PROSPECTOR, 6, 3` + `setobjectmovementtype … FACE_RIGHT`).  M1081
+    made Oak's scene write the ROM's var/flag pair together, and this slice
+    moved both writers onto the same rule — so the case drives the two states
+    through the **compiled row** and reads what the row itself did: its first
+    statement `setworldmapflag FLAG_WORLD_MAP_THREE_ISLAND_DUNSPARCE_TUNNEL`
+    is the witness that the family ran at all (nothing else writes it, M587),
+    and the two halves are then the layout and the prospector's tile.
+
+    Documented setup only: the save's National-Dex pair (what Oak's scene
+    leaves) and, as the control, the port's own Hall-of-Fame marker
+    (`national_dex_ready`) on its own — the divergence M1079 §6.1 left open
+    must not dig the room out any more."""
+    g = s.g
+    witness = "FLAG_WORLD_MAP_THREE_ISLAND_DUNSPARCE_TUNNEL"
+
+    def enter():
+        g.cmd(cmd="warp", map="PalletTown", x=8, y=12)
+        g.step(10)
+        g.cmd(cmd="warp", map="ThreeIsland_DunsparceTunnel", x=5, y=3)
+        g.step(16)
+        require(g.st()["map"] == "ThreeIsland_DunsparceTunnel",
+                f"the tunnel's own floor: {g.pos()}")
+        return g.st()
+
+    def prospector():
+        return [(n["x"], n["y"]) for n in g.d.npcs()
+                if n.get("script") == "ThreeIsland_DunsparceTunnel_EventScript_Prospector"]
+
+    def corridor_open():
+        return g.grid()["grid"][4][25] != "#"
+
+    # Control: the port's marker up, the ROM's pair down.
+    g.cmd(cmd="set_flag", name="FLAG_SYS_NATIONAL_DEX", value=False)
+    g.cmd(cmd="set_var", name="VAR_NATIONAL_DEX", value=0)
+    g.cmd(cmd="set_flag", name="national_dex_ready", value=True)
+    st = enter()
+    require(witness in st["flags"],
+            "the OnTransition's own setworldmapflag — the family has to run")
+    require(prospector() == [(6, 3)],
+            f"pre-Dex the prospector waits by the west wall: {prospector()}")
+    require(not corridor_open(), "and the dug-out corridor stays shut")
+    s.observe("pre-Dex: the marker alone leaves the room undug")
+
+    # The ROM's pair — the two halves of `EnableNationalPokedex` (M1081).
+    g.cmd(cmd="set_var", name="VAR_NATIONAL_DEX", value=0x6258)
+    g.cmd(cmd="set_flag", name="FLAG_SYS_NATIONAL_DEX", value=True)
+    enter()
+    require(prospector() == [(23, 2)],
+            f"post-Dex the prospector is back at his dig: {prospector()}")
+    require(corridor_open(), "the dug-out east corridor is open")
+    s.observe("post-Dex: the pair opens the room")
+
+    # …and the pair is the *pair*: the flag without the var is still no.
+    g.cmd(cmd="set_var", name="VAR_NATIONAL_DEX", value=0)
+    enter()
+    require(prospector() == [(6, 3)],
+            f"the flag without its var is not the state: {prospector()}")
+    require(not corridor_open(), "…and the corridor shuts again")
+    s.observe("flag without the var: undug")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--only", help="comma-separated case IDs")
