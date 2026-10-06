@@ -18105,6 +18105,33 @@ def leave_map_by_warp(g, dest_map, item=None, tries=30):
     return g.st()
 
 
+def center_restock(g, door, center_map, stand=(7, 4), pp_floor=0.5,
+                   hp_floor=0.6):
+    """A player's own habit between stops: when the lead's **PP** (or its bar)
+    has run down, walk into the town's Center and take the heal.
+
+    The Center is the only thing that restores PP on a fresh capture — the bag
+    carries no PP item and the marts sell none, and the tour's own lead is
+    what has to carry a chain of ~30 battles (M1084; M1083 §5's whiteouts were
+    exactly this: CHARIZARD's SCRATCH/CUT/STRENGTH/METAL_CLAW are 115 PP all
+    told, and the party fainted on the far side of the Tower with them spent).
+    Returns whether the trip happened."""
+    party = (g.st().get("party") or [])
+    if not party:
+        return False
+    lead = party[0]
+    hp_frac = lead["hp"] / max(1, lead["max"])
+    pp_frac = g.pp_frac()
+    if pp_frac > pp_floor and hp_frac > hp_floor:
+        return False
+    before = g.pp_left()
+    heal_at_center(g, door, "up", center_map, stand=stand)
+    leave_center(g)
+    print(f"  [restock] {lead['sp']} at {pp_frac:.0%} PP / {hp_frac:.0%} HP "
+          f"-> {g.pp_left()} PP ({before} before)", flush=True)
+    return True
+
+
 def the_tower(g, tour, item=None, mark=None):
     """Lavender's Pokémon Tower up to 7F and back — its own table is GASTLY
     (20), CUBONE (5) and 7F's HAUNTER (ten), one stair above `tower_climb`'s
@@ -18512,10 +18539,10 @@ def m33_national_dex(g, ev, resume=None):
         # The tour's lead burns a move's PP every fight or two and the bag
         # carries no PP item: the Center is the only thing that restocks it
         # (M1083 — the parallel gate's own m33g segment fainted with the lead
-        # on Struggle recoil).  Pewter is the last Center before Mt Moon.
-        heal_at_center(g, PEWTER_CENTER_DOOR, "up",
-                       "PewterCity_PokemonCenter_1F", stand=(7, 4))
-        leave_center(g)
+        # on Struggle recoil).  Pewter is the last Center before Mt Moon, so
+        # the restock policy asks there (M1084: it only walks in when the
+        # lead's PP or bar has actually run down).
+        center_restock(g, PEWTER_CENTER_DOOR, "PewterCity_PokemonCenter_1F")
         pewter_to_route3(g)
         tour(["JIGGLYPUFF", "NIDORAN_M", "NIDORAN_F"], map_name="Route3",
              laps=300)
@@ -18577,12 +18604,10 @@ def m33_national_dex(g, ev, resume=None):
         """Route 9 and 10, Rock Tunnel's own crossing, and Lavender Town."""
         st = g.st()
         require(st["map"] == "VermilionCity", f"Vermilion's street: {g.pos()}")
-        # …and the same restock at Vermilion's own counter before the longest
-        # stretch without a Center (Route 9, 10, the plant detour and Rock
-        # Tunnel: M1083)
-        heal_at_center(g, VERMILION_CENTER_DOOR, "up",
-                       "VermilionCity_PokemonCenter_1F", stand=(7, 4))
-        leave_center(g)
+        # …and the same question at Vermilion's own counter before the
+        # longest stretch without a Center (Route 9, 10, the plant detour and
+        # Rock Tunnel: M1083/M1084)
+        center_restock(g, VERMILION_CENTER_DOOR, "VermilionCity_PokemonCenter_1F")
         road_to_cerulean(g, road_item(g))
         cerulean_to_route9(g, road_item(g))
         route9_cross(g, road_item(g))
@@ -18639,6 +18664,10 @@ def m33_national_dex(g, ev, resume=None):
         road_to_lavender(g, road_item(g))
         st = g.st()
         require(st["map"] == "LavenderTown", f"Lavender: {g.pos()}")
+        # The longest stretch of the tour starts here (Route 12..15, Fuchsia,
+        # Route 18/19/20, Seafoam): the lead restocks at the town's own counter
+        # before it (M1084 — this is the stretch M1083's whiteouts died on).
+        center_restock(g, LAVENDER_CENTER_DOOR, "LavenderTown_PokemonCenter_1F")
         # The Tower stop lives in `the_pallet` (the next part): the leg wakes in
         # Lavender and walks it before the road south, so the m33j boundary
         # keeps the state m22's own chapter left (M1083).
