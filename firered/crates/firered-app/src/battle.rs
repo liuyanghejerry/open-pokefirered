@@ -4290,6 +4290,35 @@ impl Battle {
         self.switch_msg.as_deref()
     }
 
+    /// The same line for the **debug server** (M1079): a driver walking the
+    /// party screen has to see *why* a row was refused (`… has no energy left
+    /// to battle!`, `… is already in battle!`, `…'s … prevents switching!`) —
+    /// the screen stays up on a refusal, so a driver that only mashes A there
+    /// spins forever (the m29 ladder's own hang: `switch_cursor` parked, the
+    /// phase never leaving `switch`).
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_switch_msg_dbg(&self) -> Option<String> {
+        self.switch_msg.clone()
+    }
+
+    /// The battle's **own** copy of the party, in the party screen's order
+    /// (M1079): `(name, hp, max)` per row.  The debug state's top-level
+    /// `party` is the *field's* frozen pre-battle order — a faint's
+    /// `AutoSwitchBackup` and every switch permute this clone
+    /// (`Battle::new_trainer(&self.pokedex, self.party.clone(), …)`), so a
+    /// driver that has to send a particular mon in can only read the row from
+    /// here.  Without it the m29 ladder's driver kept aiming at the row its
+    /// own bookkeeping thought held the lead, hit "… has no energy left to
+    /// battle!" every time, and either hung (take‑1) or spent a turn per
+    /// attempt switching in the wrong body (the loop).
+    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
+    pub(crate) fn debug_party_rows_dbg(&self) -> Vec<(String, u16, u16)> {
+        self.party
+            .iter()
+            .map(|m| (m.display_name().to_string(), m.hp, m.max_hp))
+            .collect()
+    }
+
     /// Test helper: whether the message box is waiting for a press.
     #[cfg(test)]
     pub fn debug_message_waits_for_a(&self) -> bool {

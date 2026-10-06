@@ -485,15 +485,23 @@ class Game:
         pays to bring the right body into the matchup (M592's rival ambush:
         the fire lead steps aside for the EKANS against SQUIRTLE).
 
-        A fainted slot is refused by the screen itself
-        (`TrySwitchInPokemon`'s own "has no energy" line), which would leave
-        the cursor parked on it while every A press does nothing — so the
-        check is up front."""
+        A refused row leaves the party screen **up** with its own line
+        (`TrySwitchInPokemon`'s "… has no energy left to battle!" / "… is
+        already in battle!" / "…'s … prevents switching!"), so mashing A there
+        spins forever: M1079's m29 ladder parked on `switch_cursor: 2` with the
+        phase never leaving `switch` and died on "the switch never resolved".
+        A player reads that line and picks another mon, so the walk does the
+        same — the refusal (`switch_msg`, the debug state's own field) sends
+        the cursor on to the next live row, and only a screen that refuses
+        *every* row fails. The `slot` argument is the row the caller wants
+        **first**; the return value is the row that actually went in."""
         require(slot > 0, "slot 0 is already in battle")
         party = self.st()["party"]
         require(slot < len(party) and party[slot]["hp"] > 0,
                 f"slot {slot} has no energy left to battle")
         self.battle_action("POKEMON")
+        refused: set[int] = set()
+        want = slot
         for _ in range(tries):
             b = self.battle_state()
             if not b:
@@ -502,17 +510,39 @@ class Game:
                 self.tap("a")            # intro pages / a resolving turn
                 continue
             cur = b.get("switch_cursor", 0)
-            if cur == slot:
+            if cur != want:
+                # DOWN walks 0 -> 1 -> … -> CANCEL -> 0 (`switch_cursor`).
+                self.d.press("down")
+                self.step(4)
+                continue
+            self.tap("a")
+            for _ in range(tries):
+                b = self.battle_state()
+                if not b or b.get("phase") == "menu":
+                    return cur
+                line = (b.get("switch_msg") or "").strip()
+                if line:
+                    # the row was turned down — the screen is still up, so the
+                    # next live row is the answer (the caller's slot first)
+                    refused.add(cur)
+                    print(f"  [battle] the party row {cur} was refused "
+                          f"({line.splitlines()[0]})", flush=True)
+                    nxt = next((r for r in range(1, len(party))
+                                if r not in refused and r != cur
+                                and party[r]["hp"] > 0
+                                and f"{party[r].get('sp')}" not in line), None)
+                    if nxt is None:
+                        raise AssertionError(
+                            f"every party row was refused ({sorted(refused)}); "
+                            f"the last line was {line!r}")
+                    want = nxt
+                    break
                 self.tap("a")
-                for _ in range(tries):
-                    b = self.battle_state()
-                    if not b or b.get("phase") == "menu":
-                        return
-                    self.tap("a")
-                raise AssertionError("the switch never resolved")
-            # DOWN walks 0 -> 1 -> … -> CANCEL -> 0 (`switch_cursor`).
-            self.d.press("down")
-            self.step(4)
+            else:
+                raise AssertionError(
+                    f"the switch never resolved (row {cur}, "
+                    f"phase {(self.battle_state() or {}).get('phase')})")
+            continue
         raise AssertionError(f"the party screen never reached slot {slot}")
 
     def revive_in_battle(self, item="REVIVE", tries=300):

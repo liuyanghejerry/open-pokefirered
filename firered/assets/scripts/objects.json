@@ -692,7 +692,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1235,
+ "runnable": 1238,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "gap": null,
@@ -137510,7 +137510,7 @@
    }
   },
   "SevenIsland_House_Room1_EventScript_OldWoman": {
-   "gap": "special Field_AskSaveTheGame",
+   "gap": "special ChooseHalfPartyForBattle",
    "runnable": false,
    "stmts": {
     "EventScript_AskSaveGame": [
@@ -158856,8 +158856,8 @@
    }
   },
   "ThreeIsland_BerryForest_EventScript_Lostelle": {
-   "gap": "special BufferBigGuyOrBigGirlString",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_BufferBerryPouch": [
      [
@@ -162639,8 +162639,8 @@
    }
   },
   "ThreeIsland_House1_EventScript_Lostelle": {
-   "gap": "special BufferBigGuyOrBigGirlString",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "ThreeIsland_House1_EventScript_Lostelle": [
      [
@@ -167986,8 +167986,8 @@
    }
   },
   "TwoIsland_JoyfulGameCorner_EventScript_LostellesDaddy": {
-   "gap": "command messageautoscroll",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "CableClub_EventScript_AbortMinigame": [
      [
@@ -182700,6 +182700,7 @@
   "doweather",
   "dowildbattle",
   "end",
+  "erasebox",
   "faceplayer",
   "fadedefaultbgm",
   "fadeinbgm",
@@ -182731,10 +182732,12 @@
   "hidecoinsbox",
   "hidemoneybox",
   "hidemonpic",
+  "hideobjectat",
   "incrementgamestat",
   "lock",
   "lockall",
   "message",
+  "messageautoscroll",
   "msgbox",
   "msgreceiveditem",
   "multichoice",
@@ -182759,8 +182762,10 @@
   "return",
   "savebgm",
   "setdynamicwarp",
+  "setescapewarp",
   "setfieldeffectargument",
   "setflag",
+  "setmaplayoutindex",
   "setmetatile",
   "setmonmove",
   "setobjectmovementtype",

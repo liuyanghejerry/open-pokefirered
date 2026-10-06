@@ -654,7 +654,7 @@
   }
  },
  "maps_seen": 163,
- "runnable": 185,
+ "runnable": 192,
  "scripts": {
   "BirthIsland_Exterior_OnResume": {
    "gap": null,
@@ -829,8 +829,8 @@
    }
   },
   "CableClub_OnFrame": {
-   "gap": "special QuestLog_StartRecordingInputsAfterDeferredEvent",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "CableClub_EventScript_CloseDirectCornerBarrier": [
      [
@@ -16666,8 +16666,8 @@
    }
   },
   "SeafoamIslands_B3F_OnTransition": {
-   "gap": "command setmaplayoutindex",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "SeafoamIslands_B3F_EventScript_AddBoulderPresent": [
      [
@@ -17131,8 +17131,8 @@
    }
   },
   "SeafoamIslands_B4F_OnTransition": {
-   "gap": "command setmaplayoutindex",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "SeafoamIslands_B4F_EventScript_AddBoulderPresent": [
      [
@@ -17570,7 +17570,7 @@
    }
   },
   "SevenIsland_House_Room1_OnTransition": {
-   "gap": "command setmaplayoutindex",
+   "gap": "special ValidateEReaderTrainer",
    "runnable": false,
    "stmts": {
     "SevenIsland_House_Room1_EventScript_MoveOldWomanToDoor": [
@@ -20041,8 +20041,8 @@
    }
   },
   "SixIsland_PatternBush_OnTransition": {
-   "gap": "command setescapewarp",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "SixIsland_PatternBush_EventScript_SetEscapeLeftExit": [
      [
@@ -20500,8 +20500,8 @@
    }
   },
   "ThreeIsland_BerryForest_OnTransition": {
-   "gap": "command setescapewarp",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "ThreeIsland_BerryForest_OnTransition": [
      [
@@ -20526,8 +20526,8 @@
    }
   },
   "ThreeIsland_DunsparceTunnel_OnTransition": {
-   "gap": "command setmaplayoutindex",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "ThreeIsland_DunsparceTunnel_EventScript_MoveProspectorToWall": [
      [
@@ -23422,8 +23422,8 @@
    }
   },
   "TwoIsland_JoyfulGameCorner_OnFrame": {
-   "gap": "special QuestLog_StartRecordingInputsAfterDeferredEvent",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "CableClub_EventScript_CloseGameCornerBarrier": [
      [

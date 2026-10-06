@@ -6,14 +6,14 @@
   "party": [
     {
       "species": "CHARIZARD",
-      "level": 73,
-      "max_hp": 202,
-      "hp": 157,
-      "attack": 144,
-      "defense": 128,
-      "speed": 196,
-      "sp_atk": 176,
-      "sp_def": 129,
+      "level": 74,
+      "max_hp": 205,
+      "hp": 82,
+      "attack": 146,
+      "defense": 130,
+      "speed": 199,
+      "sp_atk": 178,
+      "sp_def": 131,
       "type_ids": [
         10,
         2
@@ -29,15 +29,15 @@
         ],
         [
           "STRENGTH",
-          8
+          3
         ],
         [
           "METAL_CLAW",
-          32
+          33
         ]
       ],
       "status": "None",
-      "exp": 403352,
+      "exp": 424780,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -49,7 +49,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 225,
+      "friendship": 227,
       "ivs": [
         0,
         0,
@@ -127,7 +127,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 235,
+      "friendship": 233,
       "ivs": [
         16,
         15,
@@ -482,11 +482,11 @@
       ],
       [
         "HYPER_POTION",
-        88
+        74
       ],
       [
         "REVIVE",
-        10
+        8
       ],
       [
         "FULL_HEAL",
@@ -494,15 +494,15 @@
       ],
       [
         "X_ATTACK",
-        84
+        72
       ],
       [
         "GUARD_SPEC",
-        10
+        6
       ],
       [
         "X_DEFEND",
-        20
+        12
       ]
     ],
     "kind": "Field"
@@ -661,7 +661,7 @@
   ],
   "picked_items": [],
   "ledges_hopped": 4,
-  "money": 20090,
+  "money": 13250,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -1010,10 +1010,10 @@
     "FLAG_WORLD_MAP_POKEMON_LEAGUE_LORELEIS_ROOM",
     "fame_LORELEI_0",
     "fame_LORELEI_1",
-    "FLAG_DEFEATED_LORELEI",
-    "FLAG_TEMP_2",
     "fame_BRUNO_0",
     "fame_BRUNO_1",
+    "FLAG_DEFEATED_LORELEI",
+    "FLAG_TEMP_2",
     "FLAG_TEMP_3",
     "FLAG_DEFEATED_BRUNO",
     "FLAG_TEMP_4"
@@ -1343,7 +1343,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      0
+      2
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1609,8 +1609,8 @@
     13,
     12
   ],
-  "total_steps": 69149,
-  "play_frames": 10045913,
+  "total_steps": 69221,
+  "play_frames": 10081750,
   "roamer": null,
   "vs_seeker_steps": 100,
   "rematch_wins": [

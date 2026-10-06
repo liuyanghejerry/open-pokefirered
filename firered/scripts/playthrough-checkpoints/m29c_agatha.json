@@ -6,14 +6,14 @@
   "party": [
     {
       "species": "CHARIZARD",
-      "level": 74,
-      "max_hp": 205,
-      "hp": 89,
-      "attack": 146,
-      "defense": 130,
-      "speed": 199,
-      "sp_atk": 178,
-      "sp_def": 131,
+      "level": 75,
+      "max_hp": 208,
+      "hp": 106,
+      "attack": 148,
+      "defense": 131,
+      "speed": 202,
+      "sp_atk": 181,
+      "sp_def": 133,
       "type_ids": [
         10,
         2
@@ -29,15 +29,15 @@
         ],
         [
           "STRENGTH",
-          6
+          1
         ],
         [
           "METAL_CLAW",
-          28
+          30
         ]
       ],
-      "status": "Poison",
-      "exp": 413083,
+      "status": "None",
+      "exp": 434511,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -49,7 +49,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 227,
+      "friendship": 229,
       "ivs": [
         0,
         0,
@@ -127,7 +127,7 @@
       "female": false,
       "held_item": null,
       "champion_ribbon": false,
-      "friendship": 235,
+      "friendship": 233,
       "ivs": [
         16,
         15,
@@ -482,11 +482,11 @@
       ],
       [
         "HYPER_POTION",
-        81
+        70
       ],
       [
         "REVIVE",
-        10
+        8
       ],
       [
         "FULL_HEAL",
@@ -494,15 +494,15 @@
       ],
       [
         "X_ATTACK",
-        78
+        68
       ],
       [
         "GUARD_SPEC",
-        9
+        5
       ],
       [
         "X_DEFEND",
-        18
+        10
       ]
     ],
     "kind": "Field"
@@ -662,7 +662,7 @@
   ],
   "picked_items": [],
   "ledges_hopped": 4,
-  "money": 25890,
+  "money": 19050,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -1012,9 +1012,9 @@
     "FLAG_WORLD_MAP_POKEMON_LEAGUE_LORELEIS_ROOM",
     "fame_LORELEI_0",
     "fame_LORELEI_1",
-    "FLAG_DEFEATED_LORELEI",
     "fame_BRUNO_0",
     "fame_BRUNO_1",
+    "FLAG_DEFEATED_LORELEI",
     "FLAG_DEFEATED_BRUNO",
     "FLAG_TEMP_2",
     "fame_AGATHA_0",
@@ -1350,7 +1350,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      1
+      3
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -1616,8 +1616,8 @@
     13,
     12
   ],
-  "total_steps": 69160,
-  "play_frames": 10056834,
+  "total_steps": 69232,
+  "play_frames": 10089106,
   "roamer": null,
   "vs_seeker_steps": 100,
   "rematch_wins": [

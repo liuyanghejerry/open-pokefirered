@@ -2691,6 +2691,156 @@ def safari_exit_scene(s):
     s.observe("out in Fuchsia City")
 
 
+@case("sevii-lostelle")
+def sevii_lostelle(s):
+    """M1079: the Lostelle chain is the maps' own scripts now — the Joyful
+    Game Corner's OnFrame (the father's plea), his METEORITE-for-MOON-STONE
+    ask, Three Island's argument row and the Berry Forest rescue with its wild
+    HYPNO.  Documented setup: the scene variables each row is armed on and the
+    METEORITE the game corner's own scene handed over in m30 — everything
+    after each warp is the script's own run."""
+    g = s.g
+
+    def page_scene(stop, budget=1200, label=""):
+        """Page a scene out with real A presses until `stop(state)` holds."""
+        texts: list[str] = []
+        for _ in range(budget):
+            st = g.st()
+            for t in st.get("dtext") or []:
+                if t not in texts:
+                    texts.append(t)
+            if stop(st):
+                return st, texts
+            if st["mode"] == "dialog":
+                g.tap("a")
+            else:
+                g.step(6)
+        raise AssertionError(f"the scene never settled ({label}): {g.pos()} "
+                             f"{g.st().get('script')!r}")
+
+    def settled(st):
+        return (st["mode"] == "overworld" and not st.get("script")
+                and not st.get("locked"))
+
+    # ① The game corner's OnFrame row 0: the father's plea, the punk's walk-in
+    #    and the two writes that send the player to Three Island.
+    g.cmd(cmd="set_var", name="VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER", value=0)
+    g.cmd(cmd="warp", map="TwoIsland_JoyfulGameCorner", x=5, y=7)
+    g.step(30)
+    g.wait("control_ready", 300)
+    st, texts = page_scene(
+        lambda st: settled(st)
+        and g_saved_var(g, s, "VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER") == 1,
+        label="the father's plea")
+    text = " ".join(" ".join(texts).split())
+    require("where's LOSTELLE gotten to" in text,
+            f"the father's own plea: {text[:220]!r}")
+    require("Is this the only THREE ISLAND" in text,
+            f"the punk's own line: {text[:220]!r}")
+    require(g_saved_var(g, s, "VAR_MAP_SCENE_THREE_ISLAND") == 2,
+            "the scene arms Three Island's rows")
+    require("FLAG_HIDE_THREE_ISLAND_LONE_BIKER" not in g.st()["flags"],
+            "the gang's own `clearflag`")
+    require(not any(n["x"] == 5 and n["y"] == 8 for n in g.d.npcs()),
+            f"the punk's own `removeobject` left his tile empty: {g.d.npcs()}")
+    s.observe("the father's plea ran")
+
+    # ③ Three Island's argument row (y=27, armed at the var the scene set).
+    g.cmd(cmd="warp", map="ThreeIsland", x=9, y=25)
+    g.step(20)
+    g.wait("control_ready", 300)
+    for _ in range(20):
+        st = g.st()
+        if st.get("script") == "ThreeIsland_EventScript_BikerBossIntroTrigger":
+            break
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        g.d.press("down")
+        g.step(16)
+    require(g.st().get("script") == "ThreeIsland_EventScript_BikerBossIntroTrigger",
+            f"the argument row never fired: {g.pos()} "
+            f"{g.st().get('script')!r}")
+    require((g.st()["x"], g.st()["y"]) == (9, 27),
+            f"the row's own tile: {g.pos()}")
+    # …and its five boxes page out to the var the fight row is armed on.
+    page_scene(lambda st: settled(st)
+               and g_saved_var(g, s, "VAR_MAP_SCENE_THREE_ISLAND") == 3,
+               label="the argument row")
+    s.observe("the argument row fired")
+
+    # ④ The Berry Forest rescue: the plea, the wild HYPNO, the flags and the
+    #    warp home to the game corner.
+    g.cmd(cmd="give_pokemon", species="CHARIZARD", level=70)
+    g.cmd(cmd="warp", map="ThreeIsland_BerryForest", x=4, y=9)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.face("up")           # LOSTELLE stands at (4,8)
+    g.d.press("a")
+    g.step(10)
+    st, texts = page_scene(lambda st: st.get("battle") is not None,
+                           label="the HYPNO")
+    battle = st.get("battle") or {}
+    require(battle.get("foe") == "HYPNO",
+            f"the wild battle in front of her: {battle.get('foe')!r}")
+    require(battle.get("foe_lv") == 30,
+            f"`setwildbattle SPECIES_HYPNO, 30`: L{battle.get('foe_lv')}")
+    s.observe("the HYPNO battle")
+    # Fight it with A (the scene's own continuation runs the moment the battle
+    # resolves, so this is the tower case's own way).
+    for _ in range(2000):
+        if not g.in_battle_chain():
+            break
+        g.d.press("a")
+        g.step(8)
+    require(not g.in_battle_chain(), f"the fight never ended: {g.st()['mode']}")
+    st, texts = page_scene(
+        lambda st: settled(st) and st["map"] == "TwoIsland_JoyfulGameCorner"
+        and g_saved_var(g, s, "VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER") == 3,
+        label="the rescue's tail")
+    text = " ".join(" ".join(texts).split())
+    require("Thank you" in text, f"her own thanks: {text[:220]!r}")
+    flags = g.st()["flags"]
+    for flag in ("FLAG_RESCUED_LOSTELLE", "FLAG_HIDE_LOSTELLE_IN_BERRY_FOREST"):
+        require(flag in flags, f"the rescue's own {flag} is not up")
+    require("FLAG_HIDE_TWO_ISLAND_GAME_CORNER_LOSTELLE" not in flags,
+            "she is home from here on")
+    require(s.qty("IAPAPA_BERRY") >= 1, f"the berry: {g.st()['bag']}")
+    require(g.st()["map"] == "TwoIsland_JoyfulGameCorner",
+            f"the rescue's own warp (6,6): {g.pos()}")
+    require((g.st()["x"], g.st()["y"]) == (6, 6),
+            f"the warp's own tile: {g.pos()}")
+    s.observe("the rescue done")
+
+    # ④ The METEORITE hand-over: MOON STONE out, Bill's counter armed.
+    g.cmd(cmd="give_item", item="METEORITE", qty=1)
+    g.cmd(cmd="set_var", name="VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER", value=3)
+    g.cmd(cmd="warp", map="TwoIsland_JoyfulGameCorner", x=5, y=6)
+    g.step(20)
+    g.wait("control_ready", 300)
+    g.face("up")           # he stands at (5,5)
+    g.d.press("a")
+    g.step(10)
+    moon_before = s.qty("MOON_STONE")
+    page_scene(lambda st: settled(st)
+               and "FLAG_GOT_MOON_STONE_FROM_JOYFUL_GAME_CORNER" in st["flags"],
+               label="the moon stone")
+    require(s.qty("METEORITE") == 0, f"the METEORITE went: {g.st()['bag']}")
+    require(s.qty("MOON_STONE") == moon_before + 1,
+            f"the MOON STONE came: {g.st()['bag']}")
+    require(g_saved_var(g, s, "VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F") == 2,
+            "the hand-over arms Bill's own Center scene")
+    s.observe("the MOON STONE handed over")
+
+
+
+def g_saved_var(g, s, name):
+    """One script variable as the *save file* carries it (the debug state's own
+    snapshot has no `vars`) — the same round trip the playthrough legs make."""
+    g.save()
+    return dict(json.loads(s.save.read_text()).get("vars", [])).get(name)
+
+
 @case("sevii-first-trip")
 def sevii_first_trip(s):
     """M1074: the post-game first visit to One Island's Pokémon Center runs

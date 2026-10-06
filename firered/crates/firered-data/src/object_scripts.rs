@@ -518,9 +518,11 @@ mod tests {
 
     /// An unsupported command anywhere in the closure takes the whole script
     /// out. M579 expanded the Trainer Tower's `ttower_*` macros into their
-    /// `setvar VAR_0x8004` + `special CallTrainerTowerFunc`, so the standing
-    /// example is now the Cable Club's `hideobjectat` family — those scripts
-    /// are still short a command, and the tower's are in.
+    /// `setvar VAR_0x8004` + `special CallTrainerTowerFunc`; M1079 wired the
+    /// Cable Club's `hideobjectat` family (the Joyful Game Corner's Daddy
+    /// reaches the minigame tree through `VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER
+    /// == 4`), so the standing example is now `seteventmon` — Birth Island's
+    /// triangle and Navel Rock's Lugia are the two scripts still short of one.
     #[test]
     fn an_unsupported_command_removes_the_script_from_the_runnable_set() {
         let mut found = false;
@@ -529,14 +531,15 @@ mod tests {
                 continue;
             }
             for stmts in script.stmts.values() {
-                if stmts.iter().any(|s| s.cmd == "hideobjectat") {
+                if stmts.iter().any(|s| s.cmd == "seteventmon") {
                     found = true;
                     assert!(!is_runnable(label), "{label}");
                 }
             }
         }
-        assert!(found, "the Cable Club scripts are in the table");
-        assert!(!supported().contains(&"hideobjectat"));
+        assert!(found, "the event-island scripts are in the table");
+        assert!(!supported().contains(&"seteventmon"));
+        assert!(supported().contains(&"hideobjectat"), "the link club's own come in");
         assert!(!supported().contains(&"ttower_getspeech"), "expanded, not a command");
         // M579: the tower's own scripts *are* runnable now — every trainer,
         // the receptionist, the owner and the lobby entry trigger.

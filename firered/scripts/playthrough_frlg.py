@@ -225,6 +225,20 @@ MILESTONES = [
                              "PASS, `FLAG_SYS_SEVII_MAP_123`, "
                              "`FLAG_SYS_PC_STORAGE_DISABLED` and the scene var "
                              "at 1"),
+    ("m31_lostelle", "Two Island's JOYFUL GAME CORNER (the father's plea for "
+                     "the missing LOSTELLE), the Tri Pass menu across to "
+                     "THREE ISLAND (the gang's argument row and the four "
+                     "fights at the town's own y=27/y=26 tiles), BOND BRIDGE "
+                     "and BERRY FOREST (the wild HYPNO, the rescue and the "
+                     "warp home) and the METEORITE handed to her father for "
+                     "the MOON STONE — the post-game's second leg, ending with "
+                     "`FLAG_RESCUED_LOSTELLE`, "
+                     "`FLAG_GOT_MOON_STONE_FROM_JOYFUL_GAME_CORNER`, "
+                     "`VAR_MAP_SCENE_THREE_ISLAND` 4, "
+                     "`VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER` 3, "
+                     "`VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F` 2 (the var "
+                     "that arms Bill's own Center scene) and the METEORITE "
+                     "gone from the bag"),
 ]
 
 
@@ -4289,6 +4303,22 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                 continue
             if phase != "moves":
                 retry = 0
+            # The battle's **own** party order (M1079): the top-level `party`
+            # is frozen at the battle's start, so "is the lead up / benched?"
+            # is answered here — `rows[0]` is the active mon, and a row's name
+            # is the same one the party screen and its refusals print.
+            rows = b.get("party") or []
+            lead_name = (st.get("party") or [{}])[0].get("sp")
+
+            def lead_row():
+                """(row, hp) of the lead in the battle clone, or None."""
+                if not rows or lead_name is None:
+                    return None
+                for i, r in enumerate(rows):
+                    if i > 0 and r.get("sp") == lead_name:
+                        return i, r.get("hp", 0)
+                return None
+
             if (roster is not None and phase == "menu" and not revive_refused
                     and roster.hp[lead_slot] == 0
                     and roster.first_fainted() == lead_slot
@@ -4320,15 +4350,27 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                           flush=True)
                     revive_refused = True
                 continue
+            active_name = rows[0].get("sp") if rows else None
             if (roster is not None and phase == "menu" and not revive_refused
-                    and roster.hp[lead_slot] > 0
-                    and roster.active() != lead_slot):
-                # it is back on its feet and on the bench: send it back in
-                slot = roster.slot_of(lead_slot)
+                    and (lead_row()[1] > 0 if lead_row() is not None
+                         else roster.hp[lead_slot] > 0)
+                    and (active_name != lead_name if active_name is not None
+                         else roster.active() != lead_slot)):
+                # it is back on its feet and on the bench: send it back in.
+                # `switch_in` answers with the row that *went in* — the row the
+                # model asked for can be refused by the screen (M1079's m29
+                # hang) and a player then picks another, so the model is told
+                # where the swap really landed.  The **row** comes from the
+                # battle's own party order when it is there: the model's own
+                # bookkeeping can drift (the ladder's run had it aiming at the
+                # fainted ODDISH's row for the lead, one refusal per turn).
+                bench = lead_row()
+                target = (bench[0] if bench is not None and bench[1] > 0
+                          else roster.slot_of(lead_slot))
                 try:
-                    roster.expect_switch(slot)
-                    g.switch_in(slot)
-                    print(f"  [road] the lead is back in (party row {slot})",
+                    went_in = g.switch_in(target)
+                    roster.expect_switch(went_in)
+                    print(f"  [road] the lead is back in (party row {went_in})",
                           flush=True)
                 except AssertionError as e:
                     print(f"  [road] the lead never came back ({e})", flush=True)
@@ -4391,6 +4433,21 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                         # whole list goes, and a move still locked falls back
                         # to the attempt's own line
                         locked.clear()
+                if phase == "switch":
+                    # A party screen the driver did not open (a switch walk
+                    # that bailed out and left it up): mashing A on a refused
+                    # row does nothing at all — M1079's m29 died on exactly
+                    # that (`switch_cursor` parked, `phase: switch`, 8000 A
+                    # presses).  B backs out to the action menu, which is what
+                    # a driver that is *not* switching wants; the switch paths
+                    # above are the ones that mean to use the screen.
+                    print(f"  [road] a party screen is up (cursor "
+                          f"{b.get('switch_cursor')}, "
+                          f"{(b.get('switch_msg') or '').splitlines()[:1]}) — "
+                          f"backing out", flush=True)
+                    g.d.press("b")
+                    g.step(6)
+                    continue
                 g.tap("a")
         elif mode in ("encounter", "sight", "trainer_intro"):
             g.wait("battle", 600)
@@ -16425,6 +16482,506 @@ def m30_sevii_first_trip(g, ev, resume=None):
     ev("m30", st)
 
 
+# ── m31: Two Island's game corner, Three Island's gang, Berry Forest ─────
+#
+# The leg's own shape, station by station (M1079):
+#
+#   ① One Island's Center → the street → the harbor, where the **sailor's
+#      Tri Pass menu** is the only way across: `EventScript_ChooseDestFrom
+#      Island` (data/scripts/seagallop.inc:64-74) opens the map's own
+#      `multichoice` — TWO ISLAND first on One Island's list — and the
+#      crossing is `EventScript_SetSail`'s `DoSeagallopFerryScene`.  The port
+#      used to bridge the docks with a tile row in `STORY_WARPS`
+#      (`OneIsland_Harbor (3,3) → TwoIsland_Harbor` and `TwoIsland_Harbor
+#      (15,3) → ThreeIsland_Harbor`); both left in M1079, so a leg that cannot
+#      answer the menu cannot sail and this leg *is* the menu's own evidence.
+#   ② Two Island: the game corner's door runs the map's own OnFrame row 0
+#      (`…_HelpFindLostelleScene`) the frame the player walks in — the
+#      father's plea, the punk who walks in and out, `clearflag
+#      FLAG_HIDE_THREE_ISLAND_LONE_BIKER` and `VAR_MAP_SCENE_THREE_ISLAND = 2`.
+#   ③ …and the same menu again to Three Island (row 1 of Two Island's list).
+#   ④ Three Island's own two tile rows: y=27 (armed at
+#      `VAR_MAP_SCENE_THREE_ISLAND == 2`) is the gang's argument scene, which
+#      moves the var to 3; y=26 at 3 is the four-fight scene (goons ×3 then
+#      PAXTON), which `fadescreen`s the seven of them away and moves the var
+#      to 4.
+#   ⑤ Bond Bridge west and into Berry Forest (the map's `setescapewarp` points
+#      back at Bond Bridge (12,6)), where LOSTELLE is the whole scene: the
+#      plea, the wild L30 HYPNO, and after it the IAPAPA BERRY, the two flags
+#      that move her home and the warp to the game corner (6,6).
+#   ⑥ The game corner's OnFrame row 2 (the reunion) and the father's own
+#      `…_GiveDaddyMeteorite`: the METEORITE goes, the MOON STONE comes, and
+#      `VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F` moves to 2 — which is what
+#      arms Bill's "we got it done" rows in the Center, the next片's own edge.
+#
+# No sub-boundary (the same reason m30 gave): every step from the second the
+# player lands on Two Island is a map script that starts by itself, so a cut
+# would land with the next scene already running.
+TWO_ISLAND_HARBOR_DOCK = (8, 5)      # `sSeag`'s own tile in the harbors
+TWO_ISLAND_JGC_DOOR = (39, 9)        # the game corner's door on the street
+TWO_ISLAND_JGC_OUT = (5, 8)          # …and its own door tile inside
+TWO_ISLAND_HARBOR_DOOR = (10, 8)     # the harbor's door on Two Island
+THREE_ISLAND_PORT_DOCK = (12, 13)    # Three Island's port → harbor warp
+THREE_ISLAND_BIKER_ROW = (9, 27)     # the boss-intro row (armed at var 2)
+THREE_ISLAND_FIGHT_ROW = (9, 26)     # the four-fight row (armed at var 3)
+BOND_BRIDGE_FOREST_DOOR = (12, 6)    # Bond Bridge → Berry Forest
+BERRY_FOREST_EXIT = (43, 41)         # …where the forest puts the player down
+BERRY_FOREST_LOSTELLE = (4, 8)       # she stands here until the rescue
+BERRY_FOREST_TREES = ((12, 11), (19, 7), (23, 17), (38, 23), (44, 23),
+                      (44, 29), (16, 43), (17, 39), (14, 39), (11, 39))
+M31_BAG = ("MOON_STONE",)
+
+
+def sailor_sail(g, stand, row, dest_map, item=None, mark=None):
+    """Talk to a harbor's sailor and take his Tri Pass menu to `row`.
+
+    `EventScript_ChooseDestFromIsland` (data/scripts/seagallop.inc:64-74) is
+    the map's own `multichoice`: the cursor is driven with the pad
+    (`g.st()["mchoice"]`'s `cursor`, the same field the elevator's floor list
+    rides) and A confirms.  The crossing that follows is
+    `EventScript_SetSail` — the departure box, the fade, `DoSeagallopFerryScene`
+    — and it lands the player on `sSeag`'s dock tile in `dest_map`."""
+    st = g.st()
+    require(st["map"].endswith("_Harbor"),
+            f"the sailor's menu is a harbor's business: {g.pos()}")
+    walk(g, *stand, tries=900, item=item)
+    # The sailor's own talk: `lock` -> `faceplayer` -> the "where do you want
+    # to sail?" `message` (its printer is ~160 frames for that line) ->
+    # `waitmessage` -> the `multichoice`.  The loop re-reads until the menu is
+    # up; the budget has to cover the printer, not just a box.
+    for _ in range(240):
+        st = g.st()
+        if st.get("mchoice"):
+            break
+        # A level-up's learn prompt, a naming screen, the evolution scene or
+        # a door animation stops the wait without being a box: back it out and
+        # re-read.  A *box* is deliberately **not** left to `clear_prompts`
+        # here — its `interact()` walks a whole interaction, and the sailor's
+        # ask is a `message` whose own A opens the `multichoice` under it
+        # (answering a row with the same press sailed the ship out from under
+        # the menu check, M1079's leg5).  One tap per box, the way a player
+        # pages one.
+        if st["mode"] in ("menu", "name", "evolution", "warp"):
+            clear_prompts(g)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if st.get("script") or st.get("locked"):
+            g.step(4)
+            continue
+        g.face("down")   # the sailor stands at (8,6), one tile south
+        g.d.press("a")
+        g.step(10)
+    have = g.st().get("mchoice")
+    require(have, f"the sailor's Tri Pass menu never opened: {g.pos()}")
+    cur = have["cursor"]
+    for _ in range(8):
+        if cur == row:
+            break
+        g.d.press("down" if cur < row else "up")
+        g.step(6)
+        cur = (g.st().get("mchoice") or {}).get("cursor", cur)
+    require(cur == row,
+            f"the Tri Pass cursor sits on {cur}, not row {row} ({dest_map})")
+    g.d.press("a")
+    g.step(10)
+    for _ in range(9000):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["map"] == dest_map:
+            break
+        # A level-up's learn prompt, a naming screen, the evolution scene or
+        # a door animation stops the wait without being a box: back it out and
+        # re-read.  A *box* is deliberately **not** left to `clear_prompts`
+        # here — its `interact()` walks a whole interaction, and the sailor's
+        # ask is a `message` whose own A opens the `multichoice` under it
+        # (answering a row with the same press sailed the ship out from under
+        # the menu check, M1079's leg5).  One tap per box, the way a player
+        # pages one.
+        if st["mode"] in ("menu", "name", "evolution", "warp"):
+            clear_prompts(g)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        g.step(6)
+    require(g.st()["map"] == dest_map,
+            f"the seagallop never reached {dest_map}: {g.pos()}")
+    print(f"  [sail] the Tri Pass menu took row {row} → {dest_map} "
+          f"{g.pos()}", flush=True)
+    return g.st()
+
+
+def the_game_corner_scene(g, item=None, mark=None):
+    """Walk into the Joyful Game Corner and let its OnFrame row run."""
+    st = g.st()
+    require(st["map"] == "TwoIsland",
+            f"the game corner's door is a Two Island tile: {g.pos()}")
+    enter_warp(g, TWO_ISLAND_JGC_DOOR, "up",
+               expect_map="TwoIsland_JoyfulGameCorner", item=item)
+    for _ in range(3000):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if (st["mode"] == "overworld" and not st.get("script")
+                and not st.get("locked")
+                and saved_var(g, "VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER") == 1):
+            break
+        # A level-up's learn prompt, a naming screen, the evolution scene or
+        # a door animation stops the wait without being a box: back it out and
+        # re-read.  A *box* is deliberately **not** left to `clear_prompts`
+        # here — its `interact()` walks a whole interaction, and the sailor's
+        # ask is a `message` whose own A opens the `multichoice` under it
+        # (answering a row with the same press sailed the ship out from under
+        # the menu check, M1079's leg5).  One tap per box, the way a player
+        # pages one.
+        if st["mode"] in ("menu", "name", "evolution", "warp"):
+            clear_prompts(g)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        g.step(6)
+    require(saved_var(g, "VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER") == 1,
+            f"the father's plea never finished: {g.pos()}")
+    print("  [gc] the game corner's own scene ran (var 1: go to THREE "
+          "ISLAND)", flush=True)
+    # …and out again: the door tile is (5,8), one step south of the arrival.
+    walk(g, 5, 7, tries=400, item=item)
+    enter_warp(g, TWO_ISLAND_JGC_OUT, "down", expect_map="TwoIsland", item=item)
+    return g.st()
+
+
+def three_island_gang(g, item=None, mark=None):
+    """Three Island's two biker rows, from the port north.
+
+    The rows are the town's own coord events (`ThreeIsland/scripts.inc:150-258`)
+    and they are walked, not talked to: y=27 (x=7..11) while
+    `VAR_MAP_SCENE_THREE_ISLAND` reads 2, then y=26 while it reads 3."""
+    for step_ in range(400):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["map"] == "ThreeIsland":
+            break
+        # A level-up's learn prompt, a naming screen, the evolution scene or
+        # a door animation stops the wait without being a box: back it out and
+        # re-read.  A *box* is deliberately **not** left to `clear_prompts`
+        # here — its `interact()` walks a whole interaction, and the sailor's
+        # ask is a `message` whose own A opens the `multichoice` under it
+        # (answering a row with the same press sailed the ship out from under
+        # the menu check, M1079's leg5).  One tap per box, the way a player
+        # pages one.
+        if st["mode"] in ("menu", "name", "evolution", "warp"):
+            clear_prompts(g)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if st.get("script") or st.get("locked"):
+            g.step(6)
+            continue
+        if st["map"] == "ThreeIsland_Harbor":
+            enter_warp(g, (8, 2), "up", expect_map="ThreeIsland_Port", item=item)
+            continue
+        if st["map"] == "ThreeIsland_Port":
+            walk(g, *THREE_ISLAND_PORT_DOCK, tries=900, item=item)
+            walk_to_map(g, "up", "ThreeIsland", presses=14, item=item)
+            continue
+        g.step(6)
+    require(g.st()["map"] == "ThreeIsland",
+            f"the port never handed over to the town: {g.pos()}")
+    # The argument row first (the var is 2 — the game corner's own write).
+    walk(g, *THREE_ISLAND_BIKER_ROW, tries=1800, item=item)
+    for _ in range(3000):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if (st["mode"] == "overworld" and not st.get("script")
+                and not st.get("locked")
+                and saved_var(g, "VAR_MAP_SCENE_THREE_ISLAND") == 3):
+            break
+        # A level-up's learn prompt, a naming screen, the evolution scene or
+        # a door animation stops the wait without being a box: back it out and
+        # re-read.  A *box* is deliberately **not** left to `clear_prompts`
+        # here — its `interact()` walks a whole interaction, and the sailor's
+        # ask is a `message` whose own A opens the `multichoice` under it
+        # (answering a row with the same press sailed the ship out from under
+        # the menu check, M1079's leg5).  One tap per box, the way a player
+        # pages one.
+        if st["mode"] in ("menu", "name", "evolution", "warp"):
+            clear_prompts(g)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        g.step(6)
+    require(saved_var(g, "VAR_MAP_SCENE_THREE_ISLAND") == 3,
+            f"the gang's argument scene never finished: {g.pos()}")
+    # …then the fight row: four `trainerbattle_no_intro`s the row starts.
+    walk(g, *THREE_ISLAND_FIGHT_ROW, tries=1800, item=item)
+    fought = []
+    for _ in range(40000):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if g.in_battle_chain(st):
+            b = st.get("battle") or {}
+            tid = b.get("trainer") or b.get("trainer_id")
+            if tid and tid not in fought:
+                fought.append(tid)
+            road_battle(g, item=item)
+            continue
+        if (st["mode"] == "overworld" and not st.get("script")
+                and not st.get("locked")
+                and saved_var(g, "VAR_MAP_SCENE_THREE_ISLAND") == 4):
+            break
+        # A level-up's learn prompt, a naming screen, the evolution scene or
+        # a door animation stops the wait without being a box: back it out and
+        # re-read.  A *box* is deliberately **not** left to `clear_prompts`
+        # here — its `interact()` walks a whole interaction, and the sailor's
+        # ask is a `message` whose own A opens the `multichoice` under it
+        # (answering a row with the same press sailed the ship out from under
+        # the menu check, M1079's leg5).  One tap per box, the way a player
+        # pages one.
+        if st["mode"] in ("menu", "name", "evolution", "warp"):
+            clear_prompts(g)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        g.step(6)
+    require(saved_var(g, "VAR_MAP_SCENE_THREE_ISLAND") == 4,
+            f"the four fights never finished: {g.pos()} ({fought})")
+    print(f"  [gang] the four fought the row's own way: {fought}", flush=True)
+    return g.st()
+
+
+def berry_forest_rescue(g, item=None, mark=None):
+    """West over Bond Bridge into Berry Forest, and LOSTELLE's own scene."""
+    for _ in range(600):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["map"] == "ThreeIsland_BondBridge":
+            break
+        # A level-up's learn prompt, a naming screen, the evolution scene or
+        # a door animation stops the wait without being a box: back it out and
+        # re-read.  A *box* is deliberately **not** left to `clear_prompts`
+        # here — its `interact()` walks a whole interaction, and the sailor's
+        # ask is a `message` whose own A opens the `multichoice` under it
+        # (answering a row with the same press sailed the ship out from under
+        # the menu check, M1079's leg5).  One tap per box, the way a player
+        # pages one.
+        if st["mode"] in ("menu", "name", "evolution", "warp"):
+            clear_prompts(g)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if st.get("script") or st.get("locked"):
+            g.step(6)
+            continue
+        if st["map"] == "ThreeIsland":
+            # West is a *connection*, and the town's own walls mean it can
+            # only be crossed from the rows the map opens on: the west edge is
+            # walkable at y=7..11 and at y=13, but the y=13 stubs (x=0..5) are
+            # a pocket of their own — the wall at (6,13) cuts them off from the
+            # street.  The reachable crossing is row 11 (`x=0..10`), fed by the
+            # corridor north from the gang's pocket (x=7..11 up to y=17, out at
+            # y=16, then up and west).
+            walk(g, 2, 11, tries=2600, item=item)
+            walk_to_map(g, "left", "ThreeIsland_BondBridge", presses=60, item=item)
+            continue
+        g.step(6)
+    require(g.st()["map"] == "ThreeIsland_BondBridge",
+            f"Bond Bridge never came: {g.pos()}")
+    # The forest's door is a north-facing one at (12,6): stand south of it and
+    # walk up (`enter_warp`'s own nav_to handles the approach).
+    enter_warp(g, BOND_BRIDGE_FOREST_DOOR, "up",
+               expect_map="ThreeIsland_BerryForest", item=item)
+    # The forest is a maze of CUT trees: fell whichever one is the only floor
+    # between the player and her (the tree's flag is temporary, so it grows
+    # back on the next load — the check rides each walk).
+    for tree in BERRY_FOREST_TREES:
+        if reachable(g, (BERRY_FOREST_LOSTELLE[0], BERRY_FOREST_LOSTELLE[1] + 1),
+                     npcs=True):
+            break
+        cut_if_blocking(g, tree, (BERRY_FOREST_LOSTELLE[0], BERRY_FOREST_LOSTELLE[1] + 1),
+                        item=item)
+    walk(g, BERRY_FOREST_LOSTELLE[0], BERRY_FOREST_LOSTELLE[1] + 1,
+         tries=2600, item=item)
+    g.face("up")
+    g.d.press("a")
+    g.step(10)
+    # The plea, the L30 HYPNO, then the scene's own tail.
+    for _ in range(20000):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if g.in_battle_chain(st):
+            road_battle(g, item=item)
+            continue
+        # A level-up's learn prompt, a naming screen, the evolution scene or
+        # a door animation stops the wait without being a box: back it out and
+        # re-read.  A *box* is deliberately **not** left to `clear_prompts`
+        # here — its `interact()` walks a whole interaction, and the sailor's
+        # ask is a `message` whose own A opens the `multichoice` under it
+        # (answering a row with the same press sailed the ship out from under
+        # the menu check, M1079's leg5).  One tap per box, the way a player
+        # pages one.
+        if st["mode"] in ("menu", "name", "evolution", "warp"):
+            clear_prompts(g)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if (st["map"] == "TwoIsland_JoyfulGameCorner"
+                and not st.get("script") and not st.get("locked")
+                and saved_var(g, "VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER") == 3):
+            break
+        g.step(6)
+    require("FLAG_RESCUED_LOSTELLE" in g.st()["flags"],
+            f"the rescue never landed its flag: {g.pos()}")
+    print(f"  [forest] LOSTELLE rescued, home at {g.pos()}", flush=True)
+    return g.st()
+
+
+def the_moon_stone(g, item=None, mark=None):
+    """The father's own `…_GiveDaddyMeteorite`: the METEORITE goes, the MOON
+    STONE comes, and Bill's Center counter is armed (the var moves to 2)."""
+    st = g.st()
+    require(st["map"] == "TwoIsland_JoyfulGameCorner",
+            f"the father's ask is the game corner's: {g.pos()}")
+    walk(g, 5, 6, tries=900, item=item)
+    g.face("up")          # he stands at (5,5)
+    g.d.press("a")
+    g.step(10)
+    for _ in range(4000):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if ("FLAG_GOT_MOON_STONE_FROM_JOYFUL_GAME_CORNER" in st["flags"]
+                and st["mode"] == "overworld" and not st.get("script")
+                and not st.get("locked")):
+            break
+        # A level-up's learn prompt, a naming screen, the evolution scene or
+        # a door animation stops the wait without being a box: back it out and
+        # re-read.  A *box* is deliberately **not** left to `clear_prompts`
+        # here — its `interact()` walks a whole interaction, and the sailor's
+        # ask is a `message` whose own A opens the `multichoice` under it
+        # (answering a row with the same press sailed the ship out from under
+        # the menu check, M1079's leg5).  One tap per box, the way a player
+        # pages one.
+        if st["mode"] in ("menu", "name", "evolution", "warp"):
+            clear_prompts(g)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        g.step(6)
+    require("FLAG_GOT_MOON_STONE_FROM_JOYFUL_GAME_CORNER" in g.st()["flags"],
+            f"the MOON STONE never came: {g.pos()}")
+    return g.st()
+
+
+def m31_lostelle(g, ev, resume=None):
+    """Two Island's game corner → Three Island's gang → Berry Forest's rescue
+    → the MOON STONE.  Runs from m30's own checkpoint (the One Island Center,
+    where the METEORITE and the TRI PASS were handed over).
+
+    No sub-boundary: see the block note above (every station from the second
+    the player lands on Two Island is a map script that starts by itself)."""
+    require(resume is None,
+            f"m31 has no sub-boundary to resume from (its whole run is a chain "
+            f"of self-firing map scenes); got {resume!r}")
+    mark = g.whiteouts
+    item = road_item(g)
+    # ① One Island's Center → the street → the harbor → the Tri Pass menu.
+    enter_warp(g, (9, 9), "down", expect_map="OneIsland", item=item)
+    # The harbor's door is OneIsland's (12,18) — walked into from (12,17).
+    enter_warp(g, (12, 18), "down", expect_map="OneIsland_Harbor", item=item)
+    sailor_sail(g, TWO_ISLAND_HARBOR_DOCK, 0, "TwoIsland_Harbor",
+                item=item, mark=mark)
+    # ② Two Island: ashore, over the street, into the game corner.
+    enter_warp(g, (8, 2), "up", expect_map="TwoIsland", item=item)
+    walk(g, TWO_ISLAND_JGC_DOOR[0], TWO_ISLAND_JGC_DOOR[1] + 1,
+         tries=2600, item=item)
+    the_game_corner_scene(g, item=item, mark=mark)
+    # ③ The same menu to Three Island (row 1 of Two Island's list).  The
+    # game-corner scene left the player on the street at its own door (39,9);
+    # the harbor's is (10,8), twenty-odd tiles west.
+    # The harbor's door is a north-facing one: the player stands **above** it
+    # (10,7) and walks down onto the tile (`enter_warp` nav_to's the tile one
+    # step back along the step's own way).
+    enter_warp(g, TWO_ISLAND_HARBOR_DOOR, "down",
+               expect_map="TwoIsland_Harbor", item=item)
+    sailor_sail(g, TWO_ISLAND_HARBOR_DOCK, 1, "ThreeIsland_Harbor",
+                item=item, mark=mark)
+    # ④ The town's two rows and the four fights.
+    three_island_gang(g, item=item, mark=mark)
+    # ⑤ Bond Bridge, Berry Forest, the rescue.
+    berry_forest_rescue(g, item=item, mark=mark)
+    # ⑥ The reunion is the game corner's OnFrame row 2; then the father.
+    for _ in range(3000):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if (st["mode"] == "overworld" and not st.get("script")
+                and not st.get("locked")
+                and saved_var(g, "VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER") == 3):
+            break
+        # A level-up's learn prompt, a naming screen, the evolution scene or
+        # a door animation stops the wait without being a box: back it out and
+        # re-read.  A *box* is deliberately **not** left to `clear_prompts`
+        # here — its `interact()` walks a whole interaction, and the sailor's
+        # ask is a `message` whose own A opens the `multichoice` under it
+        # (answering a row with the same press sailed the ship out from under
+        # the menu check, M1079's leg5).  One tap per box, the way a player
+        # pages one.
+        if st["mode"] in ("menu", "name", "evolution", "warp"):
+            clear_prompts(g)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        g.step(6)
+    the_moon_stone(g, item=item, mark=mark)
+    settle_field(g)
+    st = g.st()
+    g.save()
+    saved = json.loads(g.save_path.read_text())
+    vars_ = dict(saved.get("vars", []))
+    bag = {name: count for name, count in saved.get("bag", {}).get("slots", [])}
+    flags = st["flags"]
+    # The chain's own state, as the ROM's scripts leave it.
+    require(bag.get("METEORITE", 0) == 0,
+            f"the METEORITE is handed over, not kept: {sorted(bag.items())}")
+    for name in M31_BAG:
+        require(bag.get(name, 0) >= 1, f"the MOON STONE never came: {sorted(bag)}")
+    require("FLAG_RESCUED_LOSTELLE" in flags, "the rescue's own flag")
+    require("FLAG_GOT_MOON_STONE_FROM_JOYFUL_GAME_CORNER" in flags,
+            "the father's own flag")
+    require("FLAG_HIDE_LOSTELLE_IN_BERRY_FOREST" in flags, "she left the forest")
+    for name, want in (("VAR_MAP_SCENE_THREE_ISLAND", 4),
+                       ("VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER", 3),
+                       ("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", 2)):
+        got = vars_.get(name)
+        require(got == want, f"{name} = {got}, expected {want}")
+    require(st["map"] == "TwoIsland_JoyfulGameCorner",
+            f"the moon stone scene left the party at {g.pos()}")
+    print(f"  [sevii] the rescue done: MOON_STONE x{bag.get('MOON_STONE')}, "
+          f"METEORITE x{bag.get('METEORITE', 0)}, vars "
+          f"[THREE_ISLAND {vars_.get('VAR_MAP_SCENE_THREE_ISLAND')}, "
+          f"GAME_CORNER {vars_.get('VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER')}, "
+          f"ONE_ISLAND_PC {vars_.get('VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F')}], "
+          f"money {st['money']}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    ev("m31", st)
+
+
 def saved_var(g, name):
     """One script variable as the *save file* carries it — the debug state's
     snapshot has no `vars`, so a leg that asserts one saves first (the round
@@ -16719,6 +17276,7 @@ MILESTONE_FNS = {
     "m28_indigo": m28_indigo,
     "m29_game_clear": m29_game_clear,
     "m30_sevii_first_trip": m30_sevii_first_trip,
+    "m31_lostelle": m31_lostelle,
 }
 
 
