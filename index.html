@@ -15,7 +15,7 @@
             align-items: center;
             justify-content: center;
             min-height: 100vh;
-            overflow: hidden;
+            overflow-x: hidden;
         }
         .container { position: relative; width: 100%; max-width: 720px; padding: 20px; }
         .game-wrapper {
@@ -25,7 +25,11 @@
             padding: 20px;
             box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
         }
-        #game-canvas { display: block; width: 100%; height: auto; background: #fff; border-radius: 4px; }
+        #game-canvas { display: block; width: 100%; height: auto; background: #fff; border-radius: 4px; image-rendering: pixelated; }
+        .mode-switch { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+        .mode-switch a { color: #b9d8ce; padding: 9px 16px; border: 1px solid #42645d; border-radius: 6px; text-decoration: none; }
+        .mode-switch a[aria-current="page"] { background: #315f51; color: #fff0c9; }
+        .trial-guide { text-align: center; color: #b9d8ce; margin: 0 0 14px; font: 14px/1.7 sans-serif; }
         #fps-counter {
             position: absolute; top: 8px; right: 12px;
             font-size: 11px; color: #8f8;
@@ -69,6 +73,11 @@
 </head>
 <body>
     <div class="container">
+        <nav class="mode-switch" aria-label="游戏模式">
+            <a href="./" id="firered-mode">火红</a>
+            <a href="?mode=johto" id="johto-mode">城都地图体验 · MVP</a>
+        </nav>
+        <p class="trial-guide hidden" id="trial-guide">若叶镇 ⇄ 29号道路 ⇄ 吉花市<br>自由探索、进屋、回复、购物与采集树果。进度仅保留本次体验。</p>
         <div class="game-wrapper">
             <div class="loading" id="loading">
                 <div class="loading-spinner"></div>
@@ -89,7 +98,7 @@
         </div>
 
         <div class="controls-info">
-            <h3>Controls</h3>
+            <h3 id="controls-title">Controls</h3>
             <div class="controls-grid">
                 <div class="control-item">
                     <span>D-Pad</span>
@@ -97,19 +106,19 @@
                 </div>
                 <div class="control-item">
                     <span>A Button</span>
-                    <span class="key">Z / Enter</span>
+                    <span class="key">Z</span>
                 </div>
                 <div class="control-item">
                     <span>B Button</span>
-                    <span class="key">X / Backspace</span>
+                    <span class="key">X</span>
                 </div>
                 <div class="control-item">
-                    <span>Start</span>
+                    <span id="start-label">Start</span>
                     <span class="key">Space / Return</span>
                 </div>
                 <div class="control-item">
-                    <span>Select</span>
-                    <span class="key">Right Shift</span>
+                    <span id="select-label">Select</span>
+                    <span class="key">Right Shift / Backspace</span>
                 </div>
             </div>
         </div>
@@ -121,6 +130,15 @@
         const loading = document.getElementById('loading');
         const loadingStatus = document.getElementById('loading-status');
         const errorDiv = document.getElementById('error');
+        const johto = new URLSearchParams(location.search).get('mode') === 'johto';
+        document.getElementById(johto ? 'johto-mode' : 'firered-mode').setAttribute('aria-current', 'page');
+        if (johto) {
+            document.title = '城都地图体验 · MVP — Pokémon FireRed';
+            document.getElementById('trial-guide').classList.remove('hidden');
+            document.getElementById('controls-title').textContent = '点击画面后操作 · Z 交互 · 按住 X 奔跑';
+            document.getElementById('start-label').textContent = '地图菜单';
+            document.getElementById('select-label').textContent = '昼夜预览';
+        }
 
         async function run() {
             try {
