@@ -1,10 +1,10 @@
 {
-  "source_commit": "08b9001af544305d2f2358e7336d1d458b7cd174",
+  "source_commit": "952b1f815100aa2591c153129f265f8edf8084cf",
   "source_dirty": false,
-  "built_at": "2026-10-07T11:06:24.513380+00:00",
+  "built_at": "2026-10-07T12:35:41.805890+00:00",
   "sha256": {
     "index.html": "f4b4c4a24f0b07d164106a81522350e3680af8bfb46138b557743dc68ec5f4a8",
     "firered_web.js": "286ccae8c220b1eec77e3aee8b32af369b17e4b4bf647ff43752f300a40ad94a",
-    "firered_web_bg.wasm": "2c6bc475ee8ad321609d92db1ffa708b0c6917e07dfe6e46ebf067e16392d3e0"
+    "firered_web_bg.wasm": "0f7d6e3c142088660e7c7808a99eb8d55ac9683e54d2a263223f2479d6f98ccd"
   }
 }
