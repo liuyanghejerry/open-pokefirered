@@ -271,25 +271,33 @@ def house(ts, width, height, door, bank=7, clinic=False, mart=False):
 
 
 def signboard(ts):
-    colors={8:(230,235,232),9:(168,184,190),10:(104,127,145),11:(53,64,82),
-            12:(164,195,207),13:(204,219,222),14:(71,99,122),15:(94,113,125)}
+    colors={8:(224,230,227),9:(167,183,194),10:(118,141,163),11:(55,64,81),
+            12:(102,132,151),13:(181,199,203),14:(76,94,114),15:(143,167,186)}
     for i,c in colors.items():ts.color(10,i,c)
-    im=Image.new('P',(16,16));d=ImageDraw.Draw(im)
-    # A wide notice case on two slim posts: the transparent space below
-    # its sill shows the actual road / lawn instead of a solid stone plinth.
-    d.line((1,15,3,15),fill=15);d.line((12,15,14,15),fill=15)
-    d.rectangle((1,3,2,14),fill=11);d.rectangle((13,3,14,14),fill=11)
-    d.rectangle((2,1,13,12),fill=11)
-    d.line((3,0,12,0),fill=11);d.line((3,1,12,1),fill=9)
-    d.line((2,2,13,2),fill=8);d.line((2,3,13,3),fill=9)
-    # Recessed blue-grey board, a shallow top shadow and small paper marks.
-    d.rectangle((3,4,12,10),fill=11)
-    d.rectangle((3,5,12,9),fill=14);d.rectangle((3,6,12,9),fill=12)
-    for x,y in [(4,6),(5,6),(7,7),(8,7),(10,7),(11,7)]:d.point((x,y),fill=13)
-    for x,y in [(4,7),(7,8),(8,8),(10,6),(11,6),(11,8)]:d.point((x,y),fill=10)
-    d.line((3,10,12,10),fill=10);d.line((3,11,12,11),fill=8)
-    d.line((2,4,2,14),fill=9);d.line((13,4,13,14),fill=10)
-    d.point((2,14),fill=8);d.point((13,14),fill=9)
+    # Continuous side rails join the bevelled cap and lower crossbar.
+    # Keep the inset notice face tall; separated horizontal highlights and
+    # long empty legs make this small 16px object read as broken slats.
+    pixels=[
+        '..BBBBBBBBBBBB..',
+        '.BEEEEEEEEEEEAB.',
+        '.BEHHHHHHHHHEAB.',
+        '.BEAAAAAAAAAEAB.',
+        '.BEBCCCCCCCCBAB.',
+        '.BEBIIIIIIIIBAB.',
+        '.BEBIIIIIIIIBAB.',
+        '.BEBIKIIKIJIBAB.',
+        '.BEBIJIJIIJIBAB.',
+        '.BEBIJIJIKJIBAB.',
+        '.BEBEEEEEEEEBAB.',
+        '.BEBCCCCCCCCBAB.',
+        '.BEHHHHHHHHHEAB.',
+        '.BEAAAAAAAAAEAB.',
+        '.BEBCCCCCCCCBAB.',
+        '.BBB........BBB.',
+    ]
+    ink={'.':0,'H':8,'E':9,'A':10,'B':11,'I':12,'J':13,'C':14,'K':15}
+    im=Image.new('P',(16,16))
+    im.putdata([ink[p] for row in pixels for p in row])
     return ts.metatile(im,0,0,10,covered=True)
 
 
