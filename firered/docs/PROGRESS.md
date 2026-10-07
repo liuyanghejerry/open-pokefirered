@@ -3,6 +3,8 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
+> **全局进度与剩余任务看 `docs/LEDGER.md`（台账）**；本文件是逐片的施工记录。
+
 **当前状态（M1090，2026-10-07）：m35 登记前的第三道缺口 —— 冰瀑洞的冰面下落链（端口没实现），腿仍未登记；G3/G4 两处缺口修掉**
 —— 作业单是"把 `m35_sapphire` 登记并跑通"（六岛 Dotted Hole 的 SAPPHIRE 被抢 → 五岛
 Rocket Warehouse 打 GIDEON 拿回 → 一岛 PC 交给 CELIO → Network Machine 接通 →
