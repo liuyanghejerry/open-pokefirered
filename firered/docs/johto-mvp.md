@@ -18,7 +18,9 @@
 尚未逐格还原原版；室内素材后续可以独立替换。
 
 室外材质包括分层屋面、窗框与玻璃反光、砖墙和木门细节、草地与碎石路面变体、
-灰色路牌、岩岸及沙滩内外转角。森林按完整树冠、树身和树根组合放置，
+灰色金属告示牌、岩岸及沙滩内外转角。路牌采用有高光的框边、内嵌蓝灰色横向
+告示面板和两侧细立柱，下沿留空露出地面，避免厚重的石碑底座感。
+森林按完整树冠、树身和树根组合放置，
 与建筑、水面或道路相交时清理整棵树，避免残缺的树块。
 若叶镇水塘四边均铺设岩岸，右岸及上下转角在地图边界前闭合，
 避免水面直接撞上地图外的森林。道路按相邻草地、草丛、花丛和树木底色
@@ -110,6 +112,7 @@ cargo run -p firered-app -- --map Johto_NewBarkTown --spawn=6,4 --hold up --fram
 [草丛与跳台](images/johto-grass-ledge-fixed.png)、
 [门开启](images/johto-door-opening.png)、
 [花丛通行](images/johto-walkable-flowers.png)、
+[金属告示牌](images/johto-sign-noticeboard.png)、
 [路牌前的人物](images/johto-sign-head-fixed.png)、
 [密林边界](images/johto-town-boundary-fixed.png)、
 [若叶镇北侧收口](images/johto-town-north-fixed.png)。
