@@ -74,7 +74,7 @@ class Tileset:
         self.grass_edges = {mt:15 for mt in {1,4,5,10,*[mt for row in TREE for mt in row]}}
         # Four foliage shades plus a quieter mint lawn. Original grass / tree
         # indices remain intact, including the terrain animation's palettes.
-        colors = {1:(177,218,101), 2:(119,184,96), 3:(66,130,91), 4:(43,78,66),
+        colors = {1:(153,198,88), 2:(96,163,82), 3:(53,112,77), 4:(35,67,56),
                   8:(105,192,164), 12:(152,215,174), 13:(110,199,164),
                   14:(79,174,147), 15:(58,156,136)}
         for i, c in colors.items(): self.color(0, i, c)
