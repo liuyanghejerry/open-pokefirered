@@ -37,9 +37,10 @@
 路牌也绘制在前方人物的下层，读取文字与路牌本身的阻挡不变。
 宝可梦中心使用红白精灵球标志，商店使用蓝底 MART 门牌。
 29 号道路的单向跳台使用连续土石坡沿与两端收边，保留原有向下跳跃行为。
-地图外的循环森林边框沿用完整的 32×48 像素树形，树行距从 48 缩短到 32 像素，
-相邻树行水平错开 16 像素，让树冠自然交叠、收紧草地空隙。
-林带以 32×64 像素循环，不再填充方块状的深色灌木底色；边缘人物仍绘制在林带前方。
+边界树林沿用 Pallet Town 的 2×2 元瓦片组合，以 32×32 像素连续循环，
+图内和图外按同一坐标相位排列，不再混用三格树行或半棵树错位。
+林带接触镇内空地时使用原有树冠、侧边与树根收边瓦片，自然搭接树形，
+不填充方块状的深色灌木底色；树身、树根和图外林带绘制在前方人物下层。
 资源表记录边框宽高，
 读取器按实际尺寸平铺，避免镜头靠近边缘时出现缺少顶部的树冠。
 
@@ -76,7 +77,8 @@ cargo test -p firered-app johto
 `firered-app::johto::JohtoDemo` 使用共享的行走、碰撞、跳台、地图连接、
 出入室内、脚本治疗及商店逻辑，另有独立的试玩菜单。
 测试覆盖资源索引、入口可达性、连接、每个前门往返、楼梯、治疗、购买、
-单次采集、跳台和存档隔离。边界测试另外覆盖四个方向、负坐标与连续重复的树冠。
+单次采集、跳台和存档隔离。边界测试另外覆盖四个方向、负坐标、循环排列，
+逐像素对照 Pallet Town 的树林瓦片，并检查实际地图接缝两侧的排列相位与右下转角收边。
 材质测试读取实际瓦片像素，检查水塘右岸、两个转角的水陆分界，
 以及道路接触花坛、森林和斜向花坛边角时的草色过渡。
 池塘西侧道路逐格检查岩岸过渡，另检查路牌下的道路底色与碰撞。
@@ -84,14 +86,15 @@ cargo test -p firered-app johto
 四种朝向、草丛内部及下方；真实行走检查民居左侧通路和花丛。
 所有九个门双向检查开合帧顺序、实际渲染变化、落点及动画结束后的控制解锁。
 门素材还检查右侧铰链固定、自由角回收和全开通道；七处路牌逐像素检查
-四种朝向的人物绘制，并验证读取文字和阻挡。边界检查保留树冠和树身的原始像素，
-保留可见树干，检查循环接缝的草地间隙不足一格宽，以及若叶镇右下通路的终点。
+四种朝向的人物绘制，并验证读取文字和阻挡。边界检查树冠、树身和树根组合完整，
+另验证若叶镇右下通路的终点、民居左侧草地和树冠边缘的行走，以及北侧树根前方的人物遮挡。
 跳台回归同时检查连续土石像素与实际跳跃。
 
 边界画面回归可用游戏实际渲染器抓取（生成 PNG 后直接退出）：
 
 ```bash
 cargo run -p firered-app -- --map Johto_Route29 --spawn=30,0 --frames 120 --screenshot /tmp/johto-border.png
+cargo run -p firered-app -- --map Johto_NewBarkTown --spawn=19,12 --hold right --frames 120 --screenshot /tmp/johto-boundary.png
 cargo run -p firered-app -- --map Johto_NewBarkTown --spawn=16,9 --frames 120 --screenshot /tmp/johto-pond.png
 cargo run -p firered-app -- --map Johto_NewBarkTown --spawn=8,14 --frames 120 --screenshot /tmp/johto-flowers.png
 cargo run -p firered-app -- --map Johto_NewBarkTown --spawn=3,4 --hold up --frames 120 --screenshot /tmp/johto-building.png

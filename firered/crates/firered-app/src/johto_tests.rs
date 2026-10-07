@@ -144,27 +144,28 @@ fn johto_sign_fronts_do_not_erase_heads_or_allow_walking_through_the_board() {
 }
 
 #[test]
-fn johto_southeast_crown_path_ends_at_the_dense_boundary_forest() {
+fn johto_southeast_crown_path_ends_at_the_aligned_boundary_forest() {
     let mut game = FireRedGame::new("Johto_NewBarkTown").unwrap();
-    enter(&mut game, "Johto_NewBarkTown", 18, 15);
+    enter(&mut game, "Johto_NewBarkTown", 18, 13);
     game.actor.set_facing(Direction::Right);
     hold(&mut game, GbButton::Right, 16);
     idle(&mut game, 24);
     assert_eq!(
         game.actor.tile(),
-        (19, 15),
+        (19, 13),
         "town crown margin must stay walkable"
     );
     hold(&mut game, GbButton::Right, 32);
     idle(&mut game, 24);
     assert_eq!(
         game.actor.tile(),
-        (19, 15),
+        (19, 13),
         "walked out of the town into the boundary forest"
     );
-    assert!(game.map.is_blocked(20, 15));
+    assert!(game.map.is_blocked(19, 14));
+    assert!(game.map.is_blocked(20, 13));
     assert_ne!(
-        GameMap::block_metatile_id(game.map.block_at(20, 15)),
+        GameMap::block_metatile_id(game.map.block_at(20, 13)),
         14,
         "closed forest must not reuse the walkable crown's lawn gap"
     );
@@ -185,6 +186,17 @@ fn johto_southeast_crown_path_ends_at_the_dense_boundary_forest() {
             game.actor.place(x, 0, facing);
             assert_player_visible(&mut game, true);
         }
+    }
+    // Pallet-style forest roots meet the lawn just below the north belt.
+    enter(&mut game, "Johto_Route29", 30, 2);
+    for facing in [
+        Direction::Up,
+        Direction::Down,
+        Direction::Left,
+        Direction::Right,
+    ] {
+        game.actor.place(30, 2, facing);
+        assert_player_visible(&mut game, false);
     }
 }
 
@@ -343,7 +355,7 @@ fn johto_every_door_renders_open_walk_and_close_on_entry_and_exit() {
 }
 
 #[test]
-fn johto_neighbor_house_has_a_walkable_tree_crown_on_its_left() {
+fn johto_neighbor_house_has_a_walkable_margin_on_its_left() {
     let mut game = FireRedGame::new("Johto_NewBarkTown").unwrap();
     enter(&mut game, "Johto_NewBarkTown", 2, 12);
     hold(&mut game, GbButton::Left, 16);
@@ -355,12 +367,12 @@ fn johto_neighbor_house_has_a_walkable_tree_crown_on_its_left() {
     );
     assert!(!game.map.is_blocked(1, 12));
     assert!(
-        game.map.is_blocked(1, 13),
+        game.map.is_blocked(1, 14),
         "the tree body still blocks movement"
     );
     let crown = game
         .map
-        .metatile(GameMap::block_metatile_id(game.map.block_at(1, 12)))
+        .metatile(GameMap::block_metatile_id(game.map.block_at(1, 13)))
         .unwrap();
     assert_eq!(
         crown.layer,
@@ -371,7 +383,14 @@ fn johto_neighbor_house_has_a_walkable_tree_crown_on_its_left() {
     idle(&mut game, 24);
     assert_eq!(
         game.actor.tile(),
-        (1, 12),
+        (1, 13),
+        "player cannot walk behind the canopy"
+    );
+    hold(&mut game, GbButton::Down, 16);
+    idle(&mut game, 24);
+    assert_eq!(
+        game.actor.tile(),
+        (1, 13),
         "player walked into the tree body"
     );
 }

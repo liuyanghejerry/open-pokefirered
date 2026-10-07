@@ -129,6 +129,13 @@ class Tileset:
         return self.add_metatile(self.extra[ground-640][4:]+self.extra[overlay-640][4:],
                                  self.attrs[overlay-640])
 
+    def covered_tree(self, mt):
+        attr=struct.unpack_from('<I',self.attributes,mt*4)[0]
+        if not attr&(1<<29):
+            mt=self.add_metatile(struct.unpack_from('<8H',self.primary,mt*16),attr|(1<<29))
+        self.grass_edges[mt]=15
+        return mt
+
     def picture(self, im, bank, covered_from=None):
         return [[self.metatile(im,x,y,bank,covered=covered_from is not None and y>=covered_from)
                  for x in range(0,im.width,16)]
@@ -276,37 +283,11 @@ def signboard(ts):
 
 
 def forest_border(ts):
-    # Reuse each complete 32x48 Gen3 tree with transparent lawn around it.
-    # A 32px row pitch and alternating 16px horizontal offset bring crowns
-    # together naturally; no rectangular undergrowth fill is needed.
-    tree=Image.new('P',(32,48),13)
-    lawn={8,12,13,14,15}
-    for my,row in enumerate(TREE):
-        for mx,mt in enumerate(row):
-            entries=struct.unpack_from('<8H',ts.primary,mt*16)
-            for py in range(16):
-                for px in range(16):
-                    quadrant=(py//8)*2+px//8
-                    for layer in [4,0]:
-                        entry=entries[layer+quadrant]
-                        tx=7-px%8 if entry&0x400 else px%8
-                        ty=7-py%8 if entry&0x800 else py%8
-                        color=ts.tiles[(entry&1023)*64+ty*8+tx]
-                        if color:break
-                    tree.putpixel((mx*16+px,my*16+py),color)
-    im=Image.new('P',(32,64),13)
-    for oy in [-32,0,32]:
-        shift=16 if (oy//32)%2 else 0
-        for ox in [-32,0,32]:
-            for py in range(48):
-                for px in range(32):
-                    x,y=ox+shift+px,oy+py
-                    color=tree.getpixel((px,py))
-                    if 0<=x<32 and 0<=y<64 and color not in lawn:
-                        im.putpixel((x,y),color)
-    # The border cannot be entered. Walkers just inside its front must still
-    # appear in front of its foliage when their heads extend past the map.
-    return ts.picture(im,0,covered_from=0)
+    # Pallet Town's 2x2 border already contains the overlapping crown / root
+    # pieces. Keep its world-grid phase, also used by the forest inside maps.
+    p=SRC/'PalletTown'/'border.bin'
+    blocks=struct.unpack('<4H',p.read_bytes())
+    return [[ts.covered_tree(blocks[y*2+x]&1023) for x in range(2)] for y in range(2)]
 
 
 def terrain(ts, grass=False, variant=0, fringe=0, corners=0):
@@ -412,6 +393,7 @@ class Map:
         self.blocks=[[fill for _ in range(w)]for _ in range(h)]
         self.e=events()
         self.tree_origins=[]
+        self.boundary_tree_origins=[]
         self.overlays={}
 
     def rect(self,x,y,w,h,tile,blocked=False):
@@ -435,6 +417,7 @@ class Map:
             for x in range(0,self.w,2):
                 if x<2 or x>=self.w-2 or y<2 or y>=self.h-len(TREE):
                     self.plant_tree(x,y)
+                    self.boundary_tree_origins.append((x,y))
 
     def plant_tree(self,x,y):
         for dy,row in enumerate(TREE):
@@ -443,6 +426,28 @@ class Map:
 
     def connection(self,dest,direction):
         self.e['connections'].append(dict(direction=direction,offset=0,map_name=dest))
+
+    def finish_forest(self,ts):
+        # Keep the authored forest area and whole-tree cleanup, then join its
+        # surviving boundary trees using Pallet Town's even-row canopy grid.
+        area={(x+dx,y+dy) for x,y in self.boundary_tree_origins
+              if all((self.blocks[y+dy][x+dx]&1023)==mt
+                     for dy,row in enumerate(TREE) for dx,mt in enumerate(row))
+              for dy,row in enumerate(TREE) for dx in range(len(row))}
+        cells={(x,y) for y in range(0,self.h,2) for x in range(0,self.w,2)
+               if all((xx,yy) in area
+                      for yy in range(max(0,y-1),min(self.h,y+2)) for xx in [x,x+1])}
+        for x,y in area:self.blocks[y][x]=1
+        def filled(x,y):
+            return x<0 or x>=self.w or y<0 or y>=self.h or (x,y) in cells
+        for x,y in sorted(cells):
+            left,right=not filled(x-2,y),not filled(x+2,y)
+            body=[30 if left else 28,31 if right else 29]
+            roots=([22 if left else 20,23 if right else 21] if filled(x,y+2)
+                   else [38 if left else 36,39 if right else 37])
+            self.stamp(x,y,[[ts.covered_tree(mt) for mt in body],
+                            [ts.covered_tree(mt) for mt in roots]])
+            if not filled(x,y-2):self.stamp(x,y-1,[TREE[0]],blocked=False)
 
     def finish_terrain(self,ts,road):
         # A tree is one complete crown / canopy / trunk prefab. Any house, path or coast that
@@ -454,6 +459,7 @@ class Map:
                 for dy,row in enumerate(tree):
                     for dx,mt in enumerate(row):
                         if self.blocks[y+dy][x+dx]&1023==mt:self.blocks[y+dy][x+dx]=1
+        self.finish_forest(ts)
         old=[row[:]for row in self.blocks];cache={}
         # Restore the floor for adjacency decisions, then composite the
         # decoration over its finished floor. A road sign is not a grass tile.
@@ -487,8 +493,7 @@ class Map:
         name=self.name
         NAMES.append((name,self.w,self.h,"common",True))
         write(OUT/name/"map.bin",b"".join(struct.pack('<H',v)for row in self.blocks for v in row))
-        # The off-map forest needs the crown too: repeating only the last
-        # two rows cuts the top off every tree visible beyond a map edge.
+        # Both sides of the map edge use the same Pallet Town forest grid.
         border=[mt|0xC00 for row in border_tree for mt in row]
         write(OUT/name/"border.bin",struct.pack(f'<{len(border)}H',*border))
         jwrite(OUT/name/"events.json",self.e)
