@@ -9921,6 +9921,15 @@ def safari_enter(g, item=None, mark=None):
         # archive's own state, not this pass's errand
         take_door(g, SAFARI_INNER_STAND, "up", "SafariZone_Center", item=item)
         return g.st()
+    # A player short of the ¥500 sells a few battle items first (M1085: the
+    # tour's own dice left 454 here and the whole leg failed on the ticket).
+    if st["money"] < 500:
+        fuchsia_purse_top_up(g, need=600, item=item)
+        # the errand left the player on the street (or at the mart's door):
+        # back into the house this call belongs to
+        take_door(g, FUCHSIA_SAFARI_DOOR_STAND, "up",
+                  "FuchsiaCity_SafariZone_Entrance", item=item)
+        st = g.st()
     mark_ticket = st["money"]
     for _ in range(80):
         st = g.st()
@@ -10393,6 +10402,94 @@ def fuchsia_center(g, item=None):
                        "FuchsiaCity_PokemonCenter_1F", stand=(7, 4))
         leave_center(g)
     return g.st()
+
+
+TOUR_SELL_ORDER = ("X_ATTACK", "GUARD_SPEC", "X_DEFEND", "X_SPEED")
+# The tour's own spare change: the story's hidden pickups leave dozens of
+# battle items in the bag (M1085's capture carried X_ATTACK x76), and a player
+# out of cash sells a few rather than walking away from the Safari's ¥500.
+
+
+def fuchsia_purse_top_up(g, need=600, item=None):
+    """Sell the tour's surplus at Fuchsia's own counter until the purse can pay
+    `need` — the Safari's ¥500, in practice (M1085: a capture's dice left 454
+    in the purse at the ticket counter and the whole leg failed on it).
+
+    Only fires when the purse is actually short; the sell list is Fuchsia's
+    own (the mart every Mart shares)."""
+    if g.st()["money"] >= need:
+        return False
+    sold = []
+    for _ in range(10):
+        st = g.st()
+        m = st["map"]
+        if m == "FuchsiaCity_Mart":
+            break
+        if m == "FuchsiaCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "FuchsiaCity":
+            walk(g, FUCHSIA_MART_DOOR[0], FUCHSIA_MART_DOOR[1] + 1,
+                 tries=900, item=item)
+            g.face("up")
+            g.d.press("up")
+            g.step(20)
+            g.wait("control_ready", 600, must=False)
+        else:
+            # anywhere else in the city's own pocket (the Safari house the
+            # ticket errand starts in, most often): the generic way back to
+            # the street
+            leave_map_by_warp(g, "FuchsiaCity", item=item)
+    require(g.st()["map"] == "FuchsiaCity_Mart", f"the mart door: {g.pos()}")
+    for _ in range(8):
+        if g.st()["money"] >= need:
+            break
+        name = next((n for n in TOUR_SELL_ORDER if g.bag_count(n)), None)
+        if name is None:
+            break
+        g.nav_to(2, 5, tries=60)
+        g.face("up")
+        g.d.press("a")
+        g.step(8)
+        g.wait("shop_open", 600)
+        n = max(1, min(g.bag_count(name), 8))
+        g.shop_sell(name, n)
+        sold.append(f"{name}x{n}")
+        for _ in range(8):
+            if g.st()["mode"] == "overworld":
+                break
+            g.step(8)
+    st = g.st()
+    print(f"  [purse] sold {sold or 'nothing'} -> {st['money']}", flush=True)
+    # …and back out the door (the (4,6) mat every Mart shares — the same walk
+    # `leave_mart` makes, without Saffron's own street assertion)
+    # Back out of the counter first (the shop is still open after a sale: mode
+    # "shop", M1085's first attempt at this walked the d-pad into it), the way
+    # `saffron_mart` does after its own buys.
+    for _ in range(8):
+        st = g.st()
+        if st["mode"] == "overworld":
+            break
+        if st["mode"] == "dialog":
+            g.interact()
+        else:
+            g.d.press("b")
+            g.step(6)
+    require(g.st()["mode"] == "overworld", f"still in the shop: {g.st()['mode']}")
+    for _ in range(6):
+        st = g.st()
+        if st["map"] == "FuchsiaCity":
+            return True
+        g.nav_to(4, 6, tries=60, item=item)
+        g.face("down")
+        g.d.press("down")
+        g.step(20)
+        g.wait("control_ready", 600, must=False)
+    if g.st()["map"] != "FuchsiaCity":
+        # the generic way out (the mart's own door warp) — the mat press above
+        # is only the fast path
+        leave_map_by_warp(g, "FuchsiaCity", item=item)
+    require(g.st()["map"] == "FuchsiaCity", f"the mart exit: {g.pos()}")
+    return True
 
 
 def fuchsia_mart(g, super_potions=8, revives=1, item=None):
@@ -18688,20 +18785,22 @@ def m33_national_dex(g, ev, resume=None):
         Seafoam Islands."""
         st = g.st()
         require(st["map"] == "LavenderTown", f"Lavender: {g.pos()}")
-        # The Tower is *not* walked, and M1083 measured exactly why: the walk
-        # itself is ready — the planner takes a warp tile as a *goal* now and
-        # `step_off_warp` presses toward the connected side, so `the_tower`
-        # climbs, hunts 7F (it caught GASTLY/CUBONE/HAUNTER in one pass) and
-        # comes back down.  What the tour cannot yet afford is the Tower's own
-        # fight chain *on top of* the rest of the catch tour: the lead's four
-        # moves are 115 PP all told and the tour fights ~100 battles, so the
-        # party faints on the far side of the Tower (measured: whiteouts at
-        # Route 12, then at Fuchsia's own Center in the next segment) and the
-        # parallel gate goes red on the dice rather than on the walk.  The
-        # stop waits for the round that gives the tour a PP budget (the two
-        # Centers added above are the first half of it; the rest — a Center at
-        # every town the road passes, or an item policy — is written up in
-        # docs/regression-m1083/notes.md §5).
+        # The Tower is *not* walked, and M1085 found the real reason — it is
+        # not the walk and not the PP: the tour's lead carries
+        # SCRATCH/CUT/STRENGTH/METAL_CLAW, and **a GHOST is immune to all four**
+        # (NORMAL and STEEL), so the Tower's whole table (GASTLY/CUBONE/
+        # HAUNTER) and its Channelers can only be fought on Struggle recoil —
+        # the lead kills itself, the level-5..24 backups follow, and a whiteout
+        # lands mid-chain (measured: the ladder's three attempts all fainted,
+        # and the segment that owns this stop went red on it three runs
+        # running, while the *capture* — whose dice are kinder — walked it
+        # through twice and caught GASTLY + CUBONE).  The stop waits for the
+        # round that gives the tour a **ghost-hitter**, which is the honest fix:
+        # a TM28 (DIG — GROUND lands on GHOST) the story legs currently *sell*
+        # (SILPH_SELL_ORDER/GYM_SELL_ORDER), one bought back at Celadon's own
+        # counter, or a caught WATER/GRASS mon withdrawn from the PC.  The walk
+        # and the ladder are ready (`the_tower`, M1083); see
+        # docs/regression-m1085/notes.md §5.
         # Route 12's own grass sits on the strip the inlet fences off from the
         # town (the same split `route12_gate_bypass` exists for), and the
         # hunt's patch cannot be reached from Lavender's side — so the road
@@ -18795,7 +18894,10 @@ def m33_national_dex(g, ev, resume=None):
         safari_leave(g, road_item(g))
         st = g.st()
         require(st["map"] == "FuchsiaCity", f"Fuchsia's street: {g.pos()}")
-        fuchsia_center(g, road_item(g))
+        # …and the tour restocks here rather than always walking in (M1085):
+        # the road ahead of this point is Route 18's grass, Route 19/20's water
+        # and Seafoam's own floor — the stretch M1083's whiteouts died on.
+        center_restock(g, FUCHSIA_CENTER_DOOR, "FuchsiaCity_PokemonCenter_1F")
         # Route 18 is Fuchsia's own west connection (the city's left edge is
         # open only at rows 18..20): its grass is DODUO (20) and FEAROW (4),
         # and the way back is the east lane's own right edge.
@@ -18820,6 +18922,9 @@ def m33_national_dex(g, ev, resume=None):
                                     item=road_item(g))
         st = g.st()
         require(st["map"] == "FuchsiaCity", f"Fuchsia's own street: {g.pos()}")
+        # the second question of the same errand: the grass trip just spent
+        # another chain's worth of PP, and the sea is the last long stretch
+        center_restock(g, FUCHSIA_CENTER_DOOR, "FuchsiaCity_PokemonCenter_1F")
         route19_beach(g, road_item(g))
         route19_sea(g, road_item(g), mark)
         route20_to_seafoam(g, road_item(g), mark)

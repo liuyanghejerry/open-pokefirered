@@ -8,7 +8,7 @@
       "species": "CHARIZARD",
       "level": 77,
       "max_hp": 213,
-      "hp": 154,
+      "hp": 158,
       "attack": 152,
       "defense": 135,
       "speed": 207,
@@ -29,15 +29,15 @@
         ],
         [
           "STRENGTH",
-          1
+          0
         ],
         [
           "METAL_CLAW",
-          35
+          11
         ]
       ],
       "status": "None",
-      "exp": 473339,
+      "exp": 482816,
       "known_moves": [
         "SCRATCH",
         "GROWL",
@@ -532,7 +532,7 @@
       ],
       [
         "SUPER_POTION",
-        7
+        9
       ],
       [
         "HM04",
@@ -544,7 +544,7 @@
       ],
       [
         "HYPER_POTION",
-        6
+        4
       ],
       [
         "REVIVE",
@@ -556,7 +556,7 @@
       ],
       [
         "X_ATTACK",
-        76
+        68
       ],
       [
         "GUARD_SPEC",
@@ -592,7 +592,7 @@
       ],
       [
         "POKE_BALL",
-        51
+        14
       ]
     ],
     "kind": "Field"
@@ -761,11 +761,14 @@
     "PICNICKER_CAROL",
     "CHANNELER_LAUREL",
     "BIRD_KEEPER_JACOB",
-    "BIRD_KEEPER_RAMIRO"
+    "SWIMMER_MALE_MATTHEW",
+    "SWIMMER_MALE_AXLE",
+    "SWIMMER_FEMALE_ANYA",
+    "SWIMMER_FEMALE_MELISSA"
   ],
   "picked_items": [],
   "ledges_hopped": 7,
-  "money": 2294,
+  "money": 2538,
   "berry_powder": 0,
   "berry_pressing_speeds": [
     0,
@@ -931,7 +934,9 @@
     "EXEGGUTOR",
     "DIGLETT",
     "ELECTABUZZ",
-    "SCYTHER"
+    "SCYTHER",
+    "POLIWHIRL",
+    "TENTACRUEL"
   ],
   "dex_caught": [
     "CHARMANDER",
@@ -994,8 +999,8 @@
     "DODUO",
     "FEAROW",
     "SEEL",
-    "GOLDUCK",
     "GOLBAT",
+    "GOLDUCK",
     "DEWGONG"
   ],
   "story_flags": [
@@ -1246,7 +1251,7 @@
     ],
     [
       "GAME_STAT_USED_POKECENTER",
-      155
+      156
     ],
     [
       "GAME_STAT_USED_CUT",
@@ -1614,7 +1619,7 @@
     ],
     [
       "VAR_POISON_STEP_COUNTER",
-      0
+      2
     ],
     [
       "VAR_PREV_TEXT_COLOR",
@@ -5535,14 +5540,14 @@
         },
         {
           "species": "SEEL",
-          "level": 32,
-          "max_hp": 84,
-          "hp": 84,
-          "attack": 35,
+          "level": 30,
+          "max_hp": 86,
+          "hp": 86,
+          "attack": 34,
           "defense": 40,
-          "speed": 41,
-          "sp_atk": 40,
-          "sp_def": 56,
+          "speed": 37,
+          "sp_atk": 37,
+          "sp_def": 45,
           "type_ids": [
             11,
             11
@@ -5566,7 +5571,7 @@
             ]
           ],
           "status": null,
-          "exp": 32768,
+          "exp": 27000,
           "known_moves": [
             "TACKLE"
           ],
@@ -5577,98 +5582,20 @@
           "champion_ribbon": false,
           "friendship": 70,
           "ivs": [
-            3,
-            5,
-            0,
-            23,
-            21,
-            21
-          ],
-          "traded": false,
-          "personality": 4273614624,
-          "ot_id": 3932295394,
-          "ot_name": "AAAAAAA",
-          "nickname": "",
-          "met_place": "",
-          "met_level": 32,
-          "beauty": 0,
-          "is_egg": false,
-          "egg_steps": 0,
-          "evs": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "pp_ups": [
-            0,
-            0,
-            0,
-            0
-          ],
-          "nature": 24,
-          "mail": null
-        },
-        {
-          "species": "GOLDUCK",
-          "level": 34,
-          "max_hp": 102,
-          "hp": 102,
-          "attack": 61,
-          "defense": 59,
-          "speed": 69,
-          "sp_atk": 77,
-          "sp_def": 69,
-          "type_ids": [
-            11,
+            24,
+            9,
+            9,
+            7,
+            17,
             11
           ],
-          "moves": [
-            [
-              "DISABLE",
-              20
-            ],
-            [
-              "CONFUSION",
-              25
-            ],
-            [
-              "SCREECH",
-              40
-            ],
-            [
-              "PSYCH_UP",
-              10
-            ]
-          ],
-          "status": null,
-          "exp": 39304,
-          "known_moves": [
-            "TACKLE"
-          ],
-          "shiny": false,
-          "ability": "DAMP",
-          "female": true,
-          "held_item": null,
-          "champion_ribbon": false,
-          "friendship": 70,
-          "ivs": [
-            13,
-            3,
-            4,
-            20,
-            22,
-            29
-          ],
           "traded": false,
-          "personality": 2432244074,
+          "personality": 2891459364,
           "ot_id": 3932295394,
           "ot_name": "AAAAAAA",
           "nickname": "",
           "met_place": "",
-          "met_level": 34,
+          "met_level": 30,
           "beauty": 0,
           "is_egg": false,
           "egg_steps": 0,
@@ -5686,7 +5613,7 @@
             0,
             0
           ],
-          "nature": 24,
+          "nature": 14,
           "mail": null
         },
         {
@@ -5768,34 +5695,34 @@
           "mail": null
         },
         {
-          "species": "DEWGONG",
+          "species": "GOLDUCK",
           "level": 32,
           "max_hp": 99,
           "hp": 99,
-          "attack": 53,
-          "defense": 58,
-          "speed": 63,
-          "sp_atk": 57,
-          "sp_def": 64,
+          "attack": 57,
+          "defense": 63,
+          "speed": 68,
+          "sp_atk": 67,
+          "sp_def": 59,
           "type_ids": [
             11,
-            15
+            11
           ],
           "moves": [
             [
-              "GROWL",
-              40
-            ],
-            [
-              "ICY_WIND",
-              15
-            ],
-            [
-              "AURORA_BEAM",
+              "DISABLE",
               20
             ],
             [
-              "REST",
+              "CONFUSION",
+              25
+            ],
+            [
+              "SCREECH",
+              40
+            ],
+            [
+              "PSYCH_UP",
               10
             ]
           ],
@@ -5805,21 +5732,21 @@
             "TACKLE"
           ],
           "shiny": false,
-          "ability": "THICK_FAT",
-          "female": true,
+          "ability": "DAMP",
+          "female": false,
           "held_item": null,
           "champion_ribbon": false,
           "friendship": 70,
           "ivs": [
-            0,
-            10,
-            6,
-            28,
-            23,
-            20
+            19,
+            1,
+            27,
+            29,
+            4,
+            11
           ],
           "traded": false,
-          "personality": 1211955014,
+          "personality": 2372134018,
           "ot_id": 3932295394,
           "ot_name": "AAAAAAA",
           "nickname": "",
@@ -5842,7 +5769,85 @@
             0,
             0
           ],
-          "nature": 14,
+          "nature": 18,
+          "mail": null
+        },
+        {
+          "species": "DEWGONG",
+          "level": 34,
+          "max_hp": 108,
+          "hp": 108,
+          "attack": 56,
+          "defense": 69,
+          "speed": 51,
+          "sp_atk": 68,
+          "sp_def": 79,
+          "type_ids": [
+            11,
+            15
+          ],
+          "moves": [
+            [
+              "ICY_WIND",
+              15
+            ],
+            [
+              "AURORA_BEAM",
+              20
+            ],
+            [
+              "REST",
+              10
+            ],
+            [
+              "SHEER_COLD",
+              5
+            ]
+          ],
+          "status": null,
+          "exp": 39304,
+          "known_moves": [
+            "TACKLE"
+          ],
+          "shiny": false,
+          "ability": "THICK_FAT",
+          "female": true,
+          "held_item": null,
+          "champion_ribbon": false,
+          "friendship": 70,
+          "ivs": [
+            11,
+            11,
+            30,
+            13,
+            29,
+            29
+          ],
+          "traded": false,
+          "personality": 2114835492,
+          "ot_id": 3932295394,
+          "ot_name": "AAAAAAA",
+          "nickname": "",
+          "met_place": "",
+          "met_level": 34,
+          "beauty": 0,
+          "is_egg": false,
+          "egg_steps": 0,
+          "evs": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "pp_ups": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "nature": 17,
           "mail": null
         }
       ]
@@ -5922,8 +5927,8 @@
     7,
     4
   ],
-  "total_steps": 81811,
-  "play_frames": 11249916,
+  "total_steps": 81813,
+  "play_frames": 11294078,
   "roamer": null,
   "vs_seeker_steps": 100,
   "rematch_wins": [
@@ -6160,7 +6165,19 @@
       1
     ],
     [
-      "BIRD_KEEPER_RAMIRO",
+      "SWIMMER_MALE_MATTHEW",
+      1
+    ],
+    [
+      "SWIMMER_MALE_AXLE",
+      1
+    ],
+    [
+      "SWIMMER_FEMALE_ANYA",
+      1
+    ],
+    [
+      "SWIMMER_FEMALE_MELISSA",
       1
     ]
   ],

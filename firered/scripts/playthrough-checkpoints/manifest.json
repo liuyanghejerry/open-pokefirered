@@ -1,16 +1,16 @@
 {
   "kind": "playthrough-checkpoints",
-  "engine_commit": "f1896fcc5c44171c6705b2a0b417ff57234a921a",
-  "captured_at": "2026-10-07T03:54:06+08:00",
+  "engine_commit": "f249c1b2110fb8e3a3c374a8602bdd770dac0911",
+  "captured_at": "2026-10-07T08:52:58+08:00",
   "captured_from": "/Users/liuyanghe02/develop/open-pokefirered/firered",
-  "command": "python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --from m32_return_to_kanto --until m33_national_dex --write-set --output /tmp/m1083/cap4",
-  "capture_output": "/tmp/m1083/cap4",
+  "command": "python3 scripts/playthrough_frlg.py --checkpoints scripts/playthrough-checkpoints --from m32_return_to_kanto --until m33_national_dex --write-set --output /tmp/m1085/cap3",
+  "capture_output": "/tmp/m1085/cap3",
   "status": "pass",
   "segment_run": [
     "m33_national_dex"
   ],
-  "wall_seconds": 1016.5,
-  "battles": 95,
+  "wall_seconds": 1063.6,
+  "battles": 109,
   "whiteouts": 0,
   "checkpoints": [
     {
@@ -32,8 +32,8 @@
       "map": "CinnabarIsland",
       "x": 5,
       "y": 4,
-      "wall_seconds": 44.2,
-      "leg_seconds": 42.9
+      "wall_seconds": 44.5,
+      "leg_seconds": 43.2
     },
     {
       "id": "m33c_mansion",
@@ -43,8 +43,8 @@
       "map": "CinnabarIsland",
       "x": 8,
       "y": 3,
-      "wall_seconds": 138.0,
-      "leg_seconds": 93.8
+      "wall_seconds": 138.9,
+      "leg_seconds": 94.4
     },
     {
       "id": "m33d_route21",
@@ -54,8 +54,8 @@
       "map": "PalletTown",
       "x": 8,
       "y": 19,
-      "wall_seconds": 152.5,
-      "leg_seconds": 14.5
+      "wall_seconds": 153.5,
+      "leg_seconds": 14.6
     },
     {
       "id": "m33e_viridian",
@@ -65,8 +65,8 @@
       "map": "ViridianCity",
       "x": 0,
       "y": 17,
-      "wall_seconds": 214.7,
-      "leg_seconds": 62.2
+      "wall_seconds": 216.1,
+      "leg_seconds": 62.6
     },
     {
       "id": "m33f_forest",
@@ -76,8 +76,8 @@
       "map": "PewterCity",
       "x": 21,
       "y": 39,
-      "wall_seconds": 407.1,
-      "leg_seconds": 192.4
+      "wall_seconds": 409.9,
+      "leg_seconds": 193.8
     },
     {
       "id": "m33g_route3",
@@ -87,8 +87,8 @@
       "map": "MtMoon_1F",
       "x": 35,
       "y": 11,
-      "wall_seconds": 507.3,
-      "leg_seconds": 100.2
+      "wall_seconds": 510.7,
+      "leg_seconds": 100.8
     },
     {
       "id": "m33h_cerulean",
@@ -98,8 +98,8 @@
       "map": "CeruleanCity",
       "x": 23,
       "y": 0,
-      "wall_seconds": 543.1,
-      "leg_seconds": 35.8
+      "wall_seconds": 546.8,
+      "leg_seconds": 36.1
     },
     {
       "id": "m33i_vermilion",
@@ -109,8 +109,8 @@
       "map": "VermilionCity",
       "x": 24,
       "y": 0,
-      "wall_seconds": 557.9,
-      "leg_seconds": 14.8
+      "wall_seconds": 561.7,
+      "leg_seconds": 14.9
     },
     {
       "id": "m33j_tunnel",
@@ -120,30 +120,30 @@
       "map": "LavenderTown",
       "x": 10,
       "y": 0,
-      "wall_seconds": 697.4,
-      "leg_seconds": 139.5
+      "wall_seconds": 701.5,
+      "leg_seconds": 139.8
     },
     {
       "id": "m33k_sea",
       "file": "m33k_sea.json",
-      "bytes": 122702,
-      "sha256": "b874687db5a4e8793bc3b79e1a7479409580857694c0a9776d0cc2573514c508",
+      "bytes": 122981,
+      "sha256": "0b4ee670f379c7faebc6f650e4c01ff9ed7067a5fc936aa7fa79b2e6e7347e16",
       "map": "CinnabarIsland",
       "x": 22,
       "y": 12,
-      "wall_seconds": 1009.0,
-      "leg_seconds": 311.6
+      "wall_seconds": 1050.6,
+      "leg_seconds": 349.1
     },
     {
       "id": "m33_national_dex",
       "file": "m33_national_dex.json",
-      "bytes": 122826,
-      "sha256": "49ec30bfc192ed5b32bb1551fa5414ff0c1e14bfdef75de9c97ab6f92d5e2906",
+      "bytes": 123104,
+      "sha256": "b50790cc895838b8f406d94ea6b9c2c02d7769b463755f60033f54655df43858",
       "map": "PalletTown_ProfessorOaksLab",
       "x": 6,
       "y": 4,
-      "wall_seconds": 1016.5,
-      "leg_seconds": 7.5
+      "wall_seconds": 1063.6,
+      "leg_seconds": 13.0
     }
   ],
   "checkpoint_count": 12,
