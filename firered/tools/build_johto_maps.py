@@ -271,16 +271,25 @@ def house(ts, width, height, door, bank=7, clinic=False, mart=False):
 
 
 def signboard(ts):
-    colors={8:(220,230,229),9:(159,179,184),10:(100,123,135),11:(57,76,91),
-            12:(187,213,201),13:(109,155,157),14:(79,121,135),15:(120,161,146)}
+    colors={8:(230,235,232),9:(168,184,190),10:(104,127,145),11:(53,64,82),
+            12:(164,195,207),13:(204,219,222),14:(71,99,122),15:(94,113,125)}
     for i,c in colors.items():ts.color(10,i,c)
     im=Image.new('P',(16,16));d=ImageDraw.Draw(im)
-    d.rectangle((2,1,13,14),fill=11);d.rectangle((3,2,12,13),fill=9)
-    d.line((3,2,12,2),fill=8);d.line((3,2,3,13),fill=8)
-    d.rectangle((4,4,11,10),fill=10);d.rectangle((5,5,10,9),fill=12)
-    for x,y in [(5,6),(7,6),(9,6),(6,8),(9,8)]:d.point((x,y),fill=13)
-    d.line((4,11,11,11),fill=8);d.line((12,3,12,13),fill=10)
-    d.point((2,14),fill=10);d.point((13,14),fill=10)
+    # A wide notice case on two slim posts: the transparent space below
+    # its sill shows the actual road / lawn instead of a solid stone plinth.
+    d.line((1,15,3,15),fill=15);d.line((12,15,14,15),fill=15)
+    d.rectangle((1,3,2,14),fill=11);d.rectangle((13,3,14,14),fill=11)
+    d.rectangle((2,1,13,12),fill=11)
+    d.line((3,0,12,0),fill=11);d.line((3,1,12,1),fill=9)
+    d.line((2,2,13,2),fill=8);d.line((2,3,13,3),fill=9)
+    # Recessed blue-grey board, a shallow top shadow and small paper marks.
+    d.rectangle((3,4,12,10),fill=11)
+    d.rectangle((3,5,12,9),fill=14);d.rectangle((3,6,12,9),fill=12)
+    for x,y in [(4,6),(5,6),(7,7),(8,7),(10,7),(11,7)]:d.point((x,y),fill=13)
+    for x,y in [(4,7),(7,8),(8,8),(10,6),(11,6),(11,8)]:d.point((x,y),fill=10)
+    d.line((3,10,12,10),fill=10);d.line((3,11,12,11),fill=8)
+    d.line((2,4,2,14),fill=9);d.line((13,4,13,14),fill=10)
+    d.point((2,14),fill=8);d.point((13,14),fill=9)
     return ts.metatile(im,0,0,10,covered=True)
 
 
