@@ -170,5 +170,25 @@
   {
     "from": "m33k_sea",
     "until": "m33_national_dex"
+  },
+  {
+    "from": "m33_national_dex",
+    "until": "m34a_harbor"
+  },
+  {
+    "from": "m34a_harbor",
+    "until": "m34b_kindle"
+  },
+  {
+    "from": "m34b_kindle",
+    "until": "m34c_ember"
+  },
+  {
+    "from": "m34c_ember",
+    "until": "m34d_ruby"
+  },
+  {
+    "from": "m34d_ruby",
+    "until": "m34_ruby"
   }
 ]
