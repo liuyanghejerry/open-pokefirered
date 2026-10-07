@@ -23,6 +23,15 @@ use std::collections::HashMap;
 use dotzuki_engine::render::Rgba;
 
 use crate::maps_gen::{MapFiles, MAP_ASSETS};
+use crate::johto_maps_gen::JOHTO_MAP_ASSETS;
+
+fn all_map_files() -> impl Iterator<Item = &'static MapFiles> {
+    MAP_ASSETS.iter().chain(JOHTO_MAP_ASSETS.iter())
+}
+
+#[cfg(test)]
+#[path = "johto_map_tests.rs"]
+mod johto_tests;
 
 // ── dimensions / constants shared by every map ──────────────────────────────
 
@@ -181,9 +190,20 @@ fn parse_metatiles(mt_raw: &[u8], attr_raw: &[u8]) -> Vec<Metatile> {
 // ── public API ────────────────────────────────────────────────────────────────
 
 impl GameMap {
+    /// Door ids belong to their tileset; Johto's generated ids overlap ROM ids.
+    pub fn door_anim(&self, metatile_id: u16) -> Option<&'static crate::doors_gen::DoorAnim> {
+        if self.secondary_tileset == "gTileset_Johto" {
+            crate::johto_doors_gen::JOHTO_DOOR_ANIMS
+                .iter()
+                .find(|d| d.metatile_id == metatile_id)
+        } else {
+            door_anim(metatile_id)
+        }
+    }
+
     /// Decode one map from the embedded asset table (None if the name is unknown).
     pub fn load(name: &str) -> Option<Self> {
-        let f = MAP_ASSETS.iter().find(|f| f.name == name)?;
+        let f = all_map_files().find(|f| f.name == name)?;
         Some(Self::from_files(f))
     }
 
@@ -228,6 +248,13 @@ impl GameMap {
     fn map_header(
         name: &str,
     ) -> (&'static str, &'static str, &'static str, Option<bool>, Option<bool>) {
+        if let Some(f) = JOHTO_MAP_ASSETS.iter().find(|f| f.name == name) {
+            return (
+                if name == "Johto_Route29" { "MAP_TYPE_ROUTE" }
+                else if f.show_map_name { "MAP_TYPE_TOWN" } else { "MAP_TYPE_INDOOR" },
+                "MAP_BATTLE_SCENE_NORMAL", "MUS_NONE", Some(f.show_map_name), Some(false),
+            );
+        }
         #[derive(serde::Deserialize)]
         struct IdxMap {
             name: String,
@@ -307,7 +334,7 @@ impl GameMap {
 
     /// Names of every embedded map, in asset-table order.
     pub fn available() -> Vec<&'static str> {
-        MAP_ASSETS.iter().map(|f| f.name).collect()
+        all_map_files().map(|f| f.name).collect()
     }
 
     /// Maps whose header sets `requires_flash` (decomp map.json): the
@@ -319,6 +346,17 @@ impl GameMap {
     }
 
     pub fn from_files(f: &MapFiles) -> Self {
+        assert!(
+            f.border_width > 0 && f.border_height > 0,
+            "empty map border: {}",
+            f.name,
+        );
+        assert_eq!(
+            f.border.len(),
+            f.border_width * f.border_height * 2,
+            "border dimensions do not match assets: {}",
+            f.name,
+        );
         Self {
             name: f.name,
             width: f.width,
@@ -333,8 +371,8 @@ impl GameMap {
             primary_tileset: f.primary_tileset,
             secondary_tileset: f.secondary_tileset,
             border: parse_u16_le(f.border),
-            border_w: 2,
-            border_h: 2,
+            border_w: f.border_width,
+            border_h: f.border_height,
             events_json: f.events,
         }
     }
@@ -627,7 +665,7 @@ pub struct MapRegistry {
 
 impl MapRegistry {
     pub fn load_all() -> Self {
-        let maps: Vec<GameMap> = MAP_ASSETS.iter().map(GameMap::from_files).collect();
+        let maps: Vec<GameMap> = all_map_files().map(GameMap::from_files).collect();
         let by_name = maps
             .iter()
             .enumerate()
@@ -702,7 +740,7 @@ mod tests {
     #[test]
     fn registry_loads_all_embedded_maps() {
         let reg = MapRegistry::load_all();
-        assert_eq!(reg.names().len(), MAP_ASSETS.len());
+        assert_eq!(reg.names().len(), MAP_ASSETS.len() + JOHTO_MAP_ASSETS.len());
         for name in reg.names() {
             assert!(reg.get(name).map_width() > 0);
         }
@@ -745,6 +783,21 @@ mod tests {
         assert_eq!(in_map, m.block_at(0, 0));
         let _ = m.block_at(-5, -5); // must not panic
         let _ = m.block_at(999, 999);
+    }
+
+    #[test]
+    fn rectangular_rom_borders_keep_all_forest_columns() {
+        let m = GameMap::load("ViridianForest").unwrap();
+        // This original layout is 3x2; a fixed 2x2 stride drops a column
+        // and starts the second row in the middle of the first one.
+        for (dy, row) in [[664, 665, 666], [656, 657, 658]].iter().enumerate() {
+            for (dx, id) in row.iter().enumerate() {
+                assert_eq!(
+                    GameMap::block_metatile_id(m.block_at(-6 + dx as i32, -4 + dy as i32)),
+                    *id,
+                );
+            }
+        }
     }
 
     #[test]
