@@ -46,7 +46,12 @@ fn johto_ledge_faces_join_continuously_and_keep_the_jump_behavior() {
 
 #[test]
 fn johto_wooden_doors_turn_inward_on_a_fixed_right_hinge() {
-    for town in ["Johto_NewBarkTown", "Johto_CherrygroveCity"] {
+    for town in [
+        "Johto_NewBarkTown",
+        "Johto_CherrygroveCity",
+        "Johto_Route30",
+        "Johto_VioletCity",
+    ] {
         let map = GameMap::load(town).unwrap();
         for warp in MapEvents::parse(map.events_json()).unwrap().warps {
             let id = GameMap::block_metatile_id(map.block_at(warp.x, warp.y));
@@ -82,7 +87,12 @@ fn johto_wooden_doors_turn_inward_on_a_fixed_right_hinge() {
 #[test]
 fn johto_doors_resolve_their_own_complete_animation_sheets() {
     let mut ids = HashSet::new();
-    for town in ["Johto_NewBarkTown", "Johto_CherrygroveCity"] {
+    for town in [
+        "Johto_NewBarkTown",
+        "Johto_CherrygroveCity",
+        "Johto_Route30",
+        "Johto_VioletCity",
+    ] {
         let map = GameMap::load(town).unwrap();
         for warp in MapEvents::parse(map.events_json()).unwrap().warps {
             let id = GameMap::block_metatile_id(map.block_at(warp.x, warp.y));
@@ -106,7 +116,7 @@ fn johto_doors_resolve_their_own_complete_animation_sheets() {
     }
     assert_eq!(
         ids.len(),
-        9,
+        18,
         "each complete two-tile doorway has an identity"
     );
     let pallet = GameMap::load("PalletTown").unwrap();
@@ -296,16 +306,45 @@ fn johto_connected_surroundings_match_on_both_sides_of_each_seam() {
         let map = GameMap::from_files(files);
         for connection in MapEvents::parse(map.events_json()).unwrap().connections {
             let neighbor = GameMap::load(connection.map_name.as_deref().unwrap()).unwrap();
-            for y in -8..files.height as i32 + 8 {
+            let horizontal = matches!(connection.direction, ConnectDir::Left | ConnectDir::Right);
+            let (length, other_length) = if horizontal {
+                (files.height as i32, neighbor.map_height() as i32)
+            } else {
+                (files.width as i32, neighbor.map_width() as i32)
+            };
+            for along in (-8).max(connection.offset - 8)
+                ..(length + 8).min(connection.offset + other_length + 8)
+            {
                 for depth in 0..8 {
-                    let (x, nx) = match connection.direction {
-                        ConnectDir::Left => (-1 - depth, neighbor.map_width() as i32 - 1 - depth),
-                        ConnectDir::Right => (files.width as i32 + depth, depth),
-                        _ => panic!("unexpected vertical Johto connection"),
+                    let (x, y, nx, ny) = match connection.direction {
+                        ConnectDir::Left => (
+                            -1 - depth,
+                            along,
+                            neighbor.map_width() as i32 - 1 - depth,
+                            along - connection.offset,
+                        ),
+                        ConnectDir::Right => (
+                            files.width as i32 + depth,
+                            along,
+                            depth,
+                            along - connection.offset,
+                        ),
+                        ConnectDir::Up => (
+                            along,
+                            -1 - depth,
+                            along - connection.offset,
+                            neighbor.map_height() as i32 - 1 - depth,
+                        ),
+                        ConnectDir::Down => (
+                            along,
+                            files.height as i32 + depth,
+                            along - connection.offset,
+                            depth,
+                        ),
                     };
                     assert_eq!(
                         GameMap::block_metatile_id(map.block_at(x, y)),
-                        GameMap::block_metatile_id(neighbor.block_at(nx, y - connection.offset)),
+                        GameMap::block_metatile_id(neighbor.block_at(nx, ny)),
                         "{} -> {}: inconsistent edge art at {x},{y}",
                         files.name,
                         neighbor.name(),
@@ -344,6 +383,106 @@ fn johto_cherrygrove_sea_and_shores_continue_beyond_the_map() {
     // The narrow land strips visibly end at coast turns before the map limit.
     assert!(map.is_blocked(0, 2));
     assert!(map.is_blocked(29, 17));
+}
+
+#[test]
+fn johto_northern_pond_shores_face_water_and_close_around_the_tower() {
+    let registry = MapRegistry::load_all();
+    for (name, x, y, width, height) in [
+        ("Johto_Route30", 12, 35, 6, 12),
+        ("Johto_Route30", 1, 43, 5, 7),
+        ("Johto_Route31", 12, 2, 9, 4),
+        ("Johto_VioletCity", 15, 2, 16, 10),
+    ] {
+        let map = registry.get(name);
+        for (tx, ty, wet_x, wet_y, dry_x, dry_y) in [
+            (x, y + 1, 15, 8, 0, 8),
+            (x + width - 1, y + 1, 0, 8, 15, 8),
+            (x + 1, y, 8, 15, 8, 0),
+            (x + 1, y + height - 1, 8, 0, 8, 15),
+            (x, y, 15, 15, 0, 0),
+            (x + width - 1, y, 0, 15, 15, 0),
+            (x, y + height - 1, 15, 0, 0, 15),
+            (x + width - 1, y + height - 1, 0, 0, 15, 15),
+        ] {
+            assert_eq!(
+                terrain_pixel(map, tx, ty, wet_x, wet_y),
+                metatile_pixel(map, 299, wet_x, wet_y),
+                "{name}: inland-facing shore at {tx},{ty}"
+            );
+            assert_ne!(
+                terrain_pixel(map, tx, ty, dry_x, dry_y),
+                metatile_pixel(map, 299, dry_x, dry_y),
+                "{name}: water spills out at {tx},{ty}"
+            );
+        }
+    }
+    let map = registry.get("Johto_VioletCity");
+    for (x, wet_x, dry_x) in [(19, 0, 15), (27, 15, 0)] {
+        assert_eq!(
+            terrain_pixel(map, x, 4, wet_x, 8),
+            metatile_pixel(map, 299, wet_x, 8)
+        );
+        assert_ne!(
+            terrain_pixel(map, x, 4, dry_x, 8),
+            metatile_pixel(map, 299, dry_x, 8)
+        );
+    }
+    for x in [20, 21, 26] {
+        assert_eq!(
+            terrain_pixel(map, x, 6, 8, 15),
+            metatile_pixel(map, 299, 8, 15)
+        );
+        assert_ne!(
+            terrain_pixel(map, x, 6, 8, 0),
+            metatile_pixel(map, 299, 8, 0)
+        );
+    }
+}
+
+#[test]
+fn johto_public_rooms_have_walkable_stairs_and_npc_approaches() {
+    let registry = MapRegistry::load_all();
+    for files in JOHTO_MAP_ASSETS
+        .iter()
+        .filter(|f| !f.show_map_name && f.secondary_tileset == "gTileset_Johto")
+    {
+        let map = registry.get(files.name);
+        let events = MapEvents::parse(map.events_json()).unwrap();
+        let entry = &events.warps[0];
+        let start = (entry.x, entry.y);
+        assert!(!map.is_blocked(start.0, start.1));
+        let mut queue = VecDeque::from([start]);
+        let mut seen = HashSet::from([start]);
+        while let Some((x, y)) = queue.pop_front() {
+            for (nx, ny) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+                if nx >= 0
+                    && ny >= 0
+                    && nx < files.width as i32
+                    && ny < files.height as i32
+                    && !map.is_blocked(nx, ny)
+                    && !events.objects.iter().any(|npc| npc.x == nx && npc.y == ny)
+                    && seen.insert((nx, ny))
+                {
+                    queue.push_back((nx, ny));
+                }
+            }
+        }
+        for warp in &events.warps {
+            assert!(
+                seen.contains(&(warp.x, warp.y)),
+                "{}: inaccessible stairs",
+                files.name
+            );
+        }
+        for npc in &events.objects {
+            assert!(
+                seen.contains(&(npc.x, npc.y + 1)),
+                "{}: inaccessible NPC",
+                files.name
+            );
+        }
+    }
 }
 
 #[test]
@@ -421,13 +560,20 @@ fn johto_maps_have_valid_assets_and_reachable_doorways() {
                 }
             }
         }
-        let start = if files.name == "Johto_NewBarkTown" {
-            (8, 10)
-        } else if files.name == "Johto_Route29" {
-            (54, 9)
-        } else {
-            (34, 9)
+        let start = match files.name {
+            "Johto_NewBarkTown" => (8, 10),
+            "Johto_Route29" => (54, 9),
+            "Johto_CherrygroveCity" => (34, 9),
+            "Johto_Route30" => (9, 50),
+            "Johto_Route31" => (27, 12),
+            "Johto_VioletCity" => (25, 20),
+            _ => panic!("add a review spawn for {}", files.name),
         };
+        assert!(
+            !map.is_blocked(start.0, start.1),
+            "blocked review spawn: {}",
+            files.name
+        );
         let mut queue = VecDeque::from([start]);
         let mut seen = HashSet::from([start]);
         while let Some((x, y)) = queue.pop_front() {
@@ -454,11 +600,42 @@ fn johto_maps_have_valid_assets_and_reachable_doorways() {
         }
         for connection in &events.connections {
             let connected = connection.map_name.as_ref().unwrap();
-            let other = MapEvents::parse(registry.get(connected).events_json()).unwrap();
+            let neighbor = registry.get(connected);
+            let other = MapEvents::parse(neighbor.events_json()).unwrap();
             assert!(other
                 .connections
                 .iter()
                 .any(|c| c.map_name.as_deref() == Some(files.name)));
+            assert!(
+                seen.iter().any(|&(x, y)| {
+                    let (at_edge, nx, ny) = match connection.direction {
+                        ConnectDir::Left => (
+                            x == 0,
+                            neighbor.map_width() as i32 - 1,
+                            y - connection.offset,
+                        ),
+                        ConnectDir::Right => {
+                            (x == files.width as i32 - 1, 0, y - connection.offset)
+                        }
+                        ConnectDir::Up => (
+                            y == 0,
+                            x - connection.offset,
+                            neighbor.map_height() as i32 - 1,
+                        ),
+                        ConnectDir::Down => {
+                            (y == files.height as i32 - 1, x - connection.offset, 0)
+                        }
+                    };
+                    at_edge
+                        && nx >= 0
+                        && ny >= 0
+                        && nx < neighbor.map_width() as i32
+                        && ny < neighbor.map_height() as i32
+                        && !neighbor.is_blocked(nx, ny)
+                }),
+                "{}: cannot walk from the review spawn to {connected}",
+                files.name
+            );
         }
     }
 }

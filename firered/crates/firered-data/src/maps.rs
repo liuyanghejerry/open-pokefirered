@@ -250,7 +250,7 @@ impl GameMap {
     ) -> (&'static str, &'static str, &'static str, Option<bool>, Option<bool>) {
         if let Some(f) = JOHTO_MAP_ASSETS.iter().find(|f| f.name == name) {
             return (
-                if name == "Johto_Route29" { "MAP_TYPE_ROUTE" }
+                if f.show_map_name && name.starts_with("Johto_Route") { "MAP_TYPE_ROUTE" }
                 else if f.show_map_name { "MAP_TYPE_TOWN" } else { "MAP_TYPE_INDOOR" },
                 "MAP_BATTLE_SCENE_NORMAL", "MUS_NONE", Some(f.show_map_name), Some(false),
             );

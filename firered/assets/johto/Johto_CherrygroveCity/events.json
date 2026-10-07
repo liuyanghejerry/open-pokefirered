@@ -59,9 +59,9 @@
     },
     {
       "type": "sign",
-      "x": 19,
+      "x": 18,
       "y": 1,
-      "text": "ROUTE 30\\nThis area opens in a later trial.",
+      "text": "ROUTE 30\\nNorth: VIOLET CITY",
       "script": "Johto_Sign"
     }
   ],
@@ -70,6 +70,11 @@
       "direction": "right",
       "offset": 0,
       "map_name": "Johto_Route29"
+    },
+    {
+      "direction": "up",
+      "offset": 10,
+      "map_name": "Johto_Route30"
     }
   ]
 }

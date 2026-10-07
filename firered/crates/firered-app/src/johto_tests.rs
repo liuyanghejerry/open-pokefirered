@@ -83,6 +83,15 @@ fn johto_building_fronts_do_not_erase_the_player_sprite() {
         ("Johto_CherrygroveCity", 11, 9, 4, 3),
         ("Johto_CherrygroveCity", 20, 9, 4, 3),
         ("Johto_CherrygroveCity", 29, 9, 4, 3),
+        ("Johto_Route30", 6, 37, 4, 3),
+        ("Johto_Route30", 14, 3, 4, 3),
+        ("Johto_VioletCity", 8, 14, 4, 4),
+        ("Johto_VioletCity", 16, 14, 6, 4),
+        ("Johto_VioletCity", 29, 14, 5, 4),
+        ("Johto_VioletCity", 2, 13, 4, 3),
+        ("Johto_VioletCity", 29, 22, 5, 4),
+        ("Johto_VioletCity", 20, 27, 4, 3),
+        ("Johto_VioletCity", 20, 0, 7, 6),
     ] {
         for px in x..x + width {
             enter(&mut game, map, px, y + height);
@@ -110,6 +119,9 @@ fn johto_sign_fronts_do_not_erase_heads_or_allow_walking_through_the_board() {
         "Johto_NewBarkTown",
         "Johto_Route29",
         "Johto_CherrygroveCity",
+        "Johto_Route30",
+        "Johto_Route31",
+        "Johto_VioletCity",
     ] {
         let map = GameMap::load(name).unwrap();
         for sign in MapEvents::parse(map.events_json()).unwrap().bg_events {
@@ -140,7 +152,7 @@ fn johto_sign_fronts_do_not_erase_heads_or_allow_walking_through_the_board() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 7);
+    assert_eq!(checked, 18);
 }
 
 #[test]
@@ -339,7 +351,12 @@ fn door_cycle(game: &mut FireRedGame, button: GbButton, exit: bool) {
 #[test]
 fn johto_every_door_renders_open_walk_and_close_on_entry_and_exit() {
     let mut game = FireRedGame::new("Johto_NewBarkTown").unwrap();
-    for town in ["Johto_NewBarkTown", "Johto_CherrygroveCity"] {
+    for town in [
+        "Johto_NewBarkTown",
+        "Johto_CherrygroveCity",
+        "Johto_Route30",
+        "Johto_VioletCity",
+    ] {
         let map = GameMap::load(town).unwrap();
         for warp in MapEvents::parse(map.events_json()).unwrap().warps {
             enter(&mut game, town, warp.x, warp.y + 1);
@@ -407,7 +424,12 @@ fn johto_connections_and_every_front_door_work_in_the_overworld() {
     enter(&mut game, "Johto_CherrygroveCity", 39, 9);
     hold(&mut game, GbButton::Right, 36);
     assert_eq!(game.map.name(), "Johto_Route29");
-    for town in ["Johto_NewBarkTown", "Johto_CherrygroveCity"] {
+    for town in [
+        "Johto_NewBarkTown",
+        "Johto_CherrygroveCity",
+        "Johto_Route30",
+        "Johto_VioletCity",
+    ] {
         let map = GameMap::load(town).unwrap();
         let events = MapEvents::parse(map.events_json()).unwrap();
         for warp in events.warps {
@@ -494,4 +516,106 @@ fn johto_player_house_stairs_round_trip() {
     hold(&mut game, GbButton::Right, 20);
     idle(&mut game, 80);
     walk_through_door(&mut game, GbButton::Left, "Johto_PlayersHouse_1F");
+}
+
+#[test]
+fn johto_northern_connections_work_in_both_directions_with_offsets() {
+    let mut game = FireRedGame::new("Johto_CherrygroveCity").unwrap();
+    for (from, x, y, direction, dest, axis, expected) in [
+        (
+            "Johto_CherrygroveCity",
+            19,
+            0,
+            GbButton::Up,
+            "Johto_Route30",
+            0,
+            9,
+        ),
+        (
+            "Johto_Route30",
+            9,
+            53,
+            GbButton::Down,
+            "Johto_CherrygroveCity",
+            0,
+            19,
+        ),
+        ("Johto_Route30", 6, 0, GbButton::Up, "Johto_Route31", 0, 26),
+        (
+            "Johto_Route31",
+            26,
+            17,
+            GbButton::Down,
+            "Johto_Route30",
+            0,
+            6,
+        ),
+        (
+            "Johto_Route31",
+            0,
+            7,
+            GbButton::Left,
+            "Johto_VioletCity",
+            1,
+            25,
+        ),
+        (
+            "Johto_VioletCity",
+            39,
+            25,
+            GbButton::Right,
+            "Johto_Route31",
+            1,
+            7,
+        ),
+    ] {
+        enter(&mut game, from, x, y);
+        hold(&mut game, direction, 36);
+        assert_eq!(game.map.name(), dest, "connection from {from}");
+        let tile = game.actor.tile();
+        assert_eq!(
+            if axis == 0 { tile.0 } else { tile.1 },
+            expected,
+            "offset from {from}"
+        );
+        assert!(!game.map.is_blocked(tile.0, tile.1));
+    }
+}
+
+#[test]
+fn johto_sprout_tower_ladders_round_trip_and_elder_can_be_read() {
+    let mut game = FireRedGame::new("Johto_SproutTower_1F").unwrap();
+    for floor in 1..3 {
+        enter(&mut game, &format!("Johto_SproutTower_{floor}F"), 10, 3);
+        walk_through_door(
+            &mut game,
+            GbButton::Right,
+            &format!("Johto_SproutTower_{}F", floor + 1),
+        );
+        assert_eq!(game.actor.tile(), (2, 10));
+        hold(&mut game, GbButton::Right, 16);
+        idle(&mut game, 24);
+        assert_eq!(
+            game.actor.tile(),
+            (3, 10),
+            "control did not unlock after ladder"
+        );
+    }
+    enter(&mut game, "Johto_SproutTower_3F", 6, 3);
+    game.actor.set_facing(Direction::Up);
+    act(&mut game);
+    assert!(
+        game.dialogue.is_some(),
+        "elder cannot be reached from the main aisle"
+    );
+    game.dialogue = None;
+    for floor in (2..=3).rev() {
+        enter(&mut game, &format!("Johto_SproutTower_{floor}F"), 3, 10);
+        walk_through_door(
+            &mut game,
+            GbButton::Left,
+            &format!("Johto_SproutTower_{}F", floor - 1),
+        );
+        assert_eq!(game.actor.tile(), (11, 3));
+    }
 }
