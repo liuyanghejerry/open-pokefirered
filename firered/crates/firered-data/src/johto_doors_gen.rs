@@ -55,4 +55,58 @@ pub static JOHTO_DOOR_ANIMS: &[DoorAnim] = &[
         palettes: [7; 8],
         pixels: include_bytes!("../../../assets/johto/door_anims/door_8.bin"),
     },
+    DoorAnim {
+        metatile_id: 748,
+        sliding: false, double: true, frame_h: 32,
+        palettes: [7; 8],
+        pixels: include_bytes!("../../../assets/johto/door_anims/door_9.bin"),
+    },
+    DoorAnim {
+        metatile_id: 757,
+        sliding: false, double: true, frame_h: 32,
+        palettes: [7; 8],
+        pixels: include_bytes!("../../../assets/johto/door_anims/door_10.bin"),
+    },
+    DoorAnim {
+        metatile_id: 799,
+        sliding: false, double: true, frame_h: 32,
+        palettes: [6; 8],
+        pixels: include_bytes!("../../../assets/johto/door_anims/door_11.bin"),
+    },
+    DoorAnim {
+        metatile_id: 800,
+        sliding: false, double: true, frame_h: 32,
+        palettes: [9; 8],
+        pixels: include_bytes!("../../../assets/johto/door_anims/door_12.bin"),
+    },
+    DoorAnim {
+        metatile_id: 819,
+        sliding: false, double: true, frame_h: 32,
+        palettes: [6; 8],
+        pixels: include_bytes!("../../../assets/johto/door_anims/door_13.bin"),
+    },
+    DoorAnim {
+        metatile_id: 830,
+        sliding: false, double: true, frame_h: 32,
+        palettes: [6; 8],
+        pixels: include_bytes!("../../../assets/johto/door_anims/door_14.bin"),
+    },
+    DoorAnim {
+        metatile_id: 842,
+        sliding: false, double: true, frame_h: 32,
+        palettes: [6; 8],
+        pixels: include_bytes!("../../../assets/johto/door_anims/door_15.bin"),
+    },
+    DoorAnim {
+        metatile_id: 843,
+        sliding: false, double: true, frame_h: 32,
+        palettes: [8; 8],
+        pixels: include_bytes!("../../../assets/johto/door_anims/door_16.bin"),
+    },
+    DoorAnim {
+        metatile_id: 844,
+        sliding: false, double: true, frame_h: 32,
+        palettes: [6; 8],
+        pixels: include_bytes!("../../../assets/johto/door_anims/door_17.bin"),
+    },
 ];

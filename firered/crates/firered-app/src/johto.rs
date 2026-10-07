@@ -5,10 +5,14 @@ use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_renderer::input::{GbButton, InputState};
 use firered_data::font::{LatinFont, GLYPH_H, GLYPH_W};
 
-const DESTINATIONS: [(&str, i32, i32); 3] = [
-    ("Johto_NewBarkTown", 8, 10),
-    ("Johto_Route29", 54, 9),
-    ("Johto_CherrygroveCity", 34, 9),
+const DESTINATIONS: &[(&str, i32, i32, &str)] = &[
+    ("Johto_NewBarkTown", 8, 10, "NEW BARK TOWN"),
+    ("Johto_Route29", 54, 9, "ROUTE 29"),
+    ("Johto_CherrygroveCity", 34, 9, "CHERRYGROVE CITY"),
+    ("Johto_Route30", 9, 50, "ROUTE 30"),
+    ("Johto_Route31", 27, 12, "ROUTE 31"),
+    ("Johto_VioletCity", 25, 20, "VIOLET CITY"),
+    ("Johto_SproutTower_1F", 6, 11, "SPROUT TOWER"),
 ];
 
 pub struct JohtoDemo {
@@ -44,22 +48,23 @@ impl JohtoDemo {
 
     pub fn update(&mut self, input: &InputState) {
         if self.menu {
+            let count = DESTINATIONS.len() + 2;
             if input.is_just_pressed(GbButton::Up) {
-                self.cursor = (self.cursor + 4) % 5;
+                self.cursor = (self.cursor + count - 1) % count;
             }
             if input.is_just_pressed(GbButton::Down) {
-                self.cursor = (self.cursor + 1) % 5;
+                self.cursor = (self.cursor + 1) % count;
             }
             if input.is_just_pressed(GbButton::B) || input.is_just_pressed(GbButton::Start) {
                 self.menu = false;
             } else if input.is_just_pressed(GbButton::A) {
                 match self.cursor {
-                    1..=3 => {
-                        let (name, x, y) = DESTINATIONS[self.cursor - 1];
+                    i if (1..=DESTINATIONS.len()).contains(&i) => {
+                        let (name, x, y, _) = DESTINATIONS[i - 1];
                         self.game.enter_map(name, x, y);
                         self.menu = false;
                     }
-                    4 => self.night = !self.night,
+                    i if i == count - 1 => self.night = !self.night,
                     _ => self.menu = false,
                 }
             }
@@ -82,10 +87,8 @@ impl JohtoDemo {
     pub fn draw(&mut self, fb: &mut FrameBuffer) {
         self.game.draw(fb);
         if self.night
-            && !self.game.current_map_name().contains("House")
-            && !self.game.current_map_name().contains("Lab")
-            && !self.game.current_map_name().contains("_Mart")
-            && !self.game.current_map_name().contains("PokemonCenter")
+            && firered_data::maps::GameMap::map_type(self.game.current_map_name())
+                != "MAP_TYPE_INDOOR"
         {
             for y in 0..160 {
                 for x in 0..240 {
@@ -105,29 +108,29 @@ impl JohtoDemo {
             }
         }
         if self.menu {
-            fb.fill_rect(55, 17, 181, 126, Rgba::new(45, 73, 69, 255));
-            fb.fill_rect(58, 20, 175, 120, Rgba::new(246, 246, 218, 255));
-            text(fb, 67, 21, "JOHTO MAP TRIAL");
-            for (i, label) in [
-                "RESUME",
-                "NEW BARK TOWN",
-                "ROUTE 29",
-                "CHERRYGROVE CITY",
-                if self.night {
+            fb.fill_rect(43, 4, 193, 152, Rgba::new(45, 73, 69, 255));
+            fb.fill_rect(46, 7, 187, 146, Rgba::new(246, 246, 218, 255));
+            text(fb, 54, 9, "JOHTO MAP TRIAL");
+            let count = DESTINATIONS.len() + 2;
+            text(fb, 202, 9, &format!("{}/{}", self.cursor + 1, count));
+            let first = self.cursor.saturating_sub(5).min(count.saturating_sub(6));
+            for i in first..(first + 6).min(count) {
+                let label = if i == 0 {
+                    "RESUME"
+                } else if i <= DESTINATIONS.len() {
+                    DESTINATIONS[i - 1].3
+                } else if self.night {
                     "TIME: NIGHT"
                 } else {
                     "TIME: DAY"
-                },
-            ]
-            .iter()
-            .enumerate()
-            {
-                let y = 43 + i as u32 * 17;
+                };
+                let y = 31 + (i - first) as u32 * 17;
                 if i == self.cursor {
-                    text(fb, 66, y, ">");
+                    text(fb, 53, y, ">");
                 }
-                text(fb, 77, y, label);
+                text(fb, 65, y, label);
             }
+            text(fb, 54, 138, "A: GO    B: CLOSE");
         }
     }
 }
@@ -178,6 +181,41 @@ mod tests {
         }
         press(&mut demo, GbButton::A);
         assert_eq!(demo.game.current_map_name(), "Johto_CherrygroveCity");
+        assert!(!demo.menu);
+        assert_eq!(crate::storage::read_save(), before);
+    }
+
+    #[test]
+    fn johto_review_menu_reaches_every_destination_and_time_after_scrolling() {
+        let mut demo = JohtoDemo::new().unwrap();
+        let before = crate::storage::read_save();
+        for (i, &(name, x, y, _)) in DESTINATIONS.iter().enumerate() {
+            for _ in 0..80 {
+                demo.update(&InputState::new());
+            }
+            press(&mut demo, GbButton::Start);
+            assert!(demo.menu);
+            for _ in 0..=i {
+                press(&mut demo, GbButton::Down);
+            }
+            let mut frame = FrameBuffer::new(
+                dotzuki_engine::render_config::RenderConfig::new(240, 160),
+                Rgba::BLACK,
+            );
+            demo.draw(&mut frame);
+            press(&mut demo, GbButton::A);
+            assert_eq!(demo.game.current_map_name(), name);
+            let map = firered_data::maps::GameMap::load(name).unwrap();
+            assert!(!map.is_blocked(x, y));
+        }
+        for _ in 0..80 {
+            demo.update(&InputState::new());
+        }
+        press(&mut demo, GbButton::Start);
+        press(&mut demo, GbButton::Up); // Wrap straight to TIME.
+        press(&mut demo, GbButton::A);
+        assert!(demo.night);
+        press(&mut demo, GbButton::B);
         assert!(!demo.menu);
         assert_eq!(crate::storage::read_save(), before);
     }

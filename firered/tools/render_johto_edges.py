@@ -15,6 +15,9 @@ MAPS = [
     ("Johto_NewBarkTown", 20, 18),
     ("Johto_Route29", 60, 18),
     ("Johto_CherrygroveCity", 40, 18),
+    ("Johto_Route30", 20, 54),
+    ("Johto_Route31", 40, 18),
+    ("Johto_VioletCity", 40, 36),
 ]
 
 
@@ -24,8 +27,9 @@ def capture(output, binary):
         xs = list(range(0, width, 10)) + [width - 1]
         poses = [(x, 0, "north") for x in xs]
         poses += [(x, height - 1, "south") for x in xs]
+        ys = sorted({6, height - 6, *range(6, height - 5, 10)})
         poses += [(x, y, side) for side, x in [("west", 0), ("east", width - 1)]
-                  for y in [6, 12]]
+                  for y in ys]
         if name == "Johto_NewBarkTown":
             poses.append((12, 1, "reported"))
         sheet = Image.new("RGB", (1024, ((len(poses) + 3) // 4) * 188 + 22), (32, 32, 32))
