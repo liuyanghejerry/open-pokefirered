@@ -4,7 +4,7 @@ pub static JOHTO_MAP_ASSETS: &[MapFiles] = &[
     MapFiles {
         name: "Johto_NewBarkTown", width: 20, height: 18,
         border_width: 2,
-        border_height: 3,
+        border_height: 4,
         tiles: include_bytes!("../../../assets/johto/common/tiles.bin"),
         palettes: include_bytes!("../../../assets/johto/common/palettes.bin"),
         metatiles_primary: include_bytes!("../../../assets/johto/common/metatiles_primary.bin"),
@@ -20,7 +20,7 @@ pub static JOHTO_MAP_ASSETS: &[MapFiles] = &[
     MapFiles {
         name: "Johto_Route29", width: 60, height: 18,
         border_width: 2,
-        border_height: 3,
+        border_height: 4,
         tiles: include_bytes!("../../../assets/johto/common/tiles.bin"),
         palettes: include_bytes!("../../../assets/johto/common/palettes.bin"),
         metatiles_primary: include_bytes!("../../../assets/johto/common/metatiles_primary.bin"),
@@ -36,7 +36,7 @@ pub static JOHTO_MAP_ASSETS: &[MapFiles] = &[
     MapFiles {
         name: "Johto_CherrygroveCity", width: 40, height: 18,
         border_width: 2,
-        border_height: 3,
+        border_height: 4,
         tiles: include_bytes!("../../../assets/johto/common/tiles.bin"),
         palettes: include_bytes!("../../../assets/johto/common/palettes.bin"),
         metatiles_primary: include_bytes!("../../../assets/johto/common/metatiles_primary.bin"),
