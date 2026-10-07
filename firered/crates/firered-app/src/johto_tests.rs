@@ -1,0 +1,392 @@
+//! Exercise the real overworld input/warp/interaction paths of the map trial.
+use super::*;
+
+fn idle(game: &mut FireRedGame, frames: usize) {
+    for _ in 0..frames {
+        game.update(&InputState::new());
+    }
+}
+
+fn hold(game: &mut FireRedGame, button: GbButton, frames: usize) {
+    let mut input = InputState::new();
+    input.press(button);
+    for _ in 0..frames {
+        game.update(&input);
+        input.begin_frame();
+    }
+}
+
+fn act(game: &mut FireRedGame) {
+    hold(game, GbButton::A, 1);
+    idle(game, 1);
+}
+
+fn enter(game: &mut FireRedGame, map: &str, x: i32, y: i32) {
+    game.enter_map(map, x, y);
+    idle(game, 80); // Wait for the real map loader's fade-in before input.
+}
+
+fn walk_through_door(game: &mut FireRedGame, button: GbButton, destination: &str) {
+    let mut input = InputState::new();
+    input.press(button);
+    for _ in 0..240 {
+        game.update(&input);
+        input.begin_frame();
+        if game.map.name() == destination {
+            break;
+        }
+    }
+    idle(game, 80);
+    assert_eq!(game.map.name(), destination);
+}
+
+fn assert_player_visible(game: &mut FireRedGame, head_only: bool) {
+    let config = dotzuki_engine::render_config::RenderConfig::new(240, 160);
+    let cam_x = game.camera.position.x.round() as i32;
+    let cam_y = game.camera.position.y.round() as i32;
+    let mut portrait = FrameBuffer::new(config, Rgba::TRANSPARENT);
+    game.draw_player(&mut portrait, cam_x, cam_y);
+    let mut scene = FrameBuffer::new(config, Rgba::BLACK);
+    game.draw(&mut scene);
+    let head_bottom = game.actor.tile().1 * 16 - cam_y;
+    for (i, (expected, actual)) in portrait
+        .data
+        .chunks_exact(4)
+        .zip(scene.data.chunks_exact(4))
+        .enumerate()
+    {
+        if expected[3] != 0 && (!head_only || (i / 240) < head_bottom as usize) {
+            assert_eq!(
+                actual,
+                expected,
+                "{}: player {:?} facing {:?} was overpainted at {},{}",
+                game.map.name(),
+                game.actor.tile(),
+                game.actor.facing(),
+                i % 240,
+                i / 240
+            );
+        }
+    }
+}
+
+#[test]
+fn johto_building_fronts_do_not_erase_the_player_sprite() {
+    let mut game = FireRedGame::new("Johto_NewBarkTown").unwrap();
+    for (map, x, y, width, height) in [
+        ("Johto_NewBarkTown", 3, 0, 6, 4),
+        ("Johto_NewBarkTown", 11, 2, 4, 4),
+        ("Johto_NewBarkTown", 2, 9, 4, 3),
+        ("Johto_NewBarkTown", 10, 11, 4, 3),
+        ("Johto_CherrygroveCity", 12, 2, 5, 4),
+        ("Johto_CherrygroveCity", 21, 2, 4, 4),
+        ("Johto_CherrygroveCity", 11, 9, 4, 3),
+        ("Johto_CherrygroveCity", 20, 9, 4, 3),
+        ("Johto_CherrygroveCity", 29, 9, 4, 3),
+    ] {
+        for px in x..x + width {
+            enter(&mut game, map, px, y + height);
+            if game.map.is_blocked(px, y + height) {
+                continue;
+            }
+            for facing in [
+                Direction::Up,
+                Direction::Down,
+                Direction::Left,
+                Direction::Right,
+            ] {
+                game.actor.place(px, y + height, facing);
+                assert_player_visible(&mut game, false);
+            }
+        }
+    }
+}
+
+#[test]
+fn johto_tall_grass_keeps_heads_visible_inside_and_below_the_patch() {
+    let mut game = FireRedGame::new("Johto_Route29").unwrap();
+    for (x, y) in [
+        (10, 6),
+        (10, 7),
+        (35, 6),
+        (35, 7),
+        (10, 13),
+        (10, 14),
+        (40, 13),
+        (40, 14),
+    ] {
+        enter(&mut game, "Johto_Route29", x, y);
+        for facing in [
+            Direction::Up,
+            Direction::Down,
+            Direction::Left,
+            Direction::Right,
+        ] {
+            game.actor.place(x, y, facing);
+            assert_player_visible(&mut game, true);
+        }
+    }
+    let grass = game.map.metatile(10).unwrap();
+    assert_eq!((grass.behavior, grass.encounter), (2, 1));
+    assert!(!game.map.is_blocked(10, 6));
+}
+
+#[test]
+fn johto_flower_beds_can_be_walked_on() {
+    let mut game = FireRedGame::new("Johto_NewBarkTown").unwrap();
+    for (map, x, y) in [
+        ("Johto_NewBarkTown", 3, 13),
+        ("Johto_NewBarkTown", 2, 13),
+        ("Johto_CherrygroveCity", 10, 6),
+        ("Johto_CherrygroveCity", 17, 11),
+        ("Johto_CherrygroveCity", 25, 7),
+        ("Johto_CherrygroveCity", 33, 11),
+    ] {
+        enter(&mut game, map, x + 1, y);
+        game.actor.set_facing(Direction::Left);
+        hold(&mut game, GbButton::Left, 16);
+        idle(&mut game, 24);
+        assert_eq!(
+            game.actor.tile(),
+            (x, y),
+            "{map}: flower at {x},{y} blocks walking"
+        );
+    }
+}
+
+fn door_cycle(game: &mut FireRedGame, button: GbButton, exit: bool) {
+    let mut input = InputState::new();
+    input.press(button);
+    let mut started = false;
+    let mut open = Vec::new();
+    let mut close = Vec::new();
+    let mut images = Vec::new();
+    for _ in 0..240 {
+        game.update(&input);
+        input.begin_frame();
+        let Some(w) = &game.warp_anim else {
+            if started {
+                break;
+            }
+            continue;
+        };
+        if exit && !matches!(w.kind, WarpKind::DoorExit) {
+            continue;
+        }
+        assert!(matches!(
+            (&w.kind, exit),
+            (WarpKind::Door, false) | (WarpKind::DoorExit, true)
+        ));
+        started = true;
+        let img = door_anim_frame(Some(w)).map(|(_, _, i)| i);
+        let stage = w.stage;
+        let door = w.door;
+        let open_stage = if exit { 1 } else { 0 };
+        let close_stage = if exit { 3 } else { 2 };
+        if stage == open_stage {
+            open.push(img);
+            if img.is_some() && images.len() == img.unwrap() {
+                // Compare the real rendered upper half of the door, clear
+                // of the player's head, rather than just the frame index.
+                let mut fb = FrameBuffer::new(
+                    dotzuki_engine::render_config::RenderConfig::new(240, 160),
+                    Rgba::BLACK,
+                );
+                game.draw(&mut fb);
+                let dx = door.0 * 16 - game.camera.position.x.round() as i32;
+                let dy = (door.1 - 1) * 16 - game.camera.position.y.round() as i32;
+                let mut pixels = Vec::new();
+                for y in dy..dy + 16 {
+                    for x in dx..dx + 16 {
+                        let i = (y as usize * 240 + x as usize) * 4;
+                        pixels.extend_from_slice(&fb.data[i..i + 4]);
+                    }
+                }
+                images.push(pixels);
+            }
+        } else if stage == close_stage {
+            close.push(img);
+        }
+    }
+    assert!(started, "no door animation started");
+    assert!(game.warp_anim.is_none(), "door animation did not finish");
+    assert_eq!(
+        open,
+        [
+            vec![None; 4],
+            vec![Some(0); 4],
+            vec![Some(1); 4],
+            vec![Some(2); 4]
+        ]
+        .concat()
+    );
+    assert_eq!(
+        close,
+        [
+            vec![Some(2); 4],
+            vec![Some(1); 4],
+            vec![Some(0); 4],
+            vec![None; 4]
+        ]
+        .concat()
+    );
+    assert_eq!(images.len(), 3);
+    assert!(
+        images.windows(2).all(|pair| pair[0] != pair[1]),
+        "rendered door stays static"
+    );
+    idle(game, 16);
+}
+
+#[test]
+fn johto_every_door_renders_open_walk_and_close_on_entry_and_exit() {
+    let mut game = FireRedGame::new("Johto_NewBarkTown").unwrap();
+    for town in ["Johto_NewBarkTown", "Johto_CherrygroveCity"] {
+        let map = GameMap::load(town).unwrap();
+        for warp in MapEvents::parse(map.events_json()).unwrap().warps {
+            enter(&mut game, town, warp.x, warp.y + 1);
+            game.actor.set_facing(Direction::Up);
+            door_cycle(&mut game, GbButton::Up, false);
+            assert_eq!(game.map.name(), warp.dest_map_name.as_ref().unwrap());
+            door_cycle(&mut game, GbButton::Down, true);
+            assert_eq!(game.map.name(), town);
+            assert_eq!(game.actor.tile(), (warp.x, warp.y + 1));
+            assert_player_visible(&mut game, false);
+        }
+    }
+}
+
+#[test]
+fn johto_neighbor_house_has_a_walkable_tree_crown_on_its_left() {
+    let mut game = FireRedGame::new("Johto_NewBarkTown").unwrap();
+    enter(&mut game, "Johto_NewBarkTown", 2, 12);
+    hold(&mut game, GbButton::Left, 16);
+    idle(&mut game, 24);
+    assert_eq!(
+        game.actor.tile(),
+        (1, 12),
+        "empty crown margin blocks a left step"
+    );
+    assert!(!game.map.is_blocked(1, 12));
+    assert!(
+        game.map.is_blocked(1, 13),
+        "the tree body still blocks movement"
+    );
+    let crown = game
+        .map
+        .metatile(GameMap::block_metatile_id(game.map.block_at(1, 12)))
+        .unwrap();
+    assert_eq!(
+        crown.layer,
+        LayerType::Normal,
+        "canopy must still draw over walkers behind it"
+    );
+    hold(&mut game, GbButton::Down, 16);
+    idle(&mut game, 24);
+    assert_eq!(
+        game.actor.tile(),
+        (1, 12),
+        "player walked into the tree body"
+    );
+}
+
+#[test]
+fn johto_connections_and_every_front_door_work_in_the_overworld() {
+    let mut game = FireRedGame::new("Johto_NewBarkTown").unwrap();
+    enter(&mut game, "Johto_NewBarkTown", 0, 9);
+    hold(&mut game, GbButton::Left, 36);
+    assert_eq!(game.map.name(), "Johto_Route29");
+    enter(&mut game, "Johto_Route29", 0, 9);
+    hold(&mut game, GbButton::Left, 36);
+    assert_eq!(game.map.name(), "Johto_CherrygroveCity");
+    enter(&mut game, "Johto_CherrygroveCity", 39, 9);
+    hold(&mut game, GbButton::Right, 36);
+    assert_eq!(game.map.name(), "Johto_Route29");
+    for town in ["Johto_NewBarkTown", "Johto_CherrygroveCity"] {
+        let map = GameMap::load(town).unwrap();
+        let events = MapEvents::parse(map.events_json()).unwrap();
+        for warp in events.warps {
+            enter(&mut game, town, warp.x, warp.y + 1);
+            let dest = warp.dest_map_name.unwrap();
+            walk_through_door(&mut game, GbButton::Up, &dest);
+            walk_through_door(&mut game, GbButton::Down, town);
+        }
+    }
+}
+
+#[test]
+fn johto_center_shop_berry_and_ledge_use_real_interactions() {
+    let mut game = crate::johto::JohtoDemo::new().unwrap().game;
+    enter(&mut game, "Johto_Cherrygrove_PokemonCenter_1F", 7, 4);
+    game.actor.place(7, 4, Direction::Up);
+    assert!(game.party[0].hp < game.party[0].max_hp);
+    act(&mut game);
+    let mut healing_animation = false;
+    for _ in 0..200 {
+        healing_animation |= game.poke_heal.is_some();
+        act(&mut game);
+        idle(&mut game, 8);
+        if game.party[0].hp == game.party[0].max_hp
+            && game.script_run.is_none()
+            && game.dialogue.is_none()
+        {
+            break;
+        }
+    }
+    assert!(healing_animation, "nurse runs the shared healing scene");
+    assert_eq!(game.party[0].hp, game.party[0].max_hp);
+    enter(&mut game, "Johto_Cherrygrove_Mart", 3, 3);
+    game.actor.place(3, 3, Direction::Left);
+    act(&mut game);
+    assert!(game.shop.is_some(), "clerk opens the real shop");
+    let money = game.money;
+    let balls = game.bag.count("POKE_BALL");
+    for _ in 0..12 {
+        act(&mut game);
+        idle(&mut game, 20);
+        if game.money < money {
+            break;
+        }
+    }
+    assert_eq!(game.money, money - 200);
+    assert_eq!(game.bag.count("POKE_BALL"), balls + 1);
+    game.shop = None;
+    game.dialogue = None;
+    enter(&mut game, "Johto_Route29", 25, 7);
+    game.actor.place(25, 7, Direction::Up);
+    act(&mut game);
+    assert_eq!(game.bag.count("ORAN_BERRY"), 1);
+    game.dialogue = None;
+    act(&mut game);
+    assert_eq!(
+        game.bag.count("ORAN_BERRY"),
+        1,
+        "tree cannot be farmed by repeated A"
+    );
+    game.dialogue = None;
+    enter(&mut game, "Johto_Route29", 10, 9);
+    game.actor.place(10, 9, Direction::Down);
+    hold(&mut game, GbButton::Down, 40);
+    assert!(
+        game.actor.tile().1 >= 11,
+        "jump clears the blocked ledge row"
+    );
+    let before = crate::storage::read_save();
+    game.save_write();
+    assert_eq!(
+        crate::storage::read_save(),
+        before,
+        "trial cannot write the FireRed slot"
+    );
+    assert!(game.save_dialog.is_none());
+}
+
+#[test]
+fn johto_player_house_stairs_round_trip() {
+    let mut game = FireRedGame::new("Johto_PlayersHouse_1F").unwrap();
+    enter(&mut game, "Johto_PlayersHouse_1F", 9, 2);
+    walk_through_door(&mut game, GbButton::Right, "Johto_PlayersHouse_2F");
+    hold(&mut game, GbButton::Right, 20);
+    idle(&mut game, 80);
+    walk_through_door(&mut game, GbButton::Left, "Johto_PlayersHouse_1F");
+}

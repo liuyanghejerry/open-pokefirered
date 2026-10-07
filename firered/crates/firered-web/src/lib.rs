@@ -19,6 +19,28 @@ use firered_app::game::FireRedGame;
 use firered_app::title::TitleScreen;
 use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
 
+#[cfg(any(target_arch = "wasm32", test))]
+mod johto_input;
+
+struct JohtoTrial {
+    demo: firered_app::johto::JohtoDemo,
+    #[cfg(target_arch = "wasm32")]
+    keys: Rc<RefCell<johto_input::BufferedInput>>,
+}
+
+impl JohtoTrial {
+    fn update(&mut self, input: &InputState) {
+        #[cfg(target_arch = "wasm32")]
+        let _ = input;
+        #[cfg(target_arch = "wasm32")]
+        let input = self.keys.borrow_mut().next_frame();
+        #[cfg(target_arch = "wasm32")]
+        self.demo.update(&input);
+        #[cfg(not(target_arch = "wasm32"))]
+        self.demo.update(input);
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 
@@ -36,6 +58,7 @@ const SCALE: u32 = 3;
 enum WebGame {
     Title(TitleScreen),
     Boot(firered_app::boot::BootScreens),
+    Johto(Box<JohtoTrial>),
 }
 
 impl GameLoop for WebGame {
@@ -43,6 +66,7 @@ impl GameLoop for WebGame {
 
     fn update(&mut self, input: &InputState) {
         match self {
+            WebGame::Johto(demo) => demo.update(input),
             WebGame::Title(t) => {
                 t.update(input);
                 if let Some(game) = t.take_boot_restart() {
@@ -59,6 +83,7 @@ impl GameLoop for WebGame {
 
     fn draw(&mut self, fb: &mut FrameBuffer) {
         match self {
+            WebGame::Johto(trial) => trial.demo.draw(fb),
             WebGame::Title(t) => t.draw(fb),
             WebGame::Boot(b) => b.draw(fb),
         }
@@ -112,11 +137,34 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         SCALE,
     );
 
-    // The native windowed CLI boots into PalletTown as well; the web build
-    // has no CLI flags, so the default map it is.
-    let game = FireRedGame::new("PalletTown")?;
-    let game = Rc::new(RefCell::new(WebGame::Title(TitleScreen::new(game))));
+    // The map trial is an explicit, session-only entry alongside FireRed.
+    #[cfg(target_arch = "wasm32")]
+    let johto = web_sys::window()
+        .and_then(|w| w.location().search().ok())
+        .is_some_and(|s| {
+            s.trim_start_matches('?')
+                .split('&')
+                .any(|p| p == "mode=johto")
+        });
+    #[cfg(not(target_arch = "wasm32"))]
+    let johto = std::env::args().any(|s| s == "--johto");
+    #[cfg(target_arch = "wasm32")]
+    let keys = Rc::new(RefCell::new(johto_input::BufferedInput::default()));
+    let mode = if johto {
+        WebGame::Johto(Box::new(JohtoTrial {
+            demo: firered_app::johto::JohtoDemo::new()?,
+            #[cfg(target_arch = "wasm32")]
+            keys: keys.clone(),
+        }))
+    } else {
+        WebGame::Title(TitleScreen::new(FireRedGame::new("PalletTown")?))
+    };
+    let game = Rc::new(RefCell::new(mode));
 
     run_game(config, game).await?;
+    #[cfg(target_arch = "wasm32")]
+    if johto {
+        johto_input::install(keys).map_err(|e| format!("map trial keyboard: {e:?}"))?;
+    }
     Ok(())
 }

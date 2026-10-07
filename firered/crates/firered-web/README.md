@@ -53,6 +53,10 @@ make serve   # debug 构建 + 服务器一步到位
 
 打开 http://localhost:8080。
 
+城都独立地图 MVP 使用 `?mode=johto`，原生回退窗口使用
+`cargo run -p firered-web -- --johto`。范围、资源生成与验证方法见
+[`../../docs/johto-mvp.md`](../../docs/johto-mvp.md)。
+
 ## 部署
 
 正式地址：**https://liuyanghejerry.github.io/open-pokefirered/**。

@@ -44,6 +44,8 @@ pub mod local_ids;
 pub mod mail;
 pub mod movement;
 pub mod maps;
+pub mod johto_maps_gen;
+mod johto_doors_gen;
 pub mod metatile_texts;
 pub mod move_anims;
 pub mod move_anim_gfx;

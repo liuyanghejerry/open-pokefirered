@@ -1965,6 +1965,20 @@ fn hatch_fade(fb: &mut FrameBuffer, fade: u8, white: bool) {
 }
 
 impl FireRedGame {
+    /// The exploration shell shares the overworld while keeping its own menu.
+    pub fn current_map_name(&self) -> &'static str {
+        self.map.name()
+    }
+
+    pub(crate) fn exploration_menu_available(&self) -> bool {
+        !self.actor.is_moving() && self.dialogue.is_none()
+            && self.shop.is_none() && self.poke_heal.is_none()
+            && self.pc_menu.is_none() && self.menu.is_none()
+            && self.warp_anim.is_none()
+            && self.script_run.is_none() && !self.field_controls_locked()
+            && self.movements.is_empty() && self.battle.is_none()
+    }
+
     /// The tile the PC sits on: the one the player faces
     /// (`PcTurnOnUpdateMetatileId`'s switch, src/field_specials.c:243-281) —
     /// north is `(0, -1)`, west `(-1, -1)`, east `(+1, -1)`, and the ROM's
@@ -13317,6 +13331,10 @@ enum BikeState {
     Turning(u8),
 }
 
+#[cfg(test)]
+#[path = "johto_tests.rs"]
+mod johto_mvp_tests;
+
 pub struct FireRedGame {
     registry: MapRegistry,
     map: GameMap,
@@ -14753,6 +14771,7 @@ money: 3000,
         if let Some(w) = &self.warp_anim {
             let kind = match w.kind {
                 WarpKind::Door => "door",
+                WarpKind::DoorExit => "door_exit",
                 WarpKind::Fade => "fade",
                 WarpKind::Stairs { .. } => "stairs",
                 WarpKind::Fall => "fall",
@@ -28139,6 +28158,11 @@ money: 3000,
     /// its SE_SAVE follow once the stage's hold is over (see
     /// [`FireRedGame::tick_save_dialog`]).
     fn save_write(&mut self) {
+        if self.map.name().starts_with("Johto_") {
+            self.save_dialog = None;
+            self.dialogue = Some(Dialogue::new("Map trial progress is temporary."));
+            return;
+        }
         let r = crate::storage::write_save(&self.to_save().to_json());
         if let Some(d) = self.save_dialog.as_mut() {
             d.stage = SaveStage::Saving;
@@ -31627,6 +31651,7 @@ money: 3000,
         w.frame += 1;
         match w.kind {
             WarpKind::Door => self.advance_warp_door(w, STAGE_LEN),
+            WarpKind::DoorExit => self.advance_warp_door_exit(w, STAGE_LEN),
             WarpKind::Fade => self.advance_warp_fade(w, STAGE_LEN),
             WarpKind::Stairs { dx, dy } => self.advance_warp_stairs(w, STAGE_LEN, dx, dy),
             WarpKind::Fall => self.advance_warp_fall(w),
@@ -31672,6 +31697,41 @@ money: 3000,
                 if w.frame >= stage_len {
                     self.fade_level = 0.0;
                     w.stage = 5; // done — the caller drops the anim
+                }
+            }
+        }
+    }
+
+    /// Johto's authored doors also open on arrival, then close after the
+    /// player has walked onto the tile in front. ROM warp timelines stay as-is.
+    fn advance_warp_door_exit(&mut self, w: &mut WarpAnim, stage_len: u32) {
+        match w.stage {
+            0 => {
+                self.fade_level = 1.0 - w.frame as f32 / stage_len as f32;
+                if w.frame >= stage_len {
+                    self.fade_level = 0.0;
+                    w.stage = 1;
+                    w.frame = 0;
+                    self.sfx.play(firered_data::sfx::SE_DOOR);
+                }
+            }
+            1 => {
+                if w.frame >= stage_len {
+                    w.stage = 2;
+                    w.frame = 0;
+                }
+            }
+            2 => {
+                self.actor.nudge(0.0, 1.0);
+                if w.frame >= stage_len {
+                    self.actor.place(w.door.0, w.door.1 + 1, Direction::Down);
+                    w.stage = 3;
+                    w.frame = 0;
+                }
+            }
+            _ => {
+                if w.frame >= stage_len {
+                    w.stage = 5;
                 }
             }
         }
@@ -31809,6 +31869,16 @@ money: 3000,
                     self.enter_map(&m, x, y);
                     w.stage = 1;
                     w.frame = 0;
+                    let id = GameMap::block_metatile_id(self.map.block_at(x, y));
+                    if self.map.name().starts_with("Johto_")
+                        && self.map.behavior_at(x, y) == MB_WARP_DOOR
+                        && self.map.door_anim(id).is_some()
+                    {
+                        w.kind = WarpKind::DoorExit;
+                        w.door = (x, y);
+                        w.stage = 0;
+                        self.actor.place(x, y, Direction::Down);
+                    }
                 }
             }
             _ => {
@@ -33579,7 +33649,9 @@ money: 3000,
         // The leg is the walk rhythm's own, like any other step's (M998); the
         // map load two stages later re-seats it, so nothing has to spend it.
         if let Some(w) = &self.warp_anim {
-            if matches!(w.kind, WarpKind::Door) && w.stage == 1 {
+            if (matches!(w.kind, WarpKind::Door) && w.stage == 1)
+                || (matches!(w.kind, WarpKind::DoorExit) && w.stage == 2)
+            {
                 let step = if self.walk_parity { walk_b } else { walk_a };
                 return if w.frame < 8 { step } else { idle };
             }
@@ -82523,6 +82595,18 @@ impl FireRedGame {
                 .bg_at(fx, fy)
                 .map(|s| (s.script.clone(), s.text.clone()));
             if let Some((script, text)) = sign {
+                if script == "Johto_Berry" {
+                    let picked = "johto_route29_berry";
+                    let message = if self.picked_items.iter().any(|s| s == picked) {
+                        "The tree has no more BERRIES today."
+                    } else {
+                        self.bag.add("ORAN_BERRY", 1);
+                        self.picked_items.push(picked.into());
+                        "Picked an ORAN BERRY!"
+                    };
+                    self.dialogue = Some(Dialogue::new(message));
+                    return;
+                }
                 // FAME CHECKER grants on signs too (PewterCity gym sign →
                 // BROCK page 0, famechecker script calls in the decomp).
                 for (key, page) in firered_data::fame_checker::FameChecker::grants_for(&script)
@@ -83334,7 +83418,7 @@ impl FireRedGame {
             .and_then(|(dx, dy, img)| {
                 let block = self.map.block_at(dx, dy);
                 let metatile = GameMap::block_metatile_id(block);
-                firered_data::door_anim(metatile).map(|sheet| (dx, dy, img, sheet))
+                self.map.door_anim(metatile).map(|sheet| (dx, dy, img, sheet))
             });
         // The overlay replaces both layers of the door tile (and the tile
         // above for 1x2 doors): suppress them in the over-pass too.
@@ -84156,6 +84240,8 @@ impl GameLoop for FireRedGame {
 #[derive(Clone)]
 enum WarpKind {
     Door,
+    /// Arrival through an authored Johto door: fade in, open, walk out, close.
+    DoorExit,
     Fade,
     /// Riding an escalator (`StartEscalatorWarp`, src/field_effect.c:1323-1400):
     /// the player staggers aside over ~8 frames, the screen fades, the map
@@ -84187,6 +84273,7 @@ impl WarpAnim {
     fn player_hidden(&self) -> bool {
         match self.kind {
             WarpKind::Door => matches!(self.stage, 2 | 3),
+            WarpKind::DoorExit => matches!(self.stage, 0 | 1),
             // The falling player is invisible from the moment the movement
             // script's `set_invisible` runs until the arrival fade ends.
             WarpKind::Fall => self.stage >= 1,
@@ -84257,13 +84344,15 @@ const WARP_FADE_LEN: u32 = 16;
 /// door warp is running.
 fn door_anim_frame(warp: Option<&WarpAnim>) -> Option<(i32, i32, usize)> {
     let w = warp?;
-    if !matches!(w.kind, WarpKind::Door) {
-        return None;
-    }
     // Stage frame runs 0..=15 (the >=16 check transitions within the same
     // advance), four anim quarters per stage.
     let quarter = w.frame as usize / 4;
-    match w.stage {
+    let stage = match w.kind {
+        WarpKind::Door => w.stage,
+        WarpKind::DoorExit => w.stage.checked_sub(1)?,
+        _ => return None,
+    };
+    match stage {
         // Open: closed, img0, img1, img2.
         0 if quarter > 0 => Some((w.door.0, w.door.1, quarter - 1)),
         // Walk-in: the door stays fully open.
@@ -84675,6 +84764,7 @@ fn apply_map_onload(
 /// Prettify an asset map name for the region banner: "PalletTown" ->
 /// "PALLET TOWN", "Route1" -> "ROUTE 1" (FRLG region-name style).
 fn banner_text(name: &str) -> String {
+    let name = name.strip_prefix("Johto_").unwrap_or(name);
     let clean = name.replace('_', " ");
     let cs: Vec<char> = clean.chars().collect();
     let mut out = String::new();
@@ -84691,8 +84781,3 @@ fn banner_text(name: &str) -> String {
     }
     out.to_uppercase()
 }
-
-
-
-
-
