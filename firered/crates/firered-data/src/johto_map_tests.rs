@@ -204,12 +204,33 @@ fn johto_roads_blend_into_flower_beds_and_forest_ground() {
 }
 
 #[test]
-fn johto_border_forest_packs_intact_crowns_and_repeats_on_every_edge() {
+fn johto_border_forest_uses_pallet_towns_grid_on_both_sides_of_the_seam() {
+    let pallet = GameMap::load("PalletTown").unwrap();
+    let rgb = |c: Rgba| (c.r, c.g, c.b);
+    let assert_pixels = |map: &GameMap, id: u16, source_id: u16| {
+        for py in 0..16 {
+            for px in 0..16 {
+                assert_eq!(
+                    rgb(metatile_pixel(map, id, px, py)),
+                    rgb(metatile_pixel(map, source_id, px, py)),
+                    "{}: forest piece {id} differs from Pallet Town piece {source_id} at {px},{py}",
+                    map.name(),
+                );
+            }
+        }
+    };
     for files in JOHTO_MAP_ASSETS.iter().filter(|f| f.show_map_name) {
         let map = GameMap::from_files(files);
-        assert_eq!((map.border_w, map.border_h), (2, 4));
-        // Include negative coordinates and multiple repetitions beyond all
-        // four edges, where the camera reads the border instead of map.bin.
+        assert_eq!(
+            (map.border_w, map.border_h),
+            (pallet.border_w, pallet.border_h)
+        );
+        for (block, source) in map.border.iter().zip(&pallet.border) {
+            let id = GameMap::block_metatile_id(*block);
+            assert_pixels(&map, id, GameMap::block_metatile_id(*source));
+            assert_eq!(map.metatile(id).unwrap().layer, LayerType::Covered);
+        }
+        // Include negative coordinates and repeated pieces beyond all edges.
         for (x, y) in [
             (-4, -8),
             (4, -8),
@@ -220,71 +241,47 @@ fn johto_border_forest_packs_intact_crowns_and_repeats_on_every_edge() {
             for dy in 0..5 {
                 for dx in 0..2 {
                     let id = GameMap::block_metatile_id(map.block_at(x + dx, y + dy));
-                    assert_eq!(
+                    assert_pixels(
+                        &map,
                         id,
-                        GameMap::block_metatile_id(map.border[(dy % 4 * 2 + dx) as usize]),
-                        "{}: broken border tree at {},{}",
-                        files.name,
-                        x + dx,
-                        y + dy,
+                        GameMap::block_metatile_id(pallet.border[(dy % 2 * 2 + dx) as usize]),
                     );
                     assert!(map.is_blocked(x + dx, y + dy));
                 }
             }
         }
-        let rgb = |c: Rgba| (c.r, c.g, c.b);
-        let lawn: Vec<_> = [8, 12, 13, 14, 15]
-            .iter()
-            .map(|i| rgb(map.palette(0)[*i]))
-            .collect();
-        let border_pixel = |x: usize, y: usize| {
-            metatile_pixel(
-                &map,
-                GameMap::block_metatile_id(map.border[(y % 64 / 16) * 2 + x % 32 / 16]),
-                x % 16,
-                y % 16,
-            )
-        };
-        // Alternating rows overlap roots, but each tree retains its complete
-        // crown and body. The second row starts one tile to the right.
-        for (ox, oy) in [(0, 0), (16, 32)] {
-            for (dx, dy, source_id) in [(0, 0, 14), (1, 0, 15), (0, 1, 28), (1, 1, 29)] {
-                for py in 0..16 {
-                    for px in 0..16 {
-                        let reference = metatile_pixel(&map, source_id, px, py);
-                        if !lawn.contains(&rgb(reference)) {
-                            assert_eq!(
-                                rgb(border_pixel(ox + dx * 16 + px, oy + dy * 16 + py)),
-                                rgb(reference),
-                                "{}: boundary lost its tree crown / body at {},{}:{px},{py}",
-                                files.name,
-                                ox + dx * 16,
-                                oy + dy * 16,
-                            );
-                        }
-                    }
-                }
-            }
+        // The authored forest must continue the same phase at the actual
+        // map seam, rather than using another pitch or a half-tree offset.
+        for (x, y) in [
+            (0, 0),
+            (files.width as i32 - 2, 0),
+            (files.width as i32 - 1, 14),
+            (files.width as i32 - 1, 15),
+            (files.width as i32 - 2, files.height as i32 - 1),
+        ] {
+            let id = GameMap::block_metatile_id(map.block_at(x, y));
+            let source = GameMap::block_metatile_id(pallet.border[(y % 2 * 2 + x % 2) as usize]);
+            assert_pixels(&map, id, source);
+            assert!(map.is_blocked(x, y));
         }
-        // No grass gap, including one across the repeated seam, is as wide
-        // as a walkable tile. Keep visible wooden trunks between the crowns.
-        let mut trunk_pixels = 0;
-        for y in 0..64 {
-            for x in 0..32 {
-                let color = rgb(border_pixel(x, y));
-                trunk_pixels +=
-                    usize::from([5, 6].iter().any(|i| rgb(map.palette(0)[*i]) == color));
-                assert!(
-                    (0..16).any(|dx| !lawn.contains(&rgb(border_pixel(x + dx, y)))),
-                    "{}: boundary has a walkable-looking lawn gap at {x},{y}",
-                    files.name,
-                );
-            }
-        }
-        assert!(
-            trunk_pixels >= 16,
-            "{}: boundary has no visible trunks",
-            files.name
+    }
+    // The reported southeast corner needs outer crown / root caps. Their
+    // tips align with the forest below and with the repeated forest outside.
+    let map = GameMap::load("Johto_NewBarkTown").unwrap();
+    for (x, y, source_id) in [
+        (18, 13, 14),
+        (19, 13, 15),
+        (18, 14, 30),
+        (19, 14, 29),
+        (18, 15, 22),
+        (19, 15, 21),
+        (16, 15, 14),
+        (17, 15, 15),
+    ] {
+        assert_pixels(
+            &map,
+            GameMap::block_metatile_id(map.block_at(x, y)),
+            source_id,
         );
     }
 }
@@ -329,11 +326,21 @@ fn johto_maps_have_valid_assets_and_reachable_doorways() {
         for y in 0..files.height as i32 {
             for x in 0..files.width as i32 {
                 if GameMap::block_metatile_id(map.block_at(x, y)) == 14 {
-                    for (dx, dy, id) in [(1, 0, 15), (0, 1, 28), (1, 1, 29), (0, 2, 36), (1, 2, 37)]
-                    {
-                        assert_eq!(
-                            GameMap::block_metatile_id(map.block_at(x + dx, y + dy)),
-                            id,
+                    // Both standalone trees and Pallet-style forest caps
+                    // need their other half, canopy and root pieces.
+                    for (dx, dy, ids) in [
+                        (1, 0, &[15][..]),
+                        (0, 1, &[28, 30][..]),
+                        (1, 1, &[29, 31][..]),
+                        (0, 2, &[20, 22, 36, 38][..]),
+                        (1, 2, &[21, 23, 37, 39][..]),
+                    ] {
+                        let actual = map
+                            .metatile(GameMap::block_metatile_id(map.block_at(x + dx, y + dy)))
+                            .unwrap();
+                        assert!(
+                            ids.iter()
+                                .any(|id| map.metatile(*id).unwrap().entries == actual.entries),
                             "{}: incomplete tree at {},{}",
                             files.name,
                             x,
