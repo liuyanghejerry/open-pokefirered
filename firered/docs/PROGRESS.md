@@ -3,7 +3,25 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1087，2026-10-07）：华蓝洞窟的闸门是守卫的身体（M1081 §7.1.1 结案）**
+**当前状态（M1088，2026-10-07）：m34_ruby —— 熔岩山路取 RUBY、CELIO 的 RAINBOW PASS**
+—— 队列"Celio/DottedHole 第二段"的前半。M1087 结了华蓝洞窟的闸门之后，通往洞里十种
+的第一道门是**四~七岛的通行证**：原作里 CELIO 收下 RUBY 才开
+`FLAG_SYS_SEVII_MAP_4567`，而 RUBY 在熔岩山路 RubyPath B5F。新里程碑 **m34_ruby**
+（5 个子边界 `m34a_harbor` … `m34e_celio`）把这条链走完：真新镇 → 常磐 → 枯叶港
+（m30 的水手菜单）→ 一岛 → Kindle Road → Mt. Ember Exterior → RubyPath 1F→B1F→
+B2F→B3F→B4F→**B5F 的球**（`FLAG_GOT_RUBY` + `RUBY`）→ 原路回来 → 一岛 PC 的
+CELIO（原作的编译脚本：`removeitem RUBY` → **RAINBOW PASS** →
+`FLAG_SYS_SEVII_MAP_4567` → `special InitRoamer` → 场景 var 5）。
+**门控（实测）**：整腿 **pass 1181.5 s / 20 战 / 0 白屏**；抓档 6 个新档进集合
+（`m34a…m34e` + `m34_ruby`）、manifest status pass；`playthrough-plan.json`
+43 → **48 段**；并行门见下。顺带量到一笔端口的缺口：Mt. Ember Exterior 的"火箭队
+拦路"那一行的 var 在端口读作 1（那一段**没有接线**），腿绕开了它 —— 记在
+`docs/regression-m1088/notes.md` §3。
+**下一片**：m35 = 四~七岛的 SAPPHIRE 半条链（六岛 Dotted Hole → 盗贼 → 五岛仓库
+GIDEON → `FLAG_RECOVERED_SAPPHIRE` → 一岛 CELIO 的 SAPPHIRE 那一支 → 机器接通 →
+`FLAG_HIDE_CERULEAN_CAVE_GUARD`）→ 华蓝洞窟开 → 接 `the_cerulean_cave`（洞里十种）。
+
+**上一片（M1087，2026-10-07）：华蓝洞窟的闸门是守卫的身体（M1081 §7.1.1 结案）**
 —— 三条证据把问题结掉：① 端口的 `CeruleanCity/map.bin` 与原作**逐字节相同**；
 ② 城市格子里洞口 (1,12) 的四邻只有 **(1,13)** 可走（其余三面是墙）；
 ③ 原作的守卫就站在 (1,13)、脚本只有 `msgbox`+`end` —— **闸门是他的身体**。他的旗标

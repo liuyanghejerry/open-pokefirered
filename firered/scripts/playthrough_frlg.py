@@ -272,6 +272,22 @@ MILESTONES = [
                          "`EnableNationalPokedex`: `FLAG_SYS_NATIONAL_DEX` and "
                          "`VAR_NATIONAL_DEX = 0x6258` up, with the port's own "
                          "`national_dex_ready` left as the Hall of Fame's"),
+    ("m34_ruby", "the trip to MT. EMBER and back for CELIO's machine: the "
+                 "Kanto road home (Route 1, Viridian's Center, Viridian "
+                 "Forest, Route 2's CUT tree, Diglett's Cave, Route 11) to "
+                 "Vermilion's pier and its own Tri Pass menu across to ONE "
+                 "ISLAND; the Center's CELIO asked (the National-Dex branch: "
+                 "`VAR_MAP_SCENE_MT_EMBER_EXTERIOR` 1 and the scene var 4); "
+                 "Kindle Road north — the seam's sandspit and the bay's own "
+                 "crossing — to Mt. Ember; the rockets' password row and the "
+                 "two grunts at the cave mouth (the var-4 fights and the "
+                 "metatile `…_OpenCave` sets) into the RubyPath: 1F → B1F → "
+                 "B2F → B3F → B4F → B5F past its own Strength pushes, the "
+                 "RUBY at (7,7) and the climb back out; and One Island's "
+                 "Center again for CELIO's hand-over — the RUBY into the "
+                 "machine, the TRI PASS traded for the **RAINBOW PASS** and "
+                 "`FLAG_SYS_SEVII_MAP_4567` up (`…_GiveRainbowPass`, the "
+                 "scene var 5): the four-to-seven islands open"),
 ]
 
 
@@ -552,6 +568,36 @@ SUB_BOUNDARIES = {
                      "Fuchsia, Route 19's beach and sea, the Seafoam crossing's "
                      "own four floors (SEEL, GOLBAT, GOLDUCK, DEWGONG) and Route "
                      "20's west sea onto Cinnabar"),
+    ],
+    "m34_ruby": [
+        ("m34a_harbor", "the Kanto road home walked (Route 1, Viridian's own "
+                        "Center, Route 2's south half, Viridian Forest, the "
+                        "north half's CUT tree at (11,13), Diglett's Cave and "
+                        "Route 11) into Vermilion; its Center's own counter "
+                        "taken, the pier's row stepped on and the Tri Pass "
+                        "menu's row 0 (ONE ISLAND) sailed — One Island's "
+                        "harbour, its street and the Center: CELIO's own ask "
+                        "heard (`VAR_MAP_SCENE_MT_EMBER_EXTERIOR` 1 and the "
+                        "scene var 4), back at his counter"),
+        ("m34b_kindle", "the island's Center left and its east seam stepped "
+                        "through: Kindle Road's own sandspit, the bay and the "
+                        "lagoon walked over the water, at Mt. Ember's door — "
+                        "the exterior's own side"),
+        ("m34c_ember", "Mt. Ember's rocks: the rockets' password row "
+                       "(armed at the exterior var 1) played out, the two "
+                       "grunts at (41,40)/(42,40) fought off the Center var's "
+                       "own 4 branch, and the cave mouth (42,39) walked: "
+                       "MtEmber_RubyPath_1F"),
+        ("m34d_ruby", "the RubyPath walked — 1F → B1F → B2F (the row-3 "
+                      "corridor's pushes) → B3F (the gallery's own) → B4F → "
+                      "B5F, the RUBY taken at (7,7) and the climb back out "
+                      "(B3F's boulders re-pushed from their reset templates): "
+                      "back on Mt. Ember's exterior"),
+        ("m34e_celio", "the road home walked — the exterior's south warps, "
+                       "Kindle Road's lagoon and beach, the sandspit and the "
+                       "east seam, One Island's street and the Center — at "
+                       "CELIO's own counter (15,6), his hand-over's talk "
+                       "still ahead"),
     ],
 }
 
@@ -3668,7 +3714,7 @@ def leave_ss_anne(g, item=GYM_POTION):
     raise AssertionError(f"still aboard the S.S. ANNE: {g.pos()}")
 
 
-def vermilion_mart(g, potions=4, balls=0, repels=0, antidotes=0):
+def vermilion_mart(g, potions=4, balls=0, repels=0, antidotes=0, sell=()):
     """Vermilion's own counter ((29,17) on the city map): in the door, up to
     the clerk, `potions` (and whatever balls the purse affords), back out. The
     same errand `buy_potions` runs in Pewter, on the same generic mart layout
@@ -3677,7 +3723,13 @@ def vermilion_mart(g, potions=4, balls=0, repels=0, antidotes=0):
     PARALYZE_HEAL / AWAKENING / ICE_HEAL / REPEL, so the gym run's potions are
     SUPER_POTIONs (a plain POTION is not sold here at all). `repels` are the
     shelf's own REPELs: m15 stocks the road and the cave kit here, the last
-    town with a shelf before Route 9."""
+    town with a shelf before Route 9.
+
+    `sell` (M1088, `viridian_mart`'s own shape) turns surplus into the purse
+    *first*: the leg that walks to the Sevii Islands carries the m27 farm's
+    sixty-odd X ATTACKs, and the RubyPath's cover is bought with them —
+    the harbour's shelf sells no SUPER REPEL and the balance at the counter
+    is what the cave's own repel budget is (a `{name: qty}` dict)."""
     g.nav_to(29, 18, tries=300)
     g.face("up")
     g.d.press("up")
@@ -3689,6 +3741,10 @@ def vermilion_mart(g, potions=4, balls=0, repels=0, antidotes=0):
     g.d.press("a")
     g.step(8)
     g.wait("shop_open", 600)
+    for name in [n for n in sell if g.bag_count(n)]:
+        paid = g.shop_sell(name, qty=sell[name])
+        print(f"  [mart] the counter paid ¥{paid} for {name}: money "
+              f"{g.st()['money']}", flush=True)
     money = g.st()["money"]
     # the cave kit first, the bottles with what is left (a short purse must not
     # leave the tunnel without a REPEL)
@@ -4925,9 +4981,14 @@ def cure_poison(g):
     party long before Cinnabar's own counter, and Fuchsia's shelf has no
     ANTIDOTE at all).  Returns True when a bottle was spent."""
     for item in ("ANTIDOTE", "FULL_HEAL"):
+        if g.bag_count(item) <= 0:
+            # …and when this leg's bag has no ANTIDOTE at all the *next*
+            # bottle is the one that reaches: M1088 caught the old `return`
+            # here leaving a poisoned CHARIZARD to walk a whole cave (the
+            # RubyPath's capture, 2026-10-07) while twelve FULL_HEALs sat in
+            # the bag — a `continue` is what the docstring always meant.
+            continue
         for slot in range(len(g.st()["party"])):
-            if g.bag_count(item) <= 0:
-                return False
             try:
                 g.field_use_item(item, slot=slot)
                 print(f"  [road] {item} on member {slot} at {g.pos()}",
@@ -4938,6 +4999,50 @@ def cure_poison(g):
             except AssertionError:
                 continue
     return False
+
+
+def cure_the_party(g, rounds=8, max_cures=8):
+    """Cure until nothing in the party is poisoned: `cure_poison` spends one
+    bottle a call (the first member that answers), and the field's own poison
+    chain ticks whatever is still poisoned (M1088: the RubyPath's L40 wilds
+    poison four members and one tick took all four)."""
+    spent = 0
+    for _ in range(rounds):
+        if spent >= max_cures:
+            break
+        if not cure_poison(g):
+            break
+        spent += 1
+    return spent
+
+
+def field_rest(g, floor=0.75, item=None):
+    """A player's own breather between the cave's own fights: the lead drinks
+    the bag's best potion on the **field** (`field_use_item`) until its bar is
+    over `floor`.  The RubyPath's walks hand their battles to `battle_loop`
+    through shared helpers that carry no bottles, so the lead's bar is what
+    has to be topped up before them (M1088: three captures of the leg died to
+    a lead at 5 HP stepping into another fight)."""
+    for _ in range(6):
+        st = g.st()
+        lead = (st.get("party") or [{}])[0]
+        if lead.get("hp", 0) * 100 >= lead.get("max", 1) * 100 * floor:
+            return False
+        bottle = item or road_item(g)
+        if g.bag_count(bottle) <= 0:
+            return False
+        before = lead.get("hp")
+        try:
+            g.field_use_item(bottle, slot=0)
+        except Whiteout:
+            raise
+        except AssertionError as e:
+            print(f"  [road] the {bottle} did not land ({e})", flush=True)
+            return False
+        after = (g.st().get("party") or [{}])[0].get("hp", 0)
+        print(f"  [road] {bottle} on the lead at {g.pos()}: {before} -> "
+              f"{after}", flush=True)
+    return True
 
 
 def road_flee(g, max_iters=4000, item=None, trainer_opts=None):
@@ -5000,7 +5105,7 @@ def road_flee(g, max_iters=4000, item=None, trainer_opts=None):
 
 
 def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False,
-         water=False, flee=False, flee_trainer=None):
+         water=False, flee=False, flee_trainer=None, revive=False):
     """`nav_to` with the leg's own battle handling: the walk stops at every
     battle (`fight=False`) and `road_battle` plays it with the lead's best move.
     The sight cones (`sight_tiles`) are stepped around — the stretch legs are
@@ -5030,6 +5135,13 @@ def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False,
     encounter tiles at rate 7, and a cave walk that keeps drawing wild mons
     spends a pass per battle — 40 ran out mid-floor on the way to 1F's own
     stair, with the walk making progress the whole time.
+
+    `revive` (M1088) hands the walk's battles `road_battle(revive=True)`: the
+    RubyPath's own floors are L40-ish wilds over a party whose lead carries
+    the whole load, and a faint spent the trip — with the flag the bag's
+    REVIVEs put the lead back up mid-fight and the walk goes on (the boss
+    rooms' own habit, M1061).  `False` keeps the fight every earlier leg
+    measured.
     """
     for _ in range(120):
         # the walk keeps its own repel up: the road's grass and the cave's
@@ -5056,7 +5168,7 @@ def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False,
             if flee:
                 road_flee(g, item=item, trainer_opts=flee_trainer)
             else:
-                road_battle(g, item=item)
+                road_battle(g, item=item, revive=revive)
             fought = True
         after = [m["hp"] for m in g.st()["party"]]
         if not fought and any(a < b for a, b in zip(after, before)):
@@ -15680,7 +15792,7 @@ def arm_strength(g, direction, item=None):
 
 
 def _push_boulder_once(g, item=None, mark=None, stand=None, direction=None,
-                       flee=False, flee_trainer=None):
+                       flee=False, flee_trainer=None, revive=False):
     """One measured push: the walk to `stand` (the tile behind the boulder),
     the Strength arming, the facing and the press.
 
@@ -15695,12 +15807,13 @@ def _push_boulder_once(g, item=None, mark=None, stand=None, direction=None,
     `flee`/`flee_trainer` ride through to the walk to the stand (M1064): a
     cave lane's long walks are an encounter table, and Victory Road's own
     lanes are measured with the wilds run from and the sight-cone fights
-    played with the party's bottles."""
+    played with the party's bottles.  `revive` (M1088) is `walk`'s own flag:
+    the RubyPath's lanes want the bag's REVIVEs in the fights."""
     st = g.st()
     if mark is not None and g.whiteouts > mark:
         raise Whiteout(g.last_whiteout)
     walk(g, *stand, tries=1600, item=item, flee=flee,
-         flee_trainer=flee_trainer)
+         flee_trainer=flee_trainer, revive=revive)
     arm_strength(g, direction)
     g.face(direction)
     before = boulder_tiles(g)
@@ -15708,7 +15821,7 @@ def _push_boulder_once(g, item=None, mark=None, stand=None, direction=None,
     for _ in range(300):
         g.step(2)
         if g.in_battle_chain(g.st()):
-            road_battle(g, item=item, floor=0.6)
+            road_battle(g, item=item, floor=0.6, revive=revive)
             continue
         if boulder_tiles(g) != before:
             for _ in range(40):
@@ -15722,7 +15835,7 @@ def _push_boulder_once(g, item=None, mark=None, stand=None, direction=None,
 
 
 def boulder_push_lane(g, item=None, mark=None, lane=(), flee=False,
-                      flee_trainer=None):
+                      flee_trainer=None, revive=False):
     """Push the map's boulder along a measured lane: each row is (stand,
     direction), and the Strength field is armed where the push is about to
     happen (`arm_strength` — the map clears the flag on every load).
@@ -15732,8 +15845,9 @@ def boulder_push_lane(g, item=None, mark=None, lane=(), flee=False,
     the pushed tiles the save carries stay pushed) the rows already walked
     find their boulder elsewhere and only the remaining rows push.
 
-    `flee`/`flee_trainer` are `_push_boulder_once`'s (M1064): Victory Road's
-    lanes pass them, the WARDEN's house lane does not (`None`)."""
+    `flee`/`flee_trainer`/`revive` are `_push_boulder_once`'s (M1064/M1088):
+    Victory Road's lanes pass the first two, the WARDEN's house lane does not
+    (`None`), and the RubyPath's pass `revive`."""
     for stand, direction in lane:
         d = {"up": (0, -1), "down": (0, 1),
              "left": (-1, 0), "right": (1, 0)}[direction]
@@ -15742,7 +15856,8 @@ def boulder_push_lane(g, item=None, mark=None, lane=(), flee=False,
         for _ in range(6):
             try:
                 _push_boulder_once(g, item, mark, stand, direction,
-                                   flee=flee, flee_trainer=flee_trainer)
+                                   flee=flee, flee_trainer=flee_trainer,
+                                   revive=revive)
             except AssertionError as e:
                 print(f"  [victory] the push lane replans at {stand}: {e}",
                       flush=True)
@@ -18984,6 +19099,856 @@ def m33_national_dex(g, ev, resume=None):
     oak_national_dex(g, ev, caught, ledger, mark)
 
 
+# ── m34: the RUBY — Mt. Ember's dig and CELIO's RAINBOW PASS (M1088) ─────
+#
+# The chain, station by station, all of it the ROM's own scripts:
+#
+#   ① the Kanto road home from Pallet's lab — Route 1, Viridian's Center,
+#      Route 2's south half, Viridian Forest, the north half's own CUT tree
+#      at (11,13) (the east pocket and Diglett's Cave hang off it), the
+#      cave's B1F, Route 11 — into Vermilion City;
+#   ② the pier's own row: the (22,33)/(23,33) coord events
+#      (`VermilionCity_EventScript_CheckTicketLeft/Right`) turn the pair and
+#      run `…_CheckSeagallopPresent`, which at
+#      `VAR_MAP_SCENE_VERMILION_CITY == 3` reads
+#      `VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F >= 1` as the **Tri Pass**
+#      branch — `message …_BoardSeagallopTriPass` + `multichoice 19,5
+#      MULTICHOICE_SEAGALLOP_123` (row 0 = ONE ISLAND) — and the pick is
+#      `EventScript_SailToOneIsland2` → `…_DepartingVermilion` →
+#      `EventScript_SetSail`; `sSeag[SEAGALLOP_ONE_ISLAND]` is
+#      OneIsland_Harbor's (8,5);
+#   ③ One Island's street and the Center: CELIO's ask
+#      (`…_EventScript_Celio` → `…_CelioRequestRuby`, the National-Dex
+#      branch) writes `VAR_MAP_SCENE_MT_EMBER_EXTERIOR = 1` and
+#      `VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F = 4` — the two vars every
+#      Mt. Ember row below is armed on;
+#   ④ Kindle Road: One Island's east seam lands on the road's own sandspit
+#      ((0,132) — a pocket the bay seals off), so the way north is the
+#      **water** (the port's M370 model lets a SURF-knowing party walk onto
+#      it; the road's lagoon is one long crossing with sandbars in it), and
+#      the road's north end is Mt. Ember's own door ((11,6)/(12,6));
+#   ⑤ Mt. Ember's exterior: the rockets' password row ((37..39,43), armed at
+#      the exterior var == 1), the two grunts at (41,40)/(42,40) — their
+#      battles open on the Center var == 4 — and the cave mouth (42,39),
+#      which `…_OnLoad`'s `…_OpenCave` `setmetatile`s walkable at that same
+#      var: the **bodies** are what the mouth waits for, and
+#      `…_DefeatedBothGrunts` removes them;
+#   ⑥ the RubyPath's descent (1F → B1F → B2F → B3F → B4F → B5F): B2F's and
+#      B3F's corridors are Strength puzzles (four pushes and eleven, as
+#      measured here), the RUBY waits at B5F (7,7), and the climb back out
+#      re-solves both floors from their reset templates — a push is only good
+#      for the visit that made it (`LoadObjEventTemplatesFromHeader`'s
+#      respawn, M1064).  The ascent's own warp arithmetic is the part that
+#      hides: **B3F's (1,4) lands on B2F's (13,9)**, the *east* pocket
+#      (`dest_warp_id 1`), so the way to B1F's (1,7) is a second B2F lane —
+#      three pushes that undo the descent's seal — and not the walk the
+#      descent's own landing (1,7) suggests;
+#   ⑦ the road home and CELIO's `…_GiveCelioRuby`: the YES/NO ask, the gem
+#      into the machine and `…_GiveRainbowPass`'s writes — `removeitem
+#      ITEM_RUBY`, `removeitem ITEM_TRI_PASS`, `additem ITEM_RAINBOW_PASS`,
+#      `setflag FLAG_SYS_SEVII_MAP_4567` and the scene var to **5**.
+#      `special InitRoamer` is **not** in this branch (the Sapphire scene's,
+#      scripts.inc:280): the milestone asserts the roamer is still none.
+VERMILION_PIER_STAND = (22, 32)      # in front of the (22,33)/(23,33) row
+VERMILION_PIER_ROW = (22, 33)        # the ticket-check coord event itself
+ONE_ISLAND_EAST_SEAM = (22, 12)      # OneIsland's east lane (its (23,12..13))
+KINDLE_EMBER_DOOR = (11, 6)          # KindleRoad's own door to Mt. Ember
+EMBER_KINDLE_WARP = (28, 48)         # ...and the exterior's two back
+EMBER_PASSWORD_ROW = (38, 43)        # the rockets' coord row (37..39,43)
+EMBER_GRUNT_STANDS = (((41, 41), "up"), ((42, 41), "up"))
+EMBER_CAVE_STAND = (42, 40)          # the cave mouth (42,39), faced from below
+ONE_ISLAND_CELIO_STAND = (15, 7)     # CELIO stands at (15,6)
+RUBY_STAND = (7, 8)                  # the RUBY waits at B5F (7,7)
+# The RubyPath's own pushes, measured here (M1088): on B2F the (9,3) boulder
+# needs two steps right to open the row-3 corridor and the (12,5)/(12,2)
+# pair one each; on B3F the (10,4) boulder leaves the row-4 corridor (right,
+# then down from (11,3)) and the (15,13) one is walked the length of the
+# row-13 gallery to (6,13) — the one tile it does not seal.
+RUBY_PATH_B2F_LANE = (((8, 3), "right"), ((9, 3), "right"),
+                      ((11, 5), "right"), ((12, 3), "up"))
+RUBY_PATH_B3F_DOWN = (((9, 4), "right"), ((11, 3), "down"),
+                      ((16, 13), "left"), ((15, 13), "left"),
+                      ((14, 13), "left"), ((13, 13), "left"),
+                      ((12, 13), "left"), ((11, 13), "left"),
+                      ((10, 13), "left"), ((9, 13), "left"),
+                      ((8, 13), "left"))
+# The ascent's own five on B3F: its templates are back, so the gallery boulder
+# needs three steps *east* (16..18,13) and the corridor one two west.
+RUBY_PATH_B3F_UP = (((14, 13), "right"), ((15, 13), "right"),
+                    ((16, 13), "right"), ((11, 4), "left"), ((10, 4), "left"))
+# …and B2F's own three, from the pocket B3F's (1,4) actually lands in
+# (`dest_warp_id 1`): the (12,5) boulder off the row-5 lane, then the (9,3)
+# one walked west out of the row-3 corridor the way the descent left it.
+RUBY_PATH_B2F_UP = (((13, 5), "left"), ((10, 3), "left"), ((9, 3), "left"))
+RUBY_PATH_DESCENT = (("MtEmber_RubyPath_B1F", None),
+                     ("MtEmber_RubyPath_B2F", RUBY_PATH_B2F_LANE),
+                     ("MtEmber_RubyPath_B3F", RUBY_PATH_B3F_DOWN),
+                     ("MtEmber_RubyPath_B4F", None),
+                     ("MtEmber_RubyPath_B5F", None))
+RUBY_PATH_ASCENT = (("MtEmber_RubyPath_B4F", None),
+                    ("MtEmber_RubyPath_B3F", RUBY_PATH_B3F_UP),
+                    ("MtEmber_RubyPath_B2F", RUBY_PATH_B2F_UP),
+                    ("MtEmber_RubyPath_B1F", None),
+                    ("MtEmber_RubyPath_1F", None),
+                    ("MtEmber_Exterior", None))
+
+
+def the_kanto_road(g, item=None, mark=None, hops=60):
+    """Pallet Town's lab out and the land road back to Vermilion's street.
+
+    One hop at a time, each idempotent, so the leg's whiteout ladder can call
+    it again from the Center the game woke the party in
+    (`road_to_cerulean`'s shape): Route 1 and Viridian's own Center, Route
+    2's south half into Viridian Forest, the north half's own CUT tree at
+    (11,13) and Diglett's Cave across to Route 11, whose west lane meets
+    Vermilion's east seam."""
+    for _ in range(hops):
+        item = item or road_item(g)
+        st = g.st()
+        m = st["map"]
+        if m == "VermilionCity":
+            return st
+        if m == "PalletTown_ProfessorOaksLab":
+            leave_map_by_warp(g, "PalletTown", item=item)
+        elif m in ("PalletTown", "Route1"):
+            pallet_to_viridian(g, item, mark)
+        elif m == "ViridianCity_PokemonCenter_1F":
+            leave_center(g)
+        elif m == "ViridianCity":
+            center_restock(g, VIRIDIAN_CENTER_DOOR,
+                           "ViridianCity_PokemonCenter_1F")
+            if g.st()["map"] == "ViridianCity_PokemonCenter_1F":
+                leave_center(g)
+            to_route2_south(g)
+        elif m == "Route2" and st["y"] > 50:
+            enter_warp(g, (5, 51), "up",
+                       expect_map="Route2_ViridianForest_SouthEntrance",
+                       item=item)
+        elif m == "Route2_ViridianForest_SouthEntrance":
+            enter_warp(g, (7, 1), "up", expect_map="ViridianForest",
+                       item=item)
+        elif m == "ViridianForest":
+            g.nav_to(5, 10, tries=300, item=item)
+            enter_warp(g, (5, 9), "up",
+                       expect_map="Route2_ViridianForest_NorthEntrance",
+                       item=item)
+        elif m == "Route2_ViridianForest_NorthEntrance":
+            enter_warp(g, (7, 1), "up", expect_map="Route2", item=item)
+        elif m == "Route2":
+            # the north half: the CUT tree at (11,13) is the only floor
+            # between the corridor and the cave's own pocket
+            for _ in range(3):
+                if g.npc_at(11, 13) is None:
+                    break
+                try:
+                    cut_tree(g, (11, 13), item=item)
+                except (AssertionError, Replan) as e:
+                    print(f"  [road] the tree again ({e})", flush=True)
+            leave_map_by_warp(g, "DiglettsCave_NorthEntrance", item=item)
+        elif m == "DiglettsCave_NorthEntrance":
+            leave_map_by_warp(g, "DiglettsCave_B1F", item=item)
+        elif m == "DiglettsCave_B1F":
+            leave_map_by_warp(g, "DiglettsCave_SouthEntrance", item=item)
+        elif m == "DiglettsCave_SouthEntrance":
+            leave_map_by_warp(g, "Route11", item=item)
+        elif m == "Route11":
+            walk(g, 2, 9, tries=1600, item=item)
+            walk_to_map(g, "left", "VermilionCity", presses=20, item=item)
+        else:
+            raise Replan(f"m34 cannot reach Vermilion from {g.pos()}")
+    raise AssertionError(f"Vermilion's own street never came: {g.pos()}")
+
+
+def vermilion_sail(g, item=None, mark=None):
+    """Vermilion's pier row and the Tri Pass menu across to ONE ISLAND.
+
+    The row is the (22,33)/(23,33) coord events: they `lockall`, turn the
+    sailor and the player, and (at `VAR_MAP_SCENE_VERMILION_CITY == 3`) run
+    `…_CheckSeagallopPresent`'s Tri Pass branch — one box, then
+    `MULTICHOICE_SEAGALLOP_123` (row 0 = ONE ISLAND).  The pick sails
+    through `…_DepartingVermilion` and `EventScript_SetSail`'s crossing, and
+    `sSeag` docks at OneIsland_Harbor's (8,5).  Returns the harbour state."""
+    st = g.st()
+    require(st["map"] == "VermilionCity",
+            f"the pier row is Vermilion's own: {g.pos()}")
+    walk(g, *VERMILION_PIER_STAND, tries=2600, item=item)
+    texts = []
+    for _ in range(600):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st.get("mchoice"):
+            break
+        for t in st.get("dtext") or []:
+            if t not in texts:
+                texts.append(t)
+        if st["mode"] in ("menu", "name", "evolution", "warp"):
+            clear_prompts(g)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        if st.get("script") or st.get("locked"):
+            g.step(4)
+            continue
+        # the walk onto the row: the coord event fires on the step itself
+        g.face("down")
+        g.d.press("down")
+        g.step(10)
+    mc = g.st().get("mchoice")
+    require(mc, f"the pier's Tri Pass menu never opened: {g.pos()}")
+    require(mc["items"] == ["ONE ISLAND", "TWO ISLAND", "THREE ISLAND",
+                            "EXIT"],
+            f"`MULTICHOICE_SEAGALLOP_123`'s own rows: {mc['items']}")
+    cur = mc["cursor"]
+    for _ in range(6):
+        if cur == 0:
+            break
+        g.d.press("up" if cur > 0 else "down")
+        g.step(6)
+        cur = (g.st().get("mchoice") or {}).get("cursor", cur)
+    require(cur == 0, f"the Tri Pass cursor sits on {cur}, not ONE ISLAND")
+    g.d.press("a")
+    g.step(10)
+    for _ in range(9000):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        if st["map"] == "OneIsland_Harbor":
+            break
+        for t in st.get("dtext") or []:
+            if t not in texts:
+                texts.append(t)
+        if st["mode"] in ("menu", "name", "evolution", "warp"):
+            clear_prompts(g)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        g.step(6)
+    require(g.st()["map"] == "OneIsland_Harbor",
+            f"the seagallop never docked at One Island: {g.pos()}")
+    st = g.st()
+    require((st["x"], st["y"]) == (8, 5),
+            f"`sSeag`'s own One Island dock is (8,5): {g.pos()}")
+    text = " ".join(" ".join(texts).split())
+    require("SEAGALLOP" in text.upper(),
+            f"the crossing's own boxes: {text[:220]!r}")
+    print(f"  [sail] the pier's own row: {len(texts)} boxes, docked at ONE "
+          f"ISLAND {g.pos()}", flush=True)
+    return st
+
+
+def one_island_celio_ask(g, item=None, mark=None):
+    """One Island's Center and CELIO's own ask — the row Mt. Ember waits for.
+
+    The door is (14,5) on the island's street; CELIO stands at (15,6) behind
+    the counter row, talked to from (15,7).  The compiled script's
+    `…_CelioRequestRuby` branch is the National-Dex one (`specialvar
+    VAR_RESULT, IsNationalPokedexEnabled`), and its two writes are
+    `VAR_MAP_SCENE_MT_EMBER_EXTERIOR = 1` and
+    `VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F = 4`.  Idempotent: a party
+    that has already heard the ask (the exterior var reads 1) walks on."""
+    for _ in range(8):
+        st = g.st()
+        m = st["map"]
+        if m == "OneIsland":
+            enter_warp(g, ONE_ISLAND_CENTER_DOOR, "up",
+                       expect_map="OneIsland_PokemonCenter_1F", item=item)
+            continue
+        if m != "OneIsland_PokemonCenter_1F":
+            raise Replan(f"m34 cannot reach One Island's Center from "
+                         f"{g.pos()}")
+        if saved_var(g, "VAR_MAP_SCENE_MT_EMBER_EXTERIOR") == 1:
+            return g.st()
+        walk(g, *ONE_ISLAND_CELIO_STAND, tries=900, item=item)
+        g.face("up")
+        g.d.press("a")
+        g.step(10)
+        for _ in range(600):
+            st = g.st()
+            if mark is not None and g.whiteouts > mark:
+                raise Whiteout(g.last_whiteout)
+            if (st["mode"] == "overworld" and not st.get("script")
+                    and not st.get("locked")
+                    and saved_var(g, "VAR_MAP_SCENE_MT_EMBER_EXTERIOR") == 1):
+                break
+            if st["mode"] in ("menu", "name", "evolution", "warp"):
+                clear_prompts(g)
+                continue
+            if st["mode"] == "dialog":
+                g.tap("a")
+                continue
+            g.step(6)
+        require(saved_var(g, "VAR_MAP_SCENE_MT_EMBER_EXTERIOR") == 1,
+                f"CELIO's own ask never ran: {g.pos()}")
+    raise AssertionError(f"the ask's own walk never settled: {g.pos()}")
+
+
+def kindle_road_to_ember(g, item=None, mark=None):
+    """One Island's east seam, Kindle Road, and Mt. Ember's own door.
+
+    The seam's landing is the road's sandspit ((0,132)) — a pocket the bay
+    seals off — so the walk north goes over the water (`walk(..., water=True)`;
+    the port's M370 model lets a party that knows SURF onto it) and the
+    lagoon's own crossing is the same rule; the road ends at Mt. Ember's door
+    ((11,6)/(12,6)), faced from (11,7).
+
+    On the way the road's own **MAX REPEL ball** at (17,103) is taken: it is
+    one tile off the lane (the ball's tile is reachable from (17,104)) and it
+    is the cave's own cover — the RubyPath's floor is one long encounter
+    table and the bag's own REPELs have to reach it (M1088)."""
+    st = g.st()
+    if st["map"] == "OneIsland_PokemonCenter_1F":
+        enter_warp(g, (9, 9), "down", expect_map="OneIsland", item=item)
+        st = g.st()
+    if st["map"] == "OneIsland":
+        walk(g, *ONE_ISLAND_EAST_SEAM, tries=2000, item=item)
+        walk_to_map(g, "right", "OneIsland_KindleRoad", presses=24,
+                    item=item)
+        st = g.st()
+    require(st["map"] == "OneIsland_KindleRoad",
+            f"Kindle Road's own seam never came: {g.pos()}")
+    if g.bag_count("MAX_REPEL") == 0 and g.npc_at(17, 103) is not None:
+        walk(g, 16, 104, tries=2600, item=item, water=True, elev_aware=True)
+        take_item_ball(g, 17, 103, approach="up", item=item)
+        require(g.bag_count("MAX_REPEL") >= 1,
+                f"the road's own MAX REPEL ball: {g.st()['bag'][-5:]}")
+        print(f"  [kindle] the road's own MAX REPEL taken "
+              f"({g.st()['bag'][-4:]})", flush=True)
+    walk(g, 11, 7, tries=4000, item=item, water=True, elev_aware=True)
+    enter_warp(g, KINDLE_EMBER_DOOR, "up", expect_map="MtEmber_Exterior",
+               item=item)
+    return g.st()
+
+
+def page_until(g, stop, mark=None, budget=600, label="", item=None):
+    """Page a scene out with real A presses until `stop(state)` holds — the
+    field's own loop, shared by the leg's scenes.  `item` (a potion's name)
+    makes it the *battle* loop too: a scene that starts a
+    `trainerbattle_no_intro` (the two grunts) is played with `road_battle`,
+    the way the road's own fights are; without it a battle in the way is a
+    programming error and the loop times out loudly."""
+    texts = []
+    for _ in range(budget):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        for t in st.get("dtext") or []:
+            if t not in texts:
+                texts.append(t)
+        if stop(st):
+            return st, texts
+        if item is not None and g.in_battle_chain(st):
+            road_battle(g, item=item, floor=0.6)
+            continue
+        if st["mode"] in ("menu", "name", "evolution", "warp"):
+            clear_prompts(g)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        g.step(6)
+    raise AssertionError(f"the scene never settled ({label}): {g.pos()} "
+                         f"{g.st().get('script')!r} "
+                         f"mode={g.st()['mode']}")
+
+
+def mt_ember_grunts(g, item=None, mark=None):
+    """Mt. Ember's exterior: the rocket pair at the cave mouth.
+
+    The route crosses the rockets' own password row ((37..39,43) — the ROM's
+    `…_RocketPasswordScene`, armed at the exterior var == 1, the ask's own
+    write) on its way north; **the port does not wire that row yet** (M1088's
+    notes §遗留: `run_coord_script` answers no label for it, so the var never
+    reaches the 2 the scene writes and the pair keeps its map facing), so the
+    leg walks the tile and lets the fights do the work: the grunts at
+    (41,40)/(42,40) battle on the Center var == 4 (`…_Grunt1/2` →
+    `…_BattleGrunt*`), and `…_DefeatedBothGrunts` removes the pair.  The
+    mouth (42,39) is `…_OpenCave`'s own metatile (walkable at the Center
+    var >= 4): with the bodies gone the step onto it is the warp."""
+    st = g.st()
+    require(st["map"] == "MtEmber_Exterior",
+            f"Mt. Ember's own rocks: {g.pos()}")
+    # ① the row's own tile: the step onto it is where a wired row would fire,
+    # so whatever it opens is paged (bounded) instead of walked past
+    walk(g, EMBER_PASSWORD_ROW[0], EMBER_PASSWORD_ROW[1] + 1, tries=2600,
+         item=item)
+    g.face("up")
+    g.d.press("up")
+    g.step(6)
+    if (g.st().get("script") or g.st().get("locked")
+            or g.st()["mode"] == "dialog"):
+        page_until(
+            g,
+            lambda s: (s["mode"] == "overworld" and not s.get("script")
+                       and not s.get("locked")),
+            mark=mark, budget=900, label="the rockets' own row")
+    print(f"  [ember] the rockets' row crossed (the exterior var reads "
+          f"{saved_var(g, 'VAR_MAP_SCENE_MT_EMBER_EXTERIOR')} — the port's "
+          f"row is unwired, M1088)", flush=True)
+    # ② the two fights: each body is the mouth's own lock
+    for stand, direction in EMBER_GRUNT_STANDS:
+        if not any(n["sprite"] == "rocket_m" and (n["x"], n["y"]) ==
+                   (stand[0], stand[1] - 1) for n in g.d.npcs()):
+            continue                       # already fought (a resumed leg)
+        walk(g, *stand, tries=900, item=item)
+        g.face(direction)
+        g.d.press("a")
+        g.step(10)
+        page_until(
+            g,
+            lambda s: (s["mode"] == "overworld" and not s.get("script")
+                       and not s.get("locked")),
+            mark=mark, budget=6000, label=f"the grunt at {stand}", item=item)
+    st = g.st()
+    require(not any(n["sprite"] == "rocket_m" for n in g.d.npcs()),
+            f"the two bodies are the mouth's own lock — one stayed: "
+            f"{g.d.npcs()}")
+    g.save()
+    saved = json.loads(g.save_path.read_text())
+    for tid in ("TEAM_ROCKET_GRUNT_43", "TEAM_ROCKET_GRUNT_44"):
+        require(tid in saved.get("defeated_trainers", []),
+                f"the fight's own bookkeeping: {tid} is not marked down")
+    print(f"  [ember] the two grunts gone (their own `removeobject`s): "
+          f"{len(g.d.npcs())} objects left on the field", flush=True)
+    # ③ the mouth
+    walk(g, *EMBER_CAVE_STAND, tries=900, item=item)
+    g.face("up")
+    g.d.press("up")
+    g.step(24)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "MtEmber_RubyPath_1F",
+            f"the cave mouth's own warp never fired: {g.pos()}")
+    return g.st()
+
+
+def the_ruby_path(g, item=None, mark=None):
+    """The RubyPath's own descent, the RUBY, and the climb back out.
+
+    Every hop is `leave_map_by_warp` (the floors know their own stairs); the
+    two Strength lanes are pushed **after** their own floor is under the
+    player (a lane's stands belong to the map it opens), and B3F's again on
+    the way up, because a map load respawns the boulders on their templates.
+
+    The hops run through a small wrapper because `leave_map_by_warp` swallows
+    a `Whiteout` in its own door-attempt loop (a faint is one more failed
+    approach to it): without `hop`, the wake-up at One Island's Center would
+    surface as a stale-plan assertion on the *next* floor instead of as the
+    faint the leg's ladder has to see (M1088's own capture).
+
+    The floors' battles are **run from** (`flee=True`, M1057's mansion rule):
+    the RubyPath is an L40 encounter table walked by a party whose only real
+    mon is the lead, and M1088's captures measured what fighting them costs —
+    three whole trips fainted on the last floor with the gem already in the
+    bag.  Running costs neither HP nor PP, and the bag's REVIVEs stay in
+    reserve (`revive=True` on the lanes' fights)."""
+
+    def hop(dest):
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        # the floor below is another stretch of fights run by shared helpers:
+        # top the lead up and clear whatever the last stretch poisoned
+        cure_the_party(g)
+        field_rest(g)
+        try:
+            leave_map_by_warp(g, dest, item=item)
+        except (AssertionError, Replan):
+            if mark is not None and g.whiteouts > mark:
+                raise Whiteout(g.last_whiteout)
+            raise
+        require(g.st()["map"] == dest,
+                f"the RubyPath's own stair to {dest}: {g.pos()}")
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        return g.st()
+
+    def push(lane):
+        # `boulder_push_lane` retries a failed push six times, and a faint
+        # (`_push_boulder_once`'s own `Whiteout`) counts as one of them: the
+        # ladder has to see the faint, not the "never landed" the retries
+        # leave behind.  The lanes walk and fight like the rest of the cave:
+        # the wilds are run from and the bag's REVIVEs stand by.
+        cure_the_party(g)
+        field_rest(g)
+        try:
+            boulder_push_lane(g, item=item, mark=mark, lane=lane,
+                              flee=True, revive=True)
+        except AssertionError:
+            if mark is not None and g.whiteouts > mark:
+                raise Whiteout(g.last_whiteout)
+            raise
+
+    st = g.st()
+    require(st["map"] == "MtEmber_RubyPath_1F",
+            f"the RubyPath's own first floor: {g.pos()}")
+    # a player's habit before a long cave: the poisoned lead is what emptied
+    # M1088's first captures (the walk's own cure only fires on a drop it
+    # sees, and the cave's fights do not wait for it)
+    cure_the_party(g)
+    field_rest(g)
+    for dest, lane in RUBY_PATH_DESCENT:
+        hop(dest)
+        if lane is not None:
+            push(lane)
+    st = g.st()
+    require(st["map"] == "MtEmber_RubyPath_B5F",
+            f"the RubyPath's own dig: {g.pos()}")
+    if "FLAG_GOT_RUBY" not in st["flags"]:
+        walk(g, *RUBY_STAND, tries=900, item=item, flee=True, revive=True)
+        g.face("up")
+        g.d.press("a")
+        g.step(12)
+        for _ in range(300):
+            st = g.st()
+            if ("FLAG_GOT_RUBY" in st["flags"]
+                    and st["mode"] == "overworld" and not st.get("script")
+                    and not st.get("locked")):
+                break
+            if st["mode"] == "dialog":
+                g.tap("a")
+                continue
+            g.step(6)
+        require("FLAG_GOT_RUBY" in g.st()["flags"],
+                f"the RUBY's own pickup never landed: {g.pos()}")
+        require(g.bag_count("RUBY") >= 1,
+                f"the gem is the bag's: {g.st()['bag'][-5:]}")
+        require(g.npc_at(7, 7) is None,
+                "the gem's own `removeobject` left its tile: "
+                f"{g.npc_at(7, 7)}")
+        print(f"  [ruby] the gem taken: {g.st()['bag'][-3:]}", flush=True)
+    # …and back out: both floors' boulders are on their templates again (each
+    # lane runs once its own floor is under the player, the descent's order)
+    for dest, lane in RUBY_PATH_ASCENT:
+        hop(dest)
+        if lane is not None:
+            push(lane)
+    st = g.st()
+    require(st["map"] == "MtEmber_Exterior",
+            f"the cave's own mouth again: {g.pos()}")
+    return st
+
+
+def to_the_ruby_path(g, item=None, mark=None):
+    """One Island (anywhere the whiteout's own heal point can leave the
+    party) to MtEmber_RubyPath_1F: the road's walk and the cave mouth, whose
+    gate is the two grunts' bodies — gone by the time this runs (the fights
+    are the leg's own part `m34c_ember`).  The leg's cave ladder uses it to
+    replan after a faint."""
+    st = g.st()
+    if st["map"] in ("OneIsland_PokemonCenter_1F", "OneIsland",
+                     "OneIsland_KindleRoad"):
+        kindle_road_to_ember(g, item=item, mark=mark)
+    st = g.st()
+    require(st["map"] == "MtEmber_Exterior",
+            f"Mt. Ember's own rocks never came: {g.pos()}")
+    step_off_warp(g)
+    walk(g, *EMBER_CAVE_STAND, tries=900, item=item)
+    g.face("up")
+    g.d.press("up")
+    g.step(24)
+    g.wait("control_ready", 600, must=False)
+    require(g.st()["map"] == "MtEmber_RubyPath_1F",
+            f"the cave mouth's own warp never fired: {g.pos()}")
+    return g.st()
+
+
+def one_island_road_home(g, item=None, mark=None, hops=30):
+    """Mt. Ember back to One Island's street: the exterior's south warps,
+    Kindle Road's beach and lagoon (the same water walk), the sandspit and
+    the east seam."""
+    for _ in range(hops):
+        item = item or road_item(g)
+        st = g.st()
+        m = st["map"]
+        if m == "OneIsland":
+            return st
+        if m == "MtEmber_Exterior":
+            step_off_warp(g)
+            walk(g, EMBER_KINDLE_WARP[0], EMBER_KINDLE_WARP[1] - 1,
+                 tries=2600, item=item)
+            enter_warp(g, EMBER_KINDLE_WARP, "down",
+                       expect_map="OneIsland_KindleRoad", item=item)
+        elif m == "OneIsland_KindleRoad":
+            walk(g, 11, 132, tries=4000, item=item, water=True,
+                 elev_aware=True)
+            walk_to_map(g, "left", "OneIsland", presses=24, item=item)
+        else:
+            raise Replan(f"m34 cannot leave Mt. Ember from {g.pos()}")
+    raise AssertionError(f"One Island's own street never came: {g.pos()}")
+
+
+def celio_ruby_scene(g, item=None, mark=None):
+    """CELIO's own `…_GiveCelioRuby`: the RUBY into the machine and the
+    RAINBOW PASS out.
+
+    The scene is the compiled ROM script (M1074): "Oh! That's…" →
+    `playfanfare MUS_OBTAIN_TMHM` → "handed the RUBY to CELIO" → the
+    `…_SetRubyMetatile` beat → the YES/NO ask (`…_Text_MayIAskOneMoreFavor`;
+    YES is row 0) → `…_GiveRainbowPass`: `removeitem ITEM_RUBY`, `removeitem
+    ITEM_TRI_PASS`, `additem ITEM_RAINBOW_PASS`, `setflag
+    FLAG_SYS_SEVII_MAP_4567`, the scene var to 5 and the two fanfare boxes
+    (…and its tail is `…_ExplainRainbowPass`).  Returns the boxes."""
+    st = g.st()
+    require(st["map"] == "OneIsland_PokemonCenter_1F",
+            f"CELIO's own counter: {g.pos()}")
+    walk(g, *ONE_ISLAND_CELIO_STAND, tries=900, item=item)
+    g.face("up")
+    g.d.press("a")
+    g.step(10)
+    said_yes = False
+    texts = []
+    for _ in range(4000):
+        st = g.st()
+        if mark is not None and g.whiteouts > mark:
+            raise Whiteout(g.last_whiteout)
+        for t in st.get("dtext") or []:
+            if t not in texts:
+                texts.append(t)
+        if ("FLAG_SYS_SEVII_MAP_4567" in st["flags"]
+                and st["mode"] == "overworld" and not st.get("script")
+                and not st.get("locked")):
+            break
+        if st.get("dchoice_live") and not said_yes:
+            # `MayIAskOneMoreFavor`'s own grid: YES is row 0
+            for _ in range(6):
+                if g.st().get("dchoice_cursor", 0) == 0:
+                    break
+                g.d.press("up")
+                g.step(6)
+            g.d.press("a")
+            g.step(10)
+            said_yes = True
+            continue
+        if st["mode"] in ("menu", "name", "evolution", "warp"):
+            clear_prompts(g)
+            continue
+        if st["mode"] == "dialog":
+            g.tap("a")
+            continue
+        g.step(6)
+    require("FLAG_SYS_SEVII_MAP_4567" in g.st()["flags"],
+            f"the RAINBOW PASS never came: {g.pos()}")
+    return " ".join(" ".join(texts).split())
+
+
+def m34_ruby(g, ev, resume=None):
+    """Mt. Ember's RUBY and CELIO's RAINBOW PASS — the post-game's fourth leg.
+
+    Run from **m33**'s own checkpoint (Pallet Town's lab, the National Dex
+    enabled, the TRI PASS in the bag).  The leg's own five sub-boundaries are
+    its stations: the harbour (the Kanto road, the pier's Tri Pass menu, One
+    Island's street and CELIO's ask), Kindle Road, Mt. Ember's rocks (the
+    password row and the two grunts), the RubyPath (down for the gem and
+    back up), and the road home to CELIO's own hand-over."""
+    item = road_item(g)
+
+    def the_harbor():
+        """①→③, with the road's own whiteout ladder: each pass replans from
+        whatever map the party wakes on, and takes its own baseline for the
+        faint count (`mark` — a stale one would read the last faint as this
+        pass's own)."""
+        for pass_ in range(1, 5):
+            mark = g.whiteouts
+            try:
+                st = g.st()
+                m = st["map"]
+                if m in ("PalletTown_ProfessorOaksLab", "PalletTown",
+                         "Route1", "ViridianCity",
+                         "ViridianCity_PokemonCenter_1F", "Route2",
+                         "Route2_ViridianForest_SouthEntrance",
+                         "ViridianForest",
+                         "Route2_ViridianForest_NorthEntrance",
+                         "DiglettsCave_NorthEntrance", "DiglettsCave_B1F",
+                         "DiglettsCave_SouthEntrance", "Route11"):
+                    the_kanto_road(g, item, mark)
+                    st = g.st()
+                if st["map"] == "VermilionCity_PokemonCenter_1F":
+                    leave_center(g)
+                    st = g.st()
+                if st["map"] == "VermilionCity":
+                    center_restock(g, VERMILION_CENTER_DOOR,
+                                   "VermilionCity_PokemonCenter_1F")
+                    if g.st()["map"] == "VermilionCity_PokemonCenter_1F":
+                        leave_center(g)
+                    # the harbour's own shelf, the last counter before the
+                    # islands: the RubyPath's floor is one long encounter
+                    # table and its GEODUDE/GRAVELER carry SELFDESTRUCT —
+                    # M1088's captures of this leg fainted three whole trips
+                    # in the cave, and the purse the cover is bought with is
+                    # the m27 farm's surplus X ATTACKs (sixteen of them, the
+                    # whole trip's own budget: the cave is ~900 steps and the
+                    # shelf's REPEL is 100)
+                    vermilion_mart(g, potions=0, balls=0, repels=18,
+                                   sell={"X_ATTACK": 16})
+                    vermilion_sail(g, item=item, mark=mark)
+                if g.st()["map"] == "OneIsland_Harbor":
+                    # the harbour's own scene is behind the party (the var
+                    # reads 3): out to the street
+                    enter_warp(g, ONE_ISLAND_HARBOR_DOOR, "up",
+                               expect_map="OneIsland", item=item)
+                one_island_celio_ask(g, item=item, mark=mark)
+                break
+            except Whiteout as e:
+                print(f"  [ruby] the harbour pass {pass_} fainted at {e} — "
+                      f"replanning", flush=True)
+                if pass_ == 4:
+                    raise
+        st = g.st()
+        require(st["map"] == "OneIsland_PokemonCenter_1F",
+                f"CELIO's ask left the party at {g.pos()}")
+        g.save()
+        saved = json.loads(g.save_path.read_text())
+        vars_ = dict(saved.get("vars", []))
+        require(vars_.get("VAR_MAP_SCENE_MT_EMBER_EXTERIOR") == 1,
+                "the ask's own write: VAR_MAP_SCENE_MT_EMBER_EXTERIOR = "
+                f"{vars_.get('VAR_MAP_SCENE_MT_EMBER_EXTERIOR')}, expected 1")
+        require(vars_.get("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F") == 4,
+                "and the scene var: "
+                f"{vars_.get('VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F')}"
+                ", expected 4")
+        # The checks above save; the boundary hook's own save has to differ
+        # from that write or `capture_checkpoint`'s byte test reads it as a
+        # no-op (M1074 — a *boundary*'s content is allowed not to move, so
+        # the byte test is what catches a stale file there).  A few frames of
+        # the field's own clock are enough, and they are what a player
+        # standing at the counter gives the game anyway.
+        g.step(6)
+        at_boundary(g, "m34a_harbor")
+
+    def the_kindle():
+        # a heal at the island's own counter first: it re-arms the whiteout
+        # point to this Center, which is the only one near the road
+        nurse_heal(g, "OneIsland_PokemonCenter_1F", stand=(5, 4))
+        for pass_ in range(1, 4):
+            mark = g.whiteouts
+            try:
+                enter_warp(g, (9, 9), "down", expect_map="OneIsland",
+                           item=item)
+                kindle_road_to_ember(g, item=item, mark=mark)
+                break
+            except Whiteout as e:
+                print(f"  [ruby] the road pass {pass_} fainted at {e} — "
+                      f"replanning", flush=True)
+                if pass_ == 3:
+                    raise
+        at_boundary(g, "m34b_kindle")
+
+    def the_ember():
+        mt_ember_grunts(g, item=item, mark=g.whiteouts)
+        at_boundary(g, "m34c_ember")
+
+    def the_ruby():
+        """The cave, with its own whiteout ladder: a faint in the RubyPath
+        wakes the party at One Island's Center (the map's `OnTransition`
+        `setrespawn`, run the moment the Center is entered), so the ladder
+        takes the nurse's heal there and walks the road and the cave again —
+        the lanes it replays find the boulders back on their templates (a
+        reload resets them) and push on."""
+        for pass_ in range(1, 4):
+            mark = g.whiteouts
+            try:
+                st = g.st()
+                if st["map"] != "MtEmber_RubyPath_1F":
+                    if st["map"] == "OneIsland_PokemonCenter_1F":
+                        nurse_heal(g, "OneIsland_PokemonCenter_1F",
+                                   stand=(5, 4))
+                    to_the_ruby_path(g, item=item, mark=mark)
+                the_ruby_path(g, item=item, mark=mark)
+                break
+            except Whiteout as e:
+                print(f"  [ruby] the cave pass {pass_} fainted at {e} — the "
+                      f"road again", flush=True)
+                if pass_ == 3:
+                    raise
+        at_boundary(g, "m34d_ruby")
+
+    def the_way_home():
+        # The road home is the cave's own tail, so it carries the same kind
+        # of ladder: a faint here wakes the party at One Island's Center —
+        # which is the leg's own destination — and the pass simply walks the
+        # last stretch again.
+        for _ in range(4):
+            mark = g.whiteouts
+            try:
+                for _ in range(20):
+                    st = g.st()
+                    if st["map"] == "OneIsland_PokemonCenter_1F":
+                        break
+                    if st["map"] == "OneIsland":
+                        enter_warp(g, ONE_ISLAND_CENTER_DOOR, "up",
+                                   expect_map="OneIsland_PokemonCenter_1F",
+                                   item=item)
+                        continue
+                    one_island_road_home(g, item=item, mark=mark)
+                st = g.st()
+                require(st["map"] == "OneIsland_PokemonCenter_1F",
+                        f"the way home: {g.pos()}")
+                walk(g, *ONE_ISLAND_CELIO_STAND, tries=900, item=item)
+                at_boundary(g, "m34e_celio")
+                return
+            except Whiteout as e:
+                print(f"  [ruby] the way home fainted at {e} — the Center's "
+                      f"own tile again", flush=True)
+        raise AssertionError(f"the way home never settled: {g.pos()}")
+
+    parts = [
+        ("m34a_harbor", the_harbor),
+        ("m34b_kindle", the_kindle),
+        ("m34c_ember", the_ember),
+        ("m34d_ruby", the_ruby),
+        ("m34e_celio", the_way_home),
+    ]
+    for part in leg_parts(resume, parts, "m34"):
+        part()
+    # The tail is outside the parts (`m33`'s shape): a segment that resumes
+    # at the last sub-boundary owns nothing but CELIO's own scene.
+    text = celio_ruby_scene(g, item=item, mark=g.whiteouts)
+    settle_field(g)
+    st = g.st()
+    g.save()
+    saved = json.loads(g.save_path.read_text())
+    vars_ = dict(saved.get("vars", []))
+    bag = {name: count for name, count in saved.get("bag", {}).get("slots", [])}
+    flags = st["flags"]
+    require(bag.get("RUBY", 0) == 0,
+            f"the gem goes into the machine: {sorted(bag.items())}")
+    require(bag.get("TRI_PASS", 0) == 0,
+            f"and the TRI PASS is traded in: {sorted(bag.items())}")
+    require(bag.get("RAINBOW_PASS", 0) == 1,
+            f"the RAINBOW PASS is the bag's: {sorted(bag.items())}")
+    require("FLAG_SYS_SEVII_MAP_4567" in flags,
+            "the four-to-seven map page: FLAG_SYS_SEVII_MAP_4567 is not up")
+    require(vars_.get("VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F") == 5,
+            "the scene's own write: VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_"
+            f"1F = {vars_.get('VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F')}"
+            ", expected 5")
+    # The exterior's own var: the ask's write (1).  The ROM's password row
+    # would walk it to 2 (`…_RocketPasswordScene`), but the port does not
+    # answer that row yet — M1088's notes §遗留 — so this leg leaves it at
+    # the ask's 1 (and **does not** assert the 2 it cannot reach).
+    require(vars_.get("VAR_MAP_SCENE_MT_EMBER_EXTERIOR") == 1,
+            "the ask's own exterior var is 1 (the port's password row is "
+            f"unwired, M1088): {vars_.get('VAR_MAP_SCENE_MT_EMBER_EXTERIOR')}")
+    # The branch the RAINBOW PASS does **not** carry: `special InitRoamer`
+    # is `…_GiveCelioSapphire`'s (scripts.inc:280), so no beast roams yet.
+    require(saved.get("roamer") is None,
+            f"the roamer is the Sapphire scene's: {saved.get('roamer')}")
+    require("TRI-PASS" in text and "RAINBOW PASS" in text,
+            f"the hand-over's own boxes: {text[:260]!r}")
+    require("SEVII ISLANDS" in text,
+            f"`…_Text_PassLetYouGetToAllIslands`: {text[:260]!r}")
+    require(st["map"] == "OneIsland_PokemonCenter_1F",
+            f"the hand-over left the party at {g.pos()}")
+    print(f"  [ruby] the hand-over done: RAINBOW_PASS x"
+          f"{bag.get('RAINBOW_PASS')}, RUBY x{bag.get('RUBY', 0)}, TRI_PASS x"
+          f"{bag.get('TRI_PASS', 0)}, var "
+          f"{vars_.get('VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F')}, money "
+          f"{st['money']}, party "
+          f"{[(m['sp'], m['lv'], m['hp']) for m in st['party']]}", flush=True)
+    ev("m34", st)
+
+
 def saved_var(g, name):
     """One script variable as the *save file* carries it — the debug state's
     snapshot has no `vars`, so a leg that asserts one saves first (the round
@@ -19281,6 +20246,7 @@ MILESTONE_FNS = {
     "m31_lostelle": m31_lostelle,
     "m32_return_to_kanto": m32_return_to_kanto,
     "m33_national_dex": m33_national_dex,
+    "m34_ruby": m34_ruby,
 }
 
 

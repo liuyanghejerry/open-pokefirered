@@ -163,7 +163,13 @@ est_for() {
         # whole set is captured now, so the number only has to cover that
         # slowest segment plus the stage's own start-up slack.  See
         # docs/regression-m1081/notes.md §6/§7.
-        playthrough) echo 1800 ;;
+        # M1088 adds m34_ruby (the Mt. Ember trip): the plan is 48 segments
+        # now (43 + 5), and its own tail — the cave's climb back out with the
+        # leg's whiteout ladder — is the run's new slowest step at **1097.5 s**
+        # (the parallel gate's own number; the m33 tail's 780 s and the m27e
+        # farm's 755-790 s are behind it).  The estimate below has to cover
+        # that one segment plus the stage's own start-up slack.
+        playthrough) echo 2400 ;;
         # M1050's recapture (m22 in the table): 22/22, 2284.5 s.
         playthrough_full) echo 2300 ;;
         boot)       echo 30 ;;
