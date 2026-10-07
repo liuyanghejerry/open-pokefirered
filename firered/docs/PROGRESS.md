@@ -3,7 +3,29 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1085，2026-10-07）：塔那一站的真因 —— 主力不会打幽灵；两个资源缺口补上**
+**当前状态（M1086，2026-10-07）：让驱动的出手"打得动" —— `battle_loop` 学会挑那一格**
+—— 作业单是 M1085 §5（"给捕猎团一只会打幽灵的主力"）。走了两步弯路又都推翻，最后
+落到一条成立的修复，并把 M1085 的结论**改正**：
+① **TM28（DIG）不等于能打鬼**：GASTLY/HAUNTER 有 **LEVITATE**，GROUND 一样打不动；
+Celadon 2F 那六张 TM（TM05/15/28/31/43/45）没有一张能打到塔里的鬼。买 TM 的那套
+往返（`celadon_teach_dig`）验证过能用（¥2538 → 教完 → 回 Saffron），但解决不了
+问题，整块删掉。
+② **M1085 的"幽灵对四招全免疫"是错的**：`assets/typechart.json` 里 STEEL→GHOST
+是**中性**（METAL_CLAW 打得到），而且塔里的**训练家战**根本不走 `battle_loop` ——
+`tower_field` → `hideout_field` → `road_battle` → **`best_move`** 本来就会挑招。
+M1085 的三次白屏是骰子（一队 L77 主力 + 五只 L5..24 替补，主力在楼层中间倒下就崩）。
+③ **真正落地的是通用路径那一半**：`nav_to` 的走路遭遇与捕猎团收尾战确实按
+"FIGHT → 第一格"打，而第一格是 NORMAL 时对幽灵白费一回合。新 `move_lands()`
+（只判两个 0 倍行：NORMAL/FIGHTING 对 GHOST、GROUND 对 FLYING/LEVITATE）+
+`Game.steer_to_landing_move()`：当前格打不动而队里有一格打得动时，用既有的
+`battle_move_to` 走过去并打一行 `[move]`；找不到能打的格子就**一步不动**（保守）。
+决策层探针五种情形✓，真跑里三条腿（seg03/06/07）都触发了。
+
+**门控（实测）**：并行门 **43 段 = 33/33 里程碑 PASS、988 战 / 23 白屏、最慢段
+779.0 s、failed: []**；Rust 一行未动（app/data/内容/oracle 不重跑：内容用例与 oracle
+都不走 `battle_loop`）。
+
+**上一片（M1085，2026-10-07）：塔那一站的真因（幽灵免疫）+ 钱与政策密度两个资源缺口**
 —— 作业单（M1084 §5）是把 `the_tower` 接回 m33、重抓、跑并行门。接上之后：单腿
 PASS 361.4 s、抓档 cap3 **pass 1063.6 s / 109 战 / 0 白屏**（还抓到 GASTLY+CUBONE），
 可**并行门连红三趟在同一段上**（`seg42_m33k_sea`，塔的梯子"三次尝试全晕"）。顺下去
