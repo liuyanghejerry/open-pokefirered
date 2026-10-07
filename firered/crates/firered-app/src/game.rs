@@ -60059,8 +60059,14 @@ mod tests {
             }
         }
         assert!(g.battle.is_none(), "Gideon battle must finish");
+        // The reward is the **compiled** `…_DefeatedGideon` (M1090's G4): its
+        // `msgbox` + `setflag` + `giveitem` run as the battle's aftermath, so
+        // drive them out before reading the bag — and assert **exactly one**
+        // gem, which is the point of the fix (the port's hand-written twin
+        // used to hand a second one over on the frame above).
+        talk_and_drive(&mut g, 900);
         assert!(g.story_flags.iter().any(|f| f == "got_sapphire"));
-        assert!(g.bag.count("SAPPHIRE") == 1, "sapphire obtained");
+        assert_eq!(g.bag.count("SAPPHIRE"), 1, "sapphire obtained — once");
         // …and the ROM's own flag rides with it
         // (`FiveIsland_RocketWarehouse_EventScript_DefeatedGideon`'s
         // `setflag FLAG_RECOVERED_SAPPHIRE`): Celio's compiled scene branches
@@ -79449,15 +79455,15 @@ impl FireRedGame {
                     if tid == "SCIENTIST_GIDEON"
                         && !self.story_flags.iter().any(|f| f == "got_sapphire")
                     {
-                        self.bag.add("SAPPHIRE", 1);
+                        // The **compiled** `…_DefeatedGideon`
+                        // (`FiveIsland_RocketWarehouse/scripts.inc:57-62`) owns
+                        // the reward: `setflag FLAG_RECOVERED_SAPPHIRE` +
+                        // `giveitem ITEM_SAPPHIRE`, and it runs as the battle's
+                        // aftermath (M1090's G4: the port's hand-written twin
+                        // handed a gem over *as well*, so the bag ended with two
+                        // and CELIO's own `removeitem` left one behind).  Only
+                        // the port's own marker stays here.
                         self.story_flags.push("got_sapphire".into());
-                        // M1074: the same defeat scene raises
-                        // `FLAG_RECOVERED_SAPPHIRE`
-                        // (`FiveIsland_RocketWarehouse_EventScript_DefeatedGideon`,
-                        // scripts.inc:55-60), and Celio's compiled talk
-                        // branches on it — the port's hand-written defeat
-                        // scene has to raise it too.
-                        self.set_flag("FLAG_RECOVERED_SAPPHIRE");
                         got_sapphire = true;
                     }
                     // Silph Co 11F Giovanni beaten: the Saffron rockets flee
@@ -79493,9 +79499,9 @@ impl FireRedGame {
                     // printed "{player} got ¥N for winning!" (M693, the ROM's
                     // `getmoneyreward`); the game only banks it.
                     self.money = self.money.saturating_add(prize);
-                    if got_sapphire {
-                        self.notice = Some("Obtained SAPPHIRE!".into());
-                    }
+                    // (the compiled `giveitem` prints its own box — the port's
+                    // field notice would be a second one: M1090's G4)
+                    let _ = got_sapphire;
                 }
             }
             return;
@@ -81216,6 +81222,15 @@ impl FireRedGame {
                     } else {
                         self.story_flags.push("sapphire_stolen".into());
                         self.story_flags.push("learned_warehouse_password".into());
+                        // …and the **ROM's** own flag, which is the one the
+                        // Warehouse door's compiled row asks
+                        // (`SixIsland_DottedHole_SapphireRoom/scripts.inc:54`'s
+                        // `setflag FLAG_LEARNED_YES_NAH_CHANSEY` →
+                        // `FiveIsland_Meadow/scripts.inc:12`).  The port's
+                        // marker above is its own spelling; without this the
+                        // compiled door could never see the password (M1090's
+                        // G3).
+                        self.set_flag("FLAG_LEARNED_YES_NAH_CHANSEY");
                         // The gem's own `FLAG_HIDE_SAPPHIRE` — the ROM's scene
                         // `removeobject`s it and that command raises exactly
                         // this flag (`RemoveObjectEventByLocalIdAndMap`).
