@@ -3,7 +3,45 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1089，2026-10-07）：六岛 Dotted Hole 的 SAPPHIRE —— 两道端口缺口**修掉**，内容用例落地**
+**当前状态（M1090，2026-10-07）：m35 登记前的第三道缺口 —— 冰瀑洞的冰面下落链（端口没实现），腿仍未登记；G3/G4 两处缺口修掉**
+—— 作业单是"把 `m35_sapphire` 登记并跑通"（六岛 Dotted Hole 的 SAPPHIRE 被抢 → 五岛
+Rocket Warehouse 打 GIDEON 拿回 → 一岛 PC 交给 CELIO → Network Machine 接通 →
+华蓝洞窟的守卫撤走）。本片把这条腿**能走的部分全部走通**，并把卡住它的那一条**钉死在
+端口侧**：`FLAG_HIDE_RUIN_VALLEY_SCIENTIST` 只能由"走进 `FourIsland_IcefallCave_Back`"
+举起（M1089 的 G2 把这条规则接上了），而那张图在端口里**步行进不去** —— **冰瀑洞 1F 的
+薄冰下落链没实现**：`assets/scripts/map_scripts.json` 自己把
+`FourIsland_IcefallCave_1F_OnResume`（`gap="command setstepcallback"`）、`…_OnLoad`
+（`gap="special SetIcefallCaveCrackedIceMetatiles"`）、`…_OnFrame`
+（`gap="command warphole"`）三个脚本标成 **not runnable**，Rust 侧 grep 不到这三个名字。
+后果链（每一步都实测过）：1F 的北半（C=Back 的门 (3,6)、D/E/A=冰面房与 HM07 的球）
+**只靠「踩两次薄冰 → 落到 B1F」进得去**（原作
+`src/field_tasks.c:173-250` 的 `IcefallCaveIcePerStepCallback` + `warphole
+MAP_FOUR_ISLAND_ICEFALL_CAVE_B1F`）→ 端口的冰不裂、没有下落 → HM07 拿不到 →
+WATERFALL 教不了 → 入口洞的水瀑（`current_direction(MB_WATERFALL) = Down`，只能往下）
+上不去 → **Back 进不去 → 旗标永不举 → Ruin Valley 的研究员永远站在 braille 门唯一入口格
+(24,25) 上 → 门按不出来 → 整条链（Dotted Hole → 五岛仓库 → CELIO）一步都走不了**。
+**本片落地**：① 全部**可走段**的实测侦察 —— 一岛港分页水手菜单五条航线的盲按法
+（`A, A, 下×N, [A, 下×M], A` + 用 `script_pos` 认 `EventScript_SeviiDestinationsPage1/2`）、
+四/六/五/一岛的门与缝、六岛 (23,12) 东 → WaterPath 南巷 → RuinValley (47,10) 全程
+（M1089 的 G1 修复在此确认有效）、五岛 (23,12) 东 → Meadow → 仓库门 (12,21)、
+冰瀑洞入口 (17,30) → 冲浪 → 梯子 (10,21) → 1F (3,17)；② 三条缺口的现场（九格薄冰
+`sIcefallCaveIceCoords`、原作的换 metatile 链与 `warphole` 的同坐标换层、端口实际行为）
+与**两条修法**（补链要加一层 metatile 覆盖表 / 把 `hidden_on_entry` 那条链挪到一张
+走得到的图上，后者端口已有 Lost Cave→Selphy 家的先例）；③
+`docs/regression-m1090/notes.md` §3 的**腿施工图**（五个子边界 + 每一站的按法 + 白屏阶梯）。
+**没有登记**腿/里程碑/计划段、**没有写** `scripts/playthrough-checkpoints/`
+（作业单的处置："必要时暂不登记、不写集合"；M1089 的先例）。
+**门控（实测）**：内容 **47/47、0 fail、99.8 s**（`/tmp/m1090/content/`）；并行门
+**48 段 = 34/34 里程碑 PASS、`failed: []`、`orphans: []`**（`/tmp/m1090/parallel/`，
+plan/checkpoints/腿一个字没动）；单腿 `--from m34_ruby --until m35_sapphire` **跑不了**
+（没登记）——替代的冒烟单腿 `--from m34d_ruby --until m34_ruby` **PASS 8.6 s / 2 战 /
+0 白屏**。`firered/crates/` 一行没动（树上 `game.rs` 是父代理在同一棵树上改的 G3/G4，
+未提交）。
+**下一片**：父代理二选一 —— 补全冰面下落链（要一层"本图 metatile 覆盖表"），或把
+`hidden_on_entry` 里那条链挪到一张走得到的图（一行）；之后照 §3 的施工图登记
+`m35_sapphire` + 抓档，再把 `the_cerulean_cave`（早已写好、只差接线）接进 m33。
+
+**上一片（M1089，2026-10-07）：六岛 Dotted Hole 的 SAPPHIRE —— 两道端口缺口**修掉**，内容用例落地**
 —— 队列"Celio/DottedHole 第二段"的后半。作业单是：六岛 Dotted Hole 的 SAPPHIRE 被抢 →
 五岛 Rocket Warehouse 打 GIDEON 拿回 → 一岛 PC 交给 CELIO → Network Machine 接通
 （`special SetPostgameFlags` + `setflag FLAG_HIDE_CERULEAN_CAVE_GUARD`）→ 华蓝洞窟的
