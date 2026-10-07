@@ -14168,6 +14168,9 @@ impl FireRedGame {
         for flag in Self::revealed_on_entry(map_name) {
             flags.clear(flag);
         }
+        for flag in Self::hidden_on_entry(map_name) {
+            flags.set(flag);
+        }
         if map_name == "ThreeIsland" && flags.get("FLAG_HIDE_THREE_ISLAND_BIKERS") != Some(true)
         {
             flags.clear("FLAG_HIDE_THREE_ISLAND_LONE_BIKER");
@@ -30411,6 +30414,21 @@ money: 3000,
     /// Joyful Game Corner's punk and Cinnabar's three flags) — they were doing
     /// the reveal a *second* time, on top of the scripts', and undoing the
     /// `removeobject`s the scenes end with. See the two notes below.
+    /// The one reveal point that **hides** an object instead of bringing one
+    /// in (M1089's G2): `FourIsland_IcefallCave_Back`'s own scene runs
+    /// `setflag FLAG_HIDE_RUIN_VALLEY_SCIENTIST` right beside the Lorelei clear
+    /// (`FourIsland_IcefallCave_Back/scripts.inc:84-85`).  The scientist stands
+    /// on **(24,25)** — the *only* tile adjacent to Ruin Valley's braille door
+    /// (24,24) — so while he is there the door cannot be reached at all, and
+    /// the port's hand-written Icefall stand-in only ever cleared Lorelei's
+    /// flag: the Sapphire half of the post-game was unwalkable (M1089).
+    fn hidden_on_entry(map_name: &str) -> &'static [&'static str] {
+        match map_name {
+            "FourIsland_IcefallCave_Back" => &["FLAG_HIDE_RUIN_VALLEY_SCIENTIST"],
+            _ => &[],
+        }
+    }
+
     fn revealed_on_entry(map_name: &str) -> &'static [&'static str] {
         match map_name {
             // `PalletTown_ProfessorOaksLab/scripts.inc:63,207` (the starter and
@@ -31077,6 +31095,9 @@ money: 3000,
         // object in (`revealed_on_entry` documents each one).
         for flag in Self::revealed_on_entry(map_name) {
             self.clear_flag(flag);
+        }
+        for flag in Self::hidden_on_entry(map_name) {
+            self.set_flag(flag);
         }
         // Three Island: the lone biker stands with the gang (`TwoIsland_Joyful
         // GameCorner/scripts.inc:89` is the reference's own clear), so he only

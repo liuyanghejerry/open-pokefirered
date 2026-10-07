@@ -3310,6 +3310,545 @@ def dunsparce_tunnel_national_dex(s):
     s.observe("flag without the var: undug")
 
 
+# The Dotted Hole's descent, pit by pit: the tile to stand on and the map it
+# drops to (`data/maps/SixIsland_DottedHole_*/map.json`'s warps — each pit's
+# `dest_warp_id` names the landing tile read back in `PIT_LANDINGS`).
+PIT_HOPS = [
+    ("SixIsland_DottedHole_B1F", (6, 5), (6, 7)),
+    ("SixIsland_DottedHole_B2F", (6, 1), (6, 7)),
+    ("SixIsland_DottedHole_B3F", (1, 5), (6, 7)),
+    ("SixIsland_DottedHole_B4F", (11, 5), (6, 7)),
+    ("SixIsland_DottedHole_SapphireRoom", (6, 9), (5, 9)),
+]
+
+# The Rocket Warehouse's own maze, solved against the layout's **spin arrows**
+# (`MB_SPIN_*`, 0x54-0x57, and `MB_STOP_SPINNING`, 0x58 — constants/metatile_behaviors.h):
+# stepping onto a spin tile forces a step its way and the chain keeps going
+# while the player lands on spin tiles, so the pair of shafts at x=22/23 and
+# x=26/27 is one-way *down* and the road to GIDEON climbs the west half.  Each
+# row is `(stand, pad, where the chain leaves the player)`; the port's own
+# planner (`nav_to`) refuses those tiles, so the walk is pressed step by step
+# and every landing is checked.
+WAREHOUSE_MAZE = [
+    ((24, 25), "up", (24, 24)), ((24, 24), "up", (24, 23)),
+    ((24, 23), "up", (24, 22)), ((24, 22), "left", (23, 22)),
+    ((23, 22), "left", (22, 22)), ((22, 22), "left", (21, 22)),
+    ((21, 22), "left", (20, 22)), ((20, 22), "left", (16, 22)),
+    ((16, 22), "left", (14, 22)), ((14, 22), "left", (9, 21)),
+    ((9, 21), "up", (9, 20)), ((9, 20), "right", (14, 20)),
+    ((14, 20), "up", (14, 19)), ((14, 19), "right", (15, 19)),
+    ((15, 19), "up", (15, 18)), ((15, 18), "up", (15, 17)),
+    ((15, 17), "up", (15, 16)), ((15, 16), "up", (15, 15)),
+    ((15, 15), "up", (15, 14)), ((15, 14), "up", (15, 13)),
+    ((15, 13), "up", (15, 12)), ((15, 12), "left", (14, 12)),
+    ((14, 12), "up", (14, 11)), ((14, 11), "up", (12, 10)),
+    ((12, 10), "up", (12, 9)), ((12, 9), "right", (13, 9)),
+    ((13, 9), "right", (14, 9)), ((14, 9), "right", (15, 9)),
+    ((15, 9), "right", (16, 9)), ((16, 9), "down", (16, 10)),
+    ((16, 10), "right", (17, 12)), ((17, 12), "down", (17, 13)),
+    ((17, 13), "right", (18, 13)), ((18, 13), "down", (18, 14)),
+    ((18, 14), "down", (18, 15)), ((18, 15), "down", (18, 16)),
+    ((18, 16), "down", (20, 17)), ((20, 17), "right", (21, 17)),
+    ((21, 17), "right", (22, 17)), ((22, 17), "up", (22, 16)),
+    ((22, 16), "right", (23, 16)), ((23, 16), "right", (24, 16)),
+    ((24, 16), "up", (24, 15)), ((24, 15), "up", (24, 14)),
+    ((24, 14), "up", (24, 13)), ((24, 13), "up", (24, 12)),
+    ((24, 12), "up", (24, 11)), ((24, 11), "up", (24, 10)),
+    ((24, 10), "up", (24, 9)), ((24, 9), "left", (23, 9)),
+    ((23, 9), "left", (22, 9)), ((22, 9), "up", (22, 8)),
+    ((22, 8), "up", (22, 7)), ((22, 7), "up", (22, 6)),
+    ((22, 6), "up", (22, 5)), ((22, 5), "right", (23, 5)),
+    ((23, 5), "right", (24, 5)), ((24, 5), "right", (25, 5)),
+    ((25, 5), "right", (26, 5)), ((26, 5), "right", (27, 5)),
+]
+
+
+@case("m35-sapphire-and-machine")
+def m35_sapphire_and_machine(s):
+    """M1089: the post-game's second gem — DOTTED HOLE's SAPPHIRE, GIDEON's
+    warehouse, and CELIO's Network Machine (the switch that lifts Cerulean
+    Cave's gate, M1087's other half).
+
+    Station by station, all of it the ROM's own scripts:
+
+      * **Ruin Valley (24,24) → the Dotted Hole.**  The braille door is a wall
+        whose only approach is (24,25), and its gate is CUT
+        (`FLAG_USED_CUT_ON_RUIN_VALLEY_BRAILLE`): a party that cannot cut it is
+        refused and the press into the wall does not warp; with a cutter in the
+        party the door opens and the step through drops the player at 1F's
+        (6,9).
+      * **The pits.**  Four falls and the Sapphire Room
+        (`SixIsland_DottedHole_*/map.json`): 1F (6,5) → B1F (6,7);
+        B1F (6,1) → B2F (6,7); B2F (1,5) → B3F (6,7); B3F (11,5) →
+        B4F (6,7); B4F (6,9) → SapphireRoom (5,9) — each landing is the
+        destination warp's own tile.
+      * **The gem and the thief**
+        (`SixIsland_DottedHole_SapphireRoom/scripts.inc:1-55`): the pickup
+        box, the thief's drop-in, his taunt, and
+        `…_Text_SellToTeamRocketTellPassword` — "Yes, nah, CHANSEY" — with
+        `setflag FLAG_LEARNED_YES_NAH_CHANSEY` at the scene's end.  The gem
+        never reaches the bag: he takes it.
+      * **The way out**: the room's stair at (11,7) up to 1F (13,5), the
+        south ledge hop at (13,7), and 1F's arrow mat at (6,9) back to Ruin
+        Valley.
+      * **Five Island's Rocket Warehouse** (`FiveIsland_Meadow` (12,21)):
+        the password is the door's own gift, and the maze is the layout's spin
+        arrows.  GIDEON (`SCIENTIST_GIDEON`, (27,4)) falls and drops the
+        SAPPHIRE — `…_EventScript_DefeatedGideon`'s `setflag
+        FLAG_RECOVERED_SAPPHIRE` + `giveitem ITEM_SAPPHIRE`
+        (`FiveIsland_RocketWarehouse/scripts.inc:55-60`).
+      * **CELIO** (`OneIsland_PokemonCenter_1F/scripts.inc:203-260`), from the
+        state m34's RAINBOW PASS leaves (`VAR_MAP_SCENE_ONE_ISLAND_POKEMON_
+        CENTER_1F` 5): `…_GiveCelioSapphire` hands the gem over, runs the
+        machine scene, and ends on `special SetPostgameFlags` +
+        `FLAG_SYS_CAN_LINK_WITH_RS` + `FLAG_HIDE_CERULEAN_CAVE_GUARD` +
+        `FLAG_HIDE_LORELEI_IN_HER_HOUSE` + the scene var 6 + `special
+        InitRoamer` (the beast: RAIKOU for this save's CHARIZARD starter).
+      * **The payoff**: Cerulean City's cave mouth — the walk that M1087's
+        `cerulean-cave-guard` case cannot make until this flag is up.
+
+    Documented setup, and where the port is not the cartridge yet (M1089's
+    notes carry these):
+
+      * `FLAG_HIDE_RUIN_VALLEY_SCIENTIST` is raised by **walking the icefall
+        chamber**, the port's own `hidden_on_entry` rule now does it exactly
+        where the ROM's scene does (`FourIsland_IcefallCave_Back/scripts.inc:84`,
+        right beside `FLAG_HIDE_LORELEI_IN_HER_HOUSE`, which the port's
+        `revealed_on_entry` already mirrored): the scientist stands on (24,25),
+        the braille door's only approach tile, so this step is what makes the
+        door reachable at all.
+      * the door's own scene is the port's hand-written branch (game.rs:82578):
+        it folds the ROM's `…_EventScript_DottedHoleDoor` (the YES/NO ask and
+        the `braillemessage Braille_Text_Cut` page) and the CUT **field move**
+        that follows it into one A press, so the case pins the gate (CUT) and
+        the flag it raises rather than that scene's boxes.
+      * the SAPPHIRE count is read as "the chain's own", not the cartridge's
+        one: the port's hand-written Gideon block (game.rs:79427-79441) adds a
+        gem *and* the data-driven `…_DefeatedGideon` gives one, so the bag
+        carries two where the ROM's `giveitem` leaves one.
+
+    Everything else is real input: sixty-odd maze steps, the fights, and
+    CELIO's boxes."""
+    g = s.g
+    # ── documented setup ────────────────────────────────────────────────
+    # The fighter (the warehouse's trainer row is L30s); the scene var m34's
+    # hand-over leaves; the scientist's own flag (see the docstring).  The
+    # party's CUT mon comes later — station ① drives the door's gate with a
+    # party that *cannot* cut it first.
+    g.cmd(cmd="give_pokemon", species="MEWTWO", level=100,
+          moves=["PSYCHIC", "ICE_BEAM", "THUNDERBOLT", "FLAMETHROWER"])
+    # …and the scientist's own departure is the chamber's, walked rather than
+    # set (game.rs's `hidden_on_entry`; M1089's G2 was exactly this missing).
+    g.cmd(cmd="warp", map="FourIsland_IcefallCave_Back", x=20, y=10)
+    g.step(16)
+    require("FLAG_HIDE_RUIN_VALLEY_SCIENTIST" in g.st()["flags"],
+            "the icefall chamber's own line raises the scientist's flag")
+    g.cmd(cmd="set_var", name="VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F",
+          value=5)
+
+    def settle(budget=3000):
+        """Page whatever is up out and hand the field back: boxes with A, a
+        nested page with B, and any battle the step started with A."""
+        for _ in range(budget):
+            st = g.st()
+            mode = st.get("mode")
+            if mode == "dialog":
+                g.tap("a")
+                continue
+            if mode in ("menu", "name", "evolution", "warp"):
+                g.d.press("b")
+                g.step(6)
+                continue
+            if st.get("script") or st.get("locked"):
+                g.step(6)
+                continue
+            if g.in_battle_chain(st):
+                fight()
+                continue
+            return st
+        raise AssertionError(f"the field never came back: {g.pos()}")
+
+    def fight(iters=12000):
+        """Mash A through a trainer battle (FIGHT + the lead's first move), and
+        step the cursor to the next slot when that move runs dry — a long fight
+        spends one move's PP and then answers "There's no PP left for this
+        move!" forever (the rotation `league_endgame` uses)."""
+        force_a = False
+        dry = 0
+        for _ in range(iters):
+            st = g.st()
+            mode = st.get("mode")
+            if mode in ("battle", "dbattle"):
+                msg = (st.get("battle") or {}).get("msg", "") or ""
+                if "PP left" in msg and not force_a:
+                    dry += 1
+                    moves_n = max(1, len(st["party"][0]["moves"]))
+                    g.battle_move_to(dry % moves_n)
+                    force_a = True
+                else:
+                    g.tap("a")
+                    g.step(6)
+                    force_a = False
+            elif mode in ("encounter", "sight", "trainer_intro"):
+                g.step(10)
+            elif mode in ("dialog", "evolution"):
+                g.tap("a")
+            else:
+                if mode != "credits":
+                    g.wait("control_ready", 600, must=False)
+                return
+
+    def walk_to(x, y, tries=90, avoid_grass=False):
+        """The port's own planner, for the stretches that are plain floor."""
+        for _ in range(6):
+            try:
+                g.nav_to(x, y, tries=tries, avoid_grass=avoid_grass)
+            except AssertionError:
+                st = settle()
+                if (st["x"], st["y"]) == (x, y):
+                    return st
+                continue
+            st = settle()
+            if (st["x"], st["y"]) == (x, y):
+                return st
+        raise AssertionError(f"the walk to ({x},{y}) never landed: {g.pos()}")
+
+    def idle(st):
+        return (st["mode"] == "overworld" and not st.get("script")
+                and not st.get("locked"))
+
+    def page_all(stop, budget=4000, label=""):
+        """Leaning on A: the boxes accumulate and `stop(st, texts)` says when
+        the scene is over (the field back, no script, and whatever the scene's
+        own last box was)."""
+        texts: list[str] = []
+        for _ in range(budget):
+            st = g.st()
+            for t in st.get("dtext") or []:
+                if t not in texts:
+                    texts.append(t)
+            if stop(st, texts):
+                return st, texts
+            mode = st.get("mode")
+            if mode == "dialog":
+                g.tap("a")
+            elif mode in ("menu", "name", "evolution", "warp"):
+                g.d.press("b")
+                g.step(6)
+            else:
+                g.step(6)
+        raise AssertionError(f"the scene never settled ({label}): {g.pos()} "
+                             f"{g.st().get('script')!r}")
+
+    def walk_maze():
+        """Press the warehouse's spin-tile maze step by step: every landing is
+        checked, because the chain the arrows leave is the proof the model of
+        the layout is right (a spin tile sends the player on, `MB_STOP_SPINNING`
+        stops the ride)."""
+        for i, (stand, pad, want) in enumerate(WAREHOUSE_MAZE):
+            settle()
+            st = g.st()
+            require((st["x"], st["y"]) == stand,
+                    f"maze step {i}: standing at {g.pos()}, the row wants "
+                    f"{stand}")
+            for _ in range(4):
+                g.face(pad)
+                g.d.press(pad)
+                g.step(20)
+                last, still = None, 0
+                for _ in range(40):
+                    settled = settle()
+                    here = (settled["x"], settled["y"])
+                    if here == last:
+                        still += 1
+                        if still >= 3:
+                            break
+                    else:
+                        still, last = 0, here
+                    g.step(8)
+                st = g.st()
+                if (st["x"], st["y"]) == want:
+                    break
+            require((st["x"], st["y"]) == want,
+                    f"maze step {i}: {stand} --{pad}--> "
+                    f"{(st['x'], st['y'])}, expected {want} (the spin chain)")
+
+    # ── ① the braille door and the Dotted Hole's mouth ─────────────────
+    g.cmd(cmd="warp", map="SixIsland_RuinValley", x=24, y=26)
+    g.step(20)
+    g.wait("control_ready", 400)
+    require(g.st()["map"] == "SixIsland_RuinValley",
+            f"Ruin Valley's own floor: {g.pos()}")
+    require(g.npc_at(24, 25) is None,
+            "the setup's own flag cleared the door's approach tile")
+
+    def knock_on_the_door(budget=900):
+        """Stand on the door's only approach tile, face it and press A; page
+        whatever box comes back.  (The braille door's own scene: the port runs
+        it as one hand-written branch — the CUT gate, the cut's flag and the
+        `setmetatable` are its work, where the cartridge shows
+        `…_EventScript_DottedHoleDoor`'s YES/NO + `braillemessage Braille_Text_
+        Cut` page and waits for the CUT field move; M1089's §遗留 has it.)"""
+        walk_to(24, 25)
+        g.face("up")
+        g.d.press("a")
+        g.step(20)
+        texts: list[str] = []
+        for _ in range(budget):
+            st = g.st()
+            for t in st.get("dtext") or []:
+                if t not in texts:
+                    texts.append(t)
+            if st["mode"] == "dialog":
+                g.tap("a")
+                continue
+            if st["mode"] in ("menu", "name", "evolution", "warp"):
+                g.d.press("b")
+                g.step(6)
+                continue
+            if st["mode"] == "overworld" and not st.get("script") and not st.get("locked"):
+                break
+            g.step(6)
+        return " ".join(" ".join(texts).split()), st
+
+    # ①a the gate is CUT: the party that does not know it gets the refusal and
+    # the door stays shut (the wall holds the press, so the warp never fires).
+    door_text, _ = knock_on_the_door()
+    g.save()
+    saved = json.loads(s.save.read_text())
+    require("ruin_braille_cut" not in saved.get("story_flags", []),
+            f"the door cannot open without CUT: {door_text[:200]!r}")
+    for _ in range(8):
+        if g.st()["map"] != "SixIsland_RuinValley":
+            break
+        g.face("up")
+        g.d.press("up")
+        g.step(24)
+    require(g.st()["map"] == "SixIsland_RuinValley",
+            f"…and the hole is not entered behind it: {g.pos()}")
+    s.observe("the braille door refuses a party that cannot cut it")
+
+    # ①b …and the CUT mon the errand needs (documented setup: the case's party
+    # is a fighter and a cutter).
+    g.cmd(cmd="give_pokemon", species="SENTRET", level=5, moves=["CUT"])
+    door_text, _ = knock_on_the_door()
+    g.save()
+    require("ruin_braille_cut"
+            in json.loads(s.save.read_text()).get("story_flags", []),
+            f"the door is cut (`FLAG_USED_CUT_ON_RUIN_VALLEY_BRAILLE`): "
+            f"{door_text[:200]!r}")
+    s.observe("the braille door cut open by a party that knows CUT")
+
+    for _ in range(20):
+        if g.st()["map"] == "SixIsland_DottedHole_1F":
+            break
+        g.face("up")
+        g.d.press("up")
+        g.step(24)
+        g.wait("control_ready", 400, must=False)
+    st = g.st()
+    require(st["map"] == "SixIsland_DottedHole_1F" and (st["x"], st["y"]) == (6, 9),
+            f"the hole's own landing: {g.pos()}")
+    s.observe("into the Dotted Hole at 1F (6,9)")
+
+    # ── ② the pits, down to the Sapphire Room ──────────────────────────
+    for dest, pit, landing in PIT_HOPS:
+        st = g.st()
+        require(st["map"] != dest,
+                f"the pit at {pit} was already behind us: {g.pos()}")
+        require(st["map"].startswith("SixIsland_DottedHole_"),
+                f"the pit at {pit} is a hole of the floors above: {g.pos()}")
+        # the pit tile is a warp, and `nav_to`'s warp-tile goal is the ride
+        # itself: the walk lands the player on `dest`'s own warp tile
+        g.nav_to(pit[0], pit[1], tries=120, item=None)
+        for _ in range(200):
+            if g.st()["map"] != st["map"]:
+                break
+            g.step(8)
+        st = settle()
+        require(st["map"] == dest, f"the pit at {pit} never dropped: {g.pos()}")
+        require((st["x"], st["y"]) == landing,
+                f"{dest}'s own landing tile: {g.pos()}, expected {landing}")
+    s.observe("the four falls land on the Sapphire Room's own tile (5,9)")
+
+    # ── ③ the gem and the thief ────────────────────────────────────────
+    settle()
+    walk_to(7, 8)
+    g.face("up")
+    g.d.press("a")
+    st, thief_texts = page_all(
+        # The scene is over when the field is back, the password has been said
+        # *and* the thief is off the map again: the walk back from the shaft is
+        # a task of its own, and the field reads idle while it plays (the box
+        # that carries the password is the last one before his exit).
+        lambda st, texts: idle(st)
+        and any("Yes, nah, CHANSEY" in t for t in texts)
+        and not g.d.npcs(),
+        label="the thief's scene")
+    text = " ".join(" ".join(thief_texts).split())
+    require("found a SAPPHIRE" in text, f"the pickup's own box: {text[:200]!r}")
+    require("tailing you" in text, f"the thief's taunt: {text[:260]!r}")
+    require("Yes, nah, CHANSEY" in text,
+            f"`…_Text_SellToTeamRocketTellPassword`: {text[:400]!r}")
+    require(s.qty("SAPPHIRE") == 0, "the gem never reaches the bag")
+    g.save()
+    saved = json.loads(s.save.read_text())
+    for flag in ("sapphire_stolen", "learned_warehouse_password"):
+        require(flag in saved.get("story_flags", []),
+                f"the scene's own write: {flag}")
+    require(not any(n.get("script") == "SixIsland_DottedHole_SapphireRoom_"
+                    "EventScript_Sapphire" for n in g.d.npcs()),
+            "the gem's own `removeobject` left its tile")
+    require(not any((n.get("x"), n.get("y")) == (5, 9) for n in g.d.npcs()),
+            "…and the thief is gone from the shaft he slid down")
+    s.observe("the gem stolen and the password blurted")
+
+    # ── ④ the way out: the stair, the ledge, the arrow mat ─────────────
+    walk_to(11, 8)
+    g.nav_to(11, 7, tries=60)
+    for _ in range(120):
+        if g.st()["map"] != "SixIsland_DottedHole_SapphireRoom":
+            break
+        g.step(6)
+    st = g.st()
+    require(st["map"] == "SixIsland_DottedHole_1F",
+            f"the room's own stair: {g.pos()}")
+    require((st["x"], st["y"]) in ((13, 4), (13, 5)),
+            f"…lands in 1F's east pocket: {g.pos()}")
+    # the pocket's mouth is the south ledge row at (13,7): stand above it and
+    # hop (MB_JUMP_SOUTH carries two tiles)
+    walk_to(13, 6)
+    g.face("down")
+    g.d.press("down")
+    g.step(36)
+    g.wait("control_ready", 600, must=False)
+    st = settle()
+    require((st["x"], st["y"]) == (13, 8),
+            f"the ledge hop lands at (13,8): {g.pos()}")
+    walk_to(6, 8)
+    for _ in range(20):
+        if g.st()["map"] == "SixIsland_RuinValley":
+            break
+        g.face("down")
+        g.d.press("down")
+        g.step(24)
+        g.wait("control_ready", 400, must=False)
+    require(g.st()["map"] == "SixIsland_RuinValley",
+            f"1F's arrow mat back to the valley: {g.pos()}")
+    s.observe("out of the Dotted Hole the way the room's own stairs go")
+
+    # ── ⑤ Five Island: the warehouse, the maze, GIDEON ─────────────────
+    g.cmd(cmd="warp", map="FiveIsland_Meadow", x=12, y=22)
+    g.step(20)
+    g.wait("control_ready", 400)
+    require(g.st()["map"] == "FiveIsland_Meadow",
+            f"the meadow's own floor: {g.pos()}")
+    for _ in range(20):
+        if g.st()["map"] == "FiveIsland_RocketWarehouse":
+            break
+        g.face("up")
+        g.d.press("up")
+        g.step(24)
+        g.wait("control_ready", 400, must=False)
+    st = g.st()
+    require(st["map"] == "FiveIsland_RocketWarehouse",
+            f"the warehouse's own door (the password is the thief's gift): "
+            f"{g.pos()}")
+    require((st["x"], st["y"]) == (24, 25),
+            f"…and its own landing tile: {g.pos()}")
+    settle()
+    s.observe("into the Rocket Warehouse on the blurted password")
+
+    walk_maze()
+    st = g.st()
+    require((st["x"], st["y"]) == (27, 5),
+            f"the maze's own end, under GIDEON: {g.pos()}")
+    g.face("up")
+    g.d.press("a")
+    g.step(20)
+    fight()
+    st, gideon_texts = page_all(lambda st, texts: idle(st),
+                                label="GIDEON's defeat")
+    gideon = " ".join(" ".join(gideon_texts).split())
+    require("SAPPHIRE" in gideon,
+            f"`…_Text_GideonPostBattle` + the gem's own box: {gideon[:300]!r}")
+    g.save()
+    saved = json.loads(s.save.read_text())
+    require("SCIENTIST_GIDEON" in saved.get("defeated_trainers", []),
+            f"the battle that has to be won: "
+            f"{[t for t in saved.get('defeated_trainers', []) if 'GIDEON' in t]}")
+    require("FLAG_RECOVERED_SAPPHIRE" in st["flags"],
+            "`…_EventScript_DefeatedGideon`'s own `setflag "
+            "FLAG_RECOVERED_SAPPHIRE`")
+    # The gem's own count is the one place the port is not the cartridge yet:
+    # `giveitem ITEM_SAPPHIRE` (the compiled defeat scene) *and* the port's
+    # hand-written block (game.rs:79427-79441) both hand one over, so the bag
+    # reads two where the ROM's `giveitem` leaves one.  M1089's §遗留 has it
+    # (G4); the count here is the chain's own, and the hand-over below is read
+    # as the delta its own `removeitem` makes.
+    require(s.qty("SAPPHIRE") >= 1, "the SAPPHIRE is the bag's now")
+    s.observe("GIDEON down, the SAPPHIRE in the bag")
+
+    # ── ⑥ CELIO and the Network Machine ────────────────────────────────
+    before = s.qty("SAPPHIRE")
+    g.cmd(cmd="warp", map="OneIsland_PokemonCenter_1F", x=15, y=7)
+    g.step(30)
+    g.wait("control_ready", 400)
+    require(g.st()["map"] == "OneIsland_PokemonCenter_1F",
+            f"CELIO's own counter: {g.pos()}")
+    # CELIO stands at (15,6) behind the counter; the talk is the A press with
+    # the player facing him.
+    g.face("up")
+    g.d.press("a")
+    g.step(20)
+    st, celio_texts = page_all(
+        # the scene's own tail: the flag it raises and the field back
+        lambda st, texts: idle(st)
+        and "FLAG_HIDE_CERULEAN_CAVE_GUARD" in st["flags"],
+        budget=6000, label="CELIO's scene")
+    celio = " ".join(" ".join(celio_texts).split())
+    require("handed the SAPPHIRE to CELIO" in celio,
+            f"`…_Text_HandedSapphireToCelio`: {celio[:260]!r}")
+    require("linked up with LANETTE" in celio,
+            f"`…_Text_LinkedUpWithLanette`: {celio[:400]!r}")
+    require("Network Machine is fully operational" in celio,
+            f"the machine's own line: {celio[:400]!r}")
+    require(s.qty("SAPPHIRE") == before - 1,
+            f"`removeitem ITEM_SAPPHIRE` (the scene consumes the gem it was "
+            f"handed: {before} -> {s.qty('SAPPHIRE')})")
+    flags = g.st()["flags"]
+    for flag in ("FLAG_SYS_CAN_LINK_WITH_RS", "FLAG_HIDE_CERULEAN_CAVE_GUARD",
+                 "FLAG_HIDE_LORELEI_IN_HER_HOUSE"):
+        require(flag in flags, f"the scene's own {flag} is not up")
+    g.save()
+    saved = json.loads(s.save.read_text())
+    scene_var = dict(saved.get("vars", [])).get(
+        "VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F")
+    require(scene_var == 6, f"the scene's own var: {scene_var}, expected 6")
+    require("sapphire_given" in saved.get("story_flags", []),
+            "the scene ran to its end")
+    roamer = saved.get("roamer")
+    require(isinstance(roamer, dict) and roamer.get("active"),
+            f"`special InitRoamer` (the beast the machine's scene unleashes): "
+            f"{roamer}")
+    require(roamer.get("level") == 50, f"a level-50 beast: {roamer}")
+    s.observe("CELIO's machine linked to HOENN; the beast roams")
+
+    # ── ⑦ the payoff: Cerulean Cave's gate is the guard's body ─────────
+    g.cmd(cmd="warp", map="CeruleanCity", x=3, y=13)
+    g.step(16)
+    require(g.st()["map"] == "CeruleanCity", f"the city's own street: {g.pos()}")
+    reached = None
+    try:
+        g.nav_to(1, 12, tries=20)
+        reached = g.pos()
+    except AssertionError as blocked:
+        reached = f"blocked: {blocked}"
+    require(isinstance(reached, tuple) and reached[0] == "CeruleanCave_1F",
+            f"the mouth M1087's case leaves shut is open now: {reached}")
+    s.observe("the cave mouth the machine's flag opens")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--only", help="comma-separated case IDs")

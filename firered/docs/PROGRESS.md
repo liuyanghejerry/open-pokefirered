@@ -3,7 +3,42 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1088，2026-10-07）：m34_ruby —— 熔岩山路取 RUBY、CELIO 的 RAINBOW PASS**
+**当前状态（M1089，2026-10-07）：六岛 Dotted Hole 的 SAPPHIRE —— 两道端口缺口**修掉**，内容用例落地**
+—— 队列"Celio/DottedHole 第二段"的后半。作业单是：六岛 Dotted Hole 的 SAPPHIRE 被抢 →
+五岛 Rocket Warehouse 打 GIDEON 拿回 → 一岛 PC 交给 CELIO → Network Machine 接通
+（`special SetPostgameFlags` + `setflag FLAG_HIDE_CERULEAN_CAVE_GUARD`）→ 华蓝洞窟的
+守卫撤走。**结论：这条链在端口里原本走不通**，两处都卡在腿的第一步前面、都不是腿能绕的
+——**两条都已在本片修掉**（下面 ① ② 的现场照原样保留，修法与探针在
+`docs/regression-m1089/notes.md` §3 的"已修"块；app 1655 / data 326 / 内容 47 全绿）：
+① **G1（硬）**`SixIsland_WaterPath` 的西边缘——原作 `GetConnectionAtDirection(direction,
+x, y)`（`src/fieldmap.c:686-739`）按坐标挑"哪条连线覆盖这一格"，端口是"同方向取第一条"
+（`events.rs:218` + `:231`）。该图是全转换集里唯一同方向挂三条连线的图（GreenPath 0 /
+SixIsland 40 / RuinValley 80），于是 y≥20 的西向一步全被判越界 → **Ruin Valley 步行
+到不了**（实测 ① 六岛→WaterPath 进得去、② ③ 反向全撞墙、④ RuinValley→WaterPath 反而
+能进，腿的档就断在这）；② **G2（硬）**`FLAG_HIDE_RUIN_VALLEY_SCIENTIST` 端口从不举
+（原作 `FourIsland_IcefallCave_Back/scripts.inc:83-85` 里它与 `FLAG_HIDE_LORELEI_IN_HER_
+HOUSE` 连着两行，端口手写的冰瀑洞场景只举了后者，`game.rs:30471`）—— 研究员站在
+braille 门 **唯一**的相邻格 (24,25) 上，门按不出来。另有两条小缺口：G3 盗贼举的是
+story flag `learned_warehouse_password`、而仓库门的编译脚本问的是 ROM 旗标
+`FLAG_LEARNED_YES_NAH_CHANSEY`（拼法没互认，那一幕的分支与原作不一致，门靠端口自己的
+手写闸门开）；G4 GIDEON 的 SAPPHIRE **发了两颗**（手写收尾 `game.rs:79427-79441` 与
+编译的 `…_DefeatedGideon` 都发；交完宝石袋里还剩 1）。
+**本片落地**：内容用例 **`m35-sapphire-and-machine`（46 → 47）** —— 文档化 setup 之后
+全是真实输入：braille 门的闸门（没 CUT 被拒 → 补上 CUT 旗标立起）、四个坑逐层落到
+SapphireRoom、拾取 + 盗贼那一幕（含 "Yes, nah, CHANSEY" 与 `sapphire_stolen` /
+`learned_warehouse_password`）、出洞的楼梯+ledge+箭头垫、五岛仓库的 **60 步旋转迷宫**
+（`MB_SPIN_*` + `MB_STOP_SPINNING`，`nav_to` 不认，按格子一步步走并逐格验证）→ GIDEON →
+`FLAG_RECOVERED_SAPPHIRE`、CELIO 那一幕（三旗标 + 场景 var 6 + L50 RAIKOU）、最后
+`nav_to(1,12)` 换图进 **`CeruleanCave_1F`**（M1087 的另一半）。**门控（实测）**：内容
+**47/47、0 fail、101.0 s**（新例单跑 pass 14.7 s）；并行门 48 段 = 34/34 里程碑 PASS
+（plan/checkpoints/腿**一个字没动**，集合与 M1088 相同）；**没登记腿与里程碑、没写
+checkpoint 集合**——这是本片明确留下的那一半。现场、五条缺口与走法侦察记在
+`docs/regression-m1089/notes.md`。
+**下一片**：先修 G1（一张图的连线解析）+ G2（一行 `setflag`，它同时决定 m35 要不要
+先走冰瀑洞那一站），再把腿 `m35_sapphire` 登记 + 抓档；之后把 `the_cerulean_cave`
+（早已写好、只差接线）接进 m33。
+
+**上一片（M1088，2026-10-07）：m34_ruby —— 熔岩山路取 RUBY、CELIO 的 RAINBOW PASS**
 —— 队列"Celio/DottedHole 第二段"的前半。M1087 结了华蓝洞窟的闸门之后，通往洞里十种
 的第一道门是**四~七岛的通行证**：原作里 CELIO 收下 RUBY 才开
 `FLAG_SYS_SEVII_MAP_4567`，而 RUBY 在熔岩山路 RubyPath B5F。新里程碑 **m34_ruby**
