@@ -247,7 +247,39 @@ pub fn resolve_connection(
     } else {
         return None; // inside the map — not a connection transition
     };
-    let conn = ev.connection(dir)?;
+    // `GetIncomingConnection` (src/fieldmap.c:686-713) answers with the
+    // connection whose **own span** covers the coordinate along the edge
+    // (`IsPosInIncomingConnectingMap` → `IsCoordInIncomingConnectingMap`:
+    // `max(offset, 0) <= coord <= min(src_max, dest_max + offset)`), and a map
+    // may carry several connections of the same direction — Six Island's
+    // WaterPath is the corpus' only one (three west connections: GreenPath
+    // offset 0, SixIsland 40, RuinValley 80).  "The first one of this
+    // direction" walled two of them off and made the WaterPath a one-way
+    // pocket (M1089's G1: Ruin Valley was unreachable on foot and stepping
+    // back west off the WaterPath bounced).
+    let along_max = match dir {
+        ConnectDir::Up | ConnectDir::Down => w,
+        ConnectDir::Left | ConnectDir::Right => h,
+    };
+    let conn = ev
+        .connections
+        .iter()
+        .filter(|c| c.direction == dir)
+        .find(|c| {
+            let Some(name) = c.map_name.as_deref() else {
+                return false;
+            };
+            let Some((dw, dh)) = dest_dims(name) else {
+                return false;
+            };
+            let dest_max = match dir {
+                ConnectDir::Up | ConnectDir::Down => dw,
+                ConnectDir::Left | ConnectDir::Right => dh,
+            };
+            let lo = c.offset.max(0);
+            let hi = along_max.min(dest_max + c.offset);
+            lo <= along && along <= hi
+        })?;
     let name = conn.map_name.as_ref()?;
     let (dw, dh) = dest_dims(name)?;
     let (nx, ny) = match dir {
