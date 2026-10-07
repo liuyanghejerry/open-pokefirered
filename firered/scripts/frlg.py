@@ -171,6 +171,57 @@ class Replan(AssertionError):
         self.where = where
 
 
+_MOVE_TYPE_BOOK = None
+_SPECIES_TRAITS = None
+
+
+def _move_type_book():
+    """`{move: (type, power)}` from `assets/pokedex.json` — the driver's own
+    copy of the table the ROM's battle reads."""
+    global _MOVE_TYPE_BOOK
+    if _MOVE_TYPE_BOOK is None:
+        data = json.loads((ROOT / "assets" / "pokedex.json").read_text())
+        _MOVE_TYPE_BOOK = {m["name"]: (m["move_type"], m["power"])
+                           for m in data["moves"]}
+    return _MOVE_TYPE_BOOK
+
+
+def _species_traits():
+    """`{species: (types, abilities)}` from `assets/pokedex.json`."""
+    global _SPECIES_TRAITS
+    if _SPECIES_TRAITS is None:
+        data = json.loads((ROOT / "assets" / "pokedex.json").read_text())
+        traits = {}
+        for sp in data["species"]:
+            types = set(sp.get("types") or [])
+            abilities = {a for a in sp.get("abilities", []) if a != "NONE"}
+            traits[sp["name"]] = (types, abilities)
+        _SPECIES_TRAITS = traits
+    return _SPECIES_TRAITS
+
+
+def move_lands(move, foe, traits=None):
+    """Whether `move` can **damage** a `foe` — the driver's own reading of the
+    two rules that cost it a chain of wasted turns (M1086):
+
+      * a GHOST is immune to NORMAL and FIGHTING
+        (`assets/typechart.json`: `(TYPE_NORMAL, TYPE_GHOST) = 0` and the
+        FIGHTING row's own zero), and
+      * a FLYING foe — or one with **LEVITATE** (GASTLY, HAUNTER, GENGAR…) —
+        is immune to GROUND, which the port applies through the ability, not
+        the type chart.
+
+    Status moves count as "cannot land": the driver only wants a slot that
+    does something to the fight.  Anything else lands (the pick is not chasing
+    super-effective hits, only the *zero* rows)."""
+    kind, power = _move_type_book().get(move, ("TYPE_NORMAL", 0))
+    if kind in ("TYPE_NORMAL", "TYPE_FIGHTING") and "TYPE_GHOST" in foe[0]:
+        return False
+    if kind == "TYPE_GROUND" and ("TYPE_FLYING" in foe[0] or "LEVITATE" in foe[1]):
+        return False
+    return power > 0
+
+
 _MOVE_PP_BOOK = None
 
 
@@ -489,6 +540,37 @@ class Game:
         idx = {"FIGHT": 0, "BAG": 1, "POKEMON": 2, "RUN": 3}[action]
         self.battle_menu_to(idx, tries)
         self.tap("a")
+
+    def steer_to_landing_move(self, b, s):
+        """Walk the move menu to the first slot that can actually land on the
+        foe, once per menu.  The loop's own habit is A on FIGHT, A on move 1 —
+        and the catch tour's lead carries SCRATCH (NORMAL) first, so every
+        Tower battle was a turn spent on "It doesn't affect…" until STRUGGLE's
+        recoil ended it (M1086; METAL_CLAW, slot 4, would have landed all
+        along).  Returns True when it moved the cursor (so the loop re-reads
+        the menu instead of pressing A blind)."""
+        foe = str(b.get("foe") or "")
+        traits = _species_traits().get(foe)
+        if traits is None:
+            return False
+        party = s.get("party") or []
+        if not party:
+            return False
+        moves = party[0].get("moves") or []
+        landing = next((i for i, m in enumerate(moves)
+                        if move_lands(m, traits)), None)
+        if landing is None:
+            return False
+        count = max(1, int(b.get("move_count") or len(moves)))
+        cursor = int(b.get("move_cursor") or 0)
+        if landing >= count or cursor == landing:
+            return False
+        self.battle_move_to(landing, count)
+        if getattr(self, "_landing_note", None) != (foe, landing):
+            self._landing_note = (foe, landing)
+            print(f"  [move] {foe}: slot 1 cannot land — taking slot "
+                  f"{landing + 1} ({moves[landing]})", flush=True)
+        return True
 
     def battle_move_to(self, idx, moves_n=None, tries=90):
         """Walk the move list's two-bit cursor onto `idx` (bit 0 the column,
@@ -1475,6 +1557,8 @@ class Game:
                     )
                     self.battle_move_to(dry % moves_n, moves_n)
                     self.tap("a")
+                    continue
+                if b.get("phase") == "moves" and self.steer_to_landing_move(b, s):
                     continue
                 self.tap("a")
             elif s["mode"] in ("encounter", "sight", "trainer_intro"):

@@ -18684,6 +18684,11 @@ def m33_national_dex(g, ev, resume=None):
         """Cerulean's south strip, Saffron's own Center, and Route 6."""
         cerulean_to_route5(g, road_item(g), mark)
         route5_to_saffron(g, road_item(g), mark)
+        # (M1086's TM28 errand lived here for one round and left: DIG is
+        # GROUND, and GASTLY/HAUNTER have **LEVITATE** — the store's six TMs
+        # (TM05/15/28/31/43/45) cannot land on the Tower's ghosts at all.  The
+        # real fix is the driver's own move pick, `battle_loop`'s
+        # `_pick_landing_move`.)
         seeker_saffron_to_route6(g, road_item(g))
         st = g.st()
         require(st["map"] == "Route6", f"Route 6's own mouth: {g.pos()}")
@@ -18785,22 +18790,23 @@ def m33_national_dex(g, ev, resume=None):
         Seafoam Islands."""
         st = g.st()
         require(st["map"] == "LavenderTown", f"Lavender: {g.pos()}")
-        # The Tower is *not* walked, and M1085 found the real reason — it is
-        # not the walk and not the PP: the tour's lead carries
-        # SCRATCH/CUT/STRENGTH/METAL_CLAW, and **a GHOST is immune to all four**
-        # (NORMAL and STEEL), so the Tower's whole table (GASTLY/CUBONE/
-        # HAUNTER) and its Channelers can only be fought on Struggle recoil —
-        # the lead kills itself, the level-5..24 backups follow, and a whiteout
-        # lands mid-chain (measured: the ladder's three attempts all fainted,
-        # and the segment that owns this stop went red on it three runs
-        # running, while the *capture* — whose dice are kinder — walked it
-        # through twice and caught GASTLY + CUBONE).  The stop waits for the
-        # round that gives the tour a **ghost-hitter**, which is the honest fix:
-        # a TM28 (DIG — GROUND lands on GHOST) the story legs currently *sell*
-        # (SILPH_SELL_ORDER/GYM_SELL_ORDER), one bought back at Celadon's own
-        # counter, or a caught WATER/GRASS mon withdrawn from the PC.  The walk
-        # and the ladder are ready (`the_tower`, M1083); see
-        # docs/regression-m1085/notes.md §5.
+        # The Tower stays out of the tour, and M1086 finally measured *why*
+        # (M1085's "a GHOST is immune to all four moves" was wrong — STEEL
+        # lands, and the Tower's own fights never used the generic loop):
+        #   * the tour's trainer fights go through `tower_field` →
+        #     `hideout_field` → `road_battle` → **`best_move`**, which already
+        #     picks an answer that lands;
+        #   * what is left is dice: a party of one L77 lead and five L5..24
+        #     backups loses the chain when the lead goes down mid-floor (three
+        #     faints in the M1085 gate run, three more in M1086's second
+        #     capture — and zero in the runs where the dice were kind);
+        #   * the *generic* loop did have the move-1 habit M1086 measured, and
+        #     that is now fixed where it matters (`battle_loop`'s
+        #     `_pick_landing_move`: steer to the first slot that can land when
+        #     the current one cannot — the walk encounters and the catch
+        #     errands' own fights).
+        # The stop waits for a tour whose *backups* can survive a floor, not
+        # for a better walk: docs/regression-m1086/notes.md §5.
         # Route 12's own grass sits on the strip the inlet fences off from the
         # town (the same split `route12_gate_bypass` exists for), and the
         # hunt's patch cannot be reached from Lavender's side — so the road
