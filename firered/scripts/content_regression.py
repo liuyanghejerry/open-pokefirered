@@ -3182,6 +3182,64 @@ def sevii_first_trip(s):
     s.observe("the meeting done")
 
 
+@case("cerulean-cave-guard")
+def cerulean_cave_guard(s):
+    """M1087: Cerulean Cave's gate is the **guard's own body**, and that is the
+    original's own arrangement — pinned here because M1081 §7.1.1 left the
+    question open ("(1,12) 有没有第二条进路").
+
+    The evidence, all of it the ROM's own data:
+
+      * `data/layouts/CeruleanCity/map.bin` (byte-identical to the port's
+        `assets/maps/CeruleanCity/map.bin`) leaves the cave mouth reachable
+        **only** from the tile below it — the city grid is
+        `#w##` / `....` at rows 12-13, so (1,12) borders (1,13) and nothing
+        else;
+      * the guard (`LOCALID_CERULEAN_CAVE_GUARD`, (1,13),
+        `MOVEMENT_TYPE_FACE_DOWN`) stands exactly there, and his own script is
+        a bare `msgbox` + `end` (`CeruleanCity/scripts.inc:257-259`) — the
+        *body* is the gate, not a check;
+      * his flag `FLAG_HIDE_CERULEAN_CAVE_GUARD` is **set** by the One Island
+        Pokémon Center's Network Machine scene
+        (`OneIsland_PokemonCenter_1F/scripts.inc:277`, the same row that runs
+        `special SetPostgameFlags`), so the cave opens at that step of the
+        post-game — which is why M1081's sixty-species tour (that save has the
+        scene ahead of it) could not use the cave's own ten species.
+
+    The case drives both halves: the walk while he stands (it cannot reach the
+    mouth), and the same walk after the flag the scene sets (it warps)."""
+    g = s.g
+    mouth = (1, 12)
+    approach = (3, 13)
+
+    def walk_to_the_mouth(tries=8):
+        g.cmd(cmd="warp", map="CeruleanCity", x=approach[0], y=approach[1])
+        g.step(16)
+        require(g.st()["map"] == "CeruleanCity", f"the city's own street: {g.pos()}")
+        try:
+            g.nav_to(mouth[0], mouth[1], tries=tries)
+        except AssertionError as blocked:
+            return str(blocked)
+        return None
+
+    # ① the guard stands (the state every save has before that scene)
+    g.cmd(cmd="set_flag", name="FLAG_HIDE_CERULEAN_CAVE_GUARD", value=False)
+    blocked = walk_to_the_mouth()
+    require(blocked is not None,
+            f"the guard's own body is the gate — the walk reached {g.pos()}")
+    require(g.st()["map"] == "CeruleanCity",
+            f"and the cave stays shut: {g.pos()}")
+    s.observe("the guard's body blocks the mouth")
+
+    # ② …and the flag the Network Machine scene sets opens it
+    g.cmd(cmd="set_flag", name="FLAG_HIDE_CERULEAN_CAVE_GUARD", value=True)
+    blocked = walk_to_the_mouth(tries=20)
+    require(blocked is None, f"the mouth's own walk: {blocked}")
+    require(g.st()["map"] == "CeruleanCave_1F",
+            f"the cave's own first floor: {g.pos()}")
+    s.observe("the flag opens the mouth and the warp fires")
+
+
 @case("dunsparce-tunnel-national-dex")
 def dunsparce_tunnel_national_dex(s):
     """M1082: the Dunsparce Tunnel's own `OnTransition` is the ROM's again.

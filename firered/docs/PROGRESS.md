@@ -3,7 +3,23 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1086，2026-10-07）：让驱动的出手"打得动" —— `battle_loop` 学会挑那一格**
+**当前状态（M1087，2026-10-07）：华蓝洞窟的闸门是守卫的身体（M1081 §7.1.1 结案）**
+—— 三条证据把问题结掉：① 端口的 `CeruleanCity/map.bin` 与原作**逐字节相同**；
+② 城市格子里洞口 (1,12) 的四邻只有 **(1,13)** 可走（其余三面是墙）；
+③ 原作的守卫就站在 (1,13)、脚本只有 `msgbox`+`end` —— **闸门是他的身体**。他的旗标
+`FLAG_HIDE_CERULEAN_CAVE_GUARD` 原作里只有一处 `setflag`：**一岛 PC 的 Network
+Machine 那场戏**（`OneIsland_PokemonCenter_1F/scripts.inc:277`，与
+`special SetPostgameFlags` 同一段）—— 所以解锁时机就是那一步，端口照做即可。
+这解释了 M1081 的六十种捕猎为什么用不了洞窟的十种（那份档把这场戏留在前头）。
+本片落地内容用例 **`cerulean-cave-guard`（第 46 例）**：守卫站着时走不到洞口、
+把旗标立起来之后同一段走法换图进 `CeruleanCave_1F` ✓。**没有动任何游戏代码**，
+内容套 46/46、0 fail 是唯一相关的门（app/data/oracle/并行门不受影响）。
+
+**下一片**：队列里的 **Celio/DottedHole 第二段**（六岛 SAPPHIRE → 一岛 PC 交宝石 →
+机器接通 → `SetPostgameFlags` → 守卫撤走），之后就能把 `the_cerulean_cave`
+（本来已写好、只差接线）接进 m33、抓档重跑。
+
+**上一片（M1086，2026-10-07）：让驱动的出手"打得动" —— `battle_loop` 学会挑那一格**
 —— 作业单是 M1085 §5（"给捕猎团一只会打幽灵的主力"）。走了两步弯路又都推翻，最后
 落到一条成立的修复，并把 M1085 的结论**改正**：
 ① **TM28（DIG）不等于能打鬼**：GASTLY/HAUNTER 有 **LEVITATE**，GROUND 一样打不动；
