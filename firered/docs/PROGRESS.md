@@ -3,7 +3,28 @@
 对照 `/Users/liuyanghe02/develop/pokefirered`（只读参考）把真新镇 demo 扩成数据驱动的
 可游玩核心实现。每个里程碑完成标准：`cargo test` 全绿 + 截图校验通过后勾选。
 
-**当前状态（M1084，2026-10-07）：捕猎团的续航 —— PP 进调试面 + "该回就回"政策**
+**当前状态（M1085，2026-10-07）：塔那一站的真因 —— 主力不会打幽灵；两个资源缺口补上**
+—— 作业单（M1084 §5）是把 `the_tower` 接回 m33、重抓、跑并行门。接上之后：单腿
+PASS 361.4 s、抓档 cap3 **pass 1063.6 s / 109 战 / 0 白屏**（还抓到 GASTLY+CUBONE），
+可**并行门连红三趟在同一段上**（`seg42_m33k_sea`，塔的梯子"三次尝试全晕"）。顺下去
+查到的**真因**：主力的四招 SCRATCH/CUT/STRENGTH/METAL_CLAW 是 NORMAL/STEEL，
+**GHOST 对这两系全部免疫** —— 塔的整张表（GASTLY/CUBONE/HAUNTER）与香客的鬼
+只能在 **Struggle 的反伤**上打，长链上一两场就把主力打死、5~24 级的替补随崩。
+那一站因此**再次摘掉**（真因写进代码注释与 `docs/regression-m1085/notes.md` §5，
+修法列了三条：留/买一张 TM28 DIG、从 PC 取水/草系主力、或让 `hunt` 会挑队员）。
+**本片确实落地的两个资源修复**（都是这一趟抓出来的）：
+① **钱** —— 第一次重抓在 Safari 票台前只剩 **¥454**（票 ¥500）整条腿失败；新
+`fuchsia_purse_top_up` 在不足时走一趟 Fuchsia 柜台，按 `TOUR_SELL_ORDER`
+（X_ATTACK/GUARD_SPEC/X_DEFEND/X_SPEED，带里有 76 个 X_ATTACK）卖一小把再回票台；
+探针验过"钱够时一步不走"，cap3 里它真的救了那一趟（`[purse] sold ['X_ATTACKx8']
+-> 2454`）。② **政策密度** —— `the_pallet` 从 Fuchsia 到 Cinnabar 是整条腿最长的
+一段，只有两头有柜台：18 号路草地回来之后**再加一次** `center_restock`。
+**门控（实测）**：抓档 pass（12 档 + `m33_national_dex` 135666 bytes、dex 63）；
+并行门 **43 段 = 33/33、991 战 / 24 白屏、最慢段 790.9 s、failed: []**；本片没动
+Rust、没动 `frlg.py`（只有 `playthrough_frlg.py`），app/data/内容/oracle 沿用
+M1084 在本树上的复跑（1655/326、45/45、79 严格）。
+
+**上一片（M1084，2026-10-07）：捕猎团的续航 —— PP 进调试面 + "该回就回"政策**
 —— M1083 §5 剩下的那一半。调试面的队伍行多了 **`pp`**（与 `moves` 同序的"每招
 还剩多少 PP"，+1 单测，golden `sight.jsonl` 按既定路径重录、逐行只多这一列）；
 驱动侧 `Game.pp_left()/pp_frac()`（书值来自 `assets/pokedex.json`）；腿侧新
