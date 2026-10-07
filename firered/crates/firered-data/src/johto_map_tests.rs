@@ -1,5 +1,5 @@
 use super::*;
-use crate::events::MapEvents;
+use crate::events::{ConnectDir, MapEvents};
 use std::collections::{HashSet, VecDeque};
 
 fn terrain_pixel(map: &GameMap, x: i32, y: i32, px: usize, py: usize) -> Rgba {
@@ -203,87 +203,147 @@ fn johto_roads_blend_into_flower_beds_and_forest_ground() {
     }
 }
 
+fn forest_piece(map: &GameMap, x: i32, y: i32) -> Option<u16> {
+    let actual = map
+        .metatile(GameMap::block_metatile_id(map.block_at(x, y)))
+        .unwrap();
+    [14, 15, 20, 21, 22, 23, 28, 29, 30, 31, 36, 37, 38, 39]
+        .into_iter()
+        .find(|id| map.metatile(*id).unwrap().entries == actual.entries)
+}
+
 #[test]
-fn johto_border_forest_uses_pallet_towns_grid_on_both_sides_of_the_seam() {
-    let pallet = GameMap::load("PalletTown").unwrap();
-    let rgb = |c: Rgba| (c.r, c.g, c.b);
-    let assert_pixels = |map: &GameMap, id: u16, source_id: u16| {
-        for py in 0..16 {
-            for px in 0..16 {
-                assert_eq!(
-                    rgb(metatile_pixel(map, id, px, py)),
-                    rgb(metatile_pixel(map, source_id, px, py)),
-                    "{}: forest piece {id} differs from Pallet Town piece {source_id} at {px},{py}",
-                    map.name(),
-                );
-            }
-        }
-    };
+fn johto_forest_pieces_are_complete_across_every_edge_and_corner() {
     for files in JOHTO_MAP_ASSETS.iter().filter(|f| f.show_map_name) {
         let map = GameMap::from_files(files);
-        assert_eq!(
-            (map.border_w, map.border_h),
-            (pallet.border_w, pallet.border_h)
-        );
-        for (block, source) in map.border.iter().zip(&pallet.border) {
-            let id = GameMap::block_metatile_id(*block);
-            assert_pixels(&map, id, GameMap::block_metatile_id(*source));
-            assert_eq!(map.metatile(id).unwrap().layer, LayerType::Covered);
-        }
-        // Include negative coordinates and repeated pieces beyond all edges.
-        for (x, y) in [
-            (-4, -8),
-            (4, -8),
-            (-4, 8),
-            (files.width as i32 + 2, 8),
-            (4, files.height as i32 + 2),
-        ] {
-            for dy in 0..5 {
-                for dx in 0..2 {
-                    let id = GameMap::block_metatile_id(map.block_at(x + dx, y + dy));
-                    assert_pixels(
-                        &map,
-                        id,
-                        GameMap::block_metatile_id(pallet.border[(dy % 2 * 2 + dx) as usize]),
-                    );
-                    assert!(map.is_blocked(x + dx, y + dy));
+        let check = |x, y, expected: &[u16]| {
+            let actual = forest_piece(&map, x, y);
+            assert!(
+                actual.is_some_and(|id| expected.contains(&id)),
+                "{}: missing forest continuation at {x},{y}: {actual:?}, expected {expected:?}",
+                files.name
+            );
+        };
+        // Scan the whole map and the entire visible surround, not selected
+        // repeating cells. A root/crown tile without the next canopy is the
+        // clipped row of triangles reported at New Bark's northern edge.
+        for y in -8..files.height as i32 + 8 {
+            for x in -8..files.width as i32 + 8 {
+                let block = map.block_at(x, y);
+                let mt = map.metatile(GameMap::block_metatile_id(block)).unwrap();
+                for entry in mt.entries {
+                    let e = TileEntry::decode(entry);
+                    assert!(map.tile(e.tile).is_some());
+                    assert!((e.pal as usize) < NUM_PALETTES);
+                }
+                if x < 0 || y < 0 || x >= files.width as i32 || y >= files.height as i32 {
+                    assert!(map.is_blocked(x, y));
+                }
+                match forest_piece(&map, x, y) {
+                    Some(14) => {
+                        check(x + 1, y, &[15]);
+                        check(x, y + 1, &[28, 30]);
+                    }
+                    Some(15) => {
+                        check(x - 1, y, &[14]);
+                        check(x, y + 1, &[29, 31]);
+                    }
+                    Some(20 | 22) => {
+                        check(x + 1, y, &[21, 23]);
+                        check(x, y - 1, &[28, 30]);
+                        check(x, y + 1, &[28, 30]);
+                    }
+                    Some(21 | 23) => {
+                        check(x - 1, y, &[20, 22]);
+                        check(x, y - 1, &[29, 31]);
+                        check(x, y + 1, &[29, 31]);
+                    }
+                    Some(28 | 30) => {
+                        check(x + 1, y, &[29, 31]);
+                        check(x, y - 1, &[14, 20, 22]);
+                        check(x, y + 1, &[20, 22, 36, 38]);
+                    }
+                    Some(29 | 31) => {
+                        check(x - 1, y, &[28, 30]);
+                        check(x, y - 1, &[15, 21, 23]);
+                        check(x, y + 1, &[21, 23, 37, 39]);
+                    }
+                    Some(36 | 38) => {
+                        check(x + 1, y, &[37, 39]);
+                        check(x, y - 1, &[28, 30]);
+                    }
+                    Some(37 | 39) => {
+                        check(x - 1, y, &[36, 38]);
+                        check(x, y - 1, &[29, 31]);
+                    }
+                    _ => {}
                 }
             }
         }
-        // The authored forest must continue the same phase at the actual
-        // map seam, rather than using another pitch or a half-tree offset.
-        for (x, y) in [
-            (0, 0),
-            (files.width as i32 - 2, 0),
-            (files.width as i32 - 1, 14),
-            (files.width as i32 - 1, 15),
-            (files.width as i32 - 2, files.height as i32 - 1),
-        ] {
-            let id = GameMap::block_metatile_id(map.block_at(x, y));
-            let source = GameMap::block_metatile_id(pallet.border[(y % 2 * 2 + x % 2) as usize]);
-            assert_pixels(&map, id, source);
-            assert!(map.is_blocked(x, y));
-        }
     }
-    // The reported southeast corner needs outer crown / root caps. Their
-    // tips align with the forest below and with the repeated forest outside.
-    let map = GameMap::load("Johto_NewBarkTown").unwrap();
-    for (x, y, source_id) in [
-        (18, 13, 14),
-        (19, 13, 15),
-        (18, 14, 30),
-        (19, 14, 29),
-        (18, 15, 22),
-        (19, 15, 21),
-        (16, 15, 14),
-        (17, 15, 15),
-    ] {
-        assert_pixels(
-            &map,
-            GameMap::block_metatile_id(map.block_at(x, y)),
-            source_id,
+    let town = GameMap::load("Johto_NewBarkTown").unwrap();
+    for x in 10..16 {
+        assert!(
+            matches!(forest_piece(&town, x, -1), Some(36 | 37 | 38 | 39)),
+            "north forest must end with roots above the clearing"
         );
     }
+}
+
+#[test]
+fn johto_connected_surroundings_match_on_both_sides_of_each_seam() {
+    for files in JOHTO_MAP_ASSETS.iter().filter(|f| f.show_map_name) {
+        let map = GameMap::from_files(files);
+        for connection in MapEvents::parse(map.events_json()).unwrap().connections {
+            let neighbor = GameMap::load(connection.map_name.as_deref().unwrap()).unwrap();
+            for y in -8..files.height as i32 + 8 {
+                for depth in 0..8 {
+                    let (x, nx) = match connection.direction {
+                        ConnectDir::Left => (-1 - depth, neighbor.map_width() as i32 - 1 - depth),
+                        ConnectDir::Right => (files.width as i32 + depth, depth),
+                        _ => panic!("unexpected vertical Johto connection"),
+                    };
+                    assert_eq!(
+                        GameMap::block_metatile_id(map.block_at(x, y)),
+                        GameMap::block_metatile_id(neighbor.block_at(nx, y - connection.offset)),
+                        "{} -> {}: inconsistent edge art at {x},{y}",
+                        files.name,
+                        neighbor.name(),
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn johto_cherrygrove_sea_and_shores_continue_beyond_the_map() {
+    let map = GameMap::load("Johto_CherrygroveCity").unwrap();
+    let id = |x, y| GameMap::block_metatile_id(map.block_at(x, y));
+    for y in 3..26 {
+        for x in -8..0 {
+            assert_eq!(id(x, y), 299, "forest interrupts the western sea");
+        }
+    }
+    for y in 18..26 {
+        for x in 0..29 {
+            assert_eq!(id(x, y), 299, "forest interrupts the southern sea");
+        }
+        assert_eq!(
+            id(29, y),
+            id(28, 16),
+            "southern shoreline ends at the map rectangle"
+        );
+    }
+    for x in -8..0 {
+        assert_eq!(id(x, 2), id(1, 3), "western shoreline is missing");
+    }
+    for y in 14..18 {
+        assert_eq!(id(8, y), 299, "shore strip splits open water");
+    }
+    // The narrow land strips visibly end at coast turns before the map limit.
+    assert!(map.is_blocked(0, 2));
+    assert!(map.is_blocked(29, 17));
 }
 
 #[test]

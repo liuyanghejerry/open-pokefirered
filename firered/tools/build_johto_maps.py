@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets/johto"
 SRC = ROOT / "assets/maps"
 NAMES = []
+BORDER_SIZES = {}
+BORDER_PAD = 16  # More than a full screen beyond every playable map edge.
 CHECK = False
 TREE = [[14,15],[28,29],[36,37]]
 
@@ -282,14 +284,6 @@ def signboard(ts):
     return ts.metatile(im,0,0,10,covered=True)
 
 
-def forest_border(ts):
-    # Pallet Town's 2x2 border already contains the overlapping crown / root
-    # pieces. Keep its world-grid phase, also used by the forest inside maps.
-    p=SRC/'PalletTown'/'border.bin'
-    blocks=struct.unpack('<4H',p.read_bytes())
-    return [[ts.covered_tree(blocks[y*2+x]&1023) for x in range(2)] for y in range(2)]
-
-
 def terrain(ts, grass=False, variant=0, fringe=0, corners=0):
     rng=random.Random(710+variant+grass*30);im=Image.new('P',(16,16),13 if grass else 1)
     d=ImageDraw.Draw(im)
@@ -395,6 +389,7 @@ class Map:
         self.tree_origins=[]
         self.boundary_tree_origins=[]
         self.overlays={}
+        self.outside={}
 
     def rect(self,x,y,w,h,tile,blocked=False):
         for yy in range(y,y+h):
@@ -434,22 +429,35 @@ class Map:
               if all((self.blocks[y+dy][x+dx]&1023)==mt
                      for dy,row in enumerate(TREE) for dx,mt in enumerate(row))
               for dy,row in enumerate(TREE) for dx in range(len(row))}
-        cells={(x,y) for y in range(0,self.h,2) for x in range(0,self.w,2)
-               if all((xx,yy) in area
-                      for yy in range(max(0,y-1),min(self.h,y+2)) for xx in [x,x+1])}
+        # Include the surround in connectivity: roots and side caps must
+        # also terminate at clearings or ocean beyond the playable rectangle.
+        def available(x,y):
+            if 0<=x<self.w and 0<=y<self.h:return (x,y) in area
+            return self.outside.get((x,y),1)==1
+        cells={(x,y) for y in range(-BORDER_PAD-2,self.h+BORDER_PAD+2,2)
+               for x in range(-BORDER_PAD-2,self.w+BORDER_PAD+2,2)
+               if all(available(xx,yy) for yy in range(y-1,y+2) for xx in [x,x+1])}
         for x,y in area:self.blocks[y][x]=1
-        def filled(x,y):
-            return x<0 or x>=self.w or y<0 or y>=self.h or (x,y) in cells
+        def put(x,y,mt,crown=False):
+            if 0<=x<self.w and 0<=y<self.h:self.rect(x,y,1,1,mt,not crown)
+            else:self.outside[x,y]=(ts.covered_tree(mt) if crown else mt)|0xC00
         for x,y in sorted(cells):
-            left,right=not filled(x-2,y),not filled(x+2,y)
+            left,right=(x-2,y) not in cells,(x+2,y) not in cells
             body=[30 if left else 28,31 if right else 29]
-            roots=([22 if left else 20,23 if right else 21] if filled(x,y+2)
+            roots=([22 if left else 20,23 if right else 21] if (x,y+2) in cells
                    else [38 if left else 36,39 if right else 37])
-            self.stamp(x,y,[[ts.covered_tree(mt) for mt in body],
-                            [ts.covered_tree(mt) for mt in roots]])
-            if not filled(x,y-2):self.stamp(x,y-1,[TREE[0]],blocked=False)
+            for dy,row in enumerate([body,roots]):
+                for dx,mt in enumerate(row):put(x+dx,y+dy,ts.covered_tree(mt))
+            if (x,y-2) not in cells:
+                for dx,mt in enumerate(TREE[0]):put(x+dx,y-1,mt,crown=True)
+        grass=[terrain(ts,True,i) for i in range(4)]
+        for y in range(-BORDER_PAD,self.h+BORDER_PAD):
+            for x in range(-BORDER_PAD,self.w+BORDER_PAD):
+                if 0<=x<self.w and 0<=y<self.h:continue
+                mt=self.outside.get((x,y),1)&1023
+                self.outside[x,y]=(grass[(x*13+y*7)%4] if mt==1 else mt)|0xC00
 
-    def finish_terrain(self,ts,road):
+    def clear_partial_trees(self):
         # A tree is one complete crown / canopy / trunk prefab. Any house, path or coast that
         # intersects it removes the whole tree instead of leaving half a crown.
         tree=TREE
@@ -459,7 +467,8 @@ class Map:
                 for dy,row in enumerate(tree):
                     for dx,mt in enumerate(row):
                         if self.blocks[y+dy][x+dx]&1023==mt:self.blocks[y+dy][x+dx]=1
-        self.finish_forest(ts)
+
+    def finish_terrain(self,ts,road):
         old=[row[:]for row in self.blocks];cache={}
         # Restore the floor for adjacency decisions, then composite the
         # decoration over its finished floor. A road sign is not a grass tile.
@@ -489,14 +498,47 @@ class Map:
                 if (x,y) in self.overlays:new=ts.on_ground(self.overlays[(x,y)][0],new)
                 self.blocks[y][x]=(block&~1023)|new
 
-    def save(self,border_tree):
+    def save(self,world,x_offset):
         name=self.name
         NAMES.append((name,self.w,self.h,"common",True))
         write(OUT/name/"map.bin",b"".join(struct.pack('<H',v)for row in self.blocks for v in row))
-        # Both sides of the map edge use the same Pallet Town forest grid.
-        border=[mt|0xC00 for row in border_tree for mt in row]
+        # The standard repeating border format can also hold an authored
+        # surround. Its 16-tile margins keep all four edge treatments apart.
+        bw,bh=self.w+BORDER_PAD*2,self.h+BORDER_PAD*2
+        BORDER_SIZES[name]=(bw,bh)
+        border=[0]*(bw*bh)
+        for y in range(-BORDER_PAD,self.h+BORDER_PAD):
+            for x in range(-BORDER_PAD,self.w+BORDER_PAD):
+                wx=x+x_offset
+                block=(world.blocks[y][wx] if 0<=wx<world.w and 0<=y<world.h
+                       else world.outside[wx,y])
+                border[(y%bh)*bw+x%bw]=block|0xC00
         write(OUT/name/"border.bin",struct.pack(f'<{len(border)}H',*border))
         jwrite(OUT/name/"events.json",self.e)
+
+
+def finish_outdoors(ts,road,maps,outside_ground):
+    """Compose connected maps west to east before capping their forest edges."""
+    assert all(m.h==maps[0].h and m.h%2==0 and m.w%2==0 for m in maps)
+    world=Map('Johto_Exterior',sum(m.w for m in maps),maps[0].h)
+    world.blocks=[[block for m in maps for block in m.blocks[y]] for y in range(world.h)]
+    offsets={};offset=0
+    for m in maps:
+        offsets[m.name]=offset
+        world.tree_origins.extend((x+offset,y) for x,y in m.tree_origins)
+        world.boundary_tree_origins.extend((x+offset,y) for x,y in m.boundary_tree_origins)
+        offset+=m.w
+    for y in range(-BORDER_PAD-4,world.h+BORDER_PAD+4):
+        for x in range(-BORDER_PAD-4,world.w+BORDER_PAD+4):
+            if not (0<=x<world.w and 0<=y<world.h):world.outside[x,y]=outside_ground(x,y)
+    world.clear_partial_trees()
+    world.finish_forest(ts)
+    for m in maps:
+        offset=offsets[m.name]
+        m.blocks=[row[offset:offset+m.w] for row in world.blocks]
+        m.finish_terrain(ts,road)
+        for y,row in enumerate(m.blocks):world.blocks[y][offset:offset+m.w]=row
+    return world,offsets
 
 
 def interior(name,template,dest,index,text,kind="house",upstairs=None):
@@ -539,7 +581,6 @@ def build():
     road=ts.metatile(im,0,0,11,covered=True)
     # Freestanding sign, using the existing General tile vocabulary.
     sign_tile=signboard(ts)
-    border_tree=forest_border(ts)
     n=Map('Johto_NewBarkTown',20,18);n.forest()
     n.rect(2,5,15,10,road);n.rect(0,8,20,2,road)
     n.stamp(3,0,house(ts,6,4,3));n.stamp(11,2,house(ts,4,4,2))
@@ -564,7 +605,7 @@ def build():
     n.rect(2,13,2,1,4)
     npc(n.e,'WOMAN_1',6,7,'Welcome to JOHTO!\\nWalk west to ROUTE 29.\\pSTART opens the map trial menu.')
     npc(n.e,'FISHER',15,11,'A gentle wind blows from the sea.')
-    n.connection('Johto_Route29','left');n.finish_terrain(ts,road);n.save(border_tree)
+    n.connection('Johto_Route29','left')
 
     r=Map('Johto_Route29',60,18);r.forest()
     r.rect(0,8,60,3,road)
@@ -584,17 +625,21 @@ def build():
     npc(r.e,'YOUNGSTER',23,9,'These ledges are easy to jump down.\\nHold B to run on open paths.')
     npc(r.e,'BUG_CATCHER',42,5,'The tall grass feels like home.\\nWild battles come in a later trial.')
     r.connection('Johto_NewBarkTown','right');r.connection('Johto_CherrygroveCity','left')
-    r.finish_terrain(ts,road);r.save(border_tree)
 
     c=Map('Johto_CherrygroveCity',40,18);c.forest()
     left_shore=coast(ts,'left');south_shore=coast(ts,'down')
     c.rect(0,3,8,15,299,True);c.rect(8,3,1,15,left_shore,True)
     c.rect(9,13,20,5,299,True);c.rect(9,13,20,1,south_shore,True)
     c.rect(0,3,8,1,south_shore,True)
+    c.rect(0,2,1,1,coast(ts,'left',corner='down'),True)
+    c.rect(0,3,1,1,coast(ts,'left',corner='down',outer=True),True)
     c.rect(8,3,1,1,coast(ts,'left',corner='down'),True)
     c.rect(8,13,1,1,coast(ts,'left',corner='down',outer=True),True)
+    c.rect(8,14,1,4,299,True)
     c.rect(28,14,1,4,left_shore,True)
     c.rect(28,13,1,1,coast(ts,'left',corner='down'),True)
+    c.rect(28,17,1,1,coast(ts,'left',corner='down',outer=True),True)
+    c.rect(29,17,1,1,coast(ts,'left',corner='down'),True)
     c.rect(9,5,27,8,road);c.rect(9,8,31,3,road)
     c.stamp(12,2,house(ts,5,4,2,8,clinic=True))
     c.stamp(21,2,house(ts,4,4,1,9,mart=True))
@@ -615,7 +660,15 @@ def build():
     sign(c.e,19,1,'ROUTE 30\\nThis area opens in a later trial.')
     npc(c.e,'OLD_MAN_1',34,8,'Welcome to CHERRYGROVE!\\pThe red roof is a POKéMON CENTER.\\nThe blue roof is our shop.')
     npc(c.e,'LASS',10,8,'Listen to the waves…\\nI love this little seaside city.')
-    c.connection('Johto_Route29','right');c.finish_terrain(ts,road);c.save(border_tree)
+    c.connection('Johto_Route29','right')
+    def outside_ground(x,y):
+        # Continue Cherrygrove's open western / southern sea and its shore;
+        # do not replace water at the map rectangle with a forest wall.
+        if x<0 and y>=2:return south_shore if y==2 else 299
+        if y>=c.h and x<=29:return left_shore if x==29 else 299
+        return 1
+    world,offsets=finish_outdoors(ts,road,[c,r,n],outside_ground)
+    for m in [n,r,c]:m.save(world,offsets[m.name])
 
     interior('Johto_ElmsLab','PalletTown_ProfessorOaksLab',n.name,0,
              'ELM: Welcome!\\nThis is our JOHTO map trial.\\pYour CYNDAQUIL is ready to explore.',kind='lab')
@@ -648,8 +701,8 @@ def build():
         primary = 'gTileset_General' if outdoor else meta['primary_tileset']
         secondary = 'gTileset_Johto' if outdoor else meta['secondary_tileset']
         rows.extend(['    MapFiles {',f'        name: "{name}", width: {w}, height: {h},',
-          f'        border_width: {len(border_tree[0]) if outdoor else meta["border_width"]},',
-          f'        border_height: {len(border_tree) if outdoor else meta["border_height"]},',
+          f'        border_width: {BORDER_SIZES[name][0] if outdoor else meta["border_width"]},',
+          f'        border_height: {BORDER_SIZES[name][1] if outdoor else meta["border_height"]},',
           *[f'        {key}: include_bytes!("../../../assets/{root}/{key}.bin"),'for key in ['tiles','palettes','metatiles_primary','metatiles_secondary','attributes_primary','attributes_secondary']],
           f'        map: include_bytes!("../../../assets/johto/{name}/map.bin"),',
           f'        border: include_bytes!("../../../assets/johto/{name}/border.bin"),',
