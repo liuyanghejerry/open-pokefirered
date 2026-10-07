@@ -103,6 +103,92 @@ fn johto_building_fronts_do_not_erase_the_player_sprite() {
 }
 
 #[test]
+fn johto_sign_fronts_do_not_erase_heads_or_allow_walking_through_the_board() {
+    let mut game = FireRedGame::new("Johto_NewBarkTown").unwrap();
+    let mut checked = 0;
+    for name in [
+        "Johto_NewBarkTown",
+        "Johto_Route29",
+        "Johto_CherrygroveCity",
+    ] {
+        let map = GameMap::load(name).unwrap();
+        for sign in MapEvents::parse(map.events_json()).unwrap().bg_events {
+            if sign.script != "Johto_Sign" {
+                continue;
+            }
+            enter(&mut game, name, sign.x, sign.y + 1);
+            for facing in [
+                Direction::Up,
+                Direction::Down,
+                Direction::Left,
+                Direction::Right,
+            ] {
+                game.actor.place(sign.x, sign.y + 1, facing);
+                assert_player_visible(&mut game, false);
+            }
+            game.actor.set_facing(Direction::Up);
+            hold(&mut game, GbButton::Up, 16);
+            idle(&mut game, 24);
+            assert_eq!(game.actor.tile(), (sign.x, sign.y + 1));
+            assert!(game.map.is_blocked(sign.x, sign.y));
+            act(&mut game);
+            assert!(
+                game.dialogue.is_some(),
+                "{name}: sign interaction stopped working"
+            );
+            game.dialogue = None;
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 7);
+}
+
+#[test]
+fn johto_southeast_crown_path_ends_at_the_dense_boundary_forest() {
+    let mut game = FireRedGame::new("Johto_NewBarkTown").unwrap();
+    enter(&mut game, "Johto_NewBarkTown", 18, 15);
+    game.actor.set_facing(Direction::Right);
+    hold(&mut game, GbButton::Right, 16);
+    idle(&mut game, 24);
+    assert_eq!(
+        game.actor.tile(),
+        (19, 15),
+        "town crown margin must stay walkable"
+    );
+    hold(&mut game, GbButton::Right, 32);
+    idle(&mut game, 24);
+    assert_eq!(
+        game.actor.tile(),
+        (19, 15),
+        "walked out of the town into the boundary forest"
+    );
+    assert!(game.map.is_blocked(20, 15));
+    assert_ne!(
+        GameMap::block_metatile_id(game.map.block_at(20, 15)),
+        14,
+        "closed forest must not reuse the walkable crown's lawn gap"
+    );
+    // The dense forest's front can meet a head extending above the map.
+    // Keep that head in front of its trunks, just like the original tree.
+    for (name, x) in [
+        ("Johto_NewBarkTown", 10),
+        ("Johto_Route29", 30),
+        ("Johto_CherrygroveCity", 30),
+    ] {
+        enter(&mut game, name, x, 0);
+        for facing in [
+            Direction::Up,
+            Direction::Down,
+            Direction::Left,
+            Direction::Right,
+        ] {
+            game.actor.place(x, 0, facing);
+            assert_player_visible(&mut game, true);
+        }
+    }
+}
+
+#[test]
 fn johto_tall_grass_keeps_heads_visible_inside_and_below_the_patch() {
     let mut game = FireRedGame::new("Johto_Route29").unwrap();
     for (x, y) in [

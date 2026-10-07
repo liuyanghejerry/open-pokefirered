@@ -3,9 +3,11 @@ use crate::events::MapEvents;
 use std::collections::{HashSet, VecDeque};
 
 fn terrain_pixel(map: &GameMap, x: i32, y: i32, px: usize, py: usize) -> Rgba {
-    let mt = map
-        .metatile(GameMap::block_metatile_id(map.block_at(x, y)))
-        .unwrap();
+    metatile_pixel(map, GameMap::block_metatile_id(map.block_at(x, y)), px, py)
+}
+
+fn metatile_pixel(map: &GameMap, id: u16, px: usize, py: usize) -> Rgba {
+    let mt = map.metatile(id).unwrap();
     let quadrant = (py / 8) * 2 + px / 8;
     for layer in [4, 0] {
         let entry = TileEntry::decode(mt.entries[layer + quadrant]);
@@ -16,7 +18,7 @@ fn terrain_pixel(map: &GameMap, x: i32, y: i32, px: usize, py: usize) -> Rgba {
             return map.palette(entry.pal)[index as usize];
         }
     }
-    panic!("empty terrain pixel at {x},{y}:{px},{py}");
+    panic!("empty terrain pixel in metatile {id}:{px},{py}");
 }
 
 #[test]
@@ -36,6 +38,41 @@ fn johto_ledge_faces_join_continuously_and_keep_the_jump_behavior() {
                 assert!(
                     face.r > face.g && face.g > face.b,
                     "gap in earth face at {mx}:{px}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn johto_wooden_doors_turn_inward_on_a_fixed_right_hinge() {
+    for town in ["Johto_NewBarkTown", "Johto_CherrygroveCity"] {
+        let map = GameMap::load(town).unwrap();
+        for warp in MapEvents::parse(map.events_json()).unwrap().warps {
+            let id = GameMap::block_metatile_id(map.block_at(warp.x, warp.y));
+            let sheet = map.door_anim(id).unwrap();
+            assert!(!sheet.sliding, "a wooden hinged door cannot slide");
+            let pixel = |frame: usize, x: usize, y: usize| sheet.pixels[(frame * 32 + y) * 16 + x];
+            // The handle is on the left of the closed door. Its right hinge
+            // stays in the jamb while the free edge retreats into the room.
+            for frame in 0..3 {
+                for y in 11..29 {
+                    assert_ne!(
+                        pixel(frame, 14, y),
+                        15,
+                        "hinge detached at {id}:{frame}:{y}"
+                    );
+                }
+            }
+            // The free corner lifts into depth; the bottom edge is diagonal,
+            // rather than a full-height rectangle moving / shrinking sideways.
+            assert_eq!(pixel(0, 5, 28), 15, "free corner has no inward perspective");
+            assert_ne!(pixel(0, 13, 28), 15, "door bottom lost its hinge corner");
+            for x in 3..14 {
+                assert_eq!(
+                    pixel(2, x, 20),
+                    15,
+                    "fully open leaf still blocks the opening"
                 );
             }
         }
@@ -179,7 +216,7 @@ fn johto_border_forest_repeats_complete_trees_on_every_edge() {
             (files.width as i32 + 2, 6),
             (4, files.height as i32 + 3),
         ] {
-            for (dx, dy, id) in [
+            for (dx, dy, source_id) in [
                 (0, 0, 14),
                 (1, 0, 15),
                 (0, 1, 28),
@@ -189,15 +226,42 @@ fn johto_border_forest_repeats_complete_trees_on_every_edge() {
                 (0, 3, 14),
                 (1, 3, 15),
             ] {
+                let id = GameMap::block_metatile_id(map.block_at(x + dx, y + dy));
                 assert_eq!(
-                    GameMap::block_metatile_id(map.block_at(x + dx, y + dy)),
                     id,
+                    GameMap::block_metatile_id(map.border[(dy % 3 * 2 + dx) as usize]),
                     "{}: broken border tree at {},{}",
                     files.name,
                     x + dx,
                     y + dy,
                 );
                 assert!(map.is_blocked(x + dx, y + dy));
+                let lawn: Vec<_> = [8, 12, 13, 14, 15]
+                    .iter()
+                    .map(|i| map.palette(0)[*i])
+                    .collect();
+                let mut lawn_pixels = 0;
+                for py in 0..16 {
+                    for px in 0..16 {
+                        let reference = metatile_pixel(&map, source_id, px, py);
+                        let actual = terrain_pixel(&map, x + dx, y + dy, px, py);
+                        let rgb = |c: Rgba| (c.r, c.g, c.b);
+                        lawn_pixels += usize::from(lawn.iter().any(|c| rgb(*c) == rgb(actual)));
+                        if !lawn.iter().any(|c| rgb(*c) == rgb(reference)) {
+                            assert_eq!(
+                                rgb(actual),
+                                rgb(reference),
+                                "{}: boundary lost its tree crown / trunk at {},{}:{px},{py}",
+                                files.name,
+                                x + dx,
+                                y + dy
+                            );
+                        }
+                    }
+                }
+                assert!(lawn_pixels < 64,
+                    "{}: impassable boundary leaves a walkable-looking lawn gap at {},{} ({lawn_pixels} pixels)",
+                    files.name, x + dx, y + dy);
             }
         }
     }

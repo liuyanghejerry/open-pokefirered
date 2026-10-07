@@ -142,11 +142,27 @@ class Tileset:
         self.attrs.append((self.attrs[bottom-640]&~0x1FF)|0x69)
         stem=f'door_{len(self.doors)}'
         panel=im.crop((3,10,15,30));frames=[]
-        for width in [9,5,1]:
+        # The handle is on the left, so the right jamb is the fixed hinge.
+        # Project the leaf into the room: its free edge narrows and recedes
+        # upward, producing a slanted lower edge like Gen3's wooden doors.
+        # Clip to the aperture so the lintel / threshold never move.
+        for width,depth in [(9,3),(5,5),(0,7)]:
             frame=im.copy();d=ImageDraw.Draw(frame)
             d.rectangle((3,10,14,29),fill=15)
-            frame.paste(panel.resize((width,20),Image.Resampling.NEAREST),(3,10))
-            d.line((3+width-1,10,3+width-1,29),fill=11)
+            if width:
+                left=14-width
+                for x in range(left,15):
+                    u=(x-left)/width
+                    recess=depth*(1-u)
+                    for y in range(10,30):
+                        source_y=round(y-10+recess)
+                        if source_y<20:
+                            frame.putpixel((x,y),panel.getpixel((round(u*11),source_y)))
+                d.line((left,10,left,29-depth),fill=11)
+                d.line((left,29-depth,14,29),fill=11)
+                d.point((left,28-depth),fill=9)
+            # A nearly edge-on leaf is a thin shaded edge in the right jamb.
+            d.line((14,10,14,29),fill=11)
             frames.append(frame.tobytes())
         write(OUT/'door_anims'/f'{stem}.bin',b''.join(frames))
         self.doors[mt]=(bank,stem)
@@ -256,7 +272,35 @@ def signboard(ts):
     for x,y in [(5,6),(7,6),(9,6),(6,8),(9,8)]:d.point((x,y),fill=13)
     d.line((4,11,11,11),fill=8);d.line((12,3,12,13),fill=10)
     d.point((2,14),fill=10);d.point((13,14),fill=10)
-    return ts.metatile(im,0,0,10)
+    return ts.metatile(im,0,0,10,covered=True)
+
+
+def forest_border(ts):
+    # Preserve the complete 2x3 foreground tree, but replace the lawn visible
+    # between its crowns with leafy undergrowth. This is an impassable forest
+    # wall, visually distinct from the walk-behind crowns inside the town.
+    im=Image.new('P',(32,48))
+    lawn={8,12,13,14,15}
+    for my,row in enumerate(TREE):
+        for mx,mt in enumerate(row):
+            entries=struct.unpack_from('<8H',ts.primary,mt*16)
+            for py in range(16):
+                for px in range(16):
+                    quadrant=(py//8)*2+px//8
+                    for layer in [4,0]:
+                        entry=entries[layer+quadrant]
+                        tx=7-px%8 if entry&0x400 else px%8
+                        ty=7-py%8 if entry&0x800 else py%8
+                        color=ts.tiles[(entry&1023)*64+ty*8+tx]
+                        if color:break
+                    x,y=mx*16+px,my*16+py
+                    if color in lawn:
+                        color=4 if (x//4+y//3)%3==0 else 3
+                        if (x%8,y%7) in {(2,1),(3,1),(1,2),(2,2),(5,4),(6,4)}:color=2
+                    im.putpixel((x,y),color)
+    # Trunks / undergrowth along the forest's front remain behind a walker
+    # standing just below them, including heads extending past the map edge.
+    return ts.picture(im,0,covered_from=32)
 
 
 def terrain(ts, grass=False, variant=0, fringe=0, corners=0):
@@ -433,13 +477,13 @@ class Map:
                 if (x,y) in self.overlays:new=ts.on_ground(self.overlays[(x,y)][0],new)
                 self.blocks[y][x]=(block&~1023)|new
 
-    def save(self):
+    def save(self,border_tree):
         name=self.name
         NAMES.append((name,self.w,self.h,"common",True))
         write(OUT/name/"map.bin",b"".join(struct.pack('<H',v)for row in self.blocks for v in row))
         # The off-map forest needs the crown too: repeating only the last
         # two rows cuts the top off every tree visible beyond a map edge.
-        border=[mt|0xC00 for row in TREE for mt in row]
+        border=[mt|0xC00 for row in border_tree for mt in row]
         write(OUT/name/"border.bin",struct.pack(f'<{len(border)}H',*border))
         jwrite(OUT/name/"events.json",self.e)
 
@@ -484,6 +528,7 @@ def build():
     road=ts.metatile(im,0,0,11,covered=True)
     # Freestanding sign, using the existing General tile vocabulary.
     sign_tile=signboard(ts)
+    border_tree=forest_border(ts)
     n=Map('Johto_NewBarkTown',20,18);n.forest()
     n.rect(2,5,15,10,road);n.rect(0,8,20,2,road)
     n.stamp(3,0,house(ts,6,4,3));n.stamp(11,2,house(ts,4,4,2))
@@ -508,7 +553,7 @@ def build():
     n.rect(2,13,2,1,4)
     npc(n.e,'WOMAN_1',6,7,'Welcome to JOHTO!\\nWalk west to ROUTE 29.\\pSTART opens the map trial menu.')
     npc(n.e,'FISHER',15,11,'A gentle wind blows from the sea.')
-    n.connection('Johto_Route29','left');n.finish_terrain(ts,road);n.save()
+    n.connection('Johto_Route29','left');n.finish_terrain(ts,road);n.save(border_tree)
 
     r=Map('Johto_Route29',60,18);r.forest()
     r.rect(0,8,60,3,road)
@@ -528,7 +573,7 @@ def build():
     npc(r.e,'YOUNGSTER',23,9,'These ledges are easy to jump down.\\nHold B to run on open paths.')
     npc(r.e,'BUG_CATCHER',42,5,'The tall grass feels like home.\\nWild battles come in a later trial.')
     r.connection('Johto_NewBarkTown','right');r.connection('Johto_CherrygroveCity','left')
-    r.finish_terrain(ts,road);r.save()
+    r.finish_terrain(ts,road);r.save(border_tree)
 
     c=Map('Johto_CherrygroveCity',40,18);c.forest()
     left_shore=coast(ts,'left');south_shore=coast(ts,'down')
@@ -559,7 +604,7 @@ def build():
     sign(c.e,19,1,'ROUTE 30\\nThis area opens in a later trial.')
     npc(c.e,'OLD_MAN_1',34,8,'Welcome to CHERRYGROVE!\\pThe red roof is a POKéMON CENTER.\\nThe blue roof is our shop.')
     npc(c.e,'LASS',10,8,'Listen to the waves…\\nI love this little seaside city.')
-    c.connection('Johto_Route29','right');c.finish_terrain(ts,road);c.save()
+    c.connection('Johto_Route29','right');c.finish_terrain(ts,road);c.save(border_tree)
 
     interior('Johto_ElmsLab','PalletTown_ProfessorOaksLab',n.name,0,
              'ELM: Welcome!\\nThis is our JOHTO map trial.\\pYour CYNDAQUIL is ready to explore.',kind='lab')
