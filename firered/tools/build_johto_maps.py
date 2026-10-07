@@ -276,10 +276,10 @@ def signboard(ts):
 
 
 def forest_border(ts):
-    # Preserve the complete 2x3 foreground tree, but replace the lawn visible
-    # between its crowns with leafy undergrowth. This is an impassable forest
-    # wall, visually distinct from the walk-behind crowns inside the town.
-    im=Image.new('P',(32,48))
+    # Reuse each complete 32x48 Gen3 tree with transparent lawn around it.
+    # A 32px row pitch and alternating 16px horizontal offset bring crowns
+    # together naturally; no rectangular undergrowth fill is needed.
+    tree=Image.new('P',(32,48),13)
     lawn={8,12,13,14,15}
     for my,row in enumerate(TREE):
         for mx,mt in enumerate(row):
@@ -293,14 +293,20 @@ def forest_border(ts):
                         ty=7-py%8 if entry&0x800 else py%8
                         color=ts.tiles[(entry&1023)*64+ty*8+tx]
                         if color:break
-                    x,y=mx*16+px,my*16+py
-                    if color in lawn:
-                        color=4 if (x//4+y//3)%3==0 else 3
-                        if (x%8,y%7) in {(2,1),(3,1),(1,2),(2,2),(5,4),(6,4)}:color=2
-                    im.putpixel((x,y),color)
-    # Trunks / undergrowth along the forest's front remain behind a walker
-    # standing just below them, including heads extending past the map edge.
-    return ts.picture(im,0,covered_from=32)
+                    tree.putpixel((mx*16+px,my*16+py),color)
+    im=Image.new('P',(32,64),13)
+    for oy in [-32,0,32]:
+        shift=16 if (oy//32)%2 else 0
+        for ox in [-32,0,32]:
+            for py in range(48):
+                for px in range(32):
+                    x,y=ox+shift+px,oy+py
+                    color=tree.getpixel((px,py))
+                    if 0<=x<32 and 0<=y<64 and color not in lawn:
+                        im.putpixel((x,y),color)
+    # The border cannot be entered. Walkers just inside its front must still
+    # appear in front of its foliage when their heads extend past the map.
+    return ts.picture(im,0,covered_from=0)
 
 
 def terrain(ts, grass=False, variant=0, fringe=0, corners=0):
@@ -637,8 +643,8 @@ def build():
         primary = 'gTileset_General' if outdoor else meta['primary_tileset']
         secondary = 'gTileset_Johto' if outdoor else meta['secondary_tileset']
         rows.extend(['    MapFiles {',f'        name: "{name}", width: {w}, height: {h},',
-          f'        border_width: {len(TREE[0]) if outdoor else meta["border_width"]},',
-          f'        border_height: {len(TREE) if outdoor else meta["border_height"]},',
+          f'        border_width: {len(border_tree[0]) if outdoor else meta["border_width"]},',
+          f'        border_height: {len(border_tree) if outdoor else meta["border_height"]},',
           *[f'        {key}: include_bytes!("../../../assets/{root}/{key}.bin"),'for key in ['tiles','palettes','metatiles_primary','metatiles_secondary','attributes_primary','attributes_secondary']],
           f'        map: include_bytes!("../../../assets/johto/{name}/map.bin"),',
           f'        border: include_bytes!("../../../assets/johto/{name}/border.bin"),',

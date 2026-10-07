@@ -204,66 +204,88 @@ fn johto_roads_blend_into_flower_beds_and_forest_ground() {
 }
 
 #[test]
-fn johto_border_forest_repeats_complete_trees_on_every_edge() {
+fn johto_border_forest_packs_intact_crowns_and_repeats_on_every_edge() {
     for files in JOHTO_MAP_ASSETS.iter().filter(|f| f.show_map_name) {
         let map = GameMap::from_files(files);
+        assert_eq!((map.border_w, map.border_h), (2, 4));
         // Include negative coordinates and multiple repetitions beyond all
         // four edges, where the camera reads the border instead of map.bin.
         for (x, y) in [
-            (-4, -6),
-            (4, -6),
-            (-4, 6),
-            (files.width as i32 + 2, 6),
-            (4, files.height as i32 + 3),
+            (-4, -8),
+            (4, -8),
+            (-4, 8),
+            (files.width as i32 + 2, 8),
+            (4, files.height as i32 + 2),
         ] {
-            for (dx, dy, source_id) in [
-                (0, 0, 14),
-                (1, 0, 15),
-                (0, 1, 28),
-                (1, 1, 29),
-                (0, 2, 36),
-                (1, 2, 37),
-                (0, 3, 14),
-                (1, 3, 15),
-            ] {
-                let id = GameMap::block_metatile_id(map.block_at(x + dx, y + dy));
-                assert_eq!(
-                    id,
-                    GameMap::block_metatile_id(map.border[(dy % 3 * 2 + dx) as usize]),
-                    "{}: broken border tree at {},{}",
-                    files.name,
-                    x + dx,
-                    y + dy,
-                );
-                assert!(map.is_blocked(x + dx, y + dy));
-                let lawn: Vec<_> = [8, 12, 13, 14, 15]
-                    .iter()
-                    .map(|i| map.palette(0)[*i])
-                    .collect();
-                let mut lawn_pixels = 0;
+            for dy in 0..5 {
+                for dx in 0..2 {
+                    let id = GameMap::block_metatile_id(map.block_at(x + dx, y + dy));
+                    assert_eq!(
+                        id,
+                        GameMap::block_metatile_id(map.border[(dy % 4 * 2 + dx) as usize]),
+                        "{}: broken border tree at {},{}",
+                        files.name,
+                        x + dx,
+                        y + dy,
+                    );
+                    assert!(map.is_blocked(x + dx, y + dy));
+                }
+            }
+        }
+        let rgb = |c: Rgba| (c.r, c.g, c.b);
+        let lawn: Vec<_> = [8, 12, 13, 14, 15]
+            .iter()
+            .map(|i| rgb(map.palette(0)[*i]))
+            .collect();
+        let border_pixel = |x: usize, y: usize| {
+            metatile_pixel(
+                &map,
+                GameMap::block_metatile_id(map.border[(y % 64 / 16) * 2 + x % 32 / 16]),
+                x % 16,
+                y % 16,
+            )
+        };
+        // Alternating rows overlap roots, but each tree retains its complete
+        // crown and body. The second row starts one tile to the right.
+        for (ox, oy) in [(0, 0), (16, 32)] {
+            for (dx, dy, source_id) in [(0, 0, 14), (1, 0, 15), (0, 1, 28), (1, 1, 29)] {
                 for py in 0..16 {
                     for px in 0..16 {
                         let reference = metatile_pixel(&map, source_id, px, py);
-                        let actual = terrain_pixel(&map, x + dx, y + dy, px, py);
-                        let rgb = |c: Rgba| (c.r, c.g, c.b);
-                        lawn_pixels += usize::from(lawn.iter().any(|c| rgb(*c) == rgb(actual)));
-                        if !lawn.iter().any(|c| rgb(*c) == rgb(reference)) {
+                        if !lawn.contains(&rgb(reference)) {
                             assert_eq!(
-                                rgb(actual),
+                                rgb(border_pixel(ox + dx * 16 + px, oy + dy * 16 + py)),
                                 rgb(reference),
-                                "{}: boundary lost its tree crown / trunk at {},{}:{px},{py}",
+                                "{}: boundary lost its tree crown / body at {},{}:{px},{py}",
                                 files.name,
-                                x + dx,
-                                y + dy
+                                ox + dx * 16,
+                                oy + dy * 16,
                             );
                         }
                     }
                 }
-                assert!(lawn_pixels < 64,
-                    "{}: impassable boundary leaves a walkable-looking lawn gap at {},{} ({lawn_pixels} pixels)",
-                    files.name, x + dx, y + dy);
             }
         }
+        // No grass gap, including one across the repeated seam, is as wide
+        // as a walkable tile. Keep visible wooden trunks between the crowns.
+        let mut trunk_pixels = 0;
+        for y in 0..64 {
+            for x in 0..32 {
+                let color = rgb(border_pixel(x, y));
+                trunk_pixels +=
+                    usize::from([5, 6].iter().any(|i| rgb(map.palette(0)[*i]) == color));
+                assert!(
+                    (0..16).any(|dx| !lawn.contains(&rgb(border_pixel(x + dx, y)))),
+                    "{}: boundary has a walkable-looking lawn gap at {x},{y}",
+                    files.name,
+                );
+            }
+        }
+        assert!(
+            trunk_pixels >= 16,
+            "{}: boundary has no visible trunks",
+            files.name
+        );
     }
 }
 

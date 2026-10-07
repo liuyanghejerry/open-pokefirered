@@ -7,7 +7,7 @@ echo "Building firered-web (debug)..."
 
 echo ""
 echo "Starting local server..."
-echo "Open http://localhost:8080 in your browser"
+echo "Open http://127.0.0.1:8080 in your browser"
 echo ""
 cd web/pkg
-python3 -m http.server 8080
+python3 -m http.server 8080 --bind 127.0.0.1

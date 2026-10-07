@@ -43,15 +43,18 @@ web/pkg/
 
 ## 本地预览
 
+开发和修复默认使用本地 dev server，明确要求发布时才更新远端站点。
+
 wasm 必须走 http(不能 file://):
 
 ```bash
-cd web/pkg && python3 -m http.server 8080
+cd web/pkg && python3 -m http.server 8080 --bind 127.0.0.1
 # 或
 make serve   # debug 构建 + 服务器一步到位
 ```
 
-打开 http://localhost:8080。
+打开 http://127.0.0.1:8080。`make serve` 只监听本机地址；修改 Rust 或地图资源后
+运行 `make debug` 重新构建，再刷新浏览器。
 
 城都独立地图 MVP 使用 `?mode=johto`，原生回退窗口使用
 `cargo run -p firered-web -- --johto`。范围、资源生成与验证方法见
