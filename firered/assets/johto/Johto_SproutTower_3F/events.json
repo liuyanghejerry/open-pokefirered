@@ -25,6 +25,35 @@
       "text": "You reached the top of SPROUT TOWER.\\pThank you for exploring this map batch!"
     }
   ],
-  "bg_events": [],
+  "bg_events": [
+    {
+      "type": "sign",
+      "x": 4,
+      "y": 3,
+      "text": "A majestic BELLSPROUT statue.",
+      "script": "Johto_Statue"
+    },
+    {
+      "type": "sign",
+      "x": 9,
+      "y": 3,
+      "text": "A majestic BELLSPROUT statue.",
+      "script": "Johto_Statue"
+    },
+    {
+      "type": "sign",
+      "x": 4,
+      "y": 11,
+      "text": "A majestic BELLSPROUT statue.",
+      "script": "Johto_Statue"
+    },
+    {
+      "type": "sign",
+      "x": 9,
+      "y": 11,
+      "text": "A majestic BELLSPROUT statue.",
+      "script": "Johto_Statue"
+    }
+  ],
   "connections": []
 }

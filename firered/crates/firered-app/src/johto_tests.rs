@@ -586,6 +586,11 @@ fn johto_northern_connections_work_in_both_directions_with_offsets() {
 fn johto_sprout_tower_ladders_round_trip_and_elder_can_be_read() {
     let mut game = FireRedGame::new("Johto_SproutTower_1F").unwrap();
     for floor in 1..3 {
+        // The compact staircase must not leave the old two-tile collision.
+        enter(&mut game, &format!("Johto_SproutTower_{floor}F"), 12, 4);
+        hold(&mut game, GbButton::Up, 16);
+        idle(&mut game, 24);
+        assert_eq!(game.actor.tile(), (12, 3));
         enter(&mut game, &format!("Johto_SproutTower_{floor}F"), 10, 3);
         walk_through_door(
             &mut game,
@@ -618,6 +623,50 @@ fn johto_sprout_tower_ladders_round_trip_and_elder_can_be_read() {
         );
         assert_eq!(game.actor.tile(), (11, 3));
     }
+}
+
+#[test]
+fn johto_tower_statues_can_be_read_without_hiding_or_trapping_players() {
+    let mut game = FireRedGame::new("Johto_SproutTower_1F").unwrap();
+    let mut checked = 0;
+    for floor in 1..=3 {
+        let name = format!("Johto_SproutTower_{floor}F");
+        let map = GameMap::load(&name).unwrap();
+        let events = MapEvents::parse(map.events_json()).unwrap();
+        for statue in events
+            .bg_events
+            .iter()
+            .filter(|e| e.script == "Johto_Statue")
+        {
+            enter(&mut game, &name, statue.x, statue.y + 1);
+            for facing in [
+                Direction::Up,
+                Direction::Down,
+                Direction::Left,
+                Direction::Right,
+            ] {
+                game.actor.place(statue.x, statue.y + 1, facing);
+                assert_player_visible(&mut game, false);
+            }
+            game.actor.set_facing(Direction::Up);
+            hold(&mut game, GbButton::Up, 16);
+            idle(&mut game, 24);
+            assert_eq!(game.actor.tile(), (statue.x, statue.y + 1));
+            act(&mut game);
+            assert!(game.dialogue.is_some(), "{name}: cannot examine the statue");
+            game.dialogue = None;
+            checked += 1;
+        }
+        // Removing a bookcase must restore its visible floor to walkable space.
+        enter(&mut game, &name, 1, 4);
+        hold(&mut game, GbButton::Up, 16);
+        idle(&mut game, 24);
+        assert_eq!(game.actor.tile(), (1, 3));
+    }
+    assert_eq!(
+        checked, 7,
+        "Crystal's three floors have two, one, and four statues"
+    );
 }
 
 #[test]
