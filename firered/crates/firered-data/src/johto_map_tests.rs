@@ -386,13 +386,75 @@ fn johto_cherrygrove_sea_and_shores_continue_beyond_the_map() {
 }
 
 #[test]
+fn johto_bridge_steps_join_across_the_width_and_rails_keep_water_beneath() {
+    let map = GameMap::load("Johto_VioletCity").unwrap();
+    for y in 14..16 {
+        assert!(!map.is_blocked(23, y) && !map.is_blocked(24, y));
+        assert!(map.is_blocked(22, y) && map.is_blocked(25, y));
+        for py in 0..16 {
+            assert_eq!(
+                terrain_pixel(&map, 23, y, 15, py),
+                terrain_pixel(&map, 24, y, 0, py),
+                "split stair tread at {y}:{py}"
+            );
+        }
+    }
+    for (x, y) in [(22, 8), (25, 8), (22, 13), (25, 13)] {
+        let rail = map
+            .metatile(GameMap::block_metatile_id(map.block_at(x, y)))
+            .unwrap();
+        assert_eq!(
+            &rail.entries[..4],
+            &map.metatile(299).unwrap().entries[..4],
+            "shore and rail lost their animated water base at {x},{y}"
+        );
+        for py in 0..16 {
+            for px in 0..16 {
+                terrain_pixel(&map, x, y, px, py);
+            }
+        }
+    }
+}
+
+#[test]
+fn johto_repacked_tiles_preserve_native_terrain_pixels_and_animation_targets() {
+    let original = GameMap::load("PalletTown").unwrap();
+    let johto = GameMap::load("Johto_NewBarkTown").unwrap();
+    for id in [
+        0, 1, 4, 5, 10, 14, 15, 20, 21, 22, 23, 28, 29, 30, 31, 36, 37, 38, 39, 299,
+    ] {
+        let a = original.metatile(id).unwrap();
+        let b = johto.metatile(id).unwrap();
+        for (a, b) in a.entries.iter().zip(b.entries) {
+            let a = TileEntry::decode(*a);
+            let b = TileEntry::decode(b);
+            assert_eq!((a.pal, a.hflip, a.vflip), (b.pal, b.hflip, b.vflip));
+            assert_eq!(
+                original.tile(a.tile),
+                johto.tile(b.tile),
+                "native metatile {id} changed"
+            );
+        }
+    }
+    for range in [416..482, 508..512] {
+        for id in range {
+            assert_eq!(
+                original.tile(id),
+                johto.tile(id),
+                "animated tile moved: {id}"
+            );
+        }
+    }
+}
+
+#[test]
 fn johto_northern_pond_shores_face_water_and_close_around_the_tower() {
     let registry = MapRegistry::load_all();
     for (name, x, y, width, height) in [
         ("Johto_Route30", 12, 35, 6, 12),
         ("Johto_Route30", 1, 43, 5, 7),
         ("Johto_Route31", 12, 2, 9, 4),
-        ("Johto_VioletCity", 15, 2, 16, 10),
+        ("Johto_VioletCity", 15, 2, 16, 12),
     ] {
         let map = registry.get(name);
         for (tx, ty, wet_x, wet_y, dry_x, dry_y) in [
@@ -418,7 +480,7 @@ fn johto_northern_pond_shores_face_water_and_close_around_the_tower() {
         }
     }
     let map = registry.get("Johto_VioletCity");
-    for (x, wet_x, dry_x) in [(19, 0, 15), (27, 15, 0)] {
+    for (x, wet_x, dry_x) in [(18, 0, 15), (28, 15, 0)] {
         assert_eq!(
             terrain_pixel(map, x, 4, wet_x, 8),
             metatile_pixel(map, 299, wet_x, 8)
@@ -430,11 +492,11 @@ fn johto_northern_pond_shores_face_water_and_close_around_the_tower() {
     }
     for x in [20, 21, 26] {
         assert_eq!(
-            terrain_pixel(map, x, 6, 8, 15),
+            terrain_pixel(map, x, 8, 8, 15),
             metatile_pixel(map, 299, 8, 15)
         );
         assert_ne!(
-            terrain_pixel(map, x, 6, 8, 0),
+            terrain_pixel(map, x, 8, 8, 0),
             metatile_pixel(map, 299, 8, 0)
         );
     }
@@ -445,7 +507,7 @@ fn johto_public_rooms_have_walkable_stairs_and_npc_approaches() {
     let registry = MapRegistry::load_all();
     for files in JOHTO_MAP_ASSETS
         .iter()
-        .filter(|f| !f.show_map_name && f.secondary_tileset == "gTileset_Johto")
+        .filter(|f| !f.show_map_name && f.secondary_tileset.starts_with("gTileset_Johto"))
     {
         let map = registry.get(files.name);
         let events = MapEvents::parse(map.events_json()).unwrap();

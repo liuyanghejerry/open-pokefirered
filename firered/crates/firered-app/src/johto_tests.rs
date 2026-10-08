@@ -91,7 +91,7 @@ fn johto_building_fronts_do_not_erase_the_player_sprite() {
         ("Johto_VioletCity", 2, 13, 4, 3),
         ("Johto_VioletCity", 29, 22, 5, 4),
         ("Johto_VioletCity", 20, 27, 4, 3),
-        ("Johto_VioletCity", 20, 0, 7, 6),
+        ("Johto_VioletCity", 20, 0, 7, 8),
     ] {
         for px in x..x + width {
             enter(&mut game, map, px, y + height);
@@ -593,11 +593,11 @@ fn johto_sprout_tower_ladders_round_trip_and_elder_can_be_read() {
             &format!("Johto_SproutTower_{}F", floor + 1),
         );
         assert_eq!(game.actor.tile(), (2, 10));
-        hold(&mut game, GbButton::Right, 16);
+        hold(&mut game, GbButton::Down, 16);
         idle(&mut game, 24);
         assert_eq!(
             game.actor.tile(),
-            (3, 10),
+            (2, 11),
             "control did not unlock after ladder"
         );
     }
@@ -610,12 +610,56 @@ fn johto_sprout_tower_ladders_round_trip_and_elder_can_be_read() {
     );
     game.dialogue = None;
     for floor in (2..=3).rev() {
-        enter(&mut game, &format!("Johto_SproutTower_{floor}F"), 3, 10);
+        enter(&mut game, &format!("Johto_SproutTower_{floor}F"), 2, 11);
         walk_through_door(
             &mut game,
-            GbButton::Left,
+            GbButton::Up,
             &format!("Johto_SproutTower_{}F", floor - 1),
         );
         assert_eq!(game.actor.tile(), (11, 3));
+    }
+}
+
+#[test]
+fn johto_landmark_walkways_and_column_fronts_keep_players_visible() {
+    let mut game = FireRedGame::new("Johto_VioletCity").unwrap();
+    for x in [23, 24] {
+        enter(&mut game, "Johto_VioletCity", x, 16);
+        hold(&mut game, GbButton::Up, 96);
+        assert_eq!(game.map.name(), "Johto_VioletCity");
+        assert!(game.actor.tile().1 <= 10, "bridge approach is blocked");
+        hold(&mut game, GbButton::Down, 112);
+        assert!(game.actor.tile().1 >= 15, "cannot return over stone steps");
+    }
+    enter(&mut game, "Johto_Route31", 34, 5);
+    hold(&mut game, GbButton::Up, 40);
+    assert_eq!(
+        game.actor.tile(),
+        (34, 5),
+        "closed cave barrier is passable"
+    );
+    for floor in 1..=3 {
+        for (x, y) in [
+            (6, 8),
+            (7, 8),
+            (2, 8),
+            (3, 8),
+            (4, 12),
+            (5, 12),
+            (10, 12),
+            (11, 12),
+        ] {
+            enter(&mut game, &format!("Johto_SproutTower_{floor}F"), x, y);
+            assert!(!game.map.is_blocked(x, y));
+            for direction in [
+                Direction::Up,
+                Direction::Down,
+                Direction::Left,
+                Direction::Right,
+            ] {
+                game.actor.place(x, y, direction);
+                assert_player_visible(&mut game, false);
+            }
+        }
     }
 }

@@ -11,6 +11,7 @@ import json
 import random
 import struct
 from PIL import Image, ImageDraw
+from johto_landmark_art import tower_exterior, cave_entrance, bridge_materials, room_materials, tower_room
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets/johto"
@@ -20,6 +21,9 @@ BORDER_SIZES = {}
 BORDER_PAD = 16  # More than a full screen beyond every playable map edge.
 CHECK = False
 TREE = [[14,15],[28,29],[36,37]]
+# Native General pieces actually used by this map family. Retain their IDs
+# and animation destinations; unused FireRed buildings need no Johto VRAM.
+NATIVE_METATILES = {0,1,4,5,10,14,15,20,21,22,23,28,29,30,31,36,37,38,39,299}
 
 
 def write(path, data):
@@ -57,7 +61,7 @@ class Tileset:
     def __init__(self):
         p = SRC / "PalletTown"
         self.tiles = bytearray((p / "tiles.bin").read_bytes()[:640 * 64])
-        self.primary = (p / "metatiles_primary.bin").read_bytes()
+        self.primary = bytearray((p / "metatiles_primary.bin").read_bytes())
         self.attributes = bytearray((p / "attributes_primary.bin").read_bytes())
         # Grass keeps its encounter / movement behavior, but its decorative
         # blades are ground art, not a foreground mask over a nearby head.
@@ -67,6 +71,28 @@ class Tileset:
         self.extra = []
         self.attrs = []
         self.tile_ids = {}
+        # Reclaim duplicate static General graphics without moving animated
+        # tile ranges. Every primary reference is redirected before reuse.
+        anims=json.loads((ROOT/'assets/tileset_anims.json').read_text())['tilesets']['general']['anims']
+        animated={i for a in anims for i in range(a['tile_offset'],a['tile_offset']+a['tiles'])}
+        aliases={};self.free_tiles=[]
+        for i in range(640):
+            if i in animated:continue
+            data=bytes(self.tiles[i*64:(i+1)*64])
+            if data in self.tile_ids:
+                aliases[i]=self.tile_ids[data];self.free_tiles.append(i)
+            else:self.tile_ids[data]=i
+        for off in range(0,len(self.primary),2):
+            entry=struct.unpack_from('<H',self.primary,off)[0]
+            struct.pack_into('<H',self.primary,off,(entry&~1023)|aliases.get(entry&1023,entry&1023))
+        live=animated|{entry&1023 for mt in NATIVE_METATILES
+                       for entry in struct.unpack_from('<8H',self.primary,mt*16)}
+        self.free_tiles=sorted(set(range(640))-live)
+        self.tile_ids={bytes(self.tiles[i*64:(i+1)*64]):i for i in sorted(live-animated)}
+        for mt in range(640):
+            if mt not in NATIVE_METATILES:
+                self.primary[mt*16:(mt+1)*16]=bytes(16)
+                self.attributes[mt*4:(mt+1)*4]=bytes(4)
         self.meta_ids = {}
         self.doors = {}
         # Bit order: north / east / south / west. Shore pieces only expose
@@ -109,8 +135,11 @@ class Tileset:
     def tile(self, pixels):
         data=bytes(pixels)
         if data not in self.tile_ids:
-            self.tile_ids[data]=len(self.tiles)//64
-            self.tiles.extend(data)
+            if self.free_tiles:
+                index=self.free_tiles.pop(0);self.tiles[index*64:(index+1)*64]=data
+            else:
+                index=len(self.tiles)//64;self.tiles.extend(data)
+            self.tile_ids[data]=index
         assert len(self.tiles)//64 <= 1024, "hardware tile budget exceeded"
         return self.tile_ids[data]
 
@@ -133,10 +162,26 @@ class Tileset:
     def on_ground(self, overlay, ground):
         # The authored road / lawn is opaque on its top half. Put that half
         # below the transparent sign art, preserving the sign's layer type.
+        if ground>=640 and all(e>>12==2 for e in self.extra[overlay-640][4:]) and all(e>>12 in (7,10) for e in self.extra[ground-640][4:]):
+            # Bridge rails over a transparent shore need to retain animated
+            # water UNDER the shore, not turn transparent shore pixels black.
+            top=[]
+            for below,above in zip(self.extra[ground-640][4:],self.extra[overlay-640][4:]):
+                a=self.tile_pixels(above);b=self.tile_pixels(below)
+                if below>>12==7:
+                    lookup={0:0,2:6,3:7,6:3,8:9,9:10,10:11,11:12}
+                    b=bytes(lookup[v] for v in b)
+                else:assert all(v<8 for v in b),'bridge palette reserves shore colors 0..7'
+                top.append(self.tile(bytes(x or y for x,y in zip(a,b)))|(2<<12))
+            return self.add_metatile(self.extra[ground-640][:4]+top,self.attrs[overlay-640])
         entries=(self.extra[ground-640][4:] if ground>=640 else
                  list(struct.unpack_from('<8H',self.primary,ground*16))[:4])
         return self.add_metatile(entries+self.extra[overlay-640][4:],
                                  self.attrs[overlay-640])
+
+    def tile_pixels(self, entry):
+        data=self.tiles[(entry&1023)*64:((entry&1023)+1)*64]
+        return bytes(data[(7-y if entry&2048 else y)*8+(7-x if entry&1024 else x)] for y in range(8) for x in range(8))
 
     def covered_tree(self, mt):
         attr=struct.unpack_from('<I',self.attributes,mt*4)[0]
@@ -184,13 +229,14 @@ class Tileset:
         self.doors[mt]=(bank,stem)
         return mt
 
-    def save(self):
-        write(OUT/"common/tiles.bin",self.tiles)
-        write(OUT/"common/palettes.bin",self.pal)
-        write(OUT/"common/metatiles_primary.bin",self.primary)
-        write(OUT/"common/attributes_primary.bin",self.attributes)
-        write(OUT/"common/metatiles_secondary.bin",b"".join(struct.pack("<8H",*m) for m in self.extra))
-        write(OUT/"common/attributes_secondary.bin",b"".join(struct.pack("<I",a) for a in self.attrs))
+    def save(self,folder='common'):
+        assert len(self.extra)<=384,'metatile budget exceeded'
+        write(OUT/folder/"tiles.bin",self.tiles)
+        write(OUT/folder/"palettes.bin",self.pal)
+        write(OUT/folder/"metatiles_primary.bin",self.primary)
+        write(OUT/folder/"attributes_primary.bin",self.attributes)
+        write(OUT/folder/"metatiles_secondary.bin",b"".join(struct.pack("<8H",*m) for m in self.extra))
+        write(OUT/folder/"attributes_secondary.bin",b"".join(struct.pack("<I",a) for a in self.attrs))
 
 
 def house(ts, width, height, door, bank=7, clinic=False, mart=False):
@@ -417,6 +463,7 @@ class Map:
         self.forest_fill=set()
 
     def rect(self,x,y,w,h,tile,blocked=False):
+        assert tile>=640 or tile in NATIVE_METATILES, 'register a retained native metatile before use'
         for yy in range(y,y+h):
             for xx in range(x,x+w):
                 if 0<=xx<self.w and 0<=yy<self.h:
@@ -611,111 +658,43 @@ def interior(name,template,dest,index,text,kind="house",upstairs=None,resident='
     NAMES.append((name,meta['map_width'],meta['map_height'],template,False))
 
 
-def landmark_tiles(ts):
-    """Small reusable materials for Violet's bridge, tower and public rooms."""
+def landmark_tiles(ts,kinds=('fence',)):
+    """Small existing town fences and public-room furniture."""
     result={}
-    for kind in ['bridge','steps','fence','wood','wall','pillar','ladder','exit','mat','desk','rock','void']:
-        bank=5 if kind=='wood' else 10 if kind in ['steps','fence','rock'] else 7
+    for kind in kinds:
+        bank=10 if kind=='fence' else 7
         im=Image.new('P',(16,16),0 if kind=='fence' else 9);d=ImageDraw.Draw(im)
-        if kind in ['bridge','wood']:
-            d.rectangle((0,0,15,15),fill=9)
-            for y in [0,7,15]:
-                d.line((0,y,15,y),fill=11);d.line((0,min(y+1,15),15,min(y+1,15)),fill=8)
-            for x,y in [(3,2),(11,9)]:
-                d.line((x,y,x+4,y),fill=10);d.point((x+2,y+2),fill=8)
-            if kind=='wood':
-                d.rectangle((0,0,15,15),fill=2)
-                for y in [0,8]:
-                    d.line((0,y,15,y),fill=1);d.line((0,y+1,15,y+1),fill=3)
-                d.line((8,0,8,7),fill=1);d.line((0,8,0,15),fill=1)
-                d.line((1,4,5,4),fill=4);d.line((6,12,12,12),fill=4)
-        elif kind=='steps':
-            d.rectangle((0,0,15,15),fill=11)
-            for y in [1,5,9,13]:
-                d.rectangle((2,y,13,y+1),fill=9);d.line((2,y,13,y),fill=8)
-            d.line((0,0,0,15),fill=9);d.line((15,0,15,15),fill=10)
-        elif kind=='fence':
+        if kind=='fence':
             d.rectangle((0,7,15,10),fill=11);d.line((0,7,15,7),fill=9)
             for x in [2,11]:
                 d.rectangle((x,3,x+3,14),fill=11);d.line((x+1,4,x+1,12),fill=8)
                 d.line((x+2,5,x+2,13),fill=10)
-        elif kind=='wall':
-            d.rectangle((0,0,15,15),fill=11);d.rectangle((1,2,14,12),fill=10)
-            d.line((1,2,14,2),fill=8);d.line((3,3,3,12),fill=9)
-            d.line((12,3,12,12),fill=9);d.line((0,14,15,14),fill=8)
         elif kind=='pillar':
-            d.rectangle((0,0,15,15),fill=11)
-            d.rectangle((2,0,13,15),fill=10)
+            d.rectangle((0,0,15,15),fill=11);d.rectangle((2,0,13,15),fill=10)
             d.line((3,0,3,15),fill=8);d.line((5,0,5,15),fill=9)
             d.line((12,0,12,15),fill=11)
-        elif kind=='ladder':
-            d.rectangle((2,0,13,15),fill=11)
-            d.line((3,0,3,15),fill=8);d.line((12,0,12,15),fill=8)
-            for y in [2,6,10,14]:d.line((4,y,11,y),fill=9);d.line((4,y+1,11,y+1),fill=10)
-        elif kind in ['exit','mat']:
-            d.rectangle((0,0,15,15),fill=14);d.rectangle((1,1,14,14),fill=13)
-            d.line((1,1,14,1),fill=12)
-            if kind=='exit':d.polygon([(4,7),(11,7),(8,12)],fill=6)
         elif kind=='desk':
             d.rectangle((0,2,15,13),fill=11);d.rectangle((1,2,14,10),fill=8)
             d.line((2,3,13,3),fill=6);d.rectangle((4,4,10,8),fill=6)
             d.line((5,5,9,5),fill=13);d.line((1,14,2,15),fill=10);d.line((13,14,14,15),fill=10)
-        elif kind=='rock':
-            d.rectangle((0,0,15,15),fill=11)
-            d.polygon([(0,4),(4,0),(11,0),(15,5),(14,12),(9,15),(2,14)],fill=14)
-            d.polygon([(0,4),(4,0),(11,0),(13,5),(10,10),(2,11)],fill=10)
-            d.polygon([(2,4),(5,1),(10,1),(11,3),(8,5)],fill=9)
-            d.line((2,6,3,10),fill=12);d.line((10,10,13,8),fill=11)
-        elif kind=='void':d.rectangle((0,0,15,15),fill=15)
-        behavior=0x61 if kind=='ladder' else 0x65 if kind=='exit' else 0
-        result[kind]=ts.metatile(im,0,0,bank,covered=True,behavior=behavior)
+        else:raise ValueError(kind)
+        result[kind]=ts.metatile(im,0,0,bank,covered=True)
     return result
 
 
-def sprout_tower(ts):
-    """Three overlapping tiled eaves above a full-height hinged entrance."""
-    w,h=112,96;im=Image.new('P',(w,h));d=ImageDraw.Draw(im)
-    # Timber facade, plaster bays, vertical beams and lattice windows.
-    d.rectangle((18,24,93,93),fill=11)
-    for y in [27,53,77]:
-        d.rectangle((22,y,89,min(y+17,91)),fill=7)
-        for x in [26,74]:
-            d.rectangle((x,y+3,x+11,min(y+13,90)),fill=15)
-            for xx in range(x+2,x+11,3):d.line((xx,y+4,xx,min(y+12,89)),fill=9)
-        for x in [20,42,69,89]:d.rectangle((x,y,x+2,min(y+18,93)),fill=10)
-    for y,left in [(1,19),(27,10),(53,1)]:
-        right=w-left-1
-        d.polygon([(left,y+17),(left+9,y+10),(left+16,y+1),(right-16,y+1),(right-9,y+10),(right,y+17),(right,y+22),(left,y+22)],fill=15)
-        d.polygon([(left+3,y+17),(left+16,y+3),(right-16,y+3),(right-3,y+17)],fill=3)
-        for x in range(left+18,right-15,6):
-            d.line((x,y+3,x-7,y+16),fill=2);d.line((x+1,y+3,x-6,y+16),fill=1)
-        d.line((left+1,y+18,right-1,y+18),fill=1)
-        d.rectangle((left,y+20,right,y+22),fill=5)
-        d.line((left,y+16,left+2,y+19),fill=2);d.line((right-2,y+19,right,y+16),fill=2)
-    # Match the regular door's aperture / hinge geometry for the shared animation.
-    dx=50
-    d.rectangle((dx,73,dx+13,94),fill=15);d.rectangle((dx+1,74,dx+12,93),fill=9)
-    d.rectangle((dx+3,76,dx+10,92),fill=10)
-    d.rectangle((dx+3,77,dx+10,82),fill=14);d.rectangle((dx+4,78,dx+9,80),fill=12)
-    d.line((dx+3,84,dx+10,84),fill=11);d.point((dx+3,88),fill=6)
-    d.rectangle((18,94,93,95),fill=8)
-    pic=ts.picture(im,6,covered_from=64)
-    pic[-1][3]=ts.door(im.crop((48,64,64,96)),6,pic[-1][3])
-    return pic
-
-
-def pond(m,ts,x,y,w,h):
+def pond(m,ts,x,y,w,h,rocky=False):
     m.rect(x,y,w,h,299,True)
     # coast() names the WATER side, so every shore faces into this pool.
-    m.rect(x,y,1,h,coast(ts,'right'),True);m.rect(x+w-1,y,1,h,coast(ts,'left'),True)
-    m.rect(x,y,w,1,coast(ts,'down'),True);m.rect(x,y+h-1,w,1,coast(ts,'up'),True)
+    m.rect(x,y,1,h,coast(ts,'right',rocky),True);m.rect(x+w-1,y,1,h,coast(ts,'left',rocky),True)
+    m.rect(x,y,w,1,coast(ts,'down',rocky),True);m.rect(x,y+h-1,w,1,coast(ts,'up',rocky),True)
     for xx,yy,a,b in [(x,y,'right','down'),(x+w-1,y,'left','down'),
                        (x,y+h-1,'right','up'),(x+w-1,y+h-1,'left','up')]:
-        m.rect(xx,yy,1,1,coast(ts,a,corner=b),True)
+        m.rect(xx,yy,1,1,coast(ts,a,rocky,corner=b),True)
 
 
 def northern_maps(ts,road,sign_tile):
     art=landmark_tiles(ts)
+    bridge=bridge_materials(ts)
     a=Map('Johto_Route30',20,54);a.forest()
     # The west walking route and east Mr. Pokemon branch meet above the pond.
     a.rect(8,27,4,27,road);a.rect(4,8,4,23,road);a.rect(5,0,4,12,road)
@@ -740,8 +719,8 @@ def northern_maps(ts,road,sign_tile):
     for x,y in [(6,11),(22,11),(34,7)]:b.plant_tree(x,y)
     b.rect(7,3,2,2,4);b.rect(22,3,2,2,4)
     # Stone escarpment and a clearly closed cave approach for a later batch.
-    b.rect(31,1,7,3,art['rock'],True)
-    for x in range(32,36):b.decorate(x,4,art['fence'])
+    b.stamp(31,0,cave_entrance(ts))
+    for x in range(33,36):b.decorate(x,4,bridge['barrier'])
     for x,y,label in [(7,5,'ROUTE 31\\nWest: VIOLET CITY'),(31,5,'DARK CAVE\\nThis entrance is closed in this map trial.')]:
         b.decorate(x,y,sign_tile);sign(b.e,x,y,label)
     npc(b.e,'FISHER',17,8,'A quiet pond and a little shade.\\nA good place to take a break.')
@@ -752,18 +731,24 @@ def northern_maps(ts,road,sign_tile):
     v.rect(3,16,34,6,road);v.rect(18,20,5,12,road)
     v.rect(19,24,21,4,road);v.rect(2,13,8,5,road);v.rect(8,28,25,5,road)
     v.rect(27,17,5,11,road);v.rect(23,10,5,8,road)
-    pond(v,ts,15,2,16,10);v.rect(19,1,9,6,1)
+    pond(v,ts,15,2,16,12,rocky=True);v.rect(18,1,11,8,1)
     # The tower's peninsula has its own shoreline, interrupted only by the bridge.
-    for x,side in [(19,'left'),(27,'right')]:
-        v.rect(x,2,1,4,coast(ts,side),True)
-        v.rect(x,2,1,1,coast(ts,side,corner='down'),True)
-    v.rect(19,6,9,1,coast(ts,'down'),True)
-    for x,side in [(19,'left'),(27,'right')]:
-        v.rect(x,6,1,1,coast(ts,side,corner='down',outer=True),True)
-    v.stamp(20,0,sprout_tower(ts));v.rect(23,6,2,6,art['bridge'])
-    for y in range(6,12):
-        v.decorate(22,y,art['fence']);v.decorate(25,y,art['fence'])
-    v.rect(23,12,3,2,art['steps']);v.rect(22,14,6,2,road)
+    for x,side in [(18,'left'),(28,'right')]:
+        v.rect(x,2,1,6,coast(ts,side,True),True)
+        v.rect(x,2,1,1,coast(ts,side,True,corner='down'),True)
+    v.rect(18,8,11,1,coast(ts,'down',True),True)
+    for x,side in [(18,'left'),(28,'right')]:
+        v.rect(x,8,1,1,coast(ts,side,True,corner='down',outer=True),True)
+    v.stamp(20,0,tower_exterior(ts))
+    for y in range(8,14):
+        v.stamp(23,y,bridge['deck'],False)
+        v.decorate(22,y,bridge['rails']['left',y%2==0 or y==13])
+        v.decorate(25,y,bridge['rails']['right',y%2==0 or y==13])
+    v.rect(22,14,6,2,road);v.stamp(23,14,bridge['stairs'],False)
+    for y in range(14,16):
+        v.decorate(22,y,bridge['cheeks']['left'][y-14][0])
+        v.decorate(25,y,bridge['cheeks']['right'][y-14][0])
+    for x,y in [(19,6),(27,6)]:v.rect(x,y,1,1,4)
     v.stamp(8,14,house(ts,4,4,1,9,mart=True))
     v.stamp(16,14,house(ts,6,4,2,6))
     v.stamp(29,14,house(ts,5,4,1,6))
@@ -777,11 +762,11 @@ def northern_maps(ts,road,sign_tile):
     for x,y,dest in [(9,17,'Johto_Violet_Mart'),(18,17,'Johto_VioletGym'),
                      (30,17,'Johto_EarlsAcademy'),(3,15,'Johto_Violet_NicknameHouse'),
                      (31,25,'Johto_Violet_PokemonCenter_1F'),(21,29,'Johto_Violet_KylesHouse'),
-                     (23,5,'Johto_SproutTower_1F')]:
+                     (23,7,'Johto_SproutTower_1F')]:
         warp(v.e,x,y,dest,1 if dest.endswith('_Mart') or 'PokemonCenter' in dest else 0)
     for x,y,label in [(24,20,'VIOLET CITY\\nThe city of nostalgic scents.'),
                       (15,17,'VIOLET GYM\\nFALKNER studies Flying-type POKEMON.'),
-                      (27,12,'SPROUT TOWER\\nClimb to the third floor.'),
+                      (27,15,'SPROUT TOWER\\nClimb to the third floor.'),
                       (28,17,"EARL'S POKEMON ACADEMY"),
                       (15,30,'ROUTE 32\\nThe next map batch continues south.'),
                       (3,19,'ROUTE 36\\nThe western route opens later.')]:
@@ -794,18 +779,20 @@ def northern_maps(ts,road,sign_tile):
 
 def public_room(ts,art,name,kind,dest,index,up=None,down=None):
     m=Map(name,14,14,art['wood'])
-    m.rect(0,0,14,2,art['wall'],True);m.rect(0,0,1,14,art['wall'],True)
-    m.rect(13,0,1,14,art['wall'],True);m.rect(0,13,14,1,art['wall'],True)
-    m.rect(6,12,2,1,art['mat'])
+    if kind=='tower':tower_room(m,ts,art,int(name[-2]))
+    else:
+        for y in range(14):
+            for x in range(14):m.rect(x,y,1,1,art['floors'][(x+(2 if y%2 else 0))%4])
+        m.rect(0,0,14,2,art['wall'],True);m.rect(0,0,1,14,art['wall'],True)
+        m.rect(13,0,1,14,art['wall'],True);m.rect(0,13,14,1,art['wall'],True)
+        m.stamp(6,12,art['rug'],False)
     if down is None:
         m.rect(6,13,1,1,art['exit']);warp(m.e,6,13,dest,index)
     else:
-        m.rect(2,10,1,1,art['ladder']);warp(m.e,2,10,down,1)
+        m.stamp(2,9,art['stairs']);m.rect(2,10,1,1,art['stair_warp']);warp(m.e,2,10,down,1)
     if up:
-        m.rect(11,3,1,1,art['ladder']);warp(m.e,11,3,up,0)
+        m.stamp(11,2,art['stairs']);m.rect(11,3,1,1,art['stair_warp']);warp(m.e,11,3,up,0)
     if kind=='tower':
-        m.rect(6,4,2,5,art['pillar'],True)
-        for x in [3,10]:m.rect(x,6,1,2,art['pillar'],True)
         npc(m.e,'GENTLEMAN',8,3,'A tall tower needs a strong heart.\\nWatch the central pillar as you climb.')
         if not up:npc(m.e,'OLD_MAN_1',6,2,'You reached the top of SPROUT TOWER.\\pThank you for exploring this map batch!')
     elif kind=='gym':
@@ -822,7 +809,7 @@ def public_room(ts,art,name,kind,dest,index,up=None,down=None):
     write(OUT/name/'map.bin',b''.join(struct.pack('<H',v)for row in m.blocks for v in row))
     write(OUT/name/'border.bin',struct.pack('<4H',*[art['void']|0xC00]*4))
     jwrite(OUT/name/'events.json',m.e)
-    BORDER_SIZES[name]=(2,2);NAMES.append((name,m.w,m.h,'common',False))
+    BORDER_SIZES[name]=(2,2);NAMES.append((name,m.w,m.h,'rooms',False))
 
 
 def build():
@@ -948,13 +935,17 @@ def build():
     for name,index,text in [('Johto_Violet_NicknameHouse',3,'A nickname can tell a story.\\nWhat would you call your partner?'),
                             ('Johto_Violet_KylesHouse',5,'Every POKEMON has its own strengths.\\nEven a little BELLSPROUT!')]:
         interior(name,'PalletTown_RivalsHouse',v.name,index,text)
-    public_room(ts,art,'Johto_VioletGym','gym',v.name,1)
-    public_room(ts,art,'Johto_EarlsAcademy','school',v.name,2)
+    room_ts=Tileset()
+    room_art=landmark_tiles(room_ts,('pillar','desk'))
+    room_art.update(room_materials(room_ts))
+    public_room(room_ts,room_art,'Johto_VioletGym','gym',v.name,1)
+    public_room(room_ts,room_art,'Johto_EarlsAcademy','school',v.name,2)
     for floor in range(1,4):
-        public_room(ts,art,f'Johto_SproutTower_{floor}F','tower',v.name,6,
+        public_room(room_ts,room_art,f'Johto_SproutTower_{floor}F','tower',v.name,6,
                     up=f'Johto_SproutTower_{floor+1}F' if floor<3 else None,
                     down=f'Johto_SproutTower_{floor-1}F' if floor>1 else None)
     ts.save()
+    room_ts.save('rooms')
     door_rows=['// Generated by tools/build_johto_maps.py.','use crate::doors_gen::DoorAnim;',
                'pub static JOHTO_DOOR_ANIMS: &[DoorAnim] = &[']
     for mt,(bank,stem) in ts.doors.items():
@@ -967,11 +958,11 @@ def build():
     write(ROOT/'crates/firered-data/src/johto_doors_gen.rs','\n'.join(door_rows)+'\n')
     rows=['// Generated by tools/build_johto_maps.py.','use crate::maps_gen::MapFiles;','pub static JOHTO_MAP_ASSETS: &[MapFiles] = &[']
     for name,w,h,base,outdoor in NAMES:
-        authored=base=='common'
-        root='johto/common' if authored else 'maps/'+base
+        authored=base in ('common','rooms')
+        root='johto/'+base if authored else 'maps/'+base
         meta = {} if authored else json.loads((SRC/base/'meta.json').read_text())
         primary = 'gTileset_General' if authored else meta['primary_tileset']
-        secondary = 'gTileset_Johto' if authored else meta['secondary_tileset']
+        secondary = ('gTileset_JohtoRooms' if base=='rooms' else 'gTileset_Johto') if authored else meta['secondary_tileset']
         rows.extend(['    MapFiles {',f'        name: "{name}", width: {w}, height: {h},',
           f'        border_width: {BORDER_SIZES[name][0] if authored else meta["border_width"]},',
           f'        border_height: {BORDER_SIZES[name][1] if authored else meta["border_height"]},',
@@ -984,7 +975,7 @@ def build():
           '    },'])
     rows.append('];')
     write(ROOT/'crates/firered-data/src/johto_maps_gen.rs','\n'.join(rows)+'\n')
-    print(f'{len(NAMES)} maps; {len(ts.tiles)//64} hardware tiles; {len(ts.extra)} custom metatiles')
+    print(f'{len(NAMES)} maps; outdoor: {len(ts.tiles)//64} tiles / {len(ts.extra)} metatiles; rooms: {len(room_ts.tiles)//64} tiles / {len(room_ts.extra)} metatiles')
 
 
 if __name__=='__main__':

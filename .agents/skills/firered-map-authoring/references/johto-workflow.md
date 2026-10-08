@@ -7,6 +7,7 @@
 | 任务 | 入口 |
 | --- | --- |
 | 布局、素材、调色板、地形过渡、森林、门帧 | `firered/tools/build_johto_maps.py` |
+| 塔、洞口、桥阶、木构室内与家具 | `firered/tools/johto_landmark_art.py` |
 | 生成的地图、瓦片、调色板、门动画 | `firered/assets/johto/` |
 | 生成的地图与门动画注册表 | `firered/crates/firered-data/src/johto_maps_gen.rs`、`johto_doors_gen.rs` |
 | 独立试玩与共享行走、交互接入 | `firered/crates/firered-app/src/johto.rs` |
@@ -19,16 +20,17 @@
 ## 容易遗漏的实现约束
 
 - 素材使用 8×8 硬件瓦片、16×16 元瓦片与索引调色板。`Tileset.tile` 检查硬件瓦片预算，保留去重与预算检查。
-- 桔梗市批次的 common 瓦片已占 1021 / 1024；后续区域应拆分瓦片集或复用、去重素材，不能提高上限绕过引擎的 10 位索引限制。
-- 原生树木、草丛和部分花叶共用调色板 0；改树叶色阶会影响共享颜色。调色板 5 用于新绘室内地板，6 用于桔梗市紫色屋顶。调色板 10 的岸线与路牌使用不同色段，修改前检查实际索引。地图只支持 0–12 号调色板，不能新增第 13 号。其他分工查看 `Tileset.__init__`。
+- 室外使用 `common`，新绘公共室内使用独立的 `rooms`。生成器去重静态 General 瓦片、回收未引用位置，并保留动画写入范围。新增原生元瓦片前必须登记 `NATIVE_METATILES`；不要移动水面、岸线、花朵的动画目的位置。不能提高 1024 上限绕过引擎的 10 位索引限制。
+- 原生树木、草丛和部分花叶共用调色板 0；改树叶色阶会影响共享颜色。室外调色板 2 用于桥阶、3 用于洞口、6 用于桔梗市蓝灰屋顶；室内 5 用于木构与地板。调色板 10 的岸线与路牌使用不同色段，修改前检查实际索引。地图只支持 0–12 号调色板，不能新增第 13 号。其他分工查看 `Tileset.__init__` 和 `johto_landmark_art.py`。
 - `covered=True` 在此生成器中将物件放在前方人物下层；名称不能代替实际渲染验证。房屋按屋顶与立面分段，树冠与树根也有不同处理。
 - `TREE` 描述独立树的 2×3 组合；密林的 `Map.finish_forest` 采用 Pallet Town 的 2×2 重复组合。不要把两者的行距与收口规则混用。
 - `finish_outdoors` 接收 `(map, world_x, world_y)`，将六张室外地图组合成二维场景，再统一生成森林和过渡。尺寸和原点保持偶数，以对齐森林网格；空白陆地区域延续密林。连接的 `offset` 与世界坐标保持一致，并验证反向连接和周边场景。
 - 当前 `BORDER_PAD = 16`，每张地图保存周围场景，沿用可变尺寸 `border.bin` 格式。边界修复同时检查地图内部与图外，避免内部正确、镜头一靠边就露馅。
 - `Tileset.on_ground` 把已完成过渡的地面放在装饰下。跳台、花朵、草丛的行为与动画属性需要在换图时保留。
+- 岸线本身有透明前景和动态水面底层；桥扶手叠在岸线上时必须合成两个前景并保留水面底层，不能按普通不透明草地处理，否则透明区域会变黑。桥面、石阶、护墙同时核对宽度、中心线与碰撞。
 - `coast(direction)` 指定的是水面方向：封闭池塘的左岸用 `right`、上岸用 `down`；岛屿边缘朝外。检查四岸与角落的实际水陆像素，不能只看岸线是否存在。湖内新放的岛屿需单独补岸线。
 - 当前木门为右侧铰链、16×32 三帧开合素材。这是现有木门的实现，不是所有后续门的统一规格。
-- 使用 common 瓦片集的新绘室内仍注册为室内；不要用瓦片集判断是否室外。当前 `public_room` 底部出口使用 `0x65` 行为，楼梯使用 `0x61`；检查进入、离开和楼梯两端的可达性。室内夜间色调依据地图类型判断。
+- 使用 `rooms` 瓦片集的新绘室内注册为室内；不要用瓦片集判断是否室外。当前 `public_room` 底部出口使用 `0x65` 行为，楼梯使用 `0x61`；检查进入、离开和楼梯两端的可达性。室内夜间色调依据地图类型判断。
 
 ## 生成与定向检查
 
@@ -51,6 +53,7 @@ python3 tools/build_johto_maps.py --check
 | 森林拼接、图外接缝与海岸 | `cargo test -p firered-data johto_forest`、`cargo test -p firered-data johto_connected_surroundings`、`cargo test -p firered-data johto_cherrygrove_sea` |
 | 可见树间通路与民居侧边行走 | `cargo test -p firered-app johto_southeast_crown_path`、`cargo test -p firered-app johto_neighbor_house` |
 | 门资源与进出动画 | `cargo test -p firered-data johto_wooden_doors`、`cargo test -p firered-data johto_doors_resolve`、`cargo test -p firered-app johto_every_door` |
+| 桥阶、柱子、瓦片重排 | `cargo test -p firered-data johto_bridge_steps`、`cargo test -p firered-app johto_landmark_walkways`、`cargo test -p firered-data johto_repacked_tiles` |
 
 涉及多类行为或新增地图时，可运行两个包的 `johto` 测试集。纯素材调整通常使用生成一致性检查与实际画面验证即可；不要为固定色值添加脆弱测试。
 
