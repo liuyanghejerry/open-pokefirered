@@ -505,10 +505,11 @@ fn johto_northern_pond_shores_face_water_and_close_around_the_tower() {
 #[test]
 fn johto_public_rooms_have_walkable_stairs_and_npc_approaches() {
     let registry = MapRegistry::load_all();
-    for files in JOHTO_MAP_ASSETS
-        .iter()
-        .filter(|f| !f.show_map_name && f.secondary_tileset.starts_with("gTileset_Johto"))
-    {
+    for files in JOHTO_MAP_ASSETS.iter().filter(|f| {
+        !f.show_map_name
+            && f.secondary_tileset.starts_with("gTileset_Johto")
+            && !f.name.starts_with("Johto_SproutTower")
+    }) {
         let map = registry.get(files.name);
         let events = MapEvents::parse(map.events_json()).unwrap();
         let entry = &events.warps[0];
@@ -556,6 +557,82 @@ fn johto_public_rooms_have_walkable_stairs_and_npc_approaches() {
             );
         }
     }
+}
+
+#[test]
+fn johto_crystal_tower_partitioned_floors_are_reachable_through_their_stairs() {
+    let registry = MapRegistry::load_all();
+    let names = [
+        "Johto_SproutTower_1F",
+        "Johto_SproutTower_2F",
+        "Johto_SproutTower_3F",
+    ];
+    let maps = names.map(|name| registry.get(name));
+    let events = maps
+        .each_ref()
+        .map(|map| MapEvents::parse(map.events_json()).unwrap());
+    let mut queue = VecDeque::from([(0usize, 9, 14)]);
+    let mut seen = HashSet::from([(0usize, 9, 14)]);
+    while let Some((f, x, y)) = queue.pop_front() {
+        for (nx, ny) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+            if nx >= 0
+                && ny >= 0
+                && nx < 20
+                && ny < 16
+                && !maps[f].is_blocked(nx, ny)
+                && !events[f].objects.iter().any(|n| (n.x, n.y) == (nx, ny))
+                && seen.insert((f, nx, ny))
+            {
+                queue.push_back((f, nx, ny));
+            }
+        }
+        for w in events[f].warps.iter().filter(|w| (w.x, w.y) == (x, y)) {
+            if let Some(to) = names
+                .iter()
+                .position(|n| Some(*n) == w.dest_map_name.as_deref())
+            {
+                let (nx, ny) = events[to].warp_tile(w.dest_warp_id).unwrap();
+                if seen.insert((to, nx, ny)) {
+                    queue.push_back((to, nx, ny));
+                }
+            }
+        }
+    }
+    for f in 0..3 {
+        for warp in &events[f].warps {
+            assert!(
+                seen.contains(&(f, warp.x, warp.y)),
+                "{}: unreachable stair",
+                names[f]
+            );
+        }
+        for npc in &events[f].objects {
+            assert!(
+                seen.contains(&(f, npc.x, npc.y + 1)),
+                "{}: unreachable NPC",
+                names[f]
+            );
+        }
+        for statue in &events[f].bg_events {
+            assert!(
+                [
+                    (statue.x - 1, statue.y),
+                    (statue.x + 1, statue.y),
+                    (statue.x, statue.y + 1)
+                ]
+                .iter()
+                .any(|&(x, y)| seen.contains(&(f, x, y))),
+                "{}: unreachable statue",
+                names[f]
+            );
+        }
+    }
+    // Characteristic partitions must stay solid; these are not three open rooms.
+    assert!(maps[0].is_blocked(4, 5));
+    assert!(maps[1].is_blocked(9, 4));
+    assert!(maps[2].is_blocked(5, 9));
+    assert!(!maps[2].is_blocked(8, 9));
+    assert!(!maps[2].is_blocked(11, 9));
 }
 
 #[test]

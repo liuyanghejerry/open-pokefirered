@@ -6,6 +6,7 @@ No runtime overlay images: every surface is exported through the native
 from PIL import Image, ImageDraw
 from pathlib import Path
 import struct
+import json
 from functools import lru_cache
 
 ART = Path(__file__).resolve().parents[1] / 'assets/johto/source_art'
@@ -162,10 +163,19 @@ def bridge_materials(ts):
         if side=='right':im=im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         cheeks[side]=ts.picture(im,2,covered_from=0)
     barrier=Image.new('P',(16,16));d=ImageDraw.Draw(barrier)
-    d.rectangle((0,6,15,8),fill=11);d.line((0,6,15,6),fill=9)
-    d.rectangle((0,11,15,12),fill=12)
-    d.rectangle((3,3,7,15),fill=12);d.rectangle((4,4,6,14),fill=10)
-    d.line((4,3,6,3),fill=8)
+    # Bevelled sawn timber: two rails with shaded undersides, staggered grain,
+    # a visible post top, and iron pins at the mortise joints.
+    for y in (6,11):
+        d.rectangle((0,y,15,y+2),fill=11);d.line((0,y,15,y),fill=9)
+        d.line((0,y+2,15,y+2),fill=12)
+        d.line((9,y+1,12,y+1),fill=10);d.point((1,y+1),fill=8)
+    d.rectangle((3,3,8,15),fill=12);d.rectangle((4,4,7,14),fill=10)
+    d.line((4,4,4,13),fill=9);d.line((7,5,7,14),fill=11)
+    d.polygon([(3,3),(5,1),(8,2),(8,4),(4,4)],fill=9)
+    d.line((5,1,8,2),fill=8);d.line((4,4,7,4),fill=11)
+    d.line((5,8,5,10),fill=11);d.point((6,9),fill=9)
+    d.point((5,6),fill=13);d.point((6,7),fill=12)
+    d.point((5,11),fill=13);d.point((6,12),fill=12)
     return dict(deck=ts.picture(deck,2,covered_from=0),rails=rails,
                 barrier=ts.metatile(barrier,0,0,2,covered=True),
                 stairs=ts.picture(stairs,2,covered_from=0),cheeks=cheeks)
@@ -270,23 +280,91 @@ def room_prop(m,ts,x,y,pic,base_blocked=True):
             m.rect(x+dx,y+dy,1,1,tile,base_blocked and dy==len(pic)-1)
 
 
+def tower_materials(ts):
+    """Gen3 timber surfaces on Crystal's original 16px collision grid."""
+    result={}
+    for kind in ('h','v','j'):
+        im=Image.new('P',(16,16));d=ImageDraw.Draw(im)
+        if kind in ('h','j'):
+            d.rectangle((0,6,15,8),fill=1);d.line((0,6,15,6),fill=6)
+            for x in (1,9):
+                d.rectangle((x,2,x+5,13),fill=1)
+                d.rectangle((x+1,3,x+4,11),fill=3)
+                d.line((x+1,4,x+1,10),fill=6)
+                d.line((x+4,4,x+4,12),fill=2)
+                d.rectangle((x+1,1,x+4,3),fill=4)
+                d.line((x+2,1,x+3,1),fill=8)
+                d.point((x+3,9),fill=2)
+        if kind in ('v','j'):
+            d.rectangle((5,0,10,15),fill=1)
+            d.rectangle((6,0,9,15),fill=3);d.line((6,0,6,15),fill=6)
+            for y in (2,10):
+                d.rectangle((4,y,11,y+3),fill=2)
+                d.line((5,y,10,y),fill=6);d.line((5,y+1,10,y+1),fill=4)
+                d.point((9,y+2),fill=1)
+        result[kind]=ts.metatile(im,0,0,5,covered=True)
+    for kind in '1234':
+        im=Image.new('P',(16,16),15);d=ImageDraw.Draw(im)
+        for x in (4,12):
+            d.line((x,0,x,15),fill=2);d.line((x+1,0,x+1,15),fill=1)
+        for y in (4,10,15):
+            d.line((0,y,15,y),fill=4)
+            if y<15:d.line((0,y+1,15,y+1),fill=1)
+        # Thin edge beams distinguish the cut floor from an ordinary wood floor.
+        if kind in '12':
+            d.rectangle((0,0,15,2),fill=2);d.line((0,0,15,0),fill=6)
+        if kind in '13':
+            d.rectangle((0,0,2,15),fill=2);d.line((0,0,0,15),fill=6)
+        result[kind]=ts.metatile(im,0,0,5,covered=True)
+    core=Image.new('P',(32,48),15);d=ImageDraw.Draw(core)
+    # A beam passing through a dark upper opening; no exposed round log cap.
+    d.rectangle((0,0,31,47),fill=7);d.rectangle((2,2,29,19),fill=15)
+    body=atlas(ts,'column',(28,48),5).crop((2,12,26,38))
+    core.paste(body.resize((24,30),Image.Resampling.NEAREST),(4,18))
+    d.line((3,18,3,47),fill=1);d.line((4,19,4,46),fill=6)
+    d.line((27,18,27,47),fill=1);d.line((28,20,28,47),fill=7)
+    d.rectangle((3,19,28,22),fill=1);d.line((4,19,27,19),fill=4)
+    for x in (6,24):d.point((x,21),fill=8)
+    result['core']=ts.picture(core,5,covered_from=32)
+    down=Image.new('P',(16,16));d=ImageDraw.Draw(down)
+    d.rectangle((1,2,14,14),fill=7);d.rectangle((3,4,13,13),fill=15)
+    d.line((1,2,14,2),fill=6);d.line((1,3,1,13),fill=4)
+    for y,width in [(5,10),(8,8),(11,6)]:
+        d.line((3,y,3+width,y),fill=4);d.line((3,y+1,3+width,y+1),fill=1)
+    result['down']=ts.metatile(down,0,0,5,covered=True,behavior=0x61)
+    for i,color in enumerate([(110,49,42),(176,65,46),(220,92,58),(241,207,139)],11):
+        ts.color(8,i,color)
+    carpet=Image.new('P',(32,16));d=ImageDraw.Draw(carpet)
+    d.rectangle((0,2,31,15),fill=11);d.rectangle((1,2,30,14),fill=14)
+    d.rectangle((2,3,29,14),fill=12);d.rectangle((3,4,28,13),fill=13)
+    d.line((3,14,28,14),fill=11)
+    result['exit']=[[ts.metatile(carpet,x,0,8,covered=True,behavior=0x65)for x in (0,16)]]
+    painting=Image.new('P',(32,16),1);d=ImageDraw.Draw(painting)
+    d.rectangle((1,1,30,14),fill=6);d.rectangle((3,2,28,13),fill=7)
+    d.rectangle((5,3,26,12),fill=9)
+    d.arc((9,4,19,10),0,330,fill=3,width=2);d.line((16,8,17,11),fill=2)
+    d.line((13,10,19,10),fill=3)
+    result['painting']=ts.picture(painting,5,covered_from=0)
+    return result
+
+
 def tower_room(m,ts,art,floor):
-    for y in range(m.h):
-        for x in range(m.w):m.rect(x,y,1,1,art['floors'][(y%4)*4+x%4])
-    for x in range(0,m.w,2):m.stamp(x,0,art['walls'])
-    m.rect(0,2,1,m.h-2,art['side'],True)
-    m.rect(m.w-1,2,1,m.h-2,art['side_right'],True)
-    m.rect(0,m.h-1,m.w,1,art['front'],True)
-    for x in [2,10]:m.stamp(x,0,art['lamp'])
-    m.stamp(6,0,art['scroll'])
-    # The center column retains a clear walking aisle on all sides.
-    for x,y,pic in [(6,5,art['column']),*[(x,5,art['small_column']) for x in [2,10]]]:
-        room_prop(m,ts,x,y,pic)
-    # Match Crystal's statue groups in this smaller trial layout: two by the
-    # 1F entrance, one on 2F's south side, two pairs on the top floor.
-    statues={1:[(4,10),(9,10)],2:[(9,10)],3:[(4,2),(9,2),(4,10),(9,10)]}[floor]
-    for x,y in statues:room_prop(m,ts,x,y,art['statue'])
-    if floor==3:
-        m.stamp(5,2,art['rug'],False);m.stamp(7,2,art['rug'],False)
-    m.stamp(6,12,art['rug'],False)
-    return [(x,y+1) for x,y in statues]
+    source=json.loads((ART.parent/'source_maps/sprout-tower-crystal.json').read_text())
+    spec=source['floors'][floor-1]
+    assert (m.w,m.h)==(source['width'],source['height'])
+    for y,row in enumerate(spec['layout']):
+        for x,kind in enumerate(row):
+            ground=art['floors'][(y%4)*4+x%4]
+            tile=ground;blocked=kind not in '.UD<>'
+            if kind=='#':tile=art['void']
+            elif kind in 'hvj1234':tile=ts.on_ground(art['tower'][kind],ground)
+            elif kind=='U':tile=ts.on_ground(art['stair_warp'],ground)
+            elif kind=='D':tile=ts.on_ground(art['tower']['down'],ground)
+            elif kind in '<>':tile=ts.on_ground(art['tower']['exit'][0]['<>'.index(kind)],ground)
+            elif kind in 'Ss':
+                if y==0:ground=ts.on_ground(art['tower']['h'],ground)
+                tile=ts.on_ground(art['statue']['Ss'.index(kind)][0],ground)
+            elif kind in '[]':tile=art['tower']['painting'][0]['[]'.index(kind)]
+            m.rect(x,y,1,1,tile,blocked)
+    m.stamp(9,6,art['tower']['core'])
+    return spec

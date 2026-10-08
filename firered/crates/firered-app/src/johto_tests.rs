@@ -582,47 +582,106 @@ fn johto_northern_connections_work_in_both_directions_with_offsets() {
     }
 }
 
+// Walk the actual controls along a collision-aware route. Other stair tiles are
+// excluded so the test cannot silently take a shortcut through another floor.
+fn walk_tower_path(game: &mut FireRedGame, goal: (i32, i32), destination: Option<&str>) {
+    use std::collections::{HashMap, VecDeque};
+    let events = MapEvents::parse(game.map.events_json()).unwrap();
+    let start = game.actor.tile();
+    let mut queue = VecDeque::from([start]);
+    let mut prev = HashMap::from([(start, (start, GbButton::Up))]);
+    while let Some((x, y)) = queue.pop_front() {
+        if (x, y) == goal {
+            break;
+        }
+        for (nx, ny, key) in [
+            (x - 1, y, GbButton::Left),
+            (x + 1, y, GbButton::Right),
+            (x, y - 1, GbButton::Up),
+            (x, y + 1, GbButton::Down),
+        ] {
+            if nx < 0
+                || ny < 0
+                || nx >= 20
+                || ny >= 16
+                || game.map.is_blocked(nx, ny)
+                || events.objects.iter().any(|n| (n.x, n.y) == (nx, ny))
+                || ((nx, ny) != goal && events.warps.iter().any(|w| (w.x, w.y) == (nx, ny)))
+                || prev.contains_key(&(nx, ny))
+            {
+                continue;
+            }
+            prev.insert((nx, ny), ((x, y), key));
+            queue.push_back((nx, ny));
+        }
+    }
+    assert!(
+        prev.contains_key(&goal),
+        "{}: no walking route from {start:?} to {goal:?}",
+        game.map.name()
+    );
+    let mut steps = Vec::new();
+    let mut tile = goal;
+    while tile != start {
+        let (from, key) = prev[&tile];
+        steps.push((tile, key));
+        tile = from;
+    }
+    steps.reverse();
+    for (tile, key) in steps {
+        if tile == goal && destination.is_some() {
+            walk_through_door(game, key, destination.unwrap());
+        } else {
+            hold(game, key, 16);
+            idle(game, 24);
+            assert_eq!(
+                game.actor.tile(),
+                tile,
+                "{}: walk step failed",
+                game.map.name()
+            );
+        }
+    }
+}
+
 #[test]
 fn johto_sprout_tower_ladders_round_trip_and_elder_can_be_read() {
-    let mut game = FireRedGame::new("Johto_SproutTower_1F").unwrap();
-    for floor in 1..3 {
-        // The compact staircase must not leave the old two-tile collision.
-        enter(&mut game, &format!("Johto_SproutTower_{floor}F"), 12, 4);
-        hold(&mut game, GbButton::Up, 16);
-        idle(&mut game, 24);
-        assert_eq!(game.actor.tile(), (12, 3));
-        enter(&mut game, &format!("Johto_SproutTower_{floor}F"), 10, 3);
-        walk_through_door(
-            &mut game,
-            GbButton::Right,
-            &format!("Johto_SproutTower_{}F", floor + 1),
-        );
-        assert_eq!(game.actor.tile(), (2, 10));
-        hold(&mut game, GbButton::Down, 16);
-        idle(&mut game, 24);
+    let mut game = FireRedGame::new("Johto_VioletCity").unwrap();
+    enter(&mut game, "Johto_VioletCity", 23, 8);
+    walk_through_door(&mut game, GbButton::Up, "Johto_SproutTower_1F");
+    // Crystal's climb returns through 1F's northern corridor before it reaches
+    // 2F's southern landing. The old three interchangeable rooms lost this route.
+    for (goal, dest) in [
+        ((6, 4), "Johto_SproutTower_2F"),
+        ((17, 3), "Johto_SproutTower_1F"),
+        ((2, 6), "Johto_SproutTower_2F"),
+        ((10, 14), "Johto_SproutTower_3F"),
+    ] {
+        walk_tower_path(&mut game, goal, Some(dest));
         assert_eq!(
             game.actor.tile(),
-            (2, 11),
-            "control did not unlock after ladder"
+            goal,
+            "stair must arrive at its matching landing"
         );
     }
-    enter(&mut game, "Johto_SproutTower_3F", 6, 3);
+    walk_tower_path(&mut game, (10, 3), None);
     game.actor.set_facing(Direction::Up);
     act(&mut game);
     assert!(
         game.dialogue.is_some(),
-        "elder cannot be reached from the main aisle"
+        "elder cannot be reached through the central aisle"
     );
     game.dialogue = None;
-    for floor in (2..=3).rev() {
-        enter(&mut game, &format!("Johto_SproutTower_{floor}F"), 2, 11);
-        walk_through_door(
-            &mut game,
-            GbButton::Up,
-            &format!("Johto_SproutTower_{}F", floor - 1),
-        );
-        assert_eq!(game.actor.tile(), (11, 3));
+    for (goal, dest) in [
+        ((10, 14), "Johto_SproutTower_2F"),
+        ((2, 6), "Johto_SproutTower_1F"),
+        ((17, 3), "Johto_SproutTower_2F"),
+        ((6, 4), "Johto_SproutTower_1F"),
+        ((9, 15), "Johto_VioletCity"),
+    ] {
+        walk_tower_path(&mut game, goal, Some(dest));
     }
+    assert_eq!(game.actor.tile(), (23, 8));
 }
 
 #[test]
@@ -638,30 +697,32 @@ fn johto_tower_statues_can_be_read_without_hiding_or_trapping_players() {
             .iter()
             .filter(|e| e.script == "Johto_Statue")
         {
-            enter(&mut game, &name, statue.x, statue.y + 1);
-            for facing in [
+            // Southern statues sit on the map's last row in Crystal; inspect
+            // those from the side, while the northern pair is approached below.
+            let (x, y, facing, key) = if statue.y == 15 {
+                (statue.x - 1, statue.y, Direction::Right, GbButton::Right)
+            } else {
+                (statue.x, statue.y + 1, Direction::Up, GbButton::Up)
+            };
+            enter(&mut game, &name, x, y);
+            for direction in [
                 Direction::Up,
                 Direction::Down,
                 Direction::Left,
                 Direction::Right,
             ] {
-                game.actor.place(statue.x, statue.y + 1, facing);
+                game.actor.place(x, y, direction);
                 assert_player_visible(&mut game, false);
             }
-            game.actor.set_facing(Direction::Up);
-            hold(&mut game, GbButton::Up, 16);
+            game.actor.set_facing(facing);
+            hold(&mut game, key, 16);
             idle(&mut game, 24);
-            assert_eq!(game.actor.tile(), (statue.x, statue.y + 1));
+            assert_eq!(game.actor.tile(), (x, y));
             act(&mut game);
             assert!(game.dialogue.is_some(), "{name}: cannot examine the statue");
             game.dialogue = None;
             checked += 1;
         }
-        // Removing a bookcase must restore its visible floor to walkable space.
-        enter(&mut game, &name, 1, 4);
-        hold(&mut game, GbButton::Up, 16);
-        idle(&mut game, 24);
-        assert_eq!(game.actor.tile(), (1, 3));
     }
     assert_eq!(
         checked, 7,
@@ -688,16 +749,12 @@ fn johto_landmark_walkways_and_column_fronts_keep_players_visible() {
         "closed cave barrier is passable"
     );
     for floor in 1..=3 {
-        for (x, y) in [
-            (6, 8),
-            (7, 8),
-            (2, 8),
-            (3, 8),
-            (4, 12),
-            (5, 12),
-            (10, 12),
-            (11, 12),
-        ] {
+        let fronts: &[(i32, i32)] = match floor {
+            1 => &[(10, 9), (5, 3), (2, 9)],
+            2 => &[(9, 9), (10, 9), (5, 14)],
+            _ => &[(9, 9), (10, 9), (5, 7)],
+        };
+        for &(x, y) in fronts {
             enter(&mut game, &format!("Johto_SproutTower_{floor}F"), x, y);
             assert!(!game.map.is_blocked(x, y));
             for direction in [
