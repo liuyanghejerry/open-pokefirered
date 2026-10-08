@@ -218,6 +218,54 @@ def bellsprout_statue(ts):
     return ts.picture(im,8,covered_from=16)
 
 
+def timber_floor():
+    """A periodic 64px floor: intact planks, staggered ends, grain inside boards.
+
+    Draw whole boards beyond both horizontal edges. Cropping a sampled atlas,
+    or copying its outer pixels, cannot align the joints inside a repeat.
+    """
+    im=Image.new('P',(64,64),3);d=ImageDraw.Draw(im)
+    for row,offset in enumerate((0,20,8,28,16,4,24,12)):
+        y=row*8
+        for board in range(-2,3):
+            x=offset+board*32
+            d.rectangle((x,y,x+31,y+7),fill=3)
+            d.line((x+1,y,x+31,y),fill=4)
+            d.line((x,y+7,x+31,y+7),fill=2)
+            d.line((x,y,x,y+6),fill=2)
+            d.line((x+1,y+1,x+1,y+5),fill=4)
+            # Shallow, connected grain follows the board; never crosses a joint.
+            shift=(row+(board%2)*3)%4
+            d.line([(x+4,y+4),(x+9+shift,y+4),(x+11+shift,y+3),
+                    (x+19+shift,y+3)],fill=5)
+            d.line((x+6+shift,y+2,x+12+shift,y+2),fill=4)
+            d.line((x+23,y+5,x+28,y+5),fill=5)
+    return im
+
+
+def timber_stairs(ts,down=False):
+    """One actor-wide stairwell with unbroken stringers and complete treads."""
+    im=Image.new('P',(16,16));d=ImageDraw.Draw(im)
+    d.rectangle((2,0,13,14),fill=15)
+    for y in (4,8,12):
+        inset=(12-y)//4 if down else 0
+        d.line((3+inset,y,12-inset,y),fill=6)
+        d.line((3+inset,y+1,12-inset,y+1),fill=4)
+        d.line((3+inset,y+2,12-inset,y+2),fill=2)
+    for x in (0,13):
+        d.rectangle((x,2,x+2,15),fill=1)
+        d.line((x,3,x,14),fill=6)
+        d.line((x+1,3,x+1,14),fill=3)
+        d.line((x,2,x+2,2),fill=4)
+        d.point((x+1,12),fill=2)
+    if down:
+        d.line((1,0,14,0),fill=6);d.line((2,1,13,1),fill=1)
+    else:
+        d.line((13,0,15,0),fill=6);d.line((14,1,14,2),fill=3)
+    d.line((3,15,12,15),fill=1)
+    return ts.metatile(im,0,0,5,covered=True,behavior=0x61)
+
+
 def room_materials(ts):
     palette(ts,5,[(0,0,0),(91,61,38),(133,86,47),(162,115,63),(180,138,82),
                   (148,107,58),(206,163,96),(51,40,33),(213,191,145),
@@ -228,10 +276,7 @@ def room_materials(ts):
                   (43,86,78),(206,163,96),(51,40,33),(213,191,145),
                   (239,221,178),(51,92,142),(85,147,199),(32,55,87),
                   (84,126,80),(165,176,103),(21,30,43)])
-    floor=atlas(ts,'floor',(64,64),5,tuple(range(1,10)))
-    # Join the texture without drawing long grid lines through staggered boards.
-    for y in range(64):floor.putpixel((0,y),floor.getpixel((63,y)))
-    for x in range(64):floor.putpixel((x,0),floor.getpixel((x,63)))
+    floor=timber_floor()
     pattern=ts.picture(floor,5,covered_from=0)
     floors=[tile for row in pattern for tile in row]
     wall=atlas(ts,'wall',(32,32),5)
@@ -249,16 +294,16 @@ def room_materials(ts):
     scroll=opaque_panel(atlas(ts,'scroll',(32,32),4))
     # One 16px-wide stair opening, scaled against an OW actor. The previous
     # 2x2 stamp made both the stairwell and its collision twice as wide.
-    ladder=atlas(ts,'stairs',(16,16),5)
-    ladder_bg=opaque_panel(ladder,15)
-    stair_warp=ts.metatile(ladder_bg,0,0,5,covered=True,behavior=0x61)
+    stair_warp=timber_stairs(ts)
     rug=Image.new('P',(32,16),1);d=ImageDraw.Draw(rug)
     d.rectangle((1,1,30,14),fill=6);d.rectangle((3,2,28,12),fill=8)
     for y in range(3,13,2):
         for x in range(4,29,3):d.point((x,y),fill=4)
     d.line((3,13,28,13),fill=2)
     mat=ts.picture(rug,5,covered_from=0)
-    exit_im=floor.crop((32,32,48,48));d=ImageDraw.Draw(exit_im)
+    # Gym / school exit is at (6,13): preserve that cell's 4x4 floor phase
+    # above the threshold rather than inserting a mismatched partial plank.
+    exit_im=floor.crop((32,16,48,32));d=ImageDraw.Draw(exit_im)
     d.rectangle((0,4,15,15),fill=1);d.line((0,5,15,5),fill=6)
     d.polygon([(5,9),(10,9),(8,12)],fill=8)
     void=Image.new('P',(16,16),15)
@@ -296,12 +341,17 @@ def tower_materials(ts):
                 d.line((x+2,1,x+3,1),fill=8)
                 d.point((x+3,9),fill=2)
         if kind in ('v','j'):
+            # A 14px footprint reads as the blocked 16px cell. The former
+            # 6px rail left a broad strip of apparently walkable floor.
+            d.rectangle((1,0,14,15),fill=2)
+            d.rectangle((2,0,13,15),fill=3)
+            d.line((2,0,2,15),fill=4);d.line((13,0,13,15),fill=1)
             d.rectangle((5,0,10,15),fill=1)
-            d.rectangle((6,0,9,15),fill=3);d.line((6,0,6,15),fill=6)
+            d.rectangle((6,0,9,15),fill=4);d.line((6,0,6,15),fill=6)
             for y in (2,10):
-                d.rectangle((4,y,11,y+3),fill=2)
-                d.line((5,y,10,y),fill=6);d.line((5,y+1,10,y+1),fill=4)
-                d.point((9,y+2),fill=1)
+                d.rectangle((1,y,14,y+3),fill=1)
+                d.line((2,y,13,y),fill=6);d.line((2,y+1,12,y+1),fill=4)
+                d.line((2,y+2,12,y+2),fill=3);d.point((11,y+2),fill=2)
         result[kind]=ts.metatile(im,0,0,5,covered=True)
     for kind in '1234':
         im=Image.new('P',(16,16),15);d=ImageDraw.Draw(im)
@@ -326,12 +376,7 @@ def tower_materials(ts):
     d.rectangle((3,19,28,22),fill=1);d.line((4,19,27,19),fill=4)
     for x in (6,24):d.point((x,21),fill=8)
     result['core']=ts.picture(core,5,covered_from=32)
-    down=Image.new('P',(16,16));d=ImageDraw.Draw(down)
-    d.rectangle((1,2,14,14),fill=7);d.rectangle((3,4,13,13),fill=15)
-    d.line((1,2,14,2),fill=6);d.line((1,3,1,13),fill=4)
-    for y,width in [(5,10),(8,8),(11,6)]:
-        d.line((3,y,3+width,y),fill=4);d.line((3,y+1,3+width,y+1),fill=1)
-    result['down']=ts.metatile(down,0,0,5,covered=True,behavior=0x61)
+    result['down']=timber_stairs(ts,down=True)
     for i,color in enumerate([(110,49,42),(176,65,46),(220,92,58),(241,207,139)],11):
         ts.color(8,i,color)
     carpet=Image.new('P',(32,16));d=ImageDraw.Draw(carpet)
@@ -340,11 +385,21 @@ def tower_materials(ts):
     d.line((3,14,28,14),fill=11)
     result['exit']=[[ts.metatile(carpet,x,0,8,covered=True,behavior=0x65)for x in (0,16)]]
     painting=Image.new('P',(32,16),1);d=ImageDraw.Draw(painting)
-    d.rectangle((1,1,30,14),fill=6);d.rectangle((3,2,28,13),fill=7)
-    d.rectangle((5,3,26,12),fill=9)
-    d.arc((9,4,19,10),0,330,fill=3,width=2);d.line((16,8,17,11),fill=2)
-    d.line((13,10,19,10),fill=3)
-    result['painting']=ts.picture(painting,5,covered_from=0)
+    d.rectangle((1,1,30,14),fill=6);d.rectangle((2,2,29,13),fill=8)
+    d.rectangle((3,2,28,12),fill=9);d.line((2,14,29,14),fill=2)
+    # Crystal's Bellsprout portrait: yellow bell, dark mouth, curved stem and
+    # paired green leaves, readable even on the original 32x16 wall panel.
+    portrait=[
+        '    ooooo      ', '  oo.....o     ', ' oo.......oo   ',
+        ' o..k.....o.k  ', '  oooooooo.k.k ', '      s  oo.k  ',
+        '  ggggs    oo  ', ' gg..gssggg    ', '   gggsg..gg   ',
+        '      sggg     ', '     s ss      ',
+    ]
+    inks={'o':2,'.':6,'k':7,'s':2,'g':13}
+    for y,row in enumerate(portrait):
+        for x,c in enumerate(row):
+            if c!=' ':painting.putpixel((8+x,2+y),14 if c=='.' and y>5 else inks[c])
+    result['painting']=ts.picture(painting,4,covered_from=0)
     return result
 
 
@@ -362,7 +417,8 @@ def tower_room(m,ts,art,floor):
             elif kind=='D':tile=ts.on_ground(art['tower']['down'],ground)
             elif kind in '<>':tile=ts.on_ground(art['tower']['exit'][0]['<>'.index(kind)],ground)
             elif kind in 'Ss':
-                if y==0:ground=ts.on_ground(art['tower']['h'],ground)
+                if y==0:
+                    ground=ts.flatten_ground(ts.on_ground(art['tower']['h'],ground))
                 tile=ts.on_ground(art['statue']['Ss'.index(kind)][0],ground)
             elif kind in '[]':tile=art['tower']['painting'][0]['[]'.index(kind)]
             m.rect(x,y,1,1,tile,blocked)

@@ -23,6 +23,10 @@ SHOTS = [
     ('gen3-house-stairs', 'PalletTown_PlayersHouse_1F', '9,2'),
     ('gen3-tower-stairs', 'PokemonTower_1F', '17,9'),
     ('gym', 'Johto_VioletCity', '18,18'),
+    ('tower-railings', 'Johto_SproutTower_1F', '5,6'),
+    ('tower-portrait', 'Johto_SproutTower_3F', '9,2'),
+    ('gym-floor', 'Johto_VioletGym', '6,10'),
+    ('school-floor', 'Johto_EarlsAcademy', '6,10'),
 ]
 
 
@@ -31,6 +35,7 @@ def render(output, binary):
     for name, world, spawn in SHOTS:
         subprocess.run([
             str(binary), '--map', world, '--spawn='+spawn, '--frames', '120',
+            *(['--hold','left'] if name=='tower-railings' else []),
             '--screenshot', str(output/(name+'.png')),
         ], check=True)
 
@@ -104,6 +109,20 @@ def render(output, binary):
         x=8+i*736;draw.text((x,8),label,fill='white')
         exterior.paste(Image.open(output/(name+'.png')).resize((720,480),Image.Resampling.NEAREST),(x,32))
     exterior.save(output/'johto-violet-details.png')
+    timber=Image.new('RGB',(1488,712),'#19242b');draw=ImageDraw.Draw(timber)
+    for i,(name,label) in enumerate([
+        ('room','Continuous staggered planks'),
+        ('tower-stairs','Complete stair treads / stringers'),
+        ('tower-railings','Railing footprint beside the player'),
+        ('tower-portrait','Bellsprout portrait / layered statue background'),
+        ('gym-floor','Shared timber floor / Violet Gym'),
+        ('school-floor','Shared timber floor / Academy'),
+    ]):
+        x,y=8+i%3*496,8+i//3*352
+        draw.text((x,y),label,fill='white')
+        shot=Image.open(output/(name+'.png'))
+        timber.paste(shot.resize((480,320),Image.Resampling.NEAREST),(x,y+20))
+    timber.save(output/'johto-tower-timber-details.png')
     tower_layout_review(output,binary)
 
 
