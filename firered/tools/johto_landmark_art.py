@@ -171,6 +171,43 @@ def bridge_materials(ts):
                 stairs=ts.picture(stairs,2,covered_from=0),cheeks=cheeks)
 
 
+def bellsprout_statue(ts):
+    """Crystal's 16x32 Bellsprout silhouette, shaded in bronze over a stone base.
+
+    Shape reference: pret/pokecrystal gfx/tilesets/tower.png, as assembled in
+    SproutTower1F.blk. Keep the bell mouth, paired leaves and separate pedestal;
+    this is a native pixel grid, not a scaled generic temple ornament.
+    """
+    palette(ts,8,[(0,0,0),(65,70,43),(131,107,51),(188,161,85),
+                  (232,215,141),(208,183,106),(165,137,66),
+                  (57,68,69),(94,111,112),(151,165,158),(213,223,207),
+                  (0,0,0),(0,0,0),(0,0,0),(0,0,0),(0,0,0)])
+    rows=[
+        '      ####      ', '    ##....##    ', '   #........#   ',
+        '  #.o.o.o.oo.#  ', ' #oo.o.o.oooox# ', ' #oooooooooooo# ',
+        '#xoooooooooooox#', '#xoo#oooooo#oox#', '#xxooooooooooxx#',
+        '#xxooooooooooxx#', ' #xoooooooooox# ', ' #xxooooooooxx# ',
+        '  #xxo####oxx#  ', '   #x#.oox#x#   ', '#####ox##xx#####',
+        '#..o#xx##xx#xxx#', ' #oox#xxxx#xxx# ', '  ##xx#####x##  ',
+        '    ###xxx##    ', '  ###xx#o.x###  ', ' #oo#o.x#xx#oo# ',
+        '#o.oo#oox##ooxo#', '#o.ooo#xxx#ooxo#', '##o.ooo###ooxo##',
+        '#.#oooooooooo#x#', '#..##########xx#', '#..ooooooooooxx#',
+        '#..ooooooooooxx#', '#..ooooooooooxx#', ' #.oooooooooox# ',
+        '  #oooooooooo#  ', '   ##########   ',
+    ]
+    im=Image.new('P',(16,32))
+    for y,row in enumerate(rows):
+        assert len(row)==16
+        inks={'#':1,'x':2,'o':3,'.':4} if y<24 else {'#':7,'x':8,'o':9,'.':10}
+        for x,c in enumerate(row):
+            if c==' ':continue
+            ink=inks[c]
+            if ink==3 and x<5:ink=5
+            elif ink==3 and x>10:ink=6
+            im.putpixel((x,y),ink)
+    return ts.picture(im,8,covered_from=16)
+
+
 def room_materials(ts):
     palette(ts,5,[(0,0,0),(91,61,38),(133,86,47),(162,115,63),(180,138,82),
                   (148,107,58),(206,163,96),(51,40,33),(213,191,145),
@@ -200,12 +237,11 @@ def room_materials(ts):
     small=Image.new('P',(32,48));small.paste(column.resize((20,48),Image.Resampling.NEAREST),(6,0))
     lamp=opaque_panel(atlas(ts,'lamp',(32,32),5))
     scroll=opaque_panel(atlas(ts,'scroll',(32,32),4))
-    book=atlas(ts,'bookshelf',(32,32),4)
-    ladder=atlas(ts,'stairs',(32,32),5)
-    # Full stair tile background is the dark stairwell, not outdoor grass.
+    # One 16px-wide stair opening, scaled against an OW actor. The previous
+    # 2x2 stamp made both the stairwell and its collision twice as wide.
+    ladder=atlas(ts,'stairs',(16,16),5)
     ladder_bg=opaque_panel(ladder,15)
-    stairs=ts.picture(ladder_bg,5,covered_from=0)
-    stair_warp=ts.add_metatile(ts.extra[stairs[1][0]-640],(1<<29)|0x61)
+    stair_warp=ts.metatile(ladder_bg,0,0,5,covered=True,behavior=0x61)
     rug=Image.new('P',(32,16),1);d=ImageDraw.Draw(rug)
     d.rectangle((1,1,30,14),fill=6);d.rectangle((3,2,28,12),fill=8)
     for y in range(3,13,2):
@@ -222,7 +258,7 @@ def room_materials(ts):
                 front=ts.metatile(front,0,0,5,covered=True),
                 column=ts.picture(big,5,covered_from=32),small_column=ts.picture(small,5,covered_from=32),
                 lamp=ts.picture(lamp,5,covered_from=0),scroll=ts.picture(scroll,4,covered_from=0),
-                bookshelf=ts.picture(book,4,covered_from=16),stairs=stairs,stair_warp=stair_warp,
+                statue=bellsprout_statue(ts),stair_warp=stair_warp,
                 mat=mat[0][0],rug=mat,exit=ts.metatile(exit_im,0,0,5,covered=True,behavior=0x65),
                 void=ts.metatile(void,0,0,5,covered=True))
 
@@ -243,12 +279,14 @@ def tower_room(m,ts,art,floor):
     m.rect(0,m.h-1,m.w,1,art['front'],True)
     for x in [2,10]:m.stamp(x,0,art['lamp'])
     m.stamp(6,0,art['scroll'])
-    room_prop(m,ts,1,2,art['bookshelf'])
     # The center column retains a clear walking aisle on all sides.
-    for x,y,pic in [(6,5,art['column']),*[(x,y,art['small_column']) for x,y in [(2,5),(10,5),(4,9),(10,9)]]]:
+    for x,y,pic in [(6,5,art['column']),*[(x,5,art['small_column']) for x in [2,10]]]:
         room_prop(m,ts,x,y,pic)
-    if floor==2:
-        room_prop(m,ts,8,9,art['bookshelf'])
+    # Match Crystal's statue groups in this smaller trial layout: two by the
+    # 1F entrance, one on 2F's south side, two pairs on the top floor.
+    statues={1:[(4,10),(9,10)],2:[(9,10)],3:[(4,2),(9,2),(4,10),(9,10)]}[floor]
+    for x,y in statues:room_prop(m,ts,x,y,art['statue'])
     if floor==3:
         m.stamp(5,2,art['rug'],False);m.stamp(7,2,art['rug'],False)
     m.stamp(6,12,art['rug'],False)
+    return [(x,y+1) for x,y in statues]

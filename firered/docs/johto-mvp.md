@@ -42,6 +42,22 @@
 
 ### 地标美术更新（2026-10-08）
 
+塔内最新修正见[楼梯与七座喇叭芽雕像实机图](images/johto-tower-stairs-and-statues.png)。
+按《水晶》原始地图移除了三层的书架，补回铜色喇叭芽与灰色石座：一层入口两侧两座、
+二层南侧一座、三层南北各两座。摆放关系适配现有 14×14 试玩房间；圆头、喇叭嘴、
+两片叶子与石座使用原版 16×32 像素轮廓，增加铜色明暗。雕像可调查，底座阻挡，
+前方人物完整显示。原版依据：[一层](https://github.com/pret/pokecrystal/blob/master/maps/SproutTower1F.asm)、
+[二层](https://github.com/pret/pokecrystal/blob/master/maps/SproutTower2F.asm)、
+[三层](https://github.com/pret/pokecrystal/blob/master/maps/SproutTower3F.asm)、
+[原生塔素材](https://github.com/pret/pokecrystal/blob/master/gfx/tilesets/tower.png)。
+
+楼梯从 32×32 改为单格 16×16，撤销旧外框占用的碰撞格，保持既有上下楼坐标。
+[尺度对照](images/johto-tower-stair-scale.png)包含火红主角家、宝可梦塔与当前楼梯的同倍率实际渲染。
+移开了入口附近两根辅助柱，给雕像和通道留出空间；中心柱与两侧支柱保留。
+已检查七座雕像前方四朝向、调查与阻挡、楼梯旁通行、三层往返和入口可达性。
+
+以下为第二次材质调整记录，旧概念图中的书架已按上述原版核对结果移除：
+
 第二次材质调整以[原画与实机并排对照](images/johto-landmarks-v2-comparison.png)验收。
 塔、木构室内和桥阶从确认的设计稿提取独立素材，经过固定尺寸采样、透明边缘处理及
 每组 15 色量化，再输出原生瓦片。保留三层弯曲屋檐之间的木构墙面、瓦垄、柱面与石座、

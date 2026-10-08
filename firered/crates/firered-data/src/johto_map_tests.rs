@@ -544,6 +544,17 @@ fn johto_public_rooms_have_walkable_stairs_and_npc_approaches() {
                 files.name
             );
         }
+        for statue in events
+            .bg_events
+            .iter()
+            .filter(|e| e.script == "Johto_Statue")
+        {
+            assert!(
+                seen.contains(&(statue.x, statue.y + 1)),
+                "{}: inaccessible statue",
+                files.name
+            );
+        }
     }
 }
 

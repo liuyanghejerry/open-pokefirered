@@ -23,6 +23,14 @@
       "text": "A tall tower needs a strong heart.\\nWatch the central pillar as you climb."
     }
   ],
-  "bg_events": [],
+  "bg_events": [
+    {
+      "type": "sign",
+      "x": 9,
+      "y": 11,
+      "text": "A majestic BELLSPROUT statue.",
+      "script": "Johto_Statue"
+    }
+  ],
   "connections": []
 }

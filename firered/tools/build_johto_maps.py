@@ -779,7 +779,9 @@ def northern_maps(ts,road,sign_tile):
 
 def public_room(ts,art,name,kind,dest,index,up=None,down=None):
     m=Map(name,14,14,art['wood'])
-    if kind=='tower':tower_room(m,ts,art,int(name[-2]))
+    if kind=='tower':
+        for x,y in tower_room(m,ts,art,int(name[-2])):
+            sign(m.e,x,y,'A majestic BELLSPROUT statue.',script='Johto_Statue')
     else:
         for y in range(14):
             for x in range(14):m.rect(x,y,1,1,art['floors'][(y%4)*4+x%4])
@@ -789,9 +791,9 @@ def public_room(ts,art,name,kind,dest,index,up=None,down=None):
     if down is None:
         m.rect(6,13,1,1,art['exit']);warp(m.e,6,13,dest,index)
     else:
-        m.stamp(2,9,art['stairs']);m.rect(2,10,1,1,art['stair_warp']);warp(m.e,2,10,down,1)
+        m.rect(2,10,1,1,art['stair_warp']);warp(m.e,2,10,down,1)
     if up:
-        m.stamp(11,2,art['stairs']);m.rect(11,3,1,1,art['stair_warp']);warp(m.e,11,3,up,0)
+        m.rect(11,3,1,1,art['stair_warp']);warp(m.e,11,3,up,0)
     if kind=='tower':
         npc(m.e,'GENTLEMAN',8,3,'A tall tower needs a strong heart.\\nWatch the central pillar as you climb.')
         if not up:npc(m.e,'OLD_MAN_1',6,2,'You reached the top of SPROUT TOWER.\\pThank you for exploring this map batch!')

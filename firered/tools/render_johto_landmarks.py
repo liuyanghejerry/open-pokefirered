@@ -15,6 +15,13 @@ SHOTS = [
     ('room2', 'Johto_SproutTower_2F', '6,8'),
     ('room3', 'Johto_SproutTower_3F', '6,4'),
     ('gen3-cave', 'Route10', '8,21'),
+    ('tower-stairs', 'Johto_SproutTower_1F', '10,3'),
+    ('tower-statue', 'Johto_SproutTower_1F', '5,11'),
+    ('tower-south1', 'Johto_SproutTower_1F', '6,9'),
+    ('tower-south2', 'Johto_SproutTower_2F', '6,9'),
+    ('tower-south3', 'Johto_SproutTower_3F', '6,9'),
+    ('gen3-house-stairs', 'PalletTown_PlayersHouse_1F', '9,2'),
+    ('gen3-tower-stairs', 'PokemonTower_1F', '17,9'),
 ]
 
 
@@ -59,6 +66,36 @@ def render(output, binary):
         shot = Image.open(output/(name+'.png'))
         board.paste(shot.resize((480, 320), Image.Resampling.NEAREST), (536, y+42))
     board.save(output/'johto-landmarks-v2-comparison.png')
+
+    # Audit all statue groups and compact stairs at the same actual game scale.
+    details = Image.new('RGB', (1488, 712), '#19242b')
+    draw = ImageDraw.Draw(details)
+    for i, (name, label) in enumerate([
+        ('tower-stairs', 'Single-tile stairs'),
+        ('tower-statue', 'Bellsprout statue / OW character scale'),
+        ('tower-south1', '1F / entrance pair'),
+        ('tower-south2', '2F / south statue'),
+        ('room3', '3F / north pair'),
+        ('tower-south3', '3F / south pair'),
+    ]):
+        x, y = 8+i%3*496, 8+i//3*352
+        draw.text((x, y), label, fill='white')
+        shot = Image.open(output/(name+'.png'))
+        details.paste(shot.resize((480, 320), Image.Resampling.NEAREST), (x, y+20))
+    details.save(output/'johto-tower-stairs-and-statues.png')
+
+    scale = Image.new('RGB', (1488, 360), '#19242b')
+    draw = ImageDraw.Draw(scale)
+    for i, (name, label) in enumerate([
+        ('gen3-house-stairs', 'Native Gen3 / player house'),
+        ('gen3-tower-stairs', 'Native Gen3 / Pokemon Tower'),
+        ('tower-stairs', 'Johto / compact stair opening'),
+    ]):
+        x = 8+i*496
+        draw.text((x, 8), label, fill='white')
+        shot = Image.open(output/(name+'.png'))
+        scale.paste(shot.resize((480, 320), Image.Resampling.NEAREST), (x, 28))
+    scale.save(output/'johto-tower-stair-scale.png')
 
 
 if __name__ == '__main__':
