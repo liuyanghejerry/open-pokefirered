@@ -8,17 +8,21 @@
 | --- | --- |
 | 布局、素材、调色板、地形过渡、森林、门帧 | `firered/tools/build_johto_maps.py` |
 | 塔、洞口、桥阶、木构室内与家具 | `firered/tools/johto_landmark_art.py` |
+| 地标原始 PNG、生成提示词与来源 | `firered/assets/johto/source_art/` |
 | 生成的地图、瓦片、调色板、门动画 | `firered/assets/johto/` |
 | 生成的地图与门动画注册表 | `firered/crates/firered-data/src/johto_maps_gen.rs`、`johto_doors_gen.rs` |
 | 独立试玩与共享行走、交互接入 | `firered/crates/firered-app/src/johto.rs` |
 | 素材、岸线、连接与边界回归 | `firered/crates/firered-data/src/johto_map_tests.rs` |
 | 人物遮挡、行走、门与交互回归 | `firered/crates/firered-app/src/johto_tests.rs` |
 | 实际引擎边缘截图 | `firered/tools/render_johto_edges.py` |
+| 地标实际渲染与确认原画并排对照 | `firered/tools/render_johto_landmarks.py` |
 
 功能范围、运行入口和历史画面见 [城都 MVP 说明](../../../../firered/docs/johto-mvp.md)。历史截图是取景与故障案例，验收新修改时需重新生成对应画面。
 
 ## 容易遗漏的实现约束
 
+- 原画落地前先按 OW 人物与单格门的尺寸定比例；洞口参考现有 Gen3 洞口，不能直接照搬概念图中的巨型拱门。使用 AI 素材时保留原始 PNG 和提示词，再按固定像素网格采样、二值透明度与索引调色板转换。
+- 美术交付需要原画与同场景实际渲染并排检查。逐项核对建筑层数、檐口间墙面、柱子粗细、材质明暗、摆设网格与人物比例；测试通过只能证明对应行为，不能证明视觉接近原画。
 - 素材使用 8×8 硬件瓦片、16×16 元瓦片与索引调色板。`Tileset.tile` 检查硬件瓦片预算，保留去重与预算检查。
 - 室外使用 `common`，新绘公共室内使用独立的 `rooms`。生成器去重静态 General 瓦片、回收未引用位置，并保留动画写入范围。新增原生元瓦片前必须登记 `NATIVE_METATILES`；不要移动水面、岸线、花朵的动画目的位置。不能提高 1024 上限绕过引擎的 10 位索引限制。
 - 原生树木、草丛和部分花叶共用调色板 0；改树叶色阶会影响共享颜色。室外调色板 2 用于桥阶、3 用于洞口、6 用于桔梗市蓝灰屋顶；室内 5 用于木构与地板。调色板 10 的岸线与路牌使用不同色段，修改前检查实际索引。地图只支持 0–12 号调色板，不能新增第 13 号。其他分工查看 `Tileset.__init__` 和 `johto_landmark_art.py`。
@@ -79,6 +83,10 @@ python3 tools/render_johto_edges.py --output /tmp/johto-edge-audit
 ```
 
 工具当前生成 93 个实际渲染视角及六张汇总图；长地图的东西边按高度增加样本。查看汇总图，必要时打开单张检查。部分取景点刻意位于不可行走的树内或水面，不能将这种截图当作通路可达的证明；行走需另行验证。新增地图时扩展工具中的地图与取景样本。
+
+调整塔、桥阶和洞口时，运行 `python3 tools/render_johto_landmarks.py`，查看生成的
+`/tmp/johto-landmarks-review/johto-landmarks-v2-comparison.png`。实际画面固定使用整数倍放大，
+洞口行以现有 Gen3 岩山隧道入口为尺度参考。变更确认的原画后同步更新取景与对照范围。
 
 ## 本地预览与连接拒绝
 

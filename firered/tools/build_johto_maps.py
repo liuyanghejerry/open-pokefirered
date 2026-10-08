@@ -719,7 +719,7 @@ def northern_maps(ts,road,sign_tile):
     for x,y in [(6,11),(22,11),(34,7)]:b.plant_tree(x,y)
     b.rect(7,3,2,2,4);b.rect(22,3,2,2,4)
     # Stone escarpment and a clearly closed cave approach for a later batch.
-    b.stamp(31,0,cave_entrance(ts))
+    b.stamp(31,1,cave_entrance(ts))
     for x in range(33,36):b.decorate(x,4,bridge['barrier'])
     for x,y,label in [(7,5,'ROUTE 31\\nWest: VIOLET CITY'),(31,5,'DARK CAVE\\nThis entrance is closed in this map trial.')]:
         b.decorate(x,y,sign_tile);sign(b.e,x,y,label)
@@ -782,7 +782,7 @@ def public_room(ts,art,name,kind,dest,index,up=None,down=None):
     if kind=='tower':tower_room(m,ts,art,int(name[-2]))
     else:
         for y in range(14):
-            for x in range(14):m.rect(x,y,1,1,art['floors'][(x+(2 if y%2 else 0))%4])
+            for x in range(14):m.rect(x,y,1,1,art['floors'][(y%4)*4+x%4])
         m.rect(0,0,14,2,art['wall'],True);m.rect(0,0,1,14,art['wall'],True)
         m.rect(13,0,1,14,art['wall'],True);m.rect(0,13,14,1,art['wall'],True)
         m.stamp(6,12,art['rug'],False)

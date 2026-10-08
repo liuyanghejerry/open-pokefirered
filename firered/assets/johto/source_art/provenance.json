@@ -1,0 +1,21 @@
+{
+  "provider": "Built-in image_gen.imagegen (not CLI)",
+  "date": "2026-10-08",
+  "reference": "firered/docs/reviews/johto-landmarks-preview-v1.png",
+  "conversion": "firered/tools/johto_landmark_art.py: source_sprite / indexed_sprite / atlas",
+  "workflow_reference": "https://github.com/marksverdhei/spritegrid",
+  "files": [
+    {
+      "file": "tower-v2.png",
+      "kind": "transparent tower sprite",
+      "final_prompt": "Precise architecture correction to image 1, using tower in upper left panel of image 2 as the exact structural reference. Image 1 has three roofs but the highest tiny roof runs straight into the second roof with no wall between. Insert a clearly visible short WARM CREAM PLASTER AND DARK TIMBER STOREY BAND between the TOP roof and MIDDLE roof, just like the existing band between the middle and lowest roof. Compress the unusually tall middle roof slope vertically to make room for that wall band, keeping the same overall building height. Keep exactly THREE roof eaves, separated by TWO plaster/timber bands. Each roof should be a distinct modest sloping curved roof, top narrower, middle wider, bottom widest. Preserve all other fine pixel-art textures, upturned tips, deep blue grey roof tiles, finial, ground-floor facade, door and lattice windows. Actual transparent background, entire isolated tower; no landscape, text, labels or border. Do not add a fourth roof or another tier.",
+      "source_output": "exec-0e2b53bb-8137-4a82-be8c-fa6fad634525.png"
+    },
+    {
+      "file": "timber-atlas-v2.png",
+      "kind": "3 by 3 material / furniture atlas",
+      "final_prompt": "Use case: background-extraction and production game sprite atlas. Build ONE evenly spaced 3 by 3 atlas of pixel-art architectural components extracted faithfully from the supplied approved art board, especially its upper-right timber tower interior and lower-left bridge. Transparent background. No text, grid lines, labels, scene or people. Crisp Gen3 pixel-art square clusters, limited colors, no antialiasing or painting. Every grid cell is 64x64 logical pixels presented at 8x integer enlargement, entire sheet 1536x1536. Components must remain separate inside their cells with generous transparent gaps. Row 1 column 1: the central round timber COLUMN on its blue-grey stone base, exactly 32 logical pixels wide and 48 high, round cut top, rich narrow grain, warm left highlights, dark right face, fully isolated. Row 1 column 2: square 32x32 wood-framed warm plaster WALL BAY with horizontal sill and vertical edge post from the room, no lamp or scroll. Row 1 column 3: same 32x32 wall bay WITH its glowing hanging LANTERN, crisp dark bracket and light cream plaster, no large light halo. Row 2 column 1: square 48x48 repeatable LONG WOODEN PLANK FLOOR sample, horizontal planks with subtle grain, staggered joints, darker seams and slight warm variation exactly like reference floor, no objects. Row 2 column 2: 32x32 wooden BOOKCASE with three shelves and neat groups of blue, green and parchment spines, isolated with no floor. Row 2 column 3: 32x32 indoor wooden STAIRCASE leading north/up with carved side posts and handrail on right, dark stairwell, isolated with no floor. Row 3 column 1: 32x32 framed plaster wall bay WITH the hanging teal-bordered cream calligraphy SCROLL from reference room, small dark ink mark, no large text. Row 3 column 2: 32x32 PATCH OF WOODEN BRIDGE deck, four broad horizontal planks with natural clustered grain and tiny nailheads, straight left and right edges, no rails. Row 3 column 3: 32x32 stone STAIR TREAD sample, exactly FOUR broad continuous grey stone treads of equal width, highlighted lips and darker risers, subtle stone flecks, no sidewalls. All items centered in their cell, orthographic Pokemon overworld camera. Match reference material richness at real game-sprite scale, never use simplified vector shapes.",
+      "source_output": "exec-593aa7a1-0160-4902-ad2a-c8de8c093ff1.png"
+    }
+  ]
+}

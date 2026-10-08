@@ -42,8 +42,22 @@
 
 ### 地标美术更新（2026-10-08）
 
+第二次材质调整以[原画与实机并排对照](images/johto-landmarks-v2-comparison.png)验收。
+塔、木构室内和桥阶从确认的设计稿提取独立素材，经过固定尺寸采样、透明边缘处理及
+每组 15 色量化，再输出原生瓦片。保留三层弯曲屋檐之间的木构墙面、瓦垄、柱面与石座、
+灯笼和书架细节；墙板按 32 像素模组对齐，长木板接缝避免形成贯穿房间的方格。
+黑暗洞穴按用户反馈改用现有 Gen3 岩壁组合与单格入口，使洞口接近 OW 人物高度。
+对照图中洞口一行使用岩山隧道的实际渲染作为尺度参考，其余三行使用确认的原画。
+
+最新完整取景见[第二版实机总览](images/johto-landmarks-v2-in-game.png)。原始素材及生成提示词
+保存在 `assets/johto/source_art/`；转换逻辑仍位于 `tools/johto_landmark_art.py`，可重复生成。
+采用内置 imagegen 生成素材，参考了 [SpriteGrid 的网格采样流程](https://github.com/marksverdhei/spritegrid)；
+本项目使用现有 Pillow 完成转换，没有引入第三方运行时依赖。
+
+以下为第一版改动记录：
+
 按用户确认的[四场景设计稿](reviews/johto-landmarks-preview-v1.png)制作了原生像素素材，
-已装载到同一批试玩地图。最新画面见[实机对照图](images/johto-landmarks-in-game.png)：
+已装载到同一批试玩地图。第一版画面见[实机对照图](images/johto-landmarks-in-game.png)：
 
 - 喇叭芽之塔外观：深蓝灰色三层瓦檐、逐片瓦纹、木构与米白墙面、格栅窗和推门动画。
 - 塔内三层：长木地板、带石座的圆木柱、木框墙面、灯笼、挂轴、书架和带扶手的楼梯。
@@ -130,6 +144,7 @@ cargo test -p firered-app johto
 
 `tools/build_johto_maps.py` 是地图布局、事件和新增像素瓦片的可编辑源，
 塔、洞口、桥阶与塔内家具的绘制源为 `tools/johto_landmark_art.py`。
+构建原生程序后，`python3 tools/render_johto_landmarks.py` 可重新生成原画与实机对照图。
 生成内容位于 `assets/johto/`，注册表为
 `crates/firered-data/src/johto_maps_gen.rs`，与 ROM 转换器的生成内容分开。
 门动画数据位于 `assets/johto/door_anims/`，注册表为
