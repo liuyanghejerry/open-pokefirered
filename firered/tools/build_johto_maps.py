@@ -183,6 +183,18 @@ class Tileset:
         data=self.tiles[(entry&1023)*64:((entry&1023)+1)*64]
         return bytes(data[(7-y if entry&2048 else y)*8+(7-x if entry&1024 else x)] for y in range(8) for x in range(8))
 
+    def flatten_ground(self, metatile):
+        # Three visual layers (floor, railing, statue) must fit the engine's
+        # two tile layers. Bake same-palette floor/rail pixels before adding
+        # the statue; retaining only the transparent rail loses the floor.
+        entries=self.extra[metatile-640];top=[]
+        for below,above in zip(entries[:4],entries[4:]):
+            assert below>>12==above>>12,'ground layers need a shared palette'
+            pixels=bytes(a or b for a,b in zip(self.tile_pixels(above),self.tile_pixels(below)))
+            assert all(pixels),'flattened prop background must be opaque'
+            top.append(self.tile(pixels)|(above&0xf000))
+        return self.add_metatile(entries[:4]+top,self.attrs[metatile-640])
+
     def covered_tree(self, mt):
         attr=struct.unpack_from('<I',self.attributes,mt*4)[0]
         if not attr&(1<<29):

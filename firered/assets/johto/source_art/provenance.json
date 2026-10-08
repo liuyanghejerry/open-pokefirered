@@ -41,5 +41,16 @@
       "Refine Dark Cave barrier timber texture; add the Violet Gym facade label."
     ],
     "review": "docs/images/johto-crystal-tower-layout-comparison.png"
+  },
+  "timber_detail_review": {
+    "date": "2026-10-09",
+    "implementation": "johto_landmark_art.py: timber_floor, timber_stairs, tower_materials; native pixel drawing, not atlas sampling",
+    "changes": [
+      "Replace the atlas floor crop with a 64px periodic plank layout and grain that share the same period.",
+      "Redraw actor-scale stairs with continuous stringers and complete treads; widen vertical railings to match blocked cells.",
+      "Flatten the floor and railing beneath the north statues before adding the bronze foreground.",
+      "Retain the Crystal top-floor picture and draw a recognizable Bellsprout portrait."
+    ],
+    "review": "docs/images/johto-tower-timber-details.png"
   }
 }

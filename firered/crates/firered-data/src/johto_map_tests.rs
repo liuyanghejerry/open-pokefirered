@@ -560,6 +560,35 @@ fn johto_public_rooms_have_walkable_stairs_and_npc_approaches() {
 }
 
 #[test]
+fn johto_tower_statues_keep_railing_and_floor_beneath_transparency() {
+    let map = GameMap::load("Johto_SproutTower_3F").unwrap();
+    for (statue_x, rail_x) in [(8, 12), (11, 7)] {
+        // Same floor-pattern phase, with and without the bronze statue.
+        // A third prop layer used to discard the floor under the railing.
+        let statue = map
+            .metatile(GameMap::block_metatile_id(map.block_at(statue_x, 0)))
+            .unwrap();
+        let mut exposed = 0;
+        for py in 0..16 {
+            for px in 0..16 {
+                let entry = TileEntry::decode(statue.entries[4 + (py / 8) * 2 + px / 8]);
+                let tx = if entry.hflip { 7 - px % 8 } else { px % 8 };
+                let ty = if entry.vflip { 7 - py % 8 } else { py % 8 };
+                if map.tile(entry.tile).unwrap()[ty * 8 + tx] == 0 {
+                    assert_eq!(
+                        terrain_pixel(&map, statue_x, 0, px, py),
+                        terrain_pixel(&map, rail_x, 0, px, py),
+                        "statue at {statue_x},0 lost its background at {px},{py}"
+                    );
+                    exposed += 1;
+                }
+            }
+        }
+        assert!(exposed > 0);
+    }
+}
+
+#[test]
 fn johto_crystal_tower_partitioned_floors_are_reachable_through_their_stairs() {
     let registry = MapRegistry::load_all();
     let names = [
