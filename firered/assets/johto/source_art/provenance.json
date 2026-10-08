@@ -29,5 +29,17 @@
       "Preserve Crystal statue groups: 1F two, 2F one, 3F four; adapt positions to the trial rooms.",
       "Sample stairs at 16x16 and remove the old 2x2 collision footprint."
     ]
+  },
+  "crystal_layout_review": {
+    "date": "2026-10-09",
+    "reference": "docs/references/johto/sprout-tower-version-layouts-user.png",
+    "layout": "assets/johto/source_maps/sprout-tower-crystal.json",
+    "changes": [
+      "Replace the three 14x14 trial halls with Crystal 20x16 floors, original collision partitions, stair pairs, statues and NPC positions.",
+      "Remove generic interior wall bays, lanterns, side pillars and rugs from the tower; keep the central through-column and top-floor painting.",
+      "Native-grid timber rails, floor lattice, up/down stairs and red entrance carpet are authored in tower_materials.",
+      "Refine Dark Cave barrier timber texture; add the Violet Gym facade label."
+    ],
+    "review": "docs/images/johto-crystal-tower-layout-comparison.png"
   }
 }

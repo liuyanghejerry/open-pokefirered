@@ -386,7 +386,7 @@ pub static JOHTO_MAP_ASSETS: &[MapFiles] = &[
         primary_tileset: "gTileset_General", secondary_tileset: "gTileset_JohtoRooms",
     },
     MapFiles {
-        name: "Johto_SproutTower_1F", width: 14, height: 14,
+        name: "Johto_SproutTower_1F", width: 20, height: 16,
         border_width: 2,
         border_height: 2,
         tiles: include_bytes!("../../../assets/johto/rooms/tiles.bin"),
@@ -402,7 +402,7 @@ pub static JOHTO_MAP_ASSETS: &[MapFiles] = &[
         primary_tileset: "gTileset_General", secondary_tileset: "gTileset_JohtoRooms",
     },
     MapFiles {
-        name: "Johto_SproutTower_2F", width: 14, height: 14,
+        name: "Johto_SproutTower_2F", width: 20, height: 16,
         border_width: 2,
         border_height: 2,
         tiles: include_bytes!("../../../assets/johto/rooms/tiles.bin"),
@@ -418,7 +418,7 @@ pub static JOHTO_MAP_ASSETS: &[MapFiles] = &[
         primary_tileset: "gTileset_General", secondary_tileset: "gTileset_JohtoRooms",
     },
     MapFiles {
-        name: "Johto_SproutTower_3F", width: 14, height: 14,
+        name: "Johto_SproutTower_3F", width: 20, height: 16,
         border_width: 2,
         border_height: 2,
         tiles: include_bytes!("../../../assets/johto/rooms/tiles.bin"),

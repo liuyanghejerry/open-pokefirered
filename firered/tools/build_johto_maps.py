@@ -11,7 +11,7 @@ import json
 import random
 import struct
 from PIL import Image, ImageDraw
-from johto_landmark_art import tower_exterior, cave_entrance, bridge_materials, room_materials, tower_room
+from johto_landmark_art import tower_exterior, cave_entrance, bridge_materials, room_materials, tower_room, tower_materials
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets/johto"
@@ -239,7 +239,7 @@ class Tileset:
         write(OUT/folder/"attributes_secondary.bin",b"".join(struct.pack("<I",a) for a in self.attrs))
 
 
-def house(ts, width, height, door, bank=7, clinic=False, mart=False):
+def house(ts, width, height, door, bank=7, clinic=False, mart=False, gym=False):
     w,h=width*16,height*16
     im=Image.new("P",(w,h));d=ImageDraw.Draw(im)
     rh=30 if height>=4 else 19
@@ -316,6 +316,18 @@ def house(ts, width, height, door, bank=7, clinic=False, mart=False):
             for y in range(5):
                 for x in range(3):
                     if letter[y*3+x]=='1':d.point((cx-7+i*4+x,rh+3+y),fill=6)
+    if gym:
+        # A framed GYM plate straddles the eave, leaving the animated door clear.
+        d.rectangle((cx-14,rh-6,cx+14,rh+6),fill=15)
+        d.rectangle((cx-13,rh-5,cx+13,rh+4),fill=8)
+        d.rectangle((cx-12,rh-4,cx+12,rh+3),fill=5)
+        d.line((cx-12,rh-4,cx+12,rh-4),fill=1)
+        letters=['0111010000101101000101110','1000110001010100010000100','1000111011101011000110001']
+        for i,letter in enumerate(letters):
+            for y in range(5):
+                for x in range(5):
+                    if letter[y*5+x]=='1':d.point((cx-8+i*6+x,rh-2+y),fill=6)
+        for sx in (cx-12,cx+12):d.point((sx,rh+3),fill=13)
     # Pure roof tiles retain their foreground layer. Any tile containing
     # facade / doorway pixels is below walkers standing in front of it.
     pic=ts.picture(im,bank,covered_from=(rh//16)*16)
@@ -750,7 +762,7 @@ def northern_maps(ts,road,sign_tile):
         v.decorate(25,y,bridge['cheeks']['right'][y-14][0])
     for x,y in [(19,6),(27,6)]:v.rect(x,y,1,1,4)
     v.stamp(8,14,house(ts,4,4,1,9,mart=True))
-    v.stamp(16,14,house(ts,6,4,2,6))
+    v.stamp(16,14,house(ts,6,4,2,6,gym=True))
     v.stamp(29,14,house(ts,5,4,1,6))
     v.stamp(2,13,house(ts,4,3,1,6))
     v.stamp(29,22,house(ts,5,4,2,8,clinic=True))
@@ -777,27 +789,30 @@ def northern_maps(ts,road,sign_tile):
     return a,b,v,art
 
 
-def public_room(ts,art,name,kind,dest,index,up=None,down=None):
-    m=Map(name,14,14,art['wood'])
+def public_room(ts,art,name,kind,dest,index):
+    m=Map(name,20 if kind=='tower' else 14,16 if kind=='tower' else 14,art['wood'])
     if kind=='tower':
-        for x,y in tower_room(m,ts,art,int(name[-2])):
+        floor=int(name[-2]);spec=tower_room(m,ts,art,floor)
+        m.e['warps']=spec['warps']
+        for x,y in spec['statues']:
             sign(m.e,x,y,'A majestic BELLSPROUT statue.',script='Johto_Statue')
+        for person in spec['npcs']:
+            x,y=person['x'],person['y']
+            sprite={'SAGE':'OLD_MAN_1','GRANNY':'WOMAN_1','TEACHER':'WOMAN_2'}[person['kind']]
+            text='We train here with BELLSPROUT.\\nThe stairs wind around the tower.'
+            if floor==3 and (x,y)==(10,2):
+                text='You reached the top of SPROUT TOWER.\\pThank you for exploring this map batch!'
+            elif person['kind']=='TEACHER':text='The central pillar reaches\\nthrough every floor of the tower.'
+            elif person['kind']=='GRANNY':text='The BELLSPROUT statues\\nwatch over this old tower.'
+            npc(m.e,sprite,x,y,text)
     else:
         for y in range(14):
             for x in range(14):m.rect(x,y,1,1,art['floors'][(y%4)*4+x%4])
         m.rect(0,0,14,2,art['wall'],True);m.rect(0,0,1,14,art['wall'],True)
         m.rect(13,0,1,14,art['wall'],True);m.rect(0,13,14,1,art['wall'],True)
         m.stamp(6,12,art['rug'],False)
-    if down is None:
         m.rect(6,13,1,1,art['exit']);warp(m.e,6,13,dest,index)
-    else:
-        m.rect(2,10,1,1,art['stair_warp']);warp(m.e,2,10,down,1)
-    if up:
-        m.rect(11,3,1,1,art['stair_warp']);warp(m.e,11,3,up,0)
-    if kind=='tower':
-        npc(m.e,'GENTLEMAN',8,3,'A tall tower needs a strong heart.\\nWatch the central pillar as you climb.')
-        if not up:npc(m.e,'OLD_MAN_1',6,2,'You reached the top of SPROUT TOWER.\\pThank you for exploring this map batch!')
-    elif kind=='gym':
+    if kind=='gym':
         m.rect(6,3,2,9,art['mat'])
         for x in [3,10]:
             for y in [4,8]:m.rect(x,y,1,2,art['pillar'],True)
@@ -942,10 +957,9 @@ def build():
     room_art.update(room_materials(room_ts))
     public_room(room_ts,room_art,'Johto_VioletGym','gym',v.name,1)
     public_room(room_ts,room_art,'Johto_EarlsAcademy','school',v.name,2)
+    room_art['tower']=tower_materials(room_ts)
     for floor in range(1,4):
-        public_room(room_ts,room_art,f'Johto_SproutTower_{floor}F','tower',v.name,6,
-                    up=f'Johto_SproutTower_{floor+1}F' if floor<3 else None,
-                    down=f'Johto_SproutTower_{floor-1}F' if floor>1 else None)
+        public_room(room_ts,room_art,f'Johto_SproutTower_{floor}F','tower',v.name,6)
     ts.save()
     room_ts.save('rooms')
     door_rows=['// Generated by tools/build_johto_maps.py.','use crate::doors_gen::DoorAnim;',

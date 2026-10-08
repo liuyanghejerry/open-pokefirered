@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture native engine views and compare them with the approved art board."""
+"""Compare native engine views with the current art and Crystal layout references."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -11,17 +11,18 @@ SHOTS = [
     ('cave', 'Johto_Route31', '34,5'),
     ('tower', 'Johto_VioletCity', '23,4'),  # Fixed camera for the entire building.
     ('bridge', 'Johto_VioletCity', '23,14'),
-    ('room', 'Johto_SproutTower_1F', '6,4'),
-    ('room2', 'Johto_SproutTower_2F', '6,8'),
-    ('room3', 'Johto_SproutTower_3F', '6,4'),
+    ('room', 'Johto_SproutTower_1F', '10,10'),
+    ('room2', 'Johto_SproutTower_2F', '11,7'),
+    ('room3', 'Johto_SproutTower_3F', '10,3'),
     ('gen3-cave', 'Route10', '8,21'),
-    ('tower-stairs', 'Johto_SproutTower_1F', '10,3'),
-    ('tower-statue', 'Johto_SproutTower_1F', '5,11'),
-    ('tower-south1', 'Johto_SproutTower_1F', '6,9'),
-    ('tower-south2', 'Johto_SproutTower_2F', '6,9'),
-    ('tower-south3', 'Johto_SproutTower_3F', '6,9'),
+    ('tower-stairs', 'Johto_SproutTower_1F', '5,4'),
+    ('tower-statue', 'Johto_SproutTower_1F', '6,15'),
+    ('tower-south1', 'Johto_SproutTower_1F', '9,14'),
+    ('tower-south2', 'Johto_SproutTower_2F', '11,14'),
+    ('tower-south3', 'Johto_SproutTower_3F', '9,14'),
     ('gen3-house-stairs', 'PalletTown_PlayersHouse_1F', '9,2'),
     ('gen3-tower-stairs', 'PokemonTower_1F', '17,9'),
+    ('gym', 'Johto_VioletCity', '18,18'),
 ]
 
 
@@ -48,7 +49,7 @@ def render(output, binary):
     draw = ImageDraw.Draw(board)
     rows = [
         ('Tower silhouette, eaves, facade', (12, 12, 619, 583), 'tower'),
-        ('Timber floor, columns, wall fixtures', (638, 12, 1241, 583), 'room'),
+        ('Tower interior: Crystal 1F layout', (245, 414, 562, 734), 'room'),
         ('Bridge deck, rails and stone treads', (12, 647, 619, 1207), 'bridge'),
         ('Entrance scale: native Gen3 reference', None, 'cave'),
     ]
@@ -58,7 +59,8 @@ def render(output, binary):
         draw.text((16, y+18), 'Reference', fill='#b8c8cc')
         draw.text((536, y+18), 'Actual game / 2x integer scale', fill='#b8c8cc')
         if box:
-            art = reference.crop(box)
+            source = Image.open(ROOT/'docs/references/johto/sprout-tower-version-layouts-user.png') if name=='room' else reference
+            art = source.crop(box)
             art.thumbnail((480, 398), Image.Resampling.NEAREST)
         else:
             art = Image.open(output/'gen3-cave.png').resize((480, 320), Image.Resampling.NEAREST)
@@ -96,6 +98,48 @@ def render(output, binary):
         shot = Image.open(output/(name+'.png'))
         scale.paste(shot.resize((480, 320), Image.Resampling.NEAREST), (x, 28))
     scale.save(output/'johto-tower-stair-scale.png')
+
+    exterior=Image.new('RGB',(1472,520),'#19242b');draw=ImageDraw.Draw(exterior)
+    for i,(name,label) in enumerate([('cave','Dark Cave / timber barrier'),('gym','Violet Gym / GYM facade plate')]):
+        x=8+i*736;draw.text((x,8),label,fill='white')
+        exterior.paste(Image.open(output/(name+'.png')).resize((720,480),Image.Resampling.NEAREST),(x,32))
+    exterior.save(output/'johto-violet-details.png')
+    tower_layout_review(output,binary)
+
+
+def tower_layout_review(output,binary):
+    """Assemble full plans from overlapping real engine captures.
+
+    The tilemap debug header supplies the actual camera offset. Choose pixels
+    away from each capture's player; all scenery and NPC pixels remain untouched.
+    """
+    for floor in (1,2,3):
+        result=Image.new('RGB',(320,256));covered=set()
+        for sx,sy in [(7,4),(12,4),(7,11),(12,11)]:
+            stem=output/f'tower{floor}-{sx}-{sy}'
+            subprocess.run([str(binary),'--map',f'Johto_SproutTower_{floor}F',
+                            '--spawn',f'{sx},{sy}','--frames','120','--screenshot',str(stem)+'.png',
+                            '--debug-tilemap',str(stem)+'.txt'],check=True,stdout=subprocess.DEVNULL)
+            header=Path(str(stem)+'.txt').read_text().splitlines()[0]
+            cx,cy=map(int,header.split()[-2:])
+            shot=Image.open(str(stem)+'.png').convert('RGB')
+            for y in range(max(0,cy),min(256,cy+160)):
+                for x in range(max(0,cx),min(320,cx+240)):
+                    if sx*16-8<=x<sx*16+24 and sy*16-20<=y<sy*16+20:continue
+                    if (x,y) not in covered:
+                        result.putpixel((x,y),shot.getpixel((x-cx,y-cy)));covered.add((x,y))
+        assert len(covered)==320*256,'incomplete engine mosaic'
+        result.save(output/f'tower{floor}-full.png')
+    source=Image.open(ROOT/'docs/references/johto/sprout-tower-version-layouts-user.png')
+    board=Image.new('RGB',(1584,1104),'#19242b');draw=ImageDraw.Draw(board)
+    for i,(x0,x1) in enumerate([(245,562),(650,967),(1056,1373)]):
+        x=16+i*528;draw.text((x,12),f'Crystal reference / {i+1}F',fill='white')
+        ref=source.crop((x0,414,x1,734)).resize((512,512),Image.Resampling.NEAREST)
+        board.paste(ref,(x,36))
+        draw.text((x,562),f'Actual Gen3 engine mosaic / {i+1}F',fill='white')
+        actual=Image.open(output/f'tower{i+1}-full.png').crop((32,0,288,256))
+        board.paste(actual.resize((512,512),Image.Resampling.NEAREST),(x,586))
+    board.save(output/'johto-crystal-tower-layout-comparison.png')
 
 
 if __name__ == '__main__':
