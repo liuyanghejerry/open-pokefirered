@@ -969,6 +969,12 @@ def violet_gym(ts,town):
     art=home_materials(ts);art.update(azalea_room_props(ts))
     spec=json.loads((OUT/'source_maps/violet-gym-crystal.json').read_text())
     grid=spec['collision'];m=Map('Johto_VioletGym',10,16,art['void'])
+    stone_spots={(x,y) for y,xs in [(2,(2,3,6,7)),(12,(0,1,8,9)),(14,(0,1,8,9))] for x in xs}
+    fixture_floor=stone_spots|{(x,y) for x in (3,6) for y in (12,13)}
+    # A blocked ornament stands ON the platform. Its collision must not make
+    # the surrounding floor generate a pit rim around the object's footprint.
+    def has_floor(x,y):
+        return 0<=x<10 and 0<=y<16 and (grid[y][x]!='WALL' or (x,y) in fixture_floor)
     # Gray cedar and blue trim distinguish the flying gym from the old tower.
     for i,c in {2:(105,114,119),3:(159,166,163),4:(185,190,181),
                 5:(136,145,145),6:(220,222,202),7:(211,220,216),
@@ -979,18 +985,17 @@ def violet_gym(ts,town):
     for x in range(10):m.rect(x,0,1,1,art['wall'],True)
     # A continuous blue edge follows the playable platform, including the
     # bends. It belongs to the floor so the visible edge matches collision.
-    def walk(x,y):return 0<=x<10 and 0<=y<16 and grid[y][x]!='WALL'
     for y in range(1,16):
         for x in range(10):
-            if not walk(x,y):continue
+            if not has_floor(x,y):continue
             floor=room_floor(art,x,y)
             edge=Image.new('P',(16,16));d=ImageDraw.Draw(edge)
             for dx,dy,box,light in [(-1,0,(0,0,1,15),(1,0,1,15)),
                                     (1,0,(14,0,15,15),(14,0,14,15)),
                                     (0,1,(0,14,15,15),(0,14,15,14))]:
-                if not walk(x+dx,y+dy):d.rectangle(box,fill=1);d.line(light,fill=9)
+                if not has_floor(x+dx,y+dy):d.rectangle(box,fill=1);d.line(light,fill=9)
             overlay=ts.metatile(edge,0,0,5,covered=True)
-            m.rect(x,y,1,1,ts.on_ground(overlay,floor))
+            m.rect(x,y,1,1,ts.on_ground(overlay,floor),grid[y][x]=='WALL')
     # Crystal marks these blocked cells with paired carved stone posts.
     # Preserve their relief, giving the cap, front and right side distinct
     # stone shades instead of turning the pair into a glass-like railing.
@@ -998,22 +1003,23 @@ def violet_gym(ts,town):
                           (158,171,181),(198,210,210),(235,236,217),(132,147,159)]):
         ts.color(7,i,c)
     post=Image.new('P',(16,16));d=ImageDraw.Draw(post)
-    d.rectangle((1,12,14,15),fill=1)
-    d.rectangle((1,3,14,13),fill=2)
-    d.rectangle((2,4,11,12),fill=4)
-    d.rectangle((12,4,13,12),fill=3)
-    d.polygon([(3,0),(12,0),(14,2),(14,4),(1,4),(1,2)],fill=5)
-    d.line((3,0,12,0),fill=6);d.line((2,1,2,3),fill=6)
-    d.line((2,4,12,4),fill=7);d.point((13,3),fill=4)
+    # One chamfered silhouette: a lit cap, a broad carved face and a shaded
+    # right side. No rectangular inset frame or bright bottom picture rail.
+    d.polygon([(2,12),(13,12),(14,14),(13,15),(3,15),(1,14)],fill=2)
+    d.polygon([(2,3),(13,3),(14,5),(14,12),(12,14),(2,14),(1,12),(1,5)],fill=4)
+    d.polygon([(12,4),(14,4),(14,12),(12,14)],fill=3)
+    d.line((2,5,2,11),fill=5)
+    d.polygon([(3,0),(11,0),(14,2),(14,4),(2,4),(1,3),(1,2)],fill=5)
+    d.line((3,0,11,0),fill=6);d.line((2,1,2,3),fill=6)
+    d.line((13,2,13,3),fill=4)
     source=Image.open(ROOT/'docs/references/johto/violet-gym-crystal-layout.png').convert('L')
     relief=source.crop((35,34,45,43))
     grays=sorted(set(relief.tobytes()));inks=dict(zip(grays,(2,3,4,6)))
     for py in range(relief.height):
         for px in range(relief.width):post.putpixel((px+3,py+4),inks[relief.getpixel((px,py))])
-    d.line((2,13,12,13),fill=5);d.line((2,14,13,14),fill=3)
+    d.line((3,14,11,14),fill=7)
     stone=ts.metatile(post,0,0,7,covered=True)
-    for y,xs in [(2,(2,3,6,7)),(12,(0,1,8,9)),(14,(0,1,8,9))]:
-        for x in xs:m.rect(x,y,1,1,ts.on_ground(stone,room_floor(art,x,y)),True)
+    for x,y in sorted(stone_spots):m.rect(x,y,1,1,ts.on_ground(stone,room_floor(art,x,y)),True)
     for x in (3,6):
         # Place statues over opaque lobby boards, not the empty platform edge.
         for y in (12,13):m.rect(x,y,1,1,room_floor(art,x,y))
