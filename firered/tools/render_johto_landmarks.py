@@ -141,7 +141,7 @@ def entry_material_review(output,binary):
     for i,(name,label) in enumerate([
         ('bridge-planks','Bridge / twelve planks with varied grain'),
         ('tower-door','Sprout Tower / solid timber door'),
-        ('tower-threshold','Tower hall / timber sill and stone paving'),
+        ('tower-threshold','Tower hall / restored red entrance mat'),
         ('center-violet','Pokemon Center / clear space above the door frame'),
     ]):
         x,y=8+i%2*736,8+i//2*520
