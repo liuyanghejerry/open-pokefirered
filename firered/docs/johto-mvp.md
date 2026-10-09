@@ -28,7 +28,7 @@
 - 井内按连续岩壁轮廓组合原生洞穴像素，补齐水岸四边和转角，保留原版通路与水池。
 - 喇叭芽之塔从 128 像素加高到 176 像素；保留屋檐和门的像素尺度，补足楼层墙面、窗格，重新连接岛岸与桥。
 - 桔梗道馆依据水晶原版 10×16 布局重做折返平台、训练家位置和入口雕像。
-  上部与入口的成对装饰恢复为[浮雕石墩](images/johto-violet-stone-posts.png)，使用原版纹样并补齐石质顶盖、侧面与底座。
+  上部与入口的成对装饰恢复为[浮雕石墩](images/johto-violet-stone-posts.png)，使用原版纹样和倒角石质轮廓。修正地板将石墩、雕像阻挡格误判为空洞的问题，去掉装饰外围多余的平台边线。
 
 [本轮实机总览](images/johto-review-refinements.png)、[加高后的塔](images/johto-tower-taller.png)、
 [桔梗道馆原版对照](images/johto-violet-gym-comparison.png)、[井下完整地图](images/johto-slowpoke-well.png)。
