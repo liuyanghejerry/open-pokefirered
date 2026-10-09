@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[1]
 SHOTS = [
     ('cave', 'Johto_Route31', '34,5'),
-    ('tower', 'Johto_VioletCity', '23,4'),  # Fixed camera for the entire building.
+    ('tower', 'Johto_VioletCity', '23,4'),  # Upper floors; the complete tower is assembled below.
     ('bridge', 'Johto_VioletCity', '23,14'),
     ('room', 'Johto_SproutTower_1F', '10,10'),
     ('room2', 'Johto_SproutTower_2F', '11,7'),
@@ -25,14 +25,14 @@ SHOTS = [
     ('gym', 'Johto_VioletCity', '18,18'),
     ('tower-railings', 'Johto_SproutTower_1F', '5,6'),
     ('tower-portrait', 'Johto_SproutTower_3F', '9,2'),
-    ('gym-floor', 'Johto_VioletGym', '6,10'),
+    ('gym-floor', 'Johto_VioletGym', '5,11'),
     ('school-floor', 'Johto_EarlsAcademy', '6,10'),
     ('cave-barrier', 'Johto_Route31', '34,6'),
     ('bridge-approach', 'Johto_VioletCity', '23,17'),
     ('center-violet', 'Johto_VioletCity', '31,26'),
     ('center-cherrygrove', 'Johto_CherrygroveCity', '14,6'),
     ('bridge-planks', 'Johto_VioletCity', '24,11'),
-    ('tower-door', 'Johto_VioletCity', '23,9'),
+    ('tower-door', 'Johto_VioletCity', '23,12'),
     ('tower-threshold', 'Johto_SproutTower_1F', '9,13'),
 ]
 
@@ -56,6 +56,8 @@ def render(output, binary):
         contact.paste(shot.resize((480, 320), Image.Resampling.NEAREST), (x, y+24))
     contact.save(output/'johto-landmarks-v2-in-game.png')
 
+    from render_johto_azalea import capture_map
+    violet = capture_map('violet', 'Johto_VioletCity', 40, 36, output, binary)
     reference = Image.open(ROOT/'docs/reviews/johto-landmarks-preview-v1.png')
     board = Image.new('RGB', (1040, 1816), '#19242b')
     draw = ImageDraw.Draw(board)
@@ -77,8 +79,8 @@ def render(output, binary):
         else:
             art = Image.open(output/'gen3-cave.png').resize((480, 320), Image.Resampling.NEAREST)
         board.paste(art, (16+(480-art.width)//2, y+42))
-        shot = Image.open(output/(name+'.png'))
-        board.paste(shot.resize((480, 320), Image.Resampling.NEAREST), (536, y+42))
+        shot = violet.crop((272,0,464,176)) if name=='tower' else Image.open(output/(name+'.png'))
+        board.paste(shot.resize((shot.width*2, shot.height*2), Image.Resampling.NEAREST), (536, y+42))
     board.save(output/'johto-landmarks-v2-comparison.png')
 
     # Audit all statue groups and compact stairs at the same actual game scale.
@@ -152,7 +154,7 @@ def entry_material_review(output,binary):
     opening=Image.new('RGB',(1152,424),'#19242b');draw=ImageDraw.Draw(opening)
     for i,frames in enumerate((6,10,14)):
         path=output/f'tower-door-opening-{frames}.png'
-        subprocess.run([str(binary),'--map','Johto_VioletCity','--spawn=23,8',
+        subprocess.run([str(binary),'--map','Johto_VioletCity','--spawn=23,11',
                         '--hold','up','--frames',str(frames),'--screenshot',str(path)],
                        check=True,stdout=subprocess.DEVNULL)
         draw.text((i*384+16,8),f'Actual door entry / frame {frames}',fill='white')
