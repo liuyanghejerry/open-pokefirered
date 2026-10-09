@@ -1112,8 +1112,9 @@ def slowpoke_well(ts,town):
     """Original B1F paths, surfaced with native Gen3 cave tiles."""
     source=json.loads((OUT/'source_maps/azalea-crystal.json').read_text())['rooms']['SlowpokeWellB1F']
     grid=source['collision'];m=Map('Johto_Azalea_SlowpokeWell_B1F',20,18)
-    # Empty blocks outside Crystal's cave have FLOOR collision. Remove only
-    # the component touching the map edge; preserve the enclosed B2F island.
+    # Crystal's blank exterior has FLOOR collision. It is the solid rock
+    # mass around the excavation, not another walkable room or a black pit.
+    # Only flood from the map edge; preserve the enclosed B2F island.
     outside={(x,y) for y in range(18) for x in range(20)
              if (x in (0,19) or y in (0,17)) and grid[y][x]=='FLOOR'}
     pending=list(outside)
@@ -1123,7 +1124,8 @@ def slowpoke_well(ts,town):
             if 0<=nx<20 and 0<=ny<18 and grid[ny][nx]=='FLOOR' and (nx,ny) not in outside:
                 outside.add((nx,ny));pending.append((nx,ny))
     def cell(x,y):
-        if x<0 or y<0 or x>=20 or y>=18 or (x,y) in outside:return 'VOID'
+        if x<0 or y<0 or x>=20 or y>=18:return 'VOID'
+        if (x,y) in outside:return 'ROCK'
         return grid[y][x]
     art=cave_materials(ts,[[cell(x,y) for x in range(20)] for y in range(18)])
     for y in range(18):
