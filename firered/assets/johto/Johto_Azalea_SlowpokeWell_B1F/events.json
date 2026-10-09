@@ -1,0 +1,38 @@
+{
+  "warps": [
+    {
+      "x": 17,
+      "y": 15,
+      "dest_map_name": "Johto_AzaleaTown",
+      "dest_warp_id": 5
+    }
+  ],
+  "objects": [
+    {
+      "graphics_id": "OBJ_EVENT_GFX_SLOWPOKE",
+      "x": 7,
+      "y": 4,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "A SLOWPOKE rests beside\\nthe cool cave wall."
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_SLOWPOKE",
+      "x": 6,
+      "y": 2,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "SLOWPOKE: ...Yawn?"
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_1",
+      "x": 16,
+      "y": 14,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "These SLOWPOKE are safe.\\nThe lower pool is beyond those rocks."
+    }
+  ],
+  "bg_events": [],
+  "connections": []
+}
