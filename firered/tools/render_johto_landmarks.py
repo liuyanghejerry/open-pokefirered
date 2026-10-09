@@ -27,6 +27,10 @@ SHOTS = [
     ('tower-portrait', 'Johto_SproutTower_3F', '9,2'),
     ('gym-floor', 'Johto_VioletGym', '6,10'),
     ('school-floor', 'Johto_EarlsAcademy', '6,10'),
+    ('cave-barrier', 'Johto_Route31', '34,6'),
+    ('bridge-approach', 'Johto_VioletCity', '23,17'),
+    ('center-violet', 'Johto_VioletCity', '31,26'),
+    ('center-cherrygrove', 'Johto_CherrygroveCity', '14,6'),
 ]
 
 
@@ -123,8 +127,28 @@ def render(output, binary):
         shot=Image.open(output/(name+'.png'))
         timber.paste(shot.resize((480,320),Image.Resampling.NEAREST),(x,y+20))
     timber.save(output/'johto-tower-timber-details.png')
+    exterior_detail_review(output)
     tower_layout_review(output,binary)
     retro_detail_review(output)
+
+
+def exterior_detail_review(output):
+    """Unobstructed real game views and integer crops of the three shared props."""
+    board=Image.new('RGB',(1536,736),'#19242b');draw=ImageDraw.Draw(board)
+    for i,(name,label,box,scale) in enumerate([
+        ('cave-barrier','Dark Cave / complete timber barrier',(88,28,152,68),6),
+        ('center-violet','Pokemon Center / enamel medallion',(76,4,164,80),4),
+        ('bridge-approach','Bridge / continuous stone treads',(96,0,160,64),5),
+    ]):
+        x=16+i*512
+        draw.text((x,12),label,fill='white')
+        shot=Image.open(output/(name+'.png'))
+        board.paste(shot.resize((480,320),Image.Resampling.NEAREST),(x,36))
+        draw.text((x,376),f'Native pixel detail / {scale}x',fill='#b8c8cc')
+        detail=shot.crop(box)
+        detail=detail.resize((detail.width*scale,detail.height*scale),Image.Resampling.NEAREST)
+        board.paste(detail,(x+(480-detail.width)//2,402))
+    board.save(output/'johto-exterior-material-details.png')
 
 
 def retro_detail_review(output):

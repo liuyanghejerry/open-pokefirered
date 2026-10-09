@@ -314,12 +314,34 @@ def house(ts, width, height, door, bank=7, clinic=False, mart=False, gym=False):
         d.line((wx+1,h-13,wx+14,h-13),fill=7)
     cx=dx+7
     if clinic:
-        cy=rh+5;box=(cx-5,cy-5,cx+5,cy+5)
-        d.ellipse(box,fill=6)
-        d.pieslice(box,180,360,fill=3)
-        d.ellipse(box,outline=15)
-        d.line((cx-4,cy,cx+4,cy),fill=15)
-        d.ellipse((cx-1,cy-1,cx+1,cy+1),fill=6,outline=15)
+        # The enamel medallion straddles the red eave, above the door frame.
+        # Explicit pixel arcs leave room for a legible band and round button.
+        cy=rh+1
+        d.polygon([(cx-12,cy-3),(cx+12,cy-3),(cx+12,cy+3),
+                   (cx+9,cy+5),(cx-9,cy+5),(cx-12,cy+3)],fill=5)
+        d.rectangle((cx-11,cy-3,cx+11,cy+2),fill=3)
+        d.line((cx-11,cy-3,cx+11,cy-3),fill=1)
+        arcs=[3,5,6,7,7,8,8,8,8,8,8,8,7,7,6,5,3]
+        for y,half in enumerate(arcs):
+            yy=cy-8+y
+            d.line((cx-half,yy+1,cx+half,yy+1),fill=5)
+        for y,half in enumerate(arcs):
+            yy=cy-8+y
+            d.line((cx-half,yy,cx+half,yy),fill=15)
+            if 0<y<16:
+                inner=min(half-1,arcs[y-1],arcs[y+1])
+                d.line((cx-inner,yy,cx+inner,yy),fill=2 if y<8 else 6)
+        d.line((cx-5,cy-6,cx-2,cy-6),fill=1)
+        d.line((cx-6,cy-5,cx-6,cy-3),fill=1)
+        d.line((cx+6,cy-4,cx+6,cy-1),fill=3)
+        d.line((cx-7,cy,cx+7,cy),fill=15)
+        d.line((cx-4,cy+6,cx+4,cy+6),fill=7)
+        d.line((cx-2,cy+7,cx+2,cy+7),fill=8)
+        # Five-pixel button: dark bevel, ivory lens, one shaded lower pixel.
+        d.rectangle((cx-2,cy-1,cx+2,cy+1),fill=15)
+        d.rectangle((cx-1,cy-2,cx+1,cy+2),fill=15)
+        d.rectangle((cx-1,cy-1,cx+1,cy+1),fill=6)
+        d.point((cx+1,cy+1),fill=7)
     if mart:
         d.rectangle((cx-10,rh,cx+10,rh+9),fill=15)
         d.rectangle((cx-9,rh+1,cx+9,rh+8),fill=2)
@@ -744,7 +766,7 @@ def northern_maps(ts,road,sign_tile):
     b.rect(7,3,2,2,4);b.rect(22,3,2,2,4)
     # Stone escarpment and a clearly closed cave approach for a later batch.
     b.stamp(31,1,cave_entrance(ts))
-    for x in range(33,36):b.decorate(x,4,bridge['barrier'])
+    for dx,tile in enumerate(bridge['barrier'][0]):b.decorate(33+dx,4,tile)
     for x,y,label in [(7,5,'ROUTE 31\\nWest: VIOLET CITY'),(31,5,'DARK CAVE\\nThis entrance is closed in this map trial.')]:
         b.decorate(x,y,sign_tile);sign(b.e,x,y,label)
     npc(b.e,'FISHER',17,8,'A quiet pond and a little shade.\\nA good place to take a break.')
