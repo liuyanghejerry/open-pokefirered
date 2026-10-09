@@ -11,6 +11,8 @@ def cave_materials(ts, cells):
     pal=(source/'palettes.bin').read_bytes()
     for bank in (8,9):
         for i in range(16):ts.color(bank,i,tuple(pal[(bank*16+i)*4:(bank*16+i)*4+3]))
+    # The off-map border remains dark even when every in-map cell is rock.
+    ts.color(7,1,(20,27,31))
 
     def native(mt):
         im=Image.new('P',(16,16))
@@ -23,14 +25,16 @@ def cave_materials(ts, cells):
         return im
 
     floor=native(641)
-    # This is one continuous native 3x3 cliff, not nine unrelated rocks.
+    # Native cliffs include a flat cap between their side faces. Keep that
+    # cap even on Crystal's one-cell ridges: cropping only the outer halves
+    # of the side tiles removes the entire plateau from a narrow wall.
     rock=Image.new('P',(48,48))
     for y,row in enumerate(((648,649,650),(656,657,658),(664,665,666))):
         for x,mt in enumerate(row):rock.paste(native(mt),(x*16,y*16))
     height,width=len(cells),len(cells[0])
     def cell(x,y):
         return cells[y][x] if 0<=x<width and 0<=y<height else 'VOID'
-    def solid(x,y):return cell(x//2,y//2) not in ('VOID','FLOOR','LADDER','WATER')
+    def solid(x,y):return cell(x,y) not in ('VOID','FLOOR','LADDER','WATER')
 
     blocks=[]
     for y,row in enumerate(cells):
@@ -39,16 +43,18 @@ def cave_materials(ts, cells):
             im=floor.copy()
             if c=='VOID':
                 im=Image.new('P',(16,16),1)
-                # Cave palette's first visible index is not necessarily black.
-                ts.color(7,1,(20,27,31))
                 result.append(ts.metatile(im,0,0,7,covered=True));continue
             if c not in ('FLOOR','LADDER','WATER'):
-                for dy in range(2):
-                    for dx in range(2):
-                        xx,yy=x*2+dx,y*2+dy
-                        sx=0 if not solid(xx-1,yy) else 40 if not solid(xx+1,yy) else 16+(xx%2)*8
-                        sy=0 if not solid(xx,yy-1) else 40 if not solid(xx,yy+1) else 16+(yy%2)*8
-                        im.paste(rock.crop((sx,sy,sx+8,sy+8)),(dx*8,dy*8))
+                left,right=not solid(x-1,y),not solid(x+1,y)
+                back,front=not solid(x,y-1),not solid(x,y+1)
+                # Four-pixel side/back slopes leave a visible eight-pixel
+                # top on a one-cell vertical ridge. The front face occupies
+                # the lower half, so adjoining walls share the same height.
+                for py in range(16):
+                    sy=py*4 if back and py<4 else 32+(py-8)*2 if front and py>=8 else 16+py
+                    for px in range(16):
+                        sx=px*4 if left and px<4 else 32+(px-12)*4 if right and px>=12 else 16+px
+                        im.putpixel((px,py),rock.getpixel((sx,sy)))
             elif c=='WATER':
                 # The water remains animated beneath a narrow irregular bank.
                 # All four sides and both kinds of corner use the same mask.
