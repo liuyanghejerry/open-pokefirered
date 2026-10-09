@@ -79,17 +79,26 @@ def tower_exterior(ts):
             (169,224,244),(82,167,228),(38,91,145),(22,30,45)]
     palette(ts,6,colors)
     im=indexed_sprite(ts,'tower-v2.png',(76,97,1147,1132),(112,128),6)
-    # Align the door's single-tile aperture with the existing hinged animation.
-    door=im.crop((49,99,64,125)).resize((14,22),Image.Resampling.NEAREST)
+    # A solid timber leaf suits the tower's framing and lattice windows.
+    # Keep the single-tile aperture aligned with the existing hinged animation.
     d=ImageDraw.Draw(im)
     d.rectangle((50,97,63,126),fill=11)
     d.rectangle((51,98,62,104),fill=9);d.line((51,98,62,98),fill=8)
-    im.paste(door,(50,105))
-    d.line((62,106,62,125),fill=10)  # Solid hinge edge through every door frame.
-    # Ink 15 is the open doorway; dark parts of the wooden leaf use timber ink.
-    for y in range(106,126):
-        for x in range(51,63):
-            if im.getpixel((x,y))==15:im.putpixel((x,y),11)
+    d.rectangle((51,106,62,125),fill=9)
+    for x in (54,58):
+        d.line((x,106,x,125),fill=10)
+        d.line((x+1,107,x+1,124),fill=8)
+    d.line((51,106,51,125),fill=7)
+    d.line((62,106,62,125),fill=10)
+    for y in (110,121):
+        d.rectangle((51,y,61,y+1),fill=10)
+        d.line((51,y,61,y),fill=8)
+        d.point((60,y+1),fill=11)
+    # A small ring pull is on the free edge; the right jamb remains the hinge.
+    d.rectangle((52,115,54,117),fill=11)
+    d.point((53,115),fill=7);d.point((52,116),fill=8)
+    d.point((53,117),fill=10)
+    d.line((59,114,59,117),fill=10)
     pic=ts.picture(im,6,covered_from=96)
     pic[-1][3]=ts.door(im.crop((48,96,64,128)),6,pic[-1][3])
     return pic
@@ -132,9 +141,37 @@ def bridge_materials(ts):
             (200,166,105),(162,123,69),(118,84,45),(71,53,35),
             (194,204,212),(128,146,164),(66,80,101)]
     palette(ts,2,colors)
-    deck=atlas(ts,'deck',(32,32),2,tuple(range(8,16)))
-    # Repeat a two-board length; the full atlas provides four distinct planks.
-    deck=deck.crop((0,0,32,16))
+    # Twelve full-width planks span this bridge without a short tile repeat.
+    # Keep the board joints regular, but give the wood grain breathing room.
+    deck=Image.new('P',(32,96),12);d=ImageDraw.Draw(deck)
+    grain=[
+        [(8,3,17),(20,5,25)], [], [(5,4,11),(13,3,22)],
+        [(18,5,26)], [(7,3,20)], [(5,5,12),(20,3,26)],
+        [(11,4,23)], [], [(5,3,15),(18,5,24)],
+        [(7,5,17)], [(5,4,9),(13,3,25)], [(9,3,20)],
+    ]
+    for plank,marks in enumerate(grain):
+        y=plank*8
+        d.rectangle((0,y,31,y+6),fill=10)
+        d.line((0,y,31,y),fill=9)
+        d.line((0,y+6,31,y+6),fill=11)
+        # Small recessed fasteners stay quiet beside the larger grain shapes.
+        for x,dy in ((2,3),(29,4 if plank%3==0 else 3)):
+            d.point((x,y+dy),fill=12)
+            d.point((x+1,y+dy-1),fill=9)
+        for x,dy,end in marks:
+            d.line((x,y+dy,end,y+dy),fill=11)
+        if plank in (2,6,10):
+            x=8 if plank==2 else 18
+            d.line((x,y+2,x+5,y+2),fill=9)
+        if plank==3:
+            d.line((9,y+2,11,y+2),fill=11)
+            d.point((8,y+3),fill=11);d.point((12,y+3),fill=11)
+            d.line((9,y+4,11,y+4),fill=11)
+            d.point((10,y+3),fill=12)
+        elif plank==9:
+            d.line((22,y+2,24,y+2),fill=11)
+            d.point((25,y+3),fill=11);d.line((21,y+3,22,y+3),fill=9)
     rails={}
     for side in ['left','right']:
         for post in [False,True]:
@@ -441,13 +478,18 @@ def tower_materials(ts):
     for x in (6,24):d.point((x,21),fill=8)
     result['core']=ts.picture(core,5,covered_from=32)
     result['down']=timber_stairs(ts,down=True)
-    for i,color in enumerate([(110,49,42),(176,65,46),(220,92,58),(241,207,139)],11):
-        ts.color(8,i,color)
-    carpet=Image.new('P',(32,16));d=ImageDraw.Draw(carpet)
-    d.rectangle((0,2,31,15),fill=11);d.rectangle((1,2,30,14),fill=14)
-    d.rectangle((2,3,29,14),fill=12);d.rectangle((3,4,28,13),fill=13)
-    d.line((3,14,28,14),fill=11)
-    result['exit']=[[ts.metatile(carpet,x,0,8,covered=True,behavior=0x65)for x in (0,16)]]
+    # The hall boards continue into a timber sill and two stone paving slabs.
+    # Transparent pixels above the sill retain the room's floor phase.
+    threshold=Image.new('P',(32,16));d=ImageDraw.Draw(threshold)
+    d.rectangle((0,5,31,7),fill=1)
+    d.line((0,5,31,5),fill=6);d.line((0,6,31,6),fill=3)
+    d.rectangle((0,8,31,15),fill=12)
+    for x in (0,16):
+        d.rectangle((x,8,x+14,13),fill=10)
+        d.line((x,8,x+14,8),fill=11)
+        d.line((x+1,14,x+14,14),fill=10)
+    d.line((3,10,5,10),fill=11);d.point((26,12),fill=11)
+    result['exit']=[[ts.metatile(threshold,x,0,5,covered=True,behavior=0x65)for x in (0,16)]]
     painting=Image.new('P',(32,16))
     painting.paste(rail_images['h'],(0,0));painting.paste(rail_images['h'],(16,0))
     # The original is a square four-tone carving between timber posts, not

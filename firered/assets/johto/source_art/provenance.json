@@ -74,5 +74,17 @@
       "Replace the sampled stone atlas with four continuous native 32px-wide treads, shaded risers and masonry cheek walls."
     ],
     "review": "docs/images/johto-exterior-material-details.png"
+  },
+  "bridge_and_entry_review": {
+    "date": "2026-10-09",
+    "implementation": "johto_landmark_art.py: bridge_materials, tower_exterior, tower_materials; build_johto_maps.py: house",
+    "changes": [
+      "Replace the repeated 32x16 deck sample with a native 32x96 assembly of twelve planks, varied grain, bare boards and restrained fasteners.",
+      "Replace the tower glass pane with a solid timber leaf, vertical staves, battens and a ring pull; preserve the animated aperture and fixed right hinge.",
+      "Replace the 1F red exit carpet with a timber sill and two stone slabs while retaining the original two exit cells and their behavior.",
+      "Raise both Pokemon Center medallions by four native pixels to separate them from the door frames."
+    ],
+    "review": "docs/images/johto-entry-material-details.png",
+    "door_review": "docs/images/johto-tower-door-opening.png"
   }
 }
