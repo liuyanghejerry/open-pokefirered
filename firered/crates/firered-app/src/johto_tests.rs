@@ -92,6 +92,13 @@ fn johto_building_fronts_do_not_erase_the_player_sprite() {
         ("Johto_VioletCity", 29, 22, 5, 4),
         ("Johto_VioletCity", 20, 27, 4, 3),
         ("Johto_VioletCity", 20, 0, 7, 8),
+        ("Johto_AzaleaTown", 13, 6, 5, 4),
+        ("Johto_AzaleaTown", 20, 11, 4, 3),
+        ("Johto_AzaleaTown", 20, 2, 4, 4),
+        ("Johto_AzaleaTown", 7, 2, 4, 4),
+        ("Johto_AzaleaTown", 8, 12, 6, 4),
+        ("Johto_AzaleaTown", 2, 8, 4, 3),
+        ("Johto_AzaleaTown", 30, 6, 3, 3),
     ] {
         for px in x..x + width {
             enter(&mut game, map, px, y + height);
@@ -122,6 +129,7 @@ fn johto_sign_fronts_do_not_erase_heads_or_allow_walking_through_the_board() {
         "Johto_Route30",
         "Johto_Route31",
         "Johto_VioletCity",
+        "Johto_AzaleaTown",
     ] {
         let map = GameMap::load(name).unwrap();
         for sign in MapEvents::parse(map.events_json()).unwrap().bg_events {
@@ -152,7 +160,7 @@ fn johto_sign_fronts_do_not_erase_heads_or_allow_walking_through_the_board() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 18);
+    assert_eq!(checked, 26);
 }
 
 #[test]
@@ -356,9 +364,13 @@ fn johto_every_door_renders_open_walk_and_close_on_entry_and_exit() {
         "Johto_CherrygroveCity",
         "Johto_Route30",
         "Johto_VioletCity",
+        "Johto_AzaleaTown",
     ] {
         let map = GameMap::load(town).unwrap();
         for warp in MapEvents::parse(map.events_json()).unwrap().warps {
+            if map.behavior_at(warp.x, warp.y) != 0x69 {
+                continue;
+            }
             enter(&mut game, town, warp.x, warp.y + 1);
             game.actor.set_facing(Direction::Up);
             door_cycle(&mut game, GbButton::Up, false);
@@ -429,10 +441,14 @@ fn johto_connections_and_every_front_door_work_in_the_overworld() {
         "Johto_CherrygroveCity",
         "Johto_Route30",
         "Johto_VioletCity",
+        "Johto_AzaleaTown",
     ] {
         let map = GameMap::load(town).unwrap();
         let events = MapEvents::parse(map.events_json()).unwrap();
         for warp in events.warps {
+            if map.behavior_at(warp.x, warp.y) != 0x69 {
+                continue;
+            }
             enter(&mut game, town, warp.x, warp.y + 1);
             let dest = warp.dest_map_name.unwrap();
             walk_through_door(&mut game, GbButton::Up, &dest);
@@ -584,7 +600,7 @@ fn johto_northern_connections_work_in_both_directions_with_offsets() {
 
 // Walk the actual controls along a collision-aware route. Other stair tiles are
 // excluded so the test cannot silently take a shortcut through another floor.
-fn walk_tower_path(game: &mut FireRedGame, goal: (i32, i32), destination: Option<&str>) {
+fn walk_map_path(game: &mut FireRedGame, goal: (i32, i32), destination: Option<&str>) {
     use std::collections::{HashMap, VecDeque};
     let events = MapEvents::parse(game.map.events_json()).unwrap();
     let start = game.actor.tile();
@@ -602,8 +618,8 @@ fn walk_tower_path(game: &mut FireRedGame, goal: (i32, i32), destination: Option
         ] {
             if nx < 0
                 || ny < 0
-                || nx >= 20
-                || ny >= 16
+                || nx >= game.map.map_width() as i32
+                || ny >= game.map.map_height() as i32
                 || game.map.is_blocked(nx, ny)
                 || events.objects.iter().any(|n| (n.x, n.y) == (nx, ny))
                 || ((nx, ny) != goal && events.warps.iter().any(|w| (w.x, w.y) == (nx, ny)))
@@ -657,14 +673,14 @@ fn johto_sprout_tower_ladders_round_trip_and_elder_can_be_read() {
         ((2, 6), "Johto_SproutTower_2F"),
         ((10, 14), "Johto_SproutTower_3F"),
     ] {
-        walk_tower_path(&mut game, goal, Some(dest));
+        walk_map_path(&mut game, goal, Some(dest));
         assert_eq!(
             game.actor.tile(),
             goal,
             "stair must arrive at its matching landing"
         );
     }
-    walk_tower_path(&mut game, (10, 3), None);
+    walk_map_path(&mut game, (10, 3), None);
     game.actor.set_facing(Direction::Up);
     act(&mut game);
     assert!(
@@ -679,9 +695,45 @@ fn johto_sprout_tower_ladders_round_trip_and_elder_can_be_read() {
         ((6, 4), "Johto_SproutTower_1F"),
         ((9, 15), "Johto_VioletCity"),
     ] {
-        walk_tower_path(&mut game, goal, Some(dest));
+        walk_map_path(&mut game, goal, Some(dest));
     }
     assert_eq!(game.actor.tile(), (23, 8));
+}
+
+#[test]
+fn johto_azalea_well_gym_and_workshop_can_be_explored_and_left() {
+    let mut game = FireRedGame::new("Johto_AzaleaTown").unwrap();
+    enter(&mut game, "Johto_AzaleaTown", 19, 10);
+    walk_map_path(&mut game, (31, 7), Some("Johto_Azalea_SlowpokeWell_B1F"));
+    assert_eq!(game.actor.tile(), (17, 15));
+    walk_map_path(&mut game, (7, 5), None);
+    game.actor.set_facing(Direction::Up);
+    act(&mut game);
+    assert!(game.dialogue.is_some(), "well SLOWPOKE cannot be reached");
+    game.dialogue = None;
+    walk_map_path(&mut game, (17, 15), Some("Johto_AzaleaTown"));
+    // Step off the well's landing, then walk across town to the GYM.
+    walk_map_path(&mut game, (10, 16), None);
+    walk_through_door(&mut game, GbButton::Up, "Johto_Azalea_Gym");
+    walk_map_path(&mut game, (5, 8), None);
+    game.actor.set_facing(Direction::Up);
+    act(&mut game);
+    assert!(
+        game.dialogue.is_some(),
+        "BUGSY cannot be reached through the tree ring"
+    );
+    game.dialogue = None;
+    walk_map_path(&mut game, (4, 14), None);
+    walk_through_door(&mut game, GbButton::Down, "Johto_AzaleaTown");
+    walk_map_path(&mut game, (9, 6), None);
+    walk_through_door(&mut game, GbButton::Up, "Johto_Azalea_KurtsHouse");
+    walk_map_path(&mut game, (14, 4), None);
+    game.actor.set_facing(Direction::Up);
+    act(&mut game);
+    assert!(game.dialogue.is_some(), "KURT's workshop is not accessible");
+    game.dialogue = None;
+    walk_map_path(&mut game, (3, 6), None);
+    walk_through_door(&mut game, GbButton::Down, "Johto_AzaleaTown");
 }
 
 #[test]

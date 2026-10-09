@@ -18,6 +18,7 @@ MAPS = [
     ("Johto_Route30", 20, 54),
     ("Johto_Route31", 40, 18),
     ("Johto_VioletCity", 40, 36),
+    ("Johto_AzaleaTown", 40, 22),
 ]
 
 

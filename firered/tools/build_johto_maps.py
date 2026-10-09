@@ -11,7 +11,8 @@ import json
 import random
 import struct
 from PIL import Image, ImageDraw
-from johto_landmark_art import tower_exterior, cave_entrance, bridge_materials, room_materials, room_floor, tower_room, tower_materials
+from johto_landmark_art import tower_exterior, cave_entrance, bridge_materials, room_materials, room_floor, room_prop, tower_room, tower_materials
+from johto_azalea_art import outdoor_props as azalea_outdoor_props, room_props as azalea_room_props
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets/johto"
@@ -653,6 +654,7 @@ def finish_outdoors(ts,road,placements,outside_ground):
                 occupied.add((ox+mx,oy+my))
         world.tree_origins.extend((tx+ox,ty+oy) for tx,ty in m.tree_origins)
         world.boundary_tree_origins.extend((tx+ox,ty+oy) for tx,ty in m.boundary_tree_origins)
+        world.forest_fill.update((tx+ox,ty+oy) for tx,ty in m.forest_fill)
         world.overlays.update({(tx+ox,ty+oy):value for (tx,ty),value in m.overlays.items()})
     for y in range(-BORDER_PAD-4,world.h+BORDER_PAD+4):
         for x in range(-BORDER_PAD-4,world.w+BORDER_PAD+4):
@@ -863,6 +865,195 @@ def public_room(ts,art,name,kind,dest,index):
     BORDER_SIZES[name]=(2,2);NAMES.append((name,m.w,m.h,'rooms',False))
 
 
+def azalea_town(ts,road,sign_tile):
+    """Crystal's landmark positions with room for complete Gen3 forest roots."""
+    m=Map('Johto_AzaleaTown',40,22);m.forest()
+    # Two-row Pallet forest joins behind the roofs; the taller Gen3 trees
+    # also need a complete southern belt beyond Crystal's 18-row clearing.
+    m.forest_fill.update((x,y) for x in range(m.w) for y in (0,1,18,19,20,21))
+    art=azalea_outdoor_props(ts)
+    # Keep the town's long east/west clearing and short paths to its houses.
+    m.rect(3,9,34,3,road)
+    m.rect(8,5,3,5,road);m.rect(14,9,3,5,road)
+    m.rect(20,5,3,10,road);m.rect(9,12,3,5,road)
+    m.rect(29,8,5,4,road);m.rect(6,15,20,2,road)
+    for x,y in [(4,2),(12,2),(16,2),(24,2),(27,2),(34,2),(36,4),
+                (24,6),(27,6),(3,14),(15,15),(18,15),(24,15),(28,14),(32,15),(36,13)]:
+        m.plant_tree(x,y)
+    # Door coordinates match the original town; reuse the accepted facades.
+    m.stamp(13,6,house(ts,5,4,2,8,clinic=True))
+    m.stamp(20,11,house(ts,4,3,1,7))
+    m.stamp(20,2,house(ts,4,4,1,9,mart=True))
+    m.stamp(7,2,house(ts,4,4,2,7))
+    m.stamp(8,12,house(ts,6,4,2,6,gym=True))
+    m.stamp(2,8,house(ts,4,3,1,6))
+    m.stamp(30,6,art['well'])
+    m.rect(31,7,1,1,art['well_entry'])
+    m.rect(31,8,1,1,art['well'][2][1])
+    for dy,row in enumerate(art['apricorn']):
+        m.decorate(6,3+dy,row[0])
+    for x,y,w,h in [(11,6,2,1),(18,5,1,2),(25,12,2,1),(6,14,1,2),(34,11,2,1)]:m.rect(x,y,w,h,4)
+    doors=[(15,9,'PokemonCenter_1F'),(21,13,'CharcoalKiln'),(21,5,'Mart'),
+           (9,5,'KurtsHouse'),(10,15,'Gym'),(31,7,'SlowpokeWell_B1F'),(3,10,'IlexGate')]
+    for x,y,suffix in doors:
+        warp(m.e,x,y,'Johto_Azalea_'+suffix,1 if suffix in ('PokemonCenter_1F','Mart') else 0)
+    for x,y,label in [
+        (17,11,'AZALEA TOWN\\nLiving happily with POKEMON.'),
+        (7,5,"KURT'S HOUSE\\nAPRICORN POKE BALL craftsman."),
+        (7,15,'AZALEA GYM\\nLEADER: BUGSY'),
+        (29,8,'SLOWPOKE WELL\\nThe town treasures its SLOWPOKE.'),
+        (24,13,'CHARCOAL KILN'),
+        (6,10,'ILEX FOREST GATE'),
+        (36,9,'ROUTE 33\\nRoutes open in a later batch.')]:
+        m.decorate(x,y,sign_tile);sign(m.e,x,y,label)
+    sign(m.e,6,4,'A WHITE APRICORN tree.\\nKURT makes POKE BALLS from these.')
+    npc(m.e,'OLD_MAN_1',22,9,'SLOWPOKE are cherished here.\\nTheir yawns are said to bring rain.')
+    npc(m.e,'WOMAN_1',15,13,'KURT lives in the house\\nby the APRICORN tree.')
+    npc(m.e,'YOUNGSTER',8,10,'BUGSY studies Bug-type POKEMON.\\nThe GYM is south of here.')
+    for x,y in [(18,10),(28,10),(17,17)]:npc(m.e,'SLOWPOKE',x,y,'SLOWPOKE: ...Yawn?')
+    # Azalea is a clearing in woodland, with groves separating the northern
+    # buildings and wrapping around the south, as in the original town.
+    forest_ground={1,*[mt for row in TREE for mt in row]}
+    for x,y,w,h in [(2,2,4,6),(12,2,8,4),(24,2,6,7),(34,2,4,7),
+                    (2,13,4,9),(26,13,12,9)]:
+        m.forest_fill.update((xx,yy) for yy in range(y,y+h) for xx in range(x,x+w)
+                             if m.blocks[yy][xx]&1023 in forest_ground)
+    world,offsets=finish_outdoors(ts,road,[(m,0,0)],lambda x,y:1)
+    m.save(world,offsets[m.name])
+    return m
+
+
+def save_authored_room(m,art,base='azalea_rooms'):
+    write(OUT/m.name/'map.bin',b''.join(struct.pack('<H',v)for row in m.blocks for v in row))
+    write(OUT/m.name/'border.bin',struct.pack('<4H',*[art['void']|0xC00]*4))
+    jwrite(OUT/m.name/'events.json',m.e)
+    BORDER_SIZES[m.name]=(2,2);NAMES.append((m.name,m.w,m.h,base,False))
+
+
+def azalea_rooms(ts,town):
+    art=room_materials(ts);art.update(azalea_room_props(ts))
+    source=json.loads((OUT/'source_maps/azalea-crystal.json').read_text())
+    def home(suffix,w,h):
+        m=Map('Johto_Azalea_'+suffix,w,h)
+        for y in range(h):
+            for x in range(w):m.rect(x,y,1,1,room_floor(art,x,y))
+        for x in range(w):m.rect(x,0,1,1,art['walls'][1][x%2],True)
+        return m
+    def prop(m,x,y,key):room_prop(m,ts,x,y,art[key])
+    def exit_pair(m,x,y,index):
+        m.stamp(x,y-1,art['rug'],False)
+        for dx in range(2):
+            m.rect(x+dx,y,1,1,art['exit']);warp(m.e,x+dx,y,town,index)
+    # The original 16x8 room separates living space from the workbench.
+    m=home('KurtsHouse',16,8)
+    for x in (2,3,5,10,11):prop(m,x,0,'shelf')
+    prop(m,4,0,'forest_shrine');prop(m,6,1,'radio')
+    prop(m,12,1,'bench');prop(m,7,3,'table')
+    m.stamp(12,3,art['bench_side'])
+    m.stamp(8,0,art['oak_photo'])
+    exit_pair(m,3,7,3)
+    npc(m.e,'OLD_MAN_1',14,3,'KURT: Each APRICORN needs care.\\pMy tools shape its shell\\ninto a POKE BALL.')
+    npc(m.e,'LITTLE_GIRL',5,3,'Grandpa makes POKE BALLS\\nby hand, one at a time.')
+    npc(m.e,'SLOWPOKE',6,3,'SLOWPOKE is keeping KURT company.')
+    for x in (8,9):sign(m.e,x,0,'A photo of a young PROF. OAK.',script='Johto_Photo')
+    sign(m.e,4,1,"A small statue of\\nthe forest's protector.",script='Johto_Statue')
+    sign(m.e,6,1,'A small radio plays quietly.',script='Johto_Radio')
+    sign(m.e,13,2,'APRICORNS, a small mallet,\\nand a freshly polished POKE BALL.',script='Johto_Workbench')
+    save_authored_room(m,art)
+    m=home('CharcoalKiln',8,8)
+    prop(m,1,0,'shelf');prop(m,5,0,'furnace');prop(m,6,5,'logs')
+    prop(m,3,4,'table');exit_pair(m,2,7,1)
+    npc(m.e,'BLACK_BELT',2,3,'We make CHARCOAL from wood\\ncollected in ILEX FOREST.')
+    npc(m.e,'YOUNGSTER',5,3,'Our FARFETCH\'D helps us\\nfind suitable branches in the forest.')
+    save_authored_room(m,art)
+    # Preserve Crystal's narrow tree-ring routes instead of inventing a hall.
+    m=Map('Johto_Azalea_Gym',10,16)
+    spec=source['rooms']['AzaleaGym']
+    for y,row in enumerate(spec['collision']):
+        for x,cell in enumerate(row):
+            floor=art['gym_floor'][y%2][x%2]
+            prop_cell=(x in (4,5) and y in (5,6)) or (x in (3,6) and y in (12,13))
+            # A statue/tree already has transparent foreground pixels. Keep
+            # its original floor instead of layering it over another shrub.
+            tile=ts.on_ground(art['shrub'],floor) if cell=='#' and not prop_cell else floor
+            m.rect(x,y,1,1,tile,cell=='#')
+    prop(m,4,5,'gym_tree')
+    for x in (3,6):
+        prop(m,x,12,'gym_statue')
+        sign(m.e,x,13,'AZALEA GYM\\nLEADER: BUGSY\\pThe Walking Bug POKEMON\\nEncyclopedia',script='Johto_Statue')
+    for x in (4,5):
+        m.rect(x,15,1,1,art[f'gym_exit_{x-4}']);warp(m.e,x,15,town,4)
+    npc(m.e,'BUG_CATCHER',5,7,'BUGSY: I study Bug-type POKEMON!\\pLook around the GYM.\\nBattles will arrive in a later update.')
+    npc(m.e,'BUG_CATCHER',5,3,'Bugs hide among the trees.\\nWalk around the ring to reach BUGSY.')
+    npc(m.e,'BUG_CATCHER',8,8,'Small POKEMON can be strong, too!')
+    npc(m.e,'BUG_CATCHER',0,2,'There is always more to learn\\nabout Bug-type POKEMON.')
+    npc(m.e,'LITTLE_GIRL',4,10,'We train together!')
+    npc(m.e,'LITTLE_GIRL',5,10,'Try the paths on either side.')
+    npc(m.e,'GYM_GUY',7,13,'Yo! BUGSY is at the center.\\nFollow the gaps between the trees.')
+    save_authored_room(m,art)
+    # A small resting gate previews the western forest boundary without a
+    # dangling warp into maps that are outside this review batch.
+    m=home('IlexGate',10,8)
+    prop(m,1,0,'shelf');prop(m,6,1,'table')
+    exit_pair(m,4,7,6)
+    npc(m.e,'POLICEMAN',6,3,'This gate leads to ILEX FOREST.\\pThe forest opens\\nin a later map batch.')
+    npc(m.e,'WOMAN_1',2,4,'People say the forest\\nhas a guardian spirit.')
+    save_authored_room(m,art)
+
+
+def slowpoke_well(town):
+    """Original B1F paths, surfaced with native Gen3 cave tiles."""
+    source=json.loads((OUT/'source_maps/azalea-crystal.json').read_text())['rooms']['SlowpokeWellB1F']
+    grid=source['collision'];m=Map('Johto_Azalea_SlowpokeWell_B1F',20,18)
+    # Empty blocks outside Crystal's cave have FLOOR collision. Remove only
+    # the component touching the map edge; preserve the enclosed B2F island.
+    outside={(x,y) for y in range(18) for x in range(20)
+             if (x in (0,19) or y in (0,17)) and grid[y][x]=='FLOOR'}
+    pending=list(outside)
+    while pending:
+        x,y=pending.pop()
+        for nx,ny in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
+            if 0<=nx<20 and 0<=ny<18 and grid[ny][nx]=='FLOOR' and (nx,ny) not in outside:
+                outside.add((nx,ny));pending.append((nx,ny))
+    def cell(x,y):
+        if x<0 or y<0 or x>=20 or y>=18 or (x,y) in outside:return 'VOID'
+        return grid[y][x]
+    def land(x,y):return cell(x,y) in ('FLOOR','LADDER')
+    def open_edge(x,y):return land(x,y) or cell(x,y)=='WATER'
+    for y in range(18):
+        for x in range(20):
+            c=cell(x,y)
+            if c=='VOID':tile=640;blocked=True
+            elif c in ('FLOOR','LADDER'):tile=641;blocked=False
+            elif c=='WATER':tile=299;blocked=True
+            else:
+                tile=649
+                if open_edge(x,y+1):tile=661
+                elif open_edge(x-1,y):tile=656
+                elif open_edge(x+1,y):tile=658
+                if open_edge(x,y+1) and open_edge(x-1,y):tile=650
+                elif open_edge(x,y+1) and open_edge(x+1,y):tile=648
+                if sum(land(x+dx,y+dy) for dx,dy in [(1,0),(-1,0),(0,1),(0,-1)])>=3:tile=642
+                blocked=True
+            # Native cave IDs belong to this template, not the authored TS.
+            m.blocks[y][x]=tile|(0xC00 if blocked else 0)
+    m.blocks[15][17]=645  # Native cave ladder with the engine's 0x61 behavior.
+    warp(m.e,17,15,town,5)
+    # B2F needs Surf/Strength and is outside this map batch: seal its ladder
+    # with a visible boulder rather than leave a nonfunctional staircase.
+    m.blocks[11][7]=642|0xC00
+    npc(m.e,'SLOWPOKE',7,4,'A SLOWPOKE rests beside\\nthe cool cave wall.')
+    npc(m.e,'SLOWPOKE',6,2,'SLOWPOKE: ...Yawn?')
+    npc(m.e,'OLD_MAN_1',16,14,'These SLOWPOKE are safe.\\nThe lower pool is beyond those rocks.')
+    template='MtMoon_1F'
+    write(OUT/m.name/'map.bin',b''.join(struct.pack('<H',v)for row in m.blocks for v in row))
+    # Mt. Moon's repeating border is plateau rock; this small enclosed room
+    # needs the same darkness outside its bounds as its unused corner blocks.
+    write(OUT/m.name/'border.bin',struct.pack('<4H',*[640|0xC00]*4))
+    jwrite(OUT/m.name/'events.json',m.e)
+    NAMES.append((m.name,m.w,m.h,template,False))
+
+
 def build():
     ts=Tileset()
     im=Image.new('P',(16,16),1);d=ImageDraw.Draw(im)
@@ -994,8 +1185,17 @@ def build():
     room_art['tower']=tower_materials(room_ts)
     for floor in range(1,4):
         public_room(room_ts,room_art,f'Johto_SproutTower_{floor}F','tower',v.name,6)
+    azalea=azalea_town(ts,road,sign_tile)
+    interior('Johto_Azalea_PokemonCenter_1F','ViridianCity_PokemonCenter_1F',azalea.name,0,
+             'SLOWPOKE are part of life\\nhere in AZALEA.',kind='center')
+    interior('Johto_Azalea_Mart','ViridianCity_Mart',azalea.name,2,
+             'Stock up before exploring\\nILEX FOREST.',kind='mart')
+    azalea_ts=Tileset()
+    azalea_rooms(azalea_ts,azalea.name)
+    slowpoke_well(azalea.name)
     ts.save()
     room_ts.save('rooms')
+    azalea_ts.save('azalea_rooms')
     door_rows=['// Generated by tools/build_johto_maps.py.','use crate::doors_gen::DoorAnim;',
                'pub static JOHTO_DOOR_ANIMS: &[DoorAnim] = &[']
     for mt,(bank,stem) in ts.doors.items():
@@ -1008,11 +1208,11 @@ def build():
     write(ROOT/'crates/firered-data/src/johto_doors_gen.rs','\n'.join(door_rows)+'\n')
     rows=['// Generated by tools/build_johto_maps.py.','use crate::maps_gen::MapFiles;','pub static JOHTO_MAP_ASSETS: &[MapFiles] = &[']
     for name,w,h,base,outdoor in NAMES:
-        authored=base in ('common','rooms')
+        authored=base in ('common','rooms','azalea_rooms')
         root='johto/'+base if authored else 'maps/'+base
         meta = {} if authored else json.loads((SRC/base/'meta.json').read_text())
         primary = 'gTileset_General' if authored else meta['primary_tileset']
-        secondary = ('gTileset_JohtoRooms' if base=='rooms' else 'gTileset_Johto') if authored else meta['secondary_tileset']
+        secondary = ('gTileset_Johto' if base=='common' else 'gTileset_JohtoRooms') if authored else meta['secondary_tileset']
         rows.extend(['    MapFiles {',f'        name: "{name}", width: {w}, height: {h},',
           f'        border_width: {BORDER_SIZES[name][0] if authored else meta["border_width"]},',
           f'        border_height: {BORDER_SIZES[name][1] if authored else meta["border_height"]},',
@@ -1026,6 +1226,7 @@ def build():
     rows.append('];')
     write(ROOT/'crates/firered-data/src/johto_maps_gen.rs','\n'.join(rows)+'\n')
     print(f'{len(NAMES)} maps; outdoor: {len(ts.tiles)//64} tiles / {len(ts.extra)} metatiles; rooms: {len(room_ts.tiles)//64} tiles / {len(room_ts.extra)} metatiles')
+    print(f'Azalea rooms: {len(azalea_ts.tiles)//64} tiles / {len(azalea_ts.extra)} metatiles')
 
 
 if __name__=='__main__':

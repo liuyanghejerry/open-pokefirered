@@ -8,6 +8,7 @@
 | --- | --- |
 | 布局、素材、调色板、地形过渡、森林、门帧 | `firered/tools/build_johto_maps.py` |
 | 塔、洞口、桥阶、木构室内与家具 | `firered/tools/johto_landmark_art.py` |
+| 桧皮镇井口、球果树与工作区道具 | `firered/tools/johto_azalea_art.py` |
 | 地标原始 PNG、生成提示词与来源 | `firered/assets/johto/source_art/` |
 | 生成的地图、瓦片、调色板、门动画 | `firered/assets/johto/` |
 | 生成的地图与门动画注册表 | `firered/crates/firered-data/src/johto_maps_gen.rs`、`johto_doors_gen.rs` |
@@ -16,6 +17,7 @@
 | 人物遮挡、行走、门与交互回归 | `firered/crates/firered-app/src/johto_tests.rs` |
 | 实际引擎边缘截图 | `firered/tools/render_johto_edges.py` |
 | 地标实际渲染与确认原画并排对照 | `firered/tools/render_johto_landmarks.py` |
+| 桧皮镇整图与原版几何对照 | `firered/tools/render_johto_azalea.py` |
 
 功能范围、运行入口和历史画面见 [城都 MVP 说明](../../../../firered/docs/johto-mvp.md)。历史截图是取景与故障案例，验收新修改时需重新生成对应画面。
 
@@ -30,8 +32,9 @@
 - 复古装饰优先核对原版的像素轮廓、比例和有限色阶。喇叭芽挂画的画心是夹在木栏中的 16×16 方形，原始像素见 `docs/references/johto/sprout-tower-painting-crystal.png`；保留四阶明暗与姿态，比改成宽画框里的彩色图标更贴近原作。
 - 美术交付需要原画与同场景实际渲染并排检查。逐项核对建筑层数、檐口间墙面、柱子粗细、材质明暗、摆设网格与人物比例；测试通过只能证明对应行为，不能证明视觉接近原画。
 - 素材使用 8×8 硬件瓦片、16×16 元瓦片与索引调色板。`Tileset.tile` 检查硬件瓦片预算，保留去重与预算检查。
-- 室外使用 `common`，新绘公共室内使用独立的 `rooms`。生成器去重静态 General 瓦片、回收未引用位置，并保留动画写入范围。新增原生元瓦片前必须登记 `NATIVE_METATILES`；不要移动水面、岸线、花朵的动画目的位置。不能提高 1024 上限绕过引擎的 10 位索引限制。
+- 室外使用 `common`，新绘公共室内使用独立的 `rooms`，桧皮镇室内另用 `azalea_rooms` 控制各组预算。生成器去重静态 General 瓦片、回收未引用位置，并保留动画写入范围。新增原生元瓦片前必须登记 `NATIVE_METATILES`；不要移动水面、岸线、花朵的动画目的位置。不能提高 1024 上限绕过引擎的 10 位索引限制。
 - 原生树木、草丛和部分花叶共用调色板 0；改树叶色阶会影响共享颜色。室外调色板 2 用于桥阶、3 用于洞口、6 用于桔梗市蓝灰屋顶；室内 5 用于木构与地板。调色板 10 的岸线与路牌使用不同色段，修改前检查实际索引。地图只支持 0–12 号调色板，不能新增第 13 号。其他分工查看 `Tileset.__init__` 和 `johto_landmark_art.py`。
+- 室外调色板 12 同时用于生成后的草地与植被，不能当作空闲道具色板覆盖；井口应映射到已有石色。抽取原生树木时先合成元瓦片的两个图层，再移除草地色，否则只剩零散叶片高光。室内树和雕像要叠在不透明地板上，不能再叠到另一件透明道具上。
 - `covered=True` 在此生成器中将物件放在前方人物下层；名称不能代替实际渲染验证。房屋按屋顶与立面分段，树冠与树根也有不同处理。
 - `TREE` 描述独立树的 2×3 组合；密林的 `Map.finish_forest` 采用 Pallet Town 的 2×2 重复组合。不要把两者的行距与收口规则混用。
 - `finish_outdoors` 接收 `(map, world_x, world_y)`，将六张室外地图组合成二维场景，再统一生成森林和过渡。尺寸和原点保持偶数，以对齐森林网格；空白陆地区域延续密林。连接的 `offset` 与世界坐标保持一致，并验证反向连接和周边场景。
@@ -88,7 +91,9 @@ cd firered
 python3 tools/render_johto_edges.py --output /tmp/johto-edge-audit
 ```
 
-工具当前生成 93 个实际渲染视角及六张汇总图；长地图的东西边按高度增加样本。查看汇总图，必要时打开单张检查。部分取景点刻意位于不可行走的树内或水面，不能将这种截图当作通路可达的证明；行走需另行验证。新增地图时扩展工具中的地图与取景样本。
+工具当前生成 107 个实际渲染视角及七张汇总图，包含桧皮镇的 14 个取景；长地图的东西边按高度增加样本。查看汇总图，必要时打开单张检查。部分取景点刻意位于不可行走的树内或水面，不能将这种截图当作通路可达的证明；行走需另行验证。新增地图时扩展工具中的地图与取景样本。
+
+桧皮镇使用 `python3 firered/tools/render_johto_azalea.py` 生成城镇、四间自绘室内和井下 B1F 的完整引擎图，以及城镇、道馆、钢铁先生家的原版布局对照。新地点需要边界森林时，可在 `forest_fill` 指定连续区域；区域不能只覆盖某棵独立树的树根，须覆盖整棵树或调整其位置。
 
 调整塔、桥阶和洞口时，运行 `python3 tools/render_johto_landmarks.py`，查看生成的
 `/tmp/johto-landmarks-review/johto-landmarks-v2-comparison.png`。实际画面固定使用整数倍放大，

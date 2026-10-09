@@ -51,9 +51,13 @@ fn johto_wooden_doors_turn_inward_on_a_fixed_right_hinge() {
         "Johto_CherrygroveCity",
         "Johto_Route30",
         "Johto_VioletCity",
+        "Johto_AzaleaTown",
     ] {
         let map = GameMap::load(town).unwrap();
         for warp in MapEvents::parse(map.events_json()).unwrap().warps {
+            if map.behavior_at(warp.x, warp.y) != 0x69 {
+                continue;
+            }
             let id = GameMap::block_metatile_id(map.block_at(warp.x, warp.y));
             let sheet = map.door_anim(id).unwrap();
             assert!(!sheet.sliding, "a wooden hinged door cannot slide");
@@ -92,9 +96,13 @@ fn johto_doors_resolve_their_own_complete_animation_sheets() {
         "Johto_CherrygroveCity",
         "Johto_Route30",
         "Johto_VioletCity",
+        "Johto_AzaleaTown",
     ] {
         let map = GameMap::load(town).unwrap();
         for warp in MapEvents::parse(map.events_json()).unwrap().warps {
+            if map.behavior_at(warp.x, warp.y) != 0x69 {
+                continue;
+            }
             let id = GameMap::block_metatile_id(map.block_at(warp.x, warp.y));
             assert_eq!(map.behavior_at(warp.x, warp.y), 0x69);
             let sheet = map
@@ -116,7 +124,7 @@ fn johto_doors_resolve_their_own_complete_animation_sheets() {
     }
     assert_eq!(
         ids.len(),
-        18,
+        24,
         "each complete two-tile doorway has an identity"
     );
     let pallet = GameMap::load("PalletTown").unwrap();
@@ -507,7 +515,8 @@ fn johto_public_rooms_have_walkable_stairs_and_npc_approaches() {
     let registry = MapRegistry::load_all();
     for files in JOHTO_MAP_ASSETS.iter().filter(|f| {
         !f.show_map_name
-            && f.secondary_tileset.starts_with("gTileset_Johto")
+            && (f.secondary_tileset.starts_with("gTileset_Johto")
+                || f.name == "Johto_Azalea_SlowpokeWell_B1F")
             && !f.name.starts_with("Johto_SproutTower")
     }) {
         let map = registry.get(files.name);
@@ -759,6 +768,7 @@ fn johto_maps_have_valid_assets_and_reachable_doorways() {
             "Johto_Route30" => (9, 50),
             "Johto_Route31" => (27, 12),
             "Johto_VioletCity" => (25, 20),
+            "Johto_AzaleaTown" => (19, 10),
             _ => panic!("add a review spawn for {}", files.name),
         };
         assert!(

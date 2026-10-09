@@ -13,6 +13,7 @@ const DESTINATIONS: &[(&str, i32, i32, &str)] = &[
     ("Johto_Route31", 27, 12, "ROUTE 31"),
     ("Johto_VioletCity", 25, 20, "VIOLET CITY"),
     ("Johto_SproutTower_1F", 9, 14, "SPROUT TOWER"),
+    ("Johto_AzaleaTown", 19, 10, "AZALEA TOWN"),
 ];
 
 pub struct JohtoDemo {

@@ -109,4 +109,40 @@ pub static JOHTO_DOOR_ANIMS: &[DoorAnim] = &[
         palettes: [6; 8],
         pixels: include_bytes!("../../../assets/johto/door_anims/door_17.bin"),
     },
+    DoorAnim {
+        metatile_id: 977,
+        sliding: false, double: true, frame_h: 32,
+        palettes: [8; 8],
+        pixels: include_bytes!("../../../assets/johto/door_anims/door_18.bin"),
+    },
+    DoorAnim {
+        metatile_id: 978,
+        sliding: false, double: true, frame_h: 32,
+        palettes: [7; 8],
+        pixels: include_bytes!("../../../assets/johto/door_anims/door_19.bin"),
+    },
+    DoorAnim {
+        metatile_id: 979,
+        sliding: false, double: true, frame_h: 32,
+        palettes: [9; 8],
+        pixels: include_bytes!("../../../assets/johto/door_anims/door_20.bin"),
+    },
+    DoorAnim {
+        metatile_id: 980,
+        sliding: false, double: true, frame_h: 32,
+        palettes: [7; 8],
+        pixels: include_bytes!("../../../assets/johto/door_anims/door_21.bin"),
+    },
+    DoorAnim {
+        metatile_id: 981,
+        sliding: false, double: true, frame_h: 32,
+        palettes: [6; 8],
+        pixels: include_bytes!("../../../assets/johto/door_anims/door_22.bin"),
+    },
+    DoorAnim {
+        metatile_id: 982,
+        sliding: false, double: true, frame_h: 32,
+        palettes: [6; 8],
+        pixels: include_bytes!("../../../assets/johto/door_anims/door_23.bin"),
+    },
 ];
