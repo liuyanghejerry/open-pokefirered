@@ -219,28 +219,57 @@ def bellsprout_statue(ts):
 
 
 def timber_floor():
-    """A periodic 64px floor: intact planks, staggered ends, grain inside boards.
+    """A periodic 128px floor with intact joints and varied, quiet board grain.
 
     Draw whole boards beyond both horizontal edges. Cropping a sampled atlas,
     or copying its outer pixels, cannot align the joints inside a repeat.
     """
-    im=Image.new('P',(64,64),3);d=ImageDraw.Draw(im)
-    for row,offset in enumerate((0,20,8,28,16,4,24,12)):
+    # Hand-authored clusters, including nearly bare boards. A motif is a set
+    # of (ink, connected points); only two of the 64 boards carry small knots.
+    grains=[
+        [],
+        [(5,[(12,4),(19,4)])],
+        [(5,[(4,3),(8,3),(10,2),(14,2)]),(5,[(23,5),(27,5)])],
+        [(5,[(5,5),(11,5),(14,4),(24,4)])],
+        [(5,[(8,2),(13,2)]),(4,[(19,5),(24,5)])],
+        [(5,[(3,4),(7,4)]),(5,[(17,3),(21,3),(23,4),(28,4)])],
+        [(4,[(9,3),(15,3),(17,2),(22,2)])],
+        [(5,[(6,2),(11,2),(14,3),(21,3)]),(5,[(12,5),(18,5)])],
+        [(5,[(17,4),(25,4)])],
+        [(5,[(5,5),(9,5),(11,4),(15,4)]),(4,[(21,2),(25,2)])],
+        [(5,[(7,3),(13,3),(16,4),(23,4)]),(5,[(13,3),(17,2)])],
+        [],
+    ]
+    im=Image.new('P',(128,128),3);d=ImageDraw.Draw(im)
+    for row,offset in enumerate((0,20,8,28,16,4,24,12,4,24,12,0,20,8,28,16)):
         y=row*8
-        for board in range(-2,3):
+        for board in range(-1,4):
             x=offset+board*32
             d.rectangle((x,y,x+31,y+7),fill=3)
             d.line((x+1,y,x+31,y),fill=4)
             d.line((x,y+7,x+31,y+7),fill=2)
             d.line((x,y,x,y+6),fill=2)
             d.line((x+1,y+1,x+1,y+5),fill=4)
-            # Shallow, connected grain follows the board; never crosses a joint.
-            shift=(row+(board%2)*3)%4
-            d.line([(x+4,y+4),(x+9+shift,y+4),(x+11+shift,y+3),
-                    (x+19+shift,y+3)],fill=5)
-            d.line((x+6+shift,y+2,x+12+shift,y+2),fill=4)
-            d.line((x+23,y+5,x+28,y+5),fill=5)
+            # The board index wraps with the texture, including cropped boards.
+            # Mirror / shift grain inside planks, never their structural joints.
+            index=board%4
+            motif=grains[(row*7+index*5+row//3)%len(grains)]
+            mirror=(row+index)%2
+            shift=(row*3+index)%3-1
+            for ink,points in motif:
+                points=[(x+(31-px if mirror else px)+shift,y+py) for px,py in points]
+                d.line(points,fill=ink)
+            if (row,index) in ((3,1),(12,3)):
+                d.line([(x+9,y+4),(x+12,y+4),(x+14,y+2),(x+18,y+2),
+                        (x+20,y+4),(x+24,y+4)],fill=5)
+                d.line([(x+12,y+4),(x+14,y+5),(x+18,y+5),(x+20,y+4)],fill=5)
+                d.line((x+15,y+3,x+17,y+3),fill=2)
     return im
+
+
+def room_floor(art,x,y):
+    pattern=art['floors']
+    return pattern[y%len(pattern)][x%len(pattern[0])]
 
 
 def timber_stairs(ts,down=False):
@@ -278,7 +307,6 @@ def room_materials(ts):
                   (84,126,80),(165,176,103),(21,30,43)])
     floor=timber_floor()
     pattern=ts.picture(floor,5,covered_from=0)
-    floors=[tile for row in pattern for tile in row]
     wall=atlas(ts,'wall',(32,32),5)
     # Opaque frame cells avoid translucent light fringes around wall joins.
     wall=opaque_panel(wall)
@@ -301,13 +329,14 @@ def room_materials(ts):
         for x in range(4,29,3):d.point((x,y),fill=4)
     d.line((3,13,28,13),fill=2)
     mat=ts.picture(rug,5,covered_from=0)
-    # Gym / school exit is at (6,13): preserve that cell's 4x4 floor phase
+    # Gym / school exit is at (6,13): preserve that cell's floor phase
     # above the threshold rather than inserting a mismatched partial plank.
-    exit_im=floor.crop((32,16,48,32));d=ImageDraw.Draw(exit_im)
+    ex,ey=6*16%floor.width,13*16%floor.height
+    exit_im=floor.crop((ex,ey,ex+16,ey+16));d=ImageDraw.Draw(exit_im)
     d.rectangle((0,4,15,15),fill=1);d.line((0,5,15,5),fill=6)
     d.polygon([(5,9),(10,9),(8,12)],fill=8)
     void=Image.new('P',(16,16),15)
-    return dict(wood=floors[0],floors=floors,wall=walls[0][0],walls=walls,
+    return dict(wood=pattern[0][0],floors=pattern,wall=walls[0][0],walls=walls,
                 side=ts.metatile(side,0,0,5,covered=True),
                 side_right=ts.metatile(side.transpose(Image.Transpose.FLIP_LEFT_RIGHT),0,0,5,covered=True),
                 front=ts.metatile(front,0,0,5,covered=True),
@@ -327,7 +356,7 @@ def room_prop(m,ts,x,y,pic,base_blocked=True):
 
 def tower_materials(ts):
     """Gen3 timber surfaces on Crystal's original 16px collision grid."""
-    result={}
+    result={};rail_images={}
     for kind in ('h','v','j'):
         im=Image.new('P',(16,16));d=ImageDraw.Draw(im)
         if kind in ('h','j'):
@@ -352,6 +381,7 @@ def tower_materials(ts):
                 d.rectangle((1,y,14,y+3),fill=1)
                 d.line((2,y,13,y),fill=6);d.line((2,y+1,12,y+1),fill=4)
                 d.line((2,y+2,12,y+2),fill=3);d.point((11,y+2),fill=2)
+        rail_images[kind]=im
         result[kind]=ts.metatile(im,0,0,5,covered=True)
     for kind in '1234':
         im=Image.new('P',(16,16),15);d=ImageDraw.Draw(im)
@@ -384,22 +414,26 @@ def tower_materials(ts):
     d.rectangle((2,3,29,14),fill=12);d.rectangle((3,4,28,13),fill=13)
     d.line((3,14,28,14),fill=11)
     result['exit']=[[ts.metatile(carpet,x,0,8,covered=True,behavior=0x65)for x in (0,16)]]
-    painting=Image.new('P',(32,16),1);d=ImageDraw.Draw(painting)
-    d.rectangle((1,1,30,14),fill=6);d.rectangle((2,2,29,13),fill=8)
-    d.rectangle((3,2,28,12),fill=9);d.line((2,14,29,14),fill=2)
-    # Crystal's Bellsprout portrait: yellow bell, dark mouth, curved stem and
-    # paired green leaves, readable even on the original 32x16 wall panel.
+    painting=Image.new('P',(32,16))
+    painting.paste(rail_images['h'],(0,0));painting.paste(rail_images['h'],(16,0))
+    # The original is a square four-tone carving between timber posts, not
+    # a wide cream canvas. Preserve its native 16x16 pixels and tilted pose.
+    # Source: pret/pokecrystal tower tiles, SproutTower3F at (9,0)..(10,0).
+    # Exact reference: docs/references/johto/sprout-tower-painting-crystal.png.
     portrait=[
-        '    ooooo      ', '  oo.....o     ', ' oo.......oo   ',
-        ' o..k.....o.k  ', '  oooooooo.k.k ', '      s  oo.k  ',
-        '  ggggs    oo  ', ' gg..gssggg    ', '   gggsg..gg   ',
-        '      sggg     ', '     s ss      ',
+        '################', '.              .', '.    ....      .',
+        'xxxx.    #xxx.xx', 'x...     .#x.x.x', 'x.x. #  #.#x...x',
+        'x...   ..x#x  .x', 'x...#...x##  ..x', 'xx   #xx##x..#.x',
+        'xx.   ####xx#x.x', 'x.xx...x####...x', 'x...x#x###xx..xx',
+        'xx......x###x..x', 'x..x .###x..#x.x', 'xxxxxxxxxxxxxxxx',
+        '################',
     ]
-    inks={'o':2,'.':6,'k':7,'s':2,'g':13}
+    inks={'#':7,'x':2,'.':6,' ':9}
     for y,row in enumerate(portrait):
+        assert len(row)==16
         for x,c in enumerate(row):
-            if c!=' ':painting.putpixel((8+x,2+y),14 if c=='.' and y>5 else inks[c])
-    result['painting']=ts.picture(painting,4,covered_from=0)
+            painting.putpixel((8+x,y),inks[c])
+    result['painting']=ts.picture(painting,5,covered_from=0)
     return result
 
 
@@ -409,7 +443,7 @@ def tower_room(m,ts,art,floor):
     assert (m.w,m.h)==(source['width'],source['height'])
     for y,row in enumerate(spec['layout']):
         for x,kind in enumerate(row):
-            ground=art['floors'][(y%4)*4+x%4]
+            ground=room_floor(art,x,y)
             tile=ground;blocked=kind not in '.UD<>'
             if kind=='#':tile=art['void']
             elif kind in 'hvj1234':tile=ts.on_ground(art['tower'][kind],ground)
@@ -420,7 +454,7 @@ def tower_room(m,ts,art,floor):
                 if y==0:
                     ground=ts.flatten_ground(ts.on_ground(art['tower']['h'],ground))
                 tile=ts.on_ground(art['statue']['Ss'.index(kind)][0],ground)
-            elif kind in '[]':tile=art['tower']['painting'][0]['[]'.index(kind)]
+            elif kind in '[]':tile=ts.on_ground(art['tower']['painting'][0]['[]'.index(kind)],ground)
             m.rect(x,y,1,1,tile,blocked)
     m.stamp(9,6,art['tower']['core'])
     return spec

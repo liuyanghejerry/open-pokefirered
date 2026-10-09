@@ -562,8 +562,12 @@ fn johto_public_rooms_have_walkable_stairs_and_npc_approaches() {
 #[test]
 fn johto_tower_statues_keep_railing_and_floor_beneath_transparency() {
     let map = GameMap::load("Johto_SproutTower_3F").unwrap();
-    for (statue_x, rail_x) in [(8, 12), (11, 7)] {
-        // Same floor-pattern phase, with and without the bronze statue.
+    let railing = map
+        .metatile(GameMap::block_metatile_id(map.block_at(7, 0)))
+        .unwrap();
+    for statue_x in [8, 11] {
+        // These two clear floor cells eight rows below have the same phase
+        // in the 128px pattern. Compare both background layers: rail + floor.
         // A third prop layer used to discard the floor under the railing.
         let statue = map
             .metatile(GameMap::block_metatile_id(map.block_at(statue_x, 0)))
@@ -575,9 +579,18 @@ fn johto_tower_statues_keep_railing_and_floor_beneath_transparency() {
                 let tx = if entry.hflip { 7 - px % 8 } else { px % 8 };
                 let ty = if entry.vflip { 7 - py % 8 } else { py % 8 };
                 if map.tile(entry.tile).unwrap()[ty * 8 + tx] == 0 {
+                    let rail = TileEntry::decode(railing.entries[4 + (py / 8) * 2 + px / 8]);
+                    let rx = if rail.hflip { 7 - px % 8 } else { px % 8 };
+                    let ry = if rail.vflip { 7 - py % 8 } else { py % 8 };
+                    let ink = map.tile(rail.tile).unwrap()[ry * 8 + rx];
+                    let expected = if ink == 0 {
+                        terrain_pixel(&map, statue_x, 8, px, py)
+                    } else {
+                        map.palette(rail.pal)[ink as usize]
+                    };
                     assert_eq!(
                         terrain_pixel(&map, statue_x, 0, px, py),
-                        terrain_pixel(&map, rail_x, 0, px, py),
+                        expected,
                         "statue at {statue_x},0 lost its background at {px},{py}"
                     );
                     exposed += 1;

@@ -52,5 +52,17 @@
       "Retain the Crystal top-floor picture and draw a recognizable Bellsprout portrait."
     ],
     "review": "docs/images/johto-tower-timber-details.png"
+  },
+  "retro_detail_review": {
+    "date": "2026-10-09",
+    "picture_source": "https://github.com/pret/pokecrystal/blob/master/gfx/tilesets/tower.png",
+    "picture_reference": "docs/references/johto/sprout-tower-painting-crystal.png",
+    "picture_conversion": "Native 32x16 map detail from SproutTower3F cells (9,0)..(10,0); central 16x16 four-tone pixel grid transcribed without interpolation, then mapped to four timber palette colors.",
+    "changes": [
+      "Restore the original square Bellsprout carving, its tilted pose and four-tone silhouette between timber railings.",
+      "Expand the floor repeat to 128x128, using sparse hand-authored grain variants, bare boards and only two knots per 64 boards.",
+      "Wrap grain choices with complete boards; use one coordinate-based floor selector for all rooms and layered props."
+    ],
+    "review": "docs/images/johto-tower-retro-details.png"
   }
 }

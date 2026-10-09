@@ -124,6 +124,27 @@ def render(output, binary):
         timber.paste(shot.resize((480,320),Image.Resampling.NEAREST),(x,y+20))
     timber.save(output/'johto-tower-timber-details.png')
     tower_layout_review(output,binary)
+    retro_detail_review(output)
+
+
+def retro_detail_review(output):
+    """Check the original carving silhouette alongside actual floor variation."""
+    board=Image.new('RGB',(1008,664),'#19242b');draw=ImageDraw.Draw(board)
+    reference=Image.open(ROOT/'docs/references/johto/sprout-tower-painting-crystal.png')
+    actual=Image.open(output/'tower3-full.png').crop((144,0,176,16))
+    for x,im,label in [
+        (16,reference,'Crystal original / 32x16 native detail'),
+        (512,actual,'Actual game / original carving silhouette'),
+    ]:
+        draw.text((x,12),label,fill='white')
+        board.paste(im.resize((448,224),Image.Resampling.NEAREST),(x,36))
+    for x,name,label in [
+        (16,'room3','Actual 3F / portrait and floor variation'),
+        (512,'room','Actual 1F / floor across the wider hall'),
+    ]:
+        draw.text((x,298),label,fill='white')
+        board.paste(Image.open(output/(name+'.png')).resize((480,320),Image.Resampling.NEAREST),(x,324))
+    board.save(output/'johto-tower-retro-details.png')
 
 
 def tower_layout_review(output,binary):
