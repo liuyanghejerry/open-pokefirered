@@ -31,6 +31,9 @@ SHOTS = [
     ('bridge-approach', 'Johto_VioletCity', '23,17'),
     ('center-violet', 'Johto_VioletCity', '31,26'),
     ('center-cherrygrove', 'Johto_CherrygroveCity', '14,6'),
+    ('bridge-planks', 'Johto_VioletCity', '24,11'),
+    ('tower-door', 'Johto_VioletCity', '23,9'),
+    ('tower-threshold', 'Johto_SproutTower_1F', '9,13'),
 ]
 
 
@@ -128,8 +131,34 @@ def render(output, binary):
         timber.paste(shot.resize((480,320),Image.Resampling.NEAREST),(x,y+20))
     timber.save(output/'johto-tower-timber-details.png')
     exterior_detail_review(output)
+    entry_material_review(output,binary)
     tower_layout_review(output,binary)
     retro_detail_review(output)
+
+
+def entry_material_review(output,binary):
+    board=Image.new('RGB',(1472,1040),'#19242b');draw=ImageDraw.Draw(board)
+    for i,(name,label) in enumerate([
+        ('bridge-planks','Bridge / twelve planks with varied grain'),
+        ('tower-door','Sprout Tower / solid timber door'),
+        ('tower-threshold','Tower hall / timber sill and stone paving'),
+        ('center-violet','Pokemon Center / clear space above the door frame'),
+    ]):
+        x,y=8+i%2*736,8+i//2*520
+        draw.text((x,y),label,fill='white')
+        shot=Image.open(output/(name+'.png'))
+        board.paste(shot.resize((720,480),Image.Resampling.NEAREST),(x,y+24))
+    board.save(output/'johto-entry-material-details.png')
+    opening=Image.new('RGB',(1152,424),'#19242b');draw=ImageDraw.Draw(opening)
+    for i,frames in enumerate((6,10,14)):
+        path=output/f'tower-door-opening-{frames}.png'
+        subprocess.run([str(binary),'--map','Johto_VioletCity','--spawn=23,8',
+                        '--hold','up','--frames',str(frames),'--screenshot',str(path)],
+                       check=True,stdout=subprocess.DEVNULL)
+        draw.text((i*384+16,8),f'Actual door entry / frame {frames}',fill='white')
+        detail=Image.open(path).crop((100,26,140,90))
+        opening.paste(detail.resize((240,384),Image.Resampling.NEAREST),(i*384+72,32))
+    opening.save(output/'johto-tower-door-opening.png')
 
 
 def exterior_detail_review(output):

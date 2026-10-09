@@ -316,7 +316,7 @@ def house(ts, width, height, door, bank=7, clinic=False, mart=False, gym=False):
     if clinic:
         # The enamel medallion straddles the red eave, above the door frame.
         # Explicit pixel arcs leave room for a legible band and round button.
-        cy=rh+1
+        cy=rh-3
         d.polygon([(cx-12,cy-3),(cx+12,cy-3),(cx+12,cy+3),
                    (cx+9,cy+5),(cx-9,cy+5),(cx-12,cy+3)],fill=5)
         d.rectangle((cx-11,cy-3,cx+11,cy+2),fill=3)
@@ -786,8 +786,8 @@ def northern_maps(ts,road,sign_tile):
     for x,side in [(18,'left'),(28,'right')]:
         v.rect(x,8,1,1,coast(ts,side,True,corner='down',outer=True),True)
     v.stamp(20,0,tower_exterior(ts))
+    v.stamp(23,8,bridge['deck'],False)
     for y in range(8,14):
-        v.stamp(23,y,bridge['deck'],False)
         v.decorate(22,y,bridge['rails']['left',y%2==0 or y==13])
         v.decorate(25,y,bridge['rails']['right',y%2==0 or y==13])
     v.rect(22,14,6,2,road);v.stamp(23,14,bridge['stairs'],False)
