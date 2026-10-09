@@ -4,46 +4,149 @@ from PIL import Image, ImageDraw
 
 
 def outdoor_props(ts):
-    colors=[(0,0,0),(30,43,39),(60,77,67),(104,121,103),(154,171,144),
-            (214,223,187),(53,112,77),(96,163,82),(153,198,88),
-            (88,60,35),(150,107,57),(204,172,111),(249,240,197),
-            (178,122,62),(126,75,44),(70,55,40)]
-    def recolor(im,bank):
-        # Outdoor palette 12 is also the lawn: share established ramps instead
-        # of replacing its colors for one new landmark.
-        palette=[tuple(ts.pal[(bank*16+i)*4:(bank*16+i)*4+3]) for i in range(16)]
-        lookup=[0]+[min(range(1,16),key=lambda i:sum((a-b)**2 for a,b in zip(c,palette[i]))) for c in colors[1:]]
-        return im.point(lookup+[0]*240)
+    # Bank 1 is unused by the retained outdoor General tiles. Keep limestone,
+    # foliage and white apricorns intact instead of quantizing into metal gray
+    # or the lawn's green-only palette.
+    colors=[(0,0,0),(61,57,45),(90,85,69),(124,121,98),(165,160,132),
+            (204,199,169),(228,222,189),(24,32,31),(36,76,46),
+            (71,129,62),(111,170,76),(167,198,93),(94,64,37),
+            (148,107,55),(199,156,87),(251,242,199)]
+    for i,color in enumerate(colors):ts.color(1,i,color)
     well=Image.new('P',(48,48));d=ImageDraw.Draw(well)
-    # Crystal's well is a low square stone opening, with a single-tile stair.
-    d.rounded_rectangle((5,8,42,39),radius=8,fill=1)
-    d.rectangle((17,17,30,36),fill=1)
-    stones=[(10,9,18,15),(20,7,28,13),(30,9,37,15),
-            (5,16,13,24),(34,16,42,24),(5,26,13,34),(34,26,42,34),
-            (9,35,15,41),(32,35,38,41)]
-    for x,y,x1,y1 in stones:
-        d.rectangle((x,y,x1,y1),fill=2)
-        d.rectangle((x+1,y,x1-1,y1-2),fill=4)
-        d.line((x+2,y,x1-1,y),fill=5)
-        d.line((x+1,y1-1,x1-1,y1-1),fill=3)
-        d.point((x1-1,y+2),fill=3)
-    # A 16px aperture and approach share the same grid column as the actor.
-    d.rectangle((16,32,31,46),fill=2)
-    for y in (32,36,40,44):
-        d.line((17,y,30,y),fill=4)
-        d.line((17,y+1,30,y+1),fill=3)
-    well=recolor(well,10)
-    pic=ts.picture(well,10,covered_from=16)
-    entry=ts.metatile(well,16,16,10,covered=True,behavior=0x61)
+    # Low masonry rim; its inner face descends into a dark, actor-wide shaft.
+    d.polygon([(10,7),(36,7),(42,13),(42,36),(36,42),(10,42),(4,36),(4,13)],fill=1)
+    d.polygon([(11,8),(35,8),(41,14),(41,34),(35,40),(11,40),(5,34),(5,14)],fill=3)
+    d.rectangle((13,15,34,35),fill=2)
+    d.rectangle((16,20,31,37),fill=7)
+    stones=[(11,8,21,13),(23,8,34,13),(6,14,12,23),(35,14,40,23),
+            (6,25,12,34),(35,25,40,34),(10,35,15,40),(32,35,37,40)]
+    for j,(x,y,x1,y1) in enumerate(stones):
+        d.rectangle((x,y,x1,y1),fill=4)
+        d.line((x+1,y,x1-1,y),fill=6)
+        d.line((x,y+1,x,y1-1),fill=5)
+        d.line((x+1,y1,x1,y1),fill=2)
+        d.point((x1,y+1),fill=3)
+        if j%3==0:d.line((x+2,y+3,x+3,y+3),fill=5)
+    # Mortar lines continue around the inside; steps visibly recede downwards.
+    d.line((13,16,33,16),fill=3);d.line((14,17,14,32),fill=3)
+    d.line((33,17,33,32),fill=1)
+    d.rectangle((16,34,31,46),fill=1)
+    for y,x0,x1 in ((34,19,28),(38,18,29),(42,17,30),(46,16,31)):
+        d.line((x0,y-1,x1,y-1),fill=5);d.line((x0,y,x1,y),fill=3)
+    pic=ts.picture(well,1,covered_from=16)
+    entry=ts.metatile(well,16,16,1,covered=True,behavior=0x61)
     apricorn=Image.new('P',(16,32));d=ImageDraw.Draw(apricorn)
-    d.rectangle((7,20,9,29),fill=9);d.line((7,21,7,28),fill=10)
-    d.ellipse((1,4,14,23),fill=1);d.ellipse((2,4,13,20),fill=6)
-    d.polygon([(3,9),(5,4),(9,2),(12,7),(11,13),(7,17),(2,15)],fill=7)
-    d.line((5,6,8,4),fill=8);d.line((3,12,5,10),fill=8)
-    for x,y in ((4,12),(10,9),(9,18)):
-        d.rectangle((x,y,x+2,y+2),fill=4)
-        d.rectangle((x,y,x+1,y+1),fill=12);d.point((x+1,y-1),fill=6)
-    return {'well':pic,'well_entry':entry,'apricorn':ts.picture(recolor(apricorn,12),12,covered_from=16)}
+    d.rectangle((7,19,9,29),fill=12);d.line((7,22,7,28),fill=13)
+    d.line((5,30,11,30),fill=8)
+    d.ellipse((0,4,15,24),fill=8);d.ellipse((1,4,13,21),fill=9)
+    for box in ((3,2,10,11),(0,9,7,17),(7,7,14,16),(4,15,11,21)):
+        d.ellipse(box,fill=10)
+    d.line((5,3,8,3),fill=11);d.line((1,11,3,9),fill=11)
+    # Two complete fruits, each with a cap, stem, curved body and shaded base.
+    for x,y in ((3,11),(9,17)):
+        d.line((x+2,y-3,x+2,y-1),fill=12)
+        d.ellipse((x,y,x+4,y+5),fill=3)
+        d.rectangle((x+1,y,x+3,y+3),fill=15)
+        d.line((x,y+1,x,y+3),fill=6)
+        d.line((x+1,y+4,x+3,y+4),fill=5)
+        d.line((x+1,y-1,x+3,y-1),fill=13)
+    return {'well':pic,'well_entry':entry,'apricorn':ts.picture(apricorn,1,covered_from=16)}
+
+
+def town_house(ts,height,door,kind):
+    """Azalea's plaster and cedar buildings, under weathered gray-green tiles."""
+    colors=[(0,0,0),(165,183,159),(125,151,136),(89,118,107),(62,86,80),(43,61,58),
+            (243,231,190),(218,203,159),(184,163,120),(187,145,84),(137,93,50),
+            (82,57,35),(164,204,205),(94,152,165),(54,100,120),(35,44,41)]
+    for i,color in enumerate(colors):ts.color(5,i,color)
+    w,h=64,height*16;rh=h-32
+    im=Image.new('P',(w,h));d=ImageDraw.Draw(im)
+    d.rectangle((3,rh,60,h-1),fill=11)
+    d.rectangle((5,rh,58,h-4),fill=7)
+    d.rectangle((6,rh+4,57,h-14),fill=6)
+    # Horizontal cedar wainscot grounds the pale wall without brick noise.
+    d.rectangle((5,h-13,58,h-5),fill=9)
+    for y in (h-12,h-8):d.line((5,y,58,y),fill=10)
+    for x in (4,59):
+        d.line((x,rh,x,h-3),fill=10);d.line((x+1,rh,x+1,h-4),fill=8)
+    d.line((5,h-3,58,h-3),fill=8)
+    # Tile courses follow a single continuous slope, with a solid eave.
+    roof=[(7,1),(56,1),(63,rh-5),(63,rh),(0,rh),(0,rh-5)]
+    d.polygon(roof,fill=5)
+    for y in range(2,rh-3,4):
+        inset=max(1,7-y//3)
+        d.line((inset,y,63-inset,y),fill=2)
+        d.line((inset,y+1,63-inset,y+1),fill=3)
+        for x in range(inset+2+(y//4%2)*3,63-inset,6):
+            d.line((x,y,x,y+2),fill=4);d.point((x+1,y),fill=1)
+    d.line((7,1,56,1),fill=1)
+    d.line((1,rh-3,62,rh-3),fill=1);d.line((0,rh-2,63,rh-2),fill=3)
+    d.line((2,rh+1,61,rh+1),fill=11)
+    windows=((9,10),(51,6)) if door==2 else ((9,10),(46,10))
+    for x,ww in windows:
+        if abs(x-door*16)<12:continue
+        d.rectangle((x-1,h-26,x+ww+1,h-14),fill=11)
+        d.rectangle((x,h-25,x+ww,h-16),fill=14)
+        d.rectangle((x+1,h-24,x+ww-1,h-17),fill=13)
+        d.line((x+2,h-24,x+5,h-24),fill=12)
+        for dx in range(4,ww,4):d.line((x+dx,h-25,x+dx,h-16),fill=10)
+        d.line((x-1,h-14,x+ww+1,h-14),fill=9)
+    x=door*16
+    d.rectangle((x+1,h-31,x+15,h-1),fill=11)
+    d.rectangle((x+2,h-30,x+14,h-2),fill=9)
+    d.line((x+2,h-30,x+14,h-30),fill=8)
+    d.rectangle((x+3,h-22,x+13,h-3),fill=10)
+    for dx in (4,8,12):d.line((x+dx,h-21,x+dx,h-4),fill=9)
+    d.line((x+3,h-13,x+13,h-13),fill=11);d.point((x+4,h-11),fill=6)
+    if kind=='kurt':
+        # The house sign is mounted on the facade; no freestanding metal legs.
+        d.rectangle((2,h-14,13,h-5),fill=11);d.rectangle((3,h-13,12,h-6),fill=9)
+        d.line((3,h-13,12,h-13),fill=8)
+        d.ellipse((5,h-12,10,h-7),fill=6);d.line((5,h-9,10,h-9),fill=10)
+        d.point((7,h-9),fill=11)
+    if kind=='kiln':
+        d.rectangle((45,0,53,12),fill=11);d.rectangle((46,1,52,10),fill=8)
+        for y in (3,7):d.line((46,y,52,y),fill=10)
+        d.line((44,0,54,0),fill=5);d.line((45,1,53,1),fill=3)
+    pic=ts.picture(im,5,covered_from=rh)
+    pic[-1][door]=ts.door(im.crop((x,h-32,x+16,h)),5,pic[-1][door])
+    return pic
+
+
+def home_materials(ts):
+    """Small domestic boards, plaster walls and a separate tiled gate floor."""
+    colors=[(0,0,0),(67,57,45),(153,116,72),(195,155,100),(210,175,121),
+            (183,143,91),(232,212,164),(236,226,198),(216,203,174),
+            (172,154,121),(91,111,102),(178,192,181),(207,216,199),
+            (130,62,48),(198,93,66),(27,36,45)]
+    for i,color in enumerate(colors):ts.color(5,i,color)
+    result={}
+    floor=Image.new('P',(96,32),3);d=ImageDraw.Draw(floor)
+    for row in range(8):
+        y=row*4;offset=(row*9)%24
+        d.line((0,y+3,95,y+3),fill=5)
+        for board in range(-1,5):
+            x=board*24+offset;d.line((x,y,x,y+2),fill=5)
+            if (row+board)%3==0:d.line((x+7,y+1,x+12+(row%3),y+1),fill=4)
+            if (row+board)%5==0:d.line((x+15,y+2,x+20,y+2),fill=5)
+    result['floors']=ts.picture(floor,5,covered_from=0)
+    wall=Image.new('P',(16,16),7);d=ImageDraw.Draw(wall)
+    d.line((0,0,15,0),fill=9);d.line((0,1,15,1),fill=6)
+    d.rectangle((0,11,15,15),fill=3);d.line((0,11,15,11),fill=2)
+    d.line((0,12,15,12),fill=6);d.line((0,15,15,15),fill=1)
+    result['wall']=ts.metatile(wall,0,0,5,covered=True)
+    gate=Image.new('P',(32,32),11);d=ImageDraw.Draw(gate)
+    for y in (0,16):
+        for x in (0,16):
+            d.rectangle((x+1,y+1,x+15,y+15),fill=12)
+            d.line((x+2,y+14,x+14,y+14),fill=11)
+    result['gate_floor']=ts.picture(gate,5,covered_from=0)
+    carpet=Image.new('P',(32,16),13);d=ImageDraw.Draw(carpet)
+    d.rectangle((1,0,30,15),fill=6);d.rectangle((3,1,28,15),fill=14)
+    d.line((3,1,28,1),fill=13);d.line((4,2,27,2),fill=14)
+    result['exits']=[ts.metatile(carpet,x,0,5,covered=True,behavior=0x65) for x in (0,16)]
+    result['void']=ts.metatile(Image.new('P',(16,16),15),0,0,5,covered=True)
+    return result
 
 
 def room_props(ts):

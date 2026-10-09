@@ -91,7 +91,7 @@ fn johto_building_fronts_do_not_erase_the_player_sprite() {
         ("Johto_VioletCity", 2, 13, 4, 3),
         ("Johto_VioletCity", 29, 22, 5, 4),
         ("Johto_VioletCity", 20, 27, 4, 3),
-        ("Johto_VioletCity", 20, 0, 7, 8),
+        ("Johto_VioletCity", 20, 0, 7, 11),
         ("Johto_AzaleaTown", 13, 6, 5, 4),
         ("Johto_AzaleaTown", 20, 11, 4, 3),
         ("Johto_AzaleaTown", 20, 2, 4, 4),
@@ -663,7 +663,7 @@ fn walk_map_path(game: &mut FireRedGame, goal: (i32, i32), destination: Option<&
 #[test]
 fn johto_sprout_tower_ladders_round_trip_and_elder_can_be_read() {
     let mut game = FireRedGame::new("Johto_VioletCity").unwrap();
-    enter(&mut game, "Johto_VioletCity", 23, 8);
+    enter(&mut game, "Johto_VioletCity", 23, 11);
     walk_through_door(&mut game, GbButton::Up, "Johto_SproutTower_1F");
     // Crystal's climb returns through 1F's northern corridor before it reaches
     // 2F's southern landing. The old three interchangeable rooms lost this route.
@@ -697,7 +697,26 @@ fn johto_sprout_tower_ladders_round_trip_and_elder_can_be_read() {
     ] {
         walk_map_path(&mut game, goal, Some(dest));
     }
-    assert_eq!(game.actor.tile(), (23, 8));
+    assert_eq!(game.actor.tile(), (23, 11));
+}
+
+#[test]
+fn johto_violet_gym_training_walkway_reaches_falkner_and_returns() {
+    let mut game = FireRedGame::new("Johto_VioletCity").unwrap();
+    enter(&mut game, "Johto_VioletCity", 18, 18);
+    walk_through_door(&mut game, GbButton::Up, "Johto_VioletGym");
+    walk_map_path(&mut game, (5, 2), None);
+    game.actor.place(5, 2, Direction::Up);
+    act(&mut game);
+    assert!(
+        game.dialogue.is_some(),
+        "Falkner can be read from the platform"
+    );
+    game.dialogue = None;
+    game.script_run = None;
+    walk_map_path(&mut game, (4, 14), None);
+    walk_through_door(&mut game, GbButton::Down, "Johto_VioletCity");
+    assert_eq!(game.actor.tile(), (18, 18));
 }
 
 #[test]
@@ -787,11 +806,11 @@ fn johto_landmark_walkways_and_column_fronts_keep_players_visible() {
     let mut game = FireRedGame::new("Johto_VioletCity").unwrap();
     for x in [23, 24] {
         enter(&mut game, "Johto_VioletCity", x, 16);
-        hold(&mut game, GbButton::Up, 96);
+        walk_map_path(&mut game, (x, 11), None);
         assert_eq!(game.map.name(), "Johto_VioletCity");
-        assert!(game.actor.tile().1 <= 10, "bridge approach is blocked");
-        hold(&mut game, GbButton::Down, 112);
-        assert!(game.actor.tile().1 >= 15, "cannot return over stone steps");
+        assert_eq!(game.actor.tile(), (x, 11));
+        walk_map_path(&mut game, (x, 16), None);
+        assert_eq!(game.actor.tile(), (x, 16));
     }
     enter(&mut game, "Johto_Route31", 34, 5);
     hold(&mut game, GbButton::Up, 40);

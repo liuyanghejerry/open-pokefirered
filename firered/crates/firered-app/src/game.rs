@@ -1970,6 +1970,15 @@ impl FireRedGame {
         self.map.name()
     }
 
+    pub(crate) fn review_pose(&self) -> ((i32, i32), Direction) {
+        (self.actor.tile(), self.actor.facing())
+    }
+
+    pub(crate) fn enter_review_map(&mut self, name: &str, x: i32, y: i32, facing: Direction) {
+        self.enter_map(name, x, y);
+        self.actor.place(x, y, facing);
+    }
+
     pub(crate) fn exploration_menu_available(&self) -> bool {
         !self.actor.is_moving() && self.dialogue.is_none()
             && self.shop.is_none() && self.poke_heal.is_none()

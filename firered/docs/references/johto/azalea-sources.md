@@ -24,3 +24,13 @@ Gen3 风格继续参考用户保存的 `outdoor-maps-and-tilesets.png` 与 `indo
 本批的适配：城镇由 40×18 扩为 40×22，以容纳南部完整林带；西侧关卡改用正面入口。
 炭窑和关卡室内是紧凑的 Gen3 适配，中心与商店复用成熟室内。
 NPC 使用现有素材和探索对话，井下采用救援后的安静状态，没有接入原版剧情或战斗。
+
+
+## 桔梗道馆布局校正
+
+`violet-gym-crystal-layout.png` 与 `assets/johto/source_maps/violet-gym-crystal.json`
+来自 [VioletGym.blk](https://github.com/pret/pokecrystal/blob/master/maps/VioletGym.blk)、
+[事件坐标](https://github.com/pret/pokecrystal/blob/master/maps/VioletGym.asm) 及 `elite_four_room` 瓦片集。
+灰度图只用于核对通路几何。游戏采用同一 10×16 格布局，以 Gen3 木板平台、边沿和原生雕像重绘。
+井下岩壁像素来自本仓库 FireRed `MtMoon_1F` 的连续洞穴岩壁组合，按半格边界组装收口；
+水面保留动态底层，四边与斜向角补上碎石岸线。

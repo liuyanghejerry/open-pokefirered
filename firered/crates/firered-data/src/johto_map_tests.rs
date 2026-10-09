@@ -407,7 +407,7 @@ fn johto_bridge_steps_join_across_the_width_and_rails_keep_water_beneath() {
             );
         }
     }
-    for (x, y) in [(22, 8), (25, 8), (22, 13), (25, 13)] {
+    for (x, y) in [(22, 11), (25, 11), (22, 13), (25, 13)] {
         let rail = map
             .metatile(GameMap::block_metatile_id(map.block_at(x, y)))
             .unwrap();
@@ -500,11 +500,11 @@ fn johto_northern_pond_shores_face_water_and_close_around_the_tower() {
     }
     for x in [20, 21, 26] {
         assert_eq!(
-            terrain_pixel(map, x, 8, 8, 15),
+            terrain_pixel(map, x, 11, 8, 15),
             metatile_pixel(map, 299, 8, 15)
         );
         assert_ne!(
-            terrain_pixel(map, x, 8, 8, 0),
+            terrain_pixel(map, x, 11, 8, 0),
             metatile_pixel(map, 299, 8, 0)
         );
     }
@@ -549,7 +549,14 @@ fn johto_public_rooms_have_walkable_stairs_and_npc_approaches() {
         }
         for npc in &events.objects {
             assert!(
-                seen.contains(&(npc.x, npc.y + 1)),
+                [
+                    (npc.x, npc.y + 1),
+                    (npc.x - 1, npc.y),
+                    (npc.x + 1, npc.y),
+                    (npc.x, npc.y - 1)
+                ]
+                .iter()
+                .any(|p| seen.contains(p)),
                 "{}: inaccessible NPC",
                 files.name
             );

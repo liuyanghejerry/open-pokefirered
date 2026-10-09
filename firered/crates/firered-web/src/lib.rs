@@ -26,7 +26,12 @@ struct JohtoTrial {
     demo: firered_app::johto::JohtoDemo,
     #[cfg(target_arch = "wasm32")]
     keys: Rc<RefCell<johto_input::BufferedInput>>,
+    #[cfg(target_arch = "wasm32")]
+    last_checkpoint: Option<String>,
 }
+
+#[cfg(target_arch = "wasm32")]
+const JOHTO_REVIEW_KEY: &str = "firered.johto.review.v1";
 
 impl JohtoTrial {
     fn update(&mut self, input: &InputState) {
@@ -38,6 +43,18 @@ impl JohtoTrial {
         self.demo.update(&input);
         #[cfg(not(target_arch = "wasm32"))]
         self.demo.update(input);
+        #[cfg(target_arch = "wasm32")]
+        if let Some(checkpoint) = self.demo.review_checkpoint() {
+            if self.last_checkpoint.as_ref() != Some(&checkpoint) {
+                if let Some(storage) =
+                    web_sys::window().and_then(|w| w.local_storage().ok().flatten())
+                {
+                    if storage.set_item(JOHTO_REVIEW_KEY, &checkpoint).is_ok() {
+                        self.last_checkpoint = Some(checkpoint);
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -137,7 +154,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         SCALE,
     );
 
-    // The map trial is an explicit, session-only entry alongside FireRed.
+    // The map trial keeps an independent review location alongside FireRed.
     #[cfg(target_arch = "wasm32")]
     let johto = web_sys::window()
         .and_then(|w| w.location().search().ok())
@@ -151,10 +168,22 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_arch = "wasm32")]
     let keys = Rc::new(RefCell::new(johto_input::BufferedInput::default()));
     let mode = if johto {
+        let demo = firered_app::johto::JohtoDemo::new()?;
+        #[cfg(target_arch = "wasm32")]
+        let mut demo = demo;
+        #[cfg(target_arch = "wasm32")]
+        if let Some(saved) = web_sys::window()
+            .and_then(|w| w.local_storage().ok().flatten())
+            .and_then(|s| s.get_item(JOHTO_REVIEW_KEY).ok().flatten())
+        {
+            demo.restore_review_checkpoint(&saved);
+        }
         WebGame::Johto(Box::new(JohtoTrial {
-            demo: firered_app::johto::JohtoDemo::new()?,
+            demo,
             #[cfg(target_arch = "wasm32")]
             keys: keys.clone(),
+            #[cfg(target_arch = "wasm32")]
+            last_checkpoint: None,
         }))
     } else {
         WebGame::Title(TitleScreen::new(FireRedGame::new("PalletTown")?))

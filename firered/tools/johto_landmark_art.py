@@ -99,8 +99,24 @@ def tower_exterior(ts):
     d.point((53,115),fill=7);d.point((52,116),fill=8)
     d.point((53,117),fill=10)
     d.line((59,114,59,117),fill=10)
-    pic=ts.picture(im,6,covered_from=96)
-    pic[-1][3]=ts.door(im.crop((48,96,64,128)),6,pic[-1][3])
+    # Keep the approved eaves at native resolution, giving both upper storeys
+    # their own wall height. Stretching the complete sprite would also enlarge
+    # the doorway and roof tiles relative to an OW actor.
+    tall=Image.new('P',(112,176))
+    tall.paste(im.crop((0,0,112,32)),(0,0))
+    tall.paste(im.crop((0,32,112,64)),(0,56))
+    tall.paste(im.crop((0,64,112,128)),(0,112))
+    for start,source_y in ((32,34),(88,59)):
+        for dy in range(24):tall.paste(im.crop((0,source_y,112,source_y+1)),(0,start+dy))
+        d=ImageDraw.Draw(tall)
+        # Recessed timber windows give the upper floors readable human scale.
+        for x in ((37,66) if start==32 else (24,50,77)):
+            d.rectangle((x,start+4,x+10,start+18),fill=11)
+            d.rectangle((x+1,start+5,x+9,start+17),fill=15)
+            for dx in (3,6,9):d.line((x+dx,start+5,x+dx,start+17),fill=8)
+            d.line((x,start+19,x+10,start+19),fill=9)
+    pic=ts.picture(tall,6,covered_from=144)
+    pic[-1][3]=ts.door(tall.crop((48,144,64,176)),6,pic[-1][3])
     return pic
 
 

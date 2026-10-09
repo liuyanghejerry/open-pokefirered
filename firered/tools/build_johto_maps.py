@@ -12,7 +12,8 @@ import random
 import struct
 from PIL import Image, ImageDraw
 from johto_landmark_art import tower_exterior, cave_entrance, bridge_materials, room_materials, room_floor, room_prop, tower_room, tower_materials
-from johto_azalea_art import outdoor_props as azalea_outdoor_props, room_props as azalea_room_props
+from johto_azalea_art import outdoor_props as azalea_outdoor_props, room_props as azalea_room_props, town_house, home_materials
+from johto_cave_art import cave_materials
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets/johto"
@@ -21,6 +22,7 @@ NAMES = []
 BORDER_SIZES = {}
 BORDER_PAD = 16  # More than a full screen beyond every playable map edge.
 CHECK = False
+MAP_WRITES = {}
 TREE = [[14,15],[28,29],[36,37]]
 # Native General pieces actually used by this map family. Retain their IDs
 # and animation destinations; unused FireRed buildings need no Johto VRAM.
@@ -29,6 +31,13 @@ NATIVE_METATILES = {0,1,4,5,10,14,15,20,21,22,23,28,29,30,31,36,37,38,39,299}
 
 def write(path, data):
     data = data.encode() if isinstance(data, str) else data
+    if path.name in ('map.bin','border.bin') and OUT in path.parents:
+        MAP_WRITES[path]=data
+        return
+    write_asset(path,data)
+
+
+def write_asset(path,data):
     if CHECK:
         assert path.exists() and path.read_bytes() == data, f"stale asset: {path}"
     else:
@@ -156,6 +165,7 @@ class Tileset:
     def add_metatile(self, entries, attr):
         key=(tuple(entries),attr)
         if key not in self.meta_ids:
+            assert len(self.extra)<384,'compact metatiles before adding more map pieces'
             self.meta_ids[key]=640+len(self.extra)
             self.extra.append(entries);self.attrs.append(attr)
         return self.meta_ids[key]
@@ -211,6 +221,7 @@ class Tileset:
     def door(self, im, bank, bottom):
         # Give each two-tile doorway its own identity: equal bottom tiles
         # can still have different lintels / wall art in the tile above.
+        assert len(self.extra)<384,'door metatile exceeds the 10-bit map index'
         mt=640+len(self.extra)
         self.extra.append(self.extra[bottom-640][:])
         self.attrs.append((self.attrs[bottom-640]&~0x1FF)|0x69)
@@ -250,6 +261,28 @@ class Tileset:
         write(OUT/folder/"attributes_primary.bin",self.attributes)
         write(OUT/folder/"metatiles_secondary.bin",b"".join(struct.pack("<8H",*m) for m in self.extra))
         write(OUT/folder/"attributes_secondary.bin",b"".join(struct.pack("<I",a) for a in self.attrs))
+
+    def compact_maps(self,keep=()):
+        """Discard construction-only metatiles before adding another town.
+
+        Composed terrain, door overlays and unstamped atlas cells leave unused
+        intermediates. Remap saved outdoor maps together, preserving native IDs
+        and the actual 10-bit hardware budget.
+        """
+        paths=[OUT/name/file for name,_,_,base,_ in NAMES if base=='common'
+               for file in ('map.bin','border.bin')]
+        used=set(keep)|{v&1023 for path in paths for (v,) in struct.iter_unpack('<H',MAP_WRITES[path])}
+        live=sorted(used-{*range(640)})
+        remap={old:640+i for i,old in enumerate(live)}
+        for path in paths:
+            MAP_WRITES[path]=b''.join(struct.pack('<H',(v&~1023)|remap.get(v&1023,v&1023))
+                                    for (v,) in struct.iter_unpack('<H',MAP_WRITES[path]))
+        self.extra=[self.extra[i-640] for i in live]
+        self.attrs=[self.attrs[i-640] for i in live]
+        self.meta_ids={(tuple(e),a):640+i for i,(e,a) in enumerate(zip(self.extra,self.attrs))}
+        self.doors={remap[i]:v for i,v in self.doors.items() if i in remap}
+        self.grass_edges={remap.get(i,i):v for i,v in self.grass_edges.items() if i<640 or i in remap}
+        return remap
 
 
 def house(ts, width, height, door, bank=7, clinic=False, mart=False, gym=False):
@@ -779,24 +812,24 @@ def northern_maps(ts,road,sign_tile):
     v.rect(3,16,34,6,road);v.rect(18,20,5,12,road)
     v.rect(19,24,21,4,road);v.rect(2,13,8,5,road);v.rect(8,28,25,5,road)
     v.rect(27,17,5,11,road);v.rect(23,10,5,8,road)
-    pond(v,ts,15,2,16,12,rocky=True);v.rect(18,1,11,8,1)
+    pond(v,ts,15,2,16,12,rocky=True);v.rect(18,1,11,11,1)
     # The tower's peninsula has its own shoreline, interrupted only by the bridge.
     for x,side in [(18,'left'),(28,'right')]:
-        v.rect(x,2,1,6,coast(ts,side,True),True)
+        v.rect(x,2,1,9,coast(ts,side,True),True)
         v.rect(x,2,1,1,coast(ts,side,True,corner='down'),True)
-    v.rect(18,8,11,1,coast(ts,'down',True),True)
+    v.rect(18,11,11,1,coast(ts,'down',True),True)
     for x,side in [(18,'left'),(28,'right')]:
-        v.rect(x,8,1,1,coast(ts,side,True,corner='down',outer=True),True)
+        v.rect(x,11,1,1,coast(ts,side,True,corner='down',outer=True),True)
     v.stamp(20,0,tower_exterior(ts))
-    v.stamp(23,8,bridge['deck'],False)
-    for y in range(8,14):
+    v.stamp(23,11,bridge['deck'][:3],False)
+    for y in range(11,14):
         v.decorate(22,y,bridge['rails']['left',y%2==0 or y==13])
         v.decorate(25,y,bridge['rails']['right',y%2==0 or y==13])
     v.rect(22,14,6,2,road);v.stamp(23,14,bridge['stairs'],False)
     for y in range(14,16):
         v.decorate(22,y,bridge['cheeks']['left'][y-14][0])
         v.decorate(25,y,bridge['cheeks']['right'][y-14][0])
-    for x,y in [(19,6),(27,6)]:v.rect(x,y,1,1,4)
+    for x,y in [(19,9),(27,9)]:v.rect(x,y,1,1,4)
     v.stamp(8,14,house(ts,4,4,1,9,mart=True))
     v.stamp(16,14,house(ts,6,4,2,6,gym=True))
     v.stamp(29,14,house(ts,5,4,1,6))
@@ -810,7 +843,7 @@ def northern_maps(ts,road,sign_tile):
     for x,y,dest in [(9,17,'Johto_Violet_Mart'),(18,17,'Johto_VioletGym'),
                      (30,17,'Johto_EarlsAcademy'),(3,15,'Johto_Violet_NicknameHouse'),
                      (31,25,'Johto_Violet_PokemonCenter_1F'),(21,29,'Johto_Violet_KylesHouse'),
-                     (23,7,'Johto_SproutTower_1F')]:
+                     (23,10,'Johto_SproutTower_1F')]:
         warp(v.e,x,y,dest,1 if dest.endswith('_Mart') or 'PokemonCenter' in dest else 0)
     for x,y,label in [(24,20,'VIOLET CITY\\nThe city of nostalgic scents.'),
                       (15,17,'VIOLET GYM\\nFALKNER studies Flying-type POKEMON.'),
@@ -882,11 +915,11 @@ def azalea_town(ts,road,sign_tile):
         m.plant_tree(x,y)
     # Door coordinates match the original town; reuse the accepted facades.
     m.stamp(13,6,house(ts,5,4,2,8,clinic=True))
-    m.stamp(20,11,house(ts,4,3,1,7))
+    m.stamp(20,11,town_house(ts,3,1,'kiln'))
     m.stamp(20,2,house(ts,4,4,1,9,mart=True))
-    m.stamp(7,2,house(ts,4,4,2,7))
+    m.stamp(7,2,town_house(ts,4,2,'kurt'))
     m.stamp(8,12,house(ts,6,4,2,6,gym=True))
-    m.stamp(2,8,house(ts,4,3,1,6))
+    m.stamp(2,8,town_house(ts,3,1,'gate'))
     m.stamp(30,6,art['well'])
     m.rect(31,7,1,1,art['well_entry'])
     m.rect(31,8,1,1,art['well'][2][1])
@@ -905,7 +938,8 @@ def azalea_town(ts,road,sign_tile):
         (24,13,'CHARCOAL KILN'),
         (6,10,'ILEX FOREST GATE'),
         (36,9,'ROUTE 33\\nRoutes open in a later batch.')]:
-        m.decorate(x,y,sign_tile);sign(m.e,x,y,label)
+        if (x,y)!=(7,5):m.decorate(x,y,sign_tile)
+        sign(m.e,x,y,label)
     sign(m.e,6,4,'A WHITE APRICORN tree.\\nKURT makes POKE BALLS from these.')
     npc(m.e,'OLD_MAN_1',22,9,'SLOWPOKE are cherished here.\\nTheir yawns are said to bring rain.')
     npc(m.e,'WOMAN_1',15,13,'KURT lives in the house\\nby the APRICORN tree.')
@@ -930,20 +964,72 @@ def save_authored_room(m,art,base='azalea_rooms'):
     BORDER_SIZES[m.name]=(2,2);NAMES.append((m.name,m.w,m.h,base,False))
 
 
+def violet_gym(ts,town):
+    """Crystal's staggered bird-training walkway, with native-scale fixtures."""
+    art=home_materials(ts);art.update(azalea_room_props(ts))
+    spec=json.loads((OUT/'source_maps/violet-gym-crystal.json').read_text())
+    grid=spec['collision'];m=Map('Johto_VioletGym',10,16,art['void'])
+    # Gray cedar and blue trim distinguish the flying gym from the old tower.
+    for i,c in {2:(105,114,119),3:(159,166,163),4:(185,190,181),
+                5:(136,145,145),6:(220,222,202),7:(211,220,216),
+                8:(178,193,195),9:(99,129,155)}.items():ts.color(5,i,c)
+    for y,row in enumerate(grid):
+        for x,c in enumerate(row):
+            m.rect(x,y,1,1,art['void'] if c=='WALL' else room_floor(art,x,y),c=='WALL')
+    for x in range(10):m.rect(x,0,1,1,art['wall'],True)
+    # A continuous blue edge follows the playable platform, including the
+    # bends. It belongs to the floor so the visible edge matches collision.
+    def walk(x,y):return 0<=x<10 and 0<=y<16 and grid[y][x]!='WALL'
+    for y in range(1,16):
+        for x in range(10):
+            if not walk(x,y):continue
+            floor=room_floor(art,x,y)
+            edge=Image.new('P',(16,16));d=ImageDraw.Draw(edge)
+            for dx,dy,box,light in [(-1,0,(0,0,1,15),(1,0,1,15)),
+                                    (1,0,(14,0,15,15),(14,0,14,15)),
+                                    (0,1,(0,14,15,15),(0,14,15,14))]:
+                if not walk(x+dx,y+dy):d.rectangle(box,fill=1);d.line(light,fill=9)
+            overlay=ts.metatile(edge,0,0,5,covered=True)
+            m.rect(x,y,1,1,ts.on_ground(overlay,floor))
+    # Low structural rails at the rear and sides of the lobby; no tall pillars.
+    rail=Image.new('P',(16,16));d=ImageDraw.Draw(rail)
+    d.rectangle((0,4,15,13),fill=1);d.rectangle((1,5,14,9),fill=9)
+    d.line((0,4,15,4),fill=6);d.line((0,10,15,10),fill=8)
+    for x in (2,12):d.rectangle((x,3,x+1,14),fill=8)
+    rail=ts.metatile(rail,0,0,5,covered=True)
+    for x,y in [(2,2),(3,2),(6,2),(7,2),(0,14),(1,14),(8,14),(9,14)]:
+        m.rect(x,y,1,1,ts.on_ground(rail,room_floor(art,x,y)),True)
+    for x in (3,6):
+        # Place statues over opaque lobby boards, not the empty platform edge.
+        for y in (12,13):m.rect(x,y,1,1,room_floor(art,x,y))
+        room_prop(m,ts,x,12,art['gym_statue'])
+        sign(m.e,x,13,'VIOLET GYM\\nLEADER: FALKNER',script='Johto_Statue')
+    for dx in range(2):
+        m.rect(4+dx,15,1,1,art['exits'][dx]);warp(m.e,4+dx,15,town,1)
+    npc(m.e,'COOLTRAINER_M',5,1,'FALKNER: Welcome to VIOLET GYM!\\pFollow the training walkway.\\nGym battles will arrive separately.')
+    npc(m.e,'YOUNGSTER',7,6,'Flying POKEMON see the whole\\ncity from above.')
+    m.e['objects'][-1]['movement_type']='MOVEMENT_TYPE_FACE_LEFT'
+    npc(m.e,'YOUNGSTER',2,10,'Steady steps and good balance!')
+    m.e['objects'][-1]['movement_type']='MOVEMENT_TYPE_FACE_RIGHT'
+    npc(m.e,'GYM_GUY',7,13,'Yo! FALKNER waits at the back.\\nFollow the turns in the platform.')
+    save_authored_room(m,art,'violet_gym')
+
+
 def azalea_rooms(ts,town):
-    art=room_materials(ts);art.update(azalea_room_props(ts))
+    art=home_materials(ts);art.update(azalea_room_props(ts))
     source=json.loads((OUT/'source_maps/azalea-crystal.json').read_text())
     def home(suffix,w,h):
         m=Map('Johto_Azalea_'+suffix,w,h)
         for y in range(h):
-            for x in range(w):m.rect(x,y,1,1,room_floor(art,x,y))
-        for x in range(w):m.rect(x,0,1,1,art['walls'][1][x%2],True)
+            for x in range(w):
+                floor=art['gate_floor'][y%2][x%2] if suffix=='IlexGate' else room_floor(art,x,y)
+                m.rect(x,y,1,1,floor)
+        for x in range(w):m.rect(x,0,1,1,art['wall'],True)
         return m
     def prop(m,x,y,key):room_prop(m,ts,x,y,art[key])
     def exit_pair(m,x,y,index):
-        m.stamp(x,y-1,art['rug'],False)
         for dx in range(2):
-            m.rect(x+dx,y,1,1,art['exit']);warp(m.e,x+dx,y,town,index)
+            m.rect(x+dx,y,1,1,art['exits'][dx]);warp(m.e,x+dx,y,town,index)
     # The original 16x8 room separates living space from the workbench.
     m=home('KurtsHouse',16,8)
     for x in (2,3,5,10,11):prop(m,x,0,'shelf')
@@ -1001,7 +1087,7 @@ def azalea_rooms(ts,town):
     save_authored_room(m,art)
 
 
-def slowpoke_well(town):
+def slowpoke_well(ts,town):
     """Original B1F paths, surfaced with native Gen3 cave tiles."""
     source=json.loads((OUT/'source_maps/azalea-crystal.json').read_text())['rooms']['SlowpokeWellB1F']
     grid=source['collision'];m=Map('Johto_Azalea_SlowpokeWell_B1F',20,18)
@@ -1018,40 +1104,20 @@ def slowpoke_well(town):
     def cell(x,y):
         if x<0 or y<0 or x>=20 or y>=18 or (x,y) in outside:return 'VOID'
         return grid[y][x]
-    def land(x,y):return cell(x,y) in ('FLOOR','LADDER')
-    def open_edge(x,y):return land(x,y) or cell(x,y)=='WATER'
+    art=cave_materials(ts,[[cell(x,y) for x in range(20)] for y in range(18)])
     for y in range(18):
         for x in range(20):
             c=cell(x,y)
-            if c=='VOID':tile=640;blocked=True
-            elif c in ('FLOOR','LADDER'):tile=641;blocked=False
-            elif c=='WATER':tile=299;blocked=True
-            else:
-                tile=649
-                if open_edge(x,y+1):tile=661
-                elif open_edge(x-1,y):tile=656
-                elif open_edge(x+1,y):tile=658
-                if open_edge(x,y+1) and open_edge(x-1,y):tile=650
-                elif open_edge(x,y+1) and open_edge(x+1,y):tile=648
-                if sum(land(x+dx,y+dy) for dx,dy in [(1,0),(-1,0),(0,1),(0,-1)])>=3:tile=642
-                blocked=True
-            # Native cave IDs belong to this template, not the authored TS.
-            m.blocks[y][x]=tile|(0xC00 if blocked else 0)
-    m.blocks[15][17]=645  # Native cave ladder with the engine's 0x61 behavior.
+            m.rect(x,y,1,1,art['blocks'][y][x],c not in ('FLOOR','LADDER'))
+    m.blocks[15][17]=art['ladder']
     warp(m.e,17,15,town,5)
     # B2F needs Surf/Strength and is outside this map batch: seal its ladder
     # with a visible boulder rather than leave a nonfunctional staircase.
-    m.blocks[11][7]=642|0xC00
+    m.blocks[11][7]=art['boulder']|0xC00
     npc(m.e,'SLOWPOKE',7,4,'A SLOWPOKE rests beside\\nthe cool cave wall.')
     npc(m.e,'SLOWPOKE',6,2,'SLOWPOKE: ...Yawn?')
     npc(m.e,'OLD_MAN_1',16,14,'These SLOWPOKE are safe.\\nThe lower pool is beyond those rocks.')
-    template='MtMoon_1F'
-    write(OUT/m.name/'map.bin',b''.join(struct.pack('<H',v)for row in m.blocks for v in row))
-    # Mt. Moon's repeating border is plateau rock; this small enclosed room
-    # needs the same darkness outside its bounds as its unused corner blocks.
-    write(OUT/m.name/'border.bin',struct.pack('<4H',*[640|0xC00]*4))
-    jwrite(OUT/m.name/'events.json',m.e)
-    NAMES.append((m.name,m.w,m.h,template,False))
+    save_authored_room(m,art,'well')
 
 
 def build():
@@ -1180,11 +1246,14 @@ def build():
     room_ts=Tileset()
     room_art=landmark_tiles(room_ts,('pillar','desk'))
     room_art.update(room_materials(room_ts))
-    public_room(room_ts,room_art,'Johto_VioletGym','gym',v.name,1)
+    gym_ts=Tileset()
+    violet_gym(gym_ts,v.name)
     public_room(room_ts,room_art,'Johto_EarlsAcademy','school',v.name,2)
     room_art['tower']=tower_materials(room_ts)
     for floor in range(1,4):
         public_room(room_ts,room_art,f'Johto_SproutTower_{floor}F','tower',v.name,6)
+    remap=ts.compact_maps((road,sign_tile))
+    road=remap.get(road,road);sign_tile=remap.get(sign_tile,sign_tile)
     azalea=azalea_town(ts,road,sign_tile)
     interior('Johto_Azalea_PokemonCenter_1F','ViridianCity_PokemonCenter_1F',azalea.name,0,
              'SLOWPOKE are part of life\\nhere in AZALEA.',kind='center')
@@ -1192,10 +1261,13 @@ def build():
              'Stock up before exploring\\nILEX FOREST.',kind='mart')
     azalea_ts=Tileset()
     azalea_rooms(azalea_ts,azalea.name)
-    slowpoke_well(azalea.name)
+    well_ts=Tileset()
+    slowpoke_well(well_ts,azalea.name)
     ts.save()
     room_ts.save('rooms')
     azalea_ts.save('azalea_rooms')
+    gym_ts.save('violet_gym')
+    well_ts.save('well')
     door_rows=['// Generated by tools/build_johto_maps.py.','use crate::doors_gen::DoorAnim;',
                'pub static JOHTO_DOOR_ANIMS: &[DoorAnim] = &[']
     for mt,(bank,stem) in ts.doors.items():
@@ -1208,7 +1280,7 @@ def build():
     write(ROOT/'crates/firered-data/src/johto_doors_gen.rs','\n'.join(door_rows)+'\n')
     rows=['// Generated by tools/build_johto_maps.py.','use crate::maps_gen::MapFiles;','pub static JOHTO_MAP_ASSETS: &[MapFiles] = &[']
     for name,w,h,base,outdoor in NAMES:
-        authored=base in ('common','rooms','azalea_rooms')
+        authored=base in ('common','rooms','azalea_rooms','violet_gym','well')
         root='johto/'+base if authored else 'maps/'+base
         meta = {} if authored else json.loads((SRC/base/'meta.json').read_text())
         primary = 'gTileset_General' if authored else meta['primary_tileset']
@@ -1225,6 +1297,7 @@ def build():
           '    },'])
     rows.append('];')
     write(ROOT/'crates/firered-data/src/johto_maps_gen.rs','\n'.join(rows)+'\n')
+    for path,data in MAP_WRITES.items():write_asset(path,data)
     print(f'{len(NAMES)} maps; outdoor: {len(ts.tiles)//64} tiles / {len(ts.extra)} metatiles; rooms: {len(room_ts.tiles)//64} tiles / {len(room_ts.extra)} metatiles')
     print(f'Azalea rooms: {len(azalea_ts.tiles)//64} tiles / {len(azalea_ts.extra)} metatiles')
 
