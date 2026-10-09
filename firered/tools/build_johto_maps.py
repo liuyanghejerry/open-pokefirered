@@ -11,7 +11,7 @@ import json
 import random
 import struct
 from PIL import Image, ImageDraw
-from johto_landmark_art import tower_exterior, cave_entrance, bridge_materials, room_materials, tower_room, tower_materials
+from johto_landmark_art import tower_exterior, cave_entrance, bridge_materials, room_materials, room_floor, tower_room, tower_materials
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets/johto"
@@ -819,7 +819,7 @@ def public_room(ts,art,name,kind,dest,index):
             npc(m.e,sprite,x,y,text)
     else:
         for y in range(14):
-            for x in range(14):m.rect(x,y,1,1,art['floors'][(y%4)*4+x%4])
+            for x in range(14):m.rect(x,y,1,1,room_floor(art,x,y))
         m.rect(0,0,14,2,art['wall'],True);m.rect(0,0,1,14,art['wall'],True)
         m.rect(13,0,1,14,art['wall'],True);m.rect(0,13,14,1,art['wall'],True)
         m.stamp(6,12,art['rug'],False)
