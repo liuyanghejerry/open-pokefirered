@@ -478,18 +478,13 @@ def tower_materials(ts):
     for x in (6,24):d.point((x,21),fill=8)
     result['core']=ts.picture(core,5,covered_from=32)
     result['down']=timber_stairs(ts,down=True)
-    # The hall boards continue into a timber sill and two stone paving slabs.
-    # Transparent pixels above the sill retain the room's floor phase.
-    threshold=Image.new('P',(32,16));d=ImageDraw.Draw(threshold)
-    d.rectangle((0,5,31,7),fill=1)
-    d.line((0,5,31,5),fill=6);d.line((0,6,31,6),fill=3)
-    d.rectangle((0,8,31,15),fill=12)
-    for x in (0,16):
-        d.rectangle((x,8,x+14,13),fill=10)
-        d.line((x,8,x+14,8),fill=11)
-        d.line((x+1,14,x+14,14),fill=10)
-    d.line((3,10,5,10),fill=11);d.point((26,12),fill=11)
-    result['exit']=[[ts.metatile(threshold,x,0,5,covered=True,behavior=0x65)for x in (0,16)]]
+    for i,color in enumerate([(110,49,42),(176,65,46),(220,92,58),(241,207,139)],11):
+        ts.color(8,i,color)
+    carpet=Image.new('P',(32,16));d=ImageDraw.Draw(carpet)
+    d.rectangle((0,2,31,15),fill=11);d.rectangle((1,2,30,14),fill=14)
+    d.rectangle((2,3,29,14),fill=12);d.rectangle((3,4,28,13),fill=13)
+    d.line((3,14,28,14),fill=11)
+    result['exit']=[[ts.metatile(carpet,x,0,8,covered=True,behavior=0x65)for x in (0,16)]]
     painting=Image.new('P',(32,16))
     painting.paste(rail_images['h'],(0,0));painting.paste(rail_images['h'],(16,0))
     # The original is a square four-tone carving between timber posts, not
