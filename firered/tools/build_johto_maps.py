@@ -991,14 +991,29 @@ def violet_gym(ts,town):
                 if not walk(x+dx,y+dy):d.rectangle(box,fill=1);d.line(light,fill=9)
             overlay=ts.metatile(edge,0,0,5,covered=True)
             m.rect(x,y,1,1,ts.on_ground(overlay,floor))
-    # Low structural rails at the rear and sides of the lobby; no tall pillars.
-    rail=Image.new('P',(16,16));d=ImageDraw.Draw(rail)
-    d.rectangle((0,4,15,13),fill=1);d.rectangle((1,5,14,9),fill=9)
-    d.line((0,4,15,4),fill=6);d.line((0,10,15,10),fill=8)
-    for x in (2,12):d.rectangle((x,3,x+1,14),fill=8)
-    rail=ts.metatile(rail,0,0,5,covered=True)
-    for x,y in [(2,2),(3,2),(6,2),(7,2),(0,14),(1,14),(8,14),(9,14)]:
-        m.rect(x,y,1,1,ts.on_ground(rail,room_floor(art,x,y)),True)
+    # Crystal marks these blocked cells with paired carved stone posts.
+    # Preserve their relief, giving the cap, front and right side distinct
+    # stone shades instead of turning the pair into a glass-like railing.
+    for i,c in enumerate([(0,0,0),(56,62,70),(76,84,94),(112,125,138),
+                          (158,171,181),(198,210,210),(235,236,217),(132,147,159)]):
+        ts.color(7,i,c)
+    post=Image.new('P',(16,16));d=ImageDraw.Draw(post)
+    d.rectangle((1,12,14,15),fill=1)
+    d.rectangle((1,3,14,13),fill=2)
+    d.rectangle((2,4,11,12),fill=4)
+    d.rectangle((12,4,13,12),fill=3)
+    d.polygon([(3,0),(12,0),(14,2),(14,4),(1,4),(1,2)],fill=5)
+    d.line((3,0,12,0),fill=6);d.line((2,1,2,3),fill=6)
+    d.line((2,4,12,4),fill=7);d.point((13,3),fill=4)
+    source=Image.open(ROOT/'docs/references/johto/violet-gym-crystal-layout.png').convert('L')
+    relief=source.crop((35,34,45,43))
+    grays=sorted(set(relief.tobytes()));inks=dict(zip(grays,(2,3,4,6)))
+    for py in range(relief.height):
+        for px in range(relief.width):post.putpixel((px+3,py+4),inks[relief.getpixel((px,py))])
+    d.line((2,13,12,13),fill=5);d.line((2,14,13,14),fill=3)
+    stone=ts.metatile(post,0,0,7,covered=True)
+    for y,xs in [(2,(2,3,6,7)),(12,(0,1,8,9)),(14,(0,1,8,9))]:
+        for x in xs:m.rect(x,y,1,1,ts.on_ground(stone,room_floor(art,x,y)),True)
     for x in (3,6):
         # Place statues over opaque lobby boards, not the empty platform edge.
         for y in (12,13):m.rect(x,y,1,1,room_floor(art,x,y))
