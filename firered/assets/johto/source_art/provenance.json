@@ -64,5 +64,15 @@
       "Wrap grain choices with complete boards; use one coordinate-based floor selector for all rooms and layered props."
     ],
     "review": "docs/images/johto-tower-retro-details.png"
+  },
+  "exterior_detail_review": {
+    "date": "2026-10-09",
+    "implementation": "build_johto_maps.py: house; johto_landmark_art.py: bridge_materials; native indexed pixel drawing",
+    "changes": [
+      "Draw the Dark Cave barrier as one 48x16 assembly with finished rail ends, bevelled post caps, joint shadows and varied grain.",
+      "Replace the 11px Pokemon Center symbol with a 17px medallion, explicit pixel arcs, a five-pixel button and a red eave backing; update both centers and their door sheets.",
+      "Replace the sampled stone atlas with four continuous native 32px-wide treads, shaded risers and masonry cheek walls."
+    ],
+    "review": "docs/images/johto-exterior-material-details.png"
   }
 }

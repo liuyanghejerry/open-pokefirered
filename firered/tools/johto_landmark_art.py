@@ -151,33 +151,67 @@ def bridge_materials(ts):
                 d.line((9,10,14,10),fill=12);d.point((10,9),fill=13)
             if side=='right':im=im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
             rails[side,post]=ts.metatile(im,0,0,2,covered=True)
-    stairs=atlas(ts,'stone',(32,32),2,(13,14,15))
-    # Keep the joint in the middle of each tread continuous after sampling.
-    for y in range(32):stairs.putpixel((16,y),stairs.getpixel((15,y)))
+    # Four complete stone treads. Draw at game resolution so the nosings
+    # remain straight across the two metatiles, without sampled stone noise.
+    stairs=Image.new('P',(32,32),15);d=ImageDraw.Draw(stairs)
+    for y in range(0,32,8):
+        d.rectangle((0,y,31,y+3),fill=14)
+        d.line((0,y+3,31,y+3),fill=13)
+        d.line((0,y+4,31,y+4),fill=13)
+        # The riser catches a little reflected light below its cast shadow.
+        d.line((0,y+7,31,y+7),fill=14)
+    # Small wear marks stay inside the top planes, away from the tread lips.
+    for x,y,length in [(4,1,3),(24,9,2),(8,17,2),(25,25,3)]:
+        d.line((x,y,x+length,y),fill=13)
     cheeks={}
     for side in ['left','right']:
         im=Image.new('P',(16,32));d=ImageDraw.Draw(im)
-        d.rectangle((8,0,15,31),fill=15);d.rectangle((9,1,14,29),fill=14)
-        d.line((9,1,9,28),fill=13);d.rectangle((8,0,15,3),fill=13)
-        d.line((9,30,14,30),fill=15)
+        # A coping stone, lit outer bevel and shaded inner face give the
+        # cheek walls thickness. Course joints stop short of the lit edge.
+        d.rectangle((8,0,15,30),fill=15)
+        d.rectangle((9,1,13,28),fill=14)
+        d.line((9,2,9,27),fill=13)
+        d.rectangle((9,0,14,2),fill=13)
+        d.line((10,3,14,3),fill=15)
+        for y in (11,21):
+            d.line((10,y,13,y),fill=15)
+            d.line((10,y+1,12,y+1),fill=13)
+        d.rectangle((8,27,14,28),fill=13)
+        d.rectangle((9,29,14,30),fill=14)
+        d.line((9,31,15,31),fill=15)
         if side=='right':im=im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         cheeks[side]=ts.picture(im,2,covered_from=0)
-    barrier=Image.new('P',(16,16));d=ImageDraw.Draw(barrier)
-    # Bevelled sawn timber: two rails with shaded undersides, staggered grain,
-    # a visible post top, and iron pins at the mortise joints.
+    barrier=Image.new('P',(48,16));d=ImageDraw.Draw(barrier)
+    # One complete fence, with finished ends and three individually grained
+    # posts. Keep bright endgrain on the caps, rather than striping every face.
+    for x in (3,22,41):
+        d.polygon([(x,14),(x+5,14),(x+7,15),(x+1,15)],fill=7)
     for y in (6,11):
-        d.rectangle((0,y,15,y+2),fill=11);d.line((0,y,15,y),fill=9)
-        d.line((0,y+2,15,y+2),fill=12)
-        d.line((9,y+1,12,y+1),fill=10);d.point((1,y+1),fill=8)
-    d.rectangle((3,3,8,15),fill=12);d.rectangle((4,4,7,14),fill=10)
-    d.line((4,4,4,13),fill=9);d.line((7,5,7,14),fill=11)
-    d.polygon([(3,3),(5,1),(8,2),(8,4),(4,4)],fill=9)
-    d.line((5,1,8,2),fill=8);d.line((4,4,7,4),fill=11)
-    d.line((5,8,5,10),fill=11);d.point((6,9),fill=9)
-    d.point((5,6),fill=13);d.point((6,7),fill=12)
-    d.point((5,11),fill=13);d.point((6,12),fill=12)
+        d.rectangle((2,y,45,y+2),fill=10)
+        d.line((2,y,45,y),fill=9);d.line((2,y+2,45,y+2),fill=11)
+        # Sawn rail ends and the shadow just beyond each post's right face.
+        d.line((1,y+1,1,y+2),fill=11);d.line((46,y+1,46,y+2),fill=12)
+        for x in (8,27):d.line((x,y+1,x+1,y+2),fill=11)
+    for x0,x1,y in [(12,17,7),(33,36,7),(9,13,12),(29,34,12)]:
+        d.line((x0,y,x1,y),fill=11)
+    for i,x in enumerate((3,22,41)):
+        d.rectangle((x,3,x+4,14),fill=12)
+        d.rectangle((x,4,x+2,13),fill=10)
+        d.line((x,4,x,12),fill=9);d.line((x+3,4,x+3,13),fill=11)
+        # A bevelled cap exposes a small top plane; light comes from upper left.
+        d.polygon([(x,2),(x+1,1),(x+3,1),(x+4,2),(x+4,3),(x,3)],fill=9)
+        d.line((x+1,1,x+3,1),fill=8);d.point((x+3,2),fill=10)
+        d.line((x,3,x+3,3),fill=11)
+        # Wooden pegs sit in the joints, with restrained grain between them.
+        d.point((x+1,7),fill=11);d.point((x+1,12),fill=11)
+        if i==0:
+            d.line((x+2,9,x+2,11),fill=11)
+        elif i==1:
+            d.line((x+2,5,x+2,6),fill=11);d.point((x+1,10),fill=9)
+        else:
+            d.line((x+1,8,x+1,9),fill=11);d.point((x+2,10),fill=9)
     return dict(deck=ts.picture(deck,2,covered_from=0),rails=rails,
-                barrier=ts.metatile(barrier,0,0,2,covered=True),
+                barrier=ts.picture(barrier,2,covered_from=0),
                 stairs=ts.picture(stairs,2,covered_from=0),cheeks=cheeks)
 
 
