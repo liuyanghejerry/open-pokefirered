@@ -104,7 +104,8 @@ printf '%s' '{"build_type":"legacy","source":{"branch":"gh-pages","path":"/"}}' 
   | gh api repos/liuyanghejerry/open-pokefirered/pages --method PUT --input -
 ```
 
-也可把 `web/pkg/` 上传到其它静态服务器；此项目无后端或接口。
+也可把 `web/pkg/` 上传到其它静态服务器；游戏运行不依赖后端。
+本地 `serve` 另外提供地图工坊的编辑接口，不用于远端发布。
 
 ## 冒烟验证(无浏览器)
 
@@ -113,3 +114,11 @@ printf '%s' '{"build_type":"legacy","source":{"branch":"gh-pages","path":"/"}}' 
 ```bash
 cargo run -p firered-web
 ```
+
+
+## 本地地图工坊
+
+`make serve` 同时启动游戏和 <http://127.0.0.1:8080/editor/>。
+可编辑井下地形/岩台与桧皮镇建筑组件，支持撤销、JSON 导入导出和保存后构建试玩。
+详见 [地图工坊工作流](../../docs/johto-map-editor.md)。编辑器源文件直接提供服务，
+不复制进 `web/pkg`；本地服务需要 Python 3 和 Pillow。

@@ -1,0 +1,203 @@
+"""Validated authoring documents and previews; no game files written on preview."""
+import base64
+import hashlib
+import io
+import json
+from collections import deque
+from pathlib import Path
+from PIL import Image, ImageDraw
+from johto_building_components import PART_SIZES, default_house_document, house_image
+from johto_rock_terraces import terrace_footprint
+
+ROOT = Path(__file__).resolve().parents[1]
+PROJECTS = {'slowpoke-well': ('呆呆兽之井 · B1F', 'cave'),
+            'azalea-houses': ('桧皮镇 · 建筑组件', 'building')}
+CELL_NAMES = {'.': 'FLOOR', '#': 'ROCK', '~': 'WATER', 'L': 'LADDER'}
+
+
+def project_path(project):
+    if project not in PROJECTS: raise ValueError('未知项目')
+    return ROOT / 'assets/johto/editor' / (project + '.json')
+
+
+def default_cave_document():
+    source = json.loads((ROOT / 'assets/johto/source_maps/azalea-crystal.json').read_text())['rooms']['SlowpokeWellB1F']
+    cells = [row[:] for row in source['collision']]
+    w, h = 20, 18
+    outside = {(x, y) for y in range(h) for x in range(w)
+               if (x in (0, w-1) or y in (0, h-1)) and cells[y][x] == 'FLOOR'}
+    pending = list(outside)
+    while pending:
+        x, y = pending.pop()
+        for nx, ny in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
+            if 0<=nx<w and 0<=ny<h and cells[ny][nx]=='FLOOR' and (nx,ny) not in outside:
+                outside.add((nx,ny)); pending.append((nx,ny))
+    for x, y in outside: cells[y][x] = 'ROCK'
+    terrain = [''.join('.' if c == 'FLOOR' else '~' if c == 'WATER' else 'L' if c == 'LADDER' else '#' for c in row) for row in cells]
+    upper = terrace_footprint(cells)
+    return dict(version=1, id='slowpoke-well', kind='cave', width=w, height=h,
+                terrain=terrain, upper=[''.join('1' if (x,y) in upper else '0' for x in range(w*2)) for y in range(h*2)],
+                corner_mode='legacy')
+
+
+def default_document(project):
+    return default_cave_document() if project == 'slowpoke-well' else default_house_document()
+
+
+def read_document(project):
+    path = project_path(project)
+    raw = path.read_bytes() if path.exists() else None
+    return (json.loads(raw) if raw else default_document(project),
+            hashlib.sha256(raw).hexdigest() if raw else 'new')
+
+
+def cave_cells(doc):
+    return [[CELL_NAMES[c] for c in row] for row in doc['terrain']]
+
+
+def validate(doc):
+    if not isinstance(doc, dict) or doc.get('version') != 1: raise ValueError('需要 version=1 的地图项目')
+    project = doc.get('id'); project_path(project)
+    if doc.get('kind') != PROJECTS[project][1]: raise ValueError('项目类型不匹配')
+    if doc['kind'] == 'cave':
+        if (doc.get('width'),doc.get('height')) != (20,18): raise ValueError('井下保持 20×18 地图坐标')
+        for key,w,h,chars in [('terrain',20,18,'.#~L'),('upper',40,36,'01')]:
+            rows=doc.get(key)
+            if not isinstance(rows,list) or len(rows)!=h or any(not isinstance(r,str) or len(r)!=w or set(r)-set(chars) for r in rows):
+                raise ValueError(f'{key} 网格尺寸或内容无效')
+        if doc.get('corner_mode') not in ('legacy','native'): raise ValueError('未知转角规则')
+    else:
+        if doc.get('style') not in ('legacy','components'): raise ValueError('未知建筑样式')
+        pal=doc.get('palette')
+        if not isinstance(pal,list) or len(pal)!=16: raise ValueError('建筑调色板需要 16 色')
+        for c in pal:
+            if not isinstance(c,str) or len(c)!=7 or c[0]!='#': raise ValueError('无效颜色')
+            try: int(c[1:],16)
+            except ValueError: raise ValueError('无效颜色')
+        if type(doc.get('roof_course')) is not int or doc['roof_course'] not in (4,5,6): raise ValueError('瓦片行距应为 4–6 像素')
+        if not isinstance(doc.get('parts'),dict) or set(doc['parts'])!=set(PART_SIZES): raise ValueError('缺少建筑组件')
+        for name,(w,h) in PART_SIZES.items():
+            rows=doc['parts'][name]
+            if not isinstance(rows,list) or len(rows)!=h or any(not isinstance(r,str) or len(r)!=w or set(r)-set('0123456789abcdef') for r in rows):
+                raise ValueError(f'{name} 组件需要 {w}×{h} 索引像素')
+    return doc
+
+
+def diagnostics(doc):
+    errors=[]
+    if doc['kind']=='cave':
+        rows=doc['terrain']
+        if rows[15][17]!='L': errors.append('保留出口梯口 (17,15)')
+        if rows[11][7] not in '.L': errors.append('保留 B2F 岩石下的原梯口 (7,11)')
+        for y,row in enumerate(doc['upper']):
+            for x,c in enumerate(row):
+                if c=='1' and rows[y//2][x//2]!='#':
+                    errors.append(f'上层岩台 ({x},{y}) 下方不是岩层'); break
+            if len(errors)>4: break
+        for y,row in enumerate(rows):
+            for x,c in enumerate(row):
+                if c=='~' and (y==17 or rows[y+1][x] not in '#~'):
+                    errors.append(f'水域 ({x},{y}) 南侧需要岩台；当前素材族尚无平地南岸')
+        walk={(x,y) for y,row in enumerate(rows) for x,c in enumerate(row) if c in '.L'}-{(7,11)}
+        reached={(17,15)}&walk; pending=deque(reached)
+        while pending:
+            x,y=pending.popleft()
+            for p in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
+                if p in walk and p not in reached: reached.add(p);pending.append(p)
+        for x,y in [(7,4),(6,2),(16,14)]:
+            if (x,y) not in walk or not any(p in reached for p in ((x-1,y),(x+1,y),(x,y-1),(x,y+1))):
+                errors.append(f'NPC ({x},{y}) 缺少可达的站位或调查位置')
+    return list(dict.fromkeys(errors))
+
+
+def png_url(im):
+    buf=io.BytesIO();im.save(buf,format='PNG')
+    return 'data:image/png;base64,'+base64.b64encode(buf.getvalue()).decode()
+
+
+def render_metatiles(ts, blocks):
+    result=Image.new('RGBA',(len(blocks[0])*16,len(blocks)*16))
+    for y,row in enumerate(blocks):
+        for x,mt in enumerate(row):
+            import struct
+            entries=ts.extra[mt-640] if mt>=640 else struct.unpack_from('<8H',ts.primary,mt*16)
+            for q,e in enumerate(entries):
+                pixels=ts.tile_pixels(e);bank=e>>12
+                for py in range(8):
+                    for px in range(8):
+                        ink=pixels[py*8+px]
+                        if ink:
+                            off=(bank*16+ink)*4
+                            result.putpixel((x*16+q%2*8+px,y*16+(q%4)//2*8+py),tuple(ts.pal[off:off+4]))
+    return result
+
+
+def indexed_rgba(im,palette):
+    im=im.copy();im.putpalette([int(c[i:i+2],16) for c in palette for i in (1,3,5)])
+    im.info['transparency']=0
+    return im.convert('RGBA')
+
+
+def preview(doc):
+    validate(doc)
+    issues=diagnostics(doc)
+    if doc['kind']=='cave':
+        from build_johto_maps import Tileset
+        from johto_cave_art import cave_materials
+        ts=Tileset()
+        try: art=cave_materials(ts,cave_cells(doc),doc['upper'],doc['corner_mode'])
+        except AssertionError as e: raise ValueError(str(e)) from e
+        blocks=art['blocks'];blocks[15][17]=art['ladder'];blocks[11][7]=art['boulder']
+        im=render_metatiles(ts,blocks)
+        return dict(image=png_url(im),width=im.width,height=im.height,errors=issues,
+                    tiles=len(ts.tiles)//64,metatiles=len(ts.extra),
+                    anchors=[dict(x=17,y=15,label='出口'),dict(x=7,y=11,label='B2F'),
+                             dict(x=7,y=4,label='呆呆兽'),dict(x=6,y=2,label='呆呆兽'),dict(x=16,y=14,label='NPC')])
+    from johto_azalea_art import legacy_town_house
+    im=Image.new('RGBA',(240,112),(105,192,164,255))
+    draw=ImageDraw.Draw(im);draw.rectangle((0,76,239,111),fill=(222,230,211,255))
+    for i,(height,door,kind) in enumerate([(3,1,'kiln'),(4,2,'kurt'),(3,1,'gate')]):
+        if doc['style']=='components': part=indexed_rgba(house_image(doc,height,door,kind),doc['palette'])
+        else:
+            class Capture:
+                def __init__(self): self.palette=['#000000']*16
+                def color(self,bank,index,rgb): self.palette[index]='#'+''.join(f'{c:02x}' for c in rgb)
+                def picture(self,im,bank,covered_from=None): self.im=im;return [[0]*4 for _ in range(im.height//16)]
+                def door(self,im,bank,bottom): return bottom
+            cap=Capture();legacy_town_house(cap,height,door,kind);part=indexed_rgba(cap.im,cap.palette)
+        im.alpha_composite(part,(i*80+8,76-height*16))
+    player=Image.frombytes('RGBA',(144,32),(ROOT/'assets/sprites/player.bin').read_bytes()).crop((0,0,16,32))
+    for x in (32,112,192): im.alpha_composite(player,(x,77))
+    return dict(image=png_url(im),width=im.width,height=im.height,errors=issues,
+                components={name:png_url(indexed_rgba(__import__('johto_building_components').decode(rows),doc['palette'])) for name,rows in doc['parts'].items()})
+
+
+def save_document(doc,revision):
+    validate(doc)
+    issues=diagnostics(doc)
+    if issues: raise ValueError('；'.join(issues))
+    preview(doc)  # Check material budgets before touching the editable source.
+    path=project_path(doc['id']);_,current=read_document(doc['id'])
+    if current!=revision: raise FileExistsError('项目已被其他窗口修改，请重新载入或先导出草稿')
+    path.parent.mkdir(parents=True,exist_ok=True)
+    raw=(json.dumps(doc,ensure_ascii=False,indent=2)+'\n').encode()
+    temp=path.with_suffix('.json.tmp');temp.write_bytes(raw);temp.replace(path)
+    return hashlib.sha256(raw).hexdigest()
+
+
+def corner_lab(doc):
+    """An L-shaped tier exposes all four native concave orientations."""
+    validate(doc)
+    if doc['kind'] != 'cave': raise ValueError('转角样板仅适用于洞穴')
+    from build_johto_maps import Tileset
+    from johto_cave_art import cave_materials
+    board=Image.new('RGBA',(320,320),(20,27,31,255))
+    base={(x,y) for y in range(3,17) for x in range(3,17) if x<10 or y<10}
+    for turn in range(4):
+        mask=base
+        for _ in range(turn): mask={(19-y,x) for x,y in mask}
+        rows=[''.join('1' if (x,y) in mask else '0' for x in range(20)) for y in range(20)]
+        ts=Tileset();art=cave_materials(ts,[['ROCK']*10 for _ in range(10)],rows,doc['corner_mode'])
+        tile=render_metatiles(ts,art['blocks'])
+        board.alpha_composite(tile,((turn%2)*160,(turn//2)*160))
+    return dict(image=png_url(board),width=320,height=320,errors=diagnostics(doc))

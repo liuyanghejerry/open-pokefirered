@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Build the Johto MVP's native 8px tiles / 16px metatiles.
 
-The editable source is this file. General terrain and interior art reuse the
-FireRed assets; the mint roofs, ivory facades and gravel are authored here.
+Shared terrain rules live in this file and its art modules. The local map
+editor owns well terrain and Azalea building components in assets/johto/editor.
+General terrain and interior art reuse the FireRed assets.
 Generated assets live separately from the ROM converter's output.
 """
 from pathlib import Path
@@ -1110,24 +1111,14 @@ def azalea_rooms(ts,town):
 
 def slowpoke_well(ts,town):
     """Original B1F paths, surfaced with native Gen3 cave tiles."""
-    source=json.loads((OUT/'source_maps/azalea-crystal.json').read_text())['rooms']['SlowpokeWellB1F']
-    grid=source['collision'];m=Map('Johto_Azalea_SlowpokeWell_B1F',20,18)
-    # Crystal's blank exterior has FLOOR collision. It is the solid rock
-    # mass around the excavation, not another walkable room or a black pit.
-    # Only flood from the map edge; preserve the enclosed B2F island.
-    outside={(x,y) for y in range(18) for x in range(20)
-             if (x in (0,19) or y in (0,17)) and grid[y][x]=='FLOOR'}
-    pending=list(outside)
-    while pending:
-        x,y=pending.pop()
-        for nx,ny in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
-            if 0<=nx<20 and 0<=ny<18 and grid[ny][nx]=='FLOOR' and (nx,ny) not in outside:
-                outside.add((nx,ny));pending.append((nx,ny))
+    from johto_editor_model import read_document, cave_cells, validate
+    document,_=read_document('slowpoke-well');validate(document)
+    m=Map('Johto_Azalea_SlowpokeWell_B1F',20,18)
     def cell(x,y):
         if x<0 or y<0 or x>=20 or y>=18:return 'VOID'
-        if (x,y) in outside:return 'ROCK'
-        return grid[y][x]
-    art=cave_materials(ts,[[cell(x,y) for x in range(20)] for y in range(18)])
+        return authored[y][x]
+    authored=cave_cells(document)
+    art=cave_materials(ts,authored,document['upper'],document['corner_mode'])
     for y in range(18):
         for x in range(20):
             c=cell(x,y)
