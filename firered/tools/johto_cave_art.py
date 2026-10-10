@@ -53,12 +53,12 @@ def cave_materials(ts, cells, upper_mask=None, corner_mode='legacy', props=None)
     joint_mask=Image.new('L',base_joints.size)
     if corner_mode=='native':
         occupied={(x,y) for y in range(-1,height+1) for x in range(-1,width+1) if solid(x,y)}
-        pieces=[(0,0,676,4),(-4,0,675,4),(0,-8,668,8),(-4,-8,667,8)]
+        pieces=[(0,0,676,8),(-8,0,675,8),(0,-8,668,8),(-8,-8,667,8)]
         for vx,vy,missing in concave_components(occupied,width,height):
             ox,oy,mt,h=pieces[missing]
-            patch=native(mt).resize((4,h),Image.Resampling.NEAREST)
+            patch=native(mt).resize((8,h),Image.Resampling.NEAREST)
             base_joints.paste(patch,(vx*16+ox,vy*16+oy))
-            joint_mask.paste(255,(vx*16+ox,vy*16+oy,vx*16+ox+4,vy*16+oy+h))
+            joint_mask.paste(255,(vx*16+ox,vy*16+oy,vx*16+ox+8,vy*16+oy+h))
 
     blocks=[]
     for y,row in enumerate(cells):
@@ -71,28 +71,22 @@ def cave_materials(ts, cells, upper_mask=None, corner_mode='legacy', props=None)
             if c not in GROUND_NAMES | {'WATER'}:
                 left,right=not solid(x-1,y),not solid(x+1,y)
                 back,front=not solid(x,y-1),not solid(x,y+1)
-                wet_left=cell(x-1,y)=='WATER';wet_right=cell(x+1,y)=='WATER'
-                wet_back=cell(x,y-1)=='WATER';wet_front=cell(x,y+1)=='WATER'
-                wet=wet_left or wet_right or wet_back or wet_front
-                # Four-pixel side/back slopes leave a visible eight-pixel
-                # top on a one-cell vertical ridge. The front face occupies
-                # the lower half, so adjoining walls share the same height.
+                # Compact lower cliffs keep equal horizontal/vertical scale.
+                # The former 4px sides versus 8px front produced fence-like
+                # ridges. Both sides and the front now use an 8px component.
                 for py in range(16):
-                    sy=py*4 if back and py<4 else 32+(py-8)*2 if front and py>=8 else 16+py
+                    sy=py*2 if back and py<8 else 32+(py-8)*2 if front and py>=8 else 16+py
                     for px in range(16):
-                        sx=px*4 if left and px<4 else 32+(px-12)*4 if right and px>=12 else 16+px
+                        sx=px*2 if left and px<8 else 32+(px-8)*2 if right and px>=8 else 16+px
                         ink=rock.getpixel((sx,sy))
-                        # The native rock silhouette has floor in its margins.
-                        # At a wet contact that margin reveals animated water,
-                        # rather than inserting a strip of gravel in the lake.
-                        water_margin=(wet_left and px<4 or wet_right and px>=12 or
-                                      wet_back and py<4 or wet_front and py>=8)
-                        im.putpixel((px,py),0 if water_margin and ink in floor_inks else ink)
+                        # Rock cells have a dry substrate. Animated water belongs
+                        # only to authored WATER cells, including the shoreline.
+                        im.putpixel((px,py),ink)
                         if joint_mask.getpixel((x*16+px,y*16+py)):
                             im.putpixel((px,py),base_joints.getpixel((x*16+px,y*16+py)))
                         raised=upper.getpixel((x*16+px,y*16+py))
                         if raised:im.putpixel((px,py),raised)
-                result.append(ts.metatile(im,0,0,8,covered=True,base=299 if wet else 1));continue
+                result.append(ts.metatile(im,0,0,8,covered=True,base=1));continue
             elif c=='WATER':
                 result.append(water_brush.water(x,y,cell));continue
             prop=props[y][x] if props else '-'

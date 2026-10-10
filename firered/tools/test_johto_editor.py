@@ -103,6 +103,40 @@ class AuthoringTests(unittest.TestCase):
         shown=Image.open(io.BytesIO(base64.b64decode(model.preview(doc)['image'].split(',')[1])))
         self.assertEqual(actual.tobytes(),shown.tobytes())
 
+    def test_animated_water_never_changes_rock_pixels(self):
+        from build_johto_maps import Tileset
+        from johto_cave_art import cave_materials
+        doc=model.default_cave_document();cells=model.cave_cells(doc)
+        ts=Tileset();art=cave_materials(ts,cells,doc['upper'],'native')
+        before=model.render_metatiles(ts,art['blocks'])
+        animations=json.loads((model.ROOT/'assets/tileset_anims.json').read_text())
+        indices={i for a in animations['tilesets']['general']['anims']
+                 for i in range(a['tile_offset'],a['tile_offset']+a['tiles'])}
+        for i in indices:ts.tiles[i*64:(i+1)*64]=bytes([1])*64
+        after=model.render_metatiles(ts,art['blocks'])
+        water_changed=False
+        for y,row in enumerate(cells):
+            for x,c in enumerate(row):
+                box=(x*16,y*16,x*16+16,y*16+16)
+                same=before.crop(box).tobytes()==after.crop(box).tobytes()
+                if c=='ROCK':self.assertTrue(same,f'animated water leaked into rock {x},{y}')
+                if c=='WATER' and not same:water_changed=True
+        self.assertTrue(water_changed)
+
+    def test_half_tile_staircase_resolves_into_whole_corner_components(self):
+        from johto_rock_terraces import resolve_upper,concave_components
+        cells=[['ROCK']*12 for _ in range(12)]
+        mask=[''.join('1' if 3<=y<21 and 3<=x<min(21,6+y) else '0' for x in range(24)) for y in range(24)]
+        rows,removed=resolve_upper(cells,mask)
+        self.assertTrue(removed)
+        self.assertEqual(resolve_upper(cells,rows),(rows,[]))
+        points={(x,y) for y,row in enumerate(rows) for x,c in enumerate(row) if c=='1'}
+        corners=list(concave_components(points,24,24));self.assertTrue(corners)
+        for x,y,missing in corners:
+            self.assertEqual((x%2,y%2),(1,1),'corner must fit a whole native 16px component')
+            ox,oy=[(0,0),(-2,0),(0,-2),(-2,-2)][missing]
+            self.assertTrue({(x+ox+dx,y+oy+dy) for dx in (0,1) for dy in (0,1)}<=points)
+
     def test_http_editor_and_invalid_import(self):
         class QuietHandler(Handler):
             def log_message(self,*args):pass
