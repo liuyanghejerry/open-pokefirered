@@ -6,7 +6,7 @@ from johto_water_brush import CaveWaterBrush
 from johto_rock_terraces import upper_rock_terrace
 
 
-def cave_materials(ts, cells):
+def cave_materials(ts, cells, upper_mask=None, corner_mode='legacy'):
     source=Path(__file__).resolve().parents[1]/'assets/maps/MtMoon_1F'
     tiles=(source/'tiles.bin').read_bytes()
     metas=(source/'metatiles_secondary.bin').read_bytes()
@@ -35,7 +35,8 @@ def cave_materials(ts, cells):
     rock=Image.new('P',(48,48))
     for y,row in enumerate(((648,649,650),(656,657,658),(664,665,666))):
         for x,mt in enumerate(row):rock.paste(native(mt),(x*16,y*16))
-    upper=upper_rock_terrace(cells,rock,floor_inks)
+    upper=upper_rock_terrace(cells,rock,floor_inks,upper_mask,
+                             {mt: native(mt) for mt in (667,668,675,676)} if corner_mode == 'native' else None)
     height,width=len(cells),len(cells[0])
     def cell(x,y):
         return cells[y][x] if 0<=x<width and 0<=y<height else 'VOID'

@@ -128,19 +128,19 @@ pub static JOHTO_DOOR_ANIMS: &[DoorAnim] = &[
         pixels: include_bytes!("../../../assets/johto/door_anims/door_20.bin"),
     },
     DoorAnim {
-        metatile_id: 991,
+        metatile_id: 989,
         sliding: false, double: true, frame_h: 32,
         palettes: [5; 8],
         pixels: include_bytes!("../../../assets/johto/door_anims/door_21.bin"),
     },
     DoorAnim {
-        metatile_id: 993,
+        metatile_id: 991,
         sliding: false, double: true, frame_h: 32,
         palettes: [6; 8],
         pixels: include_bytes!("../../../assets/johto/door_anims/door_22.bin"),
     },
     DoorAnim {
-        metatile_id: 996,
+        metatile_id: 993,
         sliding: false, double: true, frame_h: 32,
         palettes: [5; 8],
         pixels: include_bytes!("../../../assets/johto/door_anims/door_23.bin"),

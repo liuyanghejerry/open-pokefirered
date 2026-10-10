@@ -76,6 +76,7 @@
         <nav class="mode-switch" aria-label="游戏模式">
             <a href="./" id="firered-mode">火红</a>
             <a href="?mode=johto" id="johto-mode">城都地图体验 · MVP</a>
+            <a href="/editor/" id="map-editor-link" hidden>地图工坊 · 本地</a>
         </nav>
         <p class="trial-guide hidden" id="trial-guide">若叶镇 ⇄ 29号道路 ⇄ 吉花市 ⇄ 30号道路 ⇄ 31号道路 ⇄ 桔梗市<br>Enter 打开地图菜单，可前往桧皮镇、喇叭芽之塔等地点。<br>刷新后回到上次所在位置，并保留朝向与昼夜设置。</p>
         <div class="game-wrapper">
@@ -131,6 +132,9 @@
         const loadingStatus = document.getElementById('loading-status');
         const errorDiv = document.getElementById('error');
         const johto = new URLSearchParams(location.search).get('mode') === 'johto';
+        if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+            fetch('/api/editor/projects').then(r => { if (r.ok) document.getElementById('map-editor-link').hidden = false; }).catch(() => {});
+        }
         document.getElementById(johto ? 'johto-mode' : 'firered-mode').setAttribute('aria-current', 'page');
         if (johto) {
             document.title = '城都地图体验 · MVP — Pokémon FireRed';

@@ -54,6 +54,19 @@ def outdoor_props(ts):
 
 
 def town_house(ts,height,door,kind):
+    from johto_editor_model import read_document, validate
+    from johto_building_components import house_image
+    doc,_=read_document('azalea-houses');validate(doc)
+    if doc['style']=='legacy':return legacy_town_house(ts,height,door,kind)
+    for i,c in enumerate(doc['palette']):ts.color(5,i,tuple(int(c[j:j+2],16) for j in (1,3,5)))
+    im=house_image(doc,height,door,kind)
+    pic=ts.picture(im,5,covered_from=im.height-28)
+    x=door*16
+    pic[-1][door]=ts.door(im.crop((x,im.height-32,x+16,im.height)),5,pic[-1][door])
+    return pic
+
+
+def legacy_town_house(ts,height,door,kind):
     """Azalea's plaster and cedar buildings, under weathered gray-green tiles."""
     colors=[(0,0,0),(165,183,159),(125,151,136),(89,118,107),(62,86,80),(43,61,58),
             (243,231,190),(218,203,159),(184,163,120),(187,145,84),(137,93,50),
