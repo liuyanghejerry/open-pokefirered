@@ -21,3 +21,9 @@
 本次先应用于呆呆兽之井 B1F。`johto_water_brush.py` 从 FireRed General 导入 288、289、291、296、298、299、304、305 号元瓦片的组件；`johto_cave_art.py` 处理相邻岩台与动态水面的叠层。南岸由抬高的岩台收口，尚未覆盖平地南岸这一组件族，生成器对此显式报错。现有室外地图和建筑没有因此批量重画，也没有新增可视化编辑器。
 
 当前证据：[反馈截图](slowpoke-well-water-review-user.png)、[修复前后实机对照](../../images/johto-well-water-comparison.png)、[井下全图](../../images/johto-slowpoke-well.png)。
+
+## 岩层结构补充
+
+用户随后指出，洞穴还需要层叠岩层。另取本项目原生 `MtMoon_1F` 在 `(6,3)` 的[引擎画面](gen3-cave-tiering-reference.png)核对岩壁像素和层次；它是 Gen3 材质与高差参考，不作为井下几何依据。
+
+`johto_rock_terraces.py` 在原有岩层范围内建立退后的上层，保留下层台面。较厚外围和中央岩台形成两级结构，窄隔墙不扩大；上层沿用原生洞穴 648–650、656–658、664–666 的岩顶和侧壁像素。小于组件支承要求的上层突出部不生成；形态计算包含图外连续岩层。见[前后对比](../../images/johto-well-rock-terraces.png)与[带人物的实机取景](../../images/johto-well-rock-gameplay.png)。
