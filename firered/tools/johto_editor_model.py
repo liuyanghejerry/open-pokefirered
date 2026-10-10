@@ -159,7 +159,7 @@ def preview(doc):
         im=render_metatiles(ts,blocks)
         _,removed=resolve_upper(cave_cells(doc),doc['upper']) if doc['corner_mode']=='native' else (None,[])
         return dict(image=png_url(im),width=im.width,height=im.height,errors=issues,
-                    warnings=[f'{len(removed)} 个上层网格不足以容纳完整岩壁或退台；预览/导出已略去，可点击修整确认。'] if removed else [],
+                    warnings=[f'{len(removed)} 个上层网格未对齐完整 16px 岩壁组件，或缺少退台空间；预览/导出已略去，可点击修整确认。'] if removed else [],
                     adjusted=removed,
                     tiles=len(ts.tiles)//64,metatiles=len(ts.extra),
                     anchors=[dict(x=17,y=15,label='出口'),dict(x=7,y=11,label='B2F'),

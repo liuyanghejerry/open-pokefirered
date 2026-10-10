@@ -83,7 +83,7 @@ function setCell(d,x,y,value){
   }
 }
 function paintCell(d,x,y,value){
-  if(value==='upper'&&$('smart-upper').checked){for(let dy=-1;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)setCell(d,x+dx,y+dy,value);}
+  if(value==='upper'&&$('smart-upper').checked){const left=Math.floor((x-3)/2)*2+1,top=Math.floor((y-2)/2)*2+1;for(let dy=0;dy<4;dy++)for(let dx=0;dx<6;dx++)setCell(d,left+dx,top+dy,value);}
   else setCell(d,x,y,value);
 }
 function line(a,b,paint){let x=a.x,y=a.y,dx=Math.abs(b.x-x),sx=x<b.x?1:-1,dy=-Math.abs(b.y-y),sy=y<b.y?1:-1,err=dx+dy;for(;;){paint(x,y);if(x===b.x&&y===b.y)break;let e=err*2;if(e>=dy){err+=dy;x+=sx;}if(e<=dx){err+=dx;y+=sy;}}}
