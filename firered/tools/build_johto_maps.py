@@ -1117,12 +1117,14 @@ def slowpoke_well(ts,town):
     def cell(x,y):
         if x<0 or y<0 or x>=20 or y>=18:return 'VOID'
         return authored[y][x]
+    from johto_cave_catalog import GROUND_NAMES
+    props=document.get('props',['-'*20]*18)
     authored=cave_cells(document)
-    art=cave_materials(ts,authored,document['upper'],document['corner_mode'])
+    art=cave_materials(ts,authored,document['upper'],document['corner_mode'],props)
     for y in range(18):
         for x in range(20):
             c=cell(x,y)
-            m.rect(x,y,1,1,art['blocks'][y][x],c not in ('FLOOR','LADDER'))
+            m.rect(x,y,1,1,art['blocks'][y][x],c not in GROUND_NAMES or props[y][x]!='-')
     m.blocks[15][17]=art['ladder']
     warp(m.e,17,15,town,5)
     # B2F needs Surf/Strength and is outside this map batch: seal its ladder

@@ -18,7 +18,7 @@ function updateControls(){
   $('undo').disabled=busy||!history.length;$('redo').disabled=busy||!future.length;
   $('save').disabled=$('build').disabled=busy||!previewValid;
   for(const id of ['house-style','roof-course','corner-mode','part'])$(id).disabled=busy;
-  $('project').disabled=busy;$('reload').disabled=busy;$('generate-upper').disabled=busy;
+  $('project').disabled=busy;$('reload').disabled=busy;$('generate-upper').disabled=$('repair-upper').disabled=busy;
 }
 function changed(){
   ++sequence;previewValid=false;updateControls();
@@ -37,7 +37,7 @@ function syncFields(){
   drawPart();
 }
 async function loadProject(id){
-  if(busy)return;busy=true;$('project').disabled=true;clearTimeout(timer);++sequence;previewValid=false;previewImage=null;previewData=null;lab=false;
+  if(busy)return;busy=true;$('project').disabled=true;clearTimeout(timer);++sequence;previewValid=false;previewImage=null;previewData=null;lab=false;$('lab-shape').hidden=true;
   try{
     const data=await api('document?id='+encodeURIComponent(id));doc=data.document;revision=data.revision;saved=JSON.stringify(doc);history=[];future=[];
     let restored=false;try{const draft=JSON.parse(localStorage.getItem(draftKey()));if(draft&&draft.document.id===id&&draft.document.kind===doc.kind){await api('preview',{document:draft.document});doc=draft.document;revision=draft.revision;restored=JSON.stringify(doc)!==saved;}}catch{}
@@ -48,44 +48,54 @@ async function loadProject(id){
 async function refresh(){
   if(!doc)return;const ticket=++sequence,snapshot=clone(doc),isLab=lab;previewValid=false;updateControls();status('正在预览…');
   try{
-    const data=await api(isLab?'lab':'preview',{document:snapshot});
+    const data=await api(isLab?'lab':'preview',{document:snapshot,shape:$('lab-shape').value});
     const img=new Image();img.src=data.image;await img.decode();
     if(ticket!==sequence)return;previewImage=img;previewData=data;previewValid=!data.errors?.length;
-    issueList(data.errors||[]);$('budget').textContent=data.tiles?`${data.tiles}/1024 瓦片 · ${data.metatiles}/384 元瓦片`:'16 色 · 8 个可编辑组件';
+    issueList(data.errors||[]);for(const text of data.warnings||[]){const li=document.createElement('li');li.textContent=text;li.className='warning';$('issues').append(li);}$('budget').textContent=data.tiles?`${data.tiles}/1024 瓦片 · ${data.metatiles}/384 元瓦片`:'16 色 · 8 个可编辑组件';
     status(previewValid?'预览已更新 · 与地图导出共用生成规则':'当前草稿存在问题，修复后可保存');draw();updateControls();
   }catch(e){if(ticket!==sequence)return;previewValid=false;issueList([e.message]);status('预览失败，显示上次可渲染画面');updateControls();}
 }
 function draw(){
   if(!previewImage)return;canvas.width=previewImage.width;canvas.height=previewImage.height;const z=Number($('zoom').value);canvas.style.width=canvas.width*z+'px';canvas.style.height=canvas.height*z+'px';ctx.imageSmoothingEnabled=false;ctx.drawImage(previewImage,0,0);
   if(doc.kind==='cave'&&!lab){
-    if($('collision').checked){for(let y=0;y<18;y++)for(let x=0;x<20;x++){ctx.fillStyle=doc.terrain[y][x]==='#'||doc.terrain[y][x]==='~'?'#df685849':'#81d48b30';ctx.fillRect(x*16,y*16,16,16);}}
+    if($('collision').checked){for(let y=0;y<18;y++)for(let x=0;x<20;x++){ctx.fillStyle=doc.terrain[y][x]==='#'||doc.terrain[y][x]==='~'||(doc.props?.[y]?.[x]||'-')!=='-'?'#df685849':'#81d48b30';ctx.fillRect(x*16,y*16,16,16);}}
     if($('upper-overlay').checked){ctx.fillStyle='#ebbd624b';for(let y=0;y<36;y++)for(let x=0;x<40;x++)if(doc.upper[y][x]==='1')ctx.fillRect(x*8,y*8,8,8);}
+    ctx.fillStyle='#f174697d';for(const [x,y] of previewData.adjusted||[])ctx.fillRect(x*8,y*8,8,8);
     if($('grid').checked){const step=$('material').value.includes('upper')?8:16;ctx.strokeStyle='#14211b60';ctx.lineWidth=.5;ctx.beginPath();for(let x=0;x<=canvas.width;x+=step){ctx.moveTo(x+.25,0);ctx.lineTo(x+.25,canvas.height);}for(let y=0;y<=canvas.height;y+=step){ctx.moveTo(0,y+.25);ctx.lineTo(canvas.width,y+.25);}ctx.stroke();}
     for(const a of previewData.anchors||[]){ctx.fillStyle='#162d25df';ctx.fillRect(a.x*16+2,a.y*16+3,12,10);ctx.fillStyle='#efebc3';ctx.font='8px sans-serif';ctx.fillText(a.label==='出口'?'↗':a.label==='B2F'?'B':'●',a.x*16+4,a.y*16+11);}
-    if(stroke&&brush==='brush'){const key=stroke.step===8?'upper':'terrain';ctx.fillStyle='#f0cc8580';for(let y=0;y<doc[key].length;y++)for(let x=0;x<doc[key][y].length;x++)if(doc[key][y][x]!==stroke.before[key][y][x])ctx.fillRect(x*stroke.step,y*stroke.step,stroke.step,stroke.step);}
+    if(stroke&&brush==='brush'){const key=stroke.step===8?'upper':stroke.value.startsWith('prop:')?'props':'terrain';const rows=doc[key]||Array(18).fill('-'.repeat(20));ctx.fillStyle='#f0cc8580';for(let y=0;y<rows.length;y++)for(let x=0;x<rows[y].length;x++)if(rows[y][x]!==(stroke.before[key]?.[y]?.[x]||'-'))ctx.fillRect(x*stroke.step,y*stroke.step,stroke.step,stroke.step);}
     if(stroke&&brush==='rect'){ctx.strokeStyle='#fff5b6';ctx.lineWidth=1;const s=stroke.step,x=Math.min(stroke.start.x,stroke.end.x),y=Math.min(stroke.start.y,stroke.end.y);ctx.strokeRect(x*s+.5,y*s+.5,(Math.abs(stroke.start.x-stroke.end.x)+1)*s-1,(Math.abs(stroke.start.y-stroke.end.y)+1)*s-1);}
   }
 }
 function at(event,target,step=1){const r=target.getBoundingClientRect();return {x:Math.floor((event.clientX-r.left)*target.width/r.width/step),y:Math.floor((event.clientY-r.top)*target.height/r.height/step)};}
+const floorCodes='.,:;sp';
 function setCell(d,x,y,value){
-  const upper=value.includes('upper'),key=upper?'upper':'terrain',w=upper?40:20,h=upper?36:18;
+  const upper=value.includes('upper'),prop=value.startsWith('prop:'),key=upper?'upper':prop?'props':'terrain',w=upper?40:20,h=upper?36:18;
   if(x<0||y<0||x>=w||y>=h)return;
   if(!upper&&[[17,15],[7,11],[7,4],[6,2],[16,14]].some(p=>p[0]===x&&p[1]===y))return;
   if(value==='upper'&&d.terrain[Math.floor(y/2)][Math.floor(x/2)]!=='#')return;
-  const c=upper?(value==='upper'?'1':'0'):value;
+  if(prop){if(!floorCodes.includes(d.terrain[y][x]))return;d.props??=Array(18).fill('-'.repeat(20));}
+  const c=upper?(value==='upper'?'1':'0'):prop?value.slice(5):value;
   d[key][y]=d[key][y].slice(0,x)+c+d[key][y].slice(x+1);
-  if(!upper&&c!=='#')for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++)setCell(d,x*2+dx,y*2+dy,'erase-upper');
+  if(!upper&&!prop){
+    if(c!=='#')for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++)setCell(d,x*2+dx,y*2+dy,'erase-upper');
+    if(!floorCodes.includes(c)&&d.props)d.props[y]=d.props[y].slice(0,x)+'-'+d.props[y].slice(x+1);
+  }
+}
+function paintCell(d,x,y,value){
+  if(value==='upper'&&$('smart-upper').checked){for(let dy=-1;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)setCell(d,x+dx,y+dy,value);}
+  else setCell(d,x,y,value);
 }
 function line(a,b,paint){let x=a.x,y=a.y,dx=Math.abs(b.x-x),sx=x<b.x?1:-1,dy=-Math.abs(b.y-y),sy=y<b.y?1:-1,err=dx+dy;for(;;){paint(x,y);if(x===b.x&&y===b.y)break;let e=err*2;if(e>=dy){err+=dy;x+=sx;}if(e<=dx){err+=dx;y+=sy;}}}
 canvas.addEventListener('pointerdown',e=>{
   if(busy||!doc||doc.kind!=='cave'||lab||!previewImage||e.button!==0)return;e.preventDefault();canvas.focus();
   const value=$('material').value,step=value.includes('upper')?8:16,p=at(e,canvas,step);
-  if(brush==='picker'){const key=step===8?'upper':'terrain',c=doc[key][p.y]?.[p.x];if(c===undefined)return;$('material').value=step===8?(c==='1'?'upper':'erase-upper'):c==='L'?'.':c;draw();return;}
-  if(brush==='fill'){transact(d=>{const key=step===8?'upper':'terrain',original=d[key][p.y]?.[p.x],pending=[p],seen=new Set();if(original===undefined)return;while(pending.length){const q=pending.pop(),k=q.x+','+q.y;if(seen.has(k)||d[key][q.y]?.[q.x]!==original)continue;seen.add(k);setCell(d,q.x,q.y,value);pending.push({x:q.x-1,y:q.y},{x:q.x+1,y:q.y},{x:q.x,y:q.y-1},{x:q.x,y:q.y+1});}});return;}
+  if(brush==='picker'){const key=step===8?'upper':value.startsWith('prop:')?'props':'terrain',c=doc[key]?.[p.y]?.[p.x];if(c===undefined)return;$('material').value=step===8?(c==='1'?'upper':'erase-upper'):key==='props'?'prop:'+c:c==='L'?'.':c;draw();return;}
+  if(brush==='fill'){transact(d=>{const key=step===8?'upper':value.startsWith('prop:')?'props':'terrain';if(key==='props')d.props??=Array(18).fill('-'.repeat(20));const original=d[key][p.y]?.[p.x],pending=[p],seen=new Set();if(original===undefined)return;while(pending.length){const q=pending.pop(),k=q.x+','+q.y;if(seen.has(k)||d[key][q.y]?.[q.x]!==original)continue;seen.add(k);setCell(d,q.x,q.y,value);pending.push({x:q.x-1,y:q.y},{x:q.x+1,y:q.y},{x:q.x,y:q.y-1},{x:q.x,y:q.y+1});}});return;}
   ++sequence;previewValid=false;updateControls();
-  stroke={before:clone(doc),start:p,end:p,last:p,step,value};canvas.setPointerCapture(e.pointerId);if(brush==='brush'){setCell(doc,p.x,p.y,value);draw();}
+  stroke={before:clone(doc),start:p,end:p,last:p,step,value};canvas.setPointerCapture(e.pointerId);if(brush==='brush'){paintCell(doc,p.x,p.y,value);draw();}
 });
-canvas.addEventListener('pointermove',e=>{if(!doc||doc.kind!=='cave'||lab)return;const step=stroke?.step||($('material').value.includes('upper')?8:16),p=at(e,canvas,step);$('coords').textContent=`${p.x}, ${p.y} · ${step}px`;if(!stroke)return;stroke.end=p;if(brush==='brush'){line(stroke.last,p,(x,y)=>setCell(doc,x,y,stroke.value));stroke.last=p;}draw();});
+canvas.addEventListener('pointermove',e=>{if(!doc||doc.kind!=='cave'||lab)return;const step=stroke?.step||($('material').value.includes('upper')?8:16),p=at(e,canvas,step);$('coords').textContent=`${p.x}, ${p.y} · ${step}px`;if(!stroke)return;stroke.end=p;if(brush==='brush'){line(stroke.last,p,(x,y)=>paintCell(doc,x,y,stroke.value));stroke.last=p;}draw();});
 function finishStroke(){if(!stroke)return;const s=stroke;stroke=null;if(brush==='rect')for(let y=Math.max(0,Math.min(s.start.y,s.end.y));y<=Math.min(canvas.height/s.step-1,Math.max(s.start.y,s.end.y));y++)for(let x=Math.max(0,Math.min(s.start.x,s.end.x));x<=Math.min(canvas.width/s.step-1,Math.max(s.start.x,s.end.x));x++)setCell(doc,x,y,s.value);if(JSON.stringify(doc)!==JSON.stringify(s.before)){history.push(s.before);if(history.length>100)history.shift();future=[];changed();}else refresh();}
 canvas.addEventListener('pointerup',finishStroke);canvas.addEventListener('pointercancel',finishStroke);
 
@@ -118,12 +128,14 @@ $('house-style').onchange=()=>transact(d=>d.style=$('house-style').value);
 $('roof-course').onchange=()=>transact(d=>{d.roof_course=Number($('roof-course').value);d.style='components';syncFields();});
 $('part').replaceChildren(...Object.entries(names).map(([value,text])=>new Option(text,value)));$('part').onchange=()=>{part=$('part').value;drawPart();};
 $('color').onchange=()=>transact(d=>{d.palette[ink]=$('color').value;d.style='components';syncFields();});
+$('repair-upper').onclick=async()=>{if(busy)return;const before=clone(doc);busy=true;updateControls();try{const data=await api('repair-upper',{document:clone(doc)});doc=data.document;history.push(before);future=[];changed();}catch(e){status(e.message);}finally{busy=false;updateControls();}};
 $('generate-upper').onclick=async()=>{if(busy)return;const before=clone(doc);busy=true;updateControls();try{const data=await api('terraces',{document:clone(doc)});doc=data.document;history.push(before);future=[];changed();}catch(e){status(e.message);}finally{busy=false;updateControls();}};
-$('map-tab').onclick=()=>{lab=false;$('map-tab').classList.add('selected');$('lab-tab').classList.remove('selected');refresh();};
-$('lab-tab').onclick=()=>{lab=true;$('lab-tab').classList.add('selected');$('map-tab').classList.remove('selected');refresh();};
+$('lab-shape').onchange=()=>refresh();
+$('map-tab').onclick=()=>{lab=false;$('lab-shape').hidden=true;$('map-tab').classList.add('selected');$('lab-tab').classList.remove('selected');refresh();};
+$('lab-tab').onclick=()=>{lab=true;$('lab-shape').hidden=false;$('lab-tab').classList.add('selected');$('map-tab').classList.remove('selected');refresh();};
 $('export').onclick=()=>{if(!doc)return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)+'\n'],{type:'application/json'}));a.href=url;a.download=doc.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 $('import').onclick=()=>{if(!busy)$('import-file').click();};
 $('import-file').onchange=async e=>{const file=e.target.files[0];if(!file||busy)return;try{if(file.size>262144)throw new Error('文件超过 256KB');const incoming=JSON.parse(await file.text());if(incoming.id!==doc.id)throw new Error('请先切换到对应项目再导入');await api('preview',{document:incoming});transact(()=>{doc=incoming;syncFields();});}catch(error){status(error.message);}finally{e.target.value='';}};
 $('reload').onclick=()=>{if(!busy&&confirm('放弃此项目未保存的草稿，重新载入源文件？')){localStorage.removeItem(draftKey());loadProject(doc.id);}};
 document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}if(e.ctrlKey||e.metaKey)return;const key={b:'brush',r:'rect',g:'fill',i:'picker'}[e.key.toLowerCase()];if(key){e.preventDefault();document.querySelector(`[data-tool="${key}"]`).click();}});
-try{const {projects}=await api('projects');$('project').replaceChildren(...projects.map(p=>new Option(p.label,p.id)));const requested=new URLSearchParams(location.search).get('project');const initial=projects.find(p=>p.id===requested)?.id||projects[0].id;$('project').value=initial;await loadProject(initial);}catch(e){status('无法连接本地编辑服务：'+e.message);issueList(['请使用 make -C firered/crates/firered-web serve 启动本地 MVP']);}
+try{const {materials}=await api('materials');for(const m of materials){if(![...$('material').options].some(o=>o.value===m.value))$('material').add(new Option(m.label,m.value));const b=document.createElement('button');b.title=m.group+' · '+m.label;const img=document.createElement('img');img.src=m.image;img.alt='';b.append(img,document.createTextNode(m.label));b.onclick=()=>{$('material').value=m.value;draw();};$('materials').append(b);}$('material').add(new Option('擦除岩石道具','prop:-'));const {projects}=await api('projects');$('project').replaceChildren(...projects.map(p=>new Option(p.label,p.id)));const requested=new URLSearchParams(location.search).get('project');const initial=projects.find(p=>p.id===requested)?.id||projects[0].id;$('project').value=initial;await loadProject(initial);}catch(e){status('无法连接本地编辑服务：'+e.message);issueList(['请使用 make -C firered/crates/firered-web serve 启动本地 MVP']);}

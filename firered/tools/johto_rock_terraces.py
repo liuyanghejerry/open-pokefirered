@@ -1,5 +1,6 @@
 """Inset rock terraces built from the native cave's cap and cliff faces."""
 from PIL import Image
+from johto_cave_catalog import GROUND_NAMES
 
 
 def terrace_footprint(cells):
@@ -18,7 +19,7 @@ def terrace_footprint(cells):
             for x in range(-pad, width + pad)
             if cells[max(0, min(height - 1, y)) // 2]
                     [max(0, min(width - 1, x)) // 2]
-            not in ('VOID', 'FLOOR', 'LADDER', 'WATER')}
+            not in GROUND_NAMES | {'VOID', 'WATER'}}
 
     def contains(mask, x, y):
         return (x, y) in mask
@@ -40,11 +41,43 @@ def terrace_footprint(cells):
     return upper
 
 
+def resolve_upper(cells, mask):
+    """Fit native cliff widths and retain a supported lower terrace.
+
+    Opening removes narrow spurs without filling user-painted holes. The
+    returned mask is shared by preview/export; the editor reports removed cells
+    and provides an explicit action to accept this resolved outline.
+    """
+    h, w = len(mask), len(mask[0])
+    def rock(x, y):
+        return cells[max(0,min(h-1,y))//2][max(0,min(w-1,x))//2] not in GROUND_NAMES | {'VOID','WATER'}
+    occupied = {(x,y) for y in range(-8,h+8) for x in range(-8,w+8)
+                if mask[max(0,min(h-1,y))][max(0,min(w-1,x))]=='1'
+                and all(rock(x+dx,y+dy) for dx in (-1,0,1) for dy in (-1,0,1,2))}
+    offsets=[(dx,dy) for dx in range(-2,3) for dy in range(-1,3)]
+    cores={(x,y) for x,y in occupied if all((x+dx,y+dy) in occupied for dx,dy in offsets)}
+    resolved={(x+dx,y+dy) for x,y in cores for dx,dy in offsets}
+    rows=[''.join('1' if (x,y) in resolved else '0' for x in range(w)) for y in range(h)]
+    removed=[(x,y) for y in range(h) for x in range(w) if mask[y][x]=='1' and rows[y][x]=='0']
+    return rows, removed
+
+
+def concave_components(mask, width, height):
+    """Yield each inward vertex once, including map-edge vertices."""
+    quadrants=[(-1,-1),(0,-1),(-1,0),(0,0)]
+    for y in range(height+1):
+        for x in range(width+1):
+            occupied=[(x+dx,y+dy) in mask for dx,dy in quadrants]
+            if sum(occupied)==3:
+                yield x,y,occupied.index(False)
+
+
 def upper_rock_terrace(cells, rock, floor_inks, mask=None, corners=None):
     height, width = len(cells) * 2, len(cells[0]) * 2
     if mask is None:
         upper = terrace_footprint(cells)
     else:
+        if corners: mask,_=resolve_upper(cells,mask)
         upper = {(x, y) for y in range(-8, height + 8) for x in range(-8, width + 8)
                  if mask[max(0, min(height - 1, y))][max(0, min(width - 1, x))] == '1'}
 
@@ -74,22 +107,27 @@ def upper_rock_terrace(cells, rock, floor_inks, mask=None, corners=None):
                 # the lower rock platform instead of planting gravel on it.
                 if ink not in floor_inks:
                     result.putpixel((x * 8 + px, y * 8 + py), ink)
-    # Concave junctions are native components, not independent edge samples.
-    # The missing quadrant determines which solid diagonal receives the tile.
+    # Resolve overlapping inward pieces by distance to their vertex, rather
+    # than traversal order. Outer silhouette pixels remain owned by the outer
+    # wall: an inner corner may not overwrite a nearby convex edge.
     if corners:
-        quadrants = [(-1, -1), (0, -1), (-1, 0), (0, 0)]
-        placements = [(0, 0, 676), (-16, 0, 675), (0, -16, 668), (-16, -16, 667)]
-        for vy in range(height + 1):
-            for vx in range(width + 1):
-                occupied = [(vx + dx, vy + dy) in upper for dx, dy in quadrants]
-                if sum(occupied) != 3:
-                    continue
-                ox, oy, mt = placements[occupied.index(False)]
-                tile = corners[mt]
-                for py in range(16):
-                    for px in range(16):
-                        x, y = vx * 8 + ox + px, vy * 8 + oy + py
-                        if 0 <= x < width * 8 and 0 <= y < height * 8 and (x // 8, y // 8) in upper:
-                            ink = tile.getpixel((px, py))
-                            result.putpixel((x, y), 0 if ink in floor_inks else ink)
+        placements=[(0,0,676),(-16,0,675),(0,-16,668),(-16,-16,667)]
+        owners={}
+        for vx,vy,missing in concave_components(upper,width,height):
+            ox,oy,mt=placements[missing]
+            tile=corners[mt]
+            for py in range(16):
+                for px in range(16):
+                    x,y=vx*8+ox+px,vy*8+oy+py
+                    if not (0<=x<width*8 and 0<=y<height*8):continue
+                    if (x//8,y//8) not in upper:continue
+                    # A patch is only valid inside its solid diagonal.
+                    # Do not flatten an exposed outer edge at a thin neck.
+                    if any((nx//8,ny//8) not in upper for nx,ny in
+                           ((x-8,y),(x+8,y),(x,y-4),(x,y+8))):continue
+                    priority=((x-vx*8)**2+(y-vy*8)**2,vy,vx)
+                    if (x,y) in owners and owners[x,y]<=priority:continue
+                    owners[x,y]=priority
+                    ink=tile.getpixel((px,py))
+                    result.putpixel((x,y),0 if ink in floor_inks else ink)
     return result

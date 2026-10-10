@@ -53,6 +53,56 @@ class AuthoringTests(unittest.TestCase):
             self.assertTrue(first['image'].startswith('data:image/png;base64,'))
         self.assertEqual(before,{p:p.read_bytes() for p in paths})
 
+    def test_upper_repairs_preserve_valid_mass_and_remove_narrow_spurs(self):
+        from johto_rock_terraces import resolve_upper
+        doc=model.default_cave_document()
+        resolved,removed=resolve_upper(model.cave_cells(doc),doc['upper'])
+        self.assertEqual(resolved,doc['upper']);self.assertEqual(removed,[])
+        cells=[['ROCK']*10 for _ in range(10)]
+        rows=[''.join('1' if (3<=x<13 and 3<=y<13) or (x==13 and y==8) else '0' for x in range(20)) for y in range(20)]
+        resolved,removed=resolve_upper(cells,rows)
+        self.assertIn((13,8),removed)
+        self.assertEqual(resolved[8][8],'1')
+        self.assertEqual(resolve_upper(cells,resolved),(resolved,[]))
+        self.assertTrue(all(rows[y][x]=='1' for y,r in enumerate(resolved) for x,c in enumerate(r) if c=='1'))
+
+    def test_all_boundary_fixtures_render_both_layers(self):
+        doc=model.default_cave_document();doc['corner_mode']='native'
+        for shape in model.LAB_SHAPES:
+            result=model.corner_lab(doc,shape)
+            self.assertEqual(result['errors'],[])
+            self.assertEqual((result['width'],result['height']),(320,704))
+        materials=model.material_catalog()
+        self.assertEqual(len({m['value'] for m in materials}),12)
+        self.assertEqual(len({m['image'] for m in materials[:6]}),6)
+
+    def test_export_and_preview_agree_for_new_ground_and_blocking_props(self):
+        import struct,io,base64
+        from PIL import Image
+        import build_johto_maps as compiler
+        doc,_=model.read_document('slowpoke-well');doc=copy.deepcopy(doc)
+        doc['terrain'][7]=doc['terrain'][7][:14]+';'+doc['terrain'][7][15:]
+        doc['props']=['-'*20 for _ in range(18)]
+        doc['props'][7]='-'*14+'c'+'-'*5
+        self.assertEqual(model.diagnostics(doc),[])
+        reader=model.read_document
+        pending={}
+        compiler.NAMES.clear();compiler.BORDER_SIZES.clear();compiler.MAP_WRITES.clear()
+        with patch.object(model,'read_document',side_effect=lambda p:(doc,'test') if p=='slowpoke-well' else reader(p)),patch.object(compiler,'write_asset',side_effect=lambda p,d:pending.__setitem__(p,d)):
+            compiler.build()
+        root=model.ROOT/'assets/johto'
+        raw=pending[root/'Johto_Azalea_SlowpokeWell_B1F/map.bin']
+        self.assertEqual(struct.unpack_from('<H',raw,(7*20+14)*2)[0]&0xC00,0xC00)
+        ts=compiler.Tileset()
+        ts.tiles=bytearray(pending[root/'well/tiles.bin'])
+        ts.pal=bytearray(pending[root/'well/palettes.bin'])
+        ts.primary=bytearray(pending[root/'well/metatiles_primary.bin'])
+        ts.extra=list(struct.iter_unpack('<8H',pending[root/'well/metatiles_secondary.bin']))
+        ids=[v&1023 for v, in struct.iter_unpack('<H',raw)]
+        actual=model.render_metatiles(ts,[ids[y*20:(y+1)*20] for y in range(18)])
+        shown=Image.open(io.BytesIO(base64.b64decode(model.preview(doc)['image'].split(',')[1])))
+        self.assertEqual(actual.tobytes(),shown.tobytes())
+
     def test_http_editor_and_invalid_import(self):
         class QuietHandler(Handler):
             def log_message(self,*args):pass
@@ -67,7 +117,7 @@ class AuthoringTests(unittest.TestCase):
             for path,needle in [('/editor/','地图工坊'),('/editor/editor.js','finishStroke'),('/api/editor/projects','slowpoke-well')]:
                 with opener.open(base+path) as response:self.assertIn(needle,response.read().decode())
             doc=model.default_cave_document();doc['corner_mode']='native'
-            for endpoint in ('preview','lab','terraces'):
+            for endpoint in ('preview','lab','terraces','repair-upper'):
                 with post('/api/editor/'+endpoint,{'document':doc}) as response:self.assertEqual(response.status,200)
             doc['terrain']=['invalid']
             with self.assertRaises(HTTPError) as error:post('/api/editor/save',{'document':doc,'revision':'new'})

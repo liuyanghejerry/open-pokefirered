@@ -8,6 +8,7 @@ caps are drawn by the neighbouring rock cell over the same animated water.
 import json
 from pathlib import Path
 import struct
+from johto_cave_catalog import GROUND_NAMES
 
 
 class CaveWaterBrush:
@@ -46,7 +47,7 @@ class CaveWaterBrush:
     def water(self, x, y, cell):
         # This cave family closes the south edge with the neighbouring raised
         # rock cap. Reject flat southern banks until that family is supplied.
-        assert cell(x, y + 1) not in ('FLOOR', 'LADDER', 'VOID'), \
+        assert cell(x, y + 1) not in GROUND_NAMES | {'VOID'}, \
             f'water at {x},{y} needs a southern rock cap or a flat-bank family'
         north = cell(x, y - 1) != 'WATER'
         west = cell(x - 1, y) != 'WATER'

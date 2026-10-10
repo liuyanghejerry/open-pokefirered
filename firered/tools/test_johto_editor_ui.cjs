@@ -16,7 +16,7 @@ const context=vm.createContext({assert,console,Option:function(){},
   localStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},
   setTimeout:()=>0,clearTimeout(){}});
 const script=fs.readFileSync(path.join(__dirname,'../crates/firered-web/web/editor/editor.js'),'utf8');
-vm.runInContext(script.slice(0,script.indexOf('try{const {projects}')),context);
+vm.runInContext(script.slice(0,script.indexOf('try{const {materials}')),context);
 vm.runInContext(`
 doc={id:'slowpoke-well',kind:'cave',corner_mode:'native',terrain:Array(18).fill('#'.repeat(20)),upper:Array(36).fill('1'.repeat(40))};
 saved=JSON.stringify(doc);revision='revision';
@@ -34,5 +34,11 @@ assert.equal(JSON.stringify(doc),before,'critical entry and NPC cells must remai
 setCell(doc,20,16,'upper');assert.equal(doc.upper[16][20],'0','upper rock requires support');
 const points=[];line({x:0,y:0},{x:5,y:2},(x,y)=>points.push([x,y]));
 assert.equal(points.length,6);assert.equal(JSON.stringify(points.at(-1)),'[5,2]');
+setCell(doc,10,8,';');setCell(doc,10,8,'prop:c');
+assert.equal(doc.terrain[8][10],';');assert.equal(doc.props[8][10],'c');
+setCell(doc,10,8,'prop:-');assert.equal(doc.terrain[8][10],';');
+setCell(doc,10,8,'prop:c');setCell(doc,10,8,'#');assert.equal(doc.props[8][10],'-');
+$('smart-upper').checked=true;paintCell(doc,8,8,'upper');
+for(let y=7;y<=10;y++)for(let x=6;x<=10;x++)assert.equal(doc.upper[y][x],'1');
 console.log('Editor behavior passed: stroke continuity, protected cells, upper support, undo/redo, draft persistence.');
 `,context);
