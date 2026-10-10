@@ -3,6 +3,7 @@ from pathlib import Path
 import struct
 from PIL import Image
 from johto_water_brush import CaveWaterBrush
+from johto_rock_terraces import upper_rock_terrace
 
 
 def cave_materials(ts, cells):
@@ -34,6 +35,7 @@ def cave_materials(ts, cells):
     rock=Image.new('P',(48,48))
     for y,row in enumerate(((648,649,650),(656,657,658),(664,665,666))):
         for x,mt in enumerate(row):rock.paste(native(mt),(x*16,y*16))
+    upper=upper_rock_terrace(cells,rock,floor_inks)
     height,width=len(cells),len(cells[0])
     def cell(x,y):
         return cells[y][x] if 0<=x<width and 0<=y<height else 'VOID'
@@ -67,6 +69,8 @@ def cave_materials(ts, cells):
                         water_margin=(wet_left and px<4 or wet_right and px>=12 or
                                       wet_back and py<4 or wet_front and py>=8)
                         im.putpixel((px,py),0 if water_margin and ink in floor_inks else ink)
+                        raised=upper.getpixel((x*16+px,y*16+py))
+                        if raised:im.putpixel((px,py),raised)
                 result.append(ts.metatile(im,0,0,8,covered=True,base=299 if wet else 1));continue
             elif c=='WATER':
                 result.append(water_brush.water(x,y,cell));continue
