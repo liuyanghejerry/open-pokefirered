@@ -1,7 +1,8 @@
 """Joined cave rock silhouettes sampled from FireRed's native cave tiles."""
 from pathlib import Path
 import struct
-from PIL import Image, ImageDraw
+from PIL import Image
+from johto_water_brush import CaveWaterBrush
 
 
 def cave_materials(ts, cells):
@@ -25,6 +26,8 @@ def cave_materials(ts, cells):
         return im
 
     floor=native(641)
+    floor_inks=set(floor.tobytes())
+    water_brush=CaveWaterBrush(ts)
     # Native cliffs include a flat cap between their side faces. Keep that
     # cap even on Crystal's one-cell ridges: cropping only the outer halves
     # of the side tiles removes the entire plateau from a narrow wall.
@@ -47,6 +50,9 @@ def cave_materials(ts, cells):
             if c not in ('FLOOR','LADDER','WATER'):
                 left,right=not solid(x-1,y),not solid(x+1,y)
                 back,front=not solid(x,y-1),not solid(x,y+1)
+                wet_left=cell(x-1,y)=='WATER';wet_right=cell(x+1,y)=='WATER'
+                wet_back=cell(x,y-1)=='WATER';wet_front=cell(x,y+1)=='WATER'
+                wet=wet_left or wet_right or wet_back or wet_front
                 # Four-pixel side/back slopes leave a visible eight-pixel
                 # top on a one-cell vertical ridge. The front face occupies
                 # the lower half, so adjoining walls share the same height.
@@ -54,22 +60,16 @@ def cave_materials(ts, cells):
                     sy=py*4 if back and py<4 else 32+(py-8)*2 if front and py>=8 else 16+py
                     for px in range(16):
                         sx=px*4 if left and px<4 else 32+(px-12)*4 if right and px>=12 else 16+px
-                        im.putpixel((px,py),rock.getpixel((sx,sy)))
+                        ink=rock.getpixel((sx,sy))
+                        # The native rock silhouette has floor in its margins.
+                        # At a wet contact that margin reveals animated water,
+                        # rather than inserting a strip of gravel in the lake.
+                        water_margin=(wet_left and px<4 or wet_right and px>=12 or
+                                      wet_back and py<4 or wet_front and py>=8)
+                        im.putpixel((px,py),0 if water_margin and ink in floor_inks else ink)
+                result.append(ts.metatile(im,0,0,8,covered=True,base=299 if wet else 1));continue
             elif c=='WATER':
-                # The water remains animated beneath a narrow irregular bank.
-                # All four sides and both kinds of corner use the same mask.
-                im=Image.new('P',(16,16))
-                for py in range(16):
-                    for px in range(16):
-                        edge=(cell(x,y-1)!='WATER' and py<2+(px//3)%2 or
-                              cell(x,y+1)!='WATER' and py>12+(px//4)%2 or
-                              cell(x-1,y)!='WATER' and px<2+(py//4)%2 or
-                              cell(x+1,y)!='WATER' and px>12+(py//3)%2)
-                        corner=any(cell(x+dx,y+dy)!='WATER' and
-                                   (px if dx<0 else 15-px)+(py if dy<0 else 15-py)<4
-                                   for dx,dy in ((-1,-1),(1,-1),(-1,1),(1,1)))
-                        if edge or corner:im.putpixel((px,py),floor.getpixel((px,py)))
-                result.append(ts.metatile(im,0,0,8,covered=True,base=299));continue
+                result.append(water_brush.water(x,y,cell));continue
             result.append(ts.metatile(im,0,0,8,covered=True))
         blocks.append(result)
     ladder=[]

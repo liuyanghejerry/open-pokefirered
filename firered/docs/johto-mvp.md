@@ -25,7 +25,7 @@
 - 桧皮镇的钢铁先生家、炭窑和关卡改用灰绿瓦、浅色灰泥与杉木护墙，钢铁先生门牌嵌在外墙上。
 - 井口采用暖灰石材、内壁暗部和向下收窄的台阶；球果保留果梗、完整圆润轮廓与奶白色高光。
 - 民居使用细木地板和连续灰泥墙，关卡另用石砖地面；入口地毯直接连接出口，移除重复柱子和箭头条。
-- 井内按连续岩壁轮廓组合原生洞穴像素，补齐水岸四边和转角。后续补上窄隔墙的岩顶平台，将外侧黑色空区恢复为完整岩层，保留原版通路与水池；见[前后对比](images/johto-well-platform-comparison.png)和[通道实机细节](images/johto-well-platform-detail.png)。
+- 井内按连续岩壁轮廓组合原生洞穴像素，补上窄隔墙的岩顶平台，将外侧黑色空区恢复为完整岩层，保留原版通路与水池；见[平台修正对比](images/johto-well-platform-comparison.png)。水岸随后改用原生 Gen3 的岸壁、转角与水下阴影组件，去掉原先裁切碎石地面形成的锯齿边，岩台贴水处保留动态水面底层；见[水岸前后对比](images/johto-well-water-comparison.png)和[当前实机取景](images/johto-well-water-gameplay.png)。
 - 喇叭芽之塔从 128 像素加高到 176 像素；保留屋檐和门的像素尺度，补足楼层墙面、窗格，重新连接岛岸与桥。
 - 桔梗道馆依据水晶原版 10×16 布局重做折返平台、训练家位置和入口雕像。
   上部与入口的成对装饰恢复为[浮雕石墩](images/johto-violet-stone-posts.png)，使用原版纹样和倒角石质轮廓。修正地板将石墩、雕像阻挡格误判为空洞的问题，去掉装饰外围多余的平台边线。
@@ -38,6 +38,8 @@
 刷新恢复坐标、恢复朝向、切换并恢复昼夜的检查，页面无运行异常。本轮只更新本地预览。
 
 后续井内平台修正保持全部 360 格的碰撞与高度一致，另复查实际输入往返、室内楼梯与 NPC 可达性。
+水岸组件修正也保持 360 格碰撞与高度一致，生成一致性和井下往返测试通过；检查了两个水池全图与不同动画帧，原生动画目的瓦片未移动。本地 WASM 已重建并通过 HTTP 逐字节核对。此次浏览器工具没有可用会话，未重复浏览器试玩。
+用户提供的 [Pokémon Paint 视频与组件制作方法](references/johto/map-authoring-tool-references.md)已记入制作与 review skill；先在井下应用原生成套组件和邻接选择，后续新组件仍须按实际使用范围验收。
 地图审查经验已整理为 [firered-map-review](../../.agents/skills/firered-map-review/SKILL.md)。
 桧皮民居的 [imagegen 参考稿](../assets/johto/source_art/azalea-house-concept-v1.png)及[生成记录](../assets/johto/source_art/azalea-house-concept-v1.json)已保留，等待用户审阅后再制作地图素材。
 
