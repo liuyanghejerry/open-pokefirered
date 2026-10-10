@@ -9,8 +9,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 from johto_editor_model import (ROOT, PROJECTS, read_document, save_document, validate,
-                                diagnostics, preview, cave_cells, project_path, corner_lab)
-from johto_rock_terraces import terrace_footprint
+                                diagnostics, preview, cave_cells, project_path, corner_lab, material_catalog)
+from johto_rock_terraces import terrace_footprint, resolve_upper
 
 WEB = ROOT / 'crates/firered-web'
 LOCK = threading.RLock()
@@ -70,6 +70,8 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         url=urlparse(self.path);query=parse_qs(url.query)
         try:
+            if url.path=='/api/editor/materials':
+                with LOCK:return self.reply(dict(materials=material_catalog()))
             if url.path=='/api/editor/projects':
                 return self.reply(dict(projects=[dict(id=k,label=v[0],kind=v[1]) for k,v in PROJECTS.items()]))
             if url.path=='/api/editor/document':
@@ -108,8 +110,13 @@ class Handler(SimpleHTTPRequestHandler):
                 with LOCK:result=preview(data['document'])
                 return self.reply(result)
             if path=='/api/editor/lab':
-                with LOCK:result=corner_lab(data['document'])
+                with LOCK:result=corner_lab(data['document'],data.get('shape','elbow'))
                 return self.reply(result)
+            if path=='/api/editor/repair-upper':
+                doc=validate(data['document'])
+                if doc['kind']!='cave':raise ValueError('岩台修整仅适用于洞穴')
+                doc['upper'],_=resolve_upper(cave_cells(doc),doc['upper'])
+                return self.reply(dict(document=doc))
             if path=='/api/editor/terraces':
                 doc=validate(data['document'])
                 if doc['kind']!='cave':raise ValueError('岩层生成仅适用于洞穴')

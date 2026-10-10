@@ -7,12 +7,13 @@ from collections import deque
 from pathlib import Path
 from PIL import Image, ImageDraw
 from johto_building_components import PART_SIZES, default_house_document, house_image
-from johto_rock_terraces import terrace_footprint
+from johto_rock_terraces import terrace_footprint, resolve_upper
+from johto_cave_catalog import FLOORS, PROPS, GROUND_NAMES
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECTS = {'slowpoke-well': ('呆呆兽之井 · B1F', 'cave'),
             'azalea-houses': ('桧皮镇 · 建筑组件', 'building')}
-CELL_NAMES = {'.': 'FLOOR', '#': 'ROCK', '~': 'WATER', 'L': 'LADDER'}
+CELL_NAMES = {'.': 'FLOOR', '#': 'ROCK', '~': 'WATER', 'L': 'LADDER', **{c:'FLOOR_'+c for c in FLOORS if c!='.'}}
 
 
 def project_path(project):
@@ -61,10 +62,13 @@ def validate(doc):
     if doc.get('kind') != PROJECTS[project][1]: raise ValueError('项目类型不匹配')
     if doc['kind'] == 'cave':
         if (doc.get('width'),doc.get('height')) != (20,18): raise ValueError('井下保持 20×18 地图坐标')
-        for key,w,h,chars in [('terrain',20,18,'.#~L'),('upper',40,36,'01')]:
+        for key,w,h,chars in [('terrain',20,18,''.join(CELL_NAMES)),('upper',40,36,'01')]:
             rows=doc.get(key)
             if not isinstance(rows,list) or len(rows)!=h or any(not isinstance(r,str) or len(r)!=w or set(r)-set(chars) for r in rows):
                 raise ValueError(f'{key} 网格尺寸或内容无效')
+        props=doc.get('props',['-'*20]*18)
+        if not isinstance(props,list) or len(props)!=18 or any(not isinstance(r,str) or len(r)!=20 or set(r)-set('-'+''.join(PROPS)) for r in props):
+            raise ValueError('岩石道具网格需要 20×18 合法素材')
         if doc.get('corner_mode') not in ('legacy','native'): raise ValueError('未知转角规则')
     else:
         if doc.get('style') not in ('legacy','components'): raise ValueError('未知建筑样式')
@@ -86,9 +90,9 @@ def validate(doc):
 def diagnostics(doc):
     errors=[]
     if doc['kind']=='cave':
-        rows=doc['terrain']
+        rows=doc['terrain'];props=doc.get('props',['-'*20]*18)
         if rows[15][17]!='L': errors.append('保留出口梯口 (17,15)')
-        if rows[11][7] not in '.L': errors.append('保留 B2F 岩石下的原梯口 (7,11)')
+        if rows[11][7] not in set(FLOORS)|{'L'}: errors.append('保留 B2F 岩石下的原梯口 (7,11)')
         for y,row in enumerate(doc['upper']):
             for x,c in enumerate(row):
                 if c=='1' and rows[y//2][x//2]!='#':
@@ -98,7 +102,11 @@ def diagnostics(doc):
             for x,c in enumerate(row):
                 if c=='~' and (y==17 or rows[y+1][x] not in '#~'):
                     errors.append(f'水域 ({x},{y}) 南侧需要岩台；当前素材族尚无平地南岸')
-        walk={(x,y) for y,row in enumerate(rows) for x,c in enumerate(row) if c in '.L'}-{(7,11)}
+        for y,row in enumerate(props):
+            for x,c in enumerate(row):
+                if c!='-' and (rows[y][x] not in FLOORS or (x,y) in ((17,15),(7,11),(7,4),(6,2),(16,14))):
+                    errors.append(f'道具 ({x},{y}) 需要普通地面，且不能覆盖入口或 NPC')
+        walk={(x,y) for y,row in enumerate(rows) for x,c in enumerate(row) if c in set(FLOORS)|{'L'} and props[y][x]=='-'}-{(7,11)}
         reached={(17,15)}&walk; pending=deque(reached)
         while pending:
             x,y=pending.popleft()
@@ -145,11 +153,14 @@ def preview(doc):
         from build_johto_maps import Tileset
         from johto_cave_art import cave_materials
         ts=Tileset()
-        try: art=cave_materials(ts,cave_cells(doc),doc['upper'],doc['corner_mode'])
+        try: art=cave_materials(ts,cave_cells(doc),doc['upper'],doc['corner_mode'],doc.get('props'))
         except AssertionError as e: raise ValueError(str(e)) from e
         blocks=art['blocks'];blocks[15][17]=art['ladder'];blocks[11][7]=art['boulder']
         im=render_metatiles(ts,blocks)
+        _,removed=resolve_upper(cave_cells(doc),doc['upper']) if doc['corner_mode']=='native' else (None,[])
         return dict(image=png_url(im),width=im.width,height=im.height,errors=issues,
+                    warnings=[f'{len(removed)} 个上层网格不足以容纳完整岩壁或退台；预览/导出已略去，可点击修整确认。'] if removed else [],
+                    adjusted=removed,
                     tiles=len(ts.tiles)//64,metatiles=len(ts.extra),
                     anchors=[dict(x=17,y=15,label='出口'),dict(x=7,y=11,label='B2F'),
                              dict(x=7,y=4,label='呆呆兽'),dict(x=6,y=2,label='呆呆兽'),dict(x=16,y=14,label='NPC')])
@@ -185,19 +196,55 @@ def save_document(doc,revision):
     return hashlib.sha256(raw).hexdigest()
 
 
-def corner_lab(doc):
-    """An L-shaped tier exposes all four native concave orientations."""
+LAB_SHAPES = ('elbow','tee','steps','diagonal','hole','edge','thin')
+
+
+def lab_cells(shape):
+    if shape not in LAB_SHAPES:raise ValueError('未知转角样板')
+    points=set()
+    for y in range(10):
+        for x in range(10):
+            if shape=='elbow':solid=1<=x<9 and 1<=y<9 and (x<5 or y<5)
+            elif shape=='tee':solid=1<=x<9 and 1<=y<4 or 3<=x<7 and 3<=y<9
+            elif shape=='steps':solid=1<=y<9 and 1<=x<min(9,3+y)
+            elif shape=='diagonal':solid=1<=x<5 and 1<=y<5 or 5<=x<9 and 5<=y<9
+            elif shape=='hole':solid=1<=x<9 and 1<=y<9 and not (4<=x<6 and 4<=y<6)
+            elif shape=='edge':solid=x<7 and y<8 and (x<3 or y<4)
+            else:solid=1<=x<9 and y==3 or x==5 and 1<=y<9
+            if solid:points.add((x,y))
+    return [['ROCK' if (x,y) in points else 'FLOOR' for x in range(10)] for y in range(10)]
+
+
+def corner_lab(doc,shape='elbow'):
+    """Compare both layers over rotations, pinches, holes and map boundaries."""
     validate(doc)
-    if doc['kind'] != 'cave': raise ValueError('转角样板仅适用于洞穴')
+    if doc['kind']!='cave':raise ValueError('转角样板仅适用于洞穴')
     from build_johto_maps import Tileset
     from johto_cave_art import cave_materials
-    board=Image.new('RGBA',(320,320),(20,27,31,255))
-    base={(x,y) for y in range(3,17) for x in range(3,17) if x<10 or y<10}
+    board=Image.new('RGBA',(320,704),(20,27,31,255));draw=ImageDraw.Draw(board)
+    cells=lab_cells(shape)
     for turn in range(4):
-        mask=base
-        for _ in range(turn): mask={(19-y,x) for x,y in mask}
-        rows=[''.join('1' if (x,y) in mask else '0' for x in range(20)) for y in range(20)]
-        ts=Tileset();art=cave_materials(ts,[['ROCK']*10 for _ in range(10)],rows,doc['corner_mode'])
-        tile=render_metatiles(ts,art['blocks'])
-        board.alpha_composite(tile,((turn%2)*160,(turn//2)*160))
-    return dict(image=png_url(board),width=320,height=320,errors=diagnostics(doc))
+        if turn:cells=[list(row) for row in zip(*cells[::-1])]
+        for col,mask in enumerate((['0'*20]*20,None)):
+            ts=Tileset();art=cave_materials(ts,cells,mask,doc['corner_mode'])
+            board.alpha_composite(render_metatiles(ts,art['blocks']),(col*160,turn*176+16))
+            draw.text((col*160+4,turn*176+3),f"{turn*90} DEG | {'BASE' if col==0 else 'BASE + UPPER'}",fill='white')
+    return dict(image=png_url(board),width=board.width,height=board.height,errors=diagnostics(doc))
+
+
+def material_catalog():
+    from build_johto_maps import Tileset
+    from johto_cave_art import cave_materials
+    result=[]
+    for key,(label,_) in FLOORS.items():
+        ts=Tileset();art=cave_materials(ts,[[CELL_NAMES[key]]])
+        result.append(dict(value=key,label=label,group='地面',image=png_url(render_metatiles(ts,art['blocks']))))
+    for key,(label,_) in PROPS.items():
+        ts=Tileset();art=cave_materials(ts,[['FLOOR']],props=[key])
+        result.append(dict(value='prop:'+key,label=label,group='岩石道具',image=png_url(render_metatiles(ts,art['blocks']))))
+    for key,label in [('#','基层岩台'),('upper','上层岩台')]:
+        cells=[['ROCK' if 1<=x<8 and 1<=y<8 else 'FLOOR' for x in range(9)] for y in range(9)]
+        ts=Tileset();mask=None if key=='upper' else ['0'*18]*18
+        art=cave_materials(ts,cells,mask,'native')
+        result.append(dict(value=key,label=label,group='岩层',image=png_url(render_metatiles(ts,art['blocks']))))
+    return result
