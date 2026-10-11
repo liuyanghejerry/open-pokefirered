@@ -3274,7 +3274,7 @@ impl Root {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "desktop", not(target_arch = "wasm32")))]
 impl dotzuki_renderer::window::GameLoop for Root {
     type Fb = FrameBuffer;
 

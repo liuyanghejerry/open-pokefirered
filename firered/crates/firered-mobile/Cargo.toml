@@ -1,0 +1,12 @@
+[package]
+name = "firered-mobile"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+firered-app = { path = "../firered-app", default-features = false }
+dotzuki-engine = { workspace = true }
+dotzuki-renderer = { workspace = true }
