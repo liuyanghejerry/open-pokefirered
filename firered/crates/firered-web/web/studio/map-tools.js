@@ -84,6 +84,25 @@
   }
   for(const [x,y,value] of pending)apply(blocks,map,x,y,value,options);
  }
- root.StudioMapTools={sample,merge,selection,valueAt,stamp,rectangle,flood,smart,smartFlood,smartRetile};
+ function building(blocks,map,pattern,a,b,options){
+  if(!pattern.fromMap)throw Error('先从地图右拖复制完整建筑，或选择建筑预制件；这样才能保留门口与碰撞');
+  if(pattern.width<4||pattern.height<5||pattern.cells.some(v=>v===null))throw Error('建筑拉伸需要至少 4×5 的完整建筑，包含屋顶中段、下檐和两行立面；其他结构请普通盖章');
+  const doorIds=new Set(map.door_tiles||[]),doors=[];
+  for(let x=1;x<pattern.width-1;x++)if(doorIds.has(pattern.cells[(pattern.height-1)*pattern.width+x]&1023))doors.push(x);
+  if(doors.length!==1)throw Error('建筑选区底行需要一个真实门口；复杂建筑请普通盖章');
+  const left=Math.max(0,Math.min(a[0],b[0])),top=Math.max(0,Math.min(a[1],b[1]));
+  const width=Math.max(pattern.width,Math.abs(a[0]-b[0])+1),height=Math.max(pattern.height,Math.abs(a[1]-b[1])+1);
+  if(left+width>map.width||top+height>map.height)throw Error('完整建筑超出地图，请扩大地图或缩小区域');
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(options.protected?.has((top+y)*map.width+left+x))throw Error('建筑区域包含事件，请先移动事件或更换区域');
+  const doorColumn=doors[0],door=width===pattern.width?doorColumn:Math.floor(width/2);
+  const bays=Array.from({length:pattern.width-2},(_,i)=>i+1).filter(x=>x!==doorColumn);
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+   const sy=y===0?0:y>=height-3?pattern.height-(height-y):Math.max(1,pattern.height-4);
+   let sx=width===pattern.width?x:x===0?0:x===width-1?pattern.width-1:y>=height-2?(x===door?doorColumn:bays[(x<door?x-1:x-door-1)%bays.length]):Math.floor(pattern.width/2);
+   apply(blocks,map,left+x,top+y,pattern.cells[sy*pattern.width+sx],{...options,copyAttributes:true});
+  }
+ }
+
+ root.StudioMapTools={sample,merge,selection,valueAt,stamp,rectangle,flood,smart,smartFlood,smartRetile,building};
  if(typeof module!=='undefined')module.exports=root.StudioMapTools;
 })(globalThis);

@@ -12,9 +12,13 @@ from johto_editor_model import (ROOT, PROJECTS, read_document, save_document, va
                                 diagnostics, preview, cave_cells, project_path, corner_lab, material_catalog)
 from johto_rock_terraces import terrace_footprint, resolve_upper
 import firered_studio as studio
+import studio_assistant as assistant
+import studio_content_tools as content
+import studio_images
 
 WEB = ROOT / 'crates/firered-web'
 LOCK = threading.RLock()
+assistant.CONTENT_LOCK = LOCK
 JOB = dict(running=False, phase='尚未构建', error=None)
 
 
@@ -33,6 +37,11 @@ def export_game_assets():
         compiler.build()
     finally:
         compiler.write_asset=writer
+    for name,layer in studio.studio_layouts.document(ROOT)['maps'].items():
+        if layer.get('source_project'):continue
+        info=studio.map_info(name)
+        raw=b''.join(pending.get(info[k],info[k].read_bytes()) for k in ('tiles','palettes','metatiles_primary','metatiles_secondary','attributes_primary','attributes_secondary'))
+        if studio.revision(raw)!=layer['tileset']: raise ValueError(name+' 的生成素材集已变化；请迁移已保存的编辑图层后再构建')
     for path,data in pending.items():
         path.parent.mkdir(parents=True,exist_ok=True)
         temp=path.with_suffix(path.suffix+'.editor-tmp')
@@ -73,6 +82,14 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             if url.path.startswith('/api/studio/'):
                 with LOCK:
+                    if url.path=='/api/studio/assistant-status':return self.reply(assistant.status())
+                    if url.path=='/api/studio/assistant-job':return self.reply(assistant.get(query.get('id',[''])[0]))
+                    if url.path=='/api/studio/image-drafts':return self.reply(studio_images.drafts(ROOT))
+                    if url.path=='/api/studio/image-draft':return self.reply(studio_images.read(ROOT,query.get('id',[''])[0]))
+                    if url.path=='/api/studio/content':return self.reply(content.read_target(query.get('table',[''])[0],query.get('id',[''])[0]))
+                    if url.path=='/api/studio/assets':return self.reply(dict(tilesets=[dict(id=b['id'],name=b['name']) for b in studio.studio_assets.library(ROOT)['tilesets']]))
+                    if url.path=='/api/studio/asset':return self.reply(studio.studio_assets.read(ROOT,query.get('id',[''])[0]))
+                    if url.path=='/api/studio/context':return self.reply(studio.studio_links.context(studio,query.get('id',[''])[0],query.get('group',['objects'])[0],int(query.get('index',['0'])[0])))
                     if url.path=='/api/studio/catalog':return self.reply(studio.catalog())
                     if url.path=='/api/studio/records':return self.reply(studio.records(query.get('table',[''])[0]))
                     if url.path=='/api/studio/record':return self.reply(studio.read_record(query.get('table',[''])[0],query.get('id',[''])[0]))
@@ -80,7 +97,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(dict(error='未知编辑接口'),404)
             if url.path=='/studio' or url.path.startswith('/studio/'):
                 name=url.path.removeprefix('/studio').lstrip('/') or 'index.html'
-                allowed={'index.html':'text/html; charset=utf-8','studio.js':'text/javascript; charset=utf-8','map-tools.js':'text/javascript; charset=utf-8','studio.css':'text/css; charset=utf-8'}
+                allowed={'index.html':'text/html; charset=utf-8','studio.js':'text/javascript; charset=utf-8','related.js':'text/javascript; charset=utf-8','terrain-tools.js':'text/javascript; charset=utf-8','cave-tools.js':'text/javascript; charset=utf-8','pixel-tools.js':'text/javascript; charset=utf-8','assistant.js':'text/javascript; charset=utf-8','map-tools.js':'text/javascript; charset=utf-8','studio.css':'text/css; charset=utf-8'}
                 if name not in allowed:self.send_error(404);return
                 raw=(WEB/'web/studio'/name).read_bytes()
                 self.send_response(200);self.send_header('Content-Type',allowed[name]);self.send_header('Content-Length',str(len(raw)))
@@ -119,8 +136,27 @@ class Handler(SimpleHTTPRequestHandler):
             if self.headers.get('Origin') not in (None,'http://'+host):return self.reply(dict(error='跨站请求被拒绝'),403)
             if self.headers.get_content_type()!='application/json':raise ValueError('需要 JSON 请求')
             size=int(self.headers.get('Content-Length','0'))
-            if not 0<size<=262144:raise ValueError('请求过大或为空')
+            if not 0<size<=(4194304 if urlparse(self.path).path.startswith('/api/studio/') else 262144):raise ValueError('请求过大或为空')
             data=json.loads(self.rfile.read(size));path=urlparse(self.path).path
+            if path=='/api/studio/assistant-start':return self.reply(assistant.start(data['prompt'],data.get('context',{}),data.get('history',[])))
+            if path=='/api/studio/assistant-cancel':return self.reply(assistant.cancel(data['id']))
+            if path=='/api/studio/image-generate':return self.reply(assistant.start_images(data['requests']))
+            if path=='/api/studio/content-preview':
+                with LOCK:return self.reply(content.preview(data['plan'],data.get('context',{})))
+            if path=='/api/studio/content-save':
+                with LOCK:
+                    if JOB['running']:raise FileExistsError('正在构建，请完成后保存')
+                    return self.reply(content.save_batch(data['drafts']))
+            if path=='/api/studio/preview-mounts':
+                with LOCK:return self.reply(studio.preview_mounts(data['id'],data['value']))
+            if path=='/api/studio/validate-asset':
+                return self.reply(dict(valid=bool(studio.studio_assets.validate(data['value']))))
+            if path=='/api/studio/save-asset':
+                with LOCK:
+                    if JOB['running']:raise FileExistsError('正在构建，请完成后保存')
+                    return self.reply(studio.studio_assets.save(ROOT,data['value'],data['revision']))
+            if path=='/api/studio/mount-asset':
+                with LOCK:return self.reply(studio.mount_asset(data['id'],data['value'],data['asset']))
             if path=='/api/studio/save-prefab':
                 with LOCK: result=studio.save_prefab(data['id'],data['name'],data['pattern'],data['revision'])
                 return self.reply(result)
@@ -128,7 +164,7 @@ class Handler(SimpleHTTPRequestHandler):
                 with LOCK:
                     if JOB['running']:raise FileExistsError('正在构建，请完成后保存')
                     if path.endswith('save-map'):
-                        revision=studio.save_map(data['id'],data['blocks'],data['revision'])
+                        revision=studio.save_map(data['id'],data['blocks'],data['revision'],data.get('width'),data.get('height'),data.get('extra'),data.get('border_fill'),data.get('source_document'),data.get('custom_tilesets'))
                     else:
                         revision=studio.save_record(data['table'],data['id'],data['value'],data['revision'])
                 return self.reply(dict(revision=revision))

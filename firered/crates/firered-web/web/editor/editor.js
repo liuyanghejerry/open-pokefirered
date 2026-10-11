@@ -141,3 +141,5 @@ document.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].include
 try{const {materials}=await api('materials');for(const m of materials){if(![...$('material').options].some(o=>o.value===m.value))$('material').add(new Option(m.label,m.value));const b=document.createElement('button');b.title=m.group+' · '+m.label;const img=document.createElement('img');img.src=m.image;img.alt='';b.append(img,document.createTextNode(m.label));b.onclick=()=>{$('material').value=m.value;draw();};$('materials').append(b);}$('material').add(new Option('擦除岩石道具','prop:-'));const {projects}=await api('projects');$('project').replaceChildren(...projects.map(p=>new Option(p.label,p.id)));const requested=new URLSearchParams(location.search).get('project');const initial=projects.find(p=>p.id===requested)?.id||projects[0].id;$('project').value=initial;await loadProject(initial);}catch(e){status('无法连接本地编辑服务：'+e.message);issueList(['请使用 make -C firered/crates/firered-web serve 启动本地 MVP']);}
 
 if(new URLSearchParams(location.search).has('embedded'))document.body.classList.add('embedded');
+
+if(new URLSearchParams(location.search).has('components')){$('project').hidden=true;}
