@@ -19,13 +19,8 @@ use firered_app::game::FireRedGame;
 use firered_app::title::TitleScreen;
 use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
 
-#[cfg(any(target_arch = "wasm32", test))]
-mod johto_input;
-
 struct JohtoTrial {
     demo: firered_app::johto::JohtoDemo,
-    #[cfg(target_arch = "wasm32")]
-    keys: Rc<RefCell<johto_input::BufferedInput>>,
     #[cfg(target_arch = "wasm32")]
     last_checkpoint: Option<String>,
 }
@@ -35,13 +30,6 @@ const JOHTO_REVIEW_KEY: &str = "firered.johto.review.v1";
 
 impl JohtoTrial {
     fn update(&mut self, input: &InputState) {
-        #[cfg(target_arch = "wasm32")]
-        let _ = input;
-        #[cfg(target_arch = "wasm32")]
-        let input = self.keys.borrow_mut().next_frame();
-        #[cfg(target_arch = "wasm32")]
-        self.demo.update(&input);
-        #[cfg(not(target_arch = "wasm32"))]
         self.demo.update(input);
         #[cfg(target_arch = "wasm32")]
         if let Some(checkpoint) = self.demo.review_checkpoint() {
@@ -165,8 +153,6 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         });
     #[cfg(not(target_arch = "wasm32"))]
     let johto = std::env::args().any(|s| s == "--johto");
-    #[cfg(target_arch = "wasm32")]
-    let keys = Rc::new(RefCell::new(johto_input::BufferedInput::default()));
     let mode = if johto {
         let demo = firered_app::johto::JohtoDemo::new()?;
         #[cfg(target_arch = "wasm32")]
@@ -181,8 +167,6 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         WebGame::Johto(Box::new(JohtoTrial {
             demo,
             #[cfg(target_arch = "wasm32")]
-            keys: keys.clone(),
-            #[cfg(target_arch = "wasm32")]
             last_checkpoint: None,
         }))
     } else {
@@ -191,9 +175,5 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let game = Rc::new(RefCell::new(mode));
 
     run_game(config, game).await?;
-    #[cfg(target_arch = "wasm32")]
-    if johto {
-        johto_input::install(keys).map_err(|e| format!("map trial keyboard: {e:?}"))?;
-    }
     Ok(())
 }
