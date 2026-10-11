@@ -14170,7 +14170,9 @@ impl FireRedGame {
                 }
             }
         }
-        let actor = OverworldActor::new(spawn.0, spawn.1, MT);
+        let mut actor = OverworldActor::new(spawn.0, spawn.1, MT);
+        // FireRed cadence: 16 frames walking, 8 running per 16px tile.
+        actor.set_movement_speeds(1.0, 2.0);
 
         let mut camera = Camera::new(GBA_SCREEN_WIDTH as f32, GBA_SCREEN_HEIGHT as f32);
         camera.smooth_factor = 0.0; // locked to the player, like the GBA camera
