@@ -24472,6 +24472,7 @@ pub struct StartMenu {
     party_page_open: bool,
     /// TOWN MAP fly cursor: index into fly_sections(); None = just viewing.
     pub fly_cursor: usize,
+    pub world_region: String,
     /// The party page's own band is showing a *refusal* that waits for A or B
     /// (`Task_CancelAfterAorBPress`, src/party_menu.c:3985-3989): either
     /// button takes it back to the page's cursor handler with
@@ -24734,6 +24735,7 @@ impl StartMenu {
             move_choice_mon: None,
             target_bag_slot: None,
             fly_cursor: 0,
+            world_region: "kanto".into(),
             party_age: 0,
             party_page_open: false,
             party_msg_ack: false,
@@ -25765,7 +25767,7 @@ impl StartMenu {
                 // states, src/region_map.c:3879-3905).
                 self.fade.tick();
                 let fly_list: Vec<&'static str> =
-                    firered_data::region_map::fly_sections().map(|s| s.id).collect();
+                    firered_data::region_map::fly_sections_in(&self.world_region).map(|s| s.id).collect();
                 if input.is_just_pressed(GbButton::B)
                     || input.is_just_pressed(GbButton::Start)
                 {
@@ -26152,7 +26154,8 @@ impl StartMenu {
     /// re-inits it with the cursor kept and the page's own
     /// `PARTY_MSG_CHOOSE_MON` line.
     pub(crate) fn open_fly_map_from_party(&mut self, current_section: Option<&str>) {
-        let list: Vec<&str> = firered_data::region_map::fly_sections().map(|s| s.id).collect();
+        self.world_region = current_section.map(firered_data::region_map::region_of_section).unwrap_or("kanto").into();
+        let list: Vec<&str> = firered_data::region_map::fly_sections_in(&self.world_region).map(|s| s.id).collect();
         self.fly_cursor = current_section
             .and_then(|id| list.iter().position(|s| *s == id))
             .unwrap_or(0);
@@ -26832,21 +26835,26 @@ impl StartMenu {
                     }
                 }
                 const GRID: i32 = 8; // px per cell
-                let ox = 16;
+                let ox = 4;
                 let oy = 16;
-                // Kanto silhouette blocks (every section paints its cell).
-                for sec in firered_data::region_map::MAP_SECTIONS {
-                    for dy in 0..sec.height {
-                        for dx in 0..sec.width {
-                            let px = ox + (sec.x + dx) * GRID;
-                            let py = oy + (sec.y + dy) * GRID;
-                            for yy in 0..GRID - 1 {
-                                for xx in 0..GRID - 1 {
-                                    fb.set_pixel((px + xx) as u32, (py + yy) as u32, border);
-                                }
-                            }
-                        }
+                if let Some(world) = firered_data::region_map::world(&self.world_region) {
+                    for (i, cell) in world.cells.iter().enumerate() {
+                        let c = firered_data::region_map::WORLD_COLORS[(*cell as usize).min(4)];
+                        for yy in 0..GRID { for xx in 0..GRID {
+                            fb.set_pixel((ox + i as i32 % world.width as i32 * GRID + xx) as u32,
+                                (oy + i as i32 / world.width as i32 * GRID + yy) as u32, Rgba::rgb(c[0],c[1],c[2]));
+                        }}
                     }
+                    for loc in &world.locations {
+                        let color = if loc.kind == "city" { Rgba::rgb(212,102,78) }
+                            else if loc.kind == "route" { Rgba::rgb(231,202,114) } else { border };
+                        for dy in 0..loc.height { for dx in 0..loc.width {
+                            for yy in 1..GRID-1 { for xx in 1..GRID-1 {
+                                fb.set_pixel((ox+(loc.x+dx)*GRID+xx) as u32,(oy+(loc.y+dy)*GRID+yy) as u32,color);
+                            }}
+                        }}
+                    }
+                    draw_text(fb, 16, 4, &world.name, ink);
                 }
                 // Player marker: a bright block at the current section.
                 if let Some(cur) = current_section {
@@ -26860,7 +26868,7 @@ impl StartMenu {
                 }
                 // FLY list (right pane): the cursor selects a destination.
                 let list: Vec<&firered_data::region_map::MapSection> =
-                    firered_data::region_map::fly_sections().collect();
+                    firered_data::region_map::fly_sections_in(&self.world_region).collect();
                 draw_text(fb, 168, 4, "FLY", ink);
                 for (i, sec) in list.iter().enumerate() {
                     let cy = 16 + i as i32 * 10;

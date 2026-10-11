@@ -17124,8 +17124,10 @@ money: 3000,
         // page with the fly cursor when the lead knows FLY (decomp
         // ShowRegionMap + SelectFlyTarget on the start-menu map).
         if name == "TOWN_MAP" {
+            let region = firered_data::region_map::region_of_map(self.map.name());
             if let Some(m) = self.menu.as_mut() {
                 m.fly_cursor = 0;
+                m.world_region = region.into();
                 m.state = crate::battle::MenuState::TownMap;
             }
             return String::new();
@@ -72715,6 +72717,21 @@ mod tests {
     /// marker; the fly list holds all 20 destinations; FLY warps to the
     /// landing point (region_map.c sMapFlyDestinations coordinates).
     #[test]
+    fn town_map_uses_johto_artwork_and_does_not_offer_kanto_flights() {
+        let mut g = game_on("Johto_NewBarkTown", 10, 6);
+        g.bag.add("TOWN_MAP", 1);
+        g.menu=Some(crate::battle::StartMenu::new(1,true));
+        let idx=g.bag.slots.iter().position(|(n,_)| n=="TOWN_MAP").unwrap();
+        g.use_bag_item_on(idx,0);
+        assert_eq!(g.menu.as_ref().unwrap().world_region,"johto");
+        let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::rgb(0,0,0));
+        g.draw(&mut fb);
+        assert_eq!(fb.get_pixel(6,18).map(|c| (c.r,c.g,c.b)),Some((147,188,128)),"uses the saved Johto land color");
+        press(&mut g,GbButton::A);
+        assert_eq!(g.map.name(),"Johto_NewBarkTown");
+    }
+
+    #[test]
     fn town_map_opens_and_fly_warps() {
         let mut g = game_on("Route1", 10, 6);
         g.bag.add("TOWN_MAP", 1);
@@ -80117,7 +80134,7 @@ impl FireRedGame {
                             // FLY: close the menu and warp to the section's
                             // landing point (region_map.c sMapFlyDestinations
                             // heal-location coordinates).
-                            let dest = firered_data::region_map::MAP_SECTIONS
+                            let dest = firered_data::region_map::sections()
                                 .iter()
                                 .find(|sec| sec.id == id)
                                 .and_then(|sec| sec.fly);
@@ -80134,7 +80151,7 @@ impl FireRedGame {
                                 self.notice = Some(format!(
                                     "{} flew to {}!",
                                     lead_species,
-                                    firered_data::region_map::MAP_SECTIONS
+                                    firered_data::region_map::sections()
                                         .iter()
                                         .find(|sec| sec.id == id)
                                         .map(|sec| sec.name)
