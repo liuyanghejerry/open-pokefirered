@@ -1,7 +1,7 @@
 # 本地地图工坊
 
 启动 `make -C firered/crates/firered-web serve`，访问
-<http://127.0.0.1:8080/editor/>。MVP 页面也会显示「地图工坊 · 本地」入口。
+<http://127.0.0.1:8080/editor/>。MVP 页面显示「游戏编辑器 · 本地」入口，进入 [FireRed Studio](firered-studio.md) 后选择「地图制作」。
 这是本地开发工具，不随 GitHub Pages 发布；游戏本身仍可静态托管。
 需要项目已有的 Python 3、Pillow、Rust/WASM 构建工具。
 
@@ -74,8 +74,8 @@ make -C firered/crates/firered-web debug
 - [井下实际引擎画面](images/johto-editor-cave-game.png)
 
 自动检查：后端预览/校验/保存冲突/HTTP、前端编辑与撤销草稿行为、资源确定性、井下
-进出流程、房门动画和地图入口可达性。当前会话没有可用浏览器控制连接，未完成浏览器
-拖拽和页面视觉验收；引擎截图与 HTTP/脚本行为检查不替代这项检查。
+进出流程、房门动画和地图入口可达性。后续 [Studio 集成](firered-studio.md)已使用 Playwright 检查工坊嵌入与预览画面；
+原工坊所有绘制工具的浏览器回归尚未覆盖。引擎截图与 HTTP/脚本行为检查不替代这项检查。
 
 ```bash
 python3 -m unittest discover -s firered/tools -p test_johto_editor.py
@@ -98,7 +98,7 @@ python3 firered/tools/build_johto_maps.py --check
 - 新增测试：替换水动画瓦片后，所有岩格画面保持不变；8px 阶梯草稿修整后，
   内角必须由完整 16px 组件承接。十项后端测试（含 HTTP）、编辑行为测试、井下通行测试通过。
 - 权限恢复后已重启 `open-pokefirered-dev.service`；实际 HTTP 预览无错误或警告，
-  服务返回的 HTML、JS 与 WASM 均与最新本地构建逐字节一致。浏览器拖拽与页面视觉验收仍未完成。
+  服务返回的 HTML、JS 与 WASM 均与最新本地构建逐字节一致。后续 Studio 集成已补验浏览器中的工坊预览。
 
 参考与证据：
 

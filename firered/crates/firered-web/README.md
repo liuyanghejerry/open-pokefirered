@@ -122,3 +122,9 @@ cargo run -p firered-web
 可编辑井下地形/岩台与桧皮镇建筑组件，支持撤销、JSON 导入导出和保存后构建试玩。
 详见 [地图工坊工作流](../../docs/johto-map-editor.md)。编辑器源文件直接提供服务，
 不复制进 `web/pkg`；本地服务需要 Python 3 和 Pillow。
+
+### 游戏内容编辑器
+
+本地服务同时提供 [FireRed Studio](../../docs/firered-studio.md)：
+<http://127.0.0.1:8080/studio/>。整合地图工坊、全地图浏览与画笔、NPC/出口、宝可梦、
+招式、训练师、道具、遭遇、脚本参数和对话表单；通过同一构建流程更新本地试玩。

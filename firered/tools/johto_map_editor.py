@@ -11,6 +11,7 @@ from urllib.parse import urlparse, parse_qs
 from johto_editor_model import (ROOT, PROJECTS, read_document, save_document, validate,
                                 diagnostics, preview, cave_cells, project_path, corner_lab, material_catalog)
 from johto_rock_terraces import terrace_footprint, resolve_upper
+import firered_studio as studio
 
 WEB = ROOT / 'crates/firered-web'
 LOCK = threading.RLock()
@@ -70,6 +71,20 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         url=urlparse(self.path);query=parse_qs(url.query)
         try:
+            if url.path.startswith('/api/studio/'):
+                with LOCK:
+                    if url.path=='/api/studio/catalog':return self.reply(studio.catalog())
+                    if url.path=='/api/studio/records':return self.reply(studio.records(query.get('table',[''])[0]))
+                    if url.path=='/api/studio/record':return self.reply(studio.read_record(query.get('table',[''])[0],query.get('id',[''])[0]))
+                    if url.path=='/api/studio/map':return self.reply(studio.read_map(query.get('id',[''])[0]))
+                return self.reply(dict(error='未知编辑接口'),404)
+            if url.path=='/studio' or url.path.startswith('/studio/'):
+                name=url.path.removeprefix('/studio').lstrip('/') or 'index.html'
+                allowed={'index.html':'text/html; charset=utf-8','studio.js':'text/javascript; charset=utf-8','map-tools.js':'text/javascript; charset=utf-8','studio.css':'text/css; charset=utf-8'}
+                if name not in allowed:self.send_error(404);return
+                raw=(WEB/'web/studio'/name).read_bytes()
+                self.send_response(200);self.send_header('Content-Type',allowed[name]);self.send_header('Content-Length',str(len(raw)))
+                self.end_headers();return self.wfile.write(raw)
             if url.path=='/api/editor/materials':
                 with LOCK:return self.reply(dict(materials=material_catalog()))
             if url.path=='/api/editor/projects':
@@ -106,6 +121,17 @@ class Handler(SimpleHTTPRequestHandler):
             size=int(self.headers.get('Content-Length','0'))
             if not 0<size<=262144:raise ValueError('请求过大或为空')
             data=json.loads(self.rfile.read(size));path=urlparse(self.path).path
+            if path=='/api/studio/save-prefab':
+                with LOCK: result=studio.save_prefab(data['id'],data['name'],data['pattern'],data['revision'])
+                return self.reply(result)
+            if path in ('/api/studio/save-record','/api/studio/save-map'):
+                with LOCK:
+                    if JOB['running']:raise FileExistsError('正在构建，请完成后保存')
+                    if path.endswith('save-map'):
+                        revision=studio.save_map(data['id'],data['blocks'],data['revision'])
+                    else:
+                        revision=studio.save_record(data['table'],data['id'],data['value'],data['revision'])
+                return self.reply(dict(revision=revision))
             if path=='/api/editor/preview':
                 with LOCK:result=preview(data['document'])
                 return self.reply(result)
