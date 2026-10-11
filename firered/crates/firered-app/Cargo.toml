@@ -4,10 +4,18 @@ version.workspace = true
 edition.workspace = true
 description = "FireRed/LeafGreen color demo app — showcases GBA-style 16-color rendering"
 
+[[bin]]
+name = "firered-app"
+path = "src/main.rs"
+required-features = ["desktop"]
+
 [features]
+default = ["desktop"]
+# Mobile shells own presentation and must not link Winit/NativeActivity.
+desktop = ["dep:dotzuki-app", "dotzuki-renderer/gpu", "dep:winit"]
 # TCP debug server (M356): closed-loop out-of-process driving for the
 # Python regression harness (scripts/). Native only.
-debug-server = ["dep:serde"]
+debug-server = ["desktop", "dep:serde"]
 # Audio output (M512): plays the rendered SEs through cpal. Off by default —
 # the default build links no audio crate at all, and headless runs (tests,
 # the regression harness, screenshots) never open a device.
@@ -20,7 +28,7 @@ firered-data = { path = "../firered-data" }
 # does not use it.
 dotzuki-engine = { workspace = true, features = ["image"] }
 dotzuki-renderer = { workspace = true }
-dotzuki-app = { workspace = true }
+dotzuki-app = { workspace = true, optional = true }
 log = "0.4"
 env_logger = "0.11"
 clap = { version = "4", features = ["derive"] }
@@ -30,6 +38,11 @@ cpal = { version = "0.15", optional = true }
 # std Instant panics on wasm32 ("time not implemented"); web_time is std's
 # type on native and performance.now() in the browser.
 web-time = "1"
+
+# Winit requires an explicit Activity backend on Android. Keep it target-local
+# so desktop and web builds do not pull in Android platform glue.
+[target.'cfg(target_os = "android")'.dependencies]
+winit = { version = "0.30", optional = true, default-features = false, features = ["android-native-activity"] }
 
 # Web build (`firered-web`): the fixed save slot lives in localStorage
 # (crate::storage). Native builds never compile this in.

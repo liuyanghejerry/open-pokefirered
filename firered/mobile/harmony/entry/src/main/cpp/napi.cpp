@@ -1,0 +1,41 @@
+#include "napi/native_api.h"
+#include "firered.h"
+#include <vector>
+static void *engine = nullptr;
+static napi_value fail(napi_env env,const char *message) {
+    napi_throw_error(env,nullptr,message); return nullptr;
+}
+static napi_value initialize(napi_env env,napi_callback_info info) {
+    size_t argc=2; napi_value argv[2];
+    if(napi_get_cb_info(env,info,&argc,argv,nullptr,nullptr)!=napi_ok || argc!=2) return fail(env,"initialize requires directory and mode");
+    size_t length=0; uint32_t mode=0;
+    if(napi_get_value_string_utf8(env,argv[0],nullptr,0,&length)!=napi_ok || length>4096 ||
+       napi_get_value_uint32(env,argv[1],&mode)!=napi_ok) return fail(env,"invalid initialization arguments");
+    std::vector<char> path(length+1);
+    if(napi_get_value_string_utf8(env,argv[0],path.data(),path.size(),&length)!=napi_ok) return fail(env,"invalid path");
+    fr_destroy(engine); engine=nullptr; engine=fr_create(path.data(),mode);
+    if(!engine) return fail(env,"Rust initialization failed");
+    napi_value result; napi_get_undefined(env,&result); return result;
+}
+static napi_value frame(napi_env env,napi_callback_info info) {
+    size_t argc=1; napi_value argv[1],result; uint32_t mask=0; void *pixels=nullptr;
+    if(napi_get_cb_info(env,info,&argc,argv,nullptr,nullptr)!=napi_ok || argc!=1 ||
+       napi_get_value_uint32(env,argv[0],&mask)!=napi_ok) return fail(env,"frame requires mask");
+    if(napi_create_arraybuffer(env,FR_FRAME_BYTES,&pixels,&result)!=napi_ok) return fail(env,"frame allocation failed");
+    if(fr_frame(engine,static_cast<uint8_t>(mask),static_cast<uint8_t *>(pixels),FR_FRAME_BYTES)!=0) return fail(env,"Rust frame failed");
+    return result;
+}
+static napi_value closeEngine(napi_env env,napi_callback_info) {
+    fr_destroy(engine); engine=nullptr; napi_value result; napi_get_undefined(env,&result); return result;
+}
+static void cleanup(void *) { fr_destroy(engine); engine=nullptr; }
+static napi_value init(napi_env env,napi_value exports) {
+    napi_property_descriptor props[] = {
+        {"initialize",nullptr,initialize,nullptr,nullptr,nullptr,napi_default,nullptr},
+        {"frame",nullptr,frame,nullptr,nullptr,nullptr,napi_default,nullptr},
+        {"close",nullptr,closeEngine,nullptr,nullptr,nullptr,napi_default,nullptr}
+    };
+    napi_define_properties(env,exports,3,props); napi_add_env_cleanup_hook(env,cleanup,nullptr); return exports;
+}
+static napi_module module = {1,0,nullptr,init,"firered",nullptr,{0}};
+extern "C" __attribute__((constructor)) void registerModule() { napi_module_register(&module); }

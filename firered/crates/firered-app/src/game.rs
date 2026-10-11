@@ -30,7 +30,7 @@ use dotzuki_engine::overworld::player_movement::direction_delta;
 use dotzuki_engine::overworld::types::Direction;
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_renderer::input::{GbButton, InputState};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "desktop", not(target_arch = "wasm32")))]
 use dotzuki_renderer::window::GameLoop;
 
 const SCREEN_W: i32 = GBA_SCREEN_WIDTH as i32;
@@ -84241,7 +84241,7 @@ impl FireRedGame {
 // Native-only: dotzuki_renderer::window does not exist on wasm32 — the web
 // crate forwards its own dotzuki_web::GameLoop to the inherent pub
 // update/draw above.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "desktop", not(target_arch = "wasm32")))]
 impl GameLoop for FireRedGame {
     type Fb = FrameBuffer;
 

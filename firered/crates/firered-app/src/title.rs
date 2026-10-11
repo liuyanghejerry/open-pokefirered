@@ -13,7 +13,7 @@ use crate::game::FireRedGame;
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH, SaveState};
 use dotzuki_renderer::input::{GbButton, InputState};
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "desktop", not(target_arch = "wasm32")))]
 use dotzuki_renderer::window::GameLoop;
 
 /// Title screen wrapper: NEW GAME / CONTINUE, then hands control to the
@@ -1971,7 +1971,7 @@ impl TitleScreen {
 // `dotzuki_renderer::window::run`; the module does not exist on wasm32, so
 // the impl is native-only and the web crate forwards its own
 // `dotzuki_web::GameLoop` to the inherent `update`/`draw` above.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "desktop", not(target_arch = "wasm32")))]
 impl GameLoop for TitleScreen {
     type Fb = FrameBuffer;
 
