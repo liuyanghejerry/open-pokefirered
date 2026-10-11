@@ -19,10 +19,9 @@ dotzuki-engine = { workspace = true }
 dotzuki-renderer = { workspace = true }
 # Generic pixels+winit game shell (browser canvas via WebGL / native fallback
 # window, GB-frame pacing) — the web counterpart to the native
-# `dotzuki_app::run` loop. Pinned to the same 0.5.5 family as the rest of the
-# dotzuki stack; the workspace [patch] redirects its dotzuki-engine to the
-# vendored third_party copy like everywhere else.
-dotzuki-web = { version = "0.8.2", features = ["game-shell"] }
+# `dotzuki_app::run` loop. The shared shell buffers short taps and clears
+# held and pending input on focus loss.
+dotzuki-web = { version = "0.9.0", features = ["game-shell"] }
 log = "0.4"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
