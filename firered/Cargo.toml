@@ -13,18 +13,11 @@ version = "0.1.0"
 edition = "2021"
 
 [workspace.dependencies]
-dotzuki-engine = "0.8.2"
-dotzuki-renderer = { version = "0.8.2", default-features = false, features = ["resource"] }
-dotzuki-app = "0.8.2"
+dotzuki-engine = "0.9.0"
+dotzuki-renderer = { version = "0.9.0", default-features = false, features = ["resource"] }
+dotzuki-app = "0.9.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-
-# Vendored dotzuki-engine: the registry 0.5.5 hard-codes walk/run speeds 2x
-# the real hardware (M266: decomp MOVE_SPEED_NORMAL = 16 frames per 16px
-# metatile, MOVE_SPEED_FAST_1 = 8). It also lacks nudge() for scripted
-# door-warp walk-ins (M268). Only src/overworld/actor.rs differs.
-[patch.crates-io]
-dotzuki-engine = { path = "third_party/dotzuki-engine" }
 
 # M923: a release-shaped profile with the arithmetic checks on.  The emulator
 # drives build `--release` (scripts/frlg.py), where a wrapping subtraction is
