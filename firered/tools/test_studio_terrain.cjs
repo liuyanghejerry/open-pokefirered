@@ -1,0 +1,34 @@
+const assert=require('node:assert/strict'),{execFileSync}=require('node:child_process'),path=require('node:path');
+const T=require('../crates/firered-web/web/studio/terrain-tools.js'),MT=require('../crates/firered-web/web/studio/map-tools.js');
+const map=JSON.parse(execFileSync('python3',['-c',`import sys,json;sys.path.insert(0,'firered/tools');import firered_studio as s;d=s.read_map('PalletTown');print(json.dumps({k:d[k] for k in ('terrain','extra_start')}))`],{cwd:path.resolve(__dirname,'../..'),encoding:'utf8'}));
+const empty=(w,h)=>({width:w,height:h,blocks:Array(w*h).fill(0x3001),extra:[]});
+const rect=(l,t,r,b)=>Array.from({length:(r-l+1)*(b-t+1)},(_,i)=>[l+i%(r-l+1),t+Math.floor(i/(r-l+1))]);
+const brush=id=>map.terrain.find(p=>p.id===id);
+// Repeated road strokes must converge to the same topology as one rectangle,
+// including native aliases returned for transitional one-cell corners.
+let road=empty(16,16);for(const p of rect(3,3,10,10))road=T.paint(road,map,brush('path'),[p]);
+const roadBatch=T.paint(empty(16,16),map,brush('path'),rect(3,3,10,10));
+const topology=d=>d.blocks.map(b=>{const id=b&1023;return id<map.extra_start?id:d.extra[id-map.extra_start];});
+assert.deepEqual(topology(road),topology(roadBatch),'continuous road must not leave spurious inner corners');
+for(const p of map.terrain.filter(p=>p.kind==='blob'))for(const v of p.variants)if(v.id!==null)assert(p.family.includes(v.id),'emitted native aliases stay in terrain family');
+// A native coastline with rocks must remain byte-for-byte unchanged when a
+// road is drawn alongside it, even where it differs from the pond preset.
+const coast=empty(16,16);for(let y=0;y<16;y++){coast.blocks[y*16+8]=0x1000|298;coast.blocks[y*16+9]=0x1000|(y%2?280:299);}
+const beside=T.paint(coast,map,brush('path'),rect(5,2,7,13));
+for(let y=0;y<16;y++)for(let x=8;x<16;x++)assert.equal(beside.blocks[y*16+x],coast.blocks[y*16+x],'neighboring sea is outside the road edit');
+let d=empty(12,12);d=T.paint(d,map,brush('pond'),rect(3,3,8,8));
+const family=new Set([...brush('pond').family,...d.extra.map((_,i)=>map.extra_start+i)]);
+assert(family.has(d.blocks[5*12+5]&1023));assert.equal(d.blocks[0],0x3001);
+d=T.paint(d,map,brush('grass'),[[3,3],[3,4],[4,3],[4,4]]);
+assert(!family.has(d.blocks[3*12+3]&1023));assert.equal(d.blocks[5*12+5]&1023,305,'cutout must select the native northwest inner corner');
+let trees=T.paint(empty(16,16),map,brush('forest'),rect(4,4,9,9));
+assert.equal(trees.blocks[4*16+4]&1023,14);assert.equal(trees.blocks[4*16+5]&1023,15);
+trees=T.paint(empty(16,16),map,brush('forest'),[[4,4]]);trees=T.paint(trees,map,brush('grass'),[[4,5]]);assert.equal(trees.blocks[4*16+4]&1023,1,'erase whole canopy');assert.equal(trees.blocks[6*16+5]&1023,1,'erase whole root');
+const protectedCell=new Set([6*16+6]);const original=empty(16,16);const safe=T.paint(original,map,brush('forest'),rect(4,4,9,9),protectedCell);assert.equal(safe.blocks[6*16+6],original.blocks[6*16+6]);
+const resized=T.resize({width:2,height:2,blocks:[1,2,3,4],extra:[]},3,3,7,{});assert.deepEqual(resized.blocks,[1,2,7,3,4,7,7,7,7]);assert.throws(()=>T.resize(resized,1,1,0,{warps:[{x:2,y:2}]}),/裁掉/);
+const maze=T.maze(9,9,42);assert.deepEqual(maze,T.maze(9,9,42));assert.notDeepEqual(maze,T.maze(9,9,43));
+const visited=new Set([9]),queue=[9];for(let n=0;n<queue.length;n++){const i=queue[n],x=i%9,y=Math.floor(i/9);for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,j=ny*9+nx;if(nx>=0&&ny>=0&&nx<9&&ny<9&&!maze[j]&&!visited.has(j)){visited.add(j);queue.push(j);}}}assert.equal(visited.size,maze.filter(v=>!v).length,'all corridors reachable');
+const b=Array(12*12).fill(0),house={width:5,height:5,cells:Array.from({length:25},(_,i)=>i+1),fromMap:true};house.cells[21]=99;
+MT.building(b,{width:12,height:12,door_tiles:[99]},house,[1,1],[9,7],{layer:'tiles',protected:new Set()});assert.equal(b[7*12+5],99,'door stays centered');assert.equal(b.filter(v=>v===99).length,1,'door must not repeat');assert.equal(b[3*12+2],8,'repeat roof middle, never eave');assert.equal(b[7*12+9],25);
+
+console.log('Terrain passed: concave banks, whole-tree erase, event protection, resize stride, connected seeded maze, building doorway');

@@ -11,6 +11,11 @@ import re
 import struct
 from pathlib import Path
 from PIL import Image
+import studio_resources
+import studio_links
+import studio_layouts
+import studio_terrain
+import studio_assets
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLES = {
@@ -74,6 +79,9 @@ def records(table):
     if table == 'events':
         return [dict(id=k,label=k) for k in map_registry() if not k.startswith('Johto_')]
     source = table_root(table)[3]
+    if table == 'trainers':
+        used=studio_links.trainer_usage(ROOT)
+        return [dict(id=str(i),label=v['name']+' · '+v['id'],**studio_links.trainer_summary(ROOT,v,used)) for i,v in enumerate(source)]
     return [dict(id=str(k), label=(v.get('name') or v.get('id') or str(k)) if isinstance(v, dict) else str(k))
             for k, v in (enumerate(source) if isinstance(source, list) else source.items())]
 
@@ -88,11 +96,17 @@ def field_choices():
 
 def read_record(table, key):
     if table == 'events':
-        info=map_info(key);path=info['events'];raw=path.read_bytes()
-        return dict(value=json.loads(raw),revision=revision(raw),source=str(path.relative_to(ROOT)),choices=dict(dest_map_name=list(map_registry())))
+        info=map_info(key);path=info['events'];layout=studio_layouts.effective(ROOT,key,info);raw=(layout.get('events_json') or path.read_text()).encode()
+        return dict(value=json.loads(raw),revision=revision(raw),source=str(path.relative_to(ROOT)),choices=dict(dest_map_name=list(map_registry())),resources=studio_resources.record_resources(ROOT,table,key,json.loads(raw)))
     path, raw, _, source = table_root(table)
     key = record_key(source, key)
-    return dict(value=source[key], revision=revision(raw), source=str(path.relative_to(ROOT)),choices=field_choices())
+    extra={}
+    if table=='trainers': extra['usage']=studio_links.trainer_summary(ROOT,source[key],studio_links.trainer_usage(ROOT))
+    if table=='species':
+        name=source[key]['name']
+        dex_path=ROOT/'assets/pokedex_entries.json'
+        if dex_path.exists() and name in json.loads(dex_path.read_text()): extra['related']=dict(table='dex',id=name,label='图鉴说明',path=[],**read_record('dex',name))
+    return dict(**extra,value=source[key], revision=revision(raw), source=str(path.relative_to(ROOT)),choices=field_choices(),resources=studio_resources.record_resources(ROOT,table,key,source[key]))
 
 
 def validate_shape(old, new, location='record'):
@@ -158,13 +172,14 @@ def validate_references(value):
 def save_record(table, key, value, expected):
     if table == 'events':
         info=map_info(key)
-        if key.startswith('Johto_'): raise ValueError('请在生成器源项目修改城都事件')
-        path=info['events'];old=json.loads(path.read_text())
+        layout=studio_layouts.effective(ROOT,key,info)
+        path=info['events'];raw=(layout.get('events_json') or path.read_text()).encode();old=json.loads(raw)
+        if revision(raw)!=expected: raise FileExistsError('事件已改变，请重新载入')
         validate_shape(old,value)
         for group in ('objects','warps','coord_events','bg_events'):
             for previous,event in zip(old.get(group,[]),value.get(group,[])):
                 moved=(previous.get('x'),previous.get('y'))!=(event.get('x'),event.get('y'))
-                if moved and (not 0<=event['x']<info['width'] or not 0<=event['y']<info['height']):
+                if moved and (not 0<=event['x']<layout['width'] or not 0<=event['y']<layout['height']):
                     raise ValueError('事件坐标超出地图')
                 if not 0<=event.get('elevation',0)<=15: raise ValueError('高度应为 0–15')
                 dest=event.get('dest_map_name')
@@ -175,6 +190,10 @@ def save_record(table, key, value, expected):
                     # -1/255 are runtime dynamic warp sentinels.
                     warp=event.get('dest_warp_id',-1)
                     if warp not in (-1,255) and not 0<=warp<len(warps): raise ValueError('目标出口编号不存在')
+        if key.startswith('Johto_') or studio_layouts.entry(ROOT,key):
+            raw=json.dumps(value,ensure_ascii=False,indent=2)+'\n'
+            studio_layouts.put(ROOT,key,dict(source_project=source_project(key),events_json=raw) if source_project(key) and (not studio_layouts.entry(ROOT,key) or studio_layouts.entry(ROOT,key).get('source_project')) else dict(layout,events_json=raw,tileset=studio_layouts.signature(info)))
+            return revision(raw.encode())
         return write_checked(path,(json.dumps(value,ensure_ascii=False,indent=2)+'\n').encode(),expected)
     path, raw, doc, source = table_root(table)
     if revision(raw) != expected:
@@ -201,6 +220,9 @@ def map_registry():
             name = re.search(r'name:\s*"([^"]+)"', block)
             if not name: continue
             row = {k:int(re.search(r'\b'+k+r':\s*(\d+)', block)[1]) for k in ('width','height')}
+            row['name']=name[1]
+            for key in ('primary_tileset','secondary_tileset'):
+                row[key]=re.search(key+r':\s*"([^"]+)"',block)[1]
             for field, path in re.findall(r'(\w+):\s*include_(?:bytes|str)!\("([^"]+)"\)', block):
                 row[field] = (source.parent/path).resolve()
             result[name[1]] = row
@@ -212,8 +234,24 @@ def map_info(name):
     return map_registry()[name]
 
 
+def source_project(name):
+    return 'slowpoke-well' if name=='Johto_Azalea_SlowpokeWell_B1F' else None
+
+
+def source_authoring(name):
+    project=source_project(name)
+    if not project:return None
+    import johto_editor_model as model
+    doc,rev=model.read_document(project)
+    return dict(document=doc,revision=rev,materials=model.material_catalog(),preview=model.preview(doc))
+
+
 def map_revision(info):
-    return revision(info['map'].read_bytes()+info['events'].read_bytes())
+    source=b''
+    if source_project(info.get('name')):
+        import johto_editor_model as model
+        source=model.read_document(source_project(info['name']))[1].encode()
+    return revision(info['map'].read_bytes()+info['events'].read_bytes()+json.dumps(studio_layouts.entry(ROOT,info.get('name','')),sort_keys=True).encode()+source)
 
 
 def png(image):
@@ -221,14 +259,21 @@ def png(image):
     return 'data:image/png;base64,'+base64.b64encode(data.getvalue()).decode()
 
 
-def atlas(info):
-    tiles = info['tiles'].read_bytes(); pals = info['palettes'].read_bytes()
+def atlas(info, extra=None, foreground=False, mounts=None):
+    tiles = info['tiles'].read_bytes(); pals = bytearray(info['palettes'].read_bytes())
+    mounted=studio_assets.compile_mounts(info,extra or [],mounts) if mounts else None
+    if mounted:
+        tiles+=bytes(i for tile in mounted['graphics']['tiles'] for i in tile)
+        for p in mounted['graphics']['palettes']:pals[p['bank']*64:(p['bank']+1)*64]=bytes(i for c in p['colors'] for i in c)
     primary = list(struct.iter_unpack('<8H', info['metatiles_primary'].read_bytes()))
     secondary = list(struct.iter_unpack('<8H', info['metatiles_secondary'].read_bytes()))
+    secondary.extend(row['entries'] for row in studio_terrain.extension(info,extra or []))
     entries = dict(enumerate(primary)); entries.update({640+i:v for i,v in enumerate(secondary)})
+    if mounted:entries.update({mounted['start']+i:row['entries'] for i,row in enumerate(mounted['metatiles'])})
     image = Image.new('RGBA', (256, ((max(entries)+16)//16)*16))
     for mt, parts in entries.items():
         for q, entry in enumerate(parts):
+            if foreground and q<4:continue
             tile=entry&1023; bank=entry>>12
             for y in range(8):
                 for x in range(8):
@@ -243,35 +288,58 @@ def atlas(info):
 
 def read_map(name):
     info=map_info(name)
-    image, valid=atlas(info)
-    return dict(id=name,width=info['width'],height=info['height'],
-                blocks=[v[0] for v in struct.iter_unpack('<H',info['map'].read_bytes())],
-                events=json.loads(info['events'].read_text()),atlas=png(image),valid=valid,
-                revision=map_revision(info),prefabs=prefab_library(info),readonly=name.startswith('Johto_'),
-                workshop='slowpoke-well' if name=='Johto_Azalea_SlowpokeWell_B1F' else 'azalea-houses' if name=='Johto_AzaleaTown' else None)
+    layout=studio_layouts.effective(ROOT,name,info)
+    image, valid=atlas(info,layout.get('extra'),mounts=layout.get('custom_tilesets'))
+    mounted=studio_assets.compile_mounts(info,layout.get('extra',[]),layout.get('custom_tilesets',[])) if layout.get('custom_tilesets') else None
+    events=json.loads(layout.get('events_json') or info['events'].read_text())
+    return dict(id=name,**{k:layout[k] for k in ('width','height','blocks','extra')},border_fill=layout.get('border_fill'),
+                custom_tilesets=layout.get('custom_tilesets',[]),custom_start=mounted['start'] if mounted else 1024,custom_packs=mounted['packs'] if mounted else [],events=events,atlas=png(image),foreground_atlas=png(atlas(info,foreground=True)[0]),valid=valid,material_groups=studio_terrain.material_groups(info,valid),door_tiles=[i for i,a in studio_terrain.definitions(info)[1].items() if a&511==0x69],terrain=studio_terrain.brushes(info),extra_start=640+len(info['metatiles_secondary'].read_bytes())//16,
+                npcs=studio_resources.npc_sprites(ROOT,events),
+                authoring=source_authoring(name),revision=map_revision(info),prefabs=prefab_library(info),readonly=False,
+                generated=name.startswith('Johto_'),
+                building_project='azalea-houses' if name=='Johto_AzaleaTown' else None)
 
 
-def save_map(name, blocks, expected):
+def save_map(name, blocks, expected, width=None, height=None, extra=None, border_fill=None, source_document=None, custom_tilesets=None):
     info=map_info(name)
-    if name.startswith('Johto_'):
-        raise ValueError('城都为生成地图，请在地图工坊修改源项目')
-    original=info['map'].read_bytes();event_raw=info['events'].read_bytes()
-    if revision(original+event_raw)!=expected: raise FileExistsError('地图已改变，请重新载入')
-    valid=set(range(len(info['metatiles_primary'].read_bytes())//16))|set(range(640,640+len(info['metatiles_secondary'].read_bytes())//16))
-    if not isinstance(blocks,list) or len(blocks)!=info['width']*info['height']:
-        raise ValueError('地图尺寸不能改变')
-    if any(type(v) is not int or not 0<=v<=65535 or (v&1023) not in valid for v in blocks):
-        raise ValueError('无效元瓦片或碰撞数据')
-    events=json.loads(event_raw)
-    old=[v[0] for v in struct.iter_unpack('<H',original)]
+    original=studio_layouts.effective(ROOT,name,info)
+    if map_revision(info)!=expected: raise FileExistsError('地图已改变，请重新载入')
+    if source_project(name):
+        import johto_editor_model as model
+        if not isinstance(source_document,dict) or source_document.get('id')!=source_project(name):raise ValueError('此洞穴请使用地形笔刷编辑源图层')
+        layer=studio_layouts.entry(ROOT,name)
+        if layer and not layer.get('source_project'):raise ValueError('此地图有独立图块覆盖层，请先导出并迁移，避免洞穴源图层覆盖已有修改')
+        _,rev=model.read_document(source_project(name))
+        model.save_document(source_document,rev)
+        return map_revision(info)
+    width=original['width'] if width is None else width
+    height=original['height'] if height is None else height
+    if any(type(v) is not int or not 1<=v<=255 for v in (width,height)):
+        raise ValueError('地图宽高应为 1–255 格')
+    if width*height>16384: raise ValueError('地图最多 16384 格')
+    if not isinstance(blocks,list) or len(blocks)!=width*height: raise ValueError('地图尺寸和图块数量不一致')
+    extra=original.get('extra',[]) if extra is None else extra
+    generated=studio_terrain.extension(info,extra)
+    mounts=original.get('custom_tilesets',[]) if custom_tilesets is None else custom_tilesets
+    mounted=studio_assets.compile_mounts(info,extra,mounts) if mounts else None
+    valid=set(range(len(info['metatiles_primary'].read_bytes())//16))|set(range(640,640+len(info['metatiles_secondary'].read_bytes())//16+len(extra)))
+    if mounted:valid.update(range(mounted['start'],1024))
+    if any(type(v) is not int or not 0<=v<=65535 or (v&1023) not in valid for v in blocks): raise ValueError('无效元瓦片或碰撞数据')
+    events=json.loads(original.get('events_json') or info['events'].read_text())
+    # Existing source maps can contain off-map script sentinels. Only resizing
+    # introduces a new crop; painting at the original size must still work.
+    if width<original['width'] or height<original['height']: studio_layouts.bounds(events,width,height)
     for e in events.get('warps',[])+events.get('objects',[]):
         x,y=e['x'],e['y']
-        if 0<=x<info['width'] and 0<=y<info['height']:
-            i=y*info['width']+x
-            if (blocks[i]&0xC00)!=(old[i]&0xC00):
-                raise ValueError('NPC 与出口格的碰撞需保留')
-    if map_revision(info)!=expected: raise FileExistsError('地图已改变，请重新载入')
-    write_checked(info['map'],struct.pack('<'+'H'*len(blocks),*blocks),revision(original))
+        if 0<=x<min(width,original['width']) and 0<=y<min(height,original['height']):
+            if (blocks[y*width+x]&0xC00)!=(original['blocks'][y*original['width']+x]&0xC00): raise ValueError('NPC 与出口格的碰撞需保留')
+    if border_fill is not None and (type(border_fill) is not int or not 0<=border_fill<=65535 or (border_fill&1023) not in valid): raise ValueError('无效图外填充')
+    graphics=dict(tiles=[],palettes=[])
+    if mounted:
+        generated+=[dict(entries=[0]*8,attributes=0)]*(mounted['start']-(640+len(info['metatiles_secondary'].read_bytes())//16+len(generated)))
+        generated+=mounted['metatiles'];graphics=mounted['graphics']
+    value=dict(original,width=width,height=height,blocks=blocks,extra=extra,custom_tilesets=mounts,graphics=graphics,metatiles=generated,border_fill=border_fill if border_fill is not None else original.get('border_fill'),tileset=studio_layouts.signature(info))
+    studio_layouts.put(ROOT,name,value)
     return map_revision(info)
 
 
@@ -315,3 +383,31 @@ def save_prefab(name, label, pattern, expected):
     else:
         temp=path.with_suffix('.studio-tmp');temp.write_bytes(payload);temp.replace(path)
     return prefab_library(info)
+
+
+def mount_asset(name,layout,bundle_id,bundle=None):
+    if source_project(name):raise ValueError('洞穴源图层使用专用组件；自制图块请用于普通地图')
+    info=map_info(name);value=json.loads(json.dumps(layout));extra=value.get('extra',[])
+    old=studio_assets.compile_mounts(info,extra,value.get('custom_tilesets',[]))
+    bundle=studio_assets.read(ROOT,bundle_id)['value'] if bundle is None else bundle;studio_assets.validate(bundle)
+    if bundle['id']!=bundle_id:raise ValueError('素材集标识不一致')
+    bundle={k:v for k,v in bundle.items() if k!='sprites'};bundle['sprites']=[]
+    mounts=[b for b in value.get('custom_tilesets',[]) if b['id']!=bundle_id]+[bundle]
+    new=studio_assets.compile_mounts(info,extra,mounts)
+    new_ids={(p['id'],k):v for p in new['packs'] for k,v in p['metatiles'].items()}
+    old_ids={v:(p['id'],k) for p in old['packs'] for k,v in p['metatiles'].items()}
+    for i,b in enumerate(value['blocks']):
+        if b&1023 in old_ids:
+            key=old_ids[b&1023]
+            if key not in new_ids:raise ValueError('素材更新删除了地图仍在使用的元瓦片，请先替换地图中的引用')
+            value['blocks'][i]=(b&~1023)|new_ids[key]
+    value['custom_tilesets']=mounts
+    image,valid=atlas(info,extra,mounts=mounts)
+    return dict(value=value,atlas=png(image),valid=valid,custom_start=new['start'],custom_packs=new['packs'])
+
+
+def preview_mounts(name,value):
+    info=map_info(name);mounts=value.get('custom_tilesets',[])
+    mounted=studio_assets.compile_mounts(info,value.get('extra',[]),mounts) if mounts else None
+    image,valid=atlas(info,mounts=mounts)
+    return dict(atlas=png(image),valid=valid,custom_start=mounted['start'] if mounted else 1024,custom_packs=mounted['packs'] if mounted else [])

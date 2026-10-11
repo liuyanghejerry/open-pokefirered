@@ -132,6 +132,42 @@ pub struct GameMap {
     events_json: &'static str,
 }
 
+// Saved Studio layouts are authoring source, independent of generated assets.
+#[derive(serde::Deserialize)]
+struct StudioMetatile { entries: [u16; 8], attributes: u32 }
+#[derive(serde::Deserialize)]
+struct StudioPalette { bank: usize, colors: Vec<[u8; 4]> }
+#[derive(serde::Deserialize)]
+struct StudioGraphics { tiles: Vec<Vec<u8>>, palettes: Vec<StudioPalette> }
+#[derive(serde::Deserialize)]
+struct StudioLayout {
+    #[serde(default)]
+    graphics: Option<StudioGraphics>,
+    #[serde(default)]
+    source_project: Option<String>,
+    #[serde(default)]
+    width: usize,
+    #[serde(default)]
+    height: usize,
+    #[serde(default)]
+    blocks: Vec<u16>,
+    #[serde(default)]
+    events_json: Option<String>,
+    #[serde(default)]
+    metatiles: Vec<StudioMetatile>,
+    #[serde(default)]
+    border_fill: Option<u16>,
+}
+fn studio_layouts() -> &'static std::collections::HashMap<String, StudioLayout> {
+    static CACHE: std::sync::OnceLock<std::collections::HashMap<String, StudioLayout>> = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| {
+        #[derive(serde::Deserialize)]
+        struct Document { maps: std::collections::HashMap<String, StudioLayout> }
+        serde_json::from_str::<Document>(include_str!("../../../assets/editor/map-layouts.json"))
+            .expect("Studio map layouts parse").maps
+    })
+}
+
 // ── parsing helpers ──────────────────────────────────────────────────────────
 
 fn parse_u16_le(raw: &[u8]) -> Vec<u16> {
@@ -190,6 +226,37 @@ fn parse_metatiles(mt_raw: &[u8], attr_raw: &[u8]) -> Vec<Metatile> {
 // ── public API ────────────────────────────────────────────────────────────────
 
 impl GameMap {
+    fn apply_studio_layout(&mut self, layout: &'static StudioLayout) {
+        if layout.source_project.is_some() {
+            if let Some(events) = &layout.events_json { self.events_json = events; }
+            return;
+        }
+        assert!((1..=255).contains(&layout.width) && (1..=255).contains(&layout.height));
+        assert!(layout.width * layout.height <= 16384);
+        assert_eq!(layout.blocks.len(), layout.width * layout.height);
+        if let Some(graphics) = &layout.graphics {
+            for tile in &graphics.tiles {
+                assert_eq!(tile.len(),64);assert!(tile.iter().all(|v| *v < 16));
+                self.tiles.push(tile.as_slice().try_into().unwrap());
+            }
+            assert!(self.tiles.len() <= 1024);
+            for pal in &graphics.palettes {
+                assert!(pal.bank < NUM_PALETTES);assert_eq!(pal.colors.len(),16);
+                for (i,c) in pal.colors.iter().enumerate() { self.palettes[pal.bank][i]=Rgba::new(c[0],c[1],c[2],c[3]); }
+            }
+        }
+        self.width = layout.width;
+        self.height = layout.height;
+        self.map = layout.blocks.clone();
+        if let Some(fill) = layout.border_fill { self.border = vec![fill]; self.border_w = 1; self.border_h = 1; }
+        for tile in &layout.metatiles {
+            let a = tile.attributes;
+            self.secondary_metatiles.push(Metatile {entries: tile.entries, layer: match (a >> 29) & 3 {1 => LayerType::Covered, 2 => LayerType::Split, _ => LayerType::Normal}, behavior: (a & 0x1ff) as u16, encounter: ((a >> 24) & 7) as u8});
+        }
+        assert!(self.secondary_metatiles.len() <= 384);
+        if let Some(events) = &layout.events_json { self.events_json = events; }
+    }
+
     /// Door ids belong to their tileset; Johto's generated ids overlap ROM ids.
     pub fn door_anim(&self, metatile_id: u16) -> Option<&'static crate::doors_gen::DoorAnim> {
         if self.secondary_tileset == "gTileset_Johto" {
@@ -357,7 +424,7 @@ impl GameMap {
             "border dimensions do not match assets: {}",
             f.name,
         );
-        Self {
+        let mut result = Self {
             name: f.name,
             width: f.width,
             height: f.height,
@@ -374,7 +441,11 @@ impl GameMap {
             border_w: f.border_width,
             border_h: f.border_height,
             events_json: f.events,
+        };
+        if let Some(layout) = studio_layouts().get(f.name) {
+            result.apply_studio_layout(layout);
         }
+        result
     }
 
     #[inline]
@@ -727,6 +798,54 @@ pub fn dunsparce_dugout_diff() -> &'static [(u16, u16, u16)] {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn studio_layout_updates_runtime_grid_border_events_and_metatiles() {
+        let mut map = super::GameMap::load("PalletTown").unwrap();
+        let extra_id = 640 + map.secondary_metatiles.len();
+        let entries = map.primary_metatiles[299].entries;
+        let layout = Box::leak(Box::new(super::StudioLayout {
+            source_project: None, graphics: None, width: 3, height: 2, blocks: vec![1, 1, 1, 1, 1, extra_id as u16],
+            border_fill: Some(0x3001), events_json: Some("{\"objects\":[],\"warps\":[]}".into()),
+            metatiles: vec![super::StudioMetatile { entries, attributes: 0x10 }],
+        }));
+        map.apply_studio_layout(layout);
+        assert_eq!((map.map_width(),map.map_height()),(3,2));
+        assert_eq!(map.block_at(2,1),extra_id as u16);
+        assert_eq!(map.block_at(3,1),0x3001);
+        assert_eq!(map.secondary_metatiles.last().unwrap().entries,entries);
+        assert_eq!(map.secondary_metatiles.last().unwrap().behavior,0x10);
+        assert_eq!(map.events_json(),"{\"objects\":[],\"warps\":[]}");
+    }
+
+    #[test]
+    fn studio_custom_graphics_append_and_source_overlay_preserves_terrain() {
+        let mut map = super::GameMap::load("PalletTown").unwrap();
+        let old_tiles = map.tiles.len();
+        let first_tile = map.tiles[0];
+        let layout = Box::leak(Box::new(super::StudioLayout {
+            source_project: None,
+            graphics: Some(super::StudioGraphics {
+                tiles: vec![vec![7;64]],
+                palettes: vec![super::StudioPalette {bank:12,colors:vec![[80,120,160,255];16]}],
+            }),
+            width:1,height:1,blocks:vec![1],border_fill:None,events_json:None,metatiles:vec![],
+        }));
+        map.apply_studio_layout(layout);
+        assert_eq!(map.tiles.len(),old_tiles+1);
+        assert_eq!(map.tiles[0],first_tile);
+        assert_eq!(map.tiles[old_tiles],[7;64]);
+        assert_eq!(map.palettes[12][1],Rgba::new(80,120,160,255));
+        let overlay = Box::leak(Box::new(super::StudioLayout {
+            source_project:Some("slowpoke-well".into()),graphics:None,
+            width:0,height:0,blocks:vec![],metatiles:vec![],border_fill:None,
+            events_json:Some("{\"objects\":[]}".into()),
+        }));
+        map.apply_studio_layout(overlay);
+        assert_eq!((map.map_width(),map.map_height()),(1,1));
+        assert_eq!(map.block_at(0,0),1);
+        assert_eq!(map.events_json(),"{\"objects\":[]}");
+    }
+
     use super::*;
 
     #[test]
