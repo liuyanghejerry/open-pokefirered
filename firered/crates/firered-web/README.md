@@ -129,16 +129,13 @@ cargo run -p firered-web
 <http://127.0.0.1:8080/studio/>。整合地图工坊、全地图浏览与画笔、NPC/出口、宝可梦、
 招式、训练师、道具、遭遇、脚本参数和对话表单；通过同一构建流程更新本地试玩。
 
-## dotzuki 能力下沉联调分支
+## dotzuki 运行时依赖
 
-当前 `refactor/dotzuki-reuse` 分支通过 `firered/Cargo.toml` 的 workspace
-patch 使用同级目录 `dotzuki-reuse/workspace/crates` 中的引擎、renderer 和
-Web shell。两个仓库需要并排放置；这些路径是发布前的联调配置，上游发布后
-应换成统一的新版本依赖。
+本项目统一使用 crates.io 的 dotzuki 0.9.0，不需要同级 dotzuki checkout 或
+workspace 路径 patch。构建要求 Rust 1.88 或更新版本。
 
 FireRed 显式设置行走/跑步速度为 1/2 像素每帧，使用引擎的速度覆盖与
 剧情位移接口。Web shell 统一缓存帧间短按并在失焦时清空输入，城都入口
-不再安装单独的键盘监听器。`third_party/dotzuki-engine` 暂留作历史对照，
-当前分支构建不使用它，待上游版本发布与接入完成后删除。
+不再安装单独的键盘监听器。旧的 `third_party/dotzuki-engine` 已移除。
 
-原工作区的未提交内容不属于这两个联调分支。此分支按上面的本地预览流程验证。
+修改后按上面的本地预览流程验证。
