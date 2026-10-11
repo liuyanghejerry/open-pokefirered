@@ -70,14 +70,14 @@ def catalog():
     tables = []
     for key, (label, _, _) in TABLES.items():
         tables.append(dict(id=key, label=label, count=len(table_root(key)[3])))
-    tables.append(dict(id='events', label='NPC 与出口', count=sum(not k.startswith('Johto_') for k in map_registry())))
+    tables.append(dict(id='events', label='NPC 与出口', count=len(map_registry())))
     return dict(tables=tables, maps=[dict(id=k, width=v['width'], height=v['height'],
-                generated=k.startswith('Johto_')) for k, v in map_registry().items()])
+                generated=k.startswith('Johto_'),custom=bool(v.get('template_map'))) for k, v in map_registry().items()])
 
 
 def records(table):
     if table == 'events':
-        return [dict(id=k,label=k) for k in map_registry() if not k.startswith('Johto_')]
+        return [dict(id=k,label=k) for k in map_registry()]
     source = table_root(table)[3]
     if table == 'trainers':
         used=studio_links.trainer_usage(ROOT)
@@ -186,7 +186,7 @@ def save_record(table, key, value, expected):
                 if dest and dest != 'MAP_DYNAMIC' and (dest,event.get('dest_warp_id'))!=(previous.get('dest_map_name'),previous.get('dest_warp_id')):
                     registry=map_registry()
                     if dest not in registry: raise ValueError('未知目标地图')
-                    warps=json.loads(registry[dest]['events'].read_text()).get('warps',[])
+                    dest_layout=studio_layouts.effective(ROOT,dest,registry[dest]);warps=json.loads(dest_layout.get('events_json') or registry[dest]['events'].read_text()).get('warps',[])
                     # -1/255 are runtime dynamic warp sentinels.
                     warp=event.get('dest_warp_id',-1)
                     if warp not in (-1,255) and not 0<=warp<len(warps): raise ValueError('目标出口编号不存在')
@@ -220,12 +220,18 @@ def map_registry():
             name = re.search(r'name:\s*"([^"]+)"', block)
             if not name: continue
             row = {k:int(re.search(r'\b'+k+r':\s*(\d+)', block)[1]) for k in ('width','height')}
-            row['name']=name[1]
+            row['name']=name[1];row['show_map_name']=bool(re.search(r'show_map_name:\s*true',block))
             for key in ('primary_tileset','secondary_tileset'):
                 row[key]=re.search(key+r':\s*"([^"]+)"',block)[1]
             for field, path in re.findall(r'(\w+):\s*include_(?:bytes|str)!\("([^"]+)"\)', block):
                 row[field] = (source.parent/path).resolve()
             result[name[1]] = row
+    native=dict(result)
+    for name,layer in studio_layouts.document(ROOT)['maps'].items():
+        template=layer.get('template_map')
+        if template:
+            if name in native or template not in native:raise ValueError('自制地图模板或标识无效：'+name)
+            result[name]=dict(native[template],name=name,width=layer['width'],height=layer['height'],template_map=template)
     return result
 
 
@@ -411,3 +417,16 @@ def preview_mounts(name,value):
     mounted=studio_assets.compile_mounts(info,value.get('extra',[]),mounts) if mounts else None
     image,valid=atlas(info,mounts=mounts)
     return dict(atlas=png(image),valid=valid,custom_start=mounted['start'] if mounted else 1024,custom_packs=mounted['packs'] if mounted else [])
+
+
+def create_map(name,template,width,height,fill):
+    if not isinstance(name,str) or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,79}',name):raise ValueError('地图标识使用英文字母开头、字母数字或下划线，最长 80 字符')
+    registry=map_registry()
+    if name in registry:raise FileExistsError('地图标识已存在')
+    if template not in registry or registry[template].get('template_map'):raise ValueError('请选择一个原生地图作为素材模板')
+    if any(type(n) is not int or not 1<=n<=255 for n in (width,height)) or width*height>16384:raise ValueError('地图宽高应为 1–255，总格数最多 16384')
+    info=registry[template];_,valid=atlas(info)
+    if type(fill) is not int or not 0<=fill<=65535 or fill&1023 not in valid:raise ValueError('填充图块不在所选素材模板中')
+    value=dict(template_map=template,width=width,height=height,blocks=[fill]*(width*height),extra=[],custom_tilesets=[],metatiles=[],border_fill=fill,tileset=studio_layouts.signature(info),events_json=json.dumps(dict(objects=[],warps=[],coord_events=[],bg_events=[],connections=[])))
+    studio_layouts.put(ROOT,name,value)
+    return dict(id=name)

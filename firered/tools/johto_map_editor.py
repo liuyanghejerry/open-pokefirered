@@ -15,6 +15,8 @@ import firered_studio as studio
 import studio_assistant as assistant
 import studio_content_tools as content
 import studio_images
+import studio_regions
+import studio_world_map
 
 WEB = ROOT / 'crates/firered-web'
 LOCK = threading.RLock()
@@ -24,6 +26,7 @@ JOB = dict(running=False, phase='尚未构建', error=None)
 
 def export_game_assets():
     """Validate the complete tileset budget before writing any game assets."""
+    studio_world_map.validate(studio_world_map.read()["value"])
     import build_johto_maps as compiler
     pending = {}
     for project in PROJECTS:
@@ -82,6 +85,10 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             if url.path.startswith('/api/studio/'):
                 with LOCK:
+                    if url.path=='/api/studio/world-maps':return self.reply(studio_world_map.read())
+                    if url.path=='/api/studio/regions':return self.reply(studio_regions.read())
+                    if url.path=='/api/studio/map-thumbnail':
+                        id=query.get('id',[''])[0];return self.reply(dict(image=studio_regions.thumbnail(id)))
                     if url.path=='/api/studio/assistant-status':return self.reply(assistant.status())
                     if url.path=='/api/studio/assistant-job':return self.reply(assistant.get(query.get('id',[''])[0]))
                     if url.path=='/api/studio/image-drafts':return self.reply(studio_images.drafts(ROOT))
@@ -97,7 +104,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(dict(error='未知编辑接口'),404)
             if url.path=='/studio' or url.path.startswith('/studio/'):
                 name=url.path.removeprefix('/studio').lstrip('/') or 'index.html'
-                allowed={'index.html':'text/html; charset=utf-8','studio.js':'text/javascript; charset=utf-8','related.js':'text/javascript; charset=utf-8','terrain-tools.js':'text/javascript; charset=utf-8','cave-tools.js':'text/javascript; charset=utf-8','pixel-tools.js':'text/javascript; charset=utf-8','assistant.js':'text/javascript; charset=utf-8','map-tools.js':'text/javascript; charset=utf-8','studio.css':'text/css; charset=utf-8'}
+                allowed={'index.html':'text/html; charset=utf-8','studio.js':'text/javascript; charset=utf-8','related.js':'text/javascript; charset=utf-8','terrain-tools.js':'text/javascript; charset=utf-8','cave-tools.js':'text/javascript; charset=utf-8','pixel-tools.js':'text/javascript; charset=utf-8','assistant.js':'text/javascript; charset=utf-8','region-editor.js':'text/javascript; charset=utf-8','map-tools.js':'text/javascript; charset=utf-8','studio.css':'text/css; charset=utf-8'}
                 if name not in allowed:self.send_error(404);return
                 raw=(WEB/'web/studio'/name).read_bytes()
                 self.send_response(200);self.send_header('Content-Type',allowed[name]);self.send_header('Content-Length',str(len(raw)))
@@ -149,6 +156,18 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.reply(content.save_batch(data['drafts']))
             if path=='/api/studio/preview-mounts':
                 with LOCK:return self.reply(studio.preview_mounts(data['id'],data['value']))
+            if path=='/api/studio/save-world-maps':
+                with LOCK:
+                    if JOB['running']:raise FileExistsError('正在构建，请稍后保存地区大地图')
+                    return self.reply(studio_world_map.save(data['value'],data['revision']))
+            if path=='/api/studio/save-regions':
+                with LOCK:
+                    if JOB['running']:raise FileExistsError('正在构建，请稍后保存区域')
+                    return self.reply(studio_regions.save(data['value'],data['revision']))
+            if path=='/api/studio/create-map':
+                with LOCK:
+                    if JOB['running']:raise FileExistsError('正在构建，请稍后新建地图')
+                    return self.reply(studio.create_map(data['id'],data['template'],data['width'],data['height'],data['fill']))
             if path=='/api/studio/validate-asset':
                 return self.reply(dict(valid=bool(studio.studio_assets.validate(data['value']))))
             if path=='/api/studio/save-asset':

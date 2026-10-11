@@ -1,3 +1,4 @@
+import {createRegionEditor} from './region-editor.js';
 import {createAssistant} from './assistant.js';
 import {relatedEditor} from './related.js';
 const $ = id => document.getElementById(id);
@@ -7,6 +8,7 @@ const state = {activity:'maps', entries:[], selected:null, value:null, baseline:
 const cave=globalThis.StudioCave?.create({state,$,message,render,dirty,beginChange});
 let pixelMapTarget=null;
 const pixels=globalThis.StudioPixels?.create({container:$('pixel-editor'),api,mount:mountPixelAsset,message});
+const regions=createRegionEditor({container:$('region-editor'),api,message,newMap:newMapDialog,openMap:async(id,events=false)=>{await activate(events?'events':'maps');await load(state.entries.find(e=>e.id===id));},header:{save:$('save'),undo:$('undo'),redo:$('redo'),dirty:$('dirty')}});
 const locked = new Set(['name','id','local_id','graphics_id','movement_type','script','flag','trainer_type','gap','runnable']);
 const labels = {base_hp:'HP',base_atk:'攻击',base_def:'防御',base_speed:'速度',base_spatk:'特攻',base_spdef:'特防',catch_rate:'捕获率',exp_yield:'经验',types:'属性',abilities:'特性',party:'队伍',species:'宝可梦',moves:'招式',level:'等级',power:'威力',accuracy:'命中率',price:'价格',description:'说明',display:'显示名称',name:'标识',stmts:'指令',mons:'遭遇槽位',rate:'遭遇率',min_level:'最低等级',max_level:'最高等级'};
 function message(text) { $('status').textContent=text; }
@@ -133,10 +135,12 @@ async function load(entry){
 }
 async function activate(id,project=null){
  if(state.map)pixelMapTarget=state.selected;pixels?.stop();$('pixel-editor').hidden=id!=='assets';
+ $('region-editor').hidden=id!=='regions';document.body.classList.toggle('region-mode',id==='regions');
  document.body.classList.remove('map-mode');document.body.classList.toggle('pixel-mode',id==='assets');
  ++state.generation;state.activity=id;$('show-reserved-label').hidden=id!=='trainers';$('context-panel').hidden=true;state.stroke=null;state.hover=null;state.selected=null;state.map=null;state.value=null;state.baseline=null;state.undo=[];state.redo=[];state.dirty=false;
  for(const b of $('activities').children)b.classList.toggle('active',b.dataset.id===id);
- $('browser').hidden=false;$('content').hidden=true;$('empty').hidden=false;$('save').disabled=true;$('undo').disabled=true;$('redo').disabled=true;$('dirty').textContent='';
+ $('new-map').hidden=id!=='maps';$('browser').hidden=false;$('content').hidden=true;$('empty').hidden=false;$('save').disabled=true;$('undo').disabled=true;$('redo').disabled=true;$('dirty').textContent='';
+ if(id==='regions'){$('browser').hidden=true;$('empty').hidden=true;await regions.open();return;}
  if(id==='assets'){$('browser').hidden=true;$('empty').hidden=true;await pixels?.open();return;}
  $('browser-title').textContent=id==='maps'?'全地图':state.catalog.tables.find(t=>t.id===id).label;$('search').value='';
  const generation=state.generation;
@@ -158,9 +162,10 @@ async function openMapContext(group,index){
  }catch(e){message(e.message);}
 }
 
-$('undo').onclick=()=>{if(!state.undo.length)return;state.redo.push(clone(state.value));state.value=state.undo.pop();render();};
-$('redo').onclick=()=>{if(!state.redo.length)return;state.undo.push(clone(state.value));state.value=state.redo.pop();render();};
+$('undo').onclick=()=>{if(state.activity==='regions')return regions.undo();if(!state.undo.length)return;state.redo.push(clone(state.value));state.value=state.undo.pop();render();};
+$('redo').onclick=()=>{if(state.activity==='regions')return regions.redo();if(!state.redo.length)return;state.undo.push(clone(state.value));state.value=state.redo.pop();render();};
 $('save').onclick=async()=>{
+ if(state.activity==='regions')return regions.save();
  const activity=state.activity,selected=state.selected,generation=state.generation,value=clone(state.value),expected=state.revision;
  try{const result=await api(state.map?'save-map':'save-record',state.map?{id:selected,...value,revision:expected}:{table:activity,id:selected,value,revision:expected});
  if(generation===state.generation){state.revision=result.revision;state.baseline=value;if(value.source_document)localStorage.removeItem('johto.map-editor.draft.v1.'+value.source_document.id);dirty();}message('已保存；构建试玩后游戏使用新内容');}catch(e){message(e.message);}
@@ -338,8 +343,8 @@ window.addEventListener('keydown',e=>{
  const tool={n:'paint',b:'fill',r:'rect',e:'picker',p:'inspect',m:'pan'}[e.key.toLowerCase()];if(tool){e.preventDefault();$('tool').value=tool;}
  for(const [key,id]of [['c','cursor-outline'],['v','player-view']])if(e.key.toLowerCase()===key){e.preventDefault();$(id).checked=!$(id).checked;paintMap();}
 });
-window.addEventListener('beforeunload',e=>{if(state.dirty){e.preventDefault();e.returnValue='';}});
-(async()=>{try{state.catalog=await api('catalog');for(const [id,label] of [['maps','地图制作'],['assets','像素素材'],...state.catalog.tables.filter(t=>t.id!=='dex').map(t=>[t.id,t.label])]){const button=document.createElement('button');button.textContent=label;button.dataset.id=id;button.onclick=()=>activate(id).catch(e=>message(e.message));$('activities').append(button);}await activate('maps');}catch(e){message(e.message);}})();
+window.addEventListener('beforeunload',e=>{if(state.dirty||regions.dirty()){e.preventDefault();e.returnValue='';}});
+(async()=>{try{state.catalog=await api('catalog');for(const [id,label] of [['maps','地图制作'],['regions','区域编辑'],['assets','像素素材'],...state.catalog.tables.filter(t=>t.id!=='dex').map(t=>[t.id,t.label])]){const button=document.createElement('button');button.textContent=label;button.dataset.id=id;button.onclick=()=>activate(id).catch(e=>message(e.message));$('activities').append(button);}await activate('maps');}catch(e){message(e.message);}})();
 
 async function mountPixelAsset(bundle,kind,item){
  if(!pixelMapTarget)throw Error('请先在地图制作中选择一张地图，再将素材用于该地图');
@@ -385,3 +390,13 @@ async function saveContent(drafts){const values=[];for(const d of drafts)values.
 async function openContent(d){await activate(d.table);if(d.table==='assets'){await pixels.load(d.id);return;}const entry=state.entries.find(e=>e.id===d.id);if(!entry)throw Error('未找到内容');await load(entry);}
 const assistant=createAssistant({api,context:contentContext,apply:applyContent,undo:undoContent,save:saveContent,openTarget:openContent,importImage:async d=>{await activate('assets');await pixels.importDraft(d);},message});
 $('assistant-open').onclick=assistant.toggle;
+
+function newMapDialog(){
+ const templates=state.catalog.maps.filter(m=>!m.custom);$('map-templates').replaceChildren(...templates.map(m=>{const o=document.createElement('option');o.value=m.id;return o;}));
+ $('new-map-template').value=templates.some(m=>m.id===state.selected)?state.selected:'PalletTown';$('new-map-id').value='';$('new-map-error').textContent='';$('new-map-dialog').showModal();$('new-map-id').focus();
+}
+$('new-map').onclick=newMapDialog;$('close-new-map').onclick=()=>$('new-map-dialog').close();
+$('new-map-form').onsubmit=async e=>{e.preventDefault();$('confirm-new-map').disabled=true;try{
+ const d=await api('create-map',{id:$('new-map-id').value.trim(),template:$('new-map-template').value.trim(),width:Number($('new-map-width').value),height:Number($('new-map-height').value),fill:Number($('new-map-fill').value)|(Number($('new-map-elevation').value)<<12)|($('new-map-blocked').checked?3072:0)});
+ state.catalog=await api('catalog');$('new-map-dialog').close();await activate('maps');await load(state.entries.find(m=>m.id===d.id));message('新地图已创建；可绘制地形，并从区域总览连接到其他地图。');
+ }catch(e){$('new-map-error').textContent=e.message;}finally{$('confirm-new-map').disabled=false;}};
