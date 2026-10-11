@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source "${FIRERED_MOBILE_HOME:-$HOME/.local/share/firered-mobile}/harmony-env.sh"
+export OHOS_NATIVE_HOME="$DEVECO_SDK_HOME/default/openharmony/native"
+export CC_aarch64_unknown_linux_ohos="$PWD/scripts/ohos-clang.sh"
+export CXX_aarch64_unknown_linux_ohos="$PWD/scripts/ohos-clang.sh"
+export AR_aarch64_unknown_linux_ohos="$OHOS_NATIVE_HOME/llvm/bin/llvm-ar"
+export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER="$PWD/scripts/ohos-clang.sh"
+cargo build --locked -j 4 -p firered-mobile --profile mobile --target aarch64-unknown-linux-ohos --target-dir target/harmony-app
+mkdir -p mobile/harmony/entry/libs/arm64-v8a
+cp target/harmony-app/aarch64-unknown-linux-ohos/mobile/libfirered_mobile.so mobile/harmony/entry/libs/arm64-v8a/
+cd mobile/harmony
+ohpm install --all
+hvigorw --mode module -p product=default -p module=entry@default assembleHap --no-daemon

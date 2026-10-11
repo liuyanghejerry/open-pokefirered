@@ -12,3 +12,21 @@ firered/docs/audits/item-animation-capture/
 firered/third_party/dotzuki-engine/.cargo-ok
 firered/third_party/dotzuki-engine/.cargo_vcs_info.json
 firered/third_party/dotzuki-engine/Cargo.lock
+
+# Mobile signing material and packaged binaries stay outside version control.
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.pem
+*.key
+*.cer
+*.csr
+*.p7b
+*.mobileprovision
+*.apk
+*.aab
+*.hap
+*.hsp
+**/store-password.txt
+**/signing/

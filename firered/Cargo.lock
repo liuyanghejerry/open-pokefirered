@@ -966,6 +966,7 @@ dependencies = [
  "serde_json",
  "web-sys",
  "web-time",
+ "winit",
 ]
 
 [[package]]
@@ -976,6 +977,15 @@ dependencies = [
  "dotzuki-renderer",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "firered-mobile"
+version = "0.1.0"
+dependencies = [
+ "dotzuki-engine",
+ "dotzuki-renderer",
+ "firered-app",
 ]
 
 [[package]]
