@@ -12,18 +12,11 @@ version = "0.1.0"
 edition = "2021"
 
 [workspace.dependencies]
-dotzuki-engine = "0.8.2"
-dotzuki-renderer = "0.8.2"
-dotzuki-app = "0.8.2"
+dotzuki-engine = "0.9.0"
+dotzuki-renderer = "0.9.0"
+dotzuki-app = "0.9.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-
-# Integration branch: exercise the sibling dotzuki worktree before its release.
-# Keep the source override at workspace scope so every consumer uses one engine.
-[patch.crates-io]
-dotzuki-engine = { path = "../../dotzuki-reuse/workspace/crates/dotzuki-engine" }
-dotzuki-renderer = { path = "../../dotzuki-reuse/workspace/crates/dotzuki-renderer" }
-dotzuki-web = { path = "../../dotzuki-reuse/workspace/crates/dotzuki-web" }
 
 # M923: a release-shaped profile with the arithmetic checks on.  The emulator
 # drives build `--release` (scripts/frlg.py), where a wrapping subtraction is
