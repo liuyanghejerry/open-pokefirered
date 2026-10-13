@@ -19,17 +19,19 @@ public final class MainActivity extends Activity {
     private final byte[] rgba = new byte[240 * 160 * 4];
     private final ByteBuffer buffer = ByteBuffer.wrap(rgba);
     private long engine, nextFrame, fpsSince;
-    private int mask, taps, count;
-    private boolean active;
+    private int mask, count;
+    private boolean active, editing, focused;
+    private GamepadView controls;
     private GameView screen;
     private TextView status;
     private final Runnable tick = new Runnable() {
         public void run() {
-            if (!active || engine == 0) return;
-            if (frame(engine, mask | taps, rgba) != 0) {
-                active = false; status.setText("Game engine stopped"); return;
+            if (!active || !focused || editing || engine == 0) return;
+            if (frame(engine, mask, rgba) != 0) {
+                destroy(engine); engine = 0; updatePlayback();
+                status.setText("Game engine stopped"); return;
             }
-            taps = 0; buffer.rewind(); screen.bitmap.copyPixelsFromBuffer(buffer); screen.invalidate();
+            buffer.rewind(); screen.bitmap.copyPixelsFromBuffer(buffer); screen.invalidate();
             long now = android.os.SystemClock.uptimeMillis();
             count++;
             if (now - fpsSince >= 1000) {
@@ -45,56 +47,48 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(20,24,32));
-        root.setOnApplyWindowInsetsListener((view, insets) -> {
-            view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom()); return insets;
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION |
+            View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        FrameLayout root = new FrameLayout(this);
+        screen = new GameView(); screen.setContentDescription("Game framebuffer");
+        root.addView(screen, new FrameLayout.LayoutParams(-1, -1));
+        controls = new GamepadView(this);
+        controls.setOnInputChanged(bits -> { mask = bits; return kotlin.Unit.INSTANCE; });
+        controls.setOnSettingsChanged(visible -> {
+            editing = visible; updatePlayback(); return kotlin.Unit.INSTANCE;
         });
-        status = new TextView(this); status.setTextColor(Color.WHITE); status.setGravity(Gravity.CENTER);
-        status.setText("FireRed Native"); root.addView(status);
-        LinearLayout modes = new LinearLayout(this);
-        for (int i=0; i<2; i++) {
-            final int mode=i; Button button = new Button(this); button.setText(i==0?"FireRed":"Johto");
-            button.setOnClickListener(v -> startGame(mode));
-            modes.addView(button,new LinearLayout.LayoutParams(0,(int)(48*getResources().getDisplayMetrics().density),1));
-        }
-        root.addView(modes); screen=new GameView(); screen.setContentDescription("Game framebuffer");
-        root.addView(screen,new LinearLayout.LayoutParams(-1,0,1));
-        addRow(root,new String[]{"↑","A","B"},new int[]{64,1,2});
-        addRow(root,new String[]{"←","↓","→"},new int[]{32,128,16});
-        addRow(root,new String[]{"SELECT","START"},new int[]{4,8});
+        root.addView(controls, new FrameLayout.LayoutParams(-1, -1));
+        controls.setOnGameSelected(mode -> { startGame(mode); return kotlin.Unit.INSTANCE; });
+        status = new TextView(this); status.setTextColor(Color.WHITE); status.setText("FireRed Native");
+        FrameLayout.LayoutParams statusLayout = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        statusLayout.bottomMargin = (int)(24 * getResources().getDisplayMetrics().density);
+        root.addView(status, statusLayout);
         setContentView(root); startGame(getIntent().getIntExtra("mode",0));
     }
-    private void addRow(LinearLayout root,String[] labels,int[] bits) {
-        LinearLayout row=new LinearLayout(this);
-        for(int i=0;i<labels.length;i++) {
-            Button button=new Button(this); button.setText(labels[i]); final int bit=bits[i];
-            button.setOnTouchListener((v,e)-> {
-                switch(e.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN: mask|=bit; taps|=bit; break;
-                    case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL: mask&=~bit; break;
-                }
-                return true;
-            });
-            row.addView(button,new LinearLayout.LayoutParams(0,(int)(56*getResources().getDisplayMetrics().density),1));
-        }
-        root.addView(row);
+    private void updatePlayback() {
+        handler.removeCallbacks(tick);
+        if (controls != null) controls.releaseAll();
+        mask = 0; nextFrame = System.nanoTime();
+        fpsSince = android.os.SystemClock.uptimeMillis(); count = 0;
+        if (active && focused && !editing && engine != 0) handler.post(tick);
     }
     private void startGame(int mode) {
-        handler.removeCallbacks(tick); mask=0; taps=0;
+        handler.removeCallbacks(tick); controls.releaseAll(); mask=0;
         if(engine!=0) { destroy(engine); engine=0; }
         engine=create(getFilesDir().getAbsolutePath(),mode);
         if(engine==0) { status.setText("Unable to initialize game"); return; }
         fpsSince=android.os.SystemClock.uptimeMillis(); count=0; nextFrame=System.nanoTime();
-        if(active) handler.post(tick);
+        updatePlayback();
     }
-    @Override protected void onResume() {
-        super.onResume(); active=true; mask=0; taps=0; nextFrame=System.nanoTime();
-        fpsSince=android.os.SystemClock.uptimeMillis(); count=0; handler.post(tick);
+    @Override protected void onResume() { super.onResume(); active=true; updatePlayback(); }
+    @Override protected void onPause() { active=false; updatePlayback(); super.onPause(); }
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus); focused=hasFocus; updatePlayback();
     }
-    @Override protected void onPause() { active=false; mask=0; taps=0; handler.removeCallbacks(tick); super.onPause(); }
-    @Override protected void onDestroy() { handler.removeCallbacks(tick); if(engine!=0) {destroy(engine);engine=0;} super.onDestroy(); }
+    @Override protected void onDestroy() {
+        active=false; updatePlayback(); if(engine!=0) {destroy(engine);engine=0;} super.onDestroy();
+    }
     private final class GameView extends View {
         final Bitmap bitmap=Bitmap.createBitmap(240,160,Bitmap.Config.ARGB_8888);
         final Paint paint=new Paint();

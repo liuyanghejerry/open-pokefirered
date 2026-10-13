@@ -30,3 +30,8 @@ firered/third_party/dotzuki-engine/Cargo.lock
 *.hsp
 **/store-password.txt
 **/signing/
+
+# Local Xcode user state and build products.
+**/xcuserdata/
+**/*.xcuserstate
+**/DerivedData/

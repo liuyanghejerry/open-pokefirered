@@ -1,4 +1,4 @@
-//! C ABI shared by JNI and HarmonyOS N-API shells. All game work stays on
+//! C ABI shared by JNI, HarmonyOS N-API and UIKit shells. All game work stays on
 //! one worker with a generous stack; platform callbacks never open Winit.
 use dotzuki_engine::{
     render::{FrameBuffer, Rgba},
