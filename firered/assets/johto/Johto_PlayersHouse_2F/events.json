@@ -1,0 +1,13 @@
+{
+  "warps": [
+    {
+      "x": 10,
+      "y": 2,
+      "dest_map_name": "Johto_PlayersHouse_1F",
+      "dest_warp_id": 2
+    }
+  ],
+  "objects": [],
+  "bg_events": [],
+  "connections": []
+}

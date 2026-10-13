@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>地图工坊 · 城都 MVP</title><link rel="stylesheet" href="/editor/editor.css"></head>
+<body>
+<header><a class="brand" href="/?mode=johto">◈ 城都 <span>地图工坊</span></a><select id="project" aria-label="编辑项目"></select><span id="dirty" class="badge">载入中</span><div class="actions"><a href="/studio/" target="_top">游戏编辑器 ↗</a><button id="undo" title="Ctrl+Z">撤销</button><button id="redo" title="Ctrl+Shift+Z">重做</button><button id="save">保存源文件</button><button id="build" class="primary">保存并更新试玩</button><a href="/?mode=johto">返回试玩 ↗</a></div></header>
+<main>
+<aside class="tools">
+<h2>制作工具</h2>
+<section id="cave-tools">
+<label>地形 / 图层<select id="material"><option value=".">地面 · 16px</option><option value="#">底层岩石 · 16px</option><option value="~">水域 · 16px</option><option value="upper">上层岩台 · 8px</option><option value="erase-upper">擦除上层 · 8px</option></select></label>
+<details open><summary>原生素材库</summary><div id="materials" class="material-library"></div></details>
+<label class="check"><input id="smart-upper" type="checkbox" checked>上层使用完整岩台笔刷</label>
+<div class="tool-group" id="tool-group"><button data-tool="brush" class="selected">画笔 B</button><button data-tool="rect">矩形 R</button><button data-tool="fill">填充 G</button><button data-tool="picker">吸管 I</button></div>
+<button id="repair-upper" class="wide">修整过窄 / 无支承岩台</button>
+<button id="generate-upper" class="wide">根据岩层生成上层</button>
+<label>转角组件<select id="corner-mode"><option value="legacy">原有规则 · 对照</option><option value="native">原生完整内外角</option></select></label>
+<p class="hint">完整岩台笔刷使用 48×32px 范围，按 8px 移动；最终轮廓对齐完整 16px 岩壁组件。红色标记表示放不下原生岩壁的网格，预览与导出均略去；可修整或扩大该区域。地形变化后可重新生成，再手动调整。出口、B2F 岩石及 NPC 坐标保留。</p>
+<label class="check"><input type="checkbox" id="collision">显示地面与阻挡</label>
+<label class="check"><input type="checkbox" id="upper-overlay">显示上层占地</label>
+</section>
+<section id="building-tools" hidden>
+<label>建筑方案<select id="house-style"><option value="legacy">原有建筑 · 对照</option><option value="components">可编辑组件方案</option></select></label>
+<label>屋顶瓦片行距<select id="roof-course"><option value="4">4 像素</option><option value="5">5 像素</option><option value="6">6 像素</option></select></label>
+<p class="hint">右侧直接编辑组件像素。三栋建筑共同预览，门的位置与人物尺度保持固定。更改调色板会影响整组建筑。</p>
+</section>
+<hr><h3>项目文件</h3><button id="export" class="wide">导出 JSON</button><button id="import" class="wide">导入 JSON</button><input id="import-file" type="file" accept="application/json,.json" hidden><button id="reload" class="wide subtle">重新载入已保存版本</button><p class="hint">草稿自动保存在本浏览器。保存只更新源文件；“更新试玩”才导出资源并构建游戏。</p>
+</aside>
+<section class="workspace">
+<div class="viewbar"><div class="tabs"><button id="map-tab" class="selected">地图预览</button><button id="lab-tab">转角样板</button></div><select id="lab-shape" aria-label="边界样板" hidden><option value="elbow">L 形内外角</option><option value="tee">T 形分支</option><option value="steps">阶梯边界</option><option value="diagonal">斜角接触</option><option value="hole">内部小孔</option><option value="edge">地图边缘</option><option value="thin">窄墙与端头</option></select><label class="check"><input id="grid" type="checkbox" checked>网格</label><label>倍率 <select id="zoom"><option value="1">1×</option><option value="2">2×</option><option value="3" selected>3×</option><option value="4">4×</option><option value="6">6×</option></select></label><span id="coords">—</span></div>
+<div id="viewport"><canvas id="map" aria-label="地图编辑画布" tabindex="0"></canvas></div>
+<footer><span id="status" role="status" aria-live="polite">连接本地地图工具…</span><span id="budget"></span></footer>
+</section>
+<aside class="inspector">
+<section id="part-section" hidden><h2>建筑组件</h2><select id="part" aria-label="建筑组件"></select><div class="pixel-wrap"><canvas id="part-canvas" aria-label="组件像素画布"></canvas></div><div id="palette"></div><label>当前颜色 <input id="color" type="color"></label><p class="hint">点击或拖动绘制；右键使用透明色。一次拖动为一次撤销。</p></section>
+<h2>检查结果</h2><ul id="issues"><li>等待预览</li></ul><h3>参考</h3><a id="reference-link" target="_blank" rel="noopener"><img id="reference" alt="当前项目美术参考"></a><p id="reference-caption" class="hint"></p>
+<details><summary>操作说明</summary><p class="hint">B 画笔 · R 矩形 · G 填充 · I 吸管<br>Ctrl+Z 撤销 · Ctrl+Shift+Z 重做<br>拖动绘制，矩形松开后生效。滚动查看地图。检查错误修复后才能保存。</p></details>
+</aside>
+</main><script type="module" src="/editor/editor.js"></script>
+</body></html>

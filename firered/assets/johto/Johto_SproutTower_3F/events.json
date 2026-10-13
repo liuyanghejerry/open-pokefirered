@@ -1,0 +1,75 @@
+{
+  "warps": [
+    {
+      "x": 10,
+      "y": 14,
+      "dest_map_name": "Johto_SproutTower_2F",
+      "dest_warp_id": 3
+    }
+  ],
+  "objects": [
+    {
+      "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_1",
+      "x": 8,
+      "y": 13,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "We train here with BELLSPROUT.\\nThe stairs wind around the tower."
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_1",
+      "x": 8,
+      "y": 8,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "We train here with BELLSPROUT.\\nThe stairs wind around the tower."
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_1",
+      "x": 10,
+      "y": 2,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "You reached the top of SPROUT TOWER.\\pThank you for exploring this map batch!"
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_1",
+      "x": 11,
+      "y": 11,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "We train here with BELLSPROUT.\\nThe stairs wind around the tower."
+    }
+  ],
+  "bg_events": [
+    {
+      "type": "sign",
+      "x": 8,
+      "y": 1,
+      "text": "A majestic BELLSPROUT statue.",
+      "script": "Johto_Statue"
+    },
+    {
+      "type": "sign",
+      "x": 11,
+      "y": 1,
+      "text": "A majestic BELLSPROUT statue.",
+      "script": "Johto_Statue"
+    },
+    {
+      "type": "sign",
+      "x": 5,
+      "y": 15,
+      "text": "A majestic BELLSPROUT statue.",
+      "script": "Johto_Statue"
+    },
+    {
+      "type": "sign",
+      "x": 14,
+      "y": 15,
+      "text": "A majestic BELLSPROUT statue.",
+      "script": "Johto_Statue"
+    }
+  ],
+  "connections": []
+}

@@ -7,9 +7,12 @@ unless requested.
 ## 网页发布
 
 本项目正式网页是 https://liuyanghejerry.github.io/open-pokefirered/ 。
-用户要求部署、上线或更新网页时，默认更新这个 GitHub Pages 站点，不要以
-localhost 预览代替部署，也不要重新询问平台。用户已授权后续按需主动发起此流程：
-已授权任务需要更新网页时可以直接执行；普通代码改动不自动发布，每次发布说明原因。
+功能开发、材质调整和问题修复默认使用本地 dev server 预览与验证：
+`make -C firered/crates/firered-web serve`，城都入口为
+http://127.0.0.1:8080/?mode=johto 。不要为每次修改自动部署远端。
+
+用户明确要求部署、上线或更新远端正式网页时，默认更新这个 GitHub Pages
+站点，不要以 localhost 预览代替部署，也不要重新询问平台。每次发布说明原因。
 
 使用 `make -C firered/crates/firered-web deploy`，具体流程与失败排查见
 `firered/crates/firered-web/README.md`。仅检查构建用 `deploy-check`。
