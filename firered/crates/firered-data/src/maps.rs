@@ -23,6 +23,15 @@ use std::collections::HashMap;
 use dotzuki_engine::render::Rgba;
 
 use crate::maps_gen::{MapFiles, MAP_ASSETS};
+use crate::johto_maps_gen::JOHTO_MAP_ASSETS;
+
+fn all_map_files() -> impl Iterator<Item = &'static MapFiles> {
+    MAP_ASSETS.iter().chain(JOHTO_MAP_ASSETS.iter())
+}
+
+#[cfg(test)]
+#[path = "johto_map_tests.rs"]
+mod johto_tests;
 
 // ── dimensions / constants shared by every map ──────────────────────────────
 
@@ -123,6 +132,44 @@ pub struct GameMap {
     events_json: &'static str,
 }
 
+// Saved Studio layouts are authoring source, independent of generated assets.
+#[derive(serde::Deserialize)]
+struct StudioMetatile { entries: [u16; 8], attributes: u32 }
+#[derive(serde::Deserialize)]
+struct StudioPalette { bank: usize, colors: Vec<[u8; 4]> }
+#[derive(serde::Deserialize)]
+struct StudioGraphics { tiles: Vec<Vec<u8>>, palettes: Vec<StudioPalette> }
+#[derive(serde::Deserialize)]
+struct StudioLayout {
+    #[serde(default)]
+    template_map: Option<String>,
+    #[serde(default)]
+    graphics: Option<StudioGraphics>,
+    #[serde(default)]
+    source_project: Option<String>,
+    #[serde(default)]
+    width: usize,
+    #[serde(default)]
+    height: usize,
+    #[serde(default)]
+    blocks: Vec<u16>,
+    #[serde(default)]
+    events_json: Option<String>,
+    #[serde(default)]
+    metatiles: Vec<StudioMetatile>,
+    #[serde(default)]
+    border_fill: Option<u16>,
+}
+fn studio_layouts() -> &'static std::collections::HashMap<String, StudioLayout> {
+    static CACHE: std::sync::OnceLock<std::collections::HashMap<String, StudioLayout>> = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| {
+        #[derive(serde::Deserialize)]
+        struct Document { maps: std::collections::HashMap<String, StudioLayout> }
+        serde_json::from_str::<Document>(include_str!("../../../assets/editor/map-layouts.json"))
+            .expect("Studio map layouts parse").maps
+    })
+}
+
 // ── parsing helpers ──────────────────────────────────────────────────────────
 
 fn parse_u16_le(raw: &[u8]) -> Vec<u16> {
@@ -181,10 +228,54 @@ fn parse_metatiles(mt_raw: &[u8], attr_raw: &[u8]) -> Vec<Metatile> {
 // ── public API ────────────────────────────────────────────────────────────────
 
 impl GameMap {
+    fn apply_studio_layout(&mut self, layout: &'static StudioLayout) {
+        if layout.source_project.is_some() {
+            if let Some(events) = &layout.events_json { self.events_json = events; }
+            return;
+        }
+        assert!((1..=255).contains(&layout.width) && (1..=255).contains(&layout.height));
+        assert!(layout.width * layout.height <= 16384);
+        assert_eq!(layout.blocks.len(), layout.width * layout.height);
+        if let Some(graphics) = &layout.graphics {
+            for tile in &graphics.tiles {
+                assert_eq!(tile.len(),64);assert!(tile.iter().all(|v| *v < 16));
+                self.tiles.push(tile.as_slice().try_into().unwrap());
+            }
+            assert!(self.tiles.len() <= 1024);
+            for pal in &graphics.palettes {
+                assert!(pal.bank < NUM_PALETTES);assert_eq!(pal.colors.len(),16);
+                for (i,c) in pal.colors.iter().enumerate() { self.palettes[pal.bank][i]=Rgba::new(c[0],c[1],c[2],c[3]); }
+            }
+        }
+        self.width = layout.width;
+        self.height = layout.height;
+        self.map = layout.blocks.clone();
+        if let Some(fill) = layout.border_fill { self.border = vec![fill]; self.border_w = 1; self.border_h = 1; }
+        for tile in &layout.metatiles {
+            let a = tile.attributes;
+            self.secondary_metatiles.push(Metatile {entries: tile.entries, layer: match (a >> 29) & 3 {1 => LayerType::Covered, 2 => LayerType::Split, _ => LayerType::Normal}, behavior: (a & 0x1ff) as u16, encounter: ((a >> 24) & 7) as u8});
+        }
+        assert!(self.secondary_metatiles.len() <= 384);
+        if let Some(events) = &layout.events_json { self.events_json = events; }
+    }
+
+    /// Door ids belong to their tileset; Johto's generated ids overlap ROM ids.
+    pub fn door_anim(&self, metatile_id: u16) -> Option<&'static crate::doors_gen::DoorAnim> {
+        if self.secondary_tileset == "gTileset_Johto" {
+            crate::johto_doors_gen::JOHTO_DOOR_ANIMS
+                .iter()
+                .find(|d| d.metatile_id == metatile_id)
+        } else {
+            door_anim(metatile_id)
+        }
+    }
+
     /// Decode one map from the embedded asset table (None if the name is unknown).
     pub fn load(name: &str) -> Option<Self> {
-        let f = MAP_ASSETS.iter().find(|f| f.name == name)?;
-        Some(Self::from_files(f))
+        if let Some(f) = all_map_files().find(|f| f.name == name) { return Some(Self::from_files(f)); }
+        let (name, layout) = studio_layouts().get_key_value(name)?;
+        let f = all_map_files().find(|f| Some(f.name) == layout.template_map.as_deref())?;
+        Some(Self::from_files_named(f, name.as_str()))
     }
 
     /// The MAP_TYPE_* constant of the map (maps/index.json, converter
@@ -228,6 +319,16 @@ impl GameMap {
     fn map_header(
         name: &str,
     ) -> (&'static str, &'static str, &'static str, Option<bool>, Option<bool>) {
+        if let Some(template) = studio_layouts().get(name).and_then(|l| l.template_map.as_deref()) {
+            return Self::map_header(template);
+        }
+        if let Some(f) = JOHTO_MAP_ASSETS.iter().find(|f| f.name == name) {
+            return (
+                if f.show_map_name && name.starts_with("Johto_Route") { "MAP_TYPE_ROUTE" }
+                else if f.show_map_name { "MAP_TYPE_TOWN" } else { "MAP_TYPE_INDOOR" },
+                "MAP_BATTLE_SCENE_NORMAL", "MUS_NONE", Some(f.show_map_name), Some(false),
+            );
+        }
         #[derive(serde::Deserialize)]
         struct IdxMap {
             name: String,
@@ -307,7 +408,9 @@ impl GameMap {
 
     /// Names of every embedded map, in asset-table order.
     pub fn available() -> Vec<&'static str> {
-        MAP_ASSETS.iter().map(|f| f.name).collect()
+        let mut names: Vec<_> = all_map_files().map(|f| f.name).collect();
+        let mut custom: Vec<_> = studio_layouts().iter().filter(|(_,l)| l.template_map.is_some()).map(|(n,_)| n.as_str()).collect();
+        custom.sort_unstable();names.extend(custom);names
     }
 
     /// Maps whose header sets `requires_flash` (decomp map.json): the
@@ -318,9 +421,26 @@ impl GameMap {
         matches!(name, "RockTunnel_1F" | "RockTunnel_B1F")
     }
 
-    pub fn from_files(f: &MapFiles) -> Self {
-        Self {
-            name: f.name,
+    pub fn from_files(f: &MapFiles) -> Self { Self::from_files_named(f, f.name) }
+
+    fn from_files_named(f: &MapFiles, name: &'static str) -> Self {
+        Self::from_files_with_layout(f, name, studio_layouts().get(name))
+    }
+
+    fn from_files_with_layout(f: &MapFiles, name: &'static str, layout: Option<&'static StudioLayout>) -> Self {
+        assert!(
+            f.border_width > 0 && f.border_height > 0,
+            "empty map border: {}",
+            f.name,
+        );
+        assert_eq!(
+            f.border.len(),
+            f.border_width * f.border_height * 2,
+            "border dimensions do not match assets: {}",
+            f.name,
+        );
+        let mut result = Self {
+            name,
             width: f.width,
             height: f.height,
             tiles: parse_tiles(f.tiles),
@@ -333,10 +453,14 @@ impl GameMap {
             primary_tileset: f.primary_tileset,
             secondary_tileset: f.secondary_tileset,
             border: parse_u16_le(f.border),
-            border_w: 2,
-            border_h: 2,
+            border_w: f.border_width,
+            border_h: f.border_height,
             events_json: f.events,
+        };
+        if let Some(layout) = layout {
+            result.apply_studio_layout(layout);
         }
+        result
     }
 
     #[inline]
@@ -627,7 +751,7 @@ pub struct MapRegistry {
 
 impl MapRegistry {
     pub fn load_all() -> Self {
-        let maps: Vec<GameMap> = MAP_ASSETS.iter().map(GameMap::from_files).collect();
+        let maps: Vec<GameMap> = GameMap::available().into_iter().filter_map(GameMap::load).collect();
         let by_name = maps
             .iter()
             .enumerate()
@@ -689,6 +813,73 @@ pub fn dunsparce_dugout_diff() -> &'static [(u16, u16, u16)] {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn custom_map_has_its_own_identity_grid_events_and_template_materials() {
+        let f = all_map_files().find(|f| f.name == "PalletTown").unwrap();
+        let layout: &'static StudioLayout = Box::leak(Box::new(serde_json::from_str(r#"{
+            "template_map":"PalletTown", "width":3, "height":2,
+            "blocks":[12289,12289,12289,12289,12289,12289],
+            "metatiles":[], "border_fill":12289,
+            "events_json":"{\"objects\":[],\"warps\":[],\"connections\":[{\"direction\":\"right\",\"offset\":0,\"map_name\":\"PalletTown\"}]}"
+        }"#).unwrap()));
+        let custom = GameMap::from_files_with_layout(f, "Custom_Test", Some(layout));
+        assert_eq!(custom.name(), "Custom_Test");
+        assert_eq!((custom.map_width(),custom.map_height()),(3,2));
+        assert_eq!(custom.block_at(2,1),12289);
+        assert_eq!(custom.tileset_keys(), GameMap::from_files(f).tileset_keys());
+        let events=crate::events::MapEvents::parse(custom.events_json()).unwrap();
+        assert!(events.objects.is_empty());
+        assert_eq!(events.connections[0].map_name.as_deref(),Some("PalletTown"));
+    }
+
+    #[test]
+    fn studio_layout_updates_runtime_grid_border_events_and_metatiles() {
+        let mut map = super::GameMap::load("PalletTown").unwrap();
+        let extra_id = 640 + map.secondary_metatiles.len();
+        let entries = map.primary_metatiles[299].entries;
+        let layout = Box::leak(Box::new(super::StudioLayout {
+            template_map: None, source_project: None, graphics: None, width: 3, height: 2, blocks: vec![1, 1, 1, 1, 1, extra_id as u16],
+            border_fill: Some(0x3001), events_json: Some("{\"objects\":[],\"warps\":[]}".into()),
+            metatiles: vec![super::StudioMetatile { entries, attributes: 0x10 }],
+        }));
+        map.apply_studio_layout(layout);
+        assert_eq!((map.map_width(),map.map_height()),(3,2));
+        assert_eq!(map.block_at(2,1),extra_id as u16);
+        assert_eq!(map.block_at(3,1),0x3001);
+        assert_eq!(map.secondary_metatiles.last().unwrap().entries,entries);
+        assert_eq!(map.secondary_metatiles.last().unwrap().behavior,0x10);
+        assert_eq!(map.events_json(),"{\"objects\":[],\"warps\":[]}");
+    }
+
+    #[test]
+    fn studio_custom_graphics_append_and_source_overlay_preserves_terrain() {
+        let mut map = super::GameMap::load("PalletTown").unwrap();
+        let old_tiles = map.tiles.len();
+        let first_tile = map.tiles[0];
+        let layout = Box::leak(Box::new(super::StudioLayout {
+            template_map: None, source_project: None,
+            graphics: Some(super::StudioGraphics {
+                tiles: vec![vec![7;64]],
+                palettes: vec![super::StudioPalette {bank:12,colors:vec![[80,120,160,255];16]}],
+            }),
+            width:1,height:1,blocks:vec![1],border_fill:None,events_json:None,metatiles:vec![],
+        }));
+        map.apply_studio_layout(layout);
+        assert_eq!(map.tiles.len(),old_tiles+1);
+        assert_eq!(map.tiles[0],first_tile);
+        assert_eq!(map.tiles[old_tiles],[7;64]);
+        assert_eq!(map.palettes[12][1],Rgba::new(80,120,160,255));
+        let overlay = Box::leak(Box::new(super::StudioLayout {
+            template_map: None, source_project:Some("slowpoke-well".into()),graphics:None,
+            width:0,height:0,blocks:vec![],metatiles:vec![],border_fill:None,
+            events_json:Some("{\"objects\":[]}".into()),
+        }));
+        map.apply_studio_layout(overlay);
+        assert_eq!((map.map_width(),map.map_height()),(1,1));
+        assert_eq!(map.block_at(0,0),1);
+        assert_eq!(map.events_json(),"{\"objects\":[]}");
+    }
+
     use super::*;
 
     #[test]
@@ -702,7 +893,7 @@ mod tests {
     #[test]
     fn registry_loads_all_embedded_maps() {
         let reg = MapRegistry::load_all();
-        assert_eq!(reg.names().len(), MAP_ASSETS.len());
+        assert_eq!(reg.names().len(), GameMap::available().len());
         for name in reg.names() {
             assert!(reg.get(name).map_width() > 0);
         }
@@ -745,6 +936,21 @@ mod tests {
         assert_eq!(in_map, m.block_at(0, 0));
         let _ = m.block_at(-5, -5); // must not panic
         let _ = m.block_at(999, 999);
+    }
+
+    #[test]
+    fn rectangular_rom_borders_keep_all_forest_columns() {
+        let m = GameMap::load("ViridianForest").unwrap();
+        // This original layout is 3x2; a fixed 2x2 stride drops a column
+        // and starts the second row in the middle of the first one.
+        for (dy, row) in [[664, 665, 666], [656, 657, 658]].iter().enumerate() {
+            for (dx, id) in row.iter().enumerate() {
+                assert_eq!(
+                    GameMap::block_metatile_id(m.block_at(-6 + dx as i32, -4 + dy as i32)),
+                    *id,
+                );
+            }
+        }
     }
 
     #[test]

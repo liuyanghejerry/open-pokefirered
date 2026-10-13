@@ -1,0 +1,14 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'dev.firered.mobile'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'dev.firered.mobile'
+        minSdk 23
+        targetSdk 36
+        testInstrumentationRunner "dev.firered.mobile.TouchInstrumentation"
+        versionCode 1
+        versionName '0.1.0'
+    }
+    packaging { jniLibs { useLegacyPackaging = true } }
+}

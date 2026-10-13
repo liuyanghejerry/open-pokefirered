@@ -10,6 +10,7 @@
 
 /// One TOWN MAP section: display name + grid cell (x, y, w, h from
 /// region_map_layout_kanto.h) + the optional FLY landing.
+#[derive(Clone)]
 pub struct MapSection {
     pub id: &'static str,
     pub name: &'static str,
@@ -87,7 +88,7 @@ pub const MAP_GRID_H: i32 = 15;
 /// left-to-right — region_map.c sorts by the layout grid).
 pub fn fly_sections() -> impl Iterator<Item = &'static MapSection> {
     let mut list: Vec<&'static MapSection> =
-        MAP_SECTIONS.iter().filter(|s| s.fly.is_some()).collect();
+        sections().iter().filter(|s| s.fly.is_some()).collect();
     list.sort_by_key(|s| (s.y, s.x));
     list.into_iter()
 }
@@ -95,11 +96,16 @@ pub fn fly_sections() -> impl Iterator<Item = &'static MapSection> {
 /// The section covering a map name (best-effort reverse lookup used to
 /// place the player marker on the TOWN MAP).
 pub fn section_of_map(map_name: &str) -> Option<&'static MapSection> {
+    if let Some(location) = worlds().iter().flat_map(|w| &w.locations)
+        .filter(|l| l.maps.iter().any(|m| map_name == m || map_name.starts_with(&format!("{m}_"))))
+        .max_by_key(|l| l.maps.iter().filter(|m| map_name.starts_with(m.as_str())).map(String::len).max().unwrap_or(0)) {
+        return sections().iter().find(|s| s.id == location.id);
+    }
     // Match against both the raw upper-case name and one with underscores
     // stripped ("VIRIDIAN_CITY" -> "VIRIDIANCITY" matches "ViridianCity").
     let upper = map_name.to_ascii_uppercase();
     let compact: String = upper.chars().filter(|c| *c != '_').collect();
-    MAP_SECTIONS
+    sections()
         .iter()
         .filter(|s| {
             upper.starts_with(s.id) || compact.starts_with(&s.id.replace('_', ""))
@@ -107,9 +113,68 @@ pub fn section_of_map(map_name: &str) -> Option<&'static MapSection> {
         .max_by_key(|s| s.id.len())
 }
 
+/// Studio's regional artwork uses the same grid in preview and in game.
+#[derive(serde::Deserialize)]
+pub struct WorldLocation {
+    pub id: String, pub name: String,
+    pub x: i32, pub y: i32, pub width: i32, pub height: i32,
+    pub kind: String, pub maps: Vec<String>,
+}
+#[derive(serde::Deserialize)]
+pub struct WorldMap {
+    pub id: String, pub name: String,
+    pub width: usize, pub height: usize, pub cells: Vec<u8>,
+    pub locations: Vec<WorldLocation>,
+}
+pub const WORLD_COLORS: [[u8; 3]; 5] = [[84,127,167],[147,188,128],[213,196,138],[93,130,96],[227,238,224]];
+pub fn worlds() -> &'static [WorldMap] {
+    static VALUE: std::sync::OnceLock<Vec<WorldMap>> = std::sync::OnceLock::new();
+    VALUE.get_or_init(|| {
+        #[derive(serde::Deserialize)]
+        struct Document { regions: Vec<WorldMap> }
+        serde_json::from_str::<Document>(include_str!("../../../assets/editor/world-maps.json"))
+            .expect("Studio world map must be validated before building").regions
+    })
+}
+pub fn world(id: &str) -> Option<&'static WorldMap> { worlds().iter().find(|w| w.id == id) }
+pub fn region_of_section(id: &str) -> &'static str {
+    worlds().iter().find(|w| w.locations.iter().any(|l| l.id == id)).map(|w| w.id.as_str()).unwrap_or("kanto")
+}
+pub fn region_of_map(name: &str) -> &'static str {
+    section_of_map(name).map(|s| region_of_section(s.id)).unwrap_or(if name.starts_with("Johto_") { "johto" } else { "kanto" })
+}
+/// Stable section IDs preserve the existing fly destination and visitation rules.
+/// Newly drawn locations are visual locations; they do not grant flight.
+pub fn sections() -> &'static [MapSection] {
+    static VALUE: std::sync::OnceLock<Vec<MapSection>> = std::sync::OnceLock::new();
+    VALUE.get_or_init(|| worlds().iter().flat_map(|w| &w.locations).map(|l| MapSection {
+        id: Box::leak(l.id.clone().into_boxed_str()), name: Box::leak(l.name.clone().into_boxed_str()),
+        x: l.x, y: l.y, width: l.width, height: l.height,
+        fly: MAP_SECTIONS.iter().find(|s| s.id == l.id).and_then(|s| s.fly),
+    }).collect())
+}
+pub fn fly_sections_in(region: &str) -> impl Iterator<Item = &'static MapSection> + '_ {
+    fly_sections().filter(move |s| region_of_section(s.id) == region)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn studio_worlds_bind_locations_without_granting_new_flight() {
+        let johto=world("johto").unwrap();
+        assert_eq!(johto.cells.len(),johto.width*johto.height);
+        assert_eq!(region_of_map("Johto_NewBarkTown"),"johto");
+        let location=section_of_map("Johto_NewBarkTown").unwrap();
+        assert_eq!(location.id,"Johto_NewBarkTown");
+        assert!(location.fly.is_none());
+        assert_eq!(fly_sections_in("johto").count(),0);
+        assert_eq!(fly_sections_in("kanto").count(),20);
+        for native in MAP_SECTIONS.iter().filter(|s| s.fly.is_some()) {
+            assert_eq!(sections().iter().find(|s| s.id==native.id).unwrap().fly,native.fly);
+        }
+    }
 
     #[test]
     fn sections_match_layout_and_fly_table() {

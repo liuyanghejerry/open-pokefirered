@@ -1,0 +1,49 @@
+{
+  "warps": [],
+  "objects": [
+    {
+      "graphics_id": "OBJ_EVENT_GFX_FISHER",
+      "x": 17,
+      "y": 8,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "A quiet pond and a little shade.\\nA good place to take a break."
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+      "x": 10,
+      "y": 7,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "SPROUT TOWER stands beside\\nthe lake in VIOLET CITY."
+    }
+  ],
+  "bg_events": [
+    {
+      "type": "sign",
+      "x": 7,
+      "y": 5,
+      "text": "ROUTE 31\\nWest: VIOLET CITY",
+      "script": "Johto_Sign"
+    },
+    {
+      "type": "sign",
+      "x": 31,
+      "y": 5,
+      "text": "DARK CAVE\\nThis entrance is closed in this map trial.",
+      "script": "Johto_Sign"
+    }
+  ],
+  "connections": [
+    {
+      "direction": "down",
+      "offset": 20,
+      "map_name": "Johto_Route30"
+    },
+    {
+      "direction": "left",
+      "offset": -18,
+      "map_name": "Johto_VioletCity"
+    }
+  ]
+}

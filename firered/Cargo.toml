@@ -4,6 +4,7 @@ members = [
     "crates/firered-data",
     "crates/firered-app",
     "crates/firered-web",
+    "crates/firered-mobile",
     "tools/map_probe",
 ]
 
@@ -12,18 +13,12 @@ version = "0.1.0"
 edition = "2021"
 
 [workspace.dependencies]
-dotzuki-engine = "0.8.2"
-dotzuki-renderer = "0.8.2"
-dotzuki-app = "0.8.2"
+# dotzuki v0.10.0 (including native touch controls under mobile/controls).
+dotzuki-engine = { git = "https://github.com/liuyanghejerry/dotzuki.git", rev = "c68c501ed8100b660ca40ce0ececa648897a36dc" }
+dotzuki-renderer = { git = "https://github.com/liuyanghejerry/dotzuki.git", rev = "c68c501ed8100b660ca40ce0ececa648897a36dc", default-features = false, features = ["resource"] }
+dotzuki-app = { git = "https://github.com/liuyanghejerry/dotzuki.git", rev = "c68c501ed8100b660ca40ce0ececa648897a36dc" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-
-# Vendored dotzuki-engine: the registry 0.5.5 hard-codes walk/run speeds 2x
-# the real hardware (M266: decomp MOVE_SPEED_NORMAL = 16 frames per 16px
-# metatile, MOVE_SPEED_FAST_1 = 8). It also lacks nudge() for scripted
-# door-warp walk-ins (M268). Only src/overworld/actor.rs differs.
-[patch.crates-io]
-dotzuki-engine = { path = "third_party/dotzuki-engine" }
 
 # M923: a release-shaped profile with the arithmetic checks on.  The emulator
 # drives build `--release` (scripts/frlg.py), where a wrapping subtraction is
@@ -34,3 +29,10 @@ dotzuki-engine = { path = "third_party/dotzuki-engine" }
 [profile.checked]
 inherits = "release"
 overflow-checks = true
+
+# Optimized native smoke builds without release LTO/debug-symbol overhead.
+[profile.mobile]
+inherits = "release"
+opt-level = 1
+debug = 0
+strip = "debuginfo"

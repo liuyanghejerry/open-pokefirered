@@ -749,9 +749,8 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-app"
-version = "0.8.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "00989d6cd60d4f9e24a390784a581fa50427b5efee2e2186e4403bca6ca95500"
+version = "0.10.0"
+source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=c68c501ed8100b660ca40ce0ececa648897a36dc#c68c501ed8100b660ca40ce0ececa648897a36dc"
 dependencies = [
  "dotzuki-engine",
  "dotzuki-renderer",
@@ -763,9 +762,8 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-audio"
-version = "0.8.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "866d31428f05d1085242c48621b81b78d29222846ce4cf987e9c5c5a71685e2d"
+version = "0.10.0"
+source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=c68c501ed8100b660ca40ce0ececa648897a36dc#c68c501ed8100b660ca40ce0ececa648897a36dc"
 dependencies = [
  "bitflags 2.13.1",
  "serde",
@@ -774,7 +772,8 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-engine"
-version = "0.8.2"
+version = "0.10.0"
+source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=c68c501ed8100b660ca40ce0ececa648897a36dc#c68c501ed8100b660ca40ce0ececa648897a36dc"
 dependencies = [
  "hashbrown 0.15.5",
  "image",
@@ -786,9 +785,8 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-engine-dsl"
-version = "0.8.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01caf4a1dd9acaf5f5b90ed868ce715f50fa217e1561ca906c294a91db427536"
+version = "0.10.0"
+source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=c68c501ed8100b660ca40ce0ececa648897a36dc#c68c501ed8100b660ca40ce0ececa648897a36dc"
 dependencies = [
  "dotzuki-engine-script",
  "hashbrown 0.15.5",
@@ -801,9 +799,8 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-engine-script"
-version = "0.8.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8cdeb62dfd03cf087d989654d5690880b014a64612abfae2aac5e9f4350a8b08"
+version = "0.10.0"
+source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=c68c501ed8100b660ca40ce0ececa648897a36dc#c68c501ed8100b660ca40ce0ececa648897a36dc"
 dependencies = [
  "log",
  "serde",
@@ -813,9 +810,8 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-renderer"
-version = "0.8.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d9e3f08a647f3310fc3812af3e3d0c503725bbc8a7a5db004c3230db0c26e191"
+version = "0.10.0"
+source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=c68c501ed8100b660ca40ce0ececa648897a36dc#c68c501ed8100b660ca40ce0ececa648897a36dc"
 dependencies = [
  "dotzuki-engine",
  "error-iter",
@@ -833,9 +829,8 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-ui"
-version = "0.8.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13acf51c9160ddefd76367aafcfc42569409379e7211ef6f0a87dc481fcfbc00"
+version = "0.10.0"
+source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=c68c501ed8100b660ca40ce0ececa648897a36dc#c68c501ed8100b660ca40ce0ececa648897a36dc"
 dependencies = [
  "dotzuki-engine",
  "dotzuki-renderer",
@@ -843,9 +838,8 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-web"
-version = "0.8.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0406bf5e0ba27993c5f40c024c4ff0fb5090a4bf68650253ddcd1c69f94e095c"
+version = "0.10.0"
+source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=c68c501ed8100b660ca40ce0ececa648897a36dc#c68c501ed8100b660ca40ce0ececa648897a36dc"
 dependencies = [
  "dotzuki-audio",
  "dotzuki-engine",
@@ -966,6 +960,7 @@ dependencies = [
  "serde_json",
  "web-sys",
  "web-time",
+ "winit",
 ]
 
 [[package]]
@@ -976,6 +971,15 @@ dependencies = [
  "dotzuki-renderer",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "firered-mobile"
+version = "0.1.0"
+dependencies = [
+ "dotzuki-engine",
+ "dotzuki-renderer",
+ "firered-app",
 ]
 
 [[package]]

@@ -1,0 +1,93 @@
+{
+  "warps": [
+    {
+      "x": 9,
+      "y": 15,
+      "dest_map_name": "Johto_VioletCity",
+      "dest_warp_id": 6
+    },
+    {
+      "x": 10,
+      "y": 15,
+      "dest_map_name": "Johto_VioletCity",
+      "dest_warp_id": 6
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "dest_map_name": "Johto_SproutTower_2F",
+      "dest_warp_id": 0
+    },
+    {
+      "x": 2,
+      "y": 6,
+      "dest_map_name": "Johto_SproutTower_2F",
+      "dest_warp_id": 1
+    },
+    {
+      "x": 17,
+      "y": 3,
+      "dest_map_name": "Johto_SproutTower_2F",
+      "dest_warp_id": 2
+    }
+  ],
+  "objects": [
+    {
+      "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_1",
+      "x": 7,
+      "y": 4,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "We train here with BELLSPROUT.\\nThe stairs wind around the tower."
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_1",
+      "x": 6,
+      "y": 7,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "We train here with BELLSPROUT.\\nThe stairs wind around the tower."
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_WOMAN_1",
+      "x": 11,
+      "y": 12,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "The BELLSPROUT statues\\nwatch over this old tower."
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_WOMAN_2",
+      "x": 9,
+      "y": 9,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "The central pillar reaches\\nthrough every floor of the tower."
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_1",
+      "x": 3,
+      "y": 5,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "We train here with BELLSPROUT.\\nThe stairs wind around the tower."
+    }
+  ],
+  "bg_events": [
+    {
+      "type": "sign",
+      "x": 7,
+      "y": 15,
+      "text": "A majestic BELLSPROUT statue.",
+      "script": "Johto_Statue"
+    },
+    {
+      "type": "sign",
+      "x": 12,
+      "y": 15,
+      "text": "A majestic BELLSPROUT statue.",
+      "script": "Johto_Statue"
+    }
+  ],
+  "connections": []
+}
