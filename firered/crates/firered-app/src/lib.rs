@@ -23,6 +23,7 @@ pub mod evolution;
 pub mod fade;
 pub mod game;
 pub mod johto;
+mod navigation;
 pub mod learn_move;
 pub mod mail_view;
 pub mod main_menu;

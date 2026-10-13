@@ -116,7 +116,14 @@ impl JohtoDemo {
         })
     }
 
+    pub fn click_to_move(&mut self, x: f32, y: f32) -> bool {
+        !self.menu && self.game.click_to_move(x, y)
+    }
+
+    pub fn cancel_navigation(&mut self) { self.game.cancel_navigation(); }
+
     pub fn update(&mut self, input: &InputState) {
+        if input.any_held() { self.cancel_navigation(); }
         if self.menu {
             let count = DESTINATIONS.len() + 2;
             if input.is_just_pressed(GbButton::Up) {
