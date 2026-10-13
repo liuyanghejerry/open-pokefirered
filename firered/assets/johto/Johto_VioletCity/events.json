@@ -1,0 +1,115 @@
+{
+  "warps": [
+    {
+      "x": 9,
+      "y": 17,
+      "dest_map_name": "Johto_Violet_Mart",
+      "dest_warp_id": 1
+    },
+    {
+      "x": 18,
+      "y": 17,
+      "dest_map_name": "Johto_VioletGym",
+      "dest_warp_id": 0
+    },
+    {
+      "x": 30,
+      "y": 17,
+      "dest_map_name": "Johto_EarlsAcademy",
+      "dest_warp_id": 0
+    },
+    {
+      "x": 3,
+      "y": 15,
+      "dest_map_name": "Johto_Violet_NicknameHouse",
+      "dest_warp_id": 0
+    },
+    {
+      "x": 31,
+      "y": 25,
+      "dest_map_name": "Johto_Violet_PokemonCenter_1F",
+      "dest_warp_id": 1
+    },
+    {
+      "x": 21,
+      "y": 29,
+      "dest_map_name": "Johto_Violet_KylesHouse",
+      "dest_warp_id": 0
+    },
+    {
+      "x": 23,
+      "y": 10,
+      "dest_map_name": "Johto_SproutTower_1F",
+      "dest_warp_id": 0
+    }
+  ],
+  "objects": [
+    {
+      "graphics_id": "OBJ_EVENT_GFX_OLD_MAN_1",
+      "x": 19,
+      "y": 21,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "The tower sways gently\\nwith the wind. Take a look inside!"
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_LASS",
+      "x": 28,
+      "y": 28,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "The bridge is my favorite\\nview of SPROUT TOWER."
+    }
+  ],
+  "bg_events": [
+    {
+      "type": "sign",
+      "x": 24,
+      "y": 20,
+      "text": "VIOLET CITY\\nThe city of nostalgic scents.",
+      "script": "Johto_Sign"
+    },
+    {
+      "type": "sign",
+      "x": 15,
+      "y": 17,
+      "text": "VIOLET GYM\\nFALKNER studies Flying-type POKEMON.",
+      "script": "Johto_Sign"
+    },
+    {
+      "type": "sign",
+      "x": 27,
+      "y": 15,
+      "text": "SPROUT TOWER\\nClimb to the third floor.",
+      "script": "Johto_Sign"
+    },
+    {
+      "type": "sign",
+      "x": 28,
+      "y": 17,
+      "text": "EARL'S POKEMON ACADEMY",
+      "script": "Johto_Sign"
+    },
+    {
+      "type": "sign",
+      "x": 15,
+      "y": 30,
+      "text": "ROUTE 32\\nThe next map batch continues south.",
+      "script": "Johto_Sign"
+    },
+    {
+      "type": "sign",
+      "x": 3,
+      "y": 19,
+      "text": "ROUTE 36\\nThe western route opens later.",
+      "script": "Johto_Sign"
+    }
+  ],
+  "connections": [
+    {
+      "direction": "right",
+      "offset": 18,
+      "map_name": "Johto_Route31"
+    }
+  ]
+}

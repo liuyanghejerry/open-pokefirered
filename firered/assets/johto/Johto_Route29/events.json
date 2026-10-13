@@ -1,0 +1,49 @@
+{
+  "warps": [],
+  "objects": [
+    {
+      "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+      "x": 23,
+      "y": 9,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "These ledges are easy to jump down.\\nHold B to run on open paths."
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_BUG_CATCHER",
+      "x": 42,
+      "y": 5,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "The tall grass feels like home.\\nWild battles come in a later trial."
+    }
+  ],
+  "bg_events": [
+    {
+      "type": "sign",
+      "x": 25,
+      "y": 6,
+      "text": "An ORAN BERRY tree.",
+      "script": "Johto_Berry"
+    },
+    {
+      "type": "sign",
+      "x": 51,
+      "y": 8,
+      "text": "ROUTE 29\\nWest: CHERRYGROVE CITY\\nEast: NEW BARK TOWN",
+      "script": "Johto_Sign"
+    }
+  ],
+  "connections": [
+    {
+      "direction": "right",
+      "offset": 0,
+      "map_name": "Johto_NewBarkTown"
+    },
+    {
+      "direction": "left",
+      "offset": 0,
+      "map_name": "Johto_CherrygroveCity"
+    }
+  ]
+}

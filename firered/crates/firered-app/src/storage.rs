@@ -26,6 +26,21 @@
 #[cfg(not(target_arch = "wasm32"))]
 const SAVE_FILE: &str = "save.json";
 
+// Each native engine worker owns its save location; never change process cwd.
+#[cfg(not(target_arch = "wasm32"))]
+thread_local! {
+    static SAVE_PATH: std::cell::RefCell<std::path::PathBuf> =
+        std::cell::RefCell::new(std::path::PathBuf::from(SAVE_FILE));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn set_save_directory(directory: &std::path::Path) -> Result<(), String> {
+    if !directory.is_absolute() { return Err("save directory must be absolute".into()); }
+    std::fs::create_dir_all(directory).map_err(|e| e.to_string())?;
+    SAVE_PATH.with(|path| *path.borrow_mut() = directory.join(SAVE_FILE));
+    Ok(())
+}
+
 /// localStorage key for the web build.
 #[cfg(target_arch = "wasm32")]
 const WEB_SAVE_KEY: &str = "firered.save";
@@ -35,7 +50,7 @@ const WEB_SAVE_KEY: &str = "firered.save";
 pub fn read_save() -> Option<Result<String, String>> {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        read_save_at(std::path::Path::new(SAVE_FILE))
+        SAVE_PATH.with(|path| read_save_at(&path.borrow()))
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -46,7 +61,7 @@ pub fn read_save() -> Option<Result<String, String>> {
 pub fn has_save() -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        has_save_at(std::path::Path::new(SAVE_FILE))
+        SAVE_PATH.with(|path| has_save_at(&path.borrow()))
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -59,7 +74,7 @@ pub fn has_save() -> bool {
 pub fn write_save(json: &str) -> Result<(), String> {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        write_save_at(std::path::Path::new(SAVE_FILE), json)
+        SAVE_PATH.with(|path| write_save_at(&path.borrow(), json))
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -106,6 +121,26 @@ fn web_storage() -> Option<web_sys::Storage> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn configured_save_directory_is_thread_local() {
+        let root = std::env::temp_dir().join(format!("firered-mobile-save-{}", std::process::id()));
+        let workers: Vec<_> = (0..2).map(|i| {
+            let dir = root.join(i.to_string());
+            std::thread::spawn(move || {
+                assert!(set_save_directory(std::path::Path::new("relative")).is_err());
+                set_save_directory(&dir).unwrap();
+                let data = format!("{{\"worker\":{i}}}");
+                write_save(&data).unwrap();
+                assert_eq!(read_save().unwrap().unwrap(), data);
+                assert!(has_save());
+            })
+        }).collect();
+        for worker in workers { worker.join().unwrap(); }
+        assert_ne!(std::fs::read(root.join("0/save.json")).unwrap(), std::fs::read(root.join("1/save.json")).unwrap());
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     /// Round-trip through the fixed slot's path-taking core (M879) at a
     /// throwaway path. The old version changed the *process* working

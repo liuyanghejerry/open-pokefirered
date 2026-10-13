@@ -19,6 +19,33 @@ use firered_app::game::FireRedGame;
 use firered_app::title::TitleScreen;
 use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
 
+struct JohtoTrial {
+    demo: firered_app::johto::JohtoDemo,
+    #[cfg(target_arch = "wasm32")]
+    last_checkpoint: Option<String>,
+}
+
+#[cfg(target_arch = "wasm32")]
+const JOHTO_REVIEW_KEY: &str = "firered.johto.review.v1";
+
+impl JohtoTrial {
+    fn update(&mut self, input: &InputState) {
+        self.demo.update(input);
+        #[cfg(target_arch = "wasm32")]
+        if let Some(checkpoint) = self.demo.review_checkpoint() {
+            if self.last_checkpoint.as_ref() != Some(&checkpoint) {
+                if let Some(storage) =
+                    web_sys::window().and_then(|w| w.local_storage().ok().flatten())
+                {
+                    if storage.set_item(JOHTO_REVIEW_KEY, &checkpoint).is_ok() {
+                        self.last_checkpoint = Some(checkpoint);
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 
@@ -36,6 +63,7 @@ const SCALE: u32 = 3;
 enum WebGame {
     Title(TitleScreen),
     Boot(firered_app::boot::BootScreens),
+    Johto(Box<JohtoTrial>),
 }
 
 impl GameLoop for WebGame {
@@ -43,6 +71,7 @@ impl GameLoop for WebGame {
 
     fn update(&mut self, input: &InputState) {
         match self {
+            WebGame::Johto(demo) => demo.update(input),
             WebGame::Title(t) => {
                 t.update(input);
                 if let Some(game) = t.take_boot_restart() {
@@ -59,6 +88,7 @@ impl GameLoop for WebGame {
 
     fn draw(&mut self, fb: &mut FrameBuffer) {
         match self {
+            WebGame::Johto(trial) => trial.demo.draw(fb),
             WebGame::Title(t) => t.draw(fb),
             WebGame::Boot(b) => b.draw(fb),
         }
@@ -112,10 +142,37 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         SCALE,
     );
 
-    // The native windowed CLI boots into PalletTown as well; the web build
-    // has no CLI flags, so the default map it is.
-    let game = FireRedGame::new("PalletTown")?;
-    let game = Rc::new(RefCell::new(WebGame::Title(TitleScreen::new(game))));
+    // The map trial keeps an independent review location alongside FireRed.
+    #[cfg(target_arch = "wasm32")]
+    let johto = web_sys::window()
+        .and_then(|w| w.location().search().ok())
+        .is_some_and(|s| {
+            s.trim_start_matches('?')
+                .split('&')
+                .any(|p| p == "mode=johto")
+        });
+    #[cfg(not(target_arch = "wasm32"))]
+    let johto = std::env::args().any(|s| s == "--johto");
+    let mode = if johto {
+        let demo = firered_app::johto::JohtoDemo::new()?;
+        #[cfg(target_arch = "wasm32")]
+        let mut demo = demo;
+        #[cfg(target_arch = "wasm32")]
+        if let Some(saved) = web_sys::window()
+            .and_then(|w| w.local_storage().ok().flatten())
+            .and_then(|s| s.get_item(JOHTO_REVIEW_KEY).ok().flatten())
+        {
+            demo.restore_review_checkpoint(&saved);
+        }
+        WebGame::Johto(Box::new(JohtoTrial {
+            demo,
+            #[cfg(target_arch = "wasm32")]
+            last_checkpoint: None,
+        }))
+    } else {
+        WebGame::Title(TitleScreen::new(FireRedGame::new("PalletTown")?))
+    };
+    let game = Rc::new(RefCell::new(mode));
 
     run_game(config, game).await?;
     Ok(())

@@ -43,15 +43,22 @@ web/pkg/
 
 ## 本地预览
 
+开发和修复默认使用本地 dev server，明确要求发布时才更新远端站点。
+
 wasm 必须走 http(不能 file://):
 
 ```bash
-cd web/pkg && python3 -m http.server 8080
+cd web/pkg && python3 -m http.server 8080 --bind 127.0.0.1
 # 或
 make serve   # debug 构建 + 服务器一步到位
 ```
 
-打开 http://localhost:8080。
+打开 http://127.0.0.1:8080。`make serve` 只监听本机地址；修改 Rust 或地图资源后
+运行 `make debug` 重新构建，再刷新浏览器。
+
+城都独立地图 MVP 使用 `?mode=johto`，原生回退窗口使用
+`cargo run -p firered-web -- --johto`。范围、资源生成与验证方法见
+[`../../docs/johto-mvp.md`](../../docs/johto-mvp.md)。
 
 ## 部署
 
@@ -97,7 +104,8 @@ printf '%s' '{"build_type":"legacy","source":{"branch":"gh-pages","path":"/"}}' 
   | gh api repos/liuyanghejerry/open-pokefirered/pages --method PUT --input -
 ```
 
-也可把 `web/pkg/` 上传到其它静态服务器；此项目无后端或接口。
+也可把 `web/pkg/` 上传到其它静态服务器；游戏运行不依赖后端。
+本地 `serve` 另外提供地图工坊的编辑接口，不用于远端发布。
 
 ## 冒烟验证(无浏览器)
 
@@ -106,3 +114,28 @@ printf '%s' '{"build_type":"legacy","source":{"branch":"gh-pages","path":"/"}}' 
 ```bash
 cargo run -p firered-web
 ```
+
+
+## 本地地图工坊
+
+`make serve` 同时启动游戏和 <http://127.0.0.1:8080/editor/>。
+可编辑井下地形/岩台与桧皮镇建筑组件，支持撤销、JSON 导入导出和保存后构建试玩。
+详见 [地图工坊工作流](../../docs/johto-map-editor.md)。编辑器源文件直接提供服务，
+不复制进 `web/pkg`；本地服务需要 Python 3 和 Pillow。
+
+### 游戏内容编辑器
+
+本地服务同时提供 [FireRed Studio](../../docs/firered-studio.md)：
+<http://127.0.0.1:8080/studio/>。整合地图工坊、全地图浏览与画笔、NPC/出口、宝可梦、
+招式、训练师、道具、遭遇、脚本参数和对话表单；通过同一构建流程更新本地试玩。
+
+## dotzuki 运行时依赖
+
+本项目统一使用 crates.io 的 dotzuki 0.9.0，不需要同级 dotzuki checkout 或
+workspace 路径 patch。构建要求 Rust 1.88 或更新版本。
+
+FireRed 显式设置行走/跑步速度为 1/2 像素每帧，使用引擎的速度覆盖与
+剧情位移接口。Web shell 统一缓存帧间短按并在失焦时清空输入，城都入口
+不再安装单独的键盘监听器。旧的 `third_party/dotzuki-engine` 已移除。
+
+修改后按上面的本地预览流程验证。

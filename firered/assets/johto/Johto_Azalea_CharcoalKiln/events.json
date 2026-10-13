@@ -1,0 +1,36 @@
+{
+  "warps": [
+    {
+      "x": 2,
+      "y": 7,
+      "dest_map_name": "Johto_AzaleaTown",
+      "dest_warp_id": 1
+    },
+    {
+      "x": 3,
+      "y": 7,
+      "dest_map_name": "Johto_AzaleaTown",
+      "dest_warp_id": 1
+    }
+  ],
+  "objects": [
+    {
+      "graphics_id": "OBJ_EVENT_GFX_BLACK_BELT",
+      "x": 2,
+      "y": 3,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "We make CHARCOAL from wood\\ncollected in ILEX FOREST."
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+      "x": 5,
+      "y": 3,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "Our FARFETCH'D helps us\\nfind suitable branches in the forest."
+    }
+  ],
+  "bg_events": [],
+  "connections": []
+}

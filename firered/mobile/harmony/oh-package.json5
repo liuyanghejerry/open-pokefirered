@@ -1,0 +1,7 @@
+{
+  "name": "firered-native",
+  "version": "0.1.0",
+  "description": "Native Rust game shell",
+  "dependencies": {},
+  "modelVersion": "5.0.4"
+}

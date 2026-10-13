@@ -1,0 +1,67 @@
+{
+  "warps": [
+    {
+      "x": 4,
+      "y": 15,
+      "dest_map_name": "Johto_VioletCity",
+      "dest_warp_id": 1
+    },
+    {
+      "x": 5,
+      "y": 15,
+      "dest_map_name": "Johto_VioletCity",
+      "dest_warp_id": 1
+    }
+  ],
+  "objects": [
+    {
+      "graphics_id": "OBJ_EVENT_GFX_COOLTRAINER_M",
+      "x": 5,
+      "y": 1,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "FALKNER: Welcome to VIOLET GYM!\\pFollow the training walkway.\\nGym battles will arrive separately."
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+      "x": 7,
+      "y": 6,
+      "movement_type": "MOVEMENT_TYPE_FACE_LEFT",
+      "script": "Johto_Dialogue",
+      "text": "Flying POKEMON see the whole\\ncity from above."
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_YOUNGSTER",
+      "x": 2,
+      "y": 10,
+      "movement_type": "MOVEMENT_TYPE_FACE_RIGHT",
+      "script": "Johto_Dialogue",
+      "text": "Steady steps and good balance!"
+    },
+    {
+      "graphics_id": "OBJ_EVENT_GFX_GYM_GUY",
+      "x": 7,
+      "y": 13,
+      "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+      "script": "Johto_Dialogue",
+      "text": "Yo! FALKNER waits at the back.\\nFollow the turns in the platform."
+    }
+  ],
+  "bg_events": [
+    {
+      "type": "sign",
+      "x": 3,
+      "y": 13,
+      "text": "VIOLET GYM\\nLEADER: FALKNER",
+      "script": "Johto_Statue"
+    },
+    {
+      "type": "sign",
+      "x": 6,
+      "y": 13,
+      "text": "VIOLET GYM\\nLEADER: FALKNER",
+      "script": "Johto_Statue"
+    }
+  ],
+  "connections": []
+}

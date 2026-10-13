@@ -22,6 +22,7 @@ pub mod easy_chat;
 pub mod evolution;
 pub mod fade;
 pub mod game;
+pub mod johto;
 pub mod learn_move;
 pub mod mail_view;
 pub mod main_menu;
