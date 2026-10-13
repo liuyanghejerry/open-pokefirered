@@ -21,7 +21,7 @@ dotzuki-renderer = { workspace = true }
 # window, GB-frame pacing) — the web counterpart to the native
 # `dotzuki_app::run` loop. The shared shell buffers short taps and clears
 # held and pending input on focus loss.
-dotzuki-web = { version = "0.9.0", features = ["game-shell"] }
+dotzuki-web = { git = "https://github.com/liuyanghejerry/dotzuki.git", rev = "c68c501ed8100b660ca40ce0ececa648897a36dc", features = ["game-shell"] }
 log = "0.4"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
