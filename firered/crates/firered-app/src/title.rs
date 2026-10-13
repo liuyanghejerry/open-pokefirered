@@ -1708,6 +1708,12 @@ impl TitleScreen {
     /// Advance one GB frame: the startup's own scenes until they hand over,
     /// then ember particles + menu flow until a menu entry starts the game,
     /// then the overworld takes over.
+    pub fn click_to_move(&mut self, x: f32, y: f32) -> bool {
+        self.started && self.frame > self.menu_draw_until && self.game.click_to_move(x, y)
+    }
+
+    pub fn cancel_navigation(&mut self) { self.game.cancel_navigation(); }
+
     pub fn update(&mut self, input: &InputState) {
         self.frame = self.frame.wrapping_add(1);
         // `VBlankCB` 的 `if (sTitleScreenTimerTaskId != TASK_NONE) data[0]++`

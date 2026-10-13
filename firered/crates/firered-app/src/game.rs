@@ -13345,6 +13345,7 @@ enum BikeState {
 mod johto_mvp_tests;
 
 pub struct FireRedGame {
+    navigation: crate::navigation::Navigation,
     registry: MapRegistry,
     map: GameMap,
     events: MapEvents,
@@ -14476,6 +14477,7 @@ money: 3000,
             items: firered_data::ItemDb::load(),
             prizes: firered_data::PrizeTables::load(),
             last_frame: Instant::now(),
+            navigation: Default::default(),
             show_debug: false,
             registered_item: None,
             overlay_top: true,
@@ -30984,6 +30986,7 @@ money: 3000,
     /// Switch to `map_name`, placing the player on `(tx, ty)` (keeping facing).
     /// Placement is not a "step", so arrival-tile warps don't fire from it.
     pub fn enter_map(&mut self, map_name: &str, tx: i32, ty: i32) {
+        self.cancel_navigation();
         // Where the player came from: a few OnTransition scripts branch on it
         // (the Seafoam ride below is one).
         let from_map = self.map.name().to_string();
@@ -78124,7 +78127,31 @@ impl FireRedGame {
     /// Advance one GB frame: overworld movement, cutscenes, battles, menus —
     /// then read `input` again inside the engine (`update` processes input
     /// before returning, per the GameLoop contract).
+    /// Feed automatic movement through the same input path as keyboard walking.
     pub fn update(&mut self, input: &InputState) {
+        if input.any_held() || !self.navigation_available() {
+            self.cancel_navigation();
+        }
+        if let Some((_, frames)) = &mut self.navigation.failure {
+            *frames = frames.saturating_sub(1);
+            if *frames == 0 { self.navigation.failure = None; }
+        }
+        let map = self.current_map_name().to_string();
+        let mut field_input = input.clone();
+        if let Some(button) = self.navigation_button() {
+            field_input.press(button);
+        }
+        self.update_field(&field_input);
+        if self.current_map_name() != map || !self.navigation_available() {
+            self.cancel_navigation();
+        } else if !self.actor.is_moving()
+            && matches!(self.navigation.intent, crate::navigation::Intent::Walk)
+            && self.navigation.target == Some(self.actor.tile()) {
+            self.navigation.target = None;
+        }
+    }
+
+    fn update_field(&mut self, input: &InputState) {
         // `ReadKeys` runs ahead of everything else the game does each frame
         // (src/main.c:294, off the VBlank), so the repeat state the menus read
         // is this frame's.
@@ -84202,6 +84229,7 @@ impl FireRedGame {
             self.draw_debug(fb, cam_x, cam_y, mx0, my0, mx1, my1);
         }
 
+        self.draw_navigation_marker(fb, cam_x, cam_y);
         self.apply_palette_fade(fb);
     }
 
@@ -84809,3 +84837,6 @@ fn banner_text(name: &str) -> String {
     }
     out.to_uppercase()
 }
+
+#[path = "game_navigation.rs"]
+mod game_navigation;
