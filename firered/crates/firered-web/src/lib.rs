@@ -66,10 +66,42 @@ enum WebGame {
     Johto(Box<JohtoTrial>),
 }
 
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    static POINTER_REQUEST: RefCell<Option<Option<(f32, f32)>>> = const { RefCell::new(None) };
+}
+
+/// Queue a framebuffer-space click for the next game tick.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn click_to_move(x: f32, y: f32) {
+    POINTER_REQUEST.with(|p| *p.borrow_mut() = Some(Some((x, y))));
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn cancel_navigation() {
+    POINTER_REQUEST.with(|p| *p.borrow_mut() = Some(None));
+}
+
 impl GameLoop for WebGame {
     type Fb = FrameBuffer;
 
     fn update(&mut self, input: &InputState) {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(request) = POINTER_REQUEST.with(|p| p.borrow_mut().take()) {
+            match self {
+                WebGame::Johto(trial) => match request {
+                    Some((x, y)) => { trial.demo.click_to_move(x, y); }
+                    None => trial.demo.cancel_navigation(),
+                },
+                WebGame::Title(t) => match request {
+                    Some((x, y)) => { t.click_to_move(x, y); }
+                    None => t.cancel_navigation(),
+                },
+                WebGame::Boot(_) => {},
+            }
+        }
         match self {
             WebGame::Johto(demo) => demo.update(input),
             WebGame::Title(t) => {

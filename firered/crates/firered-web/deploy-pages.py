@@ -16,7 +16,7 @@ CRATE = Path(__file__).resolve().parent
 REPO = "liuyanghejerry/open-pokefirered"
 SITE = "https://liuyanghejerry.github.io/open-pokefirered/"
 BRANCH = "gh-pages"
-FILES = ("index.html", "firered_web.js", "firered_web_bg.wasm")
+FILES = ("index.html", "firered_web.js", "firered_web_bg.wasm", "navigation-pointer.js")
 
 
 def run(*args, cwd=CRATE, capture=False):
@@ -130,7 +130,7 @@ def main():
                 for name, expected in hashes.items():
                     if sha256(download(name, revision)) != expected:
                         raise ValueError(f"Online artifact differs: {name}")
-                print(f"Published and verified all three artifacts: {SITE}")
+                print(f"Published and verified all artifacts: {SITE}")
                 print(f"Deployment commit: {revision}")
                 return
             except (urllib.error.URLError, TimeoutError, ValueError) as error:

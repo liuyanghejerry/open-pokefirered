@@ -53,7 +53,7 @@ wasm-bindgen \
   --no-typescript \
   --out-dir "$PKG_DIR" \
   "$WASM_BIN"
-cp "$WEB_DIR/index.html" "$PKG_DIR/"
+cp "$WEB_DIR/index.html" "$WEB_DIR/navigation-pointer.js" "$PKG_DIR/"
 echo "✓ wasm-bindgen done → web/pkg/"
 echo ""
 

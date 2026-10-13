@@ -38,6 +38,7 @@ make build               # 同 release
 web/pkg/
 ├── firered_web.js         # wasm-bindgen 胶水
 ├── firered_web_bg.wasm    # WASM 二进制
+├── navigation-pointer.js # 点击与触屏输入过滤
 └── index.html             # 宿主页(canvas#game-canvas / #fps-counter)
 ```
 
@@ -60,6 +61,23 @@ make serve   # debug 构建 + 服务器一步到位
 `cargo run -p firered-web -- --johto`。范围、资源生成与验证方法见
 [`../../docs/johto-mvp.md`](../../docs/johto-mvp.md)。
 
+## 点击行走
+
+火红与城都网页版均支持点击/轻点地图地面。黄色方框是目标，不可达时短暂显示红框。
+寻路限于当前地图，复用方向阻挡、地形高差、NPC 占位和单向跳台规则；每个落脚点
+重新规划，行走仍经过普通键盘移动、剧情、门动画及遇敌流程。
+任何游戏按键接管移动；菜单、对话、战斗、地图切换和页面失焦取消导航，已开始的
+一步会完成。拖动、多指操作和画面外轻点不会设置目标。点击 NPC（含头部）或路牌会走到可交互的相邻位置，转向并执行一次普通 A 交互；
+点击门（含上半部）会走到入口前并触发现有门动画；点击出口地毯会走到出口并
+继续沿出口方向触发出门，站在地毯上也能直接点击出门。移动中的 NPC 在落脚点重新定位，
+已隐藏的 NPC 取消交互。不会跨地图寻路。
+
+共享游戏提供 `click_to_move(x, y)` / `cancel_navigation()`，坐标为 240×160
+画面像素；当前输入接线位于网页宿主页，原生和移动宿主可接入同一接口。
+
+验证：`cargo test --manifest-path firered/Cargo.toml -p firered-app --no-default-features --lib navigation`
+及 `node --test firered/crates/firered-web/web/navigation-pointer.test.mjs`（仓库根目录执行）。
+
 ## 部署
 
 正式地址：**https://liuyanghejerry.github.io/open-pokefirered/**。
@@ -79,10 +97,10 @@ make -C firered/crates/firered-web deploy        # 生产构建 + 发布 + 等�
 `wasm-bindgen` 一致（当前 0.2.114）。
 
 `deploy-pages.py` 每次从**当前工作树**重新构建 release，检查 HTML/JS 引用、WASM
-头与大小；仅把三项网页产物、`.nojekyll` 和 `deployment.json` 提交到临时克隆的
+头与大小；仅把网页产物、`.nojekyll` 和 `deployment.json` 提交到临时克隆的
 `gh-pages` 分支，普通 push 保留发布历史，不修改源代码分支、现有工作树或存档。
 `deployment.json` 记录源提交、工作树是否有未提交内容、构建时间和各产物 SHA256。
-脚本等待本次发布提交的 Pages 构建成功，再下载线上三项产物校验 SHA256；失败或
+脚本等待本次发布提交的 Pages 构建成功，再下载线上网页产物校验 SHA256；失败或
 超时返回非零。默认等待 600 秒，可用 `python3 deploy-pages.py --timeout 900` 调整。
 源代码不会因为部署而自动提交或推送；需要保存代码改动时应单独处理。
 
