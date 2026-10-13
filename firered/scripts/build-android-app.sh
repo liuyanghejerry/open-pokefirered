@@ -13,8 +13,8 @@ for abi in "${abis[@]}"; do
     mkdir -p "$out"
     cargo ndk -t "$abi" -p 23 build --locked -j 4 -p firered-mobile --profile mobile --target-dir target/mobile-app
     cp "target/mobile-app/$target/mobile/libfirered_mobile.so" "$out/"
-    "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/$cc" \
-        -shared -fPIC -O2 -Wall -Wextra -Werror -Wl,-z,max-page-size=16384 \
-        -Wl,-soname,libfirered_jni.so mobile/android/jni.c -L"$out" -lfirered_mobile -o "$out/libfirered_jni.so"
+    "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/${cc}++" \
+        -shared -fPIC -O2 -std=c++17 -static-libstdc++ -Wall -Wextra -Werror -Wl,-z,max-page-size=16384 \
+        -Wl,-soname,libfirered_jni.so mobile/android/jni.cpp -L"$out" -lfirered_mobile -o "$out/libfirered_jni.so"
 done
 gradle -p mobile/android --no-daemon --console=plain :app:assembleDebug

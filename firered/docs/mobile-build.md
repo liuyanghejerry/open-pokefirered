@@ -4,7 +4,32 @@
 `4a02c76c`，工作分支 `build/mobile-platforms`。
 检查不包含原工作树中尚未提交的 Studio 改动。2026-10-12 继续接入并测试原生移动端。
 
-## 当前结果（2026-10-12）
+## dotzuki v0.10.0 控制器接入（2026-10-13）
+
+当前工作树已将 Rust 依赖统一到 v0.10.0，并让 Android / HarmonyOS 使用官方
+共享控制器的布局、多指归属、短按采样和持久化设置。新增 `mobile/ios/FireRed.xcodeproj`，
+通过本地 `DotzukiTouch` Swift package 和 `firered-mobile` 静态库接入 iOS。
+三端均在设置、后台及失焦时暂停/释放输入，保留 240×160 画面比例。
+构建入口、上游来源和 iOS 使用步骤见 [mobile/README.md](../mobile/README.md)。
+
+权限调整后，本次已通过完整共享控制器 ASan / UBSan / LeakSanitizer 测试、
+Rust 移动端 ABI 测试、workspace 与 WebAssembly 编译检查。
+Android ARM64 + x86_64 debug APK 构建、签名和动态库依赖检查通过；
+HarmonyOS ARM64 的 Rust、N-API、ArkTS 和 HAP 打包及依赖检查通过（HAP 未签名）。
+Android API 36 x86_64 只读模拟器已通过：原生库加载、标题画面、多指按键归属、
+同帧短按 START 打开城都菜单、失焦/取消/尺寸变化释放、设置暂停与恢复、布局设置保存、
+游戏切换、两个横屏方向及后台返回，并增加冷启动/返回截图中的控制器可见性断言。
+模拟器多轮截图采样为 28–60 FPS，不作为性能基准。
+原生 instrumentation 和截图保存在 `target/mobile-tests/`；测试脚本已适配新版 Canvas 控制器。
+横屏截图检查发现并修正了宿主游戏切换按钮遮挡问题，Android 的 FireRed / Johto 入口移入齿轮设置；布局/安全区变化后安排下一帧重绘触控层。
+最终包的 SHA-256 与验证范围见 `target/mobile-tests/controller-v0.10.0-validation.json`。
+
+本机没有连接的鸿蒙设备，因此新版控制器尚未完成鸿蒙设备验收。
+Linux 无 Xcode / Apple SDK，按用户选择，iOS 原生编译及设备验证留待 macOS 环境。
+
+以下是旧控制器的历史构建和设备记录，不能作为本次升级的设备验收结果。
+
+## 历史结果（2026-10-12）
 
 原生移动端工程已加入 `mobile/android` 和 `mobile/harmony`。
 两端通过 JNI / N-API 调用 `firered-mobile` 的同一份 Rust 游戏逻辑，
@@ -49,6 +74,7 @@ START 打开菜单、B 关闭、长按方向键移动、HOME 后返回。
 scripts/build-android-app.sh arm64-v8a x86_64
 scripts/build-harmony-app.sh
 source ~/.local/share/firered-mobile/android-env.sh
+gradle -p mobile/android --no-daemon :app:assembleDebugAndroidTest
 python3 scripts/test_android_mobile.py --serial emulator-5554
 python3 scripts/audit_mobile_packages.py
 ```
