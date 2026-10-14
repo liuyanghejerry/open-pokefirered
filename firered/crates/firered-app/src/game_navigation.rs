@@ -3,7 +3,8 @@ use crate::navigation::Intent;
 
 impl FireRedGame {
     pub(super) fn navigation_available(&self) -> bool {
-        self.dialogue.is_none()
+        self.save_dialog.is_none()
+            && self.dialogue.is_none()
             && self.shop.is_none()
             && self.poke_heal.is_none()
             && self.pc_menu.is_none()

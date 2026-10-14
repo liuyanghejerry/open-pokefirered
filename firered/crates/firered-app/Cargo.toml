@@ -12,7 +12,7 @@ required-features = ["desktop"]
 [features]
 default = ["desktop"]
 # Mobile shells own presentation and must not link Winit/NativeActivity.
-desktop = ["dep:dotzuki-app", "dotzuki-renderer/gpu", "dep:winit"]
+desktop = ["dep:dotzuki-app", "dotzuki-renderer/gpu", "dep:winit", "dep:pixels"]
 # TCP debug server (M356): closed-loop out-of-process driving for the
 # Python regression harness (scripts/). Native only.
 debug-server = ["desktop", "dep:serde"]
@@ -30,6 +30,7 @@ dotzuki-engine = { workspace = true, features = ["image"] }
 dotzuki-renderer = { workspace = true }
 dotzuki-app = { workspace = true, optional = true }
 log = "0.4"
+pixels = { version = "0.15", optional = true }
 env_logger = "0.11"
 clap = { version = "4", features = ["derive"] }
 serde_json = { workspace = true }
@@ -52,3 +53,6 @@ winit = { version = "0.30", optional = true, default-features = false, features 
 # forces a matching wasm-bindgen-cli on every machine that runs
 # build-web.sh.
 web-sys = { version = "=0.3.91", features = ["Window", "Storage"] }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+winit = { version = "0.30", optional = true }

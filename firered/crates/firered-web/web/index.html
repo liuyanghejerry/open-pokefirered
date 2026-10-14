@@ -25,7 +25,7 @@
             padding: 20px;
             box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
         }
-        #game-canvas { display: block; width: 100%; height: auto; background: #fff; border-radius: 4px; image-rendering: pixelated; touch-action: none; }
+        #game-canvas { display: block; width: 100% !important; height: auto !important; background: #fff; border-radius: 4px; image-rendering: pixelated; touch-action: none; }
         .mode-switch { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
         .mode-switch a { color: #b9d8ce; padding: 9px 16px; border: 1px solid #42645d; border-radius: 6px; text-decoration: none; }
         .mode-switch a[aria-current="page"] { background: #315f51; color: #fff0c9; }
@@ -130,7 +130,7 @@
     </div>
 
     <script type="module">
-        import init, { click_to_move, cancel_navigation } from './firered_web.js';
+        import init, { click_to_move, cancel_navigation, pointer_event } from './firered_web.js';
         import { installNavigationPointer } from './navigation-pointer.js';
 
         const loading = document.getElementById('loading');
@@ -154,7 +154,7 @@
             try {
                 loadingStatus.textContent = 'Loading WASM module...';
                 await init();
-                installNavigationPointer({ click: click_to_move, cancel: cancel_navigation, document, window });
+                installNavigationPointer({ click: click_to_move, cancel: cancel_navigation, pointer: pointer_event, document, window });
                 loadingStatus.textContent = 'Game initialized!';
                 setTimeout(() => loading.classList.add('hidden'), 500);
             } catch (e) {
