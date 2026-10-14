@@ -30,6 +30,7 @@ pub mod main_menu;
 pub mod move_anim;
 pub mod party_menu;
 pub mod sfx;
+pub mod save_card;
 pub mod slot_machine;
 pub mod sprite_anim;
 pub mod storage;
@@ -37,3 +38,6 @@ pub mod summary;
 pub mod title;
 #[cfg(feature = "audio")]
 pub mod audio;
+
+#[cfg(all(feature = "desktop", not(target_arch = "wasm32")))]
+pub mod desktop_shell;

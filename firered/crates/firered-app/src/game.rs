@@ -1239,6 +1239,15 @@ fn draw_map_name_banner(fb: &mut FrameBuffer, wx: i32, wy: i32, text: &str) {
 /// + `DrawDialogueFrame`).  `pub(crate)` since M927: the battle's own box
 /// swaps to it when the ROM has erased the battle message window.
 pub(crate) fn draw_field_message_frame(fb: &mut FrameBuffer, signpost: bool) {
+    draw_field_message_frame_rect(fb, signpost, 0, 14, 30, 6);
+}
+
+/// Extend the field dialogue's original tiles without scaling its corners.
+/// Bounds are tile coordinates, including the frame's two-tile end pieces.
+pub(crate) fn draw_field_message_frame_rect(
+    fb: &mut FrameBuffer, signpost: bool, left: i32, top: i32, width: i32, height: i32,
+) {
+    debug_assert!(width >= 4 && height >= 6);
     let (sheet, sheet_w, palette): (&[u8], usize, &[[u8; 3]; 16]) = if signpost {
         (
             firered_data::text_window_gen::SIGNPOST_TILES,
@@ -1272,32 +1281,32 @@ pub(crate) fn draw_field_message_frame(fb: &mut FrameBuffer, signpost: bool) {
             }
         }
     };
-    for x in 2..28 {
-        put(2, false, x, 14);
-        put(2, true, x, 19);
+    for x in left + 2..left + width - 2 {
+        put(2, false, x, top);
+        put(2, true, x, top + height - 1);
     }
     // The bar's four end pieces. Tiles 0/4 are blank in `menu_message`, but
     // the plaque's art has its corner taper in them.
-    for (tile, col) in [(0usize, 0i32), (1, 1), (3, 28), (4, 29)] {
-        put(tile, false, col, 14);
-        put(tile, true, col, 19);
+    for (tile, col) in [(0usize, left), (1, left + 1), (3, left + width - 2), (4, left + width - 1)] {
+        put(tile, false, col, top);
+        put(tile, true, col, top + height - 1);
     }
     // The dialogue box draws the tapered tiles on the window's last row (its
     // own branch, :541-544); the plaque draws them one row higher (:566-573).
     // Both flip the tiles on the window's last two rows only.
-    let taper_row = if signpost { 17 } else { 18 };
-    for row in [15i32, 16, 17, 18] {
-        let taper = row == 15 || row == taper_row;
+    let taper_row = top + height - if signpost { 3 } else { 2 };
+    for row in top + 1..top + height - 1 {
+        let taper = row == top + 1 || row == taper_row;
         let (tile_a, tile_b, tile_c, tile_d) = if taper {
             (5, 6, 8, 9)
         } else {
             (10, 11, 12, 13)
         };
-        let vflip = row >= 17;
-        put(tile_a, vflip, 0, row);
-        put(tile_b, vflip, 1, row);
-        put(tile_c, vflip, 28, row);
-        put(tile_d, vflip, 29, row);
+        let vflip = row >= top + height / 2;
+        put(tile_a, vflip, left, row);
+        put(tile_b, vflip, left + 1, row);
+        put(tile_c, vflip, left + width - 2, row);
+        put(tile_d, vflip, left + width - 1, row);
     }
 }
 
@@ -9478,6 +9487,8 @@ enum SaveStage {
     Saving,
     /// "{PLAYER} saved the game." with SE_SAVE, then the 60-frame hold.
     Result,
+    /// Shared save card holds the failure until retry or cancel.
+    Failure,
 }
 
 pub(crate) struct ElevatorMenu {
@@ -13345,6 +13356,7 @@ enum BikeState {
 mod johto_mvp_tests;
 
 pub struct FireRedGame {
+    touch_ui: game_touch_ui::TouchUiState,
     navigation: crate::navigation::Navigation,
     registry: MapRegistry,
     map: GameMap,
@@ -14478,6 +14490,7 @@ money: 3000,
             prizes: firered_data::PrizeTables::load(),
             last_frame: Instant::now(),
             navigation: Default::default(),
+            touch_ui: Default::default(),
             show_debug: false,
             registered_item: None,
             overlay_top: true,
@@ -28178,6 +28191,16 @@ money: 3000,
             self.dialogue = Some(Dialogue::new("Map trial progress is temporary."));
             return;
         }
+        if self.touch_ui.enabled {
+            if let Some(d) = self.save_dialog.as_mut() {
+                d.stage = SaveStage::Saving;
+                d.timer = 0;
+                d.failed = false;
+            }
+            // Keep script waitbutton/message ownership until the save card closes.
+            self.dialogue = Some(Dialogue::new("SAVING…"));
+            return;
+        }
         let r = crate::storage::write_save(&self.to_save().to_json());
         if let Some(d) = self.save_dialog.as_mut() {
             d.stage = SaveStage::Saving;
@@ -28192,6 +28215,7 @@ money: 3000,
     /// line — which rings SE_SAVE as it finishes — and the result holds 60
     /// frames before `CloseSaveStatsWindow_` takes the whole dialog down.
     fn tick_save_dialog(&mut self) {
+        if self.tick_touch_save() { return; }
         let Some(d) = self.save_dialog.as_mut() else {
             return;
         };
@@ -78129,6 +78153,12 @@ impl FireRedGame {
     /// before returning, per the GameLoop contract).
     /// Feed automatic movement through the same input path as keyboard walking.
     pub fn update(&mut self, input: &InputState) {
+        self.touch_pointer_keys(input);
+        let idle = InputState::new();
+        let input = if self.touch_ui.enabled && self.save_dialog.is_some() {
+            self.touch_save_keys(input);
+            &idle
+        } else { input };
         if input.any_held() || !self.navigation_available() {
             self.cancel_navigation();
         }
@@ -83798,7 +83828,7 @@ impl FireRedGame {
         // the string's own codes), and the four rows print FONT_SMALL at pen
         // y = 14, 28, 42, 56 with the labels at x = 2 and the values at x = 60
         // (`Menu_PrintFormatIntlPlayerName` for the name).
-        if let Some(dlg) = &self.save_dialog {
+        if let Some(dlg) = self.save_dialog.as_ref().filter(|_| !self.touch_ui.enabled) {
             let (wx, wy) = (8i32, 8i32);
             draw_std_tiles_window(fb, wx, wy, 112, 72);
             let head_ink = Rgba::new(49, 82, 206, 255);
@@ -84214,7 +84244,7 @@ impl FireRedGame {
         // window only lands on screen on the frame after those
         // (`FIELD_BOX_DRAW_FRAMES`, docs/regression-m896); until then the
         // field shows through.
-        if let Some(d) = &self.dialogue {
+        if let Some(d) = self.dialogue.as_ref().filter(|_| !(self.touch_ui.enabled && self.save_dialog.is_some())) {
             if d.box_landed() {
                 self.draw_dialogue(fb, d);
             }
@@ -84230,6 +84260,7 @@ impl FireRedGame {
         }
 
         self.draw_navigation_marker(fb, cam_x, cam_y);
+        self.draw_touch_save_card(fb);
         self.apply_palette_fade(fb);
     }
 
@@ -84840,3 +84871,6 @@ fn banner_text(name: &str) -> String {
 
 #[path = "game_navigation.rs"]
 mod game_navigation;
+
+#[path = "game_touch_ui.rs"]
+mod game_touch_ui;

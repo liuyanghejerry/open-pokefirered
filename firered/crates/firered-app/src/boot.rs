@@ -3269,7 +3269,18 @@ pub enum Root {
 }
 
 impl Root {
-    pub fn new(game: FireRedGame) -> Self {
+    pub fn pointer(&mut self, phase: u32, id: u64, x: f32, y: f32) {
+        if let Self::Title(t) = self {
+            match phase {
+                0 => t.pointer_down(id, x, y),
+                1 => t.pointer_move(id, x, y),
+                2 => { t.pointer_up(id, x, y); }
+                _ => t.pointer_cancel(),
+            }
+        }
+    }
+    pub fn new(mut game: FireRedGame) -> Self {
+        game.enable_touch_ui(true);
         Root::Boot(BootScreens::new(game))
     }
 }

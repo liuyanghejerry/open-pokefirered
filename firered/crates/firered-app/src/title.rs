@@ -1714,6 +1714,20 @@ impl TitleScreen {
 
     pub fn cancel_navigation(&mut self) { self.game.cancel_navigation(); }
 
+    pub fn enable_touch_ui(&mut self, enabled: bool) { self.game.enable_touch_ui(enabled); }
+    pub fn pointer_down(&mut self, id: u64, x: f32, y: f32) { if self.started { self.game.pointer_down(id,x,y); } }
+    pub fn pointer_move(&mut self, id: u64, x: f32, y: f32) { if self.started { self.game.pointer_move(id,x,y); } }
+    pub fn pointer_up(&mut self, id: u64, x: f32, y: f32) -> bool { self.started && self.game.pointer_up(id,x,y) }
+    pub fn pointer_cancel(&mut self) { self.game.pointer_cancel(); }
+
+    pub fn touch_ui_snapshot(&mut self) -> serde_json::Value {
+        if self.started { self.game.touch_ui_snapshot() } else { serde_json::Value::Null }
+    }
+
+    pub fn touch_ui_action(&mut self, revision: u32, action: &str) -> bool {
+        self.started && self.game.touch_ui_action(revision, action)
+    }
+
     pub fn update(&mut self, input: &InputState) {
         self.frame = self.frame.wrapping_add(1);
         // `VBlankCB` 的 `if (sTitleScreenTimerTaskId != TASK_NONE) data[0]++`

@@ -20,6 +20,34 @@ enum Game {
     Johto(Box<JohtoDemo>),
 }
 impl Game {
+    fn enable_ui(&mut self) {
+        match self {
+            Self::Title(t) => t.enable_touch_ui(true),
+            Self::Johto(t) => t.game.enable_touch_ui(true),
+            Self::Boot(_) => {}
+        }
+    }
+    fn pointer(&mut self, phase: u32, id: u64, x: f32, y: f32) {
+        match self {
+            Self::Title(t) => match phase {
+                0 => t.pointer_down(id, x, y),
+                1 => t.pointer_move(id, x, y),
+                2 => {
+                    t.pointer_up(id, x, y);
+                }
+                _ => t.pointer_cancel(),
+            },
+            Self::Johto(t) => match phase {
+                0 => t.game.pointer_down(id, x, y),
+                1 => t.game.pointer_move(id, x, y),
+                2 => {
+                    t.game.pointer_up(id, x, y);
+                }
+                _ => t.game.pointer_cancel(),
+            },
+            Self::Boot(_) => {}
+        }
+    }
     fn update(&mut self, input: &InputState) {
         match self {
             Self::Title(t) => {
@@ -44,9 +72,18 @@ impl Game {
         }
     }
 }
-struct Request {
-    mask: u8,
-    reply: mpsc::SyncSender<Vec<u8>>,
+enum Request {
+    Frame {
+        mask: u8,
+        reply: mpsc::SyncSender<Vec<u8>>,
+    },
+    Pointer {
+        phase: u32,
+        id: u64,
+        x: f32,
+        y: f32,
+        reply: mpsc::SyncSender<i32>,
+    },
 }
 pub struct Engine {
     sender: Option<mpsc::SyncSender<Request>>,
@@ -78,17 +115,34 @@ fn create(path: PathBuf, mode: u32) -> Option<Engine> {
                     } else {
                         Game::Title(Box::new(TitleScreen::new(FireRedGame::new("PalletTown")?)))
                     };
+                    game.enable_ui();
                     let mut fb =
                         FrameBuffer::new(RenderConfig::new(240, 160), Rgba::new(0, 0, 0, 255));
                     let mut input = InputState::new();
                     ready_tx.send(()).map_err(|e| e.to_string())?;
                     while let Ok(req) = receiver.recv() {
-                        input.set_from_bitmask(req.mask);
-                        game.update(&input);
-                        input.begin_frame();
-                        game.draw(&mut fb);
-                        if req.reply.send(fb.data.clone()).is_err() {
-                            break;
+                        match req {
+                            Request::Frame { mask, reply } => {
+                                input.set_from_bitmask(mask);
+                                game.update(&input);
+                                input.begin_frame();
+                                game.draw(&mut fb);
+                                if reply.send(fb.data.clone()).is_err() {
+                                    break;
+                                }
+                            }
+                            Request::Pointer {
+                                phase,
+                                id,
+                                x,
+                                y,
+                                reply,
+                            } => {
+                                game.pointer(phase, id, x, y);
+                                if reply.send(0).is_err() {
+                                    break;
+                                }
+                            }
                         }
                     }
                     Ok(())
@@ -148,7 +202,7 @@ pub unsafe extern "C" fn fr_frame(
             .sender
             .as_ref()
             .unwrap()
-            .send(Request { mask, reply })
+            .send(Request::Frame { mask, reply })
             .is_err()
         {
             return -2;
@@ -180,6 +234,13 @@ mod tests {
             assert!(fr_create(dir.as_ptr(), 2).is_null());
             let engine = fr_create(dir.as_ptr(), 1);
             assert!(!engine.is_null());
+            assert_eq!(fr_pointer(std::ptr::null_mut(), 0, 1, 120.0, 80.0), -1);
+            assert_eq!(fr_pointer(engine, 4, 1, 120.0, 80.0), -1);
+            assert_eq!(fr_pointer(engine, 0, 1, f32::NAN, 80.0), -1);
+            assert_eq!(fr_pointer(engine, 0, 1, 120.0, 80.0), 0);
+            assert_eq!(fr_pointer(engine, 1, 1, 120.0, 80.0), 0);
+            assert_eq!(fr_pointer(engine, 3, 1, 0.0, 0.0), 0);
+            assert_eq!(fr_pointer(engine, 2, 1, 120.0, 80.0), 0);
             let mut pixels = vec![0; FRAME_BYTES];
             assert_eq!(fr_frame(engine, 0, pixels.as_mut_ptr(), 1), -1);
             assert_eq!(fr_frame(engine, 0, pixels.as_mut_ptr(), FRAME_BYTES), 0);
@@ -196,4 +257,42 @@ mod tests {
         assert!(!path.join("save.json").exists());
         std::fs::remove_dir_all(path).unwrap();
     }
+}
+
+/// Deliver a pointer in the fixed 240×160 framebuffer: 0 down, 1 move, 2 up,
+/// 3 cancel/focus loss. Down/up do not advance the game clock. IDs distinguish
+/// fingers; multi-touch and stale dialog gestures are rejected by the game.
+/// # Safety
+/// `engine` must be live. Serialize calls with `fr_frame` and `fr_destroy`.
+#[no_mangle]
+pub unsafe extern "C" fn fr_pointer(
+    engine: *mut Engine,
+    phase: u32,
+    id: u64,
+    x: f32,
+    y: f32,
+) -> i32 {
+    if engine.is_null() || phase > 3 || (phase != 3 && (!x.is_finite() || !y.is_finite())) {
+        return -1;
+    }
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let (reply, rx) = mpsc::sync_channel(1);
+        if (*engine)
+            .sender
+            .as_ref()
+            .unwrap()
+            .send(Request::Pointer {
+                phase,
+                id,
+                x,
+                y,
+                reply,
+            })
+            .is_err()
+        {
+            return -2;
+        }
+        rx.recv().unwrap_or(-2)
+    }))
+    .unwrap_or(-2)
 }

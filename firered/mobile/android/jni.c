@@ -21,3 +21,8 @@ JNIEXPORT jint JNICALL Java_dev_firered_mobile_MainActivity_frame(JNIEnv *env,jc
 JNIEXPORT void JNICALL Java_dev_firered_mobile_MainActivity_destroy(JNIEnv *env,jclass cls,jlong handle) {
     (void)env;(void)cls;fr_destroy((void *)(intptr_t)handle);
 }
+
+JNIEXPORT jint JNICALL Java_dev_firered_mobile_MainActivity_pointer(JNIEnv *env,jclass cls,jlong handle,jint phase,jlong id,jfloat x,jfloat y) {
+    (void)env;(void)cls;
+    return fr_pointer((void *)(intptr_t)handle,(uint32_t)phase,(uint64_t)id,x,y);
+}
