@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installNavigationPointer } from './navigation-pointer.js';
 
-function harness(rect = { left: 10, top: 20, width: 720, height: 480 }) {
+function harness(rect = { left: 10, top: 20, width: 720, height: 480 }, pointer) {
     const handlers = new Map(), clicks = [];
     let cancelled = 0;
     const document = { addEventListener: (type, fn) => handlers.set(type, fn), hidden: false };
     const window = { addEventListener: (type, fn) => handlers.set(type, fn) };
     const canvas = { width: rect.width, height: rect.height, id: 'game-canvas', getBoundingClientRect: () => rect, setPointerCapture() {} };
-    installNavigationPointer({ click: (x, y) => clicks.push([x, y]), cancel: () => cancelled++, document, window });
+    installNavigationPointer({ click: (x, y) => clicks.push([x, y]), cancel: () => cancelled++, pointer, document, window });
     const send = (type, extra = {}) => handlers.get(type)({ pointerId: 1, isPrimary: true, button: 0, clientX: 370, clientY: 260, target: canvas, ...extra });
     return { clicks, send, document, canvas, cancelled: () => cancelled };
 }
@@ -20,6 +20,18 @@ test('scales desktop and narrow canvas taps into framebuffer coordinates', () =>
         h.send('pointerdown', event); h.send('pointerup', event);
         assert.deepEqual(h.clicks, [[120, 80]]);
     }
+});
+
+test('forwards down, move and release to shared game without synthesizing a map click', () => {
+    const events = [];
+    const h = harness(undefined, (...args) => events.push(args));
+    h.send('pointerdown'); h.send('pointermove'); h.send('pointerup');
+    assert.deepEqual(events, [[0, 1, 120, 80], [1, 1, 120, 80], [2, 1, 120, 80]]);
+    assert.deepEqual(h.clicks, []);
+    events.length = 0;
+    h.send('pointerdown'); h.send('pointermove', { clientX: 400 }); h.send('pointerup');
+    assert.equal(events.some(e => e[0] === 2), false);
+    assert.equal(events.some(e => e[0] === 3), true);
 });
 
 test('rejects drags, right clicks, controls and multi-finger gestures', () => {

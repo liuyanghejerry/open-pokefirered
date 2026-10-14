@@ -6,7 +6,8 @@
 use std::path::PathBuf;
 
 use clap::Parser;
-use dotzuki_app::{run, GameWindowConfig};
+use dotzuki_app::GameWindowConfig;
+use firered_app::desktop_shell::run;
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_engine::render_config::RenderConfig;
 use dotzuki_renderer::input::{GbButton, InputState};

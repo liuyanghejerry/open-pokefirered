@@ -23,6 +23,7 @@ dotzuki-renderer = { workspace = true }
 # held and pending input on focus loss.
 dotzuki-web = { version = "0.9.0", features = ["game-shell"] }
 log = "0.4"
+serde_json = { workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 console_error_panic_hook = "0.1"

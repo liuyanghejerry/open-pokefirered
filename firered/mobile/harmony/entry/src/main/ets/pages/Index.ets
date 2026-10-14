@@ -23,6 +23,7 @@ struct Index {
     this.picture?.release(); this.picture = undefined;
   }
   activeChanged(): void {
+    if (this.running) native.pointer(3, 0, 0, 0);
     this.heldMask = 0; this.taps = 0;
     if (this.active && this.running) this.startTimer(); else this.stopTimer();
   }
@@ -85,6 +86,18 @@ struct Index {
         Button('Johto').onClick(() => this.startGame(1)).layoutWeight(1)
       }
       Canvas(this.context).width('100%').layoutWeight(1).onReady(() => { this.canvasReady = true; })
+        .onAreaChange(() => { if (this.running) native.pointer(3, 0, 0, 0); })
+        .onTouch((event: TouchEvent) => {
+          if (!this.running || !this.canvasReady) return;
+          if (event.type === TouchType.Cancel) { native.pointer(3, 0, 0, 0); return; }
+          const w = this.context.width; const h = this.context.height;
+          const scale = Math.min(w / 240, h / 160);
+          if (scale <= 0) return;
+          const phase = event.type === TouchType.Down ? 0 : event.type === TouchType.Up ? 2 : 1;
+          event.changedTouches.forEach((touch: TouchObject) => {
+            native.pointer(phase, touch.id, (touch.x - (w - 240 * scale) / 2) / scale, (touch.y - (h - 160 * scale) / 2) / scale);
+          });
+        })
       Row() {
         Column({ space: 4 }) {
           this.padButton('↑', 64)

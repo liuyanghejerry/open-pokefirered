@@ -15,6 +15,7 @@ public final class MainActivity extends Activity {
     private static native long create(String saveDir, int mode);
     private static native int frame(long handle, int mask, byte[] rgba);
     private static native void destroy(long handle);
+    private static native int pointer(long handle,int phase,long id,float x,float y);
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final byte[] rgba = new byte[240 * 160 * 4];
     private final ByteBuffer buffer = ByteBuffer.wrap(rgba);
@@ -93,12 +94,31 @@ public final class MainActivity extends Activity {
         super.onResume(); active=true; mask=0; taps=0; nextFrame=System.nanoTime();
         fpsSince=android.os.SystemClock.uptimeMillis(); count=0; handler.post(tick);
     }
-    @Override protected void onPause() { active=false; mask=0; taps=0; handler.removeCallbacks(tick); super.onPause(); }
+    @Override protected void onPause() { if(engine!=0) pointer(engine,3,0,0,0); active=false; mask=0; taps=0; handler.removeCallbacks(tick); super.onPause(); }
     @Override protected void onDestroy() { handler.removeCallbacks(tick); if(engine!=0) {destroy(engine);engine=0;} super.onDestroy(); }
     private final class GameView extends View {
         final Bitmap bitmap=Bitmap.createBitmap(240,160,Bitmap.Config.ARGB_8888);
         final Paint paint=new Paint();
         GameView(){super(MainActivity.this);paint.setFilterBitmap(false);}
+        @Override protected void onSizeChanged(int w,int h,int oldw,int oldh) {
+            if(engine!=0) pointer(engine,3,0,0,0);
+        }
+        @Override public boolean onTouchEvent(MotionEvent event) {
+            if(engine==0 || !active) return false;
+            float scale=Math.min(getWidth()/240f,getHeight()/160f);
+            if(scale<=0) return false;
+            float left=(getWidth()-240*scale)/2, top=(getHeight()-160*scale)/2;
+            int action=event.getActionMasked();
+            if(action==MotionEvent.ACTION_CANCEL){pointer(engine,3,0,0,0);return true;}
+            int phase=(action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN)?0:
+                (action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP)?2:1;
+            if(action==MotionEvent.ACTION_MOVE) {
+                for(int i=0;i<event.getPointerCount();i++) pointer(engine,phase,event.getPointerId(i),(event.getX(i)-left)/scale,(event.getY(i)-top)/scale);
+            } else {
+                int i=event.getActionIndex(); pointer(engine,phase,event.getPointerId(i),(event.getX(i)-left)/scale,(event.getY(i)-top)/scale);
+            }
+            return true;
+        }
         @Override protected void onDraw(Canvas canvas) {
             canvas.drawColor(Color.BLACK);
             float scale=Math.min(getWidth()/240f,getHeight()/160f);
