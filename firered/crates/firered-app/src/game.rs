@@ -10415,6 +10415,9 @@ impl MultichoiceMenu {
 /// do by hand: the `ignoreBPress` flag, the `count > 3` cursor wrap, and the
 /// `SCR_MENU_CANCEL` answer a B press hands back.
 pub(crate) struct ScriptMultichoice {
+    /// Semantic identity supplied by the nurse's script, never inferred from text.
+    nurse_heal_id: Option<u64>,
+    pointer_answer: Option<u16>,
     menu: MultichoiceMenu,
     /// `ignoreBPress`'s low bit: B is swallowed instead of cancelling.
     ignore_b: bool,
@@ -10426,7 +10429,8 @@ impl ScriptMultichoice {
     /// The window `multichoice left, top, MULTICHOICE_X, …` builds.
     pub(crate) fn new(items: &[String], left: i32, top: i32, ignore_b: bool) -> Self {
         let rows = items.iter().map(|t| MultichoiceRow::from_text(t)).collect();
-        Self { menu: MultichoiceMenu::new(left, top, rows), ignore_b, wrap: items.len() > 3 }
+        Self { menu: MultichoiceMenu::new(left, top, rows), ignore_b, wrap: items.len() > 3,
+            nurse_heal_id: None, pointer_answer: None }
     }
 
     /// `multichoicegrid left, top, MULTICHOICE_X, per_row, ignoreB`
@@ -10445,6 +10449,8 @@ impl ScriptMultichoice {
             menu: MultichoiceMenu::new_grid(left, top, rows, per_row),
             ignore_b,
             wrap: false,
+            nurse_heal_id: None,
+            pointer_answer: None,
         }
     }
 
@@ -10512,6 +10518,7 @@ impl ScriptMultichoice {
     /// One frame of input: `None` while the window stays up, `Some(answer)`
     /// once it closes — the row index, or `SCR_MENU_CANCEL` when B backed out.
     pub(crate) fn update(&mut self, pressed: &[GbButton]) -> Option<u16> {
+        if let Some(answer) = self.pointer_answer.take() { return Some(answer); }
         let has = |b: GbButton| pressed.contains(&b);
         if has(GbButton::B) {
             if self.ignore_b {
@@ -10521,6 +10528,12 @@ impl ScriptMultichoice {
         }
         if has(GbButton::A) {
             return Some(self.menu.cursor as u16);
+        }
+        if self.nurse_heal_id.is_some() {
+            if [GbButton::Up, GbButton::Down, GbButton::Left, GbButton::Right].iter().any(|b| has(*b)) {
+                self.menu.cursor = 1 - self.menu.cursor.min(1);
+            }
+            return None;
         }
         if self.menu.per_row > 1 {
             // `Menu_ProcessInputGridLayout` (src/menu.c:753-791): the four
@@ -12569,6 +12582,18 @@ enum ChoiceAction {
     FieldMoveDig(String, i32, i32),
 }
 
+thread_local! {
+    static DIALOGUE_POINTER_ID: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+fn next_ui_pointer_id() -> u64 {
+    DIALOGUE_POINTER_ID.with(|id| {
+        let next = id.get().wrapping_add(1);
+        id.set(next);
+        next
+    })
+}
+
 /// Typewriter dialogue: pages of lines from a [`GameText`], one char shown per
 /// tick, A/button advances (finish page, then next page). A page may carry the
 /// decomp's `\l` (`CHAR_PROMPT_SCROLL`, 0xFA): the printer parks on the down
@@ -12576,6 +12601,8 @@ enum ChoiceAction {
 /// (src/text.c:800-801, 872-899 — docs/regression-m550).
 #[derive(Clone)]
 struct Dialogue {
+    /// Identifies the exact box a pointer gesture began on.
+    pointer_id: u64,
     pages: Vec<Page>,
     page: usize,
     /// Total chars revealed on the current page (across its lines).
@@ -12730,6 +12757,7 @@ impl Dialogue {
         let pages = GameText::new(text).pages();
         let page_len = pages.first().map(|p| p.char_len()).unwrap_or(0);
         Self {
+            pointer_id: next_ui_pointer_id(),
             pages,
             page: 0,
             revealed: 0,
@@ -21257,6 +21285,12 @@ money: 3000,
                 // `ScriptMenu_Multichoice` clears the answer before it draws.
                 self.vars.set("VAR_RESULT", firered_data::multichoice::SCR_MENU_UNSET);
                 self.multichoice = Some(ScriptMultichoice::new(&items, left, top, ignore_b));
+                if self.touch_ui.enabled && arg(2) == "MULTICHOICE_YES_NO"
+                    && run.frames.iter().any(|(label, _)| label == "EventScript_PkmnCenterNurse") {
+                    let menu = self.multichoice.as_mut().unwrap();
+                    menu.nurse_heal_id = Some(next_ui_pointer_id());
+                    menu.set_cursor(1); // NO / Cancel is the initial choice.
+                }
                 run.wait = ScriptWait::Multichoice;
                 return ScriptFlow::Wait;
             }
@@ -35010,7 +35044,8 @@ money: 3000,
         // Blinking continue arrow while the printer waits for a press — a
         // finished page or a `\l` parked on its line — blitted at the pen it
         // stopped on.
-        if d.printer_waits_with_arrow() && !d.cursor_hidden {
+        if d.printer_waits_with_arrow() && !d.cursor_hidden
+            && !self.multichoice.as_ref().is_some_and(|m| m.nurse_heal_id.is_some()) {
             let (px, py) = arrow_pen.unwrap_or((0, 1));
             draw_down_arrow(fb, px + win_x, py + win_y, d.wait_frames);
         }
@@ -78154,6 +78189,12 @@ impl FireRedGame {
     /// Feed automatic movement through the same input path as keyboard walking.
     pub fn update(&mut self, input: &InputState) {
         self.touch_pointer_keys(input);
+        let mut pointer_input;
+        let input = if self.take_dialogue_pointer_a() {
+            pointer_input = input.clone();
+            pointer_input.press(GbButton::A);
+            &pointer_input
+        } else { input };
         let idle = InputState::new();
         let input = if self.touch_ui.enabled && self.save_dialog.is_some() {
             self.touch_save_keys(input);
@@ -78235,6 +78276,12 @@ impl FireRedGame {
             self.finish_boulder_push();
         }
         self.tick_cutscene();
+        let input = if self.dialogue_pointer_input_current() { input } else {
+            read_keys(&idle);
+            self.frame_button_pressed = false;
+            self.frame_buttons.clear();
+            &idle
+        };
         // The blob's own clock (M849) runs with the ride, once the effect is
         // through: its animation is a sprite the ROM keeps on the field
         // (`FLDEFF_SURF_BLOB` stays in the active list while the player is on
@@ -78254,6 +78301,14 @@ impl FireRedGame {
             return;
         }
         self.tick_script_run();
+        // A script may replace the clicked box with a choice or another UI in
+        // this very tick. The old pointer edge belongs only to the old box.
+        let input = if self.dialogue_pointer_input_current() { input } else {
+            read_keys(&idle);
+            self.frame_button_pressed = false;
+            self.frame_buttons.clear();
+            &idle
+        };
         // `SetCB2WhiteOut` (M710): the field-poison script handed the screen
         // to `CB2_WhiteOut`, which resets the script context (src/overworld.c:
         // 1552-1556) — the run goes with it and the whiteout follows.
@@ -83374,6 +83429,7 @@ impl FireRedGame {
 
     /// Draw the current screen into the framebuffer.
     pub fn draw(&mut self, fb: &mut FrameBuffer) {
+        self.clear_dialogue_pointer_frame();
         // Egg-hatch cutscene replaces the world screen.
         if let Some(sc) = &self.egg_hatch {
             self.draw_egg_hatch(fb, sc);
@@ -84094,7 +84150,7 @@ impl FireRedGame {
 
         // The script's `multichoice` window (M575): over the field, under the
         // dialogue — the reference's window layer.
-        if let Some(mc) = &self.multichoice {
+        if let Some(mc) = self.multichoice.as_ref().filter(|m| m.nurse_heal_id.is_none()) {
             mc.draw(fb);
         }
 
@@ -84247,6 +84303,7 @@ impl FireRedGame {
         if let Some(d) = self.dialogue.as_ref().filter(|_| !(self.touch_ui.enabled && self.save_dialog.is_some())) {
             if d.box_landed() {
                 self.draw_dialogue(fb, d);
+                self.record_dialogue_pointer_frame();
             }
         }
         // The rod's own window (M766): the same frame, holding either the
@@ -84260,7 +84317,7 @@ impl FireRedGame {
         }
 
         self.draw_navigation_marker(fb, cam_x, cam_y);
-        self.draw_touch_save_card(fb);
+        self.draw_touch_dialogue_card(fb);
         self.apply_palette_fade(fb);
     }
 

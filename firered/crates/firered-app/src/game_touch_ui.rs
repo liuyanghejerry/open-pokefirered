@@ -12,6 +12,9 @@ pub(super) struct TouchUiState {
     press: Option<Press>,
     pointers: std::collections::HashSet<u64>,
     keyboard: bool,
+    rendered_dialogue: Option<DialoguePointer>,
+    dialogue_a: Option<DialoguePointer>,
+    frame_dialogue_a: Option<DialoguePointer>,
 }
 
 #[cfg(test)]
@@ -155,6 +158,257 @@ mod tests {
         fb
     }
 
+    fn dialogue_game(text: &str) -> (FireRedGame, Slot) {
+        let (mut g, slot) = setup();
+        g.save_dialog = None;
+        g.pending_choice = None;
+        g.dialogue = Some(Dialogue::new(text));
+        g.text_speed = 0;
+        for _ in 0..8 {
+            g.update(&InputState::new());
+        }
+        frame(&mut g);
+        assert!(g.dialogue_pointer_key().is_some());
+        (g, slot)
+    }
+
+    #[test]
+    fn dialogue_pointer_anywhere_reveals_then_closes_without_walking() {
+        let text = "This is an ordinary story dialogue.";
+        let (mut tap, _slot) = dialogue_game(text);
+        let (mut keyboard, _other_slot) = dialogue_game(text);
+        let tile = tap.actor.tile();
+        let before = tap.dialogue.as_ref().unwrap().revealed;
+        tap.pointer_down(1, 3.0, 3.0); // well outside the bottom text window
+        assert_eq!(tap.dialogue.as_ref().unwrap().revealed, before);
+        assert!(tap.pointer_up(1, 3.0, 3.0));
+        tap.update(&InputState::new());
+        let mut a = InputState::new();
+        a.press(GbButton::A);
+        keyboard.update(&a);
+        assert_eq!(
+            tap.dialogue.as_ref().unwrap().revealed,
+            keyboard.dialogue.as_ref().unwrap().revealed
+        );
+        assert!(tap.dialogue.as_ref().unwrap().finished_page());
+        assert_eq!(tap.actor.tile(), tile);
+        assert!(tap.navigation.target.is_none());
+        for _ in 0..10 {
+            tap.update(&InputState::new());
+        }
+        assert!(tap.dialogue.is_some(), "the tap is not held A");
+        frame(&mut tap);
+        tap.pointer_down(2, 238.0, 158.0);
+        assert!(tap.pointer_up(2, 238.0, 158.0));
+        tap.update(&InputState::new());
+        assert!(tap.dialogue.is_none());
+        assert_eq!(tap.actor.tile(), tile);
+        assert!(tap.navigation.target.is_none());
+    }
+
+    #[test]
+    fn dialogue_pointer_one_tick_does_not_spill_into_next_page_or_choice() {
+        let (mut g, _slot) = dialogue_game("First page.\\pSecond page.");
+        for id in [1, 2] {
+            g.pointer_down(id, 120.0, 40.0);
+            assert!(g.pointer_up(id, 120.0, 40.0));
+        }
+        g.update(&InputState::new());
+        assert_eq!(g.dialogue.as_ref().unwrap().page, 0);
+        assert!(!g.dialogue.as_ref().unwrap().turn_pending);
+        frame(&mut g);
+        g.pointer_down(3, 120.0, 40.0);
+        assert!(g.pointer_up(3, 120.0, 40.0));
+        // A script replaced the box before the next input tick. Even identical
+        // text must not carry that old gesture into its new YES/NO question.
+        g.dialogue = Some(Dialogue::with_choice("First page.", &["YES", "NO"]));
+        g.pending_choice = Some(ChoiceAction::SaveConfirm);
+        g.update(&InputState::new());
+        assert!(matches!(g.pending_choice, Some(ChoiceAction::SaveConfirm)));
+        frame(&mut g);
+        g.pointer_down(4, 120.0, 40.0);
+        assert!(!g.pointer_up(4, 120.0, 40.0));
+        assert!(g.navigation.target.is_none());
+    }
+
+    #[test]
+    fn dialogue_pointer_rejects_drags_multitouch_and_changed_boxes() {
+        let (mut g, _slot) = dialogue_game("This text should remain on screen.");
+        g.pointer_down(1, 100.0, 50.0);
+        g.pointer_move(1, 110.0, 50.0);
+        assert!(!g.pointer_up(1, 100.0, 50.0));
+        g.pointer_down(2, 100.0, 50.0);
+        g.pointer_down(3, 100.0, 50.0);
+        assert!(!g.pointer_up(3, 100.0, 50.0));
+        assert!(!g.pointer_up(2, 100.0, 50.0));
+        g.pointer_down(4, 100.0, 50.0);
+        g.dialogue = Some(Dialogue::new("This text should remain on screen."));
+        assert!(!g.pointer_up(4, 100.0, 50.0));
+        assert!(g.touch_ui.dialogue_a.is_none());
+        assert!(g.navigation.target.is_none());
+    }
+
+    #[test]
+    fn dialogue_pointer_is_spent_when_script_opens_a_question_in_same_tick() {
+        let (mut g, _slot) = dialogue_game("Press to continue.");
+        g.dialogue.as_mut().unwrap().advance();
+        g.script_run = Some(ScriptRun {
+            label: "TwoIsland_JoyfulGameCorner_EventScript_LostellesDaddy".into(),
+            owner: None,
+            frames: vec![("EventScript_AskSaveGame".into(), 0)],
+            last_trainer: None,
+            wait: ScriptWait::Button,
+            delay: 0,
+        });
+        frame(&mut g);
+        g.pointer_down(1, 120.0, 40.0);
+        assert!(g.pointer_up(1, 120.0, 40.0));
+        g.update(&InputState::new());
+        assert!(matches!(
+            g.save_dialog.as_ref().map(|d| d.stage),
+            Some(SaveStage::Ask)
+        ));
+        assert_eq!(
+            g.dialogue.as_ref().unwrap().revealed,
+            0,
+            "the old gesture must not reveal or answer the new question"
+        );
+        assert!(crate::storage::read_save().is_none());
+    }
+
+    fn nurse_question() -> (FireRedGame, Slot) {
+        let (mut g, slot) = setup();
+        g.save_dialog = None;
+        g.pending_choice = None;
+        g.enter_map("ViridianCity_PokemonCenter_1F", 7, 4);
+        let mut mon = firered_data::pokedex::Mon::new(&g.pokedex, "CHARMANDER", 5, &["SCRATCH"]);
+        mon.hp = 1;
+        mon.status = Some(firered_data::StatusCondition::Sleep(4));
+        mon.moves[0].1 = 0;
+        g.party = vec![mon];
+        g.last_talked_object = Some("LOCALID_VIRIDIAN_NURSE".into());
+        let root = "ViridianCity_PokemonCenter_1F_EventScript_Nurse";
+        let script = firered_data::object_scripts::get(root).unwrap();
+        let (label, stmts) = script
+            .stmts
+            .iter()
+            .find(|(_, stmts)| stmts.iter().any(|s| s.cmd == "multichoice"))
+            .unwrap();
+        let at = stmts.iter().position(|s| s.cmd == "multichoice").unwrap();
+        g.script_run = Some(ScriptRun {
+            label: root.into(),
+            owner: g.npcs.iter().position(|n| n.script == root),
+            frames: vec![(label.to_string(), at)],
+            last_trainer: None,
+            wait: ScriptWait::None,
+            delay: 0,
+        });
+        g.tick_script_run_budget(1);
+        frame(&mut g);
+        assert_eq!(g.touch_ui_snapshot()["kind"], "nurse_heal");
+        (g, slot)
+    }
+
+    #[test]
+    fn touch_nurse_cancel_default_and_keyboard_directions_preserve_party() {
+        let (mut g, _slot) = nurse_question();
+        assert_eq!(g.touch_ui_snapshot()["focus"], 0);
+        let mut right = InputState::new();
+        right.press(GbButton::Right);
+        g.update(&right);
+        assert_eq!(g.touch_ui_snapshot()["focus"], 1);
+        let mut left = InputState::new();
+        left.press(GbButton::Left);
+        g.update(&left);
+        assert_eq!(g.touch_ui_snapshot()["focus"], 0);
+        let mut a = InputState::new();
+        a.press(GbButton::A);
+        g.update(&a);
+        assert!(g.multichoice.is_none());
+        assert_eq!(g.vars.get("VAR_RESULT"), 1);
+        assert_eq!(g.party[0].hp, 1);
+        assert!(g.party[0].status.is_some());
+        assert_eq!(g.party[0].moves[0].1, 0);
+    }
+
+    #[test]
+    fn touch_nurse_heal_runs_original_animation_and_restores_party() {
+        let (mut g, _slot) = nurse_question();
+        if let Ok(path) = std::env::var("FIRERED_NURSE_FIXTURE") {
+            std::fs::write(path, g.to_save().to_json()).unwrap();
+        }
+        g.pointer_down(1, 171.0, 100.0);
+        assert!(g.pointer_up(1, 171.0, 100.0));
+        assert_eq!(g.party[0].hp, 1, "the pointer does not directly heal");
+        let mut animation = false;
+        for _ in 0..1200 {
+            if g.dialogue_pointer_key().is_some() {
+                frame(&mut g);
+                g.pointer_down(1, 5.0, 5.0);
+                g.pointer_up(1, 5.0, 5.0);
+            }
+            g.update(&InputState::new());
+            animation |= g.poke_heal.is_some();
+            if g.party[0].hp == g.party[0].max_hp {
+                break;
+            }
+        }
+        assert!(animation, "the original nurse animation ran");
+        assert_eq!(g.party[0].hp, g.party[0].max_hp);
+        assert!(g.party[0].status.is_none());
+        assert_eq!(
+            g.party[0].moves[0].1,
+            g.pokedex.move_("SCRATCH").unwrap().pp
+        );
+        assert_eq!(g.game_stats.get("GAME_STAT_USED_POKECENTER"), 1);
+    }
+
+    #[test]
+    fn touch_nurse_rejects_drag_and_stale_gestures() {
+        let (mut g, _slot) = nurse_question();
+        g.pointer_down(1, 171.0, 100.0);
+        g.pointer_move(1, 171.0, 76.0);
+        assert!(!g.pointer_up(1, 171.0, 100.0));
+        g.pointer_down(2, 171.0, 100.0);
+        g.multichoice.as_mut().unwrap().nurse_heal_id = Some(next_ui_pointer_id());
+        frame(&mut g);
+        assert!(!g.pointer_up(2, 171.0, 100.0));
+        g.pointer_down(3, 40.0, 100.0);
+        assert!(g.pointer_up(3, 40.0, 100.0));
+        g.update(&InputState::new());
+        assert!(g.multichoice.is_none());
+        assert_eq!(g.vars.get("VAR_RESULT"), 1);
+        assert_eq!(g.party[0].hp, 1);
+    }
+
+    #[test]
+    fn touch_nurse_question_text_and_frame_stay_put_when_options_appear() {
+        let (mut g, _slot) = nurse_question();
+        let menu = g.multichoice.take();
+        let mut dialogue = Dialogue::new("Would you like me to heal your\\nPOKéMON back to perfect health?");
+        for _ in 0..8 {
+            dialogue.tick_box();
+        }
+        dialogue.advance();
+        g.dialogue = Some(dialogue);
+        let before = frame(&mut g);
+        g.multichoice = menu;
+        let after = frame(&mut g);
+        if let Ok(path) = std::env::var("FIRERED_NURSE_STACK_SCREENSHOT") {
+            after.save_png(std::path::Path::new(&path)).unwrap();
+        }
+        for y in 120..152 {
+            for x in 16..224 {
+                assert_eq!(
+                    before.get_pixel(x, y),
+                    after.get_pixel(x, y),
+                    "the original question must not jump at ({x},{y})"
+                );
+            }
+        }
+        assert_ne!(before.data, after.data, "only the action area is added");
+    }
+
     #[test]
     fn touch_save_card_is_gba_sized_and_pointer_release_owns_one_action() {
         let (mut g, _slot) = setup();
@@ -212,6 +466,9 @@ impl Default for TouchUiState {
             press: None,
             pointers: Default::default(),
             keyboard: false,
+            rendered_dialogue: None,
+            dialogue_a: None,
+            frame_dialogue_a: None,
         }
     }
 }
@@ -228,24 +485,44 @@ impl FireRedGame {
         let key = self
             .save_dialog
             .as_ref()
-            .map(|d| match d.stage {
-                SaveStage::Ask => "save:ask",
-                SaveStage::Overwrite => "save:overwrite",
-                SaveStage::Saving => "save:writing",
-                SaveStage::Result => "save:success",
-                SaveStage::Failure => "save:failure",
+            .map(|d| {
+                match d.stage {
+                    SaveStage::Ask => "save:ask",
+                    SaveStage::Overwrite => "save:overwrite",
+                    SaveStage::Saving => "save:writing",
+                    SaveStage::Result => "save:success",
+                    SaveStage::Failure => "save:failure",
+                }
+                .to_string()
             })
-            .unwrap_or("");
+            .unwrap_or_else(|| {
+                self.multichoice
+                    .as_ref()
+                    .and_then(|m| m.nurse_heal_id)
+                    .map(|id| format!("nurse:heal:{id}"))
+                    .unwrap_or_default()
+            });
         if key != self.touch_ui.key {
-            self.touch_ui.key = key.into();
+            self.touch_ui.key = key.clone();
             self.touch_ui.summary = None;
             self.touch_ui.revision = self.touch_ui.revision.wrapping_add(1);
             // Both confirmations start on Cancel (the original NO row).
-            if matches!(key, "save:ask" | "save:overwrite") {
+            if matches!(key.as_str(), "save:ask" | "save:overwrite") {
                 if let Some(dialogue) = self.dialogue.as_mut() {
                     dialogue.cursor = 1;
                 }
             }
+        }
+        if let Some(menu) = self
+            .multichoice
+            .as_ref()
+            .filter(|m| m.nurse_heal_id.is_some())
+        {
+            return json!({"kind":"nurse_heal", "phase":"nurse_heal", "revision":self.touch_ui.revision,
+                "title":"Heal your POKéMON?", "message":"Restore HP, PP and status.",
+                "focus":if menu.menu.cursor == 1 { 0 } else { 1 },
+                "actions":[{"id":"cancel","label":"Cancel","primary":false},
+                    {"id":"heal","label":"Heal","primary":true}]});
         }
         let Some(d) = &self.save_dialog else {
             return Value::Null;
@@ -303,6 +580,27 @@ impl FireRedGame {
         let model = self.touch_ui_snapshot();
         if model.is_null() || self.touch_ui.revision != revision {
             return false;
+        }
+        if model["kind"] == "nurse_heal" {
+            let Some(menu) = self
+                .multichoice
+                .as_mut()
+                .filter(|m| m.nurse_heal_id.is_some())
+            else {
+                return false;
+            };
+            if menu.pointer_answer.is_some() {
+                return false;
+            }
+            menu.pointer_answer = Some(match action {
+                "cancel" => 1,
+                "heal" => 0,
+                _ => return false,
+            });
+            self.cancel_navigation();
+            self.touch_ui.key.clear();
+            self.touch_ui.revision = self.touch_ui.revision.wrapping_add(1);
+            return true;
         }
         let Some(stage) = self.save_dialog.as_ref().map(|d| d.stage) else {
             return false;
@@ -405,9 +703,17 @@ impl FireRedGame {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct DialoguePointer {
+    id: u64,
+    page: usize,
+    scroll: usize,
+}
+
 #[derive(Clone)]
 enum Owner {
     Map,
+    Dialogue(DialoguePointer),
     Ui {
         revision: u32,
         action: String,
@@ -423,7 +729,79 @@ struct Press {
 }
 
 impl FireRedGame {
-    pub(super) fn draw_touch_save_card(&mut self, fb: &mut FrameBuffer) {
+    fn dialogue_pointer_key(&self) -> Option<DialoguePointer> {
+        // These screens own their own input, even when a field box is retained
+        // underneath. Scripts may lock the field while showing ordinary text.
+        if self.save_dialog.is_some()
+            || self.menu.is_some()
+            || self.shop.is_some()
+            || self.pc_menu.is_some()
+            || self.poke_heal.is_some()
+            || self.battle.is_some()
+            || self.double_battle.is_some()
+            || self.intro.is_some()
+            || self.new_game.is_some()
+            || self.credits.is_some()
+            || self.diploma.is_some()
+            || self.multichoice.is_some()
+            || self.notice.is_some()
+            || self.name_entry.is_some()
+            || self.sight_anim.is_some()
+            || self.encounter_intro.is_some()
+            || self.trainer_intro.is_some()
+            || self.script_overlay.is_some()
+            || self.evolution_scene.is_some()
+            || self.egg_hatch.is_some()
+            || self.slots.is_some()
+            || self.fishing.is_some()
+            || self.easy_chat.is_some()
+            || self.profile_chat.is_some()
+            || self.mail_view.is_some()
+            || self.pouch.is_some()
+            || self.elevator_menu.is_some()
+            || self.berry_rankings
+            || self.whiteout_text.is_some()
+            || self.whiteout_blackout.is_some()
+            || self.warp_anim.is_some()
+            || !self.movements.is_empty()
+        {
+            return None;
+        }
+        let d = self.dialogue.as_ref()?;
+        if d.choice.is_some() || !d.box_landed() {
+            return None;
+        }
+        Some(DialoguePointer {
+            id: d.pointer_id,
+            page: d.page,
+            scroll: d.scrolls_done,
+        })
+    }
+
+    pub(super) fn clear_dialogue_pointer_frame(&mut self) {
+        self.touch_ui.rendered_dialogue = None;
+    }
+
+    pub(super) fn record_dialogue_pointer_frame(&mut self) {
+        self.touch_ui.rendered_dialogue = self.dialogue_pointer_key();
+    }
+
+    pub(super) fn take_dialogue_pointer_a(&mut self) -> bool {
+        self.touch_ui.frame_dialogue_a = self
+            .touch_ui
+            .dialogue_a
+            .take()
+            .filter(|key| self.dialogue_pointer_key() == Some(*key));
+        self.touch_ui.frame_dialogue_a.is_some()
+    }
+
+    pub(super) fn dialogue_pointer_input_current(&self) -> bool {
+        self.touch_ui
+            .frame_dialogue_a
+            .is_none_or(|key| self.dialogue_pointer_key() == Some(key))
+    }
+
+    pub(super) fn draw_touch_dialogue_card(&mut self, fb: &mut FrameBuffer) {
         let model = self.touch_ui_snapshot();
         if model.is_null() {
             self.touch_ui.rendered = None;
@@ -476,8 +854,17 @@ impl FireRedGame {
         } else if self.save_dialog.is_some() {
             self.touch_ui.press = None;
             return;
-        } else {
+        } else if let Some(key) = self
+            .touch_ui
+            .rendered_dialogue
+            .filter(|key| self.dialogue_pointer_key() == Some(*key))
+        {
+            Owner::Dialogue(key)
+        } else if self.navigation_available() {
             Owner::Map
+        } else {
+            self.touch_ui.press = None;
+            return;
         };
         self.touch_ui.press = Some(Press {
             id,
@@ -491,6 +878,8 @@ impl FireRedGame {
         if let Some(p) = self.touch_ui.press.as_mut().filter(|p| p.id == id) {
             if !x.is_finite()
                 || !y.is_finite()
+                || !(0.0..240.0).contains(&x)
+                || !(0.0..160.0).contains(&y)
                 || (x - p.x).hypot(y - p.y) > 3.0
                 || matches!(&p.owner, Owner::Ui {rect,..} if !rect.contains(x,y))
             {
@@ -513,6 +902,13 @@ impl FireRedGame {
             Owner::Ui {
                 revision, action, ..
             } => self.touch_ui_action(revision, &action),
+            Owner::Dialogue(key) if self.dialogue_pointer_key() == Some(key) => {
+                // One edge in the next normal update, never a held A. Multiple
+                // releases before that update cannot spill into another page.
+                self.touch_ui.dialogue_a = Some(key);
+                self.cancel_navigation();
+                true
+            }
             Owner::Map if self.save_dialog.is_none() => self.click_to_move(x, y),
             _ => false,
         }
@@ -520,12 +916,14 @@ impl FireRedGame {
     pub fn pointer_cancel(&mut self) {
         self.touch_ui.press = None;
         self.touch_ui.pointers.clear();
+        self.touch_ui.dialogue_a = None;
         self.cancel_navigation();
     }
     pub(super) fn touch_pointer_keys(&mut self, input: &InputState) {
         if input.any_just_pressed() {
             self.touch_ui.keyboard = true;
             self.touch_ui.press = None;
+            self.touch_ui.dialogue_a = None;
         }
     }
 }

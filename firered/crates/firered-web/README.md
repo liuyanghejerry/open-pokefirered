@@ -79,6 +79,26 @@ make serve   # debug 构建 + 服务器一步到位
 验证：`cargo test --manifest-path firered/Cargo.toml -p firered-app --no-default-features --lib navigation`
 及 `node --test firered/crates/firered-web/web/navigation-pointer.test.mjs`（仓库根目录执行）。
 
+## 点击推进剧情对白
+
+普通场景对白显示期间，在 240×160 游戏画面内任意位置点击或轻点，松手后
+产生一次 A 按键：文字打印时补全当前段，完整显示后翻页或关闭。使用原有文字、
+音效和剧情流程，关闭对白的点击不会继续设置行走目标。Web、桌面和移动端共用
+这套逻辑；拖动、多指、画面外松手及失焦均取消手势。
+
+输入绑定到按下时实际显示的对白及页面，失效的手势不影响新对白；同一游戏帧
+内的多个释放不会连续推进页面。剧情打开新选项时，旧对白的输入不会穿透。
+保存卡、带选项对白、战斗和其他菜单保留各自操作，B 键仍走原有输入。
+宝可梦中心护士的治疗确认是可直接点击的特例：原脚本提供治疗选项的语义，
+欢迎语、问题和治疗回复保留原版底部对白窗口及逐字显示。问题打印完成后，
+在上方叠一个 208×48 的原风格操作框，提供 Cancel / Heal，默认选中 Cancel。
+两框只重叠边框，不遮住问题文字，也不重复提问。
+点击整块选项或用方向键切换、A 确认，B 仍取消；治疗动画及 HP、PP、状态恢复
+均由原护士脚本执行。旧对白的补全点击不会提交新出现的治疗选项。
+
+验证：`cargo test --manifest-path firered/Cargo.toml -p firered-app --no-default-features --lib dialogue_pointer`。
+护士流程验证：`cargo test --manifest-path firered/Cargo.toml -p firered-app --no-default-features --lib nurse`。
+
 ## 游戏内存档卡
 
 存档界面将信息、问题和动作合并为一张像素边框卡片，由共享 Rust 游戏直接绘制
