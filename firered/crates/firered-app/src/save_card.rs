@@ -84,8 +84,17 @@ pub fn draw(fb: &mut FrameBuffer, model: &Value, pressed: Option<Rect>, keyboard
     let palette = &firered_data::text_codes::WINDOW_PALETTE;
     let color = |i: usize| Rgba::rgb(palette[i][0], palette[i][1], palette[i][2]);
     let phase = model["phase"].as_str().unwrap_or("");
-    let overwrite = phase == "overwrite";
-    let (top, height) = if overwrite { (9, 10) } else { (3, 16) };
+    let nurse = phase == "nurse_heal";
+    let compact = phase == "overwrite";
+    // The nurse keeps her original bottom dialogue. Stack only the action
+    // window above it, overlapping the rims without covering the question.
+    let (top, height) = if nurse {
+        (9, 6)
+    } else if compact {
+        (9, 10)
+    } else {
+        (3, 16)
+    };
     fb.fill_rect(
         32,
         (top * 8 + 8) as u32,
@@ -94,59 +103,61 @@ pub fn draw(fb: &mut FrameBuffer, model: &Value, pressed: Option<Rect>, keyboard
         color(1),
     );
     draw_field_message_frame_rect(fb, false, 2, top, 26, height);
-    let title = fit(model["title"].as_str().unwrap_or(""), 176);
-    text(
-        fb,
-        (240 - width(&title)) / 2,
-        top * 8 + 10,
-        &title,
-        ink,
-        shadow,
-    );
-    let normal = |fb: &mut FrameBuffer, x, y, text: &str| {
-        crate::battle::draw_text_shadow_ls(fb, x, y, text, ink, shadow, 0);
-    };
-    let small = |fb: &mut FrameBuffer, x, y, text: &str| {
-        crate::battle::draw_text_small(fb, x, y, text, ink, shadow);
-    };
-    let summary = &model["summary"];
-    let badges = summary["badges"]
-        .as_u64()
-        .map(|v| v.to_string())
-        .unwrap_or_else(|| "?".into());
-    let time = summary["time"].as_str().unwrap_or("");
-    if overwrite {
-        let message = model["message"].as_str().unwrap_or("Cannot be undone.");
-        text(fb, (240 - width(message)) / 2, 100, message, ink, shadow);
-    } else if phase == "failure" {
-        for (i, line) in wrap(model["message"].as_str().unwrap_or(""), 172)
-            .iter()
-            .take(3)
-            .enumerate()
-        {
-            normal(fb, 36, 62 + i as i32 * 15, line);
+    if !nurse {
+        let title = fit(model["title"].as_str().unwrap_or(""), 176);
+        text(
+            fb,
+            (240 - width(&title)) / 2,
+            top * 8 + 10,
+            &title,
+            ink,
+            shadow,
+        );
+        let normal = |fb: &mut FrameBuffer, x, y, text: &str| {
+            crate::battle::draw_text_shadow_ls(fb, x, y, text, ink, shadow, 0);
+        };
+        let small = |fb: &mut FrameBuffer, x, y, text: &str| {
+            crate::battle::draw_text_small(fb, x, y, text, ink, shadow);
+        };
+        let summary = &model["summary"];
+        let badges = summary["badges"]
+            .as_u64()
+            .map(|v| v.to_string())
+            .unwrap_or_else(|| "?".into());
+        let time = summary["time"].as_str().unwrap_or("");
+        if compact {
+            let message = model["message"].as_str().unwrap_or("Cannot be undone.");
+            text(fb, (240 - width(message)) / 2, 100, message, ink, shadow);
+        } else if phase == "failure" {
+            for (i, line) in wrap(model["message"].as_str().unwrap_or(""), 172)
+                .iter()
+                .take(3)
+                .enumerate()
+            {
+                normal(fb, 36, 62 + i as i32 * 15, line);
+            }
+        } else {
+            crate::battle::draw_text_shadow_ls(
+                fb,
+                36,
+                54,
+                &fit(summary["location"].as_str().unwrap_or(""), 172),
+                color(8),
+                color(9),
+                0,
+            );
+            small(fb, 36, 72, "PLAYER");
+            normal(
+                fb,
+                144,
+                72,
+                &fit(summary["player"].as_str().unwrap_or(""), 64),
+            );
+            small(fb, 36, 86, "BADGES");
+            normal(fb, 144, 86, &badges);
+            small(fb, 36, 100, "TIME");
+            normal(fb, 144, 100, time);
         }
-    } else {
-        crate::battle::draw_text_shadow_ls(
-            fb,
-            36,
-            54,
-            &fit(summary["location"].as_str().unwrap_or(""), 172),
-            color(8),
-            color(9),
-            0,
-        );
-        small(fb, 36, 72, "PLAYER");
-        normal(
-            fb,
-            144,
-            72,
-            &fit(summary["player"].as_str().unwrap_or(""), 64),
-        );
-        small(fb, 36, 86, "BADGES");
-        normal(fb, 144, 86, &badges);
-        small(fb, 36, 100, "TIME");
-        normal(fb, 144, 100, time);
     }
     let mut buttons = vec![];
     for (i, action) in model["actions"]
@@ -157,7 +168,7 @@ pub fn draw(fb: &mut FrameBuffer, model: &Value, pressed: Option<Rect>, keyboard
     {
         let rect = Rect {
             x: 32 + i as i32 * 104,
-            y: 118,
+            y: if nurse { 86 } else { 118 },
             w: 72,
             h: 24,
         };
@@ -166,22 +177,28 @@ pub fn draw(fb: &mut FrameBuffer, model: &Value, pressed: Option<Rect>, keyboard
         let right = rect.x + rect.w - 1;
         // A shallow stepped tray, in the field frame's own light-blue colour.
         let line = if down { color(14) } else { color(12) };
-        fb.fill_rect(left as u32, 135, 1, 4, line);
-        fb.fill_rect((left + 1) as u32, 138, 2, 1, line);
-        fb.fill_rect((left + 2) as u32, 139, 1, 2, line);
-        fb.fill_rect((left + 2) as u32, 140, (rect.w - 4) as u32, 1, line);
-        fb.fill_rect((right - 2) as u32, 139, 1, 2, line);
-        fb.fill_rect((right - 2) as u32, 138, 2, 1, line);
-        fb.fill_rect(right as u32, 135, 1, 4, line);
+        fb.fill_rect(left as u32, (rect.y + 17) as u32, 1, 4, line);
+        fb.fill_rect((left + 1) as u32, (rect.y + 20) as u32, 2, 1, line);
+        fb.fill_rect((left + 2) as u32, (rect.y + 21) as u32, 1, 2, line);
+        fb.fill_rect(
+            (left + 2) as u32,
+            (rect.y + 22) as u32,
+            (rect.w - 4) as u32,
+            1,
+            line,
+        );
+        fb.fill_rect((right - 2) as u32, (rect.y + 21) as u32, 1, 2, line);
+        fb.fill_rect((right - 2) as u32, (rect.y + 20) as u32, 2, 1, line);
+        fb.fill_rect(right as u32, (rect.y + 17) as u32, 1, 4, line);
         let label = action["label"].as_str().unwrap_or("");
         let focused = down || (keyboard && model["focus"].as_u64() == Some(i as u64));
         // Reserve the cursor's column even when unfocused. Focus and press
         // feedback must never move the option text.
         let pen = rect.x + (rect.w - width(label) - 14) / 2;
         if focused {
-            crate::battle::draw_field_menu_cursor(fb, pen, 126, ink, shadow);
+            crate::battle::draw_field_menu_cursor(fb, pen, rect.y + 8, ink, shadow);
         }
-        text(fb, pen + 14, 122, label, ink, shadow);
+        text(fb, pen + 14, rect.y + 4, label, ink, shadow);
         buttons.push(Button {
             rect,
             action: action["id"].as_str().unwrap_or("").into(),
