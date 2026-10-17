@@ -1,0 +1,13 @@
+{
+  "summary": "图鉴证书脚本示例",
+  "operations": [
+    {
+      "tool": "content.batch",
+      "target": "project",
+      "args_json": "{\"operations\": [{\"action\": \"create\", \"table\": \"scripts\", \"id\": \"Studio_Diploma_Check\", \"value\": {\"runnable\": true, \"gap\": null, \"stmts\": {\"Studio_Diploma_Check\": [[\"specialvar\", [\"VAR_RESULT\", \"HasAllKantoMons\"]], [\"goto_if_eq\", [\"VAR_RESULT\", \"0\", \"Incomplete\"]], [\"special\", [\"ShowDiploma\"]], [\"waitstate\", []], [\"end\", []]], \"Incomplete\": [[\"end\", []]]}}}]}"
+    }
+  ],
+  "notes": [
+    "未保存示例；完成条件由实际图鉴捕获数据决定。"
+  ]
+}

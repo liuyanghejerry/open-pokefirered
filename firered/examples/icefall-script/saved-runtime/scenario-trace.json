@@ -1,0 +1,1373 @@
+[
+  {
+    "bag": [
+      [
+        "POTION",
+        3
+      ],
+      [
+        "ANTIDOTE",
+        2
+      ],
+      [
+        "PARALYZE_HEAL",
+        1
+      ],
+      [
+        "POKE_BALL",
+        5
+      ]
+    ],
+    "banner": null,
+    "battle": false,
+    "battle_enemy": null,
+    "battle_message": null,
+    "battle_phase": null,
+    "defeated": [],
+    "dialogue": null,
+    "diploma_open": false,
+    "flags": [
+      "oak_intro_seen",
+      "pika_intro_seen",
+      "starter_chosen"
+    ],
+    "interface_open": false,
+    "map": "FourIsland_IcefallCave_1F",
+    "map_label": "FOUR ISLAND ICEFALL CAVE 1F",
+    "map_section": "FOUR_ISLAND",
+    "menu": null,
+    "menu_item": null,
+    "menu_message": null,
+    "menu_region": null,
+    "money": 3000,
+    "npcs": {
+      "1": {
+        "facing": "down",
+        "flip": false,
+        "frame": 0,
+        "frames": 1,
+        "hidden": false,
+        "sprite": "item_ball",
+        "tile": [
+          11,
+          7
+        ]
+      },
+      "2": {
+        "facing": "down",
+        "flip": false,
+        "frame": 0,
+        "frames": 1,
+        "hidden": false,
+        "sprite": "item_ball",
+        "tile": [
+          12,
+          16
+        ]
+      }
+    },
+    "party": [
+      [
+        "CHARMANDER",
+        18
+      ]
+    ],
+    "party_abilities": [
+      "BLAZE"
+    ],
+    "party_eggs": [
+      false
+    ],
+    "party_hp_full": [
+      true
+    ],
+    "party_moves": [
+      [
+        [
+          "SCRATCH",
+          35
+        ],
+        [
+          "GROWL",
+          40
+        ]
+      ]
+    ],
+    "pc_count": 0,
+    "pc_eggs": 0,
+    "result": 0,
+    "script": null,
+    "tile": [
+      8,
+      4
+    ],
+    "world_region": "kanto"
+  },
+  {
+    "action": {
+      "direction": "up",
+      "kind": "walk",
+      "tiles": 1
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_TEMP_1"
+      ],
+      "interface_open": false,
+      "map": "FourIsland_IcefallCave_1F",
+      "map_label": "FOUR ISLAND ICEFALL CAVE 1F",
+      "map_section": "FOUR_ISLAND",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            11,
+            7
+          ]
+        },
+        "2": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            12,
+            16
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        3
+      ],
+      "world_region": "kanto"
+    },
+    "step": 0
+  },
+  {
+    "action": {
+      "frames": 12,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_TEMP_1"
+      ],
+      "interface_open": false,
+      "map": "FourIsland_IcefallCave_1F",
+      "map_label": "FOUR ISLAND ICEFALL CAVE 1F",
+      "map_section": "FOUR_ISLAND",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            11,
+            7
+          ]
+        },
+        "2": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            12,
+            16
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        3
+      ],
+      "world_region": "kanto"
+    },
+    "step": 1
+  },
+  {
+    "action": {
+      "expect": {
+        "map": "FourIsland_IcefallCave_1F",
+        "tile": [
+          8,
+          3
+        ],
+        "vars": {
+          "VAR_TEMP_1": 0
+        }
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_TEMP_1"
+      ],
+      "interface_open": false,
+      "map": "FourIsland_IcefallCave_1F",
+      "map_label": "FOUR ISLAND ICEFALL CAVE 1F",
+      "map_section": "FOUR_ISLAND",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            11,
+            7
+          ]
+        },
+        "2": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            12,
+            16
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        3
+      ],
+      "world_region": "kanto"
+    },
+    "step": 2
+  },
+  {
+    "action": {
+      "direction": "down",
+      "kind": "walk",
+      "tiles": 1
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_TEMP_1"
+      ],
+      "interface_open": false,
+      "map": "FourIsland_IcefallCave_1F",
+      "map_label": "FOUR ISLAND ICEFALL CAVE 1F",
+      "map_section": "FOUR_ISLAND",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            11,
+            7
+          ]
+        },
+        "2": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            12,
+            16
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        4
+      ],
+      "world_region": "kanto"
+    },
+    "step": 3
+  },
+  {
+    "action": {
+      "direction": "up",
+      "kind": "walk",
+      "tiles": 1
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_TEMP_1"
+      ],
+      "interface_open": false,
+      "map": "FourIsland_IcefallCave_1F",
+      "map_label": "FOUR ISLAND ICEFALL CAVE 1F",
+      "map_section": "FOUR_ISLAND",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            11,
+            7
+          ]
+        },
+        "2": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            12,
+            16
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": "FourIsland_IcefallCave_1F_OnFrame",
+      "tile": [
+        8,
+        3
+      ],
+      "world_region": "kanto"
+    },
+    "step": 4
+  },
+  {
+    "action": {
+      "frames": 180,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "FOUR ISLAND ICEFALL CAVE B 1F",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "FourIsland_IcefallCave_B1F",
+      "map_label": "FOUR ISLAND ICEFALL CAVE B 1F",
+      "map_section": "FOUR_ISLAND",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            10,
+            14
+          ]
+        },
+        "2": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            21,
+            7
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        3
+      ],
+      "world_region": "kanto"
+    },
+    "step": 5
+  },
+  {
+    "action": {
+      "expect": {
+        "idle": true,
+        "map": "FourIsland_IcefallCave_B1F",
+        "tile": [
+          8,
+          3
+        ],
+        "vars": {
+          "VAR_STUDIO_ICEFALL_EDITED": 73
+        }
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "FOUR ISLAND ICEFALL CAVE B 1F",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "FourIsland_IcefallCave_B1F",
+      "map_label": "FOUR ISLAND ICEFALL CAVE B 1F",
+      "map_section": "FOUR_ISLAND",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            10,
+            14
+          ]
+        },
+        "2": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            21,
+            7
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        3
+      ],
+      "world_region": "kanto"
+    },
+    "step": 6
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "FOUR ISLAND ICEFALL CAVE B 1F",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "FourIsland_IcefallCave_B1F",
+      "map_label": "FOUR ISLAND ICEFALL CAVE B 1F",
+      "map_section": "FOUR_ISLAND",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            10,
+            14
+          ]
+        },
+        "2": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            21,
+            7
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        3
+      ],
+      "world_region": "kanto"
+    },
+    "step": 7
+  },
+  {
+    "action": {
+      "kind": "reload"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "FOUR ISLAND ICEFALL CAVE B 1F",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "FourIsland_IcefallCave_B1F",
+      "map_label": "FOUR ISLAND ICEFALL CAVE B 1F",
+      "map_section": "FOUR_ISLAND",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            10,
+            14
+          ]
+        },
+        "2": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            21,
+            7
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        3
+      ],
+      "world_region": "kanto"
+    },
+    "step": 8
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "FOUR ISLAND ICEFALL CAVE B 1F",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "FourIsland_IcefallCave_B1F",
+      "map_label": "FOUR ISLAND ICEFALL CAVE B 1F",
+      "map_section": "FOUR_ISLAND",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            10,
+            14
+          ]
+        },
+        "2": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            21,
+            7
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        3
+      ],
+      "world_region": "kanto"
+    },
+    "step": 9
+  },
+  {
+    "action": {
+      "expect": {
+        "map": "FourIsland_IcefallCave_B1F",
+        "tile": [
+          8,
+          3
+        ],
+        "vars": {
+          "VAR_STUDIO_ICEFALL_EDITED": 73
+        }
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "FOUR ISLAND ICEFALL CAVE B 1F",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "FourIsland_IcefallCave_B1F",
+      "map_label": "FOUR ISLAND ICEFALL CAVE B 1F",
+      "map_section": "FOUR_ISLAND",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            10,
+            14
+          ]
+        },
+        "2": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            21,
+            7
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        3
+      ],
+      "world_region": "kanto"
+    },
+    "step": 10
+  }
+]

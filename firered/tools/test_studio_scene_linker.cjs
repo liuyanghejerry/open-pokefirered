@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+(async()=>{
+ const {linkSceneScripts}=await import('data:text/javascript;base64,'+fs.readFileSync('firered/crates/firered-web/web/studio/script-flow.js').toString('base64'));
+ const root={stmts:{Root:[['call',['Shared']],['call',['Local']],['end',[]]],Local:[['setvar',['VAR_ROOT','1']],['return',[]]]}};
+ const dependency={stmts:{Shared:[['call',['Local']],['call_if_set',['FLAG_RECURSE','Root']],['return',[]]],Local:[['setvar',['VAR_CHILD','2']],['return',[]]]}};
+ const before=JSON.stringify([root,dependency]),loads=[];
+ const linked=await linkSceneScripts(root,'Root',async id=>{loads.push(id);assert.equal(id,'Shared');return dependency;});
+ assert.deepEqual(loads,['Shared']);assert.equal(Object.keys(linked.branches).length,4);
+ const r=linked.branches[linked.entry],s=linked.branches[r[0][1][0]];
+ assert.notEqual(r[1][1][0],s[0][1][0]);assert.equal(s[1][1][1],linked.entry);
+ assert.equal(linked.branches[r[1][1][0]][0][1][0],'VAR_ROOT');assert.equal(linked.branches[s[0][1][0]][0][1][0],'VAR_CHILD');
+ assert.equal(JSON.stringify([root,dependency]),before);
+ await assert.rejects(()=>linkSceneScripts(root,'Root',async()=>({stmts:{Other:[['return',[]]]}})),/缺少入口/);
+ await assert.rejects(()=>linkSceneScripts(root,'Root',async()=>{throw Error('已删除');}),/已删除/);
+ await assert.rejects(()=>linkSceneScripts({stmts:{X:[['call',['']]]}},'X',async()=>{}),/缺少调用目标/);
+ await assert.rejects(()=>linkSceneScripts({stmts:{X:[['call',['Y0']]]}},'X',async id=>({stmts:{[id]:[['call',['Y'+(Number(id.slice(1))+1)]]]}})),/超过 128/);
+ assert.deepEqual(JSON.parse(JSON.stringify({entry:linked.entry,branches:linked.branches})),JSON.parse(fs.readFileSync('firered/tools/fixtures/studio-linked-scene.json','utf8')));
+ const battle=await linkSceneScripts({stmts:{Fight:[['trainerbattle_single',['TRAINER_BUG_CATCHER_RICK','Intro','Lost','Reward']],['end',[]]]}},'Fight',async target=>{assert.equal(target,'Reward');return {stmts:{Reward:[['end',[]]]}};});assert.ok(battle.branches[battle.branches[battle.entry][0][1][3]]);
+ const event=await linkSceneScripts(root,'Root',async id=>id==='Shared'?dependency:{stmts:{Npc:[['call',['Local']],['end',[]]],Local:[['setflag',['FLAG_NPC']],['return',[]]]}},['Npc','Npc','Root']);assert.equal(Object.keys(event.entries).length,3);assert.ok(event.branches[event.entries.Npc]);assert.notEqual(event.branches[event.entries.Npc][0][1][0],event.branches[event.entry][1][1][0]);assert.equal(JSON.stringify([root,dependency]),before);
+ const table={stmts:{Table:[['map_script_2',['VAR_TEMP_1','1','Fall']]],Fall:[['end',[]]]}};
+ const mapped=await linkSceneScripts(table,'Table',async()=>{throw Error('unexpected external reference');});
+ assert.equal(mapped.branches[mapped.entry][0][1][2],JSON.stringify(['Table','Fall']));assert.deepEqual(table.stmts.Table,[['map_script_2',['VAR_TEMP_1','1','Fall']]]);
+ console.log('Scene linker passed: external calls, isolated local labels, cycles, missing/deleted targets, bounds and immutable sources.');
+})().catch(e=>{console.error(e);process.exit(1);});

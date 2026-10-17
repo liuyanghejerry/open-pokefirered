@@ -20,10 +20,14 @@ pub struct TrainerMon {
     pub moves: Vec<String>,
     #[serde(default)]
     pub iv: u8,
+    #[serde(default)]
+    pub held_item: Option<String>,
 }
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct TrainerData {
+    #[serde(default)]
+    pub studio_retired: bool,
     pub id: String,
     pub name: String,
     pub class: String,
@@ -79,8 +83,18 @@ impl TrainerDb {
         Self { trainers }
     }
 
+    /// Instance-local content overrides; no shared/static roster is mutated.
+    pub fn with_overrides(records: impl IntoIterator<Item=TrainerData>) -> Self {
+        let mut db=Self::load();
+        for record in records {
+            if let Some(slot)=db.trainers.iter_mut().find(|t|t.id==record.id){*slot=record;}
+            else{db.trainers.push(record);}
+        }
+        db
+    }
+
     pub fn get(&self, id: &str) -> Option<&TrainerData> {
-        self.trainers.iter().find(|t| t.id == id)
+        self.trainers.iter().find(|t| t.id == id && !t.studio_retired)
     }
 
     /// Lead mons for a trainer (the battle runs the party one at a time),
@@ -104,7 +118,7 @@ impl TrainerDb {
     /// those trainers could only ever fall back to STRUGGLE
     /// (docs/regression-m1009 §5.1).
     pub fn build_party(&self, dex: &crate::pokedex::Pokedex, id: &str) -> Vec<Mon> {
-        let growth = crate::growth::Growth::load();
+        let growth = dex.growth();
         self.get(id)
             .map(|t| {
                 let lean: u32 = if t.double_battle {
@@ -142,6 +156,7 @@ impl TrainerDb {
                             lean.wrapping_add(name_hash.wrapping_shl(8)),
                             dex,
                         );
+                        mon.held_item=m.held_item.clone();
                         mon
                     })
                     .collect()
@@ -166,6 +181,22 @@ pub fn class_uses_rival_name(class: &str) -> bool {
 mod tests {
     use super::*;
     use crate::pokedex::Pokedex;
+    #[test]
+    fn party_held_items_follow_roster_and_owned_rules() {
+        let mut dex=crate::pokedex::Pokedex::load();
+        dex.set_preview_held_items(r#"{"STUDIO_ROSTER_TEST_CHARM":{"display":"CHARM","consume":false,"rules":[{"kind":"turn_end_heal","hp_at_most":100,"percent":10}]}}"#).unwrap();
+        let native=TrainerDb::load();let mut trainer=native.get("YOUNGSTER_BEN").unwrap().clone();
+        trainer.party[0].held_item=Some("STUDIO_ROSTER_TEST_CHARM".into());
+        let id=trainer.id.clone();let db=TrainerDb::with_overrides([trainer]);
+        let party=db.build_party(&dex,&id);
+        assert_eq!(party[0].held_item.as_deref(),Some("STUDIO_ROSTER_TEST_CHARM"));
+        assert!(party[0].preview_held_items.contains_key("STUDIO_ROSTER_TEST_CHARM"));
+        assert!(native.build_party(&dex,&id)[0].held_item.is_none());
+        let omitted:TrainerMon=serde_json::from_str(r#"{"species":"PIDGEY","level":5}"#).unwrap();
+        assert!(omitted.held_item.is_none());
+        let null:TrainerMon=serde_json::from_str(r#"{"species":"PIDGEY","level":5,"held_item":null}"#).unwrap();
+        assert!(null.held_item.is_none());
+    }
     #[test]
     fn roster_loads_with_brock() {
         let db = TrainerDb::load();

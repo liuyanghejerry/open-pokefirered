@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Build and publish the current working tree to the existing GitHub Pages site."""
 import argparse
+import gzip
 import hashlib
 import json
+import posixpath
+import re
 import shutil
 import subprocess
 import tempfile
 import time
 import urllib.error
 import urllib.request
+import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -16,7 +20,13 @@ CRATE = Path(__file__).resolve().parent
 REPO = "liuyanghejerry/open-pokefirered"
 SITE = "https://liuyanghejerry.github.io/open-pokefirered/"
 BRANCH = "gh-pages"
-FILES = ("index.html", "firered_web.js", "firered_web_bg.wasm")
+FILES = ("index.html", "firered_web.js", "firered_web_bg.wasm.gz")
+LEGACY_WASM = "firered_web_bg.wasm"
+# wasm-bindgen emits static ES-module imports, including crate-local snippets.
+LOCAL_IMPORT = re.compile(
+    r"""^\s*(?:import\s+(?:[^;'\"]+?\s+from\s+)?|export\s+[^;'\"]+?\s+from\s+)(['\"])(\.[^'\"]+)\1""",
+    re.MULTILINE,
+)
 
 
 def run(*args, cwd=CRATE, capture=False):
@@ -47,6 +57,61 @@ def download(name, revision):
         return response.read()
 
 
+def collect_package(package):
+    """Collect the entry files and the complete wasm-bindgen snippets tree."""
+    names = list(FILES)
+    names.extend(path.relative_to(package).as_posix()
+                 for path in sorted((package / "snippets").rglob("*")) if path.is_file())
+    blobs = {name: (package / name).read_bytes() for name in names}
+    if any(not data for data in blobs.values()):
+        raise RuntimeError("Empty build artifact")
+    try:
+        wasm = gzip.decompress(blobs["firered_web_bg.wasm.gz"])
+    except (OSError, EOFError, zlib.error) as error:
+        raise RuntimeError(f"Invalid compressed WebAssembly: {error}") from error
+    if not wasm.startswith(b"\x00asm\x01\x00\x00\x00"):
+        raise RuntimeError("Invalid WebAssembly header")
+    if b"./firered_web.js" not in blobs["index.html"]:
+        raise RuntimeError("HTML must load relative JS for the Pages subpath")
+    if b"./firered_web_bg.wasm.gz" not in blobs["index.html"]:
+        raise RuntimeError("HTML must load compressed WASM for Pages")
+    if b"firered_web_bg.wasm" not in blobs["firered_web.js"]:
+        raise RuntimeError("JS does not reference the expected WASM")
+    for name, data in blobs.items():
+        if not name.endswith(".js"):
+            continue
+        for match in LOCAL_IMPORT.finditer(data.decode("utf-8")):
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(name), match[2]))
+            if target not in blobs:
+                raise RuntimeError(f"Missing local JS module: {name} imports {match[2]}")
+    # GitHub rejects ordinary git blobs >=100 MiB.
+    if any(len(data) >= 100 * 1024 * 1024 for data in blobs.values()):
+        raise RuntimeError("Artifact exceeds GitHub's per-file limit")
+    return blobs
+
+
+def stage_package(stage, blobs, metadata):
+    """Replace only generated artifacts in the temporary gh-pages clone."""
+    tracked = run("git", "ls-files", "--", "snippets", LEGACY_WASM,
+                  cwd=stage, capture=True).splitlines()
+    snippets = stage / "snippets"
+    if snippets.exists():
+        shutil.rmtree(snippets)
+    (stage / LEGACY_WASM).unlink(missing_ok=True)
+    for name, data in blobs.items():
+        path = stage / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    (stage / ".nojekyll").touch()
+    (stage / "deployment.json").write_text(json.dumps(metadata, indent=2) + "\n")
+    paths = [*FILES, ".nojekyll", "deployment.json"]
+    if any(name.startswith("snippets/") for name in tracked) or snippets.exists():
+        paths.append("snippets")
+    if LEGACY_WASM in tracked:
+        paths.append(LEGACY_WASM)
+    run("git", "add", "-A", "--", *paths, cwd=stage)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true",
@@ -74,18 +139,7 @@ def main():
     source_dirty = bool(run("git", "status", "--porcelain", capture=True))
     run(str(CRATE / "build-web.sh"), "release")
     package = CRATE / "web" / "pkg"
-    blobs = {name: (package / name).read_bytes() for name in FILES}
-    if any(not data for data in blobs.values()):
-        raise RuntimeError("Empty build artifact")
-    if not blobs["firered_web_bg.wasm"].startswith(b"\x00asm\x01\x00\x00\x00"):
-        raise RuntimeError("Invalid WebAssembly header")
-    if b"./firered_web.js" not in blobs["index.html"]:
-        raise RuntimeError("HTML must load relative JS for the Pages subpath")
-    if b"firered_web_bg.wasm" not in blobs["firered_web.js"]:
-        raise RuntimeError("JS does not reference the expected WASM")
-    # GitHub rejects ordinary git blobs >=100 MiB.
-    if any(len(data) >= 100 * 1024 * 1024 for data in blobs.values()):
-        raise RuntimeError("Artifact exceeds GitHub's per-file limit")
+    blobs = collect_package(package)
     hashes = {name: sha256(data) for name, data in blobs.items()}
     print(json.dumps({"site": SITE, "source_commit": source_commit,
                       "source_dirty": source_dirty, "sha256": hashes}, indent=2), flush=True)
@@ -102,13 +156,9 @@ def main():
         for command in (("user.name", "FireRed Pages deploy"),
                         ("user.email", "firered-pages@users.noreply.github.com")):
             run("git", "config", *command, cwd=stage)
-        for name, data in blobs.items():
-            (stage / name).write_bytes(data)
-        (stage / ".nojekyll").touch()
         metadata = {"source_commit": source_commit, "source_dirty": source_dirty,
                     "built_at": datetime.now(timezone.utc).isoformat(), "sha256": hashes}
-        (stage / "deployment.json").write_text(json.dumps(metadata, indent=2) + "\n")
-        run("git", "add", "--", *FILES, ".nojekyll", "deployment.json", cwd=stage)
+        stage_package(stage, blobs, metadata)
         run("git", "commit", "-m", f"Deploy FireRed web from {source_commit[:12]}"
             + (" (working tree)" if source_dirty else ""), cwd=stage)
         revision = run("git", "rev-parse", "HEAD", cwd=stage, capture=True)
@@ -130,7 +180,7 @@ def main():
                 for name, expected in hashes.items():
                     if sha256(download(name, revision)) != expected:
                         raise ValueError(f"Online artifact differs: {name}")
-                print(f"Published and verified all three artifacts: {SITE}")
+                print(f"Published and verified all {len(hashes)} artifacts: {SITE}")
                 print(f"Deployment commit: {revision}")
                 return
             except (urllib.error.URLError, TimeoutError, ValueError) as error:

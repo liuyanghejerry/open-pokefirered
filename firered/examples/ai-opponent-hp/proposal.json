@@ -1,0 +1,16 @@
+{
+  "summary": "新增 FINISHER 特性与 FULL GUARD 道具。",
+  "operations": [
+    {
+      "tool": "content.batch",
+      "target": "project",
+      "args_json": "{\"operations\": [{\"action\": \"create\", \"table\": \"abilities\", \"id\": \"STUDIO_FINISHER_RANGE\", \"value\": {\"name\": \"FINISHER\", \"description\": \"1.5x damage at foe HP 25-50%.\", \"rules\": [{\"kind\": \"damage_dealt\", \"move_type\": null, \"category\": \"any\", \"hp_at_most\": 100, \"percent\": 150, \"opponent_hp_at_least\": 25, \"opponent_hp_at_most\": 50}]}}, {\"action\": \"create\", \"table\": \"items\", \"id\": \"STUDIO_FULL_GUARD\", \"template\": \"POTION\", \"value\": {\"name\": \"STUDIO_FULL_GUARD\", \"display\": \"FULL GUARD\", \"price\": 300, \"battle_usage\": 1, \"item_type\": \"PARTY_MENU\", \"field_use_func\": \"FieldUseFunc_Medicine\", \"pocket\": \"ITEMS\", \"description\": \"Restores 20 HP. When held, halves\\ndamage from a full-HP attacker.\", \"heal\": 20, \"icon_source\": \"POTION\", \"studio_effect\": {\"kind\": \"heal\", \"amount\": 20, \"full\": false, \"cure_all\": false}, \"studio_held\": [{\"kind\": \"damage_taken\", \"move_type\": null, \"category\": \"any\", \"hp_at_most\": 100, \"percent\": 50, \"opponent_hp_at_least\": 100, \"opponent_hp_at_most\": 100}], \"studio_held_consume\": false}}]}"
+    }
+  ],
+  "notes": [
+    "FINISHER：本次伤害计算前，受击者当前 HP 在 25% 至 50%（包含两端）时，造成 150% 伤害。",
+    "FULL GUARD：仅本次攻击者满血时，持有者承受 50% 伤害；携带规则不消耗道具，普通使用仍按 POTION 回复 20 HP。",
+    "两条规则均为 hp_at_most=100，不限制持有者 HP、天气、双方状态、类别或属性；固定伤害不参与倍率规则。",
+    "共享 preview 已通过；仅为提案，未写文件、保存、构建或试玩。"
+  ]
+}

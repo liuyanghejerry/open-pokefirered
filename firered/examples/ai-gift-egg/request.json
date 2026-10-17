@@ -1,0 +1,13 @@
+{
+  "prompt": "创建一个可审阅的自制赠蛋NPC任务样例，不保存。读取当前模板和gift_egg_contract。向PalletTown的(8,8)增加一个面向下的普通NPC，使用已存在的OBJ_EVENT_GFX_FAT_MAN，所有其他事件/地图保持不变。入口脚本命名Studio_AI_EggGift，领取标记FLAG_STUDIO_AI_EGG_RECEIVED。首次交谈：队伍满6只时提示腾出空位，不发蛋也不标记；有空位时赠送一只TOGEPI蛋，仅giveegg成功后设置领取标记并提示。再次交谈只感谢玩家，不再发蛋。要求有完整锁定/释放流程，失败分支不误标记，使用简短英文游戏文本。所有文本、脚本、事件使用content.batch一个增量提案；不要创建地图、修改存档、调用保存或改项目源码。先读取schema和原始事件，再用正式preview验证。只输出方案，不调用其他模型。",
+  "context": {
+    "table": "project",
+    "id": "content",
+    "revision": "724256248c8a7d38ad9adabdde40878e94d940d1751ee85d58949d44d9b5475d",
+    "value": {
+      "operations": []
+    }
+  },
+  "history": [],
+  "request_id": "21c765810b174c769d2cdef4ff63a785"
+}

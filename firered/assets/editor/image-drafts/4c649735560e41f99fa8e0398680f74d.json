@@ -1,0 +1,16 @@
+{
+  "id": "4c649735560e41f99fa8e0398680f74d",
+  "name": "春泉园丁 · 三朝向参考草稿",
+  "prompt": "ImageGen参考草稿：草帽绿帽带、胡须、米色衬衫、绿色背带裤、棕靴。单行三格依次南/北/西，16×32逻辑帧。已尝试去除背景光晕，但仍需人工修正透明边缘、像素网格、比例与脚底基准，不是终稿。",
+  "kind": "ow",
+  "columns": 3,
+  "rows": 1,
+  "frame_width": 16,
+  "frame_height": 32,
+  "model": "Codex ImageGen",
+  "provider": "codex-imagegen",
+  "created": 1791810489,
+  "status": "draft",
+  "width": 1536,
+  "height": 1024
+}

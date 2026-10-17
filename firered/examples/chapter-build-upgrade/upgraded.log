@@ -1,0 +1,50 @@
+{
+  "status": "passed",
+  "proposal_sha256": "e79a15e6417fc6ba5c31b4eb327160514713c294eee3547a8b26d07cf7f17245",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "saved custom animation execution and bitmap loading in single/double roles",
+    "data-driven actual-game input scenario; see scenario-trace.json for exact assertions"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "context_sha256": "a6387bf111726019564ec2887c1cabd73a6c8b3888f5e4dea3a8db9fbe3a5c13",
+  "scenario_sha256": "da0b1e7669ffb7592e610d24ce2ca786f702ace185e3c7f627fc16dfb87703ea",
+  "input_save_sha256": "39999bd770362a16cf807c543fd18cf80455d7ed8c3e40071480ead5f34fd33d",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "1f3ef099d2ba31567f65d4ef3ff6d06f7357884e0fcba0e5a939ce9449e01eed"
+      }
+    ]
+  },
+  "animation_probes": [
+    "STUDIO_SPRING_GUST"
+  ],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "Original AI region operations unchanged; appended handwritten species rename for cross-build migration verification."
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--test-threads=1"
+  ],
+  "scenario_save_sha256": "13898ff1347f42a17b9a41cada672c45cdf8ea20755b19064989b2ec21909456",
+  "source_assets_unchanged": true
+}

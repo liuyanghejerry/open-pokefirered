@@ -1,0 +1,16 @@
+{
+  "new_model_calls": 0,
+  "proposal_source": "archived real Codex job",
+  "saves": 0,
+  "errors": [],
+  "checks": [
+    "same terrain image",
+    "four collision changes and zero height changes",
+    "map overlay",
+    "exact applied bits",
+    "undo restores draft",
+    "reload preserves original sparse create",
+    "real WASM movement blocked after AI proposal",
+    "real WASM movement restored after undo"
+  ]
+}

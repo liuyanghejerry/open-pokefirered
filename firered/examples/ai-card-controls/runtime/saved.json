@@ -1,0 +1,18 @@
+{
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "b23bab4a5502c052031e43a13bb25921a45266072f2eb68e05bb2ea409214004"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "已通过当前未保存上下文的共享 preview 校验；未保存、未构建、未试玩。",
+    "保留编号位置(148,18)、其余控件位置、图块布局和启用状态。"
+  ]
+}

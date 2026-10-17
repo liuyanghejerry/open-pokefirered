@@ -1,0 +1,45 @@
+{
+  "status": "passed",
+  "proposal_sha256": "b543966012dfce4c2a66f0820d5cfec4dc0a686c44b0fcc3c64170644f905e8a",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "data-driven actual-game input scenario; see scenario-trace.json for exact assertions"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "scenario_sha256": "c5de9414bfd90e90c30035370be341a8b5829265597b67d7f095755c7aa1908d",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "c64edca454b116c585402e6b1ce565dead01e0f0ec792eb485947ae406dec33c"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "只读 references 已确认整组投影后物种特性槽引用 STUDIO_AI_LIFECYCLE_KEEP；原始创建引用仍为 OLD，由生命周期操作自动迁移。",
+    "按当前生命周期契约，OLD 和 MIDDLE 保留为指向 KEEP 的旧存档别名；未写文件、保存、构建、试玩或联网。"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--nocapture",
+    "--test-threads=1"
+  ],
+  "source_assets_unchanged": true
+}

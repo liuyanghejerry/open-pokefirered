@@ -1,0 +1,18 @@
+{
+  "job_id": "80fc8fdabd324e6e926a8ccae344601c",
+  "prompt": "请使用 firered-content-editor 及共享工具生成一个可审阅、尚未保存的再战内容包。读取当前 describe、再战相关 guide、authoring-schema 和 YOUNGSTER_BEN 模板后输出一个 content.batch。不要直接写入工程或存档，不运行发布，不修改原生内容。创建三个自制训练师 TRAINER_STUDIO_AI_REMATCH_BASE、TRAINER_STUDIO_AI_REMATCH_FIRST、TRAINER_STUDIO_AI_REMATCH_FINAL，复用原生 YOUNGSTER_BEN 的合法外观和字段；三者队伍都只含一只 PIDGEY，等级分别3、5、8，iv=0、招式TACKLE，不携带道具。再战表 id=STUDIO_AI_REMATCH_BASE，map=Route3，stages依次是三个不带TRAINER_前缀的标识。新建文本 Studio_AI_Rematch_Intro（READY AGAIN!$）和 Studio_AI_Rematch_Defeat（WELL PLAYED!$）。创建可运行脚本 Studio_AI_Rematch_Entry，先 trainerbattle_rematch TRAINER_STUDIO_AI_REMATCH_BASE,Studio_AI_Rematch_Intro,Studio_AI_Rematch_Defeat，然后 end。共七个创建操作，禁止额外内容。用正式preview验证你的原始提案；notes说明通过的校验和未做的运行验收，说明可用初始 trainer_progress 和 rematch_ready 验收，不要声称已保存或试玩。",
+  "exit_code": 0,
+  "usage": {
+    "input_tokens": 493756,
+    "cached_input_tokens": 426624,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 2551,
+    "reasoning_output_tokens": 53
+  },
+  "proposal_sha256": "f67d3e184966127e25537bece9953cb42444bfe0723a99478aac46db58938a06",
+  "original_model_plan_unchanged": true,
+  "shared_preview_validated": true,
+  "browser_verified": true,
+  "isolated_build_runtime_verified": true,
+  "source_assets_unchanged": true
+}

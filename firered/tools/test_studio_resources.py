@@ -14,6 +14,27 @@ def decode(card):
 
 
 class ResourcesTest(unittest.TestCase):
+    def test_native_large_objects_use_shared_dimensions(self):
+        import json
+        sizes=json.loads((ROOT/'assets/object_graphics_sizes.json').read_text())
+        index=json.loads((ROOT/'assets/sprites/npc_index.json').read_text())
+        for name in ['meteorite','deoxys_n','deoxys_a','deoxys_d','snorlax']:
+            with self.subTest(name=name):
+                w,h=sizes[name]
+                npc=resources.npc_sprites(ROOT,{'objects':[dict(x=3,y=5,graphics_id='OBJ_EVENT_GFX_'+name.upper(),movement_type='MOVEMENT_TYPE_FACE_DOWN')]})[0]
+                self.assertNotIn('missing',npc)
+                self.assertEqual(decode(npc).size,(w,h))
+                sheet=resources.rgba(ROOT,'sprites/'+name+'.bin',index[name]['width'],index[name]['height'])
+                self.assertEqual(decode(npc).tobytes(),sheet.crop((0,0,w,h)).tobytes())
+
+    def test_biker_uses_complete_wide_frame(self):
+        sheet=resources.rgba(ROOT,'sprites/biker.bin',320,32)
+        for direction,frame in [('DOWN',0),('UP',1),('LEFT',2),('RIGHT',2)]:
+            npc=resources.npc_sprites(ROOT,{'objects':[dict(x=3,y=5,graphics_id='OBJ_EVENT_GFX_BIKER',movement_type='MOVEMENT_TYPE_FACE_'+direction)]})[0]
+            expected=sheet.crop((frame*32,0,(frame+1)*32,32))
+            if direction=='RIGHT':expected=ImageOps.mirror(expected)
+            self.assertEqual(decode(npc).size,(32,32))
+            self.assertEqual(decode(npc).tobytes(),expected.tobytes())
     def test_species_and_footprint(self):
         cards = resources.species_cards(ROOT, 'BULBASAUR')
         self.assertEqual([c['width'] for c in cards], [64, 64, 32, 16])

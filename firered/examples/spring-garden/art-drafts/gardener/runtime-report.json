@@ -1,0 +1,48 @@
+{
+  "status": "passed",
+  "proposal_sha256": "3737d6ff7dfd067b2257b2e8dba3fa867ba7c15c2d25c1ffc05cab53fa36eaa3",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "saved custom animation execution and bitmap loading in single/double roles",
+    "data-driven actual-game input scenario; see scenario-trace.json for exact assertions"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "scenario_sha256": "4181e40c71f628d268e83d7eb5ed3c9be699f2f6a061874b2dd6fd1748f098af",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "36c2d5cf3ab1ff84b00519af26ebafa318b4e4b45b59ef56d3e1a59c9b4b3158"
+      }
+    ]
+  },
+  "animation_probes": [
+    "STUDIO_SPRING_GUST"
+  ],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "Test-only variant: garden interaction performs a four-direction pose sequence instead of the quest. Do not use as the chapter package."
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--nocapture",
+    "--test-threads=1"
+  ],
+  "source_assets_unchanged": true
+}

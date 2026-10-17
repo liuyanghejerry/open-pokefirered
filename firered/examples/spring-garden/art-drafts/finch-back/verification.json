@@ -1,0 +1,31 @@
+{
+  "aseprite": "Aseprite 1.3.18.6-dev",
+  "plugin_commit": "f51fe6908223ef9ac476de1568234c699594722d",
+  "runner": {
+    "features": [
+      "draw_batch",
+      "recolor",
+      "validate",
+      "tileset",
+      "reference",
+      "filmstrip"
+    ],
+    "headless": true,
+    "asepriteVersion": "1.3.18.6-dev",
+    "type": "hello",
+    "extensionVersion": "0.8.0",
+    "protocol": 1
+  },
+  "source_pixel_match": true,
+  "roundtrip_pixel_match": true,
+  "nearest_neighbor_preview": true,
+  "layer_names": [
+    "Tail leaves",
+    "Body and rump",
+    "Head rear silhouette",
+    "Leaf crest",
+    "Far cheek and beak",
+    "Near wing feather clusters"
+  ],
+  "visual_review": "Native 64x64, 6x nearest-neighbor preview, and actual battle runtime-back.png inspected; leaf crest, rear three-quarter direction, cropped lower body and binding verified. Editable art draft, not final user-approved artwork."
+}

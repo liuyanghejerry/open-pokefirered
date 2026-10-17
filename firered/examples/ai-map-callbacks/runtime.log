@@ -1,0 +1,47 @@
+{
+  "status": "passed",
+  "proposal_sha256": "555a0ec5028b395c37e2e99291607488bbd56945e009cf7d0b1a42c43d9cf74c",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "data-driven actual-game input scenario; see scenario-trace.json for exact assertions"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "context_sha256": "10bf17a1c165aebddb752c5a3db5b68c778389e47a116fd7256055918994e2f9",
+  "scenario_sha256": "bfe955c4fa295d166b27ce550fbed1cd6cf476e4e422c172c520b5102a65ee1b",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "3e915d54f1a6d52521175668e57bdd5ff1430267db2c43a3b101418c80bf1ef6"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "从模板图块中选择填充值12289：metatile 1、碰撞0、高度3，用于64格普通可通行地面。",
+    "已读取 map_callback_contract，并通过当前未保存编辑上下文的共享 preview 校验；未保存、构建或试玩。"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--test-threads=1"
+  ],
+  "scenario_save_sha256": "34c2989c407d36180e8bb90f1b9f9867c8a898647ef28dd054ad6dc26b4e6230",
+  "source_assets_unchanged": true
+}

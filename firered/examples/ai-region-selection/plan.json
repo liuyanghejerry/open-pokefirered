@@ -1,0 +1,13 @@
+{
+  "summary": "仅将当前选中地点的显示名称改为 SELECTED GARDEN。",
+  "operations": [
+    {
+      "tool": "world.location.patch",
+      "target": "atlas",
+      "args_json": "{\"region\":\"johto\",\"location\":\"PLACE_1\",\"changes\":{\"name\":\"SELECTED GARDEN\"}}"
+    }
+  ],
+  "notes": [
+    "补丁基于当前未保存的地区编辑器上下文，保留地点其他属性及全部地区、地点和底图，不创建新地点；应用时由共享预览校验。"
+  ]
+}

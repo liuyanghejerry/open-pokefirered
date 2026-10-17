@@ -1,0 +1,14 @@
+{
+  "job_id": "38ab764fa8404d55a3eb2ee48f5d22f1",
+  "provider": "codex",
+  "created": 1791855913,
+  "usage": {
+    "input_tokens": 263349,
+    "cached_input_tokens": 223104,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 1927,
+    "reasoning_output_tokens": 34
+  },
+  "proposal_sha256": "b543966012dfce4c2a66f0820d5cfec4dc0a686c44b0fcc3c64170644f905e8a",
+  "notes": "Original model plan, not rewritten; no game content saved in the source project."
+}

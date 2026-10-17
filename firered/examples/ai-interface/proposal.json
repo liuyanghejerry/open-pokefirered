@@ -1,0 +1,11 @@
+{
+  "summary": "创建徽章、任务交互界面和脚本；正式只读预览已通过同批引用校验。",
+  "operations": [
+    {
+      "tool": "content.batch",
+      "target": "project",
+      "args_json": "{\"operations\":[{\"action\":\"create\",\"table\":\"assets\",\"id\":\"studio-ai-interface-art\",\"value\":{\"version\":1,\"id\":\"studio-ai-interface-art\",\"name\":\"任务徽章\",\"palette\":[\"#000000\",\"#FF8800\",\"#FFFFFF\",\"#183040\",\"#304858\",\"#587868\",\"#A0B8C0\",\"#442200\",\"#884400\",\"#CC6600\",\"#FFAA44\",\"#FFCC88\",\"#223344\",\"#445566\",\"#667788\",\"#99AABB\"],\"tiles\":[],\"metatiles\":[],\"prefabs\":[],\"sprites\":[{\"id\":\"badge\",\"name\":\"橙色徽章\",\"width\":8,\"height\":8,\"frames\":[[0,0,0,1,1,0,0,0,0,0,1,1,1,1,0,0,0,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,0,0,0,1,1,1,1,0,0,0,0,0,1,1,0,0,0]],\"fps\":1}]}},{\"action\":\"create\",\"table\":\"ui_scenes\",\"id\":\"STUDIO_UI_AI_QUEST\",\"value\":{\"kind\":\"interface\",\"layout\":{\"enabled\":true,\"background\":\"#183040\",\"layers\":[{\"kind\":\"text\",\"x\":32,\"y\":8,\"text\":\"QUEST\",\"color\":\"#FFFFFF\",\"scale\":1,\"blink\":0},{\"kind\":\"image\",\"x\":8,\"y\":8,\"asset\":\"studio-ai-interface-art\",\"sprite\":\"badge\",\"frame\":0,\"scale\":2}]},\"buttons\":[{\"id\":\"ACCEPT\",\"label\":\"ACCEPT\",\"x\":20,\"y\":120,\"width\":80,\"height\":24,\"result\":42},{\"id\":\"LATER\",\"label\":\"LATER\",\"x\":140,\"y\":120,\"width\":80,\"height\":24,\"result\":9}],\"initial\":0,\"cancel_result\":127,\"colors\":{\"button\":\"#304858\",\"selected\":\"#587868\",\"text\":\"#FFFFFF\",\"border\":\"#A0B8C0\"}}},{\"action\":\"create\",\"table\":\"scripts\",\"id\":\"Studio_AI_Interface\",\"value\":{\"gap\":null,\"runnable\":true,\"stmts\":{\"Studio_AI_Interface\":[[\"showinterface\",[\"STUDIO_UI_AI_QUEST\"]],[\"goto_if_eq\",[\"VAR_RESULT\",\"42\",\"Accepted\"]],[\"end\",[]]],\"Accepted\":[[\"setflag\",[\"FLAG_STUDIO_AI_ACCEPTED\"]],[\"end\",[]]]}}}]}"
+    }
+  ],
+  "notes": []
+}

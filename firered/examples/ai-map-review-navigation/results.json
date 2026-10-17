@@ -1,0 +1,17 @@
+{
+  "source_real_job": "a10c42d2b5ff42e89f5aa015c5f16e73",
+  "revalidated": true,
+  "new_model_calls": 0,
+  "saves": 0,
+  "errors": [],
+  "checks": [
+    "two exact-size images",
+    "unsaved before image",
+    "building after image",
+    "apply and undo",
+    "open unsaved map and event form",
+    "navigation does not mutate draft",
+    "continue hand painting and undo",
+    "links disabled after undo"
+  ]
+}

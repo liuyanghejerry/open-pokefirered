@@ -1,0 +1,769 @@
+[
+  {
+    "bag": [
+      [
+        "POTION",
+        3
+      ],
+      [
+        "ANTIDOTE",
+        2
+      ],
+      [
+        "PARALYZE_HEAL",
+        1
+      ],
+      [
+        "POKE_BALL",
+        5
+      ]
+    ],
+    "banner": null,
+    "battle": false,
+    "battle_enemy": null,
+    "battle_message": null,
+    "battle_phase": null,
+    "defeated": [],
+    "dialogue": null,
+    "diploma_open": false,
+    "flags": [
+      "oak_intro_seen",
+      "pika_intro_seen",
+      "starter_chosen"
+    ],
+    "interface_open": false,
+    "map": "FuchsiaCity_SafariZone_Entrance",
+    "map_label": "FUCHSIA CITY SAFARI ZONE ENTRANCE",
+    "map_section": "FUCHSIA_CITY",
+    "menu": null,
+    "menu_item": null,
+    "menu_message": null,
+    "menu_region": null,
+    "money": 3000,
+    "npcs": {
+      "1": {
+        "facing": "left",
+        "flip": false,
+        "frame": 2,
+        "frames": 10,
+        "hidden": false,
+        "sprite": "worker_m",
+        "tile": [
+          7,
+          3
+        ]
+      },
+      "2": {
+        "facing": "right",
+        "flip": true,
+        "frame": 2,
+        "frames": 10,
+        "hidden": false,
+        "sprite": "worker_m",
+        "tile": [
+          1,
+          6
+        ]
+      }
+    },
+    "party": [
+      [
+        "CHARMANDER",
+        18
+      ]
+    ],
+    "party_abilities": [
+      "BLAZE"
+    ],
+    "party_eggs": [
+      false
+    ],
+    "party_hp_full": [
+      true
+    ],
+    "party_moves": [
+      [
+        [
+          "SCRATCH",
+          35
+        ],
+        [
+          "GROWL",
+          40
+        ]
+      ]
+    ],
+    "pc_count": 0,
+    "pc_eggs": 0,
+    "result": 0,
+    "script": null,
+    "tile": [
+      4,
+      4
+    ],
+    "world_region": "kanto"
+  },
+  {
+    "action": {
+      "direction": "up",
+      "kind": "walk",
+      "tiles": 1
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": "Welcome to the SAFARI ZONE!",
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "FuchsiaCity_SafariZone_Entrance",
+      "map_label": "FUCHSIA CITY SAFARI ZONE ENTRANCE",
+      "map_section": "FUCHSIA_CITY",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "worker_m",
+          "tile": [
+            7,
+            3
+          ]
+        },
+        "2": {
+          "facing": "right",
+          "flip": true,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "worker_m",
+          "tile": [
+            1,
+            6
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerMid",
+      "tile": [
+        4,
+        3
+      ],
+      "world_region": "kanto"
+    },
+    "step": 0
+  },
+  {
+    "action": {
+      "button": "A",
+      "expect": {
+        "idle": true,
+        "items": {
+          "SAFARI_BALL": 30
+        },
+        "map": "SafariZone_Center",
+        "money": 2400,
+        "tile": [
+          26,
+          30
+        ]
+      },
+      "kind": "press_until",
+      "limit": 5000
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "SAFARI_BALL",
+          30
+        ]
+      ],
+      "banner": "SAFARI ZONE CENTER",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_SAFARI_ZONE_CENTER"
+      ],
+      "interface_open": false,
+      "map": "SafariZone_Center",
+      "map_label": "SAFARI ZONE CENTER",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 2400,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            24,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 1,
+      "script": null,
+      "tile": [
+        26,
+        30
+      ],
+      "world_region": "kanto"
+    },
+    "step": 1
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "SAFARI_BALL",
+          30
+        ]
+      ],
+      "banner": "SAFARI ZONE CENTER",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_SAFARI_ZONE_CENTER"
+      ],
+      "interface_open": false,
+      "map": "SafariZone_Center",
+      "map_label": "SAFARI ZONE CENTER",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 2400,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            24,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 1,
+      "script": null,
+      "tile": [
+        26,
+        30
+      ],
+      "world_region": "kanto"
+    },
+    "step": 2
+  },
+  {
+    "action": {
+      "kind": "reload"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "SAFARI_BALL",
+          30
+        ]
+      ],
+      "banner": "SAFARI ZONE CENTER",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_WORLD_MAP_SAFARI_ZONE_CENTER",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "SafariZone_Center",
+      "map_label": "SAFARI ZONE CENTER",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 2400,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            24,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 1,
+      "script": null,
+      "tile": [
+        26,
+        30
+      ],
+      "world_region": "kanto"
+    },
+    "step": 3
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "SAFARI_BALL",
+          30
+        ]
+      ],
+      "banner": "SAFARI ZONE CENTER",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_WORLD_MAP_SAFARI_ZONE_CENTER",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "SafariZone_Center",
+      "map_label": "SAFARI ZONE CENTER",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 2400,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            24,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 1,
+      "script": null,
+      "tile": [
+        26,
+        30
+      ],
+      "world_region": "kanto"
+    },
+    "step": 4
+  },
+  {
+    "action": {
+      "expect": {
+        "items": {
+          "SAFARI_BALL": 30
+        },
+        "map": "SafariZone_Center",
+        "money": 2400,
+        "tile": [
+          26,
+          30
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "SAFARI_BALL",
+          30
+        ]
+      ],
+      "banner": "SAFARI ZONE CENTER",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_WORLD_MAP_SAFARI_ZONE_CENTER",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "SafariZone_Center",
+      "map_label": "SAFARI ZONE CENTER",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 2400,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            24,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 1,
+      "script": null,
+      "tile": [
+        26,
+        30
+      ],
+      "world_region": "kanto"
+    },
+    "step": 5
+  }
+]

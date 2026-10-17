@@ -1,0 +1,7 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>游戏场景预览</title>
+<style>body{margin:0;padding:8px;background:#142029;color:#d9e5eb;font:14px sans-serif}canvas{width:480px;max-width:100%;image-rendering:pixelated;display:block}button,input{margin:6px 5px 0 0}button{padding:5px 8px;background:#20323f;color:#d9e5eb;border:1px solid #617982}#status{white-space:pre-wrap}#seek{width:90%}</style>
+<p>独立初始场景，不读取玩家存档。编排与脚本草稿均读取同组地图、素材和事件；构建入口使用已构建内容。A/B、Start/Select 和方向输入会记录并随回退重放；重置清除输入。默认静音；启用声音后仅播放新推进帧的音效，时间轴跳转不会重播历史音效。</p>
+<canvas id="preview" width="240" height="160" aria-label="真实场景预览"></canvas>
+<button id="sound" disabled aria-pressed="false">启用预览声音</button><button id="play" disabled>播放</button><button id="step" disabled>下一帧</button><button id="a" disabled>A / 确认</button><button id="b" disabled>B / 返回</button><button id="up" disabled>↑</button><button id="down" disabled>↓</button><button id="left" disabled>←</button><button id="right" disabled>→</button><button id="start" disabled>Start / 菜单</button><button id="select" disabled>Select / 快捷道具</button><button id="reset" disabled>重置场景</button>
+<input id="seek" type="range" min="0" max="6000" value="0" disabled aria-label="场景帧"><output id="frame">0</output><p id="status" role="status">加载游戏引擎…</p>
+<script type="module" src="./scene-preview.js"></script></html>

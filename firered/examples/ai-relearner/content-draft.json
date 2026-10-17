@@ -1,0 +1,455 @@
+{
+  "operations": [
+    {
+      "action": "create",
+      "table": "texts",
+      "id": "STUDIO_AI_RELEARN_TEXT_INTRO",
+      "value": "I can help your POKéMON recall\\na move it could learn.\\pOne BIG MUSHROOM per lesson.\\nYou only pay if it learns!$"
+    },
+    {
+      "action": "create",
+      "table": "texts",
+      "id": "STUDIO_AI_RELEARN_TEXT_MISSING",
+      "value": "You need one BIG MUSHROOM.\\nCome back when you have one!$"
+    },
+    {
+      "action": "create",
+      "table": "texts",
+      "id": "STUDIO_AI_RELEARN_TEXT_CHOOSE",
+      "value": "Which POKéMON needs my help?\\nCancel to leave.$"
+    },
+    {
+      "action": "create",
+      "table": "texts",
+      "id": "STUDIO_AI_RELEARN_TEXT_EGG",
+      "value": "I cannot teach an Egg.\\nPlease choose another POKéMON.$"
+    },
+    {
+      "action": "create",
+      "table": "texts",
+      "id": "STUDIO_AI_RELEARN_TEXT_NONE",
+      "value": "There are no moves I can teach\\nthat POKéMON. Choose another.$"
+    },
+    {
+      "action": "create",
+      "table": "texts",
+      "id": "STUDIO_AI_RELEARN_TEXT_MOVE",
+      "value": "Choose a move to recall.\\nYou may cancel without paying.$"
+    },
+    {
+      "action": "create",
+      "table": "texts",
+      "id": "STUDIO_AI_RELEARN_TEXT_PAID",
+      "value": "Your POKéMON learned a move!\\nI took one BIG MUSHROOM.$"
+    },
+    {
+      "action": "create",
+      "table": "texts",
+      "id": "STUDIO_AI_RELEARN_TEXT_BYE",
+      "value": "Come back for another lesson!$"
+    },
+    {
+      "action": "create",
+      "table": "scripts",
+      "id": "STUDIO_AI_RELEARN",
+      "value": {
+        "gap": null,
+        "runnable": true,
+        "stmts": {
+          "STUDIO_AI_RELEARN": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "msgbox",
+              [
+                "STUDIO_AI_RELEARN_TEXT_INTRO",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "checkitem",
+              [
+                "ITEM_BIG_MUSHROOM",
+                "1"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "0",
+                "STUDIO_AI_RELEARN_MISSING"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "STUDIO_AI_RELEARN_CHOOSE"
+              ]
+            ]
+          ],
+          "STUDIO_AI_RELEARN_CHOOSE": [
+            [
+              "msgbox",
+              [
+                "STUDIO_AI_RELEARN_TEXT_CHOOSE",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "special",
+              [
+                "ChooseMonForMoveRelearner"
+              ]
+            ],
+            [
+              "waitstate",
+              []
+            ],
+            [
+              "goto_if_ge",
+              [
+                "VAR_0x8004",
+                "PARTY_SIZE",
+                "STUDIO_AI_RELEARN_BYE"
+              ]
+            ],
+            [
+              "special",
+              [
+                "IsSelectedMonEgg"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "TRUE",
+                "STUDIO_AI_RELEARN_EGG"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_0x8005",
+                "0",
+                "STUDIO_AI_RELEARN_NONE"
+              ]
+            ],
+            [
+              "msgbox",
+              [
+                "STUDIO_AI_RELEARN_TEXT_MOVE",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "special",
+              [
+                "TeachMoveRelearnerMove"
+              ]
+            ],
+            [
+              "waitstate",
+              []
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_0x8004",
+                "1",
+                "STUDIO_AI_RELEARN_PAID"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "STUDIO_AI_RELEARN_CHOOSE"
+              ]
+            ]
+          ],
+          "STUDIO_AI_RELEARN_EGG": [
+            [
+              "msgbox",
+              [
+                "STUDIO_AI_RELEARN_TEXT_EGG",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "STUDIO_AI_RELEARN_CHOOSE"
+              ]
+            ]
+          ],
+          "STUDIO_AI_RELEARN_NONE": [
+            [
+              "msgbox",
+              [
+                "STUDIO_AI_RELEARN_TEXT_NONE",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "STUDIO_AI_RELEARN_CHOOSE"
+              ]
+            ]
+          ],
+          "STUDIO_AI_RELEARN_PAID": [
+            [
+              "removeitem",
+              [
+                "ITEM_BIG_MUSHROOM",
+                "1"
+              ]
+            ],
+            [
+              "msgbox",
+              [
+                "STUDIO_AI_RELEARN_TEXT_PAID",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "STUDIO_AI_RELEARN_EXIT"
+              ]
+            ]
+          ],
+          "STUDIO_AI_RELEARN_MISSING": [
+            [
+              "msgbox",
+              [
+                "STUDIO_AI_RELEARN_TEXT_MISSING",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "STUDIO_AI_RELEARN_EXIT"
+              ]
+            ]
+          ],
+          "STUDIO_AI_RELEARN_BYE": [
+            [
+              "msgbox",
+              [
+                "STUDIO_AI_RELEARN_TEXT_BYE",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "STUDIO_AI_RELEARN_EXIT"
+              ]
+            ]
+          ],
+          "STUDIO_AI_RELEARN_EXIT": [
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "action": "put",
+      "table": "events",
+      "id": "PalletTown",
+      "value": {
+        "warps": [
+          {
+            "x": 6,
+            "y": 7,
+            "elevation": 0,
+            "dest_map_name": "PalletTown_PlayersHouse_1F",
+            "dest_warp_id": 1
+          },
+          {
+            "x": 15,
+            "y": 7,
+            "elevation": 0,
+            "dest_map_name": "PalletTown_RivalsHouse",
+            "dest_warp_id": 0
+          },
+          {
+            "x": 16,
+            "y": 13,
+            "elevation": 0,
+            "dest_map_name": "PalletTown_ProfessorOaksLab",
+            "dest_warp_id": 0
+          }
+        ],
+        "objects": [
+          {
+            "local_id": "LOCALID_PALLET_SIGN_LADY",
+            "type": "object",
+            "graphics_id": "OBJ_EVENT_GFX_WOMAN_1",
+            "x": 3,
+            "y": 10,
+            "elevation": 3,
+            "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+            "movement_range_x": 1,
+            "movement_range_y": 4,
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "trainer_sight_or_berry_tree_id": "0",
+            "script": "PalletTown_EventScript_SignLady",
+            "flag": "0",
+            "text": "Hmm…\\nIs that right…"
+          },
+          {
+            "local_id": "LOCALID_PALLET_FAT_MAN",
+            "type": "object",
+            "graphics_id": "OBJ_EVENT_GFX_FAT_MAN",
+            "x": 13,
+            "y": 17,
+            "elevation": 3,
+            "movement_type": "MOVEMENT_TYPE_WANDER_AROUND",
+            "movement_range_x": 6,
+            "movement_range_y": 2,
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "trainer_sight_or_berry_tree_id": "0",
+            "script": "PalletTown_EventScript_FatMan",
+            "flag": "0",
+            "text": "Technology is incredible!\\pYou can now store and recall items\\nand POKéMON as data via PC."
+          },
+          {
+            "local_id": "LOCALID_PALLET_PROF_OAK",
+            "type": "object",
+            "graphics_id": "OBJ_EVENT_GFX_PROF_OAK",
+            "x": 10,
+            "y": 8,
+            "elevation": 3,
+            "movement_type": "MOVEMENT_TYPE_FACE_UP",
+            "movement_range_x": 1,
+            "movement_range_y": 1,
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "trainer_sight_or_berry_tree_id": "0",
+            "script": "0x0",
+            "flag": "FLAG_HIDE_OAK_IN_PALLET_TOWN"
+          },
+          {
+            "local_id": "4",
+            "type": "object",
+            "graphics_id": "OBJ_EVENT_GFX_FAT_MAN",
+            "x": 8,
+            "y": 8,
+            "elevation": 3,
+            "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+            "movement_range_x": 0,
+            "movement_range_y": 0,
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "trainer_sight_or_berry_tree_id": "0",
+            "script": "STUDIO_AI_RELEARN",
+            "flag": "0"
+          }
+        ],
+        "coord_events": [
+          {
+            "type": "trigger",
+            "x": 12,
+            "y": 1,
+            "elevation": 3,
+            "var": "VAR_MAP_SCENE_PALLET_TOWN_OAK",
+            "var_value": "0",
+            "script": "PalletTown_EventScript_OakTriggerLeft"
+          },
+          {
+            "type": "trigger",
+            "x": 13,
+            "y": 1,
+            "elevation": 3,
+            "var": "VAR_MAP_SCENE_PALLET_TOWN_OAK",
+            "var_value": "0",
+            "script": "PalletTown_EventScript_OakTriggerRight"
+          },
+          {
+            "type": "trigger",
+            "x": 13,
+            "y": 2,
+            "elevation": 3,
+            "var": "VAR_TEMP_2",
+            "var_value": "1",
+            "script": "PalletTown_EventScript_SignLadyTrigger"
+          }
+        ],
+        "bg_events": [
+          {
+            "type": "sign",
+            "x": 16,
+            "y": 16,
+            "elevation": 0,
+            "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+            "script": "PalletTown_EventScript_OaksLabSign",
+            "text": "OAK POKéMON RESEARCH LAB"
+          },
+          {
+            "type": "sign",
+            "x": 4,
+            "y": 7,
+            "elevation": 0,
+            "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+            "script": "PalletTown_EventScript_PlayersHouseSign",
+            "text": "{PLAYER}'s house"
+          },
+          {
+            "type": "sign",
+            "x": 13,
+            "y": 7,
+            "elevation": 0,
+            "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+            "script": "PalletTown_EventScript_RivalsHouseSign",
+            "text": "{RIVAL}'s house"
+          },
+          {
+            "type": "sign",
+            "x": 9,
+            "y": 11,
+            "elevation": 0,
+            "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+            "script": "PalletTown_EventScript_TownSign",
+            "text": "PALLET TOWN\\nShades of your journey await!"
+          },
+          {
+            "type": "sign",
+            "x": 5,
+            "y": 14,
+            "elevation": 0,
+            "player_facing_dir": "BG_EVENT_PLAYER_FACING_ANY",
+            "script": "PalletTown_EventScript_TrainerTips",
+            "text": "TRAINER TIPS\\pPress START to open the MENU!"
+          }
+        ],
+        "connections": [
+          {
+            "direction": "up",
+            "offset": 0,
+            "map_name": "Route1"
+          },
+          {
+            "direction": "down",
+            "offset": 0,
+            "map_name": "Route21_North"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -32,6 +32,10 @@ pub struct HealLocation {
     /// them (`gSpecialVar_LastTalked`).
     #[serde(default)]
     pub healer: Option<String>,
+    /// Authored recovery script; empty means resume control without a scene.
+    /// Absent preserves the native nurse/Mom recovery scene.
+    #[serde(default)]
+    pub recovery_script: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -63,7 +67,7 @@ mod tests {
     #[test]
     fn the_table_has_the_towns_and_their_centres() {
         let t = table();
-        assert_eq!(t.len(), 20, "the ROM's NUM_HEAL_LOCATIONS - 1");
+        assert!(t.len() >= 20, "native heal locations remain alongside authored additions");
         let viridian = t.get("VIRIDIAN_CITY").expect("Viridian's row");
         assert_eq!(viridian.map, "ViridianCity");
         assert_eq!((viridian.x, viridian.y), (26, 27));

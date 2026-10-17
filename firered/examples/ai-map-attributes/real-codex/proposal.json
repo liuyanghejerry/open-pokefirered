@@ -1,0 +1,15 @@
+{
+  "summary": "将 Studio_AI_House 的闭合矩形 [2,2,3,3] 四格碰撞设为3。",
+  "operations": [
+    {
+      "tool": "map.attributes",
+      "target": "Studio_AI_House",
+      "args_json": "{\"rect\":[2,2,3,3],\"collision\":3}"
+    }
+  ],
+  "notes": [
+    "已通过 project-read 读取完整未保存地图投影及事件；地图为26×26，事件列表为空。",
+    "CLI preview 已使用自动未保存上下文校验：碰撞变化4格，外观和高度变化均为0，无新增或移除格；其余格及 Studio_Attributes_Walk 脚本草稿保持不变。",
+    "仅返回本次增量提案；未保存、构建、试玩或修改文件。"
+  ]
+}

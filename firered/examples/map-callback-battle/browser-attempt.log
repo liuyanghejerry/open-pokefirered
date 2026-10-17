@@ -1,0 +1,8 @@
+locator.fill: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByLabel('对话内容', { exact: true })[22m
+
+    at /home/jerry/develop/open-pokefirered/firered/tools/test_studio_scene_preview_browser.cjs:20:176 {
+  log: [ "  - waiting for getByLabel('对话内容', { exact: true })" ],
+  name: 'TimeoutError'
+}

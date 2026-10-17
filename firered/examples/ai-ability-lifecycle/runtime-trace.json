@@ -1,0 +1,286 @@
+[
+  {
+    "bag": [
+      [
+        "POTION",
+        3
+      ],
+      [
+        "ANTIDOTE",
+        2
+      ],
+      [
+        "PARALYZE_HEAL",
+        1
+      ],
+      [
+        "POKE_BALL",
+        5
+      ]
+    ],
+    "banner": null,
+    "battle": false,
+    "battle_enemy": null,
+    "battle_message": null,
+    "battle_phase": null,
+    "defeated": [],
+    "dialogue": null,
+    "flags": [
+      "oak_intro_seen",
+      "pika_intro_seen",
+      "starter_chosen"
+    ],
+    "interface_open": false,
+    "map": "PalletTown",
+    "map_label": "PALLET TOWN",
+    "menu": null,
+    "menu_item": null,
+    "menu_message": null,
+    "party": [
+      [
+        "STUDIO_AI_LIFECYCLE_BIRD",
+        37
+      ]
+    ],
+    "party_abilities": [
+      "STUDIO_AI_LIFECYCLE_KEEP"
+    ],
+    "party_moves": [
+      [
+        [
+          "TACKLE",
+          35
+        ]
+      ]
+    ],
+    "result": 0,
+    "script": null,
+    "tile": [
+      8,
+      9
+    ]
+  },
+  {
+    "action": {
+      "expect": {
+        "party": [
+          "STUDIO_AI_LIFECYCLE_BIRD"
+        ],
+        "party_abilities": [
+          "STUDIO_AI_LIFECYCLE_KEEP"
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "STUDIO_AI_LIFECYCLE_BIRD",
+          37
+        ]
+      ],
+      "party_abilities": [
+        "STUDIO_AI_LIFECYCLE_KEEP"
+      ],
+      "party_moves": [
+        [
+          [
+            "TACKLE",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ]
+    },
+    "step": 0
+  },
+  {
+    "action": {
+      "kind": "reload"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "PALLET TOWN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "STUDIO_AI_LIFECYCLE_BIRD",
+          37
+        ]
+      ],
+      "party_abilities": [
+        "STUDIO_AI_LIFECYCLE_KEEP"
+      ],
+      "party_moves": [
+        [
+          [
+            "TACKLE",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ]
+    },
+    "step": 1
+  },
+  {
+    "action": {
+      "expect": {
+        "party": [
+          "STUDIO_AI_LIFECYCLE_BIRD"
+        ],
+        "party_abilities": [
+          "STUDIO_AI_LIFECYCLE_KEEP"
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "PALLET TOWN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "STUDIO_AI_LIFECYCLE_BIRD",
+          37
+        ]
+      ],
+      "party_abilities": [
+        "STUDIO_AI_LIFECYCLE_KEEP"
+      ],
+      "party_moves": [
+        [
+          [
+            "TACKLE",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ]
+    },
+    "step": 2
+  }
+]

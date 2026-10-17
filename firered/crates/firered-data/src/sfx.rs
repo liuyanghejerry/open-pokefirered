@@ -192,12 +192,12 @@ pub fn count() -> usize {
 
 /// The table entry for a `PlaySE` / `PlayBGM` id.
 pub fn lookup(id: u16) -> Option<&'static SongName> {
-    table().get(id as usize).filter(|s| s.id == id)
+    table().get(id as usize).filter(|s| s.id == id).or_else(||crate::studio_audio::song(id))
 }
 
 /// The entry whose FRLG constant is `name` (`"SE_SELECT"`).
 pub fn lookup_name(name: &str) -> Option<&'static SongName> {
-    table().iter().find(|s| s.name == name)
+    table().iter().find(|s| s.name == name).or_else(||crate::studio_audio::song_named(name))
 }
 
 /// `"SE_SELECT"` — or the placeholder the debug traces use for an id the
@@ -207,12 +207,13 @@ pub fn name_of(id: u16) -> &'static str {
 }
 
 pub fn id_of(name: &str) -> Option<u16> {
+    if name == "MUS_NONE" {return Some(MUS_NONE);}
     lookup_name(name).map(|s| s.id)
 }
 
 /// Whether `id` is a sound effect (the SE bank) rather than music.
 pub fn is_se(id: u16) -> bool {
-    id < SE_COUNT
+    id < SE_COUNT || (crate::studio_audio::song(id).is_some() && crate::studio_audio::music(id).is_none())
 }
 
 // ── The ids the port's screens fire ────────────────────────────────
@@ -481,18 +482,18 @@ pub fn rendered_se_labels() -> Vec<&'static str> {
 
 /// One rendered SE's WAV bytes.
 pub fn wav(label: &str) -> Option<&'static [u8]> {
-    SE_FILES.iter().find(|s| s.label == label).map(|s| s.wav)
+    SE_FILES.iter().find(|s| s.label == label).map(|s| s.wav).or_else(||crate::studio_audio::sound_wav(label))
 }
 
 /// A parsed WAV header plus its PCM payload.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Wav {
+pub struct Wav<'a> {
     pub channels: u16,
     pub bits: u16,
     pub sample_rate: u32,
     /// Sample frames in the `data` chunk.
     pub samples: u32,
-    pub pcm: &'static [u8],
+    pub pcm: &'a [u8],
 }
 
 // ── the offline-rendered music (M528) ──────────────────────────────
@@ -600,17 +601,18 @@ pub fn music_loops() -> &'static [MusicLoop] {
 
 /// The loop whose `MUS_*` id is `id` — what a `PlayBGM` request can sound.
 pub fn music_for(id: u16) -> Option<&'static MusicLoop> {
-    music_loops().iter().find(|m| m.id == id)
+    music_loops().iter().find(|m| m.id == id).or_else(|| crate::studio_audio::music(id))
 }
 
 pub fn music_loop_of(label: &str) -> Option<&'static MusicLoop> {
-    music_loops().iter().find(|m| m.label == label)
+    music_loops().iter().find(|m| m.label == label).or_else(|| crate::studio_audio::music_named(label))
 }
 
 /// One rendered loop's WAV bytes: the row's `file`, looked up in the embedded
 /// table (M1071 — the table holds one entry a *file*, so two labels whose rows
 /// name the same one get the same bytes, embedded once).
 pub fn music_wav(label: &str) -> Option<&'static [u8]> {
+    if crate::studio_audio::music_named(label).is_some() {return crate::studio_audio::sound_wav(label);}
     let file = music_loop_of(label)?.file.as_str();
     MUSIC_FILES.iter().find(|m| m.file == file).map(|m| m.wav)
 }
@@ -651,7 +653,7 @@ pub fn rendered_music_files() -> Vec<&'static str> {
     MUSIC_FILES.iter().map(|m| m.file).collect()
 }
 
-impl Wav {
+impl Wav<'_> {
     /// The `data` payload as little-endian samples (16-bit mono here).
     /// The payload as 16-bit samples: the 16-bit renders are read straight,
     /// an 8-bit one is the GBA's own unsigned-byte convention scaled up by
@@ -673,7 +675,7 @@ impl Wav {
 }
 
 /// Parse a RIFF/WAVE file with a plain `fmt ` + `data` layout.
-pub fn parse_wav(bytes: &'static [u8]) -> Option<Wav> {
+pub fn parse_wav(bytes: &[u8]) -> Option<Wav<'_>> {
     if bytes.len() < 44 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
         return None;
     }

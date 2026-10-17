@@ -15,6 +15,7 @@ import firered_studio as studio
 import studio_assistant as assistant
 import studio_content_tools as content
 import studio_images
+import studio_authoring
 import studio_regions
 import studio_world_map
 
@@ -85,12 +86,17 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             if url.path.startswith('/api/studio/'):
                 with LOCK:
+                    if url.path=='/api/studio/authoring-schema':return self.reply(studio_authoring.schema())
+                    if url.path=='/api/studio/authoring-template':return self.reply(dict(value=studio_authoring.record_template(query['table'][0],query['template'][0],query['id'][0])))
                     if url.path=='/api/studio/world-maps':return self.reply(studio_world_map.read())
                     if url.path=='/api/studio/regions':return self.reply(studio_regions.read())
                     if url.path=='/api/studio/map-thumbnail':
                         id=query.get('id',[''])[0];return self.reply(dict(image=studio_regions.thumbnail(id)))
+                    if url.path=='/api/studio/assistant-jobs':return self.reply(dict(jobs=assistant.recent_jobs()))
                     if url.path=='/api/studio/assistant-status':return self.reply(assistant.status())
-                    if url.path=='/api/studio/assistant-job':return self.reply(assistant.get(query.get('id',[''])[0]))
+                    if url.path=='/api/studio/assistant-job':
+                        try:return self.reply(assistant.get(query.get('id',[''])[0]))
+                        except ValueError:return self.reply(dict(error='助手任务已不存在，服务可能已重启；已应用的内容草稿仍保留。',code='assistant_job_missing'),404)
                     if url.path=='/api/studio/image-drafts':return self.reply(studio_images.drafts(ROOT))
                     if url.path=='/api/studio/image-draft':return self.reply(studio_images.read(ROOT,query.get('id',[''])[0]))
                     if url.path=='/api/studio/content':return self.reply(content.read_target(query.get('table',[''])[0],query.get('id',[''])[0]))
@@ -104,7 +110,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.reply(dict(error='未知编辑接口'),404)
             if url.path=='/studio' or url.path.startswith('/studio/'):
                 name=url.path.removeprefix('/studio').lstrip('/') or 'index.html'
-                allowed={'index.html':'text/html; charset=utf-8','studio.js':'text/javascript; charset=utf-8','related.js':'text/javascript; charset=utf-8','terrain-tools.js':'text/javascript; charset=utf-8','cave-tools.js':'text/javascript; charset=utf-8','pixel-tools.js':'text/javascript; charset=utf-8','assistant.js':'text/javascript; charset=utf-8','region-editor.js':'text/javascript; charset=utf-8','map-tools.js':'text/javascript; charset=utf-8','studio.css':'text/css; charset=utf-8'}
+                allowed={'card-layout-editor.js':'text/javascript; charset=utf-8','scene-setup.js':'text/javascript; charset=utf-8','asset-review.js':'text/javascript; charset=utf-8','ui-animation.js':'text/javascript; charset=utf-8','preview-reader.js':'text/javascript; charset=utf-8','scene-preview.html':'text/html; charset=utf-8','scene-preview.js':'text/javascript; charset=utf-8','animation-preview.html':'text/html; charset=utf-8','animation-preview.js':'text/javascript; charset=utf-8','index.html':'text/html; charset=utf-8','studio.js':'text/javascript; charset=utf-8','related.js':'text/javascript; charset=utf-8','terrain-tools.js':'text/javascript; charset=utf-8','cave-tools.js':'text/javascript; charset=utf-8','pixel-tools.js':'text/javascript; charset=utf-8','assistant.js':'text/javascript; charset=utf-8','region-editor.js':'text/javascript; charset=utf-8','battle-actions-editor.js':'text/javascript; charset=utf-8','shop-editor.js':'text/javascript; charset=utf-8','pc-editor.js':'text/javascript; charset=utf-8','summary-editor.js':'text/javascript; charset=utf-8','interface-editor.js':'text/javascript; charset=utf-8','party-editor.js':'text/javascript; charset=utf-8','content-authoring.js':'text/javascript; charset=utf-8','content-packages.js':'text/javascript; charset=utf-8','project-check.js':'text/javascript; charset=utf-8','project-draft.js':'text/javascript; charset=utf-8','script-flow.js':'text/javascript; charset=utf-8','script-debugger.js':'text/javascript; charset=utf-8','map-tools.js':'text/javascript; charset=utf-8','studio.css':'text/css; charset=utf-8'}
                 if name not in allowed:self.send_error(404);return
                 raw=(WEB/'web/studio'/name).read_bytes()
                 self.send_response(200);self.send_header('Content-Type',allowed[name]);self.send_header('Content-Length',str(len(raw)))
@@ -143,11 +149,55 @@ class Handler(SimpleHTTPRequestHandler):
             if self.headers.get('Origin') not in (None,'http://'+host):return self.reply(dict(error='跨站请求被拒绝'),403)
             if self.headers.get_content_type()!='application/json':raise ValueError('需要 JSON 请求')
             size=int(self.headers.get('Content-Length','0'))
-            if not 0<size<=(4194304 if urlparse(self.path).path.startswith('/api/studio/') else 262144):raise ValueError('请求过大或为空')
+            request_path=urlparse(self.path).path
+            large_content={'/api/studio/validate-asset','/api/studio/authoring-records','/api/studio/authoring-maps-preview','/api/studio/authoring-events-preview','/api/studio/authoring-npc-preview','/api/studio/authoring-music-preview','/api/studio/authoring-items-preview','/api/studio/authoring-pokemon-preview','/api/studio/content-preview','/api/studio/content-save','/api/studio/assistant-start','/api/studio/authoring-map','/api/studio/authoring-regions','/api/studio/authoring-world-maps','/api/studio/authoring-references','/api/studio/authoring-record','/api/studio/project-check','/api/studio/package-export','/api/studio/package-preview'}
+            limit=256*1024*1024 if request_path in large_content else 32*1024*1024 if request_path=='/api/studio/audio-import' else 12*1024*1024 if request_path=='/api/studio/image-import' else 4194304 if request_path.startswith('/api/studio/') else 262144
+            if not 0<size<=limit:raise ValueError('请求过大或为空')
             data=json.loads(self.rfile.read(size));path=urlparse(self.path).path
-            if path=='/api/studio/assistant-start':return self.reply(assistant.start(data['prompt'],data.get('context',{}),data.get('history',[])))
+            if path=='/api/studio/assistant-start':return self.reply(assistant.start(data['prompt'],data.get('context',{}),data.get('history',[]),request_id=data.get('request_id')))
             if path=='/api/studio/assistant-cancel':return self.reply(assistant.cancel(data['id']))
-            if path=='/api/studio/image-generate':return self.reply(assistant.start_images(data['requests']))
+            if path=='/api/studio/image-import':return self.reply(studio_images.import_draft(ROOT,data['request'],data['image']))
+            if path=='/api/studio/animation-preview':
+                import studio_move_animation
+                return self.reply(studio_move_animation.preview(data['steps'],data.get('assets')))
+            if path=='/api/studio/image-check':return self.reply(studio_images.check_connection())
+            if path=='/api/studio/image-generate':return self.reply(assistant.start_images(data['requests'],request_id=data.get('request_id')))
+            if path=='/api/studio/package-export':
+                import studio_packages
+                with LOCK:return self.reply(studio_packages.export(data['operations'],data['revision'],data.get('name','游戏内容包')))
+            if path=='/api/studio/package-preview':
+                import studio_packages
+                with LOCK:return self.reply(studio_packages.preview(data['package'],data.get('operations'),data.get('revision')))
+            if path=='/api/studio/project-check':
+                import studio_integrity
+                with LOCK:return self.reply(studio_integrity.report(data.get('operations'),data.get('revision')))
+            if path=='/api/studio/authoring-maps-preview':
+                with LOCK:return self.reply(studio_authoring.projected_maps_preview(data.get('operations'),data.get('maps')))
+            if path=='/api/studio/authoring-events-preview':
+                with LOCK:return self.reply(studio_authoring.projected_events_preview(data.get('operations'),data.get('maps')))
+            if path=='/api/studio/authoring-npc-preview':
+                with LOCK:return self.reply(studio_authoring.projected_npc_preview(data.get('operations')))
+            if path=='/api/studio/authoring-music-preview':
+                with LOCK:return self.reply(studio_authoring.projected_music_preview(data.get('operations'),data.get('maps'),data.get('music')))
+            if path=='/api/studio/authoring-items-preview':
+                with LOCK:return self.reply(studio_authoring.projected_items_preview(data.get('operations'),data.get('items')))
+            if path=='/api/studio/authoring-pokemon-preview':
+                with LOCK:return self.reply(studio_authoring.projected_pokemon_preview(data.get('operations'),data.get('species')))
+            if path=='/api/studio/authoring-records':
+                with LOCK:return self.reply(studio_authoring.projected_records(data.get('requests'),data.get('operations')))
+            if path=='/api/studio/authoring-record':
+                with LOCK:return self.reply(studio_authoring.projected_record(data['table'],data['id'],data.get('operations')))
+            if path=='/api/studio/authoring-references':
+                with LOCK:return self.reply(studio_authoring.reference_report(data['id'],data.get('operations')))
+            if path=='/api/studio/audio-import':
+                import studio_audio
+                return self.reply(dict(value=studio_audio.import_wav(data['wav'],data['name'],data.get('kind','cry'))))
+            if path=='/api/studio/authoring-regions':
+                with LOCK:return self.reply(studio_authoring.preview_regions(data['operations']))
+            if path=='/api/studio/authoring-world-maps':
+                with LOCK:return self.reply(studio_authoring.preview_world_map(data['operations']))
+            if path=='/api/studio/authoring-map':
+                with LOCK:return self.reply(studio_authoring.preview_map(data['operations'],data['id']))
             if path=='/api/studio/content-preview':
                 with LOCK:return self.reply(content.preview(data['plan'],data.get('context',{})))
             if path=='/api/studio/content-save':
@@ -169,6 +219,8 @@ class Handler(SimpleHTTPRequestHandler):
                     if JOB['running']:raise FileExistsError('正在构建，请稍后新建地图')
                     return self.reply(studio.create_map(data['id'],data['template'],data['width'],data['height'],data['fill']))
             if path=='/api/studio/validate-asset':
+                if 'revision' in data:
+                    with LOCK:return self.reply(studio_authoring.preview_asset_change(data['value'],data['revision'],data.get('operations')))
                 return self.reply(dict(valid=bool(studio.studio_assets.validate(data['value']))))
             if path=='/api/studio/save-asset':
                 with LOCK:
@@ -202,7 +254,7 @@ class Handler(SimpleHTTPRequestHandler):
                 doc=validate(data['document'])
                 if doc['kind']!='cave':raise ValueError('岩层生成仅适用于洞穴')
                 mask=terrace_footprint(cave_cells(doc))
-                doc['upper']=[''.join('1' if (x,y) in mask else '0' for x in range(40)) for y in range(36)]
+                doc['upper']=[''.join('1' if (x,y) in mask else '0' for x in range(doc['width']*2)) for y in range(doc['height']*2)]
                 return self.reply(dict(document=doc))
             if path=='/api/editor/save':
                 with LOCK:

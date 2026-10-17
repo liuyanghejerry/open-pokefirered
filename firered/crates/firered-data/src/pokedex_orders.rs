@@ -27,6 +27,26 @@ impl DexOrder {
         }
     }
 
+    /// Keep native ordering unchanged unless this scene overrides species data.
+    pub fn species_with_catalog(&self,seen:&[String],caught:&[String],dex:&crate::Pokedex,entries:&crate::DexEntries)->Vec<String>{
+        let mut list=self.species(seen,caught);let changed=dex.preview_species_names();
+        if changed.is_empty()&&dex.preview_dex_entries().is_none(){return list;}
+        let have=if *self==Self::AToZ{seen}else{caught};
+        for name in changed{
+            if crate::Pokedex::shared().species(&name).is_none()&&(*self==Self::Numerical||have.contains(&name))&&!list.contains(&name){list.push(name);}
+        }
+        list.retain(|name|dex.species(name).is_some());
+        // A deterministic dex-number tie break avoids cursor drift across edits.
+        list.sort_by_key(|name|dex.national_no(name));
+        match self{
+            Self::Numerical=>{},
+            Self::AToZ=>list.sort_by(|a,b|dex.species_label(a).cmp(dex.species_label(b))),
+            Self::Type=>list.sort_by_key(|name|dex.species(name).map(|s|s.types.clone()).unwrap_or_default()),
+            Self::Lightest=>list.sort_by_key(|name|entries.get(name).map(|e|e.weight).unwrap_or(0)),
+            Self::Smallest=>list.sort_by_key(|name|entries.get(name).map(|e|e.height).unwrap_or(0)),
+        }list
+    }
+
     /// The species a mode lists, in order.
     ///
     /// The lists differ in more than their order: A TO Z keeps every *seen*
@@ -35,13 +55,27 @@ impl DexOrder {
     /// tables themselves cover the whole national dex, so the Kanto limit
     /// (`max_n`) filters them first.
     pub fn species(&self, seen: &[String], caught: &[String]) -> Vec<String> {
-        match self {
+        let mut list=match self {
             DexOrder::Numerical => kanto_species(),
             DexOrder::AToZ => filtered(&ORDER_ALPHABETICAL, seen),
             DexOrder::Type => filtered(&ORDER_TYPE, caught),
             DexOrder::Lightest => filtered(&ORDER_WEIGHT, caught),
             DexOrder::Smallest => filtered(&ORDER_HEIGHT, caught),
+        };
+        let custom=crate::studio_species::custom_names();
+        if custom.is_empty() { return list; }
+        let have=if *self==DexOrder::AToZ {seen} else {caught};
+        list.extend(custom.into_iter().filter(|name| *self==DexOrder::Numerical || have.contains(name)));
+        let dex=crate::Pokedex::shared();
+        let entries=crate::pokedex_entries::DexEntries::load();
+        match self {
+            DexOrder::Numerical => list.sort_by_key(|n|dex.national_no(n)),
+            DexOrder::AToZ => list.sort(),
+            DexOrder::Type => list.sort_by_key(|n|dex.species(n).map(|s|s.types.clone()).unwrap_or_default()),
+            DexOrder::Lightest => list.sort_by_key(|n|entries.get(n).map(|e|e.weight).unwrap_or(0)),
+            DexOrder::Smallest => list.sort_by_key(|n|entries.get(n).map(|e|e.height).unwrap_or(0)),
         }
+        list
     }
 }
 
@@ -70,6 +104,25 @@ fn filtered(order: &[&str], have: &[String]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn owned_catalog_orders_include_new_species_and_preserve_discovery_rules(){
+        let mut dex=crate::Pokedex::load();let mut entries=crate::DexEntries::load();
+        for (name,label,height,weight) in [("STUDIO_Z","AAA",2,900),("STUDIO_A","ZZZ",90,1)]{
+            let mut species=dex.species("PIDGEY").unwrap().clone();species.name=name.into();
+            dex.apply_species_overrides([(species,crate::growth::SpeciesGrowth{growth_rate:"GROWTH_FAST".into(),learnset:vec![],evolutions:vec![],machines:vec![]})]);
+            dex.set_species_display_name(name,Some(label.into())).unwrap();
+            let mut entry=entries.get("PIDGEY").unwrap().clone();entry.height=height;entry.weight=weight;entries.apply_overrides([(name.into(),entry)]);
+        }
+        let seen=names(&["STUDIO_A","STUDIO_Z"]);let caught=names(&["STUDIO_A"]);
+        let numerical=DexOrder::Numerical.species_with_catalog(&[],&[],&dex,&entries);assert_eq!(&numerical[numerical.len()-2..],names(&["STUDIO_Z","STUDIO_A"]));
+        assert_eq!(DexOrder::AToZ.species_with_catalog(&seen,&[],&dex,&entries),names(&["STUDIO_Z","STUDIO_A"]));
+        assert_eq!(DexOrder::Lightest.species_with_catalog(&seen,&caught,&dex,&entries),caught);
+        assert_eq!(DexOrder::Lightest.species_with_catalog(&seen,&seen,&dex,&entries),names(&["STUDIO_A","STUDIO_Z"]));
+        assert_eq!(DexOrder::Smallest.species_with_catalog(&seen,&seen,&dex,&entries),names(&["STUDIO_Z","STUDIO_A"]));
+        assert_eq!(DexOrder::Type.species_with_catalog(&seen,&seen,&dex,&entries),names(&["STUDIO_Z","STUDIO_A"]));
+        for mode in [DexOrder::Numerical,DexOrder::AToZ,DexOrder::Type,DexOrder::Smallest,DexOrder::Lightest]{assert_eq!(mode.species_with_catalog(&fixture(),&fixture(),crate::Pokedex::shared(),&entries),mode.species(&fixture(),&fixture()));}
+    }
 
     fn names(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()

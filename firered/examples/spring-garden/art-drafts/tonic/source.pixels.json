@@ -1,0 +1,99 @@
+{
+  "width": 24,
+  "height": 24,
+  "palette": {
+    "O": "#283C38",
+    "D": "#386858",
+    "M": "#589878",
+    "L": "#90C098",
+    "G": "#B8D8C0",
+    "H": "#E8F0D0",
+    "C": "#785838",
+    "B": "#B89050",
+    "Y": "#E0C078",
+    "P": "#F0E0A8",
+    "S": "#C0B880",
+    "V": "#407048"
+  },
+  "frames": [
+    {
+      "name": "spring-tonic",
+      "duration_ms": 100,
+      "layers": [
+        {
+          "name": "Bottle silhouette and glass",
+          "x": 5,
+          "y": 6,
+          "rows": [
+            "...OOOOOOOO...",
+            "..OGGGGGGDDO..",
+            ".OGGLLLLMMDDO.",
+            "OGGLLLLLMMMDDO",
+            "OGLMMMMMMMMDDO",
+            "OGLMMMMMMMMDDO",
+            "OGLMMMMMMMMDDO",
+            "OGLMMMMMMMMDDO",
+            "OGLMMMMMMMMDDO",
+            "OGLMMMMMMMMDDO",
+            "OGLMMMMMMMMDDO",
+            "OGLMMMMMMMMDDO",
+            "OGLMMMMMMMMDDO",
+            ".OLMMMMMMMDDO.",
+            "..ODDDDDDDDO..",
+            "...OOOOOOOO..."
+          ]
+        },
+        {
+          "name": "Cork stopper",
+          "x": 8,
+          "y": 2,
+          "rows": [
+            ".OOOOOO.",
+            "OYYYYBBO",
+            "OBBBBCCO",
+            ".OCCCCO.",
+            ".OOOOOO."
+          ]
+        },
+        {
+          "name": "Paper label",
+          "x": 8,
+          "y": 11,
+          "rows": [
+            ".SSSSSS.",
+            "SPPPPPPS",
+            "SPPPPPPS",
+            "SPPPPPPS",
+            "SPPPPPPS",
+            "SPPPPPPS",
+            "SPPPPPPS",
+            ".SSSSSS."
+          ]
+        },
+        {
+          "name": "Leaf emblem",
+          "x": 10,
+          "y": 13,
+          "rows": [
+            "...VV",
+            "..VLV",
+            ".VLVD",
+            "..VD.",
+            ".V..."
+          ]
+        },
+        {
+          "name": "Glass highlights",
+          "x": 7,
+          "y": 8,
+          "rows": [
+            ".HH",
+            "H..",
+            "H..",
+            "H.."
+          ]
+        }
+      ]
+    }
+  ]
+}

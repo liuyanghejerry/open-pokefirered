@@ -62,7 +62,72 @@
   }
   return result;
  }
+ // Resolve connected edges from a snapshot, using each map's own tile family.
+ // Callers supply the complete selected neighborhood; no tile IDs cross tilesets.
+ function reconnect(maps,brushId='path'){
+  const output=structuredClone(maps),family=(entry)=>{
+   const p=entry.info.terrain.find(p=>p.id===brushId&&p.kind==='blob');
+   if(!p)return null;const ids=new Set(p.family);
+   (entry.value.extra||[]).forEach((e,i)=>{if(e.terrain===brushId)ids.add(entry.info.extra_start+i);});
+   return {preset:p,ids};
+  },families=Object.fromEntries(Object.entries(maps).map(([k,v])=>[k,family(v)]));
+  const contains=(name,x,y)=>{const e=maps[name],f=families[name];return !!(e&&f&&inside(e.value,x,y)&&f.ids.has(e.value.blocks[y*e.value.width+x]&1023));};
+  for(const [name,entry]of Object.entries(maps)){
+   const f=families[name];if(!f)continue;
+   const d=entry.value,out=output[name].value,links=entry.connections||[],protectedCells=new Set(entry.protected||[]);
+   const sample=(x,y)=>{
+    if(inside(d,x,y))return contains(name,x,y);
+    for(const c of links){const other=maps[c.map_name];if(!other)continue;const t=other.value;let tx=x,ty=y;
+     if(c.direction==='right'&&x>=d.width){tx=x-d.width;ty=y-c.offset;}
+     else if(c.direction==='left'&&x<0){tx=x+t.width;ty=y-c.offset;}
+     else if(c.direction==='down'&&y>=d.height){tx=x-c.offset;ty=y-d.height;}
+     else if(c.direction==='up'&&y<0){tx=x-c.offset;ty=y+t.height;}
+     else continue;
+     if(inside(t,tx,ty))return contains(c.map_name,tx,ty);
+    }return false;
+   };
+   for(let y=0;y<d.height;y++)for(let x=0;x<d.width;x++){
+    if(x!==0&&y!==0&&x!==d.width-1&&y!==d.height-1)continue;
+    // Do not reinterpret unrelated native banks or unconnected map edges.
+    if(!links.some(c=>{const t=maps[c.map_name]?.value;if(!t)return false;return c.direction==='right'?x===d.width-1&&y>=c.offset&&y<c.offset+t.height:c.direction==='left'?x===0&&y>=c.offset&&y<c.offset+t.height:c.direction==='down'?y===d.height-1&&x>=c.offset&&x<c.offset+t.width:c.direction==='up'?y===0&&x>=c.offset&&x<c.offset+t.width:false;}))continue;
+    const i=y*d.width+x;if(protectedCells.has(i)||!contains(name,x,y))continue;
+    const mask=normalize(neighbors.reduce((m,[dx,dy],n)=>m|(sample(x+dx,y+dy)?1<<n:0),0));
+    let id=f.preset.variants[mask].id;out.extra||=[];
+    if(id===null){let j=out.extra.findIndex(e=>e.terrain===brushId&&e.mask===mask);if(j<0){j=out.extra.length;if(entry.info.extra_start+j>=(entry.info.custom_start||1024))throw Error('当前素材集的自动接边图块已满；接边未应用');out.extra.push({terrain:brushId,mask});}id=entry.info.extra_start+j;}
+    out.blocks[i]=(out.blocks[i]&~1023)|id;
+   }
+  }return output;
+ }
+ // Shared UI/AI operation. Rect is inclusive; forest roots occupy one extra row.
+ function buildMaze(d,map,{rect,seed=1,brush,pattern,floor},protectedCells=new Set(),smart){
+  if(!Array.isArray(rect)||rect.length!==4||!rect.every(Number.isInteger))throw Error('迷宫 rect 需要四个整数');
+  const [left,top,right,bottom]=rect,w=right-left+1,h=bottom-top+1;
+  if(left<0||top<0||right>=d.width||bottom>=d.height||w<10||h<10||w%2||h%2)throw Error('迷宫区域需在地图内，宽高为至少10格的偶数');
+  if(!Number.isInteger(seed)||seed<0||seed>4294967295)throw Error('迷宫种子需要 uint32 整数');
+  const wall=brush===undefined?null:(map.terrain||[]).find(b=>b.id===brush);
+  if(brush!==undefined&&wall?.kind!=='forest')throw Error('迷宫需要森林笔刷');
+  if(wall&&(left%2||top%2||bottom+1>=d.height))throw Error('森林迷宫起点需偶数坐标，底部需额外一行树根空间');
+  if(!wall&&(!pattern||pattern.width!==3||pattern.height!==3||pattern.cells?.length!==9||pattern.cells.some(v=>!Number.isInteger(v)||v<0||v>65535)||!smart))throw Error('迷宫需要完整3×3墙体图块');
+  if(!wall&&(!Number.isInteger(floor)||floor<0||floor>1023))throw Error('迷宫地面需要有效元瓦片编号');
+  const lastY=bottom+(wall?1:0),guard=new Set(protectedCells);
+  // Forest sprites span 2x3 cells; protecting only outside pixels would leave
+  // detached canopies/roots when the floor replacement bisects an old tree.
+  if((map.terrain||[]).some(b=>b.kind==='forest'))for(let y=1;y<d.height-1;y++)for(let x=0;x<d.width-1;x++){
+   if(![28,30].includes(d.blocks[y*d.width+x]&1023)||![29,31].includes(d.blocks[y*d.width+x+1]&1023))continue;
+   let covered=0;
+   for(let dy=-1;dy<=1;dy++)for(let dx=0;dx<2;dx++)if(x+dx>=left&&x+dx<=right&&y+dy>=top&&y+dy<=lastY)covered++;
+   if(covered>0&&covered<6)throw Error('迷宫边界切过完整树木，请调整区域或先用地面笔刷移除整棵树');
+  }
+  for(let y=top;y<=lastY;y++)for(let x=left;x<=right;x++)if(guard.has(y*d.width+x))throw Error('迷宫区域包含事件，请先移动事件');
+  for(let y=0;y<d.height;y++)for(let x=0;x<d.width;x++)if(x<left||x>right||y<top||y>lastY)guard.add(y*d.width+x);
+  let next=structuredClone(d);const mask=maze(w/2,h/2,seed),points=[];
+  for(let y=top;y<=lastY;y++)for(let x=left;x<=right;x++)next.blocks[y*d.width+x]=wall?0x3001:floor|0x3000;
+  for(let y=0;y<h/2;y++)for(let x=0;x<w/2;x++)if(mask[y*w/2+x])points.push([left+x*2,top+y*2]);
+  if(wall)next=paint(next,map,wall,points,guard,true);
+  else smart(next.blocks,{...map,width:d.width,height:d.height},{...pattern,cells:pattern.cells.map(v=>(v&1023)|0x3c00)},points,{layer:'tiles',copyAttributes:true,protected:guard});
+  return next;
+ }
  // Seeded perfect maze: odd-cell corridors, with a continuous one-cell rim.
  function maze(width,height,seed=1){const cells=Array(width*height).fill(true);let rng=seed>>>0;const rand=n=>{rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng%n;};if(width<5||height<5)throw Error('迷宫区域至少 5×5 格');const stack=[[1,1]];cells[width+1]=false;while(stack.length){const [x,y]=stack.at(-1),options=[[2,0],[-2,0],[0,2],[0,-2]].filter(([dx,dy])=>x+dx>0&&y+dy>0&&x+dx<width-1&&y+dy<height-1&&cells[(y+dy)*width+x+dx]);if(!options.length){stack.pop();continue;}const [dx,dy]=options[rand(options.length)];cells[(y+dy/2)*width+x+dx/2]=false;cells[(y+dy)*width+x+dx]=false;stack.push([x+dx,y+dy]);}cells[width]=false;const exitY=height%2?height-2:height-3;cells[exitY*width+width-1]=false;if(width%2===0)cells[exitY*width+width-2]=false;return cells;}
- root.StudioTerrain={paint,resize,region,maze,normalize};if(typeof module!=='undefined')module.exports=root.StudioTerrain;
+ root.StudioTerrain={paint,resize,region,maze,buildMaze,normalize,reconnect};if(typeof module!=='undefined')module.exports=root.StudioTerrain;
 })(globalThis);

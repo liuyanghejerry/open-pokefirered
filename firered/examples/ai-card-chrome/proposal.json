@@ -1,0 +1,20 @@
+{
+  "summary": "将 BLUE_0 主色改为柔和青绿色，保留亮面、中间色、暗色层次及中性深色对比。",
+  "operations": [
+    {
+      "tool": "assets.palette",
+      "target": "studio_ai_card_teal",
+      "args_json": "{\"colors\":[[2,\"#DEEFE7\"],[3,\"#D6E7DE\"],[4,\"#C6D6CE\"],[10,\"#73B5A5\"],[11,\"#639C8C\"],[12,\"#427B6B\"],[15,\"#94CEBD\"]]}"
+    },
+    {
+      "tool": "assets.bind",
+      "target": "studio_ai_card_teal",
+      "args_json": "{\"item\":\"card_tiles\",\"resource\":{\"kind\":\"trainer_card_tiles\",\"target\":\"BLUE_0\"}}"
+    }
+  ],
+  "notes": [
+    "已通过 describe、project-read 和当前 schema 确认未保存素材及绑定用途。",
+    "整组 delta 已通过共享 preview 校验；仅改变7个颜色槽和指定绑定，像素索引、布局、透明槽0及其他内容保持。",
+    "保留白色高光、中性深色和暖色点缀；文字布局不变。未进行实机可读性验收，未保存或构建。"
+  ]
+}

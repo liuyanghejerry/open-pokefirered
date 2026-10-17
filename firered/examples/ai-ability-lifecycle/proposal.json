@@ -1,0 +1,14 @@
+{
+  "summary": "按指定顺序提出恰好五项操作；整组已通过共享只读 preview 校验。",
+  "operations": [
+    {
+      "tool": "content.batch",
+      "target": "project",
+      "args_json": "{\"operations\":[{\"action\":\"create\",\"table\":\"abilities\",\"id\":\"STUDIO_AI_LIFECYCLE_OLD\",\"value\":{\"name\":\"RAIN POWER\",\"description\":\"Rain boosts damage.\",\"rules\":[{\"kind\":\"damage_dealt\",\"move_type\":null,\"category\":\"any\",\"hp_at_most\":100,\"percent\":200,\"weather\":\"rain\"}]}},{\"action\":\"create\",\"table\":\"pokemon\",\"id\":\"STUDIO_AI_LIFECYCLE_BIRD\",\"value\":{\"species\":{\"name\":\"STUDIO_AI_LIFECYCLE_BIRD\",\"base_hp\":40,\"base_atk\":45,\"base_def\":40,\"base_speed\":56,\"base_spatk\":35,\"base_spdef\":35,\"types\":[\"TYPE_NORMAL\",\"TYPE_FLYING\"],\"catch_rate\":255,\"exp_yield\":55,\"flee_rate\":0,\"abilities\":[\"STUDIO_AI_LIFECYCLE_OLD\",\"NONE\"],\"gender_ratio\":127,\"base_friendship\":70,\"ev_yield\":[0,0,0,1,0,0],\"egg_groups\":[\"FLYING\",\"FLYING\"],\"egg_cycles\":15,\"tmhm\":[2215839264,556672]},\"dex\":{\"category\":\"TINY BIRD\",\"desc\":\"Does not like to fight. It hides in\\ntall grass and so on, foraging for food\\nsuch as small bugs.\",\"height\":3,\"weight\":18,\"pokemon_scale\":492,\"pokemon_offset\":18,\"trainer_scale\":256,\"trainer_offset\":-2},\"growth_rate\":\"GROWTH_MEDIUM_SLOW\",\"learnset\":[[1,\"TACKLE\"],[5,\"SAND_ATTACK\"],[9,\"GUST\"],[13,\"QUICK_ATTACK\"],[19,\"WHIRLWIND\"],[25,\"WING_ATTACK\"],[31,\"FEATHER_DANCE\"],[39,\"AGILITY\"],[47,\"MIRROR_MOVE\"]],\"evolutions\":[{\"kind\":\"EVO_LEVEL\",\"param\":\"18\",\"to\":\"PIDGEOTTO\"}],\"machines\":[6,10,11,17,18,21,27,32,40,42,43,44,45,46,47,52],\"graphics_source\":\"PIDGEY\",\"cry_source\":\"PIDGEY\"}},{\"action\":\"clone\",\"table\":\"abilities\",\"id\":\"STUDIO_AI_LIFECYCLE_KEEP\",\"template\":\"STUDIO_AI_LIFECYCLE_OLD\"},{\"action\":\"rename\",\"table\":\"abilities\",\"id\":\"STUDIO_AI_LIFECYCLE_OLD\",\"new_id\":\"STUDIO_AI_LIFECYCLE_MIDDLE\"},{\"action\":\"delete\",\"table\":\"abilities\",\"id\":\"STUDIO_AI_LIFECYCLE_MIDDLE\",\"replacement\":\"STUDIO_AI_LIFECYCLE_KEEP\"}]}"
+    }
+  ],
+  "notes": [
+    "只读 references 已确认整组投影后物种特性槽引用 STUDIO_AI_LIFECYCLE_KEEP；原始创建引用仍为 OLD，由生命周期操作自动迁移。",
+    "按当前生命周期契约，OLD 和 MIDDLE 保留为指向 KEEP 的旧存档别名；未写文件、保存、构建、试玩或联网。"
+  ]
+}

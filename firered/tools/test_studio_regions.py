@@ -21,6 +21,16 @@ class RegionTests(unittest.TestCase):
         self.patch=patch.object(studio,'ROOT',self.root);self.patch.start()
     def tearDown(self):self.patch.stop();self.tmp.cleanup()
     def create(self,name='Custom_Test',w=12,h=10):studio.create_map(name,'PalletTown',w,h,0x3001)
+    def test_long_region_preview_keeps_native_tile_pixels(self):
+        import base64,io
+        from PIL import Image
+        for name in ('Route16','Route17'):
+            info=studio.map_info(name);layout=layouts.effective(studio.ROOT,name,info)
+            image=Image.open(io.BytesIO(base64.b64decode(regions.thumbnail(name).split(',')[1])))
+            self.assertEqual(image.size,(layout['width']*16,layout['height']*16))
+            atlas=studio.atlas(info)[0];tile=layout['blocks'][0]&1023
+            self.assertEqual(image.crop((0,0,16,16)).tobytes(),atlas.crop((tile%16*16,tile//16*16,tile%16*16+16,tile//16*16+16)).tobytes())
+            self.assertEqual(regions.thumbnail(name),regions.thumbnail(name,info,layout))
     def test_new_map_resize_events_isolation_and_metadata(self):
         self.create();info=studio.map_info('Custom_Test');self.assertEqual(info['template_map'],'PalletTown')
         before=studio.read_map('Custom_Test');self.assertEqual(before['blocks'],[0x3001]*120)
@@ -33,6 +43,18 @@ class RegionTests(unittest.TestCase):
         with self.assertRaises(ValueError):studio.create_map('../oops','PalletTown',2,2,0x3001)
         with self.assertRaises(ValueError):studio.create_map('Bad','Custom_Test',2,2,0x3001)
         with self.assertRaises(ValueError):studio.create_map('Bad','PalletTown',255,255,0x3001)
+    def test_multiple_connection_segments_and_overlap_rejection(self):
+        self.create('Segment_A',8,12);self.create('Segment_B',8,4);self.create('Segment_C',8,5)
+        r=regions.read();v=copy.deepcopy(r['value'])
+        v['links'] += [dict(source='Segment_A',target='Segment_B',direction='right',offset=0),dict(source='Segment_A',target='Segment_C',direction='right',offset=6)]
+        after=regions.save(v,r['revision'])
+        links=json.loads(layouts.entry(self.root,'Segment_A')['events_json'])['connections'];self.assertEqual(len(links),2)
+        bad=copy.deepcopy(after['value']);bad['links'][-1]['offset']=3
+        with self.assertRaisesRegex(ValueError,'区段重叠'):regions.save(bad,after['revision'])
+        # Touching ends are allowed; clipping outside the source edge is allowed.
+        v=copy.deepcopy(after['value']);v['links'][-1]['offset']=4
+        regions.save(v,after['revision'])
+
     def test_connections_warps_and_conflict_are_atomic(self):
         self.create('Custom_A');self.create('Custom_B')
         r=regions.read();v=copy.deepcopy(r['value'])

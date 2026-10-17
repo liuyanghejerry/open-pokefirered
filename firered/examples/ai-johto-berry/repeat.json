@@ -1,0 +1,86 @@
+{
+  "frame": 156,
+  "playing": false,
+  "state": {
+    "bag": {
+      "POTION": 3
+    },
+    "battle": null,
+    "camera_locked": false,
+    "choices": null,
+    "dialogue": false,
+    "diploma_open": false,
+    "finished": true,
+    "frame": 156,
+    "interface": null,
+    "map": "Johto_Route29",
+    "menu": null,
+    "money": 3000,
+    "moving": 0,
+    "notice": null,
+    "outcome": 0,
+    "party": [
+      {
+        "friendship": 70,
+        "held_item": null,
+        "hp": 27,
+        "is_egg": false,
+        "level": 10,
+        "max_hp": 27,
+        "modern_fateful_encounter": false,
+        "moves": [
+          [
+            "EMBER",
+            25
+          ]
+        ],
+        "species": "CHARMANDER"
+      }
+    ],
+    "player": [
+      400,
+      112
+    ],
+    "rematch_ready": [],
+    "script": null,
+    "script_locked": false,
+    "source": "draft",
+    "trainer_progress": {},
+    "watch": {
+      "FLAG_STUDIO_AI_BERRY_CLAIMED": true,
+      "VAR_0x8000": 0,
+      "VAR_0x8001": 0,
+      "VAR_0x8007": 0,
+      "VAR_PREV_TEXT_COLOR": 0,
+      "VAR_RESULT": 0,
+      "VAR_TEXT_COLOR": 0
+    }
+  },
+  "error": null,
+  "inputs": [
+    {
+      "frame": 0,
+      "button": "A"
+    },
+    {
+      "frame": 31,
+      "button": "A"
+    },
+    {
+      "frame": 62,
+      "button": "Up"
+    },
+    {
+      "frame": 93,
+      "button": "A"
+    },
+    {
+      "frame": 94,
+      "button": "A"
+    },
+    {
+      "frame": 125,
+      "button": "A"
+    }
+  ]
+}

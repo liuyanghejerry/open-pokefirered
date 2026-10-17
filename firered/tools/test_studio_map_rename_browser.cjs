@@ -1,0 +1,30 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch();const page=await browser.newPage({viewport:{width:1500,height:1050}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const old='Studio_Browser_MapOld',next='Studio_Browser_MapNew';
+ const operations=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('firered.studio.draft.v1.project.content')).value.operations);
+ try{
+  await page.goto('http://127.0.0.1:8080/studio/');await page.locator('[data-id="project"]').click();await page.waitForFunction(()=>!document.querySelector('#authoring-kind').disabled);
+  await page.locator('#authoring-kind').selectOption('maps');await page.locator('#authoring-id').fill(old);await page.getByLabel('新地图宽度',{exact:true}).fill('8');await page.getByLabel('新地图高度',{exact:true}).fill('8');await page.getByRole('button',{name:'加入草稿',exact:true}).click();
+  await page.locator('#authoring-kind').selectOption('map_settings');await page.locator('#settings-map').selectOption(old);await page.waitForFunction(()=>!document.querySelector('#authoring-kind').disabled);await page.getByLabel('地图背景音乐',{exact:true}).selectOption('MUS_NONE');await page.getByRole('button',{name:'加入草稿',exact:true}).click();
+  await page.locator('#authoring-kind').selectOption('map_identity');await page.getByLabel('需要重命名的地图',{exact:true}).selectOption(old);await page.getByLabel('新地图标识',{exact:true}).fill(next);await page.getByRole('button',{name:'重命名地图并迁移引用',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('地图迁移已加入草稿'),{},{timeout:60000});assert.equal((await operations()).length,3);
+  await page.locator('#undo').click();assert.equal((await operations()).length,2);await page.locator('#redo').click();
+  await page.locator('[data-id="regions"]').click();await page.locator('#region-search').fill(next);await page.locator('#region-search').press('Tab');await page.getByRole('heading',{name:next,exact:true}).waitFor();
+  for(let i=0;i<16;i++)await page.getByRole('button',{name:'＋',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#region-canvas').dataset.selectedPreview==='true');
+  await page.screenshot({path:'/tmp/studio-map-rename-region.png'});
+  await page.locator('[data-id="project"]').click();
+  await page.locator('#authoring-kind').selectOption('map_settings');await page.locator('#settings-map').selectOption(next);await page.waitForFunction(()=>!document.querySelector('#authoring-kind').disabled);assert.equal(await page.getByLabel('地图背景音乐',{exact:true}).inputValue(),'MUS_NONE');
+  await page.getByRole('button',{name:'在画布编辑',exact:true}).first().click();await page.waitForFunction(()=>document.querySelector('#title').textContent.includes('Studio_Browser_MapNew'));
+  await page.getByText('调整地图大小',{exact:true}).click();await page.locator('#map-width').fill('9');await page.locator('#resize-map').click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('firered.studio.draft.v1.project.content')).value.operations.some(o=>o.id==='Studio_Browser_MapNew'&&o.action==='put'&&o.value.width===9));
+  await page.getByRole('button',{name:'重命名本地图',exact:true}).click();assert.equal(await page.getByLabel('需要重命名的地图',{exact:true}).inputValue(),next);await page.getByRole('button',{name:'校验整组',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('校验通过'),{},{timeout:60000});
+  await page.reload();await page.locator('[data-id="project"]').click();await page.waitForFunction(()=>document.querySelectorAll('.authoring-operation').length===4);
+  await page.locator('#authoring-kind').selectOption('events');await page.locator('#authoring-template').selectOption(next);await page.getByRole('button',{name:'载入选中内容',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#authoring-kind').disabled);assert.equal(await page.locator('#authoring-id').inputValue(),next);
+  await page.locator('#authoring-kind').selectOption('map_identity');await page.screenshot({path:'/tmp/studio-map-rename-browser.png'});
+  let saved;await page.route('**/api/studio/content-save',r=>{saved=r.request().postDataJSON();return r.fulfill({json:{saved:[{table:'project',id:'content',revision:'mock'}]}});});await page.locator('#save').click();await page.waitForFunction(()=>!localStorage.getItem('firered.studio.draft.v1.project.content'));
+  assert.equal(saved.drafts[0].value.operations[2].new_id,next);assert.deepEqual(errors,[]);
+  console.log('Map rename browser passed: create, linked settings, rename, projected settings/events, geometry edit, undo/redo, validation, refresh, mocked save.');
+ }catch(e){console.error(errors);await page.screenshot({path:'/tmp/studio-map-rename-failure.png'});throw e;}finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1)});

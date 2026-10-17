@@ -37,11 +37,100 @@ pub struct Script {
 }
 
 struct Tables {
+    authored: std::collections::HashSet<String>,
     scripts: HashMap<&'static str, Script>,
     supported: Vec<&'static str>,
     objects: usize,
     compiled: usize,
     runnable: usize,
+}
+
+/// Newly authored scripts do not carry the extractor's implicit giveitem
+/// closure. Reuse the corpus' standard implementation, including its full-bag
+/// branch, messages and fanfare, rather than reimplementing item rewards.
+fn attach_item_standard_scripts(scripts: &mut HashMap<&'static str, Script>) {
+    let Some(donor) = scripts.iter()
+        .filter(|(_, s)| s.stmts.contains_key("Std_ObtainItem"))
+        .min_by_key(|(name, _)| **name).map(|(_, s)| s) else { return; };
+    let mut standard = HashMap::new();
+    let mut pending = vec!["Std_ObtainItem"];
+    while let Some(label) = pending.pop() {
+        if standard.contains_key(label) { continue; }
+        let Some(commands) = donor.stmts.get(label) else { continue; };
+        for stmt in commands {
+            if stmt.cmd.starts_with("call") || stmt.cmd.starts_with("goto") {
+                if let Some(target) = stmt.args.last() {
+                    if donor.stmts.contains_key(target) { pending.push(*target); }
+                }
+            }
+        }
+        standard.insert(label, commands.clone());
+    }
+    for script in scripts.values_mut() {
+        if !script.stmts.contains_key("Std_ObtainItem") && script.stmts.values()
+            .any(|commands| commands.iter().any(|s| s.cmd == "giveitem"))
+        {
+            for (label, commands) in &standard {
+                script.stmts.entry(label).or_insert_with(|| commands.clone());
+            }
+        }
+    }
+}
+
+/// Studio records are independently authored lexical scopes, unlike the
+/// extractor's pre-expanded closures. Link reachable external entries once at
+/// load time so the existing interpreter and debugger share the same source.
+fn link_external_scripts(scripts: &mut HashMap<&'static str, Script>) {
+    fn target_index(stmt: &Stmt) -> Option<usize> {
+        match stmt.cmd {
+            "call" | "goto" => Some(0),
+            "trainerbattle_single" => Some(3),
+            "trainerbattle_double" => Some(4),
+            cmd if cmd.starts_with("call_if_") || cmd.starts_with("goto_if_") => stmt.args.len().checked_sub(1),
+            _ => None,
+        }
+    }
+    let mut updates = Vec::new();
+    for (&entry, script) in scripts.iter() {
+        // Most native closures are already complete; avoid copying them.
+        let external = script.stmts.values().flatten().any(|stmt| {
+            target_index(stmt).and_then(|i| stmt.args.get(i)).is_some_and(|target|
+                !script.stmts.contains_key(target) && scripts.get(target)
+                    .is_some_and(|s| s.runnable && s.stmts.contains_key(target)))
+        });
+        if !external { continue; }
+        let mut linked = HashMap::new();
+        let mut names = HashMap::<(&str, &str), &'static str>::new();
+        let mut pending: Vec<_> = script.stmts.keys().map(|&label| (entry, label)).collect();
+        let mut visited = std::collections::HashSet::new();
+        while let Some((scope, label)) = pending.pop() {
+            if !visited.insert((scope, label)) { continue; }
+            let source = &scripts[scope];
+            let mut commands = source.stmts[label].clone();
+            let key = *names.entry((scope, label)).or_insert_with(|| {
+                if scope == entry { label } else { Box::leak(format!("{scope}::{label}").into_boxed_str()) }
+            });
+            for stmt in &mut commands {
+                let Some(index) = target_index(stmt) else { continue; };
+                let Some(&target) = stmt.args.get(index) else { continue; };
+                let target_scope = if source.stmts.contains_key(target) { scope }
+                    else if scripts.get(target).is_some_and(|s| s.runnable && s.stmts.contains_key(target)) { target }
+                    else { continue; };
+                stmt.args[index] = *names.entry((target_scope, target)).or_insert_with(|| {
+                    if target_scope == entry { target }
+                    else { Box::leak(format!("{target_scope}::{target}").into_boxed_str()) }
+                });
+                pending.push((target_scope, target));
+            }
+            // The implicit call in giveitem also belongs to the callee scope.
+            if commands.iter().any(|s| s.cmd == "giveitem") && source.stmts.contains_key("Std_ObtainItem") {
+                pending.push((scope, "Std_ObtainItem"));
+            }
+            linked.insert(key, commands);
+        }
+        updates.push((entry, linked));
+    }
+    for (entry, linked) in updates { scripts.get_mut(entry).unwrap().stmts = linked; }
 }
 
 fn tables() -> &'static Tables {
@@ -61,6 +150,8 @@ fn tables() -> &'static Tables {
         }
         #[derive(serde::Deserialize)]
         struct Raw {
+            #[serde(default)]
+            studio_authored_scripts: Vec<String>,
             supported: Vec<String>,
             objects: usize,
             compiled: usize,
@@ -111,15 +202,18 @@ fn tables() -> &'static Tables {
             .into_iter()
             .map(|(label, rs)| (leak(label), convert(rs)))
             .collect::<HashMap<_, _>>();
-        let scripts = raw
+        let mut scripts = raw
             .scripts
             .into_iter()
             .map(|(label, rs)| (leak(label), convert(rs)))
             .chain(engine_scripts)
             .collect();
+        attach_item_standard_scripts(&mut scripts);
+        link_external_scripts(&mut scripts);
         Tables {
+            authored: raw.studio_authored_scripts.into_iter().collect(),
             scripts,
-            supported: raw.supported.into_iter().map(leak).collect(),
+            supported: raw.supported.into_iter().map(leak).chain(["showinterface"]).collect(),
             objects: raw.objects,
             compiled: raw.compiled,
             runnable: raw.runnable,
@@ -149,6 +243,18 @@ pub fn special_writes_result(name: &str) -> bool {
 /// The compiled script behind an object event's label.
 pub fn get(label: &str) -> Option<&'static Script> {
     tables().scripts.get(label)
+}
+
+/// Whether Studio explicitly saved this script as authored content.
+pub fn is_authored(label: &str) -> bool {
+    static NATIVE_AUTHORED: OnceLock<std::collections::HashSet<String>> = OnceLock::new();
+    tables().authored.contains(label) || NATIVE_AUTHORED.get_or_init(|| {
+        [TRIGGERS_JSON, MAP_SCRIPTS_JSON].into_iter().flat_map(|raw| {
+            let value:serde_json::Value=serde_json::from_str(raw).expect("native script metadata parses");
+            value.get("studio_authored_scripts").and_then(|v|v.as_array()).into_iter().flatten()
+                .filter_map(|v|v.as_str().map(str::to_owned)).collect::<Vec<_>>()
+        }).collect()
+    }).contains(label)
 }
 
 /// Whether the executor may take this object's script over.
@@ -335,6 +441,7 @@ fn trigger_tables() -> &'static Tables {
             })
             .collect();
         Tables {
+            authored: Default::default(),
             scripts,
             supported: Vec::new(),
             objects: raw.triggers,
@@ -395,6 +502,65 @@ pub fn runnable_labels() -> Vec<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn external_links_preserve_scopes_recursion_and_local_precedence() {
+        let stmt = |cmd, args| Stmt { cmd, args };
+        let mut scripts = HashMap::from([
+            ("A", Script { runnable: true, stmts: HashMap::from([
+                ("A", vec![stmt("call", vec!["B"]), stmt("goto", vec!["Done"])]),
+                ("Done", vec![stmt("end", vec![])]),
+            ]) }),
+            ("B", Script { runnable: true, stmts: HashMap::from([
+                ("B", vec![stmt("call_if_eq", vec!["VAR_RESULT", "1", "Done"]), stmt("call", vec!["A"])]),
+                ("Done", vec![stmt("return", vec![])]),
+            ]) }),
+            ("Local", Script { runnable: true, stmts: HashMap::from([
+                ("Local", vec![stmt("call", vec!["B"])]),
+                ("B", vec![stmt("return", vec![])]),
+            ]) }),
+        ]);
+        link_external_scripts(&mut scripts);
+        let a = &scripts["A"].stmts;
+        assert_eq!(a["A"][0].args, vec!["B::B"]);
+        assert_eq!(a["A"][1].args, vec!["Done"]);
+        assert_eq!(a["B::B"][0].args, vec!["VAR_RESULT", "1", "B::Done"]);
+        assert_eq!(a["B::B"][1].args, vec!["A"]);
+        assert_eq!(a["B::Done"][0].cmd, "return");
+        assert_eq!(a["Done"][0].cmd, "end");
+        assert_eq!(a.len(),4,"recursive links terminate without duplicating scopes");
+        assert_eq!(scripts["Local"].stmts.len(),2);
+        assert_eq!(scripts["Local"].stmts["Local"][0].args,vec!["B"]);
+    }
+
+    #[test]
+    fn authored_giveitem_inherits_only_the_standard_closure() {
+        let donor = get("CeladonCity_Condominiums_1F_EventScript_TeaWoman").unwrap();
+        let mut scripts = HashMap::from([
+            ("Donor", Script { runnable: true, stmts: donor.stmts.clone() }),
+            ("Authored", Script { runnable: true, stmts: HashMap::from([
+                ("Authored", vec![Stmt { cmd: "giveitem", args: vec!["ITEM_POTION", "1"] }]),
+            ]) }),
+            ("Unrelated", Script { runnable: true, stmts: HashMap::new() }),
+        ]);
+        attach_item_standard_scripts(&mut scripts);
+        let authored = &scripts["Authored"];
+        assert_eq!(authored.stmts["Std_ObtainItem"], donor.stmts["Std_ObtainItem"]);
+        assert_eq!(authored.stmts["EventScript_NoRoomForItem"], donor.stmts["EventScript_NoRoomForItem"]);
+        for commands in authored.stmts.values() {
+            for stmt in commands {
+                if stmt.cmd.starts_with("call") || stmt.cmd.starts_with("goto") {
+                    assert!(authored.stmts.contains_key(stmt.args.last().unwrap()));
+                }
+            }
+        }
+        assert!(!authored.stmts.contains_key("CeladonCity_Condominiums_1F_EventScript_TeaWoman"));
+        assert!(scripts["Unrelated"].stmts.is_empty());
+        assert_eq!(scripts["Donor"].stmts, donor.stmts);
+        let once = scripts["Authored"].stmts.clone();
+        attach_item_standard_scripts(&mut scripts);
+        assert_eq!(scripts["Authored"].stmts, once);
+    }
 
     /// The table carries the objects the audit counted, and the runnable
     /// share is the one the coverage script prints.
@@ -521,8 +687,7 @@ mod tests {
     /// `setvar VAR_0x8004` + `special CallTrainerTowerFunc`; M1079 wired the
     /// Cable Club's `hideobjectat` family (the Joyful Game Corner's Daddy
     /// reaches the minigame tree through `VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER
-    /// == 4`), so the standing example is now `seteventmon` — Birth Island's
-    /// triangle and Navel Rock's Lugia are the two scripts still short of one.
+    /// == 4`). Mystery Gift still requires the unsupported wonder-card command.
     #[test]
     fn an_unsupported_command_removes_the_script_from_the_runnable_set() {
         let mut found = false;
@@ -531,14 +696,14 @@ mod tests {
                 continue;
             }
             for stmts in script.stmts.values() {
-                if stmts.iter().any(|s| s.cmd == "seteventmon") {
+                if stmts.iter().any(|s| s.cmd == "trywondercardscript") {
                     found = true;
                     assert!(!is_runnable(label), "{label}");
                 }
             }
         }
-        assert!(found, "the event-island scripts are in the table");
-        assert!(!supported().contains(&"seteventmon"));
+        assert!(found, "the unsupported Mystery Gift script is in the table");
+        assert!(!supported().contains(&"trywondercardscript"));
         assert!(supported().contains(&"hideobjectat"), "the link club's own come in");
         assert!(!supported().contains(&"ttower_getspeech"), "expanded, not a command");
         // M579: the tower's own scripts *are* runnable now — every trainer,

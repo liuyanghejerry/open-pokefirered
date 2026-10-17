@@ -1,0 +1,171 @@
+{
+  "frame": 700,
+  "playing": false,
+  "state": {
+    "bag": {
+      "POTION": 1
+    },
+    "battle": null,
+    "camera_locked": false,
+    "choices": null,
+    "dialogue": false,
+    "diploma_open": false,
+    "finished": true,
+    "frame": 700,
+    "interface": null,
+    "map": "PalletTown",
+    "menu": null,
+    "money": 3000,
+    "moving": 0,
+    "notice": null,
+    "outcome": 1,
+    "party": [
+      {
+        "friendship": 70,
+        "held_item": null,
+        "hp": 69,
+        "is_egg": false,
+        "level": 35,
+        "max_hp": 72,
+        "modern_fateful_encounter": false,
+        "moves": [
+          [
+            "EMBER",
+            24
+          ]
+        ],
+        "species": "CHARMANDER"
+      }
+    ],
+    "player": [
+      128,
+      128
+    ],
+    "rematch_ready": [],
+    "script": null,
+    "script_locked": false,
+    "source": "draft",
+    "trainer_progress": {},
+    "watch": {
+      "FLAG_STUDIO_BATTLE_RETURN": true,
+      "VAR_RESULT": 1,
+      "VAR_STUDIO_BATTLE_SAW": 2,
+      "VAR_STUDIO_PHASE": 2
+    }
+  },
+  "error": null,
+  "inputs": [
+    {
+      "frame": 24,
+      "button": "A"
+    },
+    {
+      "frame": 49,
+      "button": "A"
+    },
+    {
+      "frame": 74,
+      "button": "A"
+    },
+    {
+      "frame": 99,
+      "button": "A"
+    },
+    {
+      "frame": 124,
+      "button": "A"
+    },
+    {
+      "frame": 149,
+      "button": "A"
+    },
+    {
+      "frame": 174,
+      "button": "A"
+    },
+    {
+      "frame": 199,
+      "button": "A"
+    },
+    {
+      "frame": 224,
+      "button": "A"
+    },
+    {
+      "frame": 249,
+      "button": "A"
+    },
+    {
+      "frame": 274,
+      "button": "A"
+    },
+    {
+      "frame": 299,
+      "button": "A"
+    },
+    {
+      "frame": 324,
+      "button": "A"
+    },
+    {
+      "frame": 349,
+      "button": "A"
+    },
+    {
+      "frame": 374,
+      "button": "A"
+    },
+    {
+      "frame": 399,
+      "button": "A"
+    },
+    {
+      "frame": 424,
+      "button": "A"
+    },
+    {
+      "frame": 449,
+      "button": "A"
+    },
+    {
+      "frame": 474,
+      "button": "A"
+    },
+    {
+      "frame": 499,
+      "button": "A"
+    },
+    {
+      "frame": 524,
+      "button": "A"
+    },
+    {
+      "frame": 549,
+      "button": "A"
+    },
+    {
+      "frame": 574,
+      "button": "A"
+    },
+    {
+      "frame": 599,
+      "button": "A"
+    },
+    {
+      "frame": 624,
+      "button": "A"
+    },
+    {
+      "frame": 649,
+      "button": "A"
+    },
+    {
+      "frame": 674,
+      "button": "A"
+    },
+    {
+      "frame": 699,
+      "button": "A"
+    }
+  ]
+}

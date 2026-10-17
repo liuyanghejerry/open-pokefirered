@@ -35,3 +35,6 @@ firered/third_party/dotzuki-engine/Cargo.lock
 **/xcuserdata/
 **/*.xcuserstate
 **/DerivedData/
+
+# Local Studio AI task snapshots, never game assets.
+firered/.studio-assistant/

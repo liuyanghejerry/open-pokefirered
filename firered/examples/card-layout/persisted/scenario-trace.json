@@ -1,0 +1,4714 @@
+[
+  {
+    "bag": [
+      [
+        "POTION",
+        3
+      ],
+      [
+        "ANTIDOTE",
+        2
+      ],
+      [
+        "PARALYZE_HEAL",
+        1
+      ],
+      [
+        "POKE_BALL",
+        5
+      ]
+    ],
+    "banner": null,
+    "battle": false,
+    "battle_enemy": null,
+    "battle_message": null,
+    "battle_phase": null,
+    "defeated": [],
+    "dialogue": null,
+    "diploma_open": false,
+    "flags": [
+      "oak_intro_seen",
+      "pika_intro_seen",
+      "starter_chosen"
+    ],
+    "interface_open": false,
+    "map": "PalletTown",
+    "map_label": "PALLET TOWN",
+    "map_section": "PALLET_TOWN",
+    "menu": null,
+    "menu_item": null,
+    "menu_message": null,
+    "menu_region": null,
+    "npcs": {
+      "LOCALID_PALLET_FAT_MAN": {
+        "facing": "down",
+        "flip": false,
+        "frame": 0,
+        "frames": 9,
+        "hidden": false,
+        "sprite": "fat_man",
+        "tile": [
+          13,
+          17
+        ]
+      },
+      "LOCALID_PALLET_PROF_OAK": {
+        "facing": "up",
+        "flip": false,
+        "frame": 1,
+        "frames": 9,
+        "hidden": true,
+        "sprite": "prof_oak",
+        "tile": [
+          10,
+          8
+        ]
+      },
+      "LOCALID_PALLET_SIGN_LADY": {
+        "facing": "down",
+        "flip": false,
+        "frame": 0,
+        "frames": 10,
+        "hidden": false,
+        "sprite": "woman_1",
+        "tile": [
+          3,
+          10
+        ]
+      }
+    },
+    "party": [
+      [
+        "CHARMANDER",
+        18
+      ]
+    ],
+    "party_abilities": [
+      "BLAZE"
+    ],
+    "party_eggs": [
+      false
+    ],
+    "party_hp_full": [
+      true
+    ],
+    "party_moves": [
+      [
+        [
+          "SCRATCH",
+          35
+        ],
+        [
+          "GROWL",
+          40
+        ]
+      ]
+    ],
+    "pc_count": 0,
+    "pc_eggs": 0,
+    "result": 0,
+    "script": null,
+    "tile": [
+      8,
+      9
+    ],
+    "world_region": "kanto"
+  },
+  {
+    "action": {
+      "button": "Start",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 0
+  },
+  {
+    "action": {
+      "frames": 120,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 1
+  },
+  {
+    "action": {
+      "button": "Down",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 2
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 3
+  },
+  {
+    "action": {
+      "button": "Down",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 4
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 5
+  },
+  {
+    "action": {
+      "button": "Down",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 6
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 7
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Player",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 8
+  },
+  {
+    "action": {
+      "frames": 120,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Player",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 9
+  },
+  {
+    "action": {
+      "expect": {
+        "menu": "Player"
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Player",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 10
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Player",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 11
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Player",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 12
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Player",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 13
+  },
+  {
+    "action": {
+      "expect": {
+        "menu": "Player"
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Player",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 14
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Player",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 15
+  },
+  {
+    "action": {
+      "button": "B",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Player",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 16
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Player",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 17
+  },
+  {
+    "action": {
+      "button": "B",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 18
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 19
+  },
+  {
+    "action": {
+      "button": "B",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 20
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 21
+  },
+  {
+    "action": {
+      "expect": {
+        "idle": true
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 22
+  },
+  {
+    "action": {
+      "kind": "reload"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "PALLET TOWN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            5,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 23
+  },
+  {
+    "action": {
+      "frames": 40,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "PALLET TOWN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            5,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 24
+  },
+  {
+    "action": {
+      "button": "Start",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "PALLET TOWN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            5,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 25
+  },
+  {
+    "action": {
+      "frames": 120,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            5,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 26
+  },
+  {
+    "action": {
+      "button": "Down",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            5,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 27
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            5,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 28
+  },
+  {
+    "action": {
+      "button": "Down",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            5,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 29
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            5,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 30
+  },
+  {
+    "action": {
+      "button": "Down",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            5,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 31
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            5,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 32
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Player",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            5,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 33
+  },
+  {
+    "action": {
+      "frames": 120,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Player",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            5,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 34
+  },
+  {
+    "action": {
+      "expect": {
+        "menu": "Player"
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Player",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            5,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 35
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "map_section": "PALLET_TOWN",
+      "menu": "Player",
+      "menu_item": null,
+      "menu_message": "",
+      "menu_region": "kanto",
+      "npcs": {
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            5,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ],
+      "world_region": "kanto"
+    },
+    "step": 36
+  }
+]

@@ -105,7 +105,8 @@ pub struct Metatile {
 /// The full decoded map + tilesets for one location.
 #[derive(Clone)]
 pub struct GameMap {
-    name: &'static str,
+    name: std::borrow::Cow<'static,str>,
+    preview_settings:Option<PreviewMapSettings>,
     show_map_name: bool,
     /// Tileset identifiers (gTileset_*): the tileset-animation tables key on
     /// these (`src/tileset_anims.c`).
@@ -132,6 +133,70 @@ pub struct GameMap {
     events_json: &'static str,
 }
 
+/// Owned grid and optional complete resource replacement for a preview.
+#[derive(Clone,serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PreviewLayout {
+    pub width:usize,
+    pub height:usize,
+    pub blocks:Vec<u16>,
+    #[serde(default)] pub border_fill:Option<u16>,
+    #[serde(default)] pub assets:Option<PreviewMapAssets>,
+    #[serde(default)] pub cave:bool,
+    #[serde(default)] pub settings:Option<PreviewMapSettings>,
+}
+
+#[derive(Clone,serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PreviewMapAssets {
+    pub tiles:Vec<u8>,
+    pub palettes:Vec<u8>,
+    pub metatiles_primary:Vec<u8>,
+    pub metatiles_secondary:Vec<u8>,
+    pub attributes_primary:Vec<u8>,
+    pub attributes_secondary:Vec<u8>,
+}
+
+/// Resolved values, not partial overrides: null/defaults are resolved by authoring.
+#[derive(Clone,serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PreviewMapSettings {
+    #[serde(default)] pub callbacks:HashMap<String,Option<MapCallback>>,
+    #[serde(default)] pub allow_escaping:Option<bool>,
+    #[serde(default)] pub escape_target:Option<EscapeTarget>,
+    #[serde(default)] pub requires_flash:Option<bool>,
+    pub map_type:String,pub battle_scene:String,pub music:String,pub default_music:String,
+    #[serde(default)] pub display_name:Option<String>,
+    pub allow_running:bool,pub allow_cycling:bool,pub weather:u8,pub battle_weather:String,
+}
+
+#[derive(Clone,serde::Deserialize)]
+#[serde(untagged)]
+pub enum MapCallback { Script(String), Conditions(Vec<MapCallbackCondition>) }
+#[derive(Clone,serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MapCallbackCondition {pub var:String,pub value:MapCallbackValue,pub script:String}
+#[derive(Clone,serde::Deserialize)]
+#[serde(untagged)]
+pub enum MapCallbackValue { Number(u16), Variable(String) }
+fn saved_callbacks(name:&str)->Option<&'static HashMap<String,Option<MapCallback>>> {
+    #[derive(serde::Deserialize)] struct MapSettings {#[serde(default)] callbacks:HashMap<String,Option<MapCallback>>}
+    #[derive(serde::Deserialize)] struct Settings {maps:HashMap<String,MapSettings>}
+    static SETTINGS:std::sync::OnceLock<Settings>=std::sync::OnceLock::new();
+    SETTINGS.get_or_init(||serde_json::from_str(include_str!("../../../assets/editor/map-settings.json")).expect("Studio callbacks")).maps.get(name).map(|s|&s.callbacks)
+}
+
+#[derive(Clone,serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EscapeTarget {pub map:String,pub x:i32,pub y:i32}
+#[derive(serde::Deserialize)]
+struct EscapeSettings {#[serde(default)] allow_escaping:Option<bool>,#[serde(default)] escape_target:Option<EscapeTarget>}
+fn escape_settings(name:&str)->Option<&'static EscapeSettings> {
+    #[derive(serde::Deserialize)] struct Settings {maps:HashMap<String,EscapeSettings>}
+    static SETTINGS:std::sync::OnceLock<Settings>=std::sync::OnceLock::new();
+    SETTINGS.get_or_init(||serde_json::from_str(include_str!("../../../assets/editor/map-settings.json")).expect("Studio escape settings")).maps.get(name)
+}
+
 // Saved Studio layouts are authoring source, independent of generated assets.
 #[derive(serde::Deserialize)]
 struct StudioMetatile { entries: [u16; 8], attributes: u32 }
@@ -141,6 +206,8 @@ struct StudioPalette { bank: usize, colors: Vec<[u8; 4]> }
 struct StudioGraphics { tiles: Vec<Vec<u8>>, palettes: Vec<StudioPalette> }
 #[derive(serde::Deserialize)]
 struct StudioLayout {
+    #[serde(default)]
+    cave_assets: Option<std::collections::HashMap<String, Vec<u8>>>,
     #[serde(default)]
     template_map: Option<String>,
     #[serde(default)]
@@ -168,6 +235,31 @@ fn studio_layouts() -> &'static std::collections::HashMap<String, StudioLayout> 
         serde_json::from_str::<Document>(include_str!("../../../assets/editor/map-layouts.json"))
             .expect("Studio map layouts parse").maps
     })
+}
+
+/// Flattened map identities retained for old saves and explicit legacy references.
+pub fn map_aliases() -> &'static HashMap<String, String> {
+    static CACHE: std::sync::OnceLock<HashMap<String, String>> = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| {
+        #[derive(serde::Deserialize)]
+        struct Document { #[serde(default)] aliases: HashMap<String, String> }
+        serde_json::from_str::<Document>(include_str!("../../../assets/editor/map-layouts.json"))
+            .expect("Studio map aliases parse").aliases
+    })
+}
+#[derive(Clone, serde::Deserialize)]
+pub struct RetiredMap { pub map: String, pub x: i32, pub y: i32 }
+pub fn retired_maps() -> &'static HashMap<String, RetiredMap> {
+    static CACHE: std::sync::OnceLock<HashMap<String, RetiredMap>> = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| {
+        #[derive(serde::Deserialize)]
+        struct Document { #[serde(default)] retired: HashMap<String, RetiredMap> }
+        serde_json::from_str::<Document>(include_str!("../../../assets/editor/map-layouts.json"))
+            .expect("Studio retired maps parse").retired
+    })
+}
+pub fn canonical_map_name(name: &str) -> &str {
+    map_aliases().get(name).map(String::as_str).unwrap_or(name)
 }
 
 // ── parsing helpers ──────────────────────────────────────────────────────────
@@ -228,14 +320,57 @@ fn parse_metatiles(mt_raw: &[u8], attr_raw: &[u8]) -> Vec<Metatile> {
 // ── public API ────────────────────────────────────────────────────────────────
 
 impl GameMap {
+    pub fn with_preview_layout(&self,layout:&PreviewLayout)->Result<Self,String>{
+        if !(1..=255).contains(&layout.width)||!(1..=255).contains(&layout.height)||layout.width*layout.height>16384||layout.blocks.len()!=layout.width*layout.height{return Err("地图草稿尺寸或图块数量无效".into());}
+        let mut map=self.clone();
+        if let Some(settings)=&layout.settings {
+            if !matches!(settings.map_type.as_str(),"MAP_TYPE_INDOOR"|"MAP_TYPE_ROUTE"|"MAP_TYPE_TOWN"|"MAP_TYPE_UNDERGROUND")
+                || !matches!(settings.battle_scene.as_str(),"MAP_BATTLE_SCENE_NORMAL"|"MAP_BATTLE_SCENE_AGATHA"|"MAP_BATTLE_SCENE_BRUNO"|"MAP_BATTLE_SCENE_GYM"|"MAP_BATTLE_SCENE_INDOOR_1"|"MAP_BATTLE_SCENE_INDOOR_2"|"MAP_BATTLE_SCENE_LANCE"|"MAP_BATTLE_SCENE_LINK"|"MAP_BATTLE_SCENE_LORELEI")
+                || !matches!(settings.weather,0|2|3|4|6|8|11|12)
+                || !matches!(settings.battle_weather.as_str(),"none"|"field"|"rain"|"sun"|"sandstorm"|"hail")
+                || [&settings.music,&settings.default_music].iter().any(|name|name.len()>128||!name.starts_with("MUS_")&&!name.starts_with("AUDIO_")||!name.bytes().all(|c|c.is_ascii_alphanumeric()||c==b'_')) {
+                return Err("地图草稿属性无效".into());
+            }
+            if settings.display_name.as_ref().is_some_and(|name|name.is_empty()||name.trim()!=name||name.chars().count()>40||name.chars().try_fold(0usize,|width,c|crate::font::LatinFont::code_char(c).map(|code|width+crate::font::LatinFont::width(code))).is_none_or(|width|width>104)) {return Err("地图草稿显示名超出字体或宽度限制".into());}
+            map.preview_settings=Some(settings.clone());
+        }
+        if let Some(assets)=&layout.assets {
+            if assets.tiles.is_empty() || assets.tiles.len()>1024*64 || assets.tiles.len()%64!=0 || assets.tiles.iter().any(|v|*v>=16)
+                || assets.palettes.len()!=NUM_PALETTES*64 {
+                return Err("地图草稿像素或调色板无效".into());
+            }
+            for (entries,attributes,limit) in [(&assets.metatiles_primary,&assets.attributes_primary,640),(&assets.metatiles_secondary,&assets.attributes_secondary,384)] {
+                if entries.len()%16!=0 || entries.len()/16>limit || attributes.len()!=entries.len()/16*4 {
+                    return Err("地图草稿元瓦片定义无效".into());
+                }
+            }
+            map.tiles=parse_tiles(&assets.tiles);map.palettes=parse_palettes(&assets.palettes);
+            map.primary_metatiles=parse_metatiles(&assets.metatiles_primary,&assets.attributes_primary);
+            map.secondary_metatiles=parse_metatiles(&assets.metatiles_secondary,&assets.attributes_secondary);
+            if layout.cave {map.primary_tileset="gTileset_General";map.secondary_tileset="gTileset_StudioCave";}
+        } else if layout.cave {return Err("洞穴草稿缺少完整素材".into());}
+        if layout.blocks.iter().chain(layout.border_fill.iter()).any(|block|map.metatile(Self::block_metatile_id(*block)).is_none()){return Err("地图草稿引用不存在的元瓦片".into());}
+        map.width=layout.width;map.height=layout.height;map.map=layout.blocks.clone();map.block_undo.clear();
+        if let Some(fill)=layout.border_fill{map.border=vec![fill];map.border_w=1;map.border_h=1;}
+        Ok(map)
+    }
+
     fn apply_studio_layout(&mut self, layout: &'static StudioLayout) {
-        if layout.source_project.is_some() {
+        if layout.source_project.is_some() && layout.cave_assets.is_none() {
             if let Some(events) = &layout.events_json { self.events_json = events; }
             return;
         }
         assert!((1..=255).contains(&layout.width) && (1..=255).contains(&layout.height));
         assert!(layout.width * layout.height <= 16384);
         assert_eq!(layout.blocks.len(), layout.width * layout.height);
+        if let Some(assets) = &layout.cave_assets {
+            self.tiles = parse_tiles(&assets["tiles.bin"]);
+            self.palettes = parse_palettes(&assets["palettes.bin"]);
+            self.primary_metatiles = parse_metatiles(&assets["metatiles_primary.bin"], &assets["attributes_primary.bin"]);
+            self.secondary_metatiles = parse_metatiles(&assets["metatiles_secondary.bin"], &assets["attributes_secondary.bin"]);
+            self.primary_tileset = "gTileset_General";
+            self.secondary_tileset = "gTileset_StudioCave";
+        }
         if let Some(graphics) = &layout.graphics {
             for tile in &graphics.tiles {
                 assert_eq!(tile.len(),64);assert!(tile.iter().all(|v| *v < 16));
@@ -259,6 +394,37 @@ impl GameMap {
         if let Some(events) = &layout.events_json { self.events_json = events; }
     }
 
+    /// Outer None inherits native behavior; inner None explicitly suppresses it.
+    pub fn instance_callback(&self,tag:&str)->Option<Option<MapCallback>> {
+        match &self.preview_settings {
+            Some(s)=>s.callbacks.get(tag).cloned(),
+            None=>saved_callbacks(self.name()).and_then(|rows|rows.get(tag)).cloned(),
+        }
+    }
+    pub fn preview_display_name(&self)->Option<Option<&str>> {self.preview_settings.as_ref().map(|s|s.display_name.as_deref())}
+    pub fn instance_map_type(&self)->&str {self.preview_settings.as_ref().map(|s|s.map_type.as_str()).unwrap_or_else(||Self::map_type(self.name()))}
+    pub fn instance_battle_scene(&self)->&str {self.preview_settings.as_ref().map(|s|s.battle_scene.as_str()).unwrap_or_else(||Self::battle_scene(self.name()))}
+    pub fn instance_music(&self)->&str {self.preview_settings.as_ref().map(|s|s.music.as_str()).unwrap_or_else(||Self::music(self.name()))}
+    pub fn instance_default_music(&self)->&str {self.preview_settings.as_ref().map(|s|s.default_music.as_str()).unwrap_or_else(||Self::default_music(self.name()))}
+    pub fn instance_allow_running(&self)->bool {self.preview_settings.as_ref().map(|s|s.allow_running).unwrap_or_else(||Self::allow_running(self.name()))}
+    pub fn instance_allow_cycling(&self)->bool {self.preview_settings.as_ref().map(|s|s.allow_cycling).unwrap_or_else(||Self::allow_cycling(self.name()))}
+    pub fn instance_requires_flash(&self)->bool {self.preview_settings.as_ref().and_then(|s|s.requires_flash).unwrap_or_else(||Self::map_requires_flash(self.name()))}
+    pub fn instance_allow_escaping(&self)->Option<bool> {match &self.preview_settings {Some(s)=>s.allow_escaping,None=>escape_settings(self.name()).and_then(|s|s.allow_escaping)}}
+    pub fn instance_escape_target(&self)->Option<&EscapeTarget> {match &self.preview_settings {Some(s)=>s.escape_target.as_ref(),None=>escape_settings(self.name()).and_then(|s|s.escape_target.as_ref())}}
+    pub fn instance_weather(&self)->u8 {self.preview_settings.as_ref().map(|s|s.weather).unwrap_or_else(||Self::weather(self.name()))}
+    pub fn instance_battle_weather(&self,field:u8)->u8 {
+        match self.preview_settings.as_ref().map(|s|s.battle_weather.as_str()){
+            None=>Self::battle_weather(self.name(),field),Some("rain")=>1,Some("sun")=>2,Some("sandstorm")=>3,Some("hail")=>4,
+            Some("field")=>match field {3|5=>1,12=>2,8=>3,4=>4,_=>0},_=>0,
+        }
+    }
+    fn resolved_settings(&self)->PreviewMapSettings {
+        if let Some(settings)=&self.preview_settings{return settings.clone();}
+        // Preserve all four explicit battle-weather choices and field coupling.
+        let battle_weather=if Self::battle_weather(self.name(),3)!=Self::battle_weather(self.name(),0){"field"}else{match Self::battle_weather(self.name(),0){1=>"rain",2=>"sun",3=>"sandstorm",4=>"hail",_=>"none"}};
+        PreviewMapSettings{callbacks:saved_callbacks(self.name()).cloned().unwrap_or_default(),allow_escaping:self.instance_allow_escaping(),escape_target:self.instance_escape_target().cloned(),requires_flash:Some(Self::map_requires_flash(self.name())),display_name:Self::display_name(self.name()).map(str::to_owned),map_type:Self::map_type(self.name()).into(),battle_scene:Self::battle_scene(self.name()).into(),music:Self::music(self.name()).into(),default_music:Self::default_music(self.name()).into(),allow_running:Self::allow_running(self.name()),allow_cycling:Self::allow_cycling(self.name()),weather:Self::weather(self.name()),battle_weather:battle_weather.into()}
+    }
+
     /// Door ids belong to their tileset; Johto's generated ids overlap ROM ids.
     pub fn door_anim(&self, metatile_id: u16) -> Option<&'static crate::doors_gen::DoorAnim> {
         if self.secondary_tileset == "gTileset_Johto" {
@@ -272,6 +438,7 @@ impl GameMap {
 
     /// Decode one map from the embedded asset table (None if the name is unknown).
     pub fn load(name: &str) -> Option<Self> {
+        let name = canonical_map_name(name);
         if let Some(f) = all_map_files().find(|f| f.name == name) { return Some(Self::from_files(f)); }
         let (name, layout) = studio_layouts().get_key_value(name)?;
         let f = all_map_files().find(|f| Some(f.name) == layout.template_map.as_deref())?;
@@ -310,8 +477,52 @@ impl GameMap {
     /// The map header's `music` field (map.json): the `MUS_*` constant the
     /// overworld plays on entry (`GetCurrLocationDefaultMusic` → the header,
     /// src/overworld.c:996-1001 → `PlayNewMapMusic`).
+    /// Music before Studio overrides, used when a draft clears its binding.
+    pub fn default_music(name: &str) -> &'static str { Self::native_map_header(name).2 }
+
     pub fn music(name: &str) -> &'static str {
         Self::map_header(name).2
+    }
+
+    /// Player-facing label; map identities, connections and saves keep their IDs.
+    pub fn display_name(name: &str) -> Option<&'static str> {
+        static SETTINGS: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+        let settings = SETTINGS.get_or_init(|| serde_json::from_str(
+            include_str!("../../../assets/editor/map-settings.json")).expect("Studio map labels"));
+        settings["maps"][canonical_map_name(name)]["display_name"].as_str().filter(|s| !s.is_empty())
+    }
+
+    /// Battle weather is explicit; visual weather alone does not change mechanics.
+    pub fn battle_weather(name: &str, field_weather: u8) -> u8 {
+        static SETTINGS: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+        let settings = SETTINGS.get_or_init(|| serde_json::from_str(
+            include_str!("../../../assets/editor/map-settings.json")).expect("Studio battle weather"));
+        match settings["maps"][name]["battle_weather"].as_str() {
+            Some("rain") => 1, Some("sun") => 2,
+            Some("sandstorm") => 3, Some("hail") => 4,
+            Some("field") => match field_weather {
+                3 | 5 => 1, 12 => 2, 8 => 3, 4 => 4, _ => 0,
+            },
+            _ => 0,
+        }
+    }
+
+    /// Studio weather overrides are independent of geometry and original templates.
+    /// Native extracted headers currently omit weather; their default remains none.
+    pub fn weather(name: &str) -> u8 {
+        static SETTINGS: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+        let settings = SETTINGS.get_or_init(|| serde_json::from_str(
+            include_str!("../../../assets/editor/map-settings.json")).expect("Studio map weather"));
+        match settings["maps"][name]["weather"].as_str() {
+            Some("WEATHER_SUNNY") => 2,
+            Some("WEATHER_RAIN") => 3,
+            Some("WEATHER_SNOW") => 4,
+            Some("WEATHER_FOG_HORIZONTAL") => 6,
+            Some("WEATHER_SANDSTORM") => 8,
+            Some("WEATHER_SHADE") => 11,
+            Some("WEATHER_DROUGHT") => 12,
+            _ => 0,
+        }
     }
 
     /// (map_type, battle_scene, music, allow_running, allow_cycling) for a map,
@@ -319,8 +530,26 @@ impl GameMap {
     fn map_header(
         name: &str,
     ) -> (&'static str, &'static str, &'static str, Option<bool>, Option<bool>) {
+        #[derive(serde::Deserialize)]
+        struct Setting {
+            music: Option<String>, map_type: Option<String>, battle_scene: Option<String>,
+            allow_running: Option<bool>, allow_cycling: Option<bool>,
+        }
+        #[derive(serde::Deserialize)]
+        struct Settings { maps: std::collections::HashMap<String, Setting> }
+        static SETTINGS: std::sync::OnceLock<Settings> = std::sync::OnceLock::new();
+        let settings = SETTINGS.get_or_init(|| serde_json::from_str(include_str!("../../../assets/editor/map-settings.json")).expect("Studio map settings"));
+        let base = Self::native_map_header(name);
+        match settings.maps.get(name) {
+            Some(s) => (s.map_type.as_deref().unwrap_or(base.0), s.battle_scene.as_deref().unwrap_or(base.1),
+                s.music.as_deref().unwrap_or(base.2), s.allow_running.or(base.3), s.allow_cycling.or(base.4)),
+            None => base,
+        }
+    }
+
+    fn native_map_header(name: &str) -> (&'static str, &'static str, &'static str, Option<bool>, Option<bool>) {
         if let Some(template) = studio_layouts().get(name).and_then(|l| l.template_map.as_deref()) {
-            return Self::map_header(template);
+            return Self::native_map_header(template);
         }
         if let Some(f) = JOHTO_MAP_ASSETS.iter().find(|f| f.name == name) {
             return (
@@ -403,7 +632,13 @@ impl GameMap {
                 })
                 .collect()
         });
-        lookup.get(map_id).copied()
+        lookup.get(map_id).copied().or_else(|| {
+            // Native MAP_* constants retain precedence over authored names.
+            let canonical = canonical_map_name(map_id);
+            studio_layouts().get_key_value(canonical)
+                .filter(|(_,layout)| layout.template_map.is_some())
+                .map(|(name,_)| name.as_str())
+        })
     }
 
     /// Names of every embedded map, in asset-table order.
@@ -416,9 +651,23 @@ impl GameMap {
     /// Maps whose header sets `requires_flash` (decomp map.json): the
     /// "cave" bit that drives SetDefaultFlashLevel (overworld.c:956) —
     /// these render dark until the FLASH field move sets
-    /// FLAG_SYS_FLASH_ACTIVE. Exactly Rock Tunnel in FRLG.
+    /// FLAG_SYS_FLASH_ACTIVE. Studio overrides take precedence; null uses
+    /// the native template rule (Rock Tunnel in FRLG).
     pub fn map_requires_flash(name: &str) -> bool {
-        matches!(name, "RockTunnel_1F" | "RockTunnel_B1F")
+        #[derive(serde::Deserialize)]
+        struct FlashSetting { requires_flash:Option<bool> }
+        #[derive(serde::Deserialize)]
+        struct FlashSettings { maps:std::collections::HashMap<String,FlashSetting> }
+        static SETTINGS:std::sync::OnceLock<FlashSettings>=std::sync::OnceLock::new();
+        let settings=SETTINGS.get_or_init(||serde_json::from_str(include_str!("../../../assets/editor/map-settings.json")).expect("Studio Flash settings"));
+        settings.maps.get(name).and_then(|s|s.requires_flash).unwrap_or_else(||Self::native_requires_flash(name))
+    }
+
+    fn native_requires_flash(name:&str)->bool {
+        if let Some(template)=studio_layouts().get(name).and_then(|l|l.template_map.as_deref()) {
+            return Self::native_requires_flash(template);
+        }
+        matches!(name,"RockTunnel_1F"|"RockTunnel_B1F")
     }
 
     pub fn from_files(f: &MapFiles) -> Self { Self::from_files_named(f, f.name) }
@@ -440,7 +689,7 @@ impl GameMap {
             f.name,
         );
         let mut result = Self {
-            name,
+            name:name.into(),
             width: f.width,
             height: f.height,
             tiles: parse_tiles(f.tiles),
@@ -449,6 +698,7 @@ impl GameMap {
             secondary_metatiles: parse_metatiles(f.metatiles_secondary, f.attributes_secondary),
             map: parse_u16_le(f.map),
             block_undo: Vec::new(),
+            preview_settings:None,
             show_map_name: f.show_map_name,
             primary_tileset: f.primary_tileset,
             secondary_tileset: f.secondary_tileset,
@@ -490,8 +740,8 @@ impl GameMap {
         self.tiles.len()
     }
 
-    pub fn name(&self) -> &'static str {
-        self.name
+    pub fn name(&self) -> &str {
+        &self.name
     }
     #[inline]
     pub fn map_width(&self) -> usize {
@@ -718,9 +968,14 @@ impl SpriteSheet {
     /// tile); flat objects (item balls, fossils, cut trees) are 16x16 and get
     /// a 16px frame so the renderer bottom-aligns them onto their tile.
     pub fn npc(name: &str) -> Option<Self> {
+        if let Some(custom) = crate::studio_graphics::npc(name) { return Some(custom); }
+        Self::native_npc(name)
+    }
+
+    pub fn native_npc(name: &str) -> Option<Self> {
         let s = crate::sprites_gen::NPC_SPRITES.iter().find(|s| s.name == name)?;
-        let frame_h = if s.height >= 32 { 32 } else { 16 };
-        Some(Self::from_rgba(s.pixels, s.width, s.height, 16, frame_h))
+        let (frame_w,frame_h)=crate::events::graphics_size(name).unwrap_or((16,s.height.min(32)));
+        Some(Self::from_rgba(s.pixels, s.width, s.height, frame_w, frame_h))
     }
 
     /// Pixels to lift the sprite above its anchor tile: the sheet's frame
@@ -746,39 +1001,91 @@ pub fn door_anim(metatile_id: u16) -> Option<&'static crate::doors_gen::DoorAnim
 /// world switch maps without a load hitch.
 pub struct MapRegistry {
     maps: Vec<GameMap>,
-    by_name: HashMap<&'static str, usize>,
+    by_name: HashMap<String, usize>,
 }
 
 impl MapRegistry {
+    /// Validate the complete batch before replacing any map in this instance.
+    pub fn apply_preview_layouts(&mut self,layouts:&std::collections::BTreeMap<String,PreviewLayout>)->Result<(),String>{
+        self.apply_preview_maps(layouts,&std::collections::BTreeMap::new())
+    }
+
+    /// Owned names and all templates are resolved before mutating this registry.
+    pub fn apply_preview_maps(&mut self,layouts:&std::collections::BTreeMap<String,PreviewLayout>,templates:&std::collections::BTreeMap<String,String>)->Result<(),String>{
+        if layouts.len()>128 || templates.keys().any(|name|!layouts.contains_key(name)){return Err("地图草稿最多128张，模板必须对应布局".into());}
+        let mut pending:std::collections::BTreeMap<String,GameMap>=std::collections::BTreeMap::new();
+        while pending.len()<layouts.len(){
+            let before=pending.len();
+            for(name,layout)in layouts{
+                if pending.contains_key(name){continue;}
+                if canonical_map_name(name)!=name{return Err(format!("地图草稿不能使用已迁移的标识：{name}"));}
+                let existing=self.find(name);
+                let base=if let Some(map)=existing{map}else{
+                    if name.is_empty() || name.len()>128 || name.starts_with("MAP_") || canonical_map_name(name)!=name || !name.bytes().all(|c|c.is_ascii_alphanumeric()||c==b'_') {
+                        return Err(format!("新地图标识无效：{name}"));
+                    }
+                    let template=templates.get(name).ok_or_else(||format!("新地图缺少模板：{name}"))?;
+                    // A changed template must resolve first, irrespective of key order.
+                    if layouts.contains_key(template){if let Some(map)=pending.get(template){map}else{continue;}}
+                    else {self.find(template).ok_or_else(||format!("地图模板不存在：{template}"))?}
+                };
+                let mut map=base.with_preview_layout(layout)?;
+                if existing.is_none(){
+                    if map.preview_settings.is_none(){map.preview_settings=Some(base.resolved_settings());}
+                    map.name=std::borrow::Cow::Owned(name.clone());
+                    map.events_json=r#"{"objects":[],"warps":[],"coord_events":[],"bg_events":[],"connections":[]}"#;
+                }
+                pending.insert(name.clone(),map);
+            }
+            if pending.len()==before{return Err("地图模板存在循环".into());}
+        }
+        for (name,map) in &pending {
+            if let Some(target)=map.instance_escape_target(){
+                let destination=pending.get(&target.map).or_else(||self.find(&target.map)).ok_or_else(||format!("离洞目标地图不存在：{name}"))?;
+                if target.x<0||target.y<0||target.x>=destination.map_width() as i32||target.y>=destination.map_height() as i32||destination.is_blocked(target.x,target.y){return Err(format!("离洞落点不可通行或超出地图：{name}"));}
+            }
+        }
+        for(name,map)in pending{
+            if let Some(index)=self.by_name.get(&name){self.maps[*index]=map;}
+            else{self.by_name.insert(name,self.maps.len());self.maps.push(map);}
+        }
+        Ok(())
+    }
+
     pub fn load_all() -> Self {
         let maps: Vec<GameMap> = GameMap::available().into_iter().filter_map(GameMap::load).collect();
         let by_name = maps
             .iter()
             .enumerate()
-            .map(|(i, m)| (m.name, i))
+            .map(|(i, m)| (m.name.to_string(), i))
             .collect();
         Self { maps, by_name }
     }
 
+    /// Resolve native MAP_* constants and instance-owned map identities.
+    pub fn resolve_name(&self, token:&str)->Option<&str>{
+        self.find(GameMap::name_of_map_id(token).unwrap_or(token)).map(GameMap::name)
+    }
+
     pub fn get(&self, name: &str) -> &GameMap {
-        &self.maps[self.by_name[name]]
+        &self.maps[self.by_name[canonical_map_name(name)]]
     }
 
     /// `find`, mutably: the tileset-animation writer needs every *visible*
     /// copy of an animated tileset (the neighbour maps drawn across a
     /// connection keep their own decoded tile data).
     pub fn find_mut(&mut self, name: &str) -> Option<&mut GameMap> {
-        let i = *self.by_name.get(name)?;
+        let i = *self.by_name.get(canonical_map_name(name))?;
         self.maps.get_mut(i)
     }
 
     /// `get` without panicking on unknown names.
     pub fn find(&self, name: &str) -> Option<&GameMap> {
-        self.by_name.get(name).map(|&i| &self.maps[i])
+        self.by_name.get(canonical_map_name(name)).map(|&i| &self.maps[i])
     }
 
-    pub fn names(&self) -> Vec<&'static str> {
-        self.maps.iter().map(|m| m.name).collect()
+    pub fn names(&self) -> Vec<&str> {
+        self.maps.iter().map(|m| m.name()).collect()
     }
 }
 
@@ -838,6 +1145,7 @@ mod tests {
         let extra_id = 640 + map.secondary_metatiles.len();
         let entries = map.primary_metatiles[299].entries;
         let layout = Box::leak(Box::new(super::StudioLayout {
+            cave_assets: None,
             template_map: None, source_project: None, graphics: None, width: 3, height: 2, blocks: vec![1, 1, 1, 1, 1, extra_id as u16],
             border_fill: Some(0x3001), events_json: Some("{\"objects\":[],\"warps\":[]}".into()),
             metatiles: vec![super::StudioMetatile { entries, attributes: 0x10 }],
@@ -857,6 +1165,7 @@ mod tests {
         let old_tiles = map.tiles.len();
         let first_tile = map.tiles[0];
         let layout = Box::leak(Box::new(super::StudioLayout {
+            cave_assets: None,
             template_map: None, source_project: None,
             graphics: Some(super::StudioGraphics {
                 tiles: vec![vec![7;64]],
@@ -870,6 +1179,7 @@ mod tests {
         assert_eq!(map.tiles[old_tiles],[7;64]);
         assert_eq!(map.palettes[12][1],Rgba::new(80,120,160,255));
         let overlay = Box::leak(Box::new(super::StudioLayout {
+            cave_assets: None,
             template_map: None, source_project:Some("slowpoke-well".into()),graphics:None,
             width:0,height:0,blocks:vec![],metatiles:vec![],border_fill:None,
             events_json:Some("{\"objects\":[]}".into()),
@@ -1017,4 +1327,66 @@ mod tests {
         assert_eq!(elevator.pixels.len(), 16 * 32 * 3, "3 stacked 16x32 frames");
         assert!(door_anim(0x2A4).is_none(), "not a warp-door metatile");
     }
+}
+
+#[cfg(test)]
+mod preview_layout_tests {
+    use super::*;
+    #[test]
+    fn owned_map_templates_resolve_atomically_and_names_follow_instance_lifetime(){
+        let base=GameMap::load("PalletTown").unwrap();let floor=base.block_at(8,8);
+        let layout=PreviewLayout{width:4,height:4,blocks:vec![floor;16],border_fill:Some(floor),assets:None,cave:false,settings:None};
+        let mut registry=MapRegistry::load_all();let count=registry.names().len();
+        let mut layouts=std::collections::BTreeMap::from([("Studio_Child".into(),layout.clone()),("Studio_Parent".into(),layout)]);
+        let mut templates=std::collections::BTreeMap::from([("Studio_Child".into(),"Studio_Parent".into()),("Studio_Parent".into(),"PalletTown".into())]);
+        layouts.get_mut("Studio_Parent").unwrap().blocks.pop();assert!(registry.apply_preview_maps(&layouts,&templates).is_err());assert_eq!(registry.names().len(),count);
+        layouts.get_mut("Studio_Parent").unwrap().blocks.push(floor);
+        templates.insert("Studio_Parent".into(),"Studio_Child".into());assert!(registry.apply_preview_maps(&layouts,&templates).is_err());assert_eq!(registry.names().len(),count);
+        templates.insert("Studio_Parent".into(),"PalletTown".into());registry.apply_preview_maps(&layouts,&templates).unwrap();assert_eq!(registry.names().len(),count+2);
+        assert_eq!(registry.resolve_name("Studio_Child"),Some("Studio_Child"));assert_eq!(registry.resolve_name("MAP_PALLET_TOWN"),Some("PalletTown"));
+        let child=registry.get("Studio_Child").clone();drop(registry);assert_eq!(child.name(),"Studio_Child");assert!(GameMap::load("Studio_Child").is_none());
+        assert!(matches!(child.name,std::borrow::Cow::Owned(_)));
+    }
+    #[test]
+    fn complete_assets_replace_instead_of_accumulating_and_reject_malformed_data() {
+        let original=GameMap::load("PalletTown").unwrap();
+        let mut layout=PreviewLayout{width:2,height:2,blocks:vec![640;4],border_fill:Some(640),cave:true,settings:None,assets:Some(PreviewMapAssets {
+            tiles:vec![1;64],palettes:vec![255;NUM_PALETTES*64],
+            metatiles_primary:vec![],attributes_primary:vec![],
+            metatiles_secondary:vec![0;16],attributes_secondary:(0x40000001u32).to_le_bytes().to_vec(),
+        })};
+        let first=original.with_preview_layout(&layout).unwrap();
+        assert_eq!(first.tiles,vec![[1;64]]);assert_eq!(first.secondary_metatiles.len(),1);
+        assert_eq!(first.metatile(640).unwrap().behavior,1);assert!(matches!(first.metatile(640).unwrap().layer,LayerType::Split));
+        assert_eq!(first.secondary_tileset,"gTileset_StudioCave");assert!(first.metatile(641).is_none());
+        let again=first.with_preview_layout(&layout).unwrap();assert_eq!(again.tiles.len(),1);assert_eq!(again.secondary_metatiles.len(),1);
+        assert!(original.tiles.len()>1);assert_ne!(original.secondary_tileset,"gTileset_StudioCave");
+        layout.assets.as_mut().unwrap().tiles[0]=16;assert!(original.with_preview_layout(&layout).is_err());
+        layout.assets.as_mut().unwrap().tiles[0]=1;
+        layout.assets.as_mut().unwrap().palettes.pop();assert!(original.with_preview_layout(&layout).is_err());
+        layout.assets.as_mut().unwrap().palettes.push(255);
+        layout.assets.as_mut().unwrap().attributes_secondary.pop();assert!(original.with_preview_layout(&layout).is_err());
+        layout.assets.as_mut().unwrap().attributes_secondary.push(64);
+        layout.blocks[0]=641;assert!(original.with_preview_layout(&layout).is_err());
+        layout.assets=None;assert!(original.with_preview_layout(&layout).is_err());
+    }
+    #[test]
+    fn owned_grid_preserves_collision_bits_and_batch_failure_is_atomic(){
+        let original=GameMap::load("PalletTown").unwrap();let floor=original.block_at(8,8)&!0x0c00;
+        let mut layout=PreviewLayout{width:18,height:20,blocks:vec![floor;360],border_fill:Some(floor|0x400),assets:None,cave:false,settings:None};layout.blocks[8*18+9]=floor|0x400;
+        let mut edited=original.with_preview_layout(&layout).unwrap();assert_eq!((edited.map_width(),edited.map_height()),(18,20));assert!(edited.is_blocked(9,8));assert!(!edited.is_blocked(8,8));assert_eq!(edited.block_at(-1,0),floor|0x400);
+        edited.set_block(8,8,floor|0x400);edited.restore_blocks();assert!(!edited.is_blocked(8,8));assert_eq!(original.block_at(9,8),GameMap::load("PalletTown").unwrap().block_at(9,8));
+        layout.blocks[0]=floor|0x400;assert_eq!(edited.block_at(0,0),floor);
+        let mut registry=MapRegistry::load_all();let before=registry.get("PalletTown").map_width();let mut invalid=layout.clone();invalid.blocks.pop();
+        let batch=std::collections::BTreeMap::from([("PalletTown".into(),layout.clone()),("ViridianCity".into(),invalid)]);assert!(registry.apply_preview_layouts(&batch).is_err());assert_eq!(registry.get("PalletTown").map_width(),before);
+        let unknown=(0..1024).find(|id|original.metatile(*id).is_none()).unwrap();layout.border_fill=Some(unknown);assert!(original.with_preview_layout(&layout).is_err());layout.border_fill=None;layout.width=usize::MAX;assert!(original.with_preview_layout(&layout).is_err());
+    }
+}
+
+/// Original group and number used by script MAP_GROUP / MAP_NUM operands.
+/// Keep these identities separate from the sorted map asset list.
+pub fn script_map_number(constant: &str) -> Option<(u16, u16)> {
+    static NUMBERS: std::sync::OnceLock<HashMap<String, [u16; 2]>> = std::sync::OnceLock::new();
+    NUMBERS.get_or_init(|| serde_json::from_str(include_str!("../../../assets/map_numbers.json"))
+        .expect("converted map numbers")).get(constant).map(|n| (n[0], n[1]))
 }

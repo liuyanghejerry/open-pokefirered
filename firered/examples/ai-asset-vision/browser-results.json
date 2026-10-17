@@ -1,0 +1,13 @@
+{
+  "job": "2effdda5818f4ae0a1fc4c281c40be85",
+  "real_job": true,
+  "starts": 0,
+  "saves": 0,
+  "checks": [
+    "asset import",
+    "real visual review history",
+    "attachment frame and dimensions",
+    "no proposed mutation",
+    "unchanged pixel draft"
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "summary": "新增两个 SPRING 地区，按左右连接排列章节地图，并补齐大地图地点与花园飞行配置。",
+  "operations": [
+    {
+      "tool": "regions.region.create",
+      "target": "layout",
+      "args_json": "{\"id\":\"spring\",\"name\":\"SPRING\",\"maps\":[{\"id\":\"Studio_AI_SpringPath\",\"x\":0,\"y\":0},{\"id\":\"Studio_AI_SpringGarden\",\"x\":16,\"y\":0}]}"
+    },
+    {
+      "tool": "world.region.create",
+      "target": "atlas",
+      "args_json": "{\"id\":\"spring\",\"name\":\"SPRING\",\"terrain\":\"land\"}"
+    },
+    {
+      "tool": "world.paint",
+      "target": "atlas",
+      "args_json": "{\"region\":\"spring\",\"cells\":[[12,9,\"water\"],[13,9,\"water\"],[14,9,\"water\"],[15,9,\"water\"],[12,10,\"water\"],[13,10,\"water\"],[14,10,\"water\"],[15,10,\"water\"],[12,11,\"water\"],[13,11,\"water\"],[14,11,\"water\"],[15,11,\"water\"],[5,7,\"sand\"],[6,7,\"sand\"],[7,7,\"sand\"],[8,7,\"sand\"],[9,7,\"sand\"],[10,7,\"sand\"],[11,7,\"sand\"]]}"
+    },
+    {
+      "tool": "world.location.create",
+      "target": "atlas",
+      "args_json": "{\"region\":\"spring\",\"location\":{\"id\":\"SPRING_PATH\",\"name\":\"SPRING PATH\",\"x\":7,\"y\":7,\"width\":3,\"height\":1,\"kind\":\"route\",\"maps\":[\"Studio_AI_SpringPath\"]}}"
+    },
+    {
+      "tool": "world.location.create",
+      "target": "atlas",
+      "args_json": "{\"region\":\"spring\",\"location\":{\"id\":\"SPRING_GARDEN\",\"name\":\"SPRING GARDEN\",\"x\":10,\"y\":7,\"width\":2,\"height\":1,\"kind\":\"landmark\",\"maps\":[\"Studio_AI_SpringGarden\"],\"fly\":{\"enabled\":true,\"map\":\"Studio_AI_SpringGarden\",\"x\":3,\"y\":5,\"flag\":\"FLAG_STUDIO_SPRING_DONE\"}}}"
+    }
+  ],
+  "notes": [
+    "已基于当前未保存上下文通过同组 preview 校验，包括飞行落点与旗标引用；未保存、构建或试玩。",
+    "保留其他地区、地点、原生飞行点、地图连接及章节现有内容。"
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "start": {
+    "map": "FourIsland_IcefallCave_1F",
+    "x": 8,
+    "y": 4
+  },
+  "steps": [
+    {
+      "kind": "walk",
+      "direction": "up",
+      "tiles": 1
+    },
+    {
+      "kind": "wait",
+      "frames": 12
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "FourIsland_IcefallCave_1F",
+        "tile": [
+          8,
+          3
+        ],
+        "vars": {
+          "VAR_TEMP_1": 0
+        }
+      }
+    },
+    {
+      "kind": "reload"
+    },
+    {
+      "kind": "wait",
+      "frames": 12
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "FourIsland_IcefallCave_1F",
+        "tile": [
+          8,
+          3
+        ],
+        "flags": {
+          "FLAG_TEMP_1": true
+        },
+        "vars": {
+          "VAR_TEMP_1": 0
+        }
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "down",
+      "tiles": 1
+    },
+    {
+      "kind": "walk",
+      "direction": "up",
+      "tiles": 1
+    },
+    {
+      "kind": "wait",
+      "frames": 180
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "FourIsland_IcefallCave_B1F",
+        "tile": [
+          8,
+          3
+        ],
+        "idle": true,
+        "vars": {
+          "VAR_STUDIO_ICEFALL_EDITED": 73
+        }
+      }
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "reload"
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "FourIsland_IcefallCave_B1F",
+        "tile": [
+          8,
+          3
+        ],
+        "vars": {
+          "VAR_STUDIO_ICEFALL_EDITED": 73
+        }
+      }
+    }
+  ]
+}

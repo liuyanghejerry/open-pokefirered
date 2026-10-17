@@ -692,7 +692,7 @@
  },
  "objects": 1250,
  "out_of_table_calls": {},
- "runnable": 1238,
+ "runnable": 1246,
  "scripts": {
   "BattleColosseum_2P_EventScript_Attendant": {
    "gap": null,
@@ -735,8 +735,8 @@
    }
   },
   "BirthIsland_Exterior_EventScript_Triangle": {
-   "gap": "command seteventmon",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "BirthIsland_Exterior_EventScript_DefeatedDeoxys": [
      [
@@ -2098,8 +2098,8 @@
    }
   },
   "CeladonCity_Condominiums_3F_EventScript_Designer": {
-   "gap": "special HasAllKantoMons",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "CeladonCity_Condominiums_3F_EventScript_CompletedPokedex": [
      [
@@ -33999,8 +33999,8 @@
    }
   },
   "FiveIsland_ResortGorgeous_House_EventScript_Selphy": {
-   "gap": "special SampleResortGorgeousMonAndReward",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_BufferBerryPouch": [
      [
@@ -37418,8 +37418,8 @@
    }
   },
   "FiveIsland_WaterLabyrinth_EventScript_EggGentleman": {
-   "gap": "special PlayerPartyContainsSpeciesWithPlayerID",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -39968,8 +39968,8 @@
    }
   },
   "FourIsland_House2_EventScript_StickerMan": {
-   "gap": "special StickerManGetBragFlags",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -56683,8 +56683,8 @@
    }
   },
   "NavelRock_Base_EventScript_Lugia": {
-   "gap": "command seteventmon",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_MonFlewAway": [
      [
@@ -165111,8 +165111,8 @@
    }
   },
   "TwoIsland_CapeBrink_House_EventScript_StarterTutor": {
-   "gap": "special HasLearnedAllMovesFromCapeBrinkTutor",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "CapeBrinkTutor_EventScript_ChooseMon": [
      [
@@ -167217,8 +167217,8 @@
    }
   },
   "TwoIsland_House_EventScript_MoveManiac": {
-   "gap": "special ChooseMonForMoveRelearner",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [
@@ -182714,6 +182714,7 @@
   "getgamestat",
   "getpartysize",
   "getplayerxy",
+  "giveegg",
   "giveitem",
   "giveitem_msg",
   "givemon",
@@ -182763,6 +182764,7 @@
   "savebgm",
   "setdynamicwarp",
   "setescapewarp",
+  "seteventmon",
   "setfieldeffectargument",
   "setflag",
   "setmaplayoutindex",
@@ -182772,6 +182774,7 @@
   "setobjectxyperm",
   "setorcopyvar",
   "setrespawn",
+  "setstepcallback",
   "settrainerflag",
   "setvar",
   "setweather",
@@ -182803,6 +182806,7 @@
   "waitmovement",
   "waitse",
   "waitstate",
-  "warp"
+  "warp",
+  "warphole"
  ]
 }

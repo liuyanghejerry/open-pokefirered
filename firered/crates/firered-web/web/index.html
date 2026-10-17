@@ -148,7 +148,12 @@
         async function run() {
             try {
                 loadingStatus.textContent = 'Loading WASM module...';
-                await init();
+                const response = await fetch(new URL('./firered_web_bg.wasm.gz', import.meta.url));
+                if (!response.ok) throw new Error(`WASM download failed: HTTP ${response.status}`);
+                if (!response.body) throw new Error('WASM download returned no body');
+                const decompressed = response.body.pipeThrough(new DecompressionStream('gzip'));
+                const bytes = await new Response(decompressed).arrayBuffer();
+                await init({module_or_path: bytes});
                 loadingStatus.textContent = 'Game initialized!';
                 setTimeout(() => loading.classList.add('hidden'), 500);
             } catch (e) {

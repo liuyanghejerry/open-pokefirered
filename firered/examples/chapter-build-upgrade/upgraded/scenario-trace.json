@@ -1,0 +1,1623 @@
+[
+  {
+    "bag": [
+      [
+        "POTION",
+        3
+      ],
+      [
+        "TOWN_MAP",
+        1
+      ],
+      [
+        "STUDIO_SPRING_TONIC",
+        2
+      ]
+    ],
+    "banner": "SPRING GARDEN",
+    "battle": false,
+    "battle_enemy": null,
+    "battle_message": null,
+    "battle_phase": null,
+    "defeated": [
+      "STUDIO_SPRING_KEEPER"
+    ],
+    "dialogue": null,
+    "diploma_open": false,
+    "flags": [
+      "FLAG_OPENED_START_MENU",
+      "FLAG_STUDIO_SPRING_DONE",
+      "FLAG_STUDIO_SPRING_EGG_RECEIVED",
+      "oak_intro_seen",
+      "pika_intro_seen",
+      "seafoam_b3f_current_stopped",
+      "seafoam_b4f_current_stopped",
+      "starter_chosen"
+    ],
+    "interface_open": false,
+    "map": "Studio_AI_SpringGarden",
+    "map_label": "SPRING GARDEN",
+    "map_section": "SPRING_GARDEN",
+    "menu": null,
+    "menu_item": null,
+    "menu_message": null,
+    "menu_region": null,
+    "npcs": {
+      "STUDIO_SPRING_KEEPER": {
+        "facing": "down",
+        "flip": false,
+        "frame": 0,
+        "frames": 3,
+        "hidden": false,
+        "sprite": "studio_spring_gardener",
+        "tile": [
+          3,
+          4
+        ]
+      }
+    },
+    "party": [
+      [
+        "CHARMANDER",
+        57
+      ],
+      [
+        "STUDIO_SPRING_SONGBIRD",
+        19
+      ]
+    ],
+    "party_abilities": [
+      "BLAZE",
+      "KEEN_EYE"
+    ],
+    "party_eggs": [
+      false,
+      true
+    ],
+    "party_hp_full": [
+      false,
+      true
+    ],
+    "party_moves": [
+      [
+        [
+          "GROWL",
+          39
+        ],
+        [
+          "STUDIO_SPRING_GUST",
+          34
+        ]
+      ],
+      [
+        [
+          "TACKLE",
+          35
+        ],
+        [
+          "STUDIO_SPRING_GUST",
+          35
+        ]
+      ]
+    ],
+    "pc_count": 0,
+    "pc_eggs": 0,
+    "result": 0,
+    "script": null,
+    "tile": [
+      3,
+      5
+    ],
+    "world_region": "spring"
+  },
+  {
+    "action": {
+      "expect": {
+        "flags": {
+          "FLAG_STUDIO_SPRING_DONE": true,
+          "FLAG_STUDIO_SPRING_EGG_RECEIVED": true
+        },
+        "fly_unlocked": {
+          "SPRING_GARDEN": true
+        },
+        "idle": true,
+        "items": {
+          "STUDIO_SPRING_TONIC": 2
+        },
+        "party": [
+          "CHARMANDER",
+          "STUDIO_SPRING_SONGBIRD"
+        ],
+        "party_eggs": [
+          false,
+          true
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "TOWN_MAP",
+          1
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "FLAG_STUDIO_SPRING_DONE",
+        "FLAG_STUDIO_SPRING_EGG_RECEIVED",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "map_section": "SPRING_GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ],
+        [
+          "STUDIO_SPRING_SONGBIRD",
+          19
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE",
+        "KEEN_EYE"
+      ],
+      "party_eggs": [
+        false,
+        true
+      ],
+      "party_hp_full": [
+        false,
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        [
+          [
+            "TACKLE",
+            35
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ],
+      "world_region": "spring"
+    },
+    "step": 0
+  },
+  {
+    "action": {
+      "direction": "up",
+      "kind": "face"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "TOWN_MAP",
+          1
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "FLAG_STUDIO_SPRING_DONE",
+        "FLAG_STUDIO_SPRING_EGG_RECEIVED",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "map_section": "SPRING_GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ],
+        [
+          "STUDIO_SPRING_SONGBIRD",
+          19
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE",
+        "KEEN_EYE"
+      ],
+      "party_eggs": [
+        false,
+        true
+      ],
+      "party_hp_full": [
+        false,
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        [
+          [
+            "TACKLE",
+            35
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ],
+      "world_region": "spring"
+    },
+    "step": 1
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "TOWN_MAP",
+          1
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "FLAG_STUDIO_SPRING_DONE",
+        "FLAG_STUDIO_SPRING_EGG_RECEIVED",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "map_section": "SPRING_GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ],
+        [
+          "STUDIO_SPRING_SONGBIRD",
+          19
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE",
+        "KEEN_EYE"
+      ],
+      "party_eggs": [
+        false,
+        true
+      ],
+      "party_hp_full": [
+        false,
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        [
+          [
+            "TACKLE",
+            35
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ],
+      "world_region": "spring"
+    },
+    "step": 2
+  },
+  {
+    "action": {
+      "button": "A",
+      "expect": {
+        "flags": {
+          "FLAG_STUDIO_SPRING_DONE": true,
+          "FLAG_STUDIO_SPRING_EGG_RECEIVED": true
+        },
+        "fly_unlocked": {
+          "SPRING_GARDEN": true
+        },
+        "idle": true,
+        "items": {
+          "STUDIO_SPRING_TONIC": 2
+        },
+        "party": [
+          "CHARMANDER",
+          "STUDIO_SPRING_SONGBIRD"
+        ],
+        "party_eggs": [
+          false,
+          true
+        ]
+      },
+      "forbid_battle": true,
+      "kind": "press_until",
+      "limit": 3000
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "TOWN_MAP",
+          1
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "FLAG_STUDIO_SPRING_DONE",
+        "FLAG_STUDIO_SPRING_EGG_RECEIVED",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "map_section": "SPRING_GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ],
+        [
+          "STUDIO_SPRING_SONGBIRD",
+          19
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE",
+        "KEEN_EYE"
+      ],
+      "party_eggs": [
+        false,
+        true
+      ],
+      "party_hp_full": [
+        false,
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        [
+          [
+            "TACKLE",
+            35
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ],
+      "world_region": "spring"
+    },
+    "step": 3
+  },
+  {
+    "action": {
+      "expect": {
+        "flags": {
+          "FLAG_STUDIO_SPRING_DONE": true,
+          "FLAG_STUDIO_SPRING_EGG_RECEIVED": true
+        },
+        "fly_unlocked": {
+          "SPRING_GARDEN": true
+        },
+        "idle": true,
+        "items": {
+          "STUDIO_SPRING_TONIC": 2
+        },
+        "party": [
+          "CHARMANDER",
+          "STUDIO_SPRING_SONGBIRD"
+        ],
+        "party_eggs": [
+          false,
+          true
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "TOWN_MAP",
+          1
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "FLAG_STUDIO_SPRING_DONE",
+        "FLAG_STUDIO_SPRING_EGG_RECEIVED",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "map_section": "SPRING_GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ],
+        [
+          "STUDIO_SPRING_SONGBIRD",
+          19
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE",
+        "KEEN_EYE"
+      ],
+      "party_eggs": [
+        false,
+        true
+      ],
+      "party_hp_full": [
+        false,
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        [
+          [
+            "TACKLE",
+            35
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ],
+      "world_region": "spring"
+    },
+    "step": 4
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "TOWN_MAP",
+          1
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "FLAG_STUDIO_SPRING_DONE",
+        "FLAG_STUDIO_SPRING_EGG_RECEIVED",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "map_section": "SPRING_GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ],
+        [
+          "STUDIO_SPRING_SONGBIRD",
+          19
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE",
+        "KEEN_EYE"
+      ],
+      "party_eggs": [
+        false,
+        true
+      ],
+      "party_hp_full": [
+        false,
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        [
+          [
+            "TACKLE",
+            35
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ],
+      "world_region": "spring"
+    },
+    "step": 5
+  },
+  {
+    "action": {
+      "kind": "reload"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "TOWN_MAP",
+          1
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "FLAG_STUDIO_SPRING_DONE",
+        "FLAG_STUDIO_SPRING_EGG_RECEIVED",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "map_section": "SPRING_GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ],
+        [
+          "STUDIO_SPRING_SONGBIRD",
+          19
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE",
+        "KEEN_EYE"
+      ],
+      "party_eggs": [
+        false,
+        true
+      ],
+      "party_hp_full": [
+        false,
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        [
+          [
+            "TACKLE",
+            35
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ],
+      "world_region": "spring"
+    },
+    "step": 6
+  },
+  {
+    "action": {
+      "frames": 40,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "TOWN_MAP",
+          1
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "FLAG_STUDIO_SPRING_DONE",
+        "FLAG_STUDIO_SPRING_EGG_RECEIVED",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "map_section": "SPRING_GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ],
+        [
+          "STUDIO_SPRING_SONGBIRD",
+          19
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE",
+        "KEEN_EYE"
+      ],
+      "party_eggs": [
+        false,
+        true
+      ],
+      "party_hp_full": [
+        false,
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        [
+          [
+            "TACKLE",
+            35
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ],
+      "world_region": "spring"
+    },
+    "step": 7
+  },
+  {
+    "action": {
+      "expect": {
+        "flags": {
+          "FLAG_STUDIO_SPRING_DONE": true,
+          "FLAG_STUDIO_SPRING_EGG_RECEIVED": true
+        },
+        "fly_unlocked": {
+          "SPRING_GARDEN": true
+        },
+        "idle": true,
+        "items": {
+          "STUDIO_SPRING_TONIC": 2
+        },
+        "party": [
+          "CHARMANDER",
+          "STUDIO_SPRING_SONGBIRD"
+        ],
+        "party_eggs": [
+          false,
+          true
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "TOWN_MAP",
+          1
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "FLAG_STUDIO_SPRING_DONE",
+        "FLAG_STUDIO_SPRING_EGG_RECEIVED",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "map_section": "SPRING_GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ],
+        [
+          "STUDIO_SPRING_SONGBIRD",
+          19
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE",
+        "KEEN_EYE"
+      ],
+      "party_eggs": [
+        false,
+        true
+      ],
+      "party_hp_full": [
+        false,
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        [
+          [
+            "TACKLE",
+            35
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ],
+      "world_region": "spring"
+    },
+    "step": 8
+  },
+  {
+    "action": {
+      "expect": {
+        "npcs": {
+          "STUDIO_SPRING_KEEPER": {
+            "frames": 3,
+            "hidden": false,
+            "sprite": "studio_spring_gardener"
+          }
+        }
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "TOWN_MAP",
+          1
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "FLAG_STUDIO_SPRING_DONE",
+        "FLAG_STUDIO_SPRING_EGG_RECEIVED",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "map_section": "SPRING_GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ],
+        [
+          "STUDIO_SPRING_SONGBIRD",
+          19
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE",
+        "KEEN_EYE"
+      ],
+      "party_eggs": [
+        false,
+        true
+      ],
+      "party_hp_full": [
+        false,
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        [
+          [
+            "TACKLE",
+            35
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ],
+      "world_region": "spring"
+    },
+    "step": 9
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "TOWN_MAP",
+          1
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "FLAG_STUDIO_SPRING_DONE",
+        "FLAG_STUDIO_SPRING_EGG_RECEIVED",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "map_section": "SPRING_GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ],
+        [
+          "STUDIO_SPRING_SONGBIRD",
+          19
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE",
+        "KEEN_EYE"
+      ],
+      "party_eggs": [
+        false,
+        true
+      ],
+      "party_hp_full": [
+        false,
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        [
+          [
+            "TACKLE",
+            35
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ],
+      "world_region": "spring"
+    },
+    "step": 10
+  },
+  {
+    "action": {
+      "expect": {
+        "fly_unlocked": {
+          "SPRING_GARDEN": true
+        },
+        "map_section": "SPRING_GARDEN",
+        "world_region": "spring"
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "TOWN_MAP",
+          1
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "FLAG_STUDIO_SPRING_DONE",
+        "FLAG_STUDIO_SPRING_EGG_RECEIVED",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "map_section": "SPRING_GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ],
+        [
+          "STUDIO_SPRING_SONGBIRD",
+          19
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE",
+        "KEEN_EYE"
+      ],
+      "party_eggs": [
+        false,
+        true
+      ],
+      "party_hp_full": [
+        false,
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        [
+          [
+            "TACKLE",
+            35
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ],
+      "world_region": "spring"
+    },
+    "step": 11
+  }
+]

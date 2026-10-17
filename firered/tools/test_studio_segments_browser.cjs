@@ -1,0 +1,14 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');const assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch();const page=await browser.newPage({viewport:{width:1500,height:1000}});const errors=[];page.on('pageerror',e=>errors.push(e.message));try{
+ const nodes=[['A',12],['B',4],['C',5]].map(([id,height])=>({id,width:8,height,custom:true,outdoors:true,region:'test',connections:[],warps:[]}));
+ await page.route('**/api/studio/regions',route=>route.fulfill({json:{nodes,revision:'fixture',value:{regions:[{id:'test',name:'分段连接测试',positions:{A:{x:0,y:0},B:{x:12,y:0},C:{x:12,y:6}}}],links:[]}}}));
+ await page.route('**/api/studio/map-thumbnail?*',route=>route.fulfill({json:{image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='}}));
+ await page.goto('http://127.0.0.1:8080/studio/');await page.locator('[data-id="regions"]').click();await page.locator('#region-search').fill('A');
+ for(const [target,offset]of [['B',0],['C',6]]){await page.getByLabel('目标地图',{exact:true}).selectOption(target);await page.getByLabel('方向',{exact:true}).selectOption('right');await page.getByLabel('沿边偏移（格）',{exact:true}).fill(String(offset));await page.locator('#region-connect').click();}
+ const draft=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('firered.studio.region-draft.v1.regions')).value);
+ assert.equal((await draft()).links.length,4,JSON.stringify({status:await page.locator('#status').textContent(),draft:await draft()}));await page.screenshot({path:'/tmp/studio-segments.png'});
+ await page.locator('.region-link').filter({hasText:'→ B'}).getByRole('button',{name:'移除',exact:true}).click();let v=await draft();assert.equal(v.links.length,2);assert(v.links.every(l=>l.source==='C'||l.target==='C'));
+ await page.locator('#undo').click();assert.equal((await draft()).links.length,4);await page.locator('#region-search').fill('A');await page.locator('#region-search').press('Tab');
+ await page.getByLabel('目标地图',{exact:true}).selectOption('B');await page.getByLabel('方向',{exact:true}).selectOption('right');await page.getByLabel('沿边偏移（格）',{exact:true}).fill('7');await page.locator('#region-connect').click();assert((await page.locator('#status').textContent()).includes('区段重叠'));assert.equal((await draft()).links.length,4);
+ let saved;await page.route('**/api/studio/save-regions',route=>{saved=route.request().postDataJSON();return route.fulfill({json:{value:saved.value,revision:'mock'}});});await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('#dirty').textContent==='区域已保存');assert.equal(saved.value.links.length,4);assert.deepEqual(errors,[]);console.log('Segment UI passed: append two segments, exact paired removal, undo, overlap rejection, mocked save.');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

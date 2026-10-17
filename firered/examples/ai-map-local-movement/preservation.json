@@ -1,0 +1,20 @@
+{
+  "job": "b20ca6b8ca2445eb8f9ccec4b9f2b02e",
+  "script_identical_except_entry_insertion": true,
+  "inserted": [
+    [
+      "applymovement",
+      [
+        "VAR_LAST_TALKED",
+        "Studio_AI_Gardener_Greeting"
+      ]
+    ],
+    [
+      "waitmovement",
+      [
+        "0"
+      ]
+    ]
+  ],
+  "delta_records": 2
+}

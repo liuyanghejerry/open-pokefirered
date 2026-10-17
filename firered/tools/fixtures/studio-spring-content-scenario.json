@@ -1,0 +1,346 @@
+{
+  "version": 1,
+  "start": {
+    "map": "PalletTown",
+    "x": 20,
+    "y": 5,
+    "party": [
+      {
+        "species": "CHARMANDER",
+        "level": 30,
+        "moves": [
+          "SCRATCH"
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "assert",
+      "expect": {
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 0
+        },
+        "flags": {
+          "FLAG_STUDIO_SPRING_DONE": false
+        }
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "right",
+      "tiles": 7
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "Studio_AI_SpringPath",
+        "tile": [
+          0,
+          5
+        ],
+        "map_label": "SPRING PATH",
+        "banner": "SPRING PATH"
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "right",
+      "tiles": 16
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "Studio_AI_SpringGarden",
+        "tile": [
+          0,
+          5
+        ],
+        "map_label": "SPRING GARDEN",
+        "banner": "SPRING GARDEN"
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "right",
+      "tiles": 3
+    },
+    {
+      "kind": "wait",
+      "frames": 40
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "tile": [
+          3,
+          5
+        ],
+        "music": "MUS_PALLET",
+        "idle": true
+      }
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "reload"
+    },
+    {
+      "kind": "wait",
+      "frames": 40
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "Studio_AI_SpringGarden",
+        "tile": [
+          3,
+          5
+        ],
+        "party": [
+          "CHARMANDER"
+        ],
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 0
+        },
+        "map_label": "SPRING GARDEN"
+      }
+    },
+    {
+      "kind": "face",
+      "direction": "up"
+    },
+    {
+      "kind": "press_until",
+      "button": "A",
+      "limit": 3000,
+      "must_see_trainer": "STUDIO_SPRING_KEEPER",
+      "expect": {
+        "battle": true,
+        "battle_phase": "menu",
+        "battle_enemy": {
+          "species": "STUDIO_SPRING_FINCH",
+          "moves": [
+            "STUDIO_SPRING_GUST"
+          ]
+        }
+      }
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "press_until",
+      "button": "A",
+      "limit": 16000,
+      "must_see_trainer": "STUDIO_SPRING_KEEPER",
+      "expect": {
+        "flags": {
+          "FLAG_STUDIO_SPRING_DONE": true
+        },
+        "idle": true
+      }
+    },
+    {
+      "kind": "wait",
+      "frames": 40
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 2
+        },
+        "defeated": [
+          "STUDIO_SPRING_KEEPER"
+        ],
+        "music": "MUS_PALLET"
+      }
+    },
+    {
+      "kind": "reload"
+    },
+    {
+      "kind": "wait",
+      "frames": 40
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "Studio_AI_SpringGarden",
+        "tile": [
+          3,
+          5
+        ],
+        "flags": {
+          "FLAG_STUDIO_SPRING_DONE": true
+        },
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 2
+        },
+        "defeated": [
+          "STUDIO_SPRING_KEEPER"
+        ],
+        "map_label": "SPRING GARDEN"
+      }
+    },
+    {
+      "kind": "face",
+      "direction": "up"
+    },
+    {
+      "kind": "press_until",
+      "button": "A",
+      "limit": 2000,
+      "forbid_battle": true,
+      "expect": {
+        "dialogue_open": true
+      }
+    },
+    {
+      "kind": "wait",
+      "frames": 90
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "press_until",
+      "button": "A",
+      "limit": 2000,
+      "forbid_battle": true,
+      "expect": {
+        "idle": true
+      }
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 2
+        }
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "right",
+      "tiles": 3
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "tile": [
+          6,
+          5
+        ]
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "right",
+      "tiles": 1
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "tile": [
+          6,
+          5
+        ]
+      }
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "walk",
+      "direction": "left",
+      "tiles": 4
+    },
+    {
+      "kind": "walk",
+      "direction": "up",
+      "tiles": 2
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "tile": [
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "up",
+      "tiles": 1
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "tile": [
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "down",
+      "tiles": 2
+    },
+    {
+      "kind": "walk",
+      "direction": "right",
+      "tiles": 1
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "tile": [
+          3,
+          5
+        ],
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 2
+        }
+      }
+    },
+    {
+      "kind": "walk",
+      "direction": "left",
+      "tiles": 26
+    },
+    {
+      "kind": "wait",
+      "frames": 40
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "PalletTown",
+        "tile": [
+          20,
+          5
+        ],
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 2
+        },
+        "music": "MUS_PALLET",
+        "idle": true
+      }
+    },
+    {
+      "kind": "screenshot"
+    }
+  ]
+}

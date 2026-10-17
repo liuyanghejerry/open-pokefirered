@@ -1,0 +1,46 @@
+{
+  "status": "passed",
+  "proposal_sha256": "bc0a02618a16b405d870b90b6345091a0827f21063fc2e8fcda48c817ab0e300",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "data-driven actual-game input scenario; see scenario-trace.json for exact assertions"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "context_sha256": "fab5883a62a25e421cffac3000fb297ab0440bb973180c3a442079d9116da2bd",
+  "scenario_sha256": "d4355ee415b2e5281f73ad710bbbcb929be5a843f44da697842a5c85a7c85130",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "b89b5ca04c8aff131bec3dfdaa69f3f11e55fd2a731493b73116e4f3195712fe"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "Handwritten dynamic NPC authoring fixture, not AI-generated."
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--test-threads=1"
+  ],
+  "scenario_save_sha256": "261e27955eb97d6b81fd6b1bf1102b401a671c2bcf3f5920660158b17c5e3f8d",
+  "source_assets_unchanged": true
+}

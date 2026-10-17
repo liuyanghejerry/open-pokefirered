@@ -1,0 +1,49 @@
+{
+  "status": "passed",
+  "proposal_sha256": "a7d18f64bb1541a392035c6155e8ea4ca16d44552a200221bc2c814e74bc8ad6",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "saved custom animation execution and bitmap loading in single/double roles",
+    "data-driven actual-game input scenario; see scenario-trace.json for exact assertions"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "context_sha256": "a6387bf111726019564ec2887c1cabd73a6c8b3888f5e4dea3a8db9fbe3a5c13",
+  "scenario_sha256": "3e7a2c91d376452b4ff45320ba015c8f5965104875164196cc3f76c0a93b8563",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "b7abe2424528604183e4daddbd664e4827bf3607538f0b0ee0c39a1325e7af51"
+      }
+    ]
+  },
+  "animation_probes": [
+    "STUDIO_SPRING_GUST"
+  ],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "已基于当前未保存上下文通过同组 preview 校验，包括飞行落点与旗标引用；未保存、构建或试玩。",
+    "保留其他地区、地点、原生飞行点、地图连接及章节现有内容。"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--test-threads=1"
+  ],
+  "source_assets_unchanged": true
+}

@@ -1,0 +1,46 @@
+{
+  "status": "passed",
+  "proposal_sha256": "fc40fb9e5a883ecd27a1b0610589e961fb663553ae3c058db215ba71c1d477b9",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "data-driven actual-game input scenario; see scenario-trace.json for exact assertions"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "scenario_sha256": "6c82fa203981242870aab5e5bca77a2fbecaa4dcfb36d6c47585c88b22d7c47a",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "476e6cd7fcc2b8b0798a7fff02ece67afcd008dca5babbf035e1754d4b0076ad"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "已读取当前模板、gift_egg_contract 和未保存上下文中的 PalletTown 事件；仅追加一个 NPC，保留其他事件和地图。",
+    "正式 CLI preview 已使用 STUDIO_PREVIEW_CONTEXT_FILE 完成共享校验，退出码为 0；未保存、构建或试玩。",
+    "满队分支不会执行 giveegg；赠蛋结果仅为 0 或 1 时设置领取标记，失败分支不标记；所有结束分支均释放锁定。"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--test-threads=1"
+  ],
+  "source_assets_unchanged": true
+}
