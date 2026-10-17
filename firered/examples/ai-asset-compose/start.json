@@ -1,0 +1,10 @@
+{
+  "id": "3e8b2fc50ec14c909561370f49ec9b53",
+  "kind": "codex",
+  "title": "请只修改当前未保存素材集的拼装：floor元瓦片下层右下格放wood并水平镜像，上层左上格放wood并垂直镜像，碰撞改成1；house预制件左下格清空。其余格子、属性和全部像素、调色板保持。使用assets.compose局部工具，先共享p",
+  "running": true,
+  "cancelled": false,
+  "phase": "准备中",
+  "created": 1791952701,
+  "error": null
+}

@@ -1,0 +1,17 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');const assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch();const page=await browser.newPage({viewport:{width:1450,height:1050}});const errors=[];page.on('pageerror',e=>errors.push(e.message));let saves=0;page.on('request',r=>{if(/content-save|assistant-start|image-generate/.test(r.url()))saves++;});
+try{
+ await page.goto('http://127.0.0.1:8080/studio/');await page.locator('[data-id="project"]').click();await page.waitForFunction(()=>!document.querySelector('#authoring-kind').disabled);
+ await page.locator('#authoring-kind').selectOption('moves');await page.locator('#authoring-id').fill('STUDIO_PREVIEW_ONLY');await page.locator('#authoring-template').selectOption('EMBER');await page.getByRole('button',{name:'载入选中内容',exact:true}).click();await page.getByLabel('启用自制动画序列',{exact:true}).check();await page.getByLabel('动画步骤 1 粒子',{exact:true}).selectOption('ember');await page.getByRole('button',{name:'＋ 动画步骤',exact:true}).click();await page.getByLabel('动画步骤 2 帧数',{exact:true}).fill('24');await page.getByRole('button',{name:'预览动画',exact:true}).click();
+ const frame=page.frameLocator('iframe[title="招式动画预览"]');await frame.locator('#status').filter({hasText:'实际游戏粒子绘制'}).waitFor({timeout:120000});
+ const pixels=()=>frame.locator('canvas').evaluate(c=>c.toDataURL());const base=await pixels();
+ await frame.locator('#step').click();assert.notEqual(await pixels(),base);assert.match(await frame.locator('#frame').textContent(),/^1 \/ /);
+ await frame.locator('#seek').fill('6');const player=await pixels();await frame.locator('#side').selectOption('enemy');await frame.locator('#status').filter({hasText:'实际游戏粒子绘制'}).waitFor();await frame.locator('#seek').fill('6');assert.notEqual(await pixels(),player);
+ await frame.locator('#play').click();await page.waitForTimeout(120);await frame.locator('#play').click();const stopped=await frame.locator('#seek').inputValue();await page.waitForTimeout(120);assert.equal(await frame.locator('#seek').inputValue(),stopped);
+ const end=await frame.locator('#seek').getAttribute('max');await frame.locator('#seek').fill(end);assert.equal(await pixels(),base);await frame.locator('#reset').click();assert.equal(await frame.locator('#seek').inputValue(),'0');
+ await frame.locator('#seek').fill('6');await page.locator('iframe[title="招式动画预览"]').scrollIntoViewIfNeeded();await page.screenshot({path:'/tmp/studio-animation-preview-browser.png'});
+ await page.getByLabel('动画步骤 2 帧数',{exact:true}).fill('0');await page.getByRole('button',{name:'预览动画',exact:true}).click();await frame.locator('#status').filter({hasText:'动画延时需要'}).waitFor();assert.equal(await frame.locator('#play').isDisabled(),true);
+ await page.getByLabel('动画步骤 2 帧数',{exact:true}).fill('24');await page.getByRole('button',{name:'预览动画',exact:true}).click();await frame.locator('#status').filter({hasText:'实际游戏粒子绘制'}).waitFor();
+ await page.getByLabel('启用自制动画序列',{exact:true}).uncheck();assert.equal(await page.locator('iframe[title="招式动画预览"]').count(),0);assert.deepEqual(errors,[]);assert.equal(saves,0);assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>/save|checkpoint/.test(k)).length),0);
+ console.log('WASM preview passed: real graphics, stepping, seeking, both sides, play/pause, completion, invalid draft recovery, no save/model requests.');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

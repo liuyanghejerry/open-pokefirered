@@ -1,0 +1,14 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch(),page=await browser.newPage({viewport:{width:1500,height:1100}}),errors=[];let saves=0;
+page.on('pageerror',e=>errors.push(e.message));await page.route('**/api/studio/content-save',r=>{saves++;return r.abort();});
+try{
+ await page.goto('http://127.0.0.1:8080/studio/');
+ await page.evaluate(async()=>{const revision=(await(await fetch('/api/studio/content?table=project&id=content')).json()).revision;await(await import('/studio/project-draft.js')).writeProjectDraft({revision,value:{operations:[{action:'create',table:'scripts',id:'Studio_Gift_Egg',value:{runnable:true,gap:null,stmts:{Studio_Gift_Egg:[['setvar',['VAR_RESULT','73']],['giveegg',['SPECIES_TOGEPI']],['setvar',['VAR_0x8004','SPECIES_EGG']],['specialvar',['VAR_STUDIO_EGG','PlayerPartyContainsSpeciesWithPlayerID']],['setvar',['VAR_0x8004','SPECIES_TOGEPI']],['specialvar',['VAR_STUDIO_HATCHED','PlayerPartyContainsSpeciesWithPlayerID']],['end',[]]]}}}]}});});
+ await page.locator('[data-id="project"]').click();await page.waitForFunction(()=>!document.querySelector('#authoring-kind').disabled);await page.locator('#authoring-kind').selectOption('scripts');await page.locator('#authoring-action').selectOption('put');await page.locator('#authoring-template').selectOption('Studio_Gift_Egg');await page.getByRole('button',{name:'载入选中内容',exact:true}).click();
+ assert.match(await page.locator('.authoring-step').nth(1).innerText(),/给予宝可梦蛋/);
+ await page.getByText('编排多角色 / 镜头移动',{exact:true}).click();await page.getByText('实际场景预览（构建 / 草稿）',{exact:true}).click();
+ const before=await page.evaluate(()=>JSON.stringify({...localStorage}));await page.getByRole('button',{name:'预览当前脚本草稿',exact:true}).click();
+ const frame=page.frameLocator('iframe[title="游戏场景预览"]');await frame.locator('#seek').waitFor({timeout:120000});await frame.locator('#seek').evaluate(async e=>{for(let i=0;e.disabled&&i<300;i++)await new Promise(r=>setTimeout(r,100));if(e.disabled)throw Error(document.getElementById('status').textContent);});
+ await frame.locator('#seek').fill('60');const observed=await frame.locator('body').evaluate(()=>window.studioSceneObservation());assert.equal(observed.error,null);assert.equal(observed.state.finished,true);assert.equal(observed.state.watch.VAR_RESULT,0);assert.equal(observed.state.watch.VAR_STUDIO_EGG,1);assert.equal(observed.state.watch.VAR_STUDIO_HATCHED,0);
+ assert.equal(await page.evaluate(()=>JSON.stringify({...localStorage})),before);assert.equal(saves,0);assert.deepEqual(errors,[]);console.log('Real editor/WASM gift egg: own unhatched egg, no hatched-species match, successful party result, unchanged draft, zero saves/errors.');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1);});

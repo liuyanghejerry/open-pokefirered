@@ -1,0 +1,49 @@
+{
+  "status": "passed",
+  "proposal_sha256": "5418447f54f9fbd3009e460578021b6b29b8088cec4fda9a32a9fb5327b8ca46",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "saved conditional healing: single/double real turns, current holder status, consumption, healthy neighbor exclusion and medicine"
+  ],
+  "limitations": [
+    "Not chapter gameplay, visual-quality, browser or save-compatibility acceptance"
+  ],
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "6a101a07dee0a51bf7180492bc230b3c3af5cc483c28f86432a314e71c566d86"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [
+    "battle::tests::studio_proposal_healing_single",
+    "double_battle::tests::studio_proposal_healing_double",
+    "bag_use::tests::studio_proposal_healing_medicine"
+  ],
+  "gameplay_scenario": false,
+  "proposal_notes": [
+    "特性仅在自身中毒（包括剧毒）且当前HP≤50%时，于回合末回复最大HP的25%。",
+    "道具保留POTION主动使用回复20HP；携带时仅在自身灼伤且受击后HP≤50%时回复最大HP的25%，实际回复后消耗，濒死不触发。",
+    "两者均不解除状态、不免疫或屏蔽中毒／灼伤伤害；未添加天气、对手或其他条件。",
+    "仅新增这两条记录，保留其余内容及编辑器上下文；未保存、未构建、未试玩。"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--test-threads=1"
+  ],
+  "source_assets_unchanged": true
+}

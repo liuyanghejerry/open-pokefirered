@@ -1,0 +1,1806 @@
+[
+  {
+    "bag": [
+      [
+        "SILPH_SCOPE",
+        1
+      ]
+    ],
+    "banner": null,
+    "battle": false,
+    "battle_enemy": null,
+    "battle_message": null,
+    "battle_phase": null,
+    "defeated": [],
+    "dialogue": null,
+    "diploma_open": false,
+    "flags": [
+      "oak_intro_seen",
+      "pika_intro_seen",
+      "starter_chosen"
+    ],
+    "interface_open": false,
+    "map": "PokemonTower_6F",
+    "map_label": "POKEMON TOWER 6F",
+    "map_section": null,
+    "menu": null,
+    "menu_item": null,
+    "menu_message": null,
+    "menu_region": null,
+    "money": 3000,
+    "npcs": {
+      "1": {
+        "facing": "right",
+        "flip": true,
+        "frame": 2,
+        "frames": 10,
+        "hidden": false,
+        "sprite": "channeler",
+        "tile": [
+          13,
+          10
+        ]
+      },
+      "2": {
+        "facing": "left",
+        "flip": false,
+        "frame": 2,
+        "frames": 10,
+        "hidden": false,
+        "sprite": "channeler",
+        "tile": [
+          18,
+          6
+        ]
+      },
+      "3": {
+        "facing": "down",
+        "flip": false,
+        "frame": 0,
+        "frames": 10,
+        "hidden": false,
+        "sprite": "channeler",
+        "tile": [
+          9,
+          6
+        ]
+      },
+      "4": {
+        "facing": "down",
+        "flip": false,
+        "frame": 0,
+        "frames": 1,
+        "hidden": false,
+        "sprite": "item_ball",
+        "tile": [
+          5,
+          15
+        ]
+      },
+      "5": {
+        "facing": "down",
+        "flip": false,
+        "frame": 0,
+        "frames": 1,
+        "hidden": false,
+        "sprite": "item_ball",
+        "tile": [
+          15,
+          15
+        ]
+      }
+    },
+    "party": [
+      [
+        "SNORLAX",
+        430
+      ]
+    ],
+    "party_abilities": [
+      "IMMUNITY"
+    ],
+    "party_eggs": [
+      false
+    ],
+    "party_hp_full": [
+      true
+    ],
+    "party_moves": [
+      [
+        [
+          "TACKLE",
+          35
+        ]
+      ]
+    ],
+    "pc_count": 0,
+    "pc_eggs": 0,
+    "result": 0,
+    "script": null,
+    "tile": [
+      12,
+      15
+    ],
+    "world_region": "kanto"
+  },
+  {
+    "action": {
+      "direction": "down",
+      "kind": "walk",
+      "tiles": 1
+    },
+    "state": {
+      "bag": [
+        [
+          "SILPH_SCOPE",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": "Be gone… Intruders…",
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PokemonTower_6F",
+      "map_label": "POKEMON TOWER 6F",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "right",
+          "flip": true,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            13,
+            10
+          ]
+        },
+        "2": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            18,
+            6
+          ]
+        },
+        "3": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            5,
+            15
+          ]
+        },
+        "5": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            15,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "SNORLAX",
+          430
+        ]
+      ],
+      "party_abilities": [
+        "IMMUNITY"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "TACKLE",
+            35
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": "PokemonTower_6F_EventScript_MarowakGhost",
+      "tile": [
+        12,
+        16
+      ],
+      "world_region": "kanto"
+    },
+    "step": 0
+  },
+  {
+    "action": {
+      "button": "A",
+      "expect": {
+        "battle_enemy": {
+          "level": 35,
+          "moves": [
+            "LEER",
+            "FOCUS_ENERGY",
+            "BONEMERANG",
+            "RAGE"
+          ],
+          "species": "MAROWAK"
+        },
+        "battle_phase": "menu",
+        "vars": {
+          "VAR_MAP_SCENE_POKEMON_TOWER_6F": 0,
+          "VAR_STUDIO_GHOST_EDITED": 0
+        }
+      },
+      "kind": "press_until",
+      "limit": 5000
+    },
+    "state": {
+      "bag": [
+        [
+          "SILPH_SCOPE",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": true,
+      "battle_enemy": {
+        "display_name": "MAROWAK",
+        "level": 35,
+        "moves": [
+          [
+            "LEER",
+            30
+          ],
+          [
+            "FOCUS_ENERGY",
+            30
+          ],
+          [
+            "BONEMERANG",
+            10
+          ],
+          [
+            "RAGE",
+            20
+          ]
+        ],
+        "species": "MAROWAK"
+      },
+      "battle_message": [
+        "What will",
+        "SNORLAX do?"
+      ],
+      "battle_phase": "menu",
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PokemonTower_6F",
+      "map_label": "POKEMON TOWER 6F",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "right",
+          "flip": true,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            13,
+            10
+          ]
+        },
+        "2": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            18,
+            6
+          ]
+        },
+        "3": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            5,
+            15
+          ]
+        },
+        "5": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            15,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "SNORLAX",
+          430
+        ]
+      ],
+      "party_abilities": [
+        "IMMUNITY"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "TACKLE",
+            35
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": "PokemonTower_6F_EventScript_MarowakGhost",
+      "tile": [
+        12,
+        16
+      ],
+      "world_region": "kanto"
+    },
+    "step": 1
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "SILPH_SCOPE",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": true,
+      "battle_enemy": {
+        "display_name": "MAROWAK",
+        "level": 35,
+        "moves": [
+          [
+            "LEER",
+            30
+          ],
+          [
+            "FOCUS_ENERGY",
+            30
+          ],
+          [
+            "BONEMERANG",
+            10
+          ],
+          [
+            "RAGE",
+            20
+          ]
+        ],
+        "species": "MAROWAK"
+      },
+      "battle_message": [
+        "What will",
+        "SNORLAX do?"
+      ],
+      "battle_phase": "menu",
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PokemonTower_6F",
+      "map_label": "POKEMON TOWER 6F",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "right",
+          "flip": true,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            13,
+            10
+          ]
+        },
+        "2": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            18,
+            6
+          ]
+        },
+        "3": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            5,
+            15
+          ]
+        },
+        "5": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            15,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "SNORLAX",
+          430
+        ]
+      ],
+      "party_abilities": [
+        "IMMUNITY"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "TACKLE",
+            35
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": "PokemonTower_6F_EventScript_MarowakGhost",
+      "tile": [
+        12,
+        16
+      ],
+      "world_region": "kanto"
+    },
+    "step": 2
+  },
+  {
+    "action": {
+      "button": "A",
+      "expect": {
+        "idle": true,
+        "vars": {
+          "VAR_MAP_SCENE_POKEMON_TOWER_6F": 1,
+          "VAR_STUDIO_GHOST_EDITED": 73
+        }
+      },
+      "kind": "press_until",
+      "limit": 20000
+    },
+    "state": {
+      "bag": [
+        [
+          "SILPH_SCOPE",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PokemonTower_6F",
+      "map_label": "POKEMON TOWER 6F",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "right",
+          "flip": true,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            13,
+            10
+          ]
+        },
+        "2": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            18,
+            6
+          ]
+        },
+        "3": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            5,
+            15
+          ]
+        },
+        "5": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            15,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "SNORLAX",
+          430
+        ]
+      ],
+      "party_abilities": [
+        "IMMUNITY"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "TACKLE",
+            34
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        12,
+        16
+      ],
+      "world_region": "kanto"
+    },
+    "step": 3
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "SILPH_SCOPE",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PokemonTower_6F",
+      "map_label": "POKEMON TOWER 6F",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "right",
+          "flip": true,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            13,
+            10
+          ]
+        },
+        "2": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            18,
+            6
+          ]
+        },
+        "3": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            5,
+            15
+          ]
+        },
+        "5": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            15,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "SNORLAX",
+          430
+        ]
+      ],
+      "party_abilities": [
+        "IMMUNITY"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "TACKLE",
+            34
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        12,
+        16
+      ],
+      "world_region": "kanto"
+    },
+    "step": 4
+  },
+  {
+    "action": {
+      "kind": "reload"
+    },
+    "state": {
+      "bag": [
+        [
+          "SILPH_SCOPE",
+          1
+        ]
+      ],
+      "banner": "POKEMON TOWER 6F",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "PokemonTower_6F",
+      "map_label": "POKEMON TOWER 6F",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "right",
+          "flip": true,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            13,
+            10
+          ]
+        },
+        "2": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            18,
+            6
+          ]
+        },
+        "3": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            5,
+            15
+          ]
+        },
+        "5": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            15,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "SNORLAX",
+          430
+        ]
+      ],
+      "party_abilities": [
+        "IMMUNITY"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "TACKLE",
+            34
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        12,
+        16
+      ],
+      "world_region": "kanto"
+    },
+    "step": 5
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "SILPH_SCOPE",
+          1
+        ]
+      ],
+      "banner": "POKEMON TOWER 6F",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "PokemonTower_6F",
+      "map_label": "POKEMON TOWER 6F",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "right",
+          "flip": true,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            13,
+            10
+          ]
+        },
+        "2": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            18,
+            6
+          ]
+        },
+        "3": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            5,
+            15
+          ]
+        },
+        "5": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            15,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "SNORLAX",
+          430
+        ]
+      ],
+      "party_abilities": [
+        "IMMUNITY"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "TACKLE",
+            34
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        12,
+        16
+      ],
+      "world_region": "kanto"
+    },
+    "step": 6
+  },
+  {
+    "action": {
+      "expect": {
+        "idle": true,
+        "map": "PokemonTower_6F",
+        "tile": [
+          12,
+          16
+        ],
+        "vars": {
+          "VAR_MAP_SCENE_POKEMON_TOWER_6F": 1,
+          "VAR_STUDIO_GHOST_EDITED": 73
+        }
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "SILPH_SCOPE",
+          1
+        ]
+      ],
+      "banner": "POKEMON TOWER 6F",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "PokemonTower_6F",
+      "map_label": "POKEMON TOWER 6F",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "right",
+          "flip": true,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            13,
+            10
+          ]
+        },
+        "2": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            18,
+            6
+          ]
+        },
+        "3": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            5,
+            15
+          ]
+        },
+        "5": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            15,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "SNORLAX",
+          430
+        ]
+      ],
+      "party_abilities": [
+        "IMMUNITY"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "TACKLE",
+            34
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        12,
+        16
+      ],
+      "world_region": "kanto"
+    },
+    "step": 7
+  },
+  {
+    "action": {
+      "direction": "up",
+      "kind": "walk",
+      "tiles": 1
+    },
+    "state": {
+      "bag": [
+        [
+          "SILPH_SCOPE",
+          1
+        ]
+      ],
+      "banner": "POKEMON TOWER 6F",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "PokemonTower_6F",
+      "map_label": "POKEMON TOWER 6F",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "right",
+          "flip": true,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            13,
+            10
+          ]
+        },
+        "2": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            18,
+            6
+          ]
+        },
+        "3": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            5,
+            15
+          ]
+        },
+        "5": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            15,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "SNORLAX",
+          430
+        ]
+      ],
+      "party_abilities": [
+        "IMMUNITY"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "TACKLE",
+            34
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        12,
+        15
+      ],
+      "world_region": "kanto"
+    },
+    "step": 8
+  },
+  {
+    "action": {
+      "direction": "down",
+      "kind": "walk",
+      "tiles": 1
+    },
+    "state": {
+      "bag": [
+        [
+          "SILPH_SCOPE",
+          1
+        ]
+      ],
+      "banner": "POKEMON TOWER 6F",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "PokemonTower_6F",
+      "map_label": "POKEMON TOWER 6F",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "right",
+          "flip": true,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            13,
+            10
+          ]
+        },
+        "2": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            18,
+            6
+          ]
+        },
+        "3": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            5,
+            15
+          ]
+        },
+        "5": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            15,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "SNORLAX",
+          430
+        ]
+      ],
+      "party_abilities": [
+        "IMMUNITY"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "TACKLE",
+            34
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        12,
+        16
+      ],
+      "world_region": "kanto"
+    },
+    "step": 9
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "SILPH_SCOPE",
+          1
+        ]
+      ],
+      "banner": "POKEMON TOWER 6F",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "PokemonTower_6F",
+      "map_label": "POKEMON TOWER 6F",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "right",
+          "flip": true,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            13,
+            10
+          ]
+        },
+        "2": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            18,
+            6
+          ]
+        },
+        "3": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            5,
+            15
+          ]
+        },
+        "5": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            15,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "SNORLAX",
+          430
+        ]
+      ],
+      "party_abilities": [
+        "IMMUNITY"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "TACKLE",
+            34
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        12,
+        16
+      ],
+      "world_region": "kanto"
+    },
+    "step": 10
+  },
+  {
+    "action": {
+      "expect": {
+        "battle": false,
+        "idle": true,
+        "tile": [
+          12,
+          16
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "SILPH_SCOPE",
+          1
+        ]
+      ],
+      "banner": "POKEMON TOWER 6F",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "PokemonTower_6F",
+      "map_label": "POKEMON TOWER 6F",
+      "map_section": null,
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "money": 3000,
+      "npcs": {
+        "1": {
+          "facing": "right",
+          "flip": true,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            13,
+            10
+          ]
+        },
+        "2": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            18,
+            6
+          ]
+        },
+        "3": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "channeler",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            5,
+            15
+          ]
+        },
+        "5": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 1,
+          "hidden": false,
+          "sprite": "item_ball",
+          "tile": [
+            15,
+            15
+          ]
+        }
+      },
+      "party": [
+        [
+          "SNORLAX",
+          430
+        ]
+      ],
+      "party_abilities": [
+        "IMMUNITY"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "TACKLE",
+            34
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        12,
+        16
+      ],
+      "world_region": "kanto"
+    },
+    "step": 11
+  }
+]

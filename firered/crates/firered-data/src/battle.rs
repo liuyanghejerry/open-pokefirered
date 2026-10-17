@@ -376,8 +376,8 @@ pub enum MoveEffect {
     Magnitude,
     /// PSYWAVE: level-scaled random damage 50%..150% in 10% steps.
     Psywave,
-    /// Multi-strike: 2-5 hits (split evenly in this engine), double hit
-    /// exactly 2, TRIPLE_KICK averages 2x (1+2+3 over three kicks).
+    /// Multi-strike bounds. Runtime resolves each strike; TRIPLE_KICK
+    /// scales base power by its strike index. `dmg_mult` is legacy metadata.
     MultiHit { min_hits: u16, max_hits: u16, dmg_mult: u32 },
     /// YAWN: the target falls asleep at the end of the next turn.
     Yawn,

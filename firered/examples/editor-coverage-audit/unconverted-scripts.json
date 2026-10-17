@@ -1,0 +1,274 @@
+[
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "CableClub_EventScript_MysteryGiftMan",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：command trywondercardscript；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "Common_EventScript_DirectCornerAttendant",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special DoesPartyHaveEnigmaBerry；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "Common_EventScript_UnionRoomAttendant",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special DoesPartyHaveEnigmaBerry；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "SevenIsland_House_Room1_EventScript_OldWoman",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special ChooseHalfPartyForBattle；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "BattleColosseum_4P_EventScript_PlayerSpot0",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special ChooseHalfPartyForBattle；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "BattleColosseum_4P_EventScript_PlayerSpot1",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special ChooseHalfPartyForBattle；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "BattleColosseum_4P_EventScript_PlayerSpot2",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special ChooseHalfPartyForBattle；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "BattleColosseum_4P_EventScript_PlayerSpot3",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special ChooseHalfPartyForBattle；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerLeft",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special IsThereRoomInAnyBoxForMorePokemon；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerMid",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special IsThereRoomInAnyBoxForMorePokemon；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerRight",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special IsThereRoomInAnyBoxForMorePokemon；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "NavelRock_Summit_EventScript_HoOh",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special LoopWingFlapSound；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "PokemonTower_6F_EventScript_MarowakGhost",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special StartMarowakBattle；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "TradeCenter_EventScript_Chair0",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special EnterTradeSeat；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "TradeCenter_EventScript_Chair1",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special EnterTradeSeat；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "TrainerTower_Lobby_EventScript_ShowRecords",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special ShowBattleRecords；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "TwoIsland_JoyfulGameCorner_EventScript_ShowDodrioBerryPickingRecords",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special ShowDodrioBerryPickingRecords；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "TwoIsland_JoyfulGameCorner_EventScript_ShowPokemonJumpRecords",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special ShowPokemonJumpRecords；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "CableClub_OnResume",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special InitUnionRoom；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "CableClub_OnTransition",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special ValidateSavedWonderCard；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "FourIsland_IcefallCave_1F_OnFrame",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：command warphole；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "FourIsland_IcefallCave_1F_OnLoad",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special SetIcefallCaveCrackedIceMetatiles；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "FourIsland_IcefallCave_1F_OnResume",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：command setstepcallback；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "FourIsland_LoreleisHouse_OnTransition",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special UpdateLoreleiDollCollection；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "IndigoPlateau_Exterior_OnFrame",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special DoCredits；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "SaffronCity_PokemonTrainerFanClub_OnTransition",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special Script_TryLoseFansFromPlayTime；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "SeafoamIslands_B4F_OnFrame",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special SeafoamIslandsB4F_CurrentDumpsPlayerOnLand；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "SeafoamIslands_B4F_OnWarp",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special ForcePlayerToStartSurfing；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "SevenIsland_House_Room1_OnFrame",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special LoadPlayerParty；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "SevenIsland_House_Room1_OnTransition",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special ValidateEReaderTrainer；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "SevenIsland_House_Room2_OnFrame",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special BufferEReaderTrainerGreeting；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "SevenIsland_House_Room2_OnTransition",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special SetEReaderTrainerGfxId；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "TrainerTower_Lobby_OnResume",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：command setobjectxy；未展开内部引用，请先核查支持情况再用于剧情"
+  },
+  {
+    "severity": "warning",
+    "table": "scripts",
+    "id": "UnionRoom_OnResume",
+    "path": [],
+    "code": "script_unconverted",
+    "message": "脚本尚未转换为可执行内容：special RunUnionRoom；未展开内部引用，请先核查支持情况再用于剧情"
+  }
+]

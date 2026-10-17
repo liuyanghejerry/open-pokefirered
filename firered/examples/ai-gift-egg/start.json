@@ -1,0 +1,10 @@
+{
+  "id": "21c765810b174c769d2cdef4ff63a785",
+  "kind": "codex",
+  "title": "创建一个可审阅的自制赠蛋NPC任务样例，不保存。读取当前模板和gift_egg_contract。向PalletTown的(8,8)增加一个面向下的普通NPC，使用已存在的OBJ_EVENT_GFX_FAT_MAN，所有其他事件/地图保持不",
+  "running": true,
+  "cancelled": false,
+  "phase": "准备中",
+  "created": 1791917048,
+  "error": null
+}

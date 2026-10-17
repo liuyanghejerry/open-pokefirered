@@ -30,3 +30,6 @@ firered/third_party/dotzuki-engine/Cargo.lock
 *.hsp
 **/store-password.txt
 **/signing/
+
+# Local Studio AI task snapshots, never game assets.
+firered/.studio-assistant/

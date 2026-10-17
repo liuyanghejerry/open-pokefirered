@@ -1,0 +1,120 @@
+{
+  "id": "9d5e87d0dd624771a76256159b2ef453",
+  "kind": "codex",
+  "title": "创建一组条件回复内容，仅生成方案，不保存不构建：1) 自制特性 STUDIO_POISON_RENEWAL，显示名 POISON RENEWAL，回合末仅自身中毒（包括剧毒）且HP不高于50%时回复最大HP的25%；2) 从POTION模板",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1791890557,
+  "error": null,
+  "usage": {
+    "input_tokens": 643500,
+    "cached_input_tokens": 578048,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 2278,
+    "reasoning_output_tokens": 71
+  },
+  "exit_code": 0,
+  "plan": {
+    "summary": "创建中毒回合末回复特性与灼伤受击回复道具，整组提案已通过共享 preview 校验。",
+    "operations": [
+      {
+        "tool": "content.batch",
+        "target": "project",
+        "args_json": "{\"operations\":[{\"action\":\"create\",\"table\":\"abilities\",\"id\":\"STUDIO_POISON_RENEWAL\",\"value\":{\"name\":\"POISON RENEWAL\",\"description\":\"Poisoned: heals 25% at low HP.\",\"rules\":[{\"kind\":\"turn_end_heal\",\"hp_at_most\":50,\"percent\":25,\"self_status\":\"poison\"}]}},{\"action\":\"create\",\"table\":\"items\",\"id\":\"STUDIO_BURN_BERRY\",\"template\":\"POTION\",\"value\":{\"name\":\"STUDIO_BURN_BERRY\",\"display\":\"BURN BERRY\",\"price\":300,\"battle_usage\":1,\"item_type\":\"PARTY_MENU\",\"field_use_func\":\"FieldUseFunc_Medicine\",\"pocket\":\"ITEMS\",\"description\":\"A spray-type wound medicine.\\nIt restores the HP of one POKéMON\\nby 20 points.\",\"heal\":20,\"icon_source\":\"POTION\",\"studio_effect\":{\"kind\":\"heal\",\"amount\":20,\"full\":false,\"cure_all\":false},\"studio_held\":[{\"kind\":\"after_hit_heal\",\"hp_at_most\":50,\"percent\":25,\"self_status\":\"burn\"}],\"studio_held_consume\":true}}]}"
+      }
+    ],
+    "notes": [
+      "特性仅在自身中毒（包括剧毒）且当前HP≤50%时，于回合末回复最大HP的25%。",
+      "道具保留POTION主动使用回复20HP；携带时仅在自身灼伤且受击后HP≤50%时回复最大HP的25%，实际回复后消耗，濒死不触发。",
+      "两者均不解除状态、不免疫或屏蔽中毒／灼伤伤害；未添加天气、对手或其他条件。",
+      "仅新增这两条记录，保留其余内容及编辑器上下文；未保存、未构建、未试玩。"
+    ]
+  },
+  "proposal": {
+    "summary": "创建中毒回合末回复特性与灼伤受击回复道具，整组提案已通过共享 preview 校验。",
+    "drafts": [
+      {
+        "table": "project",
+        "id": "content",
+        "value": {
+          "operations": [
+            {
+              "action": "create",
+              "table": "abilities",
+              "id": "STUDIO_POISON_RENEWAL",
+              "value": {
+                "name": "POISON RENEWAL",
+                "description": "Poisoned: heals 25% at low HP.",
+                "rules": [
+                  {
+                    "kind": "turn_end_heal",
+                    "hp_at_most": 50,
+                    "percent": 25,
+                    "self_status": "poison"
+                  }
+                ]
+              }
+            },
+            {
+              "action": "create",
+              "table": "items",
+              "id": "STUDIO_BURN_BERRY",
+              "template": "POTION",
+              "value": {
+                "name": "STUDIO_BURN_BERRY",
+                "display": "BURN BERRY",
+                "price": 300,
+                "battle_usage": 1,
+                "item_type": "PARTY_MENU",
+                "field_use_func": "FieldUseFunc_Medicine",
+                "pocket": "ITEMS",
+                "description": "A spray-type wound medicine.\nIt restores the HP of one POKéMON\nby 20 points.",
+                "heal": 20,
+                "icon_source": "POTION",
+                "studio_effect": {
+                  "kind": "heal",
+                  "amount": 20,
+                  "full": false,
+                  "cure_all": false
+                },
+                "studio_held": [
+                  {
+                    "kind": "after_hit_heal",
+                    "hp_at_most": 50,
+                    "percent": 25,
+                    "self_status": "burn"
+                  }
+                ],
+                "studio_held_consume": true
+              }
+            }
+          ]
+        },
+        "revision": "8481a742a66a9920d1dca7ec9a519a70d0992b1ad9a4ac5a468ad6339f7b6a3f",
+        "before": {
+          "operations": []
+        },
+        "changes": [
+          {
+            "action": "create",
+            "table": "abilities",
+            "id": "STUDIO_POISON_RENEWAL"
+          },
+          {
+            "action": "create",
+            "table": "items",
+            "id": "STUDIO_BURN_BERRY"
+          }
+        ]
+      }
+    ],
+    "images": [],
+    "notes": [
+      "特性仅在自身中毒（包括剧毒）且当前HP≤50%时，于回合末回复最大HP的25%。",
+      "道具保留POTION主动使用回复20HP；携带时仅在自身灼伤且受击后HP≤50%时回复最大HP的25%，实际回复后消耗，濒死不触发。",
+      "两者均不解除状态、不免疫或屏蔽中毒／灼伤伤害；未添加天气、对手或其他条件。",
+      "仅新增这两条记录，保留其余内容及编辑器上下文；未保存、未构建、未试玩。"
+    ]
+  }
+}

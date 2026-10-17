@@ -1,0 +1,13 @@
+/home/jerry/develop/open-pokefirered/firered/tools/test_deoxys_rock_assets.py:15: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  indices=bytes(src.getdata())
+/home/jerry/develop/open-pokefirered/firered/tools/test_deoxys_rock_assets.py:32: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  for i,index in enumerate(fragment.getdata()):
+/home/jerry/develop/open-pokefirered/firered/tools/firered-asset-converter/convert.py:326: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  pixels = list(image.getdata())
+/home/jerry/develop/open-pokefirered/firered/tools/firered-asset-converter/convert.py:345: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  fragments.extend(v for i in fragment.getdata() for v in (*colors[i], 255 if i else 0))
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.024s
+
+OK

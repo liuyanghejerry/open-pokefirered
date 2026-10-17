@@ -1,0 +1,45 @@
+{
+  "status": "passed",
+  "proposal_sha256": "087a205f90eae04f539df7d054720499eb383d0b9b7cc3def668c6827e491aac",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "data-driven actual-game input scenario; see scenario-trace.json for exact assertions"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "scenario_sha256": "d60457174d9cd403fa7eeaed78618c7d065dd868f1c1878d88bd77dd874f68fb",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "40185418841a9733d05ed4057b3946a4c8716411fbdc85ba1cf1f8ab77e0c909"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "两项AI操作原样保留；前后地图、颜色和标记为人工测试设置"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--test-threads=1"
+  ],
+  "scenario_save_sha256": "e35adc1c4ee86203b4060191a59d2ec99eb4da4f5993bf1cd57186a1cb87520c",
+  "source_assets_unchanged": true
+}

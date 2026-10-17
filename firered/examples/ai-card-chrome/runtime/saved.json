@@ -1,0 +1,19 @@
+{
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "132ca48902caf4ec1d5aa0a2e325d87b746b90262ebc5bada44b5df863293c6a"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "已通过 describe、project-read 和当前 schema 确认未保存素材及绑定用途。",
+    "整组 delta 已通过共享 preview 校验；仅改变7个颜色槽和指定绑定，像素索引、布局、透明槽0及其他内容保持。",
+    "保留白色高光、中性深色和暖色点缀；文字布局不变。未进行实机可读性验收，未保存或构建。"
+  ]
+}

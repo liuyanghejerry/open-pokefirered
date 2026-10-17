@@ -1,0 +1,16 @@
+[
+  {
+    "id": "7694c14467df4a4192bd24e578002764",
+    "running": false,
+    "exit_code": 1,
+    "error": "Codex 未完成请求（退出码 1）：Selected model is at capacity. Please try a different model.",
+    "usage": null
+  },
+  {
+    "id": "25a5e1eeaca34301ae8c343d3eac087e",
+    "running": false,
+    "exit_code": 1,
+    "error": "Codex 未完成请求（退出码 1）：Selected model is at capacity. Please try a different model.",
+    "usage": null
+  }
+]

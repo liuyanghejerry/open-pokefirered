@@ -67,7 +67,7 @@ SUPPORTED = frozenset(
     trainerbattle_rematch trainerbattle_rematch_double
     waitstate fadeout fadescreen fadescreenspeed
     random
-    checkplayergender copyobjectxytoperm setwildbattle dowildbattle
+    checkplayergender copyobjectxytoperm setwildbattle seteventmon dowildbattle
     addobject removeobject
     bufferspeciesname buffernumberstring bufferitemname bufferpartymonnick
     bufferboxname buffermovename bufferleadmonspeciesname bufferstdstring
@@ -77,7 +77,7 @@ SUPPORTED = frozenset(
     checkpartymove setfieldeffectargument dofieldeffect waitfieldeffect
     multichoice multichoicegrid
     goto_if_lt goto_if_gt
-    givemon getpartysize additem removeitem setmonmove
+    givemon giveegg getpartysize additem removeitem setmonmove
     setmetatile
     checkcoins addcoins removecoins
     showmonpic hidemonpic
@@ -87,6 +87,8 @@ SUPPORTED = frozenset(
     showmoneybox hidemoneybox updatemoneybox addmoney removemoney checkmoney
     showcoinsbox hidecoinsbox updatecoinsbox
     warp
+    warphole
+    setstepcallback
     opendoor closedoor waitdooranim
     goto_if_defeated goto_if_not_defeated
     call_if_defeated call_if_not_defeated
@@ -120,6 +122,8 @@ SUPPORTED = frozenset(
 # hand-written line the object shows today).
 SPECIALS = frozenset(
     """
+    DoDeoxysTriangleInteraction
+    SetDeoxysTrianglePalette
     ShowEasyChatScreen
     DoSSAnneDepartureCutscene
     ShowEasyChatMessage
@@ -139,6 +143,10 @@ SPECIALS = frozenset(
     SetPostgameFlags
     InitRoamer
     HasAllMons
+    CapeBrinkGetMoveToTeachLeadPokemon
+    HasLearnedAllMovesFromCapeBrinkTutor
+    HasAllKantoMons
+    ShowDiploma
     GetProfOaksRatingMessage
     BackupHelpContext
     RestoreHelpContext
@@ -164,6 +172,11 @@ SPECIALS = frozenset(
     DaisyMassageServices
     ChoosePartyMon
     ChooseMonForMoveTutor
+    UpdateTrainerCardPhotoIcons
+    StickerManGetBragFlags
+    SampleResortGorgeousMonAndReward
+    ChooseMonForMoveRelearner
+    TeachMoveRelearnerMove
     GetBattleOutcome
     GetInGameTradeSpeciesInfo
     CreateInGameTradePokemon
@@ -196,10 +209,13 @@ SPECIALS = frozenset(
     GetPokedexCount
     CountPartyNonEggMons
     DoesPlayerPartyContainSpecies
+    PlayerPartyContainsSpeciesWithPlayerID
     CalculatePlayerPartyCount
     ShouldShowBoxWasFullMessage
     GetPCBoxToSendMon
     StartLegendaryBattle
+    StartMarowakBattle
+    LoopWingFlapSound
     IsNationalPokedexEnabled
     CloseLink
     HelpSystem_Enable
@@ -259,6 +275,9 @@ SPECIALS = frozenset(
     MoveDeleterForgetMove
     EnterColosseumPlayerSpot
     GetPlayerFacingDirection
+    EnterSafariMode
+    SetIcefallCaveCrackedIceMetatiles
+    IsThereRoomInAnyBoxForMorePokemon
     ExitSafariMode
     BufferBigGuyOrBigGirlString
     QuestLog_StartRecordingInputsAfterDeferredEvent
@@ -788,6 +807,14 @@ def main():
                     if cmd not in SUPPORTED:
                         ok = False
                         gap = gap or f"command {cmd}"
+                        break
+                    if cmd == "setstepcallback" and (len(cargs) != 1 or cargs[0] not in ("STEP_CB_ICE", "STEP_CB_DUMMY", "4", "0")):
+                        ok = False
+                        gap = gap or "unsupported step callback"
+                        break
+                    if cmd == "warphole" and (len(cargs) != 1 or cargs[0] == "MAP_UNDEFINED"):
+                        ok = False
+                        gap = gap or "unsupported fixed hole warp"
                         break
                     if cmd in ("special", "specialvar") and (not cargs or cargs[-1] not in SPECIALS):
                         ok = False

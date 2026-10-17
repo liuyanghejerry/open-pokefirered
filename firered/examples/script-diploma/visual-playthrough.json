@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "start": {
+    "map": "PalletTown",
+    "x": 8,
+    "y": 9
+  },
+  "steps": [
+    {
+      "kind": "face",
+      "direction": "up"
+    },
+    {
+      "kind": "tap",
+      "button": "A"
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "diploma_open": true,
+        "idle": false,
+        "vars": {
+          "VAR_STUDIO_DEX": 0
+        },
+        "flags": {
+          "FLAG_STUDIO_CERTIFICATE_CLOSED": false
+        }
+      }
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "tap",
+      "button": "B"
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "diploma_open": false,
+        "idle": true,
+        "flags": {
+          "FLAG_STUDIO_CERTIFICATE_CLOSED": true
+        }
+      }
+    },
+    {
+      "kind": "reload"
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "diploma_open": false,
+        "idle": true,
+        "flags": {
+          "FLAG_STUDIO_CERTIFICATE_CLOSED": true
+        }
+      }
+    }
+  ]
+}

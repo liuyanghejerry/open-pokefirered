@@ -175,6 +175,7 @@ pub fn evolution_terrain() -> &'static [u8] {
 
 /// A trainer battle portrait by `TRAINER_PIC_*` name.
 pub fn trainer_pic(name: &str) -> Option<&'static TrainerPicImage> {
+    if let Some(image)=crate::studio_graphics::trainer_pic(name) {return Some(image)}
     TRAINER_PIC_IMAGES.iter().find(|p| p.name == name)
 }
 
@@ -219,6 +220,7 @@ pub const ENEMY_SHADOW_H: i32 = 8;
 /// A species' battle picture metrics; unknown names fall back to a 64x64
 /// picture with no offset.
 pub fn mon_coords(species: &str) -> (MonCoords, u8) {
+    let species=crate::studio_species::graphics_source(species);
     static FILE: std::sync::OnceLock<MonCoordsFile> = std::sync::OnceLock::new();
     let f = FILE.get_or_init(|| {
         serde_json::from_str(include_str!("../../../assets/mon_coords.json"))

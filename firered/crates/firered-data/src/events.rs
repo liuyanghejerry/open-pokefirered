@@ -85,14 +85,7 @@ impl ObjectEvent {
             .graphics_id
             .trim_start_matches("OBJ_EVENT_GFX_")
             .to_lowercase();
-        // Birth Island's triangle puzzle (the sole OBJ_EVENT_GFX_METEORITE
-        // user; the decomp swaps this gfx id to DEOXYS at summon time).
-        // No dedicated sheet exists — stand in with the boulder sprite.
-        if name == "meteorite" {
-            "pushable_boulder".into()
-        } else {
-            name
-        }
+        name
     }
 }
 
@@ -123,6 +116,12 @@ pub struct BgEvent {
     pub kind: String,
     pub x: i32,
     pub y: i32,
+    /// Zero accepts any elevation; otherwise match the player's tile.
+    #[serde(default)]
+    pub elevation: i32,
+    /// Empty / ANY accepts all sides; cardinal names constrain the player.
+    #[serde(default)]
+    pub player_facing_dir: String,
     #[serde(default)]
     pub script: String,
     /// First `msgbox` text of the sign's script.
@@ -247,24 +246,22 @@ pub fn resolve_connection(
     } else {
         return None; // inside the map — not a connection transition
     };
-    let conn = ev.connection(dir)?;
-    let name = conn.map_name.as_ref()?;
-    let (dw, dh) = dest_dims(name)?;
-    let (nx, ny) = match dir {
-        // across-edge coordinate: up/left cross at -1, -2, ...; down/right at 0, 1, ...
-        // For left the neighbor's last column is adjacent to our x=0, so the
-        // transfer lands at dest_width + x (not our own width).
-        ConnectDir::Up => (along - conn.offset, dh + y),
-        ConnectDir::Down => (along - conn.offset, y - h),
-        ConnectDir::Left => (dw + x, along - conn.offset),
-        ConnectDir::Right => (x - w, along - conn.offset),
-    };
-    // The seam only spans the overlapping stretch of the two maps; outside it
-    // the edge stays walled (the original walls those tiles too).
-    if nx < 0 || ny < 0 || nx >= dw || ny >= dh {
-        return None;
+    for conn in ev.connections.iter().filter(|c| c.direction == dir) {
+        let Some(name) = conn.map_name.as_ref() else { continue; };
+        let Some((dw, dh)) = dest_dims(name) else { continue; };
+        let (nx, ny) = match dir {
+            ConnectDir::Up => (along - conn.offset, dh + y),
+            ConnectDir::Down => (along - conn.offset, y - h),
+            ConnectDir::Left => (dw + x, along - conn.offset),
+            ConnectDir::Right => (x - w, along - conn.offset),
+        };
+        // Each segment occupies only its destination's span along this edge.
+        // Continue through gaps and unconverted neighbors to later segments.
+        if nx >= 0 && ny >= 0 && nx < dw && ny < dh {
+            return Some((name.clone(), nx, ny));
+        }
     }
-    Some((name.clone(), nx, ny))
+    None
 }
 
 #[cfg(test)]
@@ -291,6 +288,20 @@ mod tests {
             y,
             &dims,
         )
+    }
+
+    #[test]
+    fn segmented_connections_resolve_each_edge_and_leave_gaps_walled() {
+        let (_,mut e)=events("PalletTown");
+        for dir in [ConnectDir::Up,ConnectDir::Down,ConnectDir::Left,ConnectDir::Right] {
+            e.connections=vec![Connection{direction:dir,offset:0,map_name:None},Connection{direction:dir,offset:0,map_name:Some("A".into())},Connection{direction:dir,offset:4,map_name:Some("B".into())}];
+            let coord=|along|match dir {ConnectDir::Up=>(along,-1),ConnectDir::Down=>(along,10),ConnectDir::Left=>(-1,along),ConnectDir::Right=>(10,along)};
+            let dims=|name:&str|match name {"A"=>Some((2,2)),"B"=>Some((3,3)),_=>None};
+            for (along,want) in [(0,Some("A")),(1,Some("A")),(2,None),(3,None),(4,Some("B")),(6,Some("B")),(7,None)] {
+                let (x,y)=coord(along);let got=resolve_connection(&e,10,10,x,y,&dims);
+                assert_eq!(got.as_ref().map(|v|v.0.as_str()),want);
+            }
+        }
     }
 
     #[test]
@@ -393,4 +404,17 @@ mod tests {
         assert!(resolve(&ecer, &cer, 47, -1).is_none());
         assert!(resolve(&ecer, &cer, 28, -1).is_some());
     }
+}
+
+fn graphics_numbers() -> &'static std::collections::HashMap<String,u16> {
+    static DATA:std::sync::OnceLock<std::collections::HashMap<String,u16>>=std::sync::OnceLock::new();
+    DATA.get_or_init(||serde_json::from_str(include_str!("../../../assets/object_graphics_numbers.json")).expect("object graphics numbers"))
+}
+pub fn graphics_number(name:&str)->Option<u16>{graphics_numbers().get(name).copied()}
+pub fn graphics_name(number:u16)->Option<String>{graphics_numbers().iter().find(|(_,v)|**v==number).map(|(k,_)|k.trim_start_matches("OBJ_EVENT_GFX_").to_lowercase())}
+
+pub fn graphics_size(name:&str)->Option<(usize,usize)>{
+    static DATA:std::sync::OnceLock<std::collections::HashMap<String,[usize;2]>>=std::sync::OnceLock::new();
+    DATA.get_or_init(||serde_json::from_str(include_str!("../../../assets/object_graphics_sizes.json")).expect("object graphics sizes"))
+        .get(name).map(|v|(v[0],v[1]))
 }

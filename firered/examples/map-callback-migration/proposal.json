@@ -1,0 +1,19 @@
+{
+  "summary": "原始AI提案加人工验收迁移：回调脚本及一次性标记重命名",
+  "operations": [
+    {
+      "tool": "content.batch",
+      "target": "project",
+      "args_json": "{\"operations\":[{\"action\":\"create\",\"table\":\"maps\",\"id\":\"Studio_AI_CallbackRoom\",\"value\":{\"template_map\":\"PalletTown_PlayersHouse_1F\",\"width\":8,\"height\":8,\"fill\":12289}},{\"action\":\"create\",\"table\":\"states\",\"id\":\"VAR_STUDIO_CB_ENTER\",\"value\":{\"kind\":\"variable\",\"label\":\"进入计数\",\"description\":\"Studio_AI_CallbackRoom 生命周期测试：进入计数\"}},{\"action\":\"create\",\"table\":\"states\",\"id\":\"VAR_STUDIO_CB_LOAD\",\"value\":{\"kind\":\"variable\",\"label\":\"加载计数\",\"description\":\"Studio_AI_CallbackRoom 生命周期测试：加载计数\"}},{\"action\":\"create\",\"table\":\"states\",\"id\":\"VAR_STUDIO_CB_RESUME\",\"value\":{\"kind\":\"variable\",\"label\":\"恢复计数\",\"description\":\"Studio_AI_CallbackRoom 生命周期测试：恢复计数\"}},{\"action\":\"create\",\"table\":\"states\",\"id\":\"VAR_STUDIO_CB_ONCE\",\"value\":{\"kind\":\"variable\",\"label\":\"逐帧回调一次性标记\",\"description\":\"Studio_AI_CallbackRoom 生命周期测试：逐帧回调一次性标记\"}},{\"action\":\"create\",\"table\":\"states\",\"id\":\"VAR_STUDIO_CB_FRAME\",\"value\":{\"kind\":\"variable\",\"label\":\"逐帧回调计数\",\"description\":\"Studio_AI_CallbackRoom 生命周期测试：逐帧回调计数\"}},{\"action\":\"create\",\"table\":\"scripts\",\"id\":\"Studio_AI_CallbackRoom_on_transition\",\"value\":{\"gap\":null,\"runnable\":true,\"stmts\":{\"Studio_AI_CallbackRoom_on_transition\":[[\"addvar\",[\"VAR_STUDIO_CB_ENTER\",\"1\"]],[\"end\",[]]]}}},{\"action\":\"create\",\"table\":\"scripts\",\"id\":\"Studio_AI_CallbackRoom_on_load\",\"value\":{\"gap\":null,\"runnable\":true,\"stmts\":{\"Studio_AI_CallbackRoom_on_load\":[[\"addvar\",[\"VAR_STUDIO_CB_LOAD\",\"1\"]],[\"end\",[]]]}}},{\"action\":\"create\",\"table\":\"scripts\",\"id\":\"Studio_AI_CallbackRoom_on_resume\",\"value\":{\"gap\":null,\"runnable\":true,\"stmts\":{\"Studio_AI_CallbackRoom_on_resume\":[[\"addvar\",[\"VAR_STUDIO_CB_RESUME\",\"1\"]],[\"end\",[]]]}}},{\"action\":\"create\",\"table\":\"scripts\",\"id\":\"Studio_AI_CallbackRoom_on_frame\",\"value\":{\"gap\":null,\"runnable\":true,\"stmts\":{\"Studio_AI_CallbackRoom_on_frame\":[[\"setvar\",[\"VAR_STUDIO_CB_ONCE\",\"1\"]],[\"addvar\",[\"VAR_STUDIO_CB_FRAME\",\"1\"]],[\"end\",[]]]}}},{\"action\":\"put\",\"table\":\"map_settings\",\"id\":\"Studio_AI_CallbackRoom\",\"value\":{\"callbacks\":{\"on_transition\":\"Studio_AI_CallbackRoom_on_transition\",\"on_load\":\"Studio_AI_CallbackRoom_on_load\",\"on_resume\":\"Studio_AI_CallbackRoom_on_resume\",\"on_frame\":[{\"var\":\"VAR_STUDIO_CB_ONCE\",\"value\":0,\"script\":\"Studio_AI_CallbackRoom_on_frame\"}]}}}]}"
+    },
+    {
+      "tool": "content.batch",
+      "target": "project",
+      "args_json": "{\"operations\": [{\"action\": \"rename\", \"table\": \"scripts\", \"id\": \"Studio_AI_CallbackRoom_on_frame\", \"new_id\": \"Studio_AI_CallbackRoom_tick\"}, {\"action\": \"rename\", \"table\": \"states\", \"id\": \"VAR_STUDIO_CB_ONCE\", \"new_id\": \"VAR_STUDIO_CB_DONE\"}]}"
+    }
+  ],
+  "notes": [
+    "从模板图块中选择填充值12289：metatile 1、碰撞0、高度3，用于64格普通可通行地面。",
+    "已读取 map_callback_contract，并通过当前未保存编辑上下文的共享 preview 校验；未保存、构建或试玩。"
+  ]
+}

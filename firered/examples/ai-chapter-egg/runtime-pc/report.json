@@ -1,0 +1,49 @@
+{
+  "status": "passed",
+  "proposal_sha256": "61395dccfa08d0f6e5bbd42f40e3bbdb98c06fcc2a82df05c0da032e5f56fb7d",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "saved custom animation execution and bitmap loading in single/double roles",
+    "data-driven actual-game input scenario; see scenario-trace.json for exact assertions"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "context_sha256": "87dd77466fb6447ae13ec2af09ddf4ef98aaacb62aa394d0236093d9d4c459fd",
+  "scenario_sha256": "5a12333c130c009d593fc85142f24248d170fc7d41ea3db3a865c9e9f7b11e7b",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "b0f5a27177c83b24ace01680088f0c8922549790027de5de98efbedf160a817d"
+      }
+    ]
+  },
+  "animation_probes": [
+    "STUDIO_SPRING_GUST"
+  ],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "已读取当前未保存脚本与物种，并通过携带完整编辑器上下文的 shared preview 校验；未保存、构建或试玩。",
+    "仅追加一个新旗标、三条英文对话和现有脚本的 put；保留已有草稿，原战斗、菜单数据、药品奖励、地图、音乐及素材不变。任务完成后的重访直接进入赠蛋或已领取对话。"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--test-threads=1"
+  ],
+  "source_assets_unchanged": true
+}

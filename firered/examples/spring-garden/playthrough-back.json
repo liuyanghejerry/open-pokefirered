@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "start": {
+    "map": "Studio_AI_SpringGarden",
+    "x": 3,
+    "y": 5,
+    "party": [
+      {
+        "species": "STUDIO_SPRING_FINCH",
+        "level": 30,
+        "moves": [
+          "STUDIO_SPRING_GUST"
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "reload"
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "Studio_AI_SpringGarden",
+        "party": [
+          "STUDIO_SPRING_FINCH"
+        ],
+        "party_moves": [
+          [
+            [
+              "STUDIO_SPRING_GUST",
+              35
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "face",
+      "direction": "up"
+    },
+    {
+      "kind": "press_until",
+      "button": "A",
+      "limit": 3000,
+      "must_see_trainer": "STUDIO_SPRING_KEEPER",
+      "expect": {
+        "battle": true,
+        "battle_phase": "menu",
+        "battle_enemy": {
+          "species": "STUDIO_SPRING_FINCH",
+          "moves": [
+            "STUDIO_SPRING_GUST"
+          ],
+          "display_name": "SPRINGFIN"
+        }
+      }
+    },
+    {
+      "kind": "screenshot"
+    }
+  ]
+}

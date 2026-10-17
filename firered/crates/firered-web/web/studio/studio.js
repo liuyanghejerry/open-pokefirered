@@ -1,3 +1,6 @@
+import {createScriptDebugger} from './script-debugger.js';
+import {persistDraftBatch,readProjectDraft,writeProjectDraft,projectDraftChange,readPixelDraft,writePixelDraft,pixelDraftChange,readEditorDraft,writeEditorDraft,recordHistory,recordDraftChange} from './project-draft.js';
+import {createContentAuthoring} from './content-authoring.js';
 import {createRegionEditor} from './region-editor.js';
 import {createAssistant} from './assistant.js';
 import {relatedEditor} from './related.js';
@@ -8,13 +11,14 @@ const state = {activity:'maps', entries:[], selected:null, value:null, baseline:
 const cave=globalThis.StudioCave?.create({state,$,message,render,dirty,beginChange});
 let pixelMapTarget=null;
 const pixels=globalThis.StudioPixels?.create({container:$('pixel-editor'),api,mount:mountPixelAsset,message});
-const regions=createRegionEditor({container:$('region-editor'),api,message,newMap:newMapDialog,openMap:async(id,events=false)=>{await activate(events?'events':'maps');await load(state.entries.find(e=>e.id===id));},header:{save:$('save'),undo:$('undo'),redo:$('redo'),dirty:$('dirty')}});
+const regions=createRegionEditor({openSettings:async(id,pending)=>{await activate('project');$('content-authoring').inert=true;try{if(pending)await authoring.stageRegion(pending.value,pending.nodes,pending.revision);await authoring.editMapSettings(id);}finally{$('content-authoring').inert=false;}},stageContent:async(value,nodes,revision,kind)=>{await activate('project');if(kind==='world_maps')authoring.stageWorld(value,revision);else await authoring.stageRegion(value,nodes,revision);},container:$('region-editor'),api:regionApi,message,newMap:newMapDialog,openMap:async(id,events=false)=>{if(authoring.context().value.operations.some(o=>o.table==='maps'&&o.action!=='delete'&&(o.action==='rename'?o.new_id:o.id)===id)){if(events){await activate('project');await authoring.editMapEvents(id);}else await openDraftMap(id);}else{await activate(events?'events':'maps');await load(state.entries.find(e=>e.id===id));}},header:{save:$('save'),undo:$('undo'),redo:$('redo'),dirty:$('dirty')}});
+const authoring=createContentAuthoring({openDraftMap,onSaved:async({deletedAssets=[]}={})=>{for(const id of deletedAssets)pixels?.invalidate(id);state.catalog=await api('catalog');},container:$('content-authoring'),api,message,header:{save:$('save'),undo:$('undo'),redo:$('redo'),dirty:$('dirty')}});
 const locked = new Set(['name','id','local_id','graphics_id','movement_type','script','flag','trainer_type','gap','runnable']);
 const labels = {base_hp:'HP',base_atk:'攻击',base_def:'防御',base_speed:'速度',base_spatk:'特攻',base_spdef:'特防',catch_rate:'捕获率',exp_yield:'经验',types:'属性',abilities:'特性',party:'队伍',species:'宝可梦',moves:'招式',level:'等级',power:'威力',accuracy:'命中率',price:'价格',description:'说明',display:'显示名称',name:'标识',stmts:'指令',mons:'遭遇槽位',rate:'遭遇率',min_level:'最低等级',max_level:'最高等级'};
 function message(text) { $('status').textContent=text; }
 async function api(path, body) {
-  const response=await fetch('/api/studio/'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  const data=await response.json(); if(!response.ok) throw Error(data.error||response.statusText); return data;
+  const response=await fetch('/api/studio/'+path,{...(body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),...((path.startsWith('assistant-job?')||['assistant-start','image-generate'].includes(path))?{signal:AbortSignal.timeout(10000)}:{})});
+  const data=await response.json(); if(!response.ok){const error=Error(data.error||response.statusText);error.status=response.status;error.code=data.code;throw error;} return data;
 }
 function draftKey(){return `firered.studio.draft.v1.${state.activity}.${state.selected}`;}
 function dirty(){
@@ -22,10 +26,12 @@ function dirty(){
   $('dirty').textContent=state.dirty?'未保存 · 草稿留在本机':'已保存';
   $('save').disabled=!state.dirty || Boolean(state.map?.readonly);
   $('undo').disabled=!state.undo.length; $('redo').disabled=!state.redo.length;
-  if(state.selected) try {
-    if(state.dirty)localStorage.setItem(draftKey(),JSON.stringify({value:state.value,revision:state.revision}));
-    else localStorage.removeItem(draftKey());
-  } catch {message('浏览器草稿空间不足，请保存或导出当前修改');}
+  if(state.draftMap){const geometry=JSON.stringify(state.value);if(geometry!==state.projectMapGeometry){authoring.updateMap(state.selected,state.value,{allowCreate:state.dirty,removeIfUnchanged:!state.dirty&&!state.mapGeometryInProject});state.projectMapGeometry=geometry;}$('dirty').textContent='内容草稿 · 尚未写入项目';$('save').disabled=false;}
+  if(state.stroke)return;
+  if(state.selected){const key=state.draftMap?'firered.studio.map-history.v1.'+state.selected:draftKey();
+    const snapshot=state.dirty||state.undo.length||state.redo.length||state.draftMap?{value:state.value,revision:state.revision,dirty:state.dirty,history:{undo:state.undo,redo:state.redo}}:null;
+    writeEditorDraft(key,snapshot).catch(()=>message('浏览器草稿未持久化，请导出当前修改'));
+  }
 }
 function beginChange(){state.undo.push(clone(state.value));if(state.undo.length>60)state.undo.shift();state.redo=[];}
 function atPath(path){let obj=state.value;for(const k of path)obj=obj[k];return obj;}
@@ -89,7 +95,7 @@ function paintMap(){
     ctx.drawImage(state.image,id%16*16,Math.floor(id/16)*16,16,16,x,y,16,16);
     if($('overlay').checked&&(b&3072)){ctx.fillStyle='#f4566266';ctx.fillRect(x,y,16,16);}
   }
-  for(const npc of state.npcImages||[]){ctx.drawImage(npc.decoded,npc.x*16,npc.y*16+16-npc.height,npc.width,npc.height);}
+  for(const npc of state.npcImages||[]){ctx.drawImage(npc.decoded,npc.x*16+(16-npc.width)/2,npc.y*16+16-npc.height,npc.width,npc.height);}
   for(const [kind,color] of [['warps','#6bdfed'],['objects','#ffc77e'],['coord_events','#9bda9b'],['bg_events','#c9a7f4']])for(const e of state.map.events[kind]||[]){ctx.strokeStyle=color;ctx.lineWidth=1;ctx.strokeRect(e.x*16+.5,e.y*16+.5,15,15);}
   if($('grid-map').checked){ctx.strokeStyle='#192b3a88';ctx.lineWidth=.5;ctx.beginPath();for(let x=0;x<=width;x++){ctx.moveTo(x*16,0);ctx.lineTo(x*16,height*16);}for(let y=0;y<=height;y++){ctx.moveTo(0,y*16);ctx.lineTo(width*16,y*16);}ctx.stroke();}
   if(state.dragBox){const [a,b]=state.dragBox;ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.strokeRect(Math.min(a[0],b[0])*16+.5,Math.min(a[1],b[1])*16+.5,(Math.abs(a[0]-b[0])+1)*16-1,(Math.abs(a[1]-b[1])+1)*16-1);}
@@ -102,15 +108,22 @@ function populateList(){
  const button=document.createElement('button');button.textContent=(entry.label||entry.id)+(entry.placeholder?' · 占位队伍':'');button.classList.toggle('selected',entry.id===state.selected);button.onclick=()=>load(entry).catch(e=>message(e.message));$('records').append(button);}
  if(filtered.length>250){const p=document.createElement('p');p.textContent=`显示前 250 / ${filtered.length} 项，请搜索缩小范围`;$('records').append(p);}
 }
-async function load(entry){
+async function load(entry,supplied=null){
+ if(!supplied&&state.activity==='maps'){let name=entry.id;for(const o of authoring.context().value.operations)if(o.table==='maps'&&o.id===name){if(o.action==='rename')name=o.new_id;else if(o.action==='delete')throw Error('此地图已加入删除草稿，请先撤销删除或保存内容');}if(name!==entry.id)return openDraftMap(name);}
+ if(!supplied&&state.activity==='maps'&&authoring.context().value.operations.some(o=>o.table==='maps'&&o.action!=='delete'&&(o.action==='rename'?o.new_id:o.id)===entry.id))return openDraftMap(entry.id);
  const generation=++state.generation;message('载入中…');
- const data=await api(state.activity==='maps'?'map?id='+encodeURIComponent(entry.id):'record?table='+state.activity+'&id='+encodeURIComponent(entry.id));
+ const data=supplied||await api(state.activity==='maps'?'map?id='+encodeURIComponent(entry.id):'record?table='+state.activity+'&id='+encodeURIComponent(entry.id));
  if(generation!==state.generation)return;
- state.related=data.related;state.usage=data.usage;state.resources=data.resources||{cards:[]};state.npcImages=[];state.selected=entry.id;state.choices=data.choices||{};state.map=state.activity==='maps'?data:null;document.body.classList.toggle('map-mode',Boolean(state.map));state.value=clone(state.map?{width:data.width,height:data.height,blocks:data.blocks,extra:data.extra||[],border_fill:data.border_fill??null,custom_tilesets:data.custom_tilesets||[],...(data.authoring?{source_document:data.authoring.document}:{})}:data.value);state.baseline=clone(state.value);state.revision=data.revision;state.undo=[];state.redo=[];
+ state.draftMap=Boolean(data.draft_map);state.mapGeometryInProject=state.draftMap&&authoring.context().value.operations.some(o=>o.table==='maps'&&(o.action==='rename'?o.new_id:o.id)===entry.id);state.related=data.related;state.usage=data.usage;state.resources=data.resources||{cards:[]};state.npcImages=[];state.selected=entry.id;state.choices=data.choices||{};state.map=state.activity==='maps'?data:null;document.body.classList.toggle('map-mode',Boolean(state.map));state.value=clone(state.map?{width:data.width,height:data.height,blocks:data.blocks,extra:data.extra||[],border_fill:data.border_fill??null,custom_tilesets:data.custom_tilesets||[],...(data.authoring?{source_document:data.authoring.document}:{})}:data.value);state.baseline=clone(state.value);state.projectMapGeometry=JSON.stringify(state.value);state.revision=data.revision;state.undo=[];state.redo=[];
  let recovered=false,conflict=false;
- try{const draft=JSON.parse(localStorage.getItem(draftKey())||'null');if(draft){if(draft.revision===state.revision){state.value=state.map&&Array.isArray(draft.value)?{width:data.width,height:data.height,blocks:draft.value,extra:[]}:draft.value;recovered=true;}else{conflict=true;message('源文件已改变，旧草稿未覆盖新数据。可在重新载入前导出旧草稿。');}}}catch{}
- // Do not delete a conflicting stored draft while showing the server version.
- if(conflict){const old=localStorage.getItem(draftKey());localStorage.setItem(draftKey()+'.conflict',old);}
+ const key=state.draftMap?'firered.studio.map-history.v1.'+state.selected:draftKey();
+ const draft=await readEditorDraft(key);if(generation!==state.generation)return;
+ if(draft){
+  if(state.draftMap){if(JSON.stringify(draft.value)===JSON.stringify(state.value)){const h=recordHistory(draft);state.undo=h.undo;state.redo=h.redo;}}
+  else if(draft.revision===state.revision){const h=recordHistory(draft);state.value=state.map&&Array.isArray(draft.value)?{width:data.width,height:data.height,blocks:draft.value,extra:[]}:draft.value;state.undo=h.undo;state.redo=h.redo;recovered=true;}
+  else if(draft.dirty!==false){conflict=true;await writeEditorDraft(key+'.conflict',draft);}
+ }
+
  if(data.authoring&&!state.value.source_document){state.value=clone(state.baseline);message('旧图块草稿已保留；洞穴现在使用源图层笔刷');}
  if(data.authoring&&!recovered){try{const old=JSON.parse(localStorage.getItem('johto.map-editor.draft.v1.'+data.authoring.document.id)||'null');if(old&&old.revision===data.authoring.revision){state.value.source_document=old.document;recovered=true;}}catch{}}
  $('export-conflict').hidden=!localStorage.getItem(draftKey()+'.conflict');
@@ -126,21 +139,44 @@ async function load(entry){
   state.pattern=null;state.tile=1;state.hover=null;state.dragBox=null;state.atlasBox=null;syncLayout();setupTerrain();await cave?.setup(data.authoring);setupMaterialGroups();drawAtlas();renderSelection();renderPrefabs();
   for(const el of [$('collision'),$('elevation')])el.disabled=data.readonly;
   $('events').replaceChildren();
-  if(!data.readonly){const b=document.createElement('button');b.textContent='编辑本地图的 NPC 与出口';b.onclick=async()=>{try{const id=data.id;await activate('events');await load(state.entries.find(e=>e.id===id));}catch(e){message(e.message);}};$('events').append(b);}
+  if(!data.readonly){const b=document.createElement('button');b.textContent='编辑本地图的属性与音乐';b.onclick=async()=>{try{const id=data.id;await activate('project');await authoring.editMapSettings(id);}catch(e){message(e.message);}};$('events').append(b);}
+  if(!data.readonly){const b=document.createElement('button');b.textContent='编辑本地图的 NPC 与出口';b.onclick=async()=>{try{const id=data.id;if(state.draftMap){await activate('project');await authoring.editMapEvents(id);return;}await activate('events');await load(state.entries.find(e=>e.id===id));}catch(e){message(e.message);}};$('events').append(b);}
+  if(!data.readonly&&(state.catalog.maps.some(m=>m.id===data.id&&m.custom)||(state.draftMap&&data.template_map!==data.id))){const b=document.createElement('button');b.textContent='重命名本地图';b.onclick=async()=>{try{const id=data.id;if(!state.draftMap&&state.dirty){const geometry=clone(state.value),revision=state.revision,key=draftKey();await authoring.stageMap(id,geometry,revision);await writeEditorDraft(key,null);}await activate('project');authoring.editMapIdentity(id);}catch(e){message(e.message);}};$('events').append(b);}
+  if(!data.readonly&&(state.catalog.maps.some(m=>m.id===data.id&&m.custom)||(state.draftMap&&data.template_map!==data.id))){const b=document.createElement('button');b.textContent='删除本地图';b.onclick=async()=>{try{const id=data.id;if(!state.draftMap&&state.dirty){const geometry=clone(state.value),revision=state.revision,key=draftKey();await authoring.stageMap(id,geometry,revision);await writeEditorDraft(key,null);}await activate('project');authoring.editMapDeletion(id);}catch(e){message(e.message);}};$('events').append(b);}
+  if(data.authoring&&!state.draftMap){const b=document.createElement('button');b.textContent='岩层与剧情一起编辑';b.onclick=async()=>{try{const id=data.id,geometry=clone(state.value),revision=state.revision,key=draftKey();await authoring.stageMap(id,geometry,revision);await writeEditorDraft(key,null);await activate('project');await authoring.editMapEvents(id);message('岩层已加入内容草稿，可与 NPC、对话和出口一起保存。');}catch(e){message(e.message);}};$('events').append(b);}
   if(data.building_project){const b=document.createElement('button');b.textContent='编辑建筑组件像素';b.onclick=()=>{$('component-frame').src='/editor/?embedded=1&components=1&project='+encodeURIComponent(data.building_project);$('component-dialog').showModal();};$('events').append(b);}
   for(const [kind,items] of Object.entries(data.events))if(Array.isArray(items)&&['objects','warps'].includes(kind))for(const e of items){const b=document.createElement('button');b.textContent=`${kind==='warps'?'出口':'NPC'} (${e.x}, ${e.y}) · ${e.dest_map_name||e.local_id||e.graphics_id||''}`;
   b.onclick=()=>{if(kind==='warps'&&state.entries.some(r=>r.id===e.dest_map_name))load(state.entries.find(r=>r.id===e.dest_map_name)).catch(err=>message(err.message));else openMapContext(kind,items.indexOf(e));};$('events').append(b);}
  }
- render();populateList();message(conflict?'源文件已变化；旧草稿保留为冲突备份，导出草稿可取回。':recovered?'已恢复未保存草稿':'内容已载入');
+ state.loadedGeneration=generation;render();populateList();message(conflict?'源文件已变化；旧草稿保留为冲突备份，导出草稿可取回。':recovered?'已恢复未保存草稿':'内容已载入');
+}
+async function regionApi(path,body){
+ if(path==='regions'||path==='world-maps'){
+   const draft=await readProjectDraft({observe:false});
+   if(draft?.value?.operations?.some(o=>['maps','events','regions','world_maps','map_settings'].includes(o.table)))return api('authoring-'+path,{operations:draft.value.operations});
+ }
+ return api(path,body);
+}
+async function openDraftMap(id){
+ const context=authoring.context();
+ const data=await api('authoring-map',{id,operations:context.value.operations});
+ await activate('maps');
+ if(!state.entries.some(e=>e.id===id))state.entries.push({id,label:id+' · 内容草稿'});
+ await load({id,label:id+' · 内容草稿'},data);
+ message('正在编辑内容草稿；画布修改自动保留，保存会提交整组内容。');
 }
 async function activate(id,project=null){
+ if(state.activity==='project')authoring.protectForm('切换编辑页面')();
+ if(['abilities','movements','map_movements','ui_scenes'].includes(id)){await activate('project');authoring.selectKind(id);for(const b of $('activities').children)b.classList.toggle('active',b.dataset.id===id);return;}
+ authoring.stop();
  if(state.map)pixelMapTarget=state.selected;pixels?.stop();$('pixel-editor').hidden=id!=='assets';
- $('region-editor').hidden=id!=='regions';document.body.classList.toggle('region-mode',id==='regions');
+ $('content-authoring').hidden=id!=='project';$('region-editor').hidden=id!=='regions';document.body.classList.toggle('region-mode',id==='regions');
  document.body.classList.remove('map-mode');document.body.classList.toggle('pixel-mode',id==='assets');
- ++state.generation;state.activity=id;$('show-reserved-label').hidden=id!=='trainers';$('context-panel').hidden=true;state.stroke=null;state.hover=null;state.selected=null;state.map=null;state.value=null;state.baseline=null;state.undo=[];state.redo=[];state.dirty=false;
+ ++state.generation;state.activity=id;$('show-reserved-label').hidden=id!=='trainers';$('context-panel').hidden=true;state.stroke=null;state.hover=null;state.selected=null;state.draftMap=false;state.map=null;state.value=null;state.baseline=null;state.undo=[];state.redo=[];state.dirty=false;
  for(const b of $('activities').children)b.classList.toggle('active',b.dataset.id===id);
- $('new-map').hidden=id!=='maps';$('browser').hidden=false;$('content').hidden=true;$('empty').hidden=false;$('save').disabled=true;$('undo').disabled=true;$('redo').disabled=true;$('dirty').textContent='';
- if(id==='regions'){$('browser').hidden=true;$('empty').hidden=true;await regions.open();return;}
+ $('new-map').hidden=id!=='maps';$('new-pokemon').hidden=id!=='species';$('browser').hidden=false;$('content').hidden=true;$('empty').hidden=false;$('save').disabled=true;$('undo').disabled=true;$('redo').disabled=true;$('dirty').textContent='';
+ if(id==='project'){$('browser').hidden=true;$('empty').hidden=true;await authoring.open();return;}
+ if(id==='regions'){$('browser').hidden=true;$('empty').hidden=true;$('region-editor').inert=true;const generation=state.generation;try{await authoring.open();if(generation!==state.generation)return;await regions.open();}finally{$('region-editor').inert=false;}return;}
  if(id==='assets'){$('browser').hidden=true;$('empty').hidden=true;await pixels?.open();return;}
  $('browser-title').textContent=id==='maps'?'全地图':state.catalog.tables.find(t=>t.id===id).label;$('search').value='';
  const generation=state.generation;
@@ -152,31 +188,47 @@ $('show-reserved').onchange=populateList;
 $('close-components').onclick=()=>$('component-dialog').close();
 $('close-context').onclick=()=>$('context-panel').hidden=true;
 async function openMapContext(group,index){
+ if(state.draftMap){const id=state.selected;await activate('project');await authoring.editMapEvents(id);return;}
  const generation=state.generation,id=state.selected;message('载入事件关联…');
  try{const data=await api(`context?id=${encodeURIComponent(id)}&group=${group}&index=${index}`);if(generation!==state.generation)return;
  $('context-panel').hidden=false;$('context-records').replaceChildren();
  for(const record of data.records)$('context-records').append(relatedEditor(record,api,async (saved,previousRevision)=>{
   for(const sibling of data.records)if(sibling.table===saved.table&&sibling.revision===previousRevision)sibling.revision=saved.revision;
-  if(saved.table==='events'&&state.selected===id){const fresh=await api('map?id='+encodeURIComponent(id));state.map.events=fresh.events;state.npcImages=await Promise.all((fresh.npcs||[]).filter(n=>!n.missing).map(async npc=>{const decoded=new Image();decoded.src=npc.image;await decoded.decode();return {...npc,decoded};}));state.revision=fresh.revision;dirty();paintMap();}
+  if(saved.table==='events'&&state.selected===id&&generation===state.generation){const fresh=await api('map?id='+encodeURIComponent(id));if(generation!==state.generation)return;const npcImages=await Promise.all((fresh.npcs||[]).filter(n=>!n.missing).map(async npc=>{const decoded=new Image();decoded.src=npc.image;await decoded.decode();return {...npc,decoded};}));if(generation!==state.generation)return;state.map.events=fresh.events;state.npcImages=npcImages;state.revision=fresh.revision;dirty();paintMap();}
  }));message('在右侧编辑事件及其关联脚本、对话；地图草稿保留');
  }catch(e){message(e.message);}
 }
 
-$('undo').onclick=()=>{if(state.activity==='regions')return regions.undo();if(!state.undo.length)return;state.redo.push(clone(state.value));state.value=state.undo.pop();render();};
-$('redo').onclick=()=>{if(state.activity==='regions')return regions.redo();if(!state.redo.length)return;state.undo.push(clone(state.value));state.value=state.redo.pop();render();};
+$('undo').onclick=()=>{if(state.activity==='project')return authoring.undo();if(state.activity==='regions')return regions.undo();if(!state.undo.length)return;state.redo.push(clone(state.value));state.value=state.undo.pop();render();};
+$('redo').onclick=()=>{if(state.activity==='project')return authoring.redo();if(state.activity==='regions')return regions.redo();if(!state.redo.length)return;state.undo.push(clone(state.value));state.value=state.redo.pop();render();};
+const pendingRecordSaves=new Set();
 $('save').onclick=async()=>{
- if(state.activity==='regions')return regions.save();
- const activity=state.activity,selected=state.selected,generation=state.generation,value=clone(state.value),expected=state.revision;
- try{const result=await api(state.map?'save-map':'save-record',state.map?{id:selected,...value,revision:expected}:{table:activity,id:selected,value,revision:expected});
- if(generation===state.generation){state.revision=result.revision;state.baseline=value;if(value.source_document)localStorage.removeItem('johto.map-editor.draft.v1.'+value.source_document.id);dirty();}message('已保存；构建试玩后游戏使用新内容');}catch(e){message(e.message);}
+ if(state.draftMap){await activate('project');return authoring.save();}
+ if(state.activity==='project')return authoring.save();if(state.activity==='regions')return regions.save();
+ const activity=state.activity,selected=state.selected,generation=state.generation,value=clone(state.value),expected=state.revision,key=draftKey(),isMap=!!state.map;
+ if(pendingRecordSaves.has(key))return;pendingRecordSaves.add(key);
+ try{
+  const before=await readEditorDraft(key,{checkVersion:true});
+  const result=await api(isMap?'save-map':'save-record',isMap?{id:selected,...value,revision:expected}:{table:activity,id:selected,value,revision:expected});
+  try{
+   const after=await readEditorDraft(key,{checkVersion:true});
+   if(generation!==state.generation||JSON.stringify(value)!==JSON.stringify(state.value)||JSON.stringify(before)!==JSON.stringify(after)){
+    message('提交的版本已保存；当前编辑和本机草稿已保留，请先导出并重新载入核对');return;
+   }
+   await writeEditorDraft(key,null);
+  }catch(e){message('提交的版本已保存；本机草稿已保留，请先导出并重新载入核对：'+e.message);return;}
+  state.revision=result.revision;state.baseline=value;state.undo=[];state.redo=[];
+  if(value.source_document)try{localStorage.removeItem('johto.map-editor.draft.v1.'+value.source_document.id);}catch{}
+  dirty();message('已保存；构建试玩后游戏使用新内容');
+ }catch(e){message(e.message);}finally{pendingRecordSaves.delete(key);}
 };
-$('reload').onclick=()=>{if(state.dirty&&!confirm('丢弃当前未保存草稿，重新载入源文件？'))return;localStorage.removeItem(draftKey());load(state.entries.find(e=>e.id===state.selected)).catch(e=>message(e.message));};
+$('reload').onclick=async()=>{if(state.draftMap){openDraftMap(state.selected).catch(e=>message(e.message));return;}if(state.dirty&&!confirm('丢弃当前未保存草稿，重新载入源文件？'))return;await writeEditorDraft(draftKey(),null);load(state.entries.find(e=>e.id===state.selected)).catch(e=>message(e.message));};
 function downloadDraft(value,suffix=''){
  const blob=new Blob([JSON.stringify({activity:state.activity,id:state.selected,...value},null,2)],{type:'application/json'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${state.activity}-${state.selected}${suffix}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 $('export').onclick=()=>downloadDraft({value:state.value,revision:state.revision});
-$('export-conflict').onclick=()=>downloadDraft(JSON.parse(localStorage.getItem(draftKey()+'.conflict')),'-conflict');
+$('export-conflict').onclick=async()=>{try{downloadDraft(await readEditorDraft(draftKey()+'.conflict'),'-conflict');}catch(e){message(e.message);}};
 function sameShape(a,b){
  if(a===null||b===null)return a===b;
  if(typeof a!==typeof b||Array.isArray(a)!==Array.isArray(b))return false;
@@ -209,13 +261,13 @@ function syncLayout(){
 function setupTerrain(){
  const select=$('terrain-brush');select.replaceChildren();const plain=document.createElement('option');plain.value='';plain.textContent='手动图块 / 3×3 Smart Paths';select.append(plain);
  for(const p of state.map.terrain||[]){const option=document.createElement('option');option.value=p.id;option.textContent=p.label;select.append(option);}
- if(state.map.authoring){select.replaceChildren();for(const m of [{value:'~',label:'水域 · 自动岸线'},{value:'erase-upper',label:'擦除上层岩台'},{value:'prop:-',label:'擦除岩石道具'},...state.map.authoring.materials]){const o=document.createElement('option');o.value='cave:'+m.value;o.textContent=m.label;select.append(o);}select.value='cave:.';$('terrain-hint').textContent='洞穴源图层：基层 / 水域 16px，上层 8px；共享撤销、草稿与保存。当前井下源地图固定 20×18，保留出口及 NPC。';return;}
+ if(state.map.authoring){select.replaceChildren();for(const m of [{value:'~',label:'水域 · 自动岸线'},{value:'erase-upper',label:'擦除上层岩台'},{value:'prop:-',label:'擦除岩石道具'},...state.map.authoring.materials]){const o=document.createElement('option');o.value='cave:'+m.value;o.textContent=m.label;select.append(o);}select.value='cave:.';$('terrain-hint').textContent='洞穴源图层：基层 / 水域 16px，上层 8px；共享撤销、草稿与保存。新洞穴可调整尺寸；井下剧情地图保留原尺寸、出口及 NPC。';return;}
  select.value='';$('terrain-hint').textContent=(state.map.terrain||[]).length?'选笔刷后拖动，或使用矩形 / 桶填；草坪笔刷可擦除池塘和森林并重接边。':'此素材集使用手动图块或 3×3 Smart Paths：选取九宫格边框后开启智能路径。';
 }
 function activeTerrain(){return state.map&&$('layer').value==='tiles'?(state.map.terrain||[]).find(p=>p.id===$('terrain-brush').value):null;}
 function applyTerrain(points){try{state.value=StudioTerrain.paint(state.value,state.map,activeTerrain(),points,state.protected,$('terrain-collision').checked);syncLayout();}catch(e){message(e.message);}}
 $('terrain-brush').onchange=()=>{$('layer').value='tiles';$('tool').value='paint';$('smart-path').checked=false;paintMap();};
-$('resize-map').onclick=()=>{try{const next=StudioTerrain.resize(state.value,Number($('map-width').value),Number($('map-height').value),(Number($('elevation').value)<<12)|(Number($('collision').value)<<10)|(state.tile&1023),state.map.events);beginChange();state.value=next;state.hover=null;render();message('尺寸已修改，左上角及事件坐标保持原位；新增区域和图外边界使用当前图块、碰撞与高度；相邻地图衔接需在试玩中检查。');}catch(e){message(e.message);}};
+$('resize-map').onclick=()=>{try{const next=state.value.source_document?StudioCave.resize(state.value,Number($('map-width').value),Number($('map-height').value),state.map.events):StudioTerrain.resize(state.value,Number($('map-width').value),Number($('map-height').value),(Number($('elevation').value)<<12)|(Number($('collision').value)<<10)|(state.tile&1023),state.map.events);beginChange();state.value=next;state.hover=null;render();message('尺寸已修改，左上角及事件坐标保持原位；新增区域和图外边界使用当前图块、碰撞与高度；相邻地图衔接需在试玩中检查。');}catch(e){message(e.message);}};
 function currentPattern(){return state.pattern||{width:1,height:1,cells:[state.tile],sourceCells:[state.tile]};}
 function brushPattern(){if(activeTerrain())return {width:1,height:1,cells:[state.tile]};const layer=$('layer').value;return layer==='tiles'?currentPattern():{width:1,height:1,cells:[Number($(layer).value)]};}
 function paintOptions(){return {layer:$('layer').value,copyAttributes:$('copy-attributes').checked&&Boolean(currentPattern().fromMap),protected:state.protected};}
@@ -308,19 +360,12 @@ $('map').onpointermove=e=>{
 };
 $('map').onpointerup=e=>{const stroke=state.stroke;if(!stroke)return;
  if(stroke.pick){const pattern=MT.selection(state.value.blocks,state.map.width,state.map.height,stroke.start,point(e));pattern.fromMap=true;setPattern(pattern);}
- else if(!stroke.pan&&$('tool').value==='building'){try{MT.building(state.value.blocks,state.map,currentPattern(),stroke.start,point(e),paintOptions());}catch(error){message(error.message);}}
+ else if(!stroke.pan&&$('tool').value==='building'){try{MT.building(state.value.blocks,{...state.map,custom_tilesets:state.value.custom_tilesets},currentPattern(),stroke.start,point(e),paintOptions());}catch(error){message(error.message);}}
  else if(!stroke.pan&&$('tool').value==='maze'){
   try{const end=point(e),left=Math.max(0,Math.min(stroke.start[0],end[0])),top=Math.max(0,Math.min(stroke.start[1],end[1])),w=Math.floor((Math.abs(end[0]-stroke.start[0])+1)/2),h=Math.floor((Math.abs(end[1]-stroke.start[1])+1)/2);
-   if(left+w*2>state.map.width||top+h*2>state.map.height)throw Error('迷宫区域超出地图');
-   const wall=activeTerrain(),pattern=currentPattern();if(!wall&&!(pattern.width===3&&pattern.height===3))throw Error('先选择森林笔刷，或选取 3×3 墙体图块');
-   for(let y=top;y<top+h*2;y++)for(let x=left;x<left+w*2;x++)if(state.protected.has(y*state.map.width+x))throw Error('迷宫区域包含事件，请先移动事件');
-   const mask=StudioTerrain.maze(w,h,Number($('maze-seed').value)||1),points=[];
-   const original=state.value;let next=clone(original);const floor=wall?0x3001:(Number($('maze-floor').value)&1023)|0x3000;
-   for(let y=0;y<h*2;y++)for(let x=0;x<w*2;x++)next.blocks[(top+y)*next.width+left+x]=floor;
-   for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mask[y*w+x])points.push([left+x*2,top+y*2]);
-   if(wall){if(wall.kind!=='forest')throw Error('迷宫区域请选择森林笔刷，或使用 3×3 墙体选区');next=StudioTerrain.paint(next,state.map,wall,points,state.protected,true);}
-   else MT.smart(next.blocks,state.map,{...pattern,cells:pattern.cells.map(v=>(v&1023)|0x3c00)},points,{layer:'tiles',copyAttributes:true,protected:state.protected});
-   state.value=next;syncLayout();
+   const wall=activeTerrain(),pattern=currentPattern();
+   const next=StudioTerrain.buildMaze(state.value,state.map,{rect:[left,top,left+w*2-1,top+h*2-1],seed:Number($('maze-seed').value),...(wall?{brush:wall.id}:{pattern,floor:Number($('maze-floor').value)})},state.protected,MT.smart);
+   state.value=next;syncLayout();message('迷宫已生成 · '+(w*2)+'×'+(h*2)+' 格'+(wall?'，含额外一行树根':''));
   }catch(error){message(error.message);}
  }
  else if(!stroke.pan&&$('tool').value==='rect'){if(activeTerrain()){const end=point(e),points=[];for(let y=Math.min(stroke.start[1],end[1]);y<=Math.max(stroke.start[1],end[1]);y++)for(let x=Math.min(stroke.start[0],end[0]);x<=Math.max(stroke.start[0],end[0]);x++)points.push([x,y]);applyTerrain(points);}else MT.rectangle(state.value.blocks,state.map,brushPattern(),stroke.start,point(e),paintOptions());}
@@ -331,8 +376,9 @@ $('map').addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault(
 
 $('build').onclick=async()=>{try{const r=await fetch('/api/editor/build',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const data=await r.json();if(!r.ok)throw Error(data.error);message('开始构建已保存内容；未保存草稿不会参与构建');pollBuild();}catch(e){message(e.message);}};
 async function pollBuild(){try{const job=await(await fetch('/api/editor/job')).json();message(job.error||job.phase);$('build').disabled=job.running;if(job.running)setTimeout(pollBuild,1200);}catch(e){message(e.message);}}
-function refreshPlay(){$('game').src='/?mode='+$('play-mode').value+'&embedded=1';}
-$('play').onclick=()=>{if(!$('game').src)refreshPlay();$('play-dialog').showModal();};$('close-play').onclick=()=>$('play-dialog').close();$('refresh-play').onclick=refreshPlay;$('play-mode').onchange=refreshPlay;
+const scriptDebugger=createScriptDebugger({frame:$('game'),host:$('script-debugger')});
+function refreshPlay(){$('game').src='/?mode='+$('play-mode').value+'&embedded=1&studioDebug='+scriptDebugger.reset();}
+$('play').onclick=()=>{if(!$('game').src||$('game').src==='about:blank')refreshPlay();scriptDebugger.reopen();$('play-dialog').showModal();};$('close-play').onclick=async()=>{await scriptDebugger.close();$('play-dialog').close();};$('play-dialog').addEventListener('cancel',e=>{e.preventDefault();$('close-play').click();});$('refresh-play').onclick=refreshPlay;$('play-mode').onchange=refreshPlay;
 window.addEventListener('keydown',e=>{
  if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)||e.target.isContentEditable)return;
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click();return;}
@@ -343,13 +389,13 @@ window.addEventListener('keydown',e=>{
  const tool={n:'paint',b:'fill',r:'rect',e:'picker',p:'inspect',m:'pan'}[e.key.toLowerCase()];if(tool){e.preventDefault();$('tool').value=tool;}
  for(const [key,id]of [['c','cursor-outline'],['v','player-view']])if(e.key.toLowerCase()===key){e.preventDefault();$(id).checked=!$(id).checked;paintMap();}
 });
-window.addEventListener('beforeunload',e=>{if(state.dirty||regions.dirty()){e.preventDefault();e.returnValue='';}});
-(async()=>{try{state.catalog=await api('catalog');for(const [id,label] of [['maps','地图制作'],['regions','区域编辑'],['assets','像素素材'],...state.catalog.tables.filter(t=>t.id!=='dex').map(t=>[t.id,t.label])]){const button=document.createElement('button');button.textContent=label;button.dataset.id=id;button.onclick=()=>activate(id).catch(e=>message(e.message));$('activities').append(button);}await activate('maps');}catch(e){message(e.message);}})();
+window.addEventListener('beforeunload',e=>{if(state.dirty||regions.dirty()||authoring.dirty()){e.preventDefault();e.returnValue='';}});
+(async()=>{try{state.catalog=await api('catalog');for(const [id,label] of [['maps','地图制作'],['regions','区域编辑'],['project','内容创作'],['assets','像素素材'],...state.catalog.tables.filter(t=>t.id!=='dex').map(t=>[t.id,t.label])]){const button=document.createElement('button');button.textContent=label;button.dataset.id=id;button.onclick=()=>activate(id).catch(e=>message(e.message));$('activities').append(button);}await activate('maps');}catch(e){message(e.message);}})();
 
 async function mountPixelAsset(bundle,kind,item){
  if(!pixelMapTarget)throw Error('请先在地图制作中选择一张地图，再将素材用于该地图');
- await activate('maps');const target=state.entries.find(e=>e.id===pixelMapTarget);if(!target)throw Error('目标地图不存在');await load(target);
- const generation=state.generation,data=await api('mount-asset',{id:state.selected,value:state.value,asset:bundle.id});
+ if(authoring.context().value.operations.some(o=>o.table==='maps'&&o.action!=='delete'&&(o.action==='rename'?o.new_id:o.id)===pixelMapTarget)){await openDraftMap(pixelMapTarget);}else{await activate('maps');const target=state.entries.find(e=>e.id===pixelMapTarget);if(!target)throw Error('目标地图不存在');await load(target);}
+ const generation=state.generation,data=await api('mount-asset',{id:state.draftMap?state.map.template_map:state.selected,value:state.value,asset:bundle.id});
  const image=new Image();image.src=data.atlas;await image.decode();if(generation!==state.generation)return;
  beginChange();state.value=data.value;state.mountCache.set(JSON.stringify(data.value.custom_tilesets||[]),{image,valid:data.valid.filter(id=>id<state.map.extra_start||id>=data.custom_start),custom_start:data.custom_start,custom_packs:data.custom_packs});state.map.custom_packs=data.custom_packs;state.map.custom_start=data.custom_start;state.baseImage=image;state.image=image;state.baseValid=data.valid;state.atlasExtraKey=null;syncLayout();
  const pack=data.custom_packs.find(p=>p.id===bundle.id),metas=new Map(bundle.metatiles.map(m=>[m.id,m]));
@@ -370,33 +416,127 @@ $('atlas-tabs').onkeydown=e=>{const tabs=Array.from($('atlas-tabs').children),in
 function syncMounts(){
  const key=JSON.stringify(state.value.custom_tilesets||[]),cached=state.mountCache?.get(key);
  if(cached){if(state.baseImage!==cached.image){state.baseImage=cached.image;state.baseValid=cached.valid;state.map.custom_start=cached.custom_start;state.map.custom_packs=cached.custom_packs;state.atlasExtraKey=null;}return true;}
- if(state.mountPending!==key){const generation=state.generation;state.mountPending=key;api('preview-mounts',{id:state.selected,value:state.value}).then(async d=>{const image=new Image();image.src=d.atlas;await image.decode();if(generation!==state.generation)return;state.mountCache.set(key,{...d,image});state.mountPending=null;render();drawAtlas();renderSelection();}).catch(e=>{if(generation===state.generation){state.mountPending=null;message(e.message);}});}return false;
+ if(state.mountPending!==key){const generation=state.generation;state.mountPending=key;api('preview-mounts',{id:state.draftMap?state.map.template_map:state.selected,value:state.value}).then(async d=>{const image=new Image();image.src=d.atlas;await image.decode();if(generation!==state.generation)return;state.mountCache.set(key,{...d,image});state.mountPending=null;render();drawAtlas();renderSelection();}).catch(e=>{if(generation===state.generation){state.mountPending=null;message(e.message);}});}return false;
 }
-function contentKey(d){return d.table==='assets'?`firered.studio.pixel.v1.${d.id}`:`firered.studio.draft.v1.${d.table}.${d.id}`;}
+function contentKey(d){if(d.table==='region_view')return `firered.studio.region-draft.v1.${d.id}`;return d.table==='assets'?`firered.studio.pixel.v1.${d.id}`:`firered.studio.draft.v1.${d.table}.${d.id}`;}
+async function storedContent(d){const options={checkVersion:true};if(d.table==='assets')return readPixelDraft(d.id,options);return d.table==='project'&&d.id==='content'?await readProjectDraft(options):readEditorDraft(contentKey(d),options);}
+async function storeContent(d,value){if(d.table==='assets'){await writePixelDraft(d.id,value);return;}if(d.table==='project'&&d.id==='content'){await writeProjectDraft(value);return;}await writeEditorDraft(contentKey(d),value);}
+function assertContextReady(){
+ if(state.activity==='project'&&($('content-authoring').inert||$('authoring-kind').disabled)||state.activity==='assets'&&$('pixel-editor').inert||state.activity==='regions'&&$('region-editor').inert)throw Error('当前内容仍在载入或提交，请等待完成后再生成方案');
+}
+function mapObservation(){
+ if(!state.map||state.activity!=='maps')return null;
+ const base={scope:'map_editor_observation_only',map_id:state.selected,width:state.value.width,height:state.value.height,tile_size:16};
+ if(state.loadedGeneration!==state.generation||state.stroke||!syncLayout()||cave?.active()&&!cave.ready())return {...base,omitted_reason:'地图正在载入、绘制或重算接边；未附旧画面'};
+ paintMap();const canvas=$('map');
+ if(canvas.width>4096||canvas.height>4096)return {...base,omitted_reason:'地图超过当前附图尺寸上限'};
+ const data=canvas.toDataURL('image/png');
+ if(data.length>12000000)return {...base,omitted_reason:'地图图片超过当前附件大小上限'};
+ return {...base,overlays:{grid:$('grid-map').checked,collision:$('overlay').checked,upper:cave?.active()&&$('cave-upper-overlay').checked,events:true,cursor:Boolean(state.hover),selection:Boolean(state.dragBox)},npc_display:'initial sprites; includes story-hidden NPCs; unresolved appearances may be event boxes',rendered_image:{width:canvas.width,height:canvas.height,data_url:data}};
+}
 async function contentContext(){
- const drafts=[];for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);try{if(key.startsWith('firered.studio.draft.v1.')&&!key.endsWith('.conflict')){const rest=key.slice('firered.studio.draft.v1.'.length),dot=rest.indexOf('.');if(dot>0)drafts.push({table:rest.slice(0,dot),id:rest.slice(dot+1),...JSON.parse(localStorage.getItem(key))});}else if(key.startsWith('firered.studio.pixel.v1.'))drafts.push({table:'assets',id:key.slice('firered.studio.pixel.v1.'.length),...JSON.parse(localStorage.getItem(key))});}catch{}}
- const p=state.activity==='assets'?pixels?.context():null;
- return {...(p?{...p,table:'assets'}:state.selected?{table:state.activity,id:state.selected,value:clone(state.value),revision:state.revision,selection:state.map?currentPattern():null}:{}),drafts};
+ assertContextReady();const generation=state.generation;
+ const drafts=[];for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key==='firered.studio.draft.v1.project.content')continue;try{if(key.startsWith('firered.studio.draft.v1.')&&!key.endsWith('.conflict')){const rest=key.slice('firered.studio.draft.v1.'.length),dot=rest.indexOf('.');if(dot>0){const d=await readEditorDraft(key,{observe:false});if(d&&d.dirty!==false)drafts.push({table:rest.slice(0,dot),id:rest.slice(dot+1),value:d.value,revision:d.revision});}}else if(key.startsWith('firered.studio.pixel.v1.')&&!key.endsWith('.conflict')){const id=key.slice('firered.studio.pixel.v1.'.length),d=await readPixelDraft(id,{observe:false});if(d&&d.dirty!==false)drafts.push({table:'assets',id,value:d.value,revision:d.revision});}}catch{}}
+ const projectDraft=await readProjectDraft({observe:false});if(projectDraft?.value.operations.length)drafts.push({table:'project',id:'content',value:projectDraft.value,revision:projectDraft.revision});
+ assertContextReady();if(generation!==state.generation)throw Error('收集上下文时切换了内容，请在当前页面重新生成方案');
+ const p=state.draftMap?authoring.context():state.activity==='assets'?pixels?.context():state.activity==='project'?authoring.context():null;
+ if(state.activity==='regions'){const region=regions.context();return {region_editor:region,editing:region?.editing,drafts};}
+ const editing=state.activity==='project'?authoring.selectionContext():state.map?{scope:'selection_only',table:'maps',id:state.selected,action:'put',editor:'map_canvas',width:state.value.width,height:state.value.height,layer:$('layer').value,tool:$('tool').value,brush:clone(currentPattern()),brush_scope:'palette_pattern_not_map_region',form_values_included:false}:null;
+ const scene=state.activity==='project'?authoring.sceneObservation():null;const map=mapObservation();
+ return {...(map?{map_preview:map}:{}),...(scene?{scene_preview:scene}:{}),...(editing?{editing}:{}),...(p?{...p,table:state.draftMap||state.activity==='project'?'project':'assets'}:state.selected?{table:state.activity,id:state.selected,value:clone(state.value),revision:state.revision,selection:state.map?currentPattern():null}:{}),drafts};
 }
-async function currentContent(d){if(state.activity===d.table&&state.selected===d.id)return {value:clone(state.value),revision:state.revision};const p=pixels?.context();if(state.activity==='assets'&&d.table==='assets'&&p?.id===d.id)return {value:p.value,revision:p.revision};const local=localStorage.getItem(contentKey(d));if(local)return JSON.parse(local);return api('content?table='+encodeURIComponent(d.table)+'&id='+encodeURIComponent(d.id));}
-async function refreshContent(){if(state.activity==='assets'){await pixels?.reload();return;}if(state.selected){const e=state.entries.find(e=>e.id===state.selected);if(e)await load(e);}}
+async function currentContent(d){if(d.table==='region_view'){const local=await storedContent(d);if(!local)throw Error('区域草稿已移除，请重新生成方案');return local;}if(d.table==='project'&&d.id==='content'&&(state.activity==='project'||state.draftMap))return authoring.context();if(state.activity===d.table&&state.selected===d.id)return {value:clone(state.value),revision:state.revision};const p=pixels?.context();if(state.activity==='assets'&&d.table==='assets'&&p?.id===d.id)return {value:p.value,revision:p.revision};const local=await storedContent(d);if(local)return {value:local.value,revision:local.revision};return api('content?table='+encodeURIComponent(d.table)+'&id='+encodeURIComponent(d.id));}
+async function refreshContent(){if(state.activity==='regions'){await regions.open();return;}if(state.draftMap){const id=state.selected;await authoring.open();if(authoring.context().value.operations.some(o=>o.table==='maps'&&o.action!=='delete'&&(o.action==='rename'?o.new_id:o.id)===id)){await openDraftMap(id);}else{state.catalog=await api('catalog');if(state.catalog.maps.some(m=>m.id===id)){await activate('maps');await load(state.entries.find(m=>m.id===id));}else await activate('project');}return;}if(state.activity==='project'){await authoring.open();return;}if(state.activity==='assets'){await pixels?.reload();return;}if(state.selected){const e=state.entries.find(e=>e.id===state.selected);if(e)await load(e);}}
 async function applyContent(drafts){
- const receipt=[];for(const d of drafts){const current=await currentContent(d);if(current.revision!==d.revision||JSON.stringify(current.value)!==JSON.stringify(d.before))throw Error(d.id+' 的草稿已变化，请重新生成方案');receipt.push({d:clone(d),previous:localStorage.getItem(contentKey(d))});}
- try{for(const {d}of receipt)localStorage.setItem(contentKey(d),JSON.stringify({value:d.value,revision:d.revision}));}catch(e){for(const {d,previous}of receipt){if(previous===null)localStorage.removeItem(contentKey(d));else localStorage.setItem(contentKey(d),previous);}throw Error('浏览器草稿空间不足，整组未应用');}
+ const releaseForm=state.activity==='project'?authoring.protectForm():null;try{
+ const receipt=[];for(const d of drafts){const current=await currentContent(d);if(current.revision!==d.revision||JSON.stringify(current.value)!==JSON.stringify(d.before))throw Error(d.id+' 的草稿已变化，请重新生成方案');receipt.push({d:clone(d),previous:await storedContent(d)});}
+ const regionWrites=[];
+ for(const entry of [...receipt]){
+   const source=entry.d.region_context;if(!source||source.mode!=='world-maps')continue;
+   const target={table:'region_view',id:source.mode},previous=await storedContent(target);
+   const current=previous||(state.activity==='regions'&&regions.context()?.mode===source.mode?regions.context():await regionApi(source.mode));
+   if(current.revision!==source.revision||JSON.stringify(current.value)!==JSON.stringify(source.value))throw Error('生成方案后地区草稿已变化，请重新生成，避免覆盖手工修改');
+   const projected=await api('authoring-world-maps',{operations:entry.d.value.operations});
+   if(JSON.stringify(await storedContent(target))!==JSON.stringify(previous))throw Error('准备应用时地区草稿已变化，请重新生成方案');
+   const value={value:clone(projected.value),baseline:clone(projected.value),revision:projected.revision,history:{undo:[clone(source.value)],redo:[]},view:clone(previous?.view||{active:source.editing?.region_id})};
+   const d={...target,before:clone(current.value),value:clone(value.value),revision:value.revision};
+   regionWrites.push({target:d,previous,value});receipt.push({d,previous});
+ }
+ const writes=receipt.filter(({d})=>d.table!=='region_view').map(({d,previous})=>({target:d,previous,value:d.table==='project'&&d.id==='content'?projectDraftChange(previous,d.value,d.revision):d.table==='assets'?pixelDraftChange(previous,d.before,d.value,d.revision):recordDraftChange(previous,d.before,d.value,d.revision)}));
+ writes.push(...regionWrites);
+ await persistDraftBatch(writes,storeContent);
  if(state.activity!=='assets')for(const {d}of receipt)if(d.table==='assets')pixels.invalidate(d.id);await refreshContent();return receipt;
+ }finally{releaseForm?.();}
 }
-async function undoContent(receipt){for(const {d}of receipt){const current=await currentContent(d);if(current.revision!==d.revision||JSON.stringify(current.value)!==JSON.stringify(d.value))throw Error(d.id+' 在应用后已有编辑或保存，请使用内容自身的撤销，避免覆盖手工修改');}for(const {d,previous}of receipt){if(previous===null)localStorage.removeItem(contentKey(d));else localStorage.setItem(contentKey(d),previous);}if(state.activity!=='assets')for(const {d}of receipt)if(d.table==='assets')pixels.invalidate(d.id);await refreshContent();}
-async function saveContent(drafts){const values=[];for(const d of drafts)values.push({table:d.table,id:d.id,...await currentContent(d)});const result=await api('content-save',{drafts:values});for(const d of result.saved){const key=contentKey(d),local=localStorage.getItem(key),sent=values.find(v=>v.table===d.table&&v.id===d.id);if(local&&JSON.stringify(JSON.parse(local).value)===JSON.stringify(sent.value))localStorage.removeItem(key);}if(state.activity!=='assets')for(const d of drafts)if(d.table==='assets')pixels.invalidate(d.id);await refreshContent();}
-async function openContent(d){await activate(d.table);if(d.table==='assets'){await pixels.load(d.id);return;}const entry=state.entries.find(e=>e.id===d.id);if(!entry)throw Error('未找到内容');await load(entry);}
+async function undoContent(receipt){
+ const releaseForm=state.activity==='project'?authoring.protectForm():null;try{
+ const writes=[];
+ for(const {d,previous}of receipt){
+  const current=await currentContent(d);
+  if(current.revision!==d.revision||JSON.stringify(current.value)!==JSON.stringify(d.value))throw Error(d.id+' 在应用后已有编辑或保存，请使用内容自身的撤销，避免覆盖手工修改');
+  writes.push({target:d,value:previous,previous:await storedContent(d)});
+ }
+ await persistDraftBatch(writes,storeContent,'撤销');
+ if(state.activity!=='assets')for(const {d}of receipt)if(d.table==='assets')pixels.invalidate(d.id);
+ await refreshContent();
+ }finally{releaseForm?.();}
+}
+async function saveContent(drafts){
+ const releaseForm=state.activity==='project'?authoring.protectForm():null;try{
+ const values=[],snapshots=new Map(),key=d=>d.table+':'+d.id;
+ for(const d of drafts){snapshots.set(key(d),await storedContent(d));values.push({table:d.table,id:d.id,...await currentContent(d)});}
+ const result=await api('content-save',{drafts:values}),retained=[];
+ for(const d of result.saved){
+  try{
+   const local=await storedContent(d),sent=values.find(v=>key(v)===key(d)),current=await currentContent(d);
+   if(!sent||JSON.stringify(local)!==JSON.stringify(snapshots.get(key(d)))||JSON.stringify(current.value)!==JSON.stringify(sent.value)){
+    retained.push(d.id+'：保存期间已有新修改');continue;
+   }
+   if(local)await storeContent(d,null);
+   if(state.activity!=='assets'&&d.table==='assets')pixels.invalidate(d.id);
+  }catch(e){retained.push(d.id+'：'+e.message);}
+ }
+ if(retained.length)return {message:'提交的版本已保存；以下本机草稿已保留，请先导出并重新载入核对：'+retained.join('；')};
+ try{await refreshContent();}catch(e){return {message:'提交的版本已保存，但页面刷新失败，请重新载入：'+e.message};}
+ return {message:'整组已保存；构建试玩后生效'};
+ }finally{releaseForm?.();}
+}
+async function openContent(d){if(d.project_map){await activate('project');if(d.table==='events')await authoring.editMapEvents(d.id);else if(authoring.context().value.operations.some(o=>['maps','events'].includes(o.table)&&(o.action==='rename'?o.new_id:o.id)===d.id))await openDraftMap(d.id);else{await activate('maps');const entry=state.entries.find(e=>e.id===d.id);if(!entry)throw Error('此地图已不存在');await load(entry);}return;}await activate(d.table);if(d.table==='project')return;if(d.table==='assets'){await pixels.load(d.id);return;}const entry=state.entries.find(e=>e.id===d.id);if(!entry)throw Error('未找到内容');await load(entry);}
 const assistant=createAssistant({api,context:contentContext,apply:applyContent,undo:undoContent,save:saveContent,openTarget:openContent,importImage:async d=>{await activate('assets');await pixels.importDraft(d);},message});
 $('assistant-open').onclick=assistant.toggle;
 
 function newMapDialog(){
  const templates=state.catalog.maps.filter(m=>!m.custom);$('map-templates').replaceChildren(...templates.map(m=>{const o=document.createElement('option');o.value=m.id;return o;}));
- $('new-map-template').value=templates.some(m=>m.id===state.selected)?state.selected:'PalletTown';$('new-map-id').value='';$('new-map-error').textContent='';$('new-map-dialog').showModal();$('new-map-id').focus();
+ $('new-map-kind').value='tiles';$('new-map-template').value=templates.some(m=>m.id===state.selected)?state.selected:'PalletTown';$('new-map-id').value='';$('new-map-error').textContent='';$('new-map-dialog').showModal();$('new-map-id').focus();
 }
+$('new-map-kind').onchange=()=>{if($('new-map-kind').value==='cave')$('new-map-template').value='MtMoon_1F';};
 $('new-map').onclick=newMapDialog;$('close-new-map').onclick=()=>$('new-map-dialog').close();
 $('new-map-form').onsubmit=async e=>{e.preventDefault();$('confirm-new-map').disabled=true;try{
- const d=await api('create-map',{id:$('new-map-id').value.trim(),template:$('new-map-template').value.trim(),width:Number($('new-map-width').value),height:Number($('new-map-height').value),fill:Number($('new-map-fill').value)|(Number($('new-map-elevation').value)<<12)|($('new-map-blocked').checked?3072:0)});
- state.catalog=await api('catalog');$('new-map-dialog').close();await activate('maps');await load(state.entries.find(m=>m.id===d.id));message('新地图已创建；可绘制地形，并从区域总览连接到其他地图。');
+ const id=$('new-map-id').value.trim();
+ await authoring.createMap(id,{template_map:$('new-map-template').value.trim(),width:Number($('new-map-width').value),height:Number($('new-map-height').value),fill:Number($('new-map-fill').value)|(Number($('new-map-elevation').value)<<12)|($('new-map-blocked').checked?3072:0),...($('new-map-kind').value==='cave'?{source_document:StudioCave.newDocument(id,Number($('new-map-width').value),Number($('new-map-height').value))}:{})});
+ $('new-map-dialog').close();await openDraftMap(id);
+ message('新地图已加入内容草稿；绘制、添加事件后可整组保存。');
  }catch(e){$('new-map-error').textContent=e.message;}finally{$('confirm-new-map').disabled=false;}};
+
+$('new-pokemon').onclick=async()=>{try{const base=state.selected?clone(state.value):null;const source=base?.name||'BULBASAUR';await activate('project');await authoring.newPokemon(source,base);}catch(e){message(e.message);}};
+
+let reconnectReceipt=null,reconnectBusy=false;
+$('reconnect-terrain').onclick=async()=>{
+ if(reconnectBusy||!state.map||state.map.readonly)return;
+ const id=state.selected,brush=activeTerrain()?.id||'path';
+ if(!['path','pond'].includes(brush)){message('请选择步道或池塘笔刷后重算连接边');return;}
+ if(state.map.authoring){message('洞穴源地图请使用岩层工具');return;}
+ reconnectBusy=true;$('reconnect-terrain').disabled=true;
+ try{
+  if(!state.draftMap){const geometry=clone(state.value),revision=state.revision,key=draftKey();await authoring.stageMap(id,geometry,revision);await writeEditorDraft(key,null);await openDraftMap(id);}
+  const context=await contentContext();
+  const proposal=await api('content-preview',{plan:{operations:[{tool:'map.reconnect',target:id,args_json:JSON.stringify({brush})}]},context});
+  reconnectReceipt=await applyContent(proposal.drafts);$('undo-reconnect').hidden=false;
+  message('已重算本地图及相邻地图的连接边，加入同一内容草稿。');
+ }catch(e){message(e.message);}finally{reconnectBusy=false;$('reconnect-terrain').disabled=false;}
+};
+$('undo-reconnect').onclick=async()=>{
+ if(reconnectBusy||!reconnectReceipt)return;reconnectBusy=true;
+ try{await undoContent(reconnectReceipt);reconnectReceipt=null;$('undo-reconnect').hidden=true;message('已撤销整组跨地图接边');}
+ catch(e){message(e.message);}finally{reconnectBusy=false;}
+};

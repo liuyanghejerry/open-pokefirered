@@ -1,0 +1,17 @@
+{
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "def0cabce0515327ced727a0724d7038056448eba487de2187ae97b596b09f51"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "Verification fixture, not a model response; save only in disposable project."
+  ]
+}

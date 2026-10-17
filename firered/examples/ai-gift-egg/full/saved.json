@@ -1,0 +1,19 @@
+{
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "476e6cd7fcc2b8b0798a7fff02ece67afcd008dca5babbf035e1754d4b0076ad"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "已读取当前模板、gift_egg_contract 和未保存上下文中的 PalletTown 事件；仅追加一个 NPC，保留其他事件和地图。",
+    "正式 CLI preview 已使用 STUDIO_PREVIEW_CONTEXT_FILE 完成共享校验，退出码为 0；未保存、构建或试玩。",
+    "满队分支不会执行 giveegg；赠蛋结果仅为 0 或 1 时设置领取标记，失败分支不标记；所有结束分支均释放锁定。"
+  ]
+}

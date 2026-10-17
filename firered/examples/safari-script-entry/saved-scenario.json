@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "start": {
+    "map": "FuchsiaCity_SafariZone_Entrance",
+    "x": 4,
+    "y": 4
+  },
+  "steps": [
+    {
+      "kind": "walk",
+      "direction": "up",
+      "tiles": 1
+    },
+    {
+      "kind": "press_until",
+      "button": "A",
+      "limit": 5000,
+      "expect": {
+        "map": "SafariZone_Center",
+        "idle": true,
+        "tile": [
+          26,
+          30
+        ],
+        "money": 2400,
+        "items": {
+          "SAFARI_BALL": 30
+        }
+      }
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "reload"
+    },
+    {
+      "kind": "wait",
+      "frames": 30
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "SafariZone_Center",
+        "tile": [
+          26,
+          30
+        ],
+        "money": 2400,
+        "items": {
+          "SAFARI_BALL": 30
+        }
+      }
+    }
+  ]
+}

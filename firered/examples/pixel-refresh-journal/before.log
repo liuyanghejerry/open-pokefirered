@@ -1,0 +1,9 @@
+AssertionError [ERR_ASSERTION]: new unsaved tileset recovered
+    at /home/jerry/develop/open-pokefirered/firered/tools/test_studio_pixels_browser.cjs:13:165 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}

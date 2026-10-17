@@ -8,7 +8,7 @@
 //! `SPECIAL_VARS_START` (0x8000) and `gSpecialVars[idx - SPECIAL_VARS_START]`
 //! above it. The array is zeroed at new-game time (`InitEventData`,
 //! `src/event_data.c:42-47`), **except** for the temp block, which every map
-//! load wipes: `ClearTempFieldEventData` (`src/event_data.c:49-56`) memsets
+//! transition wipes: `ClearTempFieldEventData` (`src/event_data.c:49-56`) memsets
 //! `vars + (TEMP_VARS_START - VARS_START)` for `TEMP_VARS_SIZE`
 //! (= `VAR_TEMP_0..VAR_TEMP_F`, `include/constants/vars.h:6-22`), and it runs
 //! from both map loaders (`src/overworld.c:762` `LoadMapFromCameraTransition`,
@@ -16,7 +16,7 @@
 //!
 //! So the lifetime rules this port mirrors are:
 //!
-//! * `VAR_TEMP_*` (0x4000-0x400F) — **cleared on every map load**.
+//! * `VAR_TEMP_*` (0x4000-0x400F) — saved for continue, cleared on map transitions.
 //! * `VAR_0x8000+` (`gSpecialVars`, e.g. `VAR_FACING`, `VAR_RESULT`) — scratch,
 //!   not saved.
 //! * everything else — `VAR_MAP_SCENE_*` (0x4050+), `VAR_0x40xx` — **persisted
@@ -38,7 +38,7 @@ use std::collections::BTreeMap;
 pub const SPECIAL_VARS_START: u16 = 0x8000;
 
 /// Whether a var lives in the temp block — zeroed by `ClearTempFieldEventData`
-/// on every map load. That is the `VAR_TEMP_*` family alone; the `VAR_0x8xxx`
+/// on each map transition (not save continue). That is the `VAR_TEMP_*` family alone; the `VAR_0x8xxx`
 /// special vars are *scratch*, not temp (see [`is_scratch`]).
 pub fn is_temp(name: &str) -> bool {
     name.starts_with("VAR_TEMP_")
@@ -58,7 +58,7 @@ pub fn is_temp(name: &str) -> bool {
 /// crossing reads `VAR_0x8006` back after the warp, which only works if the
 /// block outlives the map).
 pub fn is_scratch(name: &str) -> bool {
-    name.starts_with("VAR_0x8") || name.starts_with("VAR_FACING")
+    name.starts_with("VAR_0x8") || matches!(name,"VAR_FACING"|"VAR_RESULT"|"VAR_ITEM_ID"|"VAR_LAST_TALKED"|"VAR_MON_BOX_ID"|"VAR_MON_BOX_POS"|"VAR_TEXT_COLOR"|"VAR_PREV_TEXT_COLOR")
 }
 
 /// The `VAR_*` store: save-block vars plus the temp block the map loader wipes.
@@ -114,16 +114,16 @@ impl VarStore {
         }
     }
 
-    /// Save-side view: only the persisted vars (the temp block and
-    /// `gSpecialVars` are both scratch).
+    /// Save-block vars include the temporary map block. Only gSpecialVars
+    /// are scratch; continue restores map temps before on-load scripts.
     pub fn saved_pairs(&self) -> Vec<(String, u16)> {
-        self.saved.iter().map(|(k, v)| (k.clone(), *v)).collect()
+        self.saved.iter().chain(self.temp.iter()).map(|(k, v)| (k.clone(), *v)).collect()
     }
 
     pub fn from_saved_pairs(pairs: &[(String, u16)]) -> Self {
         let mut store = Self::new();
         for (k, v) in pairs {
-            store.saved.insert(k.clone(), *v);
+            if !is_scratch(k) {store.set(k, *v);}
         }
         store
     }
@@ -171,16 +171,20 @@ mod tests {
 
     /// The save round-trip carries the saved block and drops the scratch.
     #[test]
-    fn save_round_trip_keeps_saved_vars_only() {
+    fn save_round_trip_keeps_map_temps_but_drops_special_scratch() {
         let mut v = VarStore::new();
         v.set("VAR_MAP_SCENE_ROUTE23", 3);
         v.set("VAR_TEMP_2", 9);
+        v.set("VAR_RESULT",1);
         let pairs = v.saved_pairs();
-        assert_eq!(pairs, vec![("VAR_MAP_SCENE_ROUTE23".to_string(), 3)]);
-        let back = VarStore::from_saved_pairs(&pairs);
+        assert_eq!(pairs, vec![("VAR_MAP_SCENE_ROUTE23".to_string(), 3),("VAR_TEMP_2".to_string(),9)]);
+        let mut back = VarStore::from_saved_pairs(&pairs);
         assert_eq!(back.get("VAR_MAP_SCENE_ROUTE23"), 3);
-        assert_eq!(back.get("VAR_TEMP_2"), 0);
+        assert_eq!(back.get("VAR_TEMP_2"), 9);
+        assert_eq!(back.get("VAR_RESULT"),0);
         assert_eq!(back.saved_len(), 1);
+        back.clear_temp();assert_eq!(back.get("VAR_TEMP_2"),0);assert_eq!(back.get("VAR_MAP_SCENE_ROUTE23"),3);
+        assert_eq!(VarStore::from_saved_pairs(&[("VAR_RESULT".into(),7)]).get("VAR_RESULT"),0);
     }
 
     /// `clear` mirrors `setvar X, 0` on a single var without touching the rest.

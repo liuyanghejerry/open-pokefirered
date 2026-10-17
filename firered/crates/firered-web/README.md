@@ -14,8 +14,10 @@ Web 服务器。与 open-pokered 的 `pokered-web` 同构:thin shell + 共享游
   CONTINUE 与 START 菜单的 SAVE/LOAD 都经过这一抽象。
 - **资产**:全部由 `firered-data` 的 `include_bytes!` 编译期嵌入,无
   运行时文件请求。
-- **音频**:本移植的 `sfx` 是声音事件总线(无合成后端),web 与默认
-  原生构建一致为静音。
+- **音频**:网页通过 `web-audio` 后端播放声音总线批准的音效、背景音乐和叫声。
+  首次点击或按键后启用；右下角可静音，设置保存在 localStorage，后台标签页暂停输出。
+  背景音乐保留素材循环点，叫声支持变调、倒放、合唱及包络；原生构建仍需 `audio` 特性。
+  城都地图默认音乐为 `MUS_NONE`；可在 Studio「地图属性 / 音乐」绑定原生或自制 BGM，构建后生效。
 
 ## 前置要求
 
@@ -139,3 +141,35 @@ FireRed 显式设置行走/跑步速度为 1/2 像素每帧，使用引擎的速
 不再安装单独的键盘监听器。旧的 `third_party/dotzuki-engine` 已移除。
 
 修改后按上面的本地预览流程验证。
+
+### Studio 的 Codex 连接与服务网络
+
+Studio 通过本地 `codex exec` 生成可审阅提案，再由内容工具校验。终端里
+`codex login status` 成功只证明登录状态，不证明运行编辑器的后台服务能访问
+模型服务。若持续出现 `failed to refresh available models` 或
+`workspace routing discovery timed out`，应对比终端与 **编辑器服务进程** 的网络环境。
+
+使用 systemd 启动时，服务不会自动继承当前终端刚设置的代理变量。在确实需要
+代理的机器上，应给这个服务单独设置现有的 HTTP_PROXY、HTTPS_PROXY、ALL_PROXY
+及 NO_PROXY（以及所用的小写版本），避免硬编码他人的代理端口。可用用户级
+`~/.config/systemd/user/open-pokefirered-dev.service.d/10-network.conf` 的
+`[Service]` / `Environment=` 配置持久化；含认证信息的文件保持仅本人可读，
+不要提交到仓库，也不要把密钥放进网页。
+
+修改后先确认助手任务已结束，再执行 `systemctl --user daemon-reload` 和
+`systemctl --user restart open-pokefirered-dev.service`。重启会重新构建本地 WASM
+并启动服务，不会发布网页。代理能连上主机不等于模型请求成功，最终以真实提案
+返回、内容校验通过及网页应用/撤销为准。
+
+可显式运行真实服务验收（使用独立浏览器上下文，只应用/撤销本机草稿，不保存
+游戏资产；会实际调用已登录的 Codex）：
+
+```sh
+STUDIO_LIVE_CODEX=1 PLAYWRIGHT_MODULE=/path/to/playwright \
+  node firered/tools/test_studio_live_codex_browser.cjs
+```
+
+普通自动化测试不应默认运行此实时服务验收。ImageGen 的网页直连仍使用独立的
+API 配置；Codex CLI 连通不代表 ImageGen 已配置。
+
+训练师卡布局现支持「文字与人物位置」模式：12组控件可输入坐标或拖动，并通过同一项目草稿保存。支持旧配置默认位置，实际预览与保存后的游戏共用card_positions；验收与限制见 `../../examples/card-control-layout/README.md`。

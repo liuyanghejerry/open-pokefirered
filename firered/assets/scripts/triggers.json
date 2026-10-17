@@ -1,6 +1,6 @@
 {
  "compiled": 491,
- "runnable": 476,
+ "runnable": 482,
  "scripts": {
   "BattleColosseum_2P_EventScript_PlayerSpot0": {
    "gap": null,
@@ -2118,8 +2118,8 @@
    }
   },
   "CeladonCity_GameCorner_EventScript_PhotoPrinter": {
-   "gap": "special UpdateTrainerCardPhotoIcons",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "CeladonCity_GameCorner_EventScript_DeclinePhoto": [
      [
@@ -14999,8 +14999,8 @@
    }
   },
   "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerLeft": {
-   "gap": "special IsThereRoomInAnyBoxForMorePokemon",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_RestorePrevTextColor": [
      [
@@ -15397,8 +15397,8 @@
    }
   },
   "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerMid": {
-   "gap": "special IsThereRoomInAnyBoxForMorePokemon",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_RestorePrevTextColor": [
      [
@@ -15795,8 +15795,8 @@
    }
   },
   "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerRight": {
-   "gap": "special IsThereRoomInAnyBoxForMorePokemon",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_RestorePrevTextColor": [
      [
@@ -17205,8 +17205,8 @@
    }
   },
   "NavelRock_Summit_EventScript_HoOh": {
-   "gap": "special LoopWingFlapSound",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_MonFlewAway": [
      [
@@ -34219,8 +34219,8 @@
    }
   },
   "PokemonTower_6F_EventScript_MarowakGhost": {
-   "gap": "special StartMarowakBattle",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "EventScript_ReleaseEnd": [
      [

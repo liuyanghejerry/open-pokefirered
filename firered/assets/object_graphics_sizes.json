@@ -1,0 +1,610 @@
+{
+ "red_normal": [
+  16,
+  32
+ ],
+ "red_bike": [
+  32,
+  32
+ ],
+ "red_surf": [
+  16,
+  32
+ ],
+ "red_field_move": [
+  16,
+  32
+ ],
+ "red_fish": [
+  32,
+  32
+ ],
+ "red_vs_seeker": [
+  16,
+  32
+ ],
+ "red_vs_seeker_bike": [
+  32,
+  32
+ ],
+ "green_normal": [
+  16,
+  32
+ ],
+ "green_bike": [
+  32,
+  32
+ ],
+ "green_surf": [
+  16,
+  32
+ ],
+ "green_field_move": [
+  16,
+  32
+ ],
+ "green_fish": [
+  32,
+  32
+ ],
+ "green_vs_seeker": [
+  16,
+  32
+ ],
+ "green_vs_seeker_bike": [
+  32,
+  32
+ ],
+ "rs_brendan": [
+  16,
+  32
+ ],
+ "rs_may": [
+  16,
+  32
+ ],
+ "little_boy": [
+  16,
+  16
+ ],
+ "little_girl": [
+  16,
+  16
+ ],
+ "youngster": [
+  16,
+  32
+ ],
+ "boy": [
+  16,
+  32
+ ],
+ "bug_catcher": [
+  16,
+  32
+ ],
+ "sitting_boy": [
+  16,
+  32
+ ],
+ "lass": [
+  16,
+  32
+ ],
+ "woman_1": [
+  16,
+  32
+ ],
+ "crush_girl": [
+  16,
+  32
+ ],
+ "man": [
+  16,
+  32
+ ],
+ "rocker": [
+  16,
+  32
+ ],
+ "fat_man": [
+  16,
+  32
+ ],
+ "woman_2": [
+  16,
+  32
+ ],
+ "beauty": [
+  16,
+  32
+ ],
+ "balding_man": [
+  16,
+  32
+ ],
+ "woman_3": [
+  16,
+  32
+ ],
+ "old_man_1": [
+  16,
+  32
+ ],
+ "old_man_2": [
+  16,
+  32
+ ],
+ "old_man_lying_down": [
+  32,
+  32
+ ],
+ "old_woman": [
+  16,
+  32
+ ],
+ "tuber_m_water": [
+  16,
+  16
+ ],
+ "tuber_f": [
+  16,
+  16
+ ],
+ "tuber_m_land": [
+  16,
+  16
+ ],
+ "camper": [
+  16,
+  32
+ ],
+ "picnicker": [
+  16,
+  32
+ ],
+ "cooltrainer_m": [
+  16,
+  32
+ ],
+ "cooltrainer_f": [
+  16,
+  32
+ ],
+ "swimmer_m_water": [
+  16,
+  32
+ ],
+ "swimmer_f_water": [
+  16,
+  32
+ ],
+ "swimmer_m_land": [
+  16,
+  32
+ ],
+ "swimmer_f_land": [
+  16,
+  32
+ ],
+ "worker_m": [
+  16,
+  32
+ ],
+ "worker_f": [
+  16,
+  32
+ ],
+ "rocket_m": [
+  16,
+  32
+ ],
+ "rocket_f": [
+  16,
+  32
+ ],
+ "gba_kid": [
+  16,
+  32
+ ],
+ "poke_maniac": [
+  16,
+  32
+ ],
+ "biker": [
+  32,
+  32
+ ],
+ "black_belt": [
+  16,
+  32
+ ],
+ "scientist": [
+  16,
+  32
+ ],
+ "hiker": [
+  16,
+  32
+ ],
+ "fisher": [
+  16,
+  32
+ ],
+ "channeler": [
+  16,
+  32
+ ],
+ "chef": [
+  16,
+  32
+ ],
+ "policeman": [
+  16,
+  32
+ ],
+ "gentleman": [
+  16,
+  32
+ ],
+ "sailor": [
+  16,
+  32
+ ],
+ "captain": [
+  16,
+  32
+ ],
+ "nurse": [
+  16,
+  32
+ ],
+ "cable_club_receptionist": [
+  16,
+  32
+ ],
+ "union_room_receptionist": [
+  16,
+  32
+ ],
+ "unused_male_receptionist": [
+  16,
+  32
+ ],
+ "clerk": [
+  16,
+  32
+ ],
+ "mg_deliveryman": [
+  16,
+  32
+ ],
+ "trainer_tower_dude": [
+  16,
+  32
+ ],
+ "prof_oak": [
+  16,
+  32
+ ],
+ "blue": [
+  16,
+  32
+ ],
+ "bill": [
+  16,
+  32
+ ],
+ "lance": [
+  16,
+  32
+ ],
+ "agatha": [
+  16,
+  32
+ ],
+ "daisy": [
+  16,
+  32
+ ],
+ "lorelei": [
+  16,
+  32
+ ],
+ "mr_fuji": [
+  16,
+  32
+ ],
+ "bruno": [
+  16,
+  32
+ ],
+ "brock": [
+  16,
+  32
+ ],
+ "misty": [
+  16,
+  32
+ ],
+ "lt_surge": [
+  16,
+  32
+ ],
+ "erika": [
+  16,
+  32
+ ],
+ "koga": [
+  16,
+  32
+ ],
+ "sabrina": [
+  16,
+  32
+ ],
+ "blaine": [
+  16,
+  32
+ ],
+ "giovanni": [
+  16,
+  32
+ ],
+ "mom": [
+  16,
+  32
+ ],
+ "celio": [
+  16,
+  32
+ ],
+ "teachy_tv_host": [
+  16,
+  32
+ ],
+ "gym_guy": [
+  16,
+  32
+ ],
+ "item_ball": [
+  16,
+  16
+ ],
+ "town_map": [
+  32,
+  16
+ ],
+ "pokedex": [
+  16,
+  16
+ ],
+ "cut_tree": [
+  16,
+  16
+ ],
+ "rock_smash_rock": [
+  16,
+  16
+ ],
+ "pushable_boulder": [
+  16,
+  16
+ ],
+ "fossil": [
+  16,
+  16
+ ],
+ "ruby": [
+  16,
+  16
+ ],
+ "sapphire": [
+  16,
+  16
+ ],
+ "old_amber": [
+  16,
+  16
+ ],
+ "gym_sign": [
+  16,
+  32
+ ],
+ "sign": [
+  16,
+  16
+ ],
+ "trainer_tips": [
+  16,
+  16
+ ],
+ "clipboard": [
+  16,
+  16
+ ],
+ "meteorite": [
+  32,
+  32
+ ],
+ "lapras_doll": [
+  32,
+  32
+ ],
+ "seagallop": [
+  64,
+  64
+ ],
+ "snorlax": [
+  32,
+  32
+ ],
+ "spearow": [
+  16,
+  16
+ ],
+ "cubone": [
+  16,
+  16
+ ],
+ "poliwrath": [
+  16,
+  16
+ ],
+ "clefairy": [
+  16,
+  16
+ ],
+ "pidgeot": [
+  16,
+  16
+ ],
+ "jigglypuff": [
+  16,
+  16
+ ],
+ "pidgey": [
+  16,
+  16
+ ],
+ "chansey": [
+  16,
+  16
+ ],
+ "omanyte": [
+  16,
+  16
+ ],
+ "kangaskhan": [
+  16,
+  16
+ ],
+ "pikachu": [
+  16,
+  16
+ ],
+ "psyduck": [
+  16,
+  16
+ ],
+ "nidoran_f": [
+  16,
+  16
+ ],
+ "nidoran_m": [
+  16,
+  16
+ ],
+ "nidorino": [
+  16,
+  16
+ ],
+ "meowth": [
+  16,
+  16
+ ],
+ "seel": [
+  16,
+  16
+ ],
+ "voltorb": [
+  16,
+  16
+ ],
+ "slowpoke": [
+  16,
+  16
+ ],
+ "slowbro": [
+  16,
+  16
+ ],
+ "machop": [
+  16,
+  16
+ ],
+ "wigglytuff": [
+  16,
+  16
+ ],
+ "doduo": [
+  16,
+  16
+ ],
+ "fearow": [
+  16,
+  16
+ ],
+ "machoke": [
+  16,
+  16
+ ],
+ "lapras": [
+  16,
+  16
+ ],
+ "zapdos": [
+  32,
+  32
+ ],
+ "moltres": [
+  32,
+  32
+ ],
+ "articuno": [
+  32,
+  32
+ ],
+ "mewtwo": [
+  16,
+  16
+ ],
+ "mew": [
+  16,
+  16
+ ],
+ "entei": [
+  16,
+  16
+ ],
+ "suicune": [
+  16,
+  16
+ ],
+ "raikou": [
+  16,
+  16
+ ],
+ "lugia": [
+  32,
+  32
+ ],
+ "ho_oh": [
+  32,
+  32
+ ],
+ "celebi": [
+  16,
+  16
+ ],
+ "kabuto": [
+  16,
+  16
+ ],
+ "deoxys_d": [
+  32,
+  32
+ ],
+ "deoxys_a": [
+  32,
+  32
+ ],
+ "deoxys_n": [
+  32,
+  32
+ ],
+ "ss_anne": [
+  128,
+  64
+ ]
+}

@@ -6,19 +6,24 @@ import re
 from pathlib import Path
 import firered_studio as studio
 import studio_layouts as layouts
+import studio_connections
+import studio_map_settings
 
 DIRECTIONS={'up':'down','down':'up','left':'right','right':'left'}
 def path():return studio.ROOT/'assets/editor/regions.json'
 
-def snapshot():
-    registry=studio.map_registry();overlays=layouts.document(studio.ROOT)['maps'];nodes=[]
+def snapshot(state=None):
+    registry=state['registry'] if state is not None else studio.map_registry()
+    overlays=state['overlays']['maps'] if state is not None else layouts.document(studio.ROOT)['maps'];nodes=[]
+    settings=state['tables']['map_settings'] if state is not None else studio_map_settings.document(studio.ROOT)['maps']
     index_path=studio.ROOT/'assets/maps/index.json'
     headers={m['name']:m for m in json.loads(index_path.read_text())['maps']} if index_path.exists() else {}
     for name,info in registry.items():
         layer=overlays.get(name,{})
-        events=json.loads(layer.get('events_json') or info['events'].read_text());template=info.get('template_map',name)
+        events=state['events'][name] if state is not None else json.loads(layer.get('events_json') or info['events'].read_text());template=info.get('template_map',name)
         outdoors=headers.get(template,{}).get('map_type') in ('MAP_TYPE_TOWN','MAP_TYPE_CITY','MAP_TYPE_ROUTE','MAP_TYPE_OCEAN_ROUTE') or template.startswith('Johto_') and info.get('show_map_name',False)
-        nodes.append(dict(id=name,width=layer.get('width',info['width']),height=layer.get('height',info['height']),custom=bool(info.get('template_map')),outdoors=outdoors,region='johto' if template.startswith('Johto_') else 'kanto',connections=events.get('connections',[]),warps=events.get('warps',[])))
+        if settings.get(name,{}).get('map_type') is not None:outdoors=settings[name]['map_type'] in ('MAP_TYPE_TOWN','MAP_TYPE_CITY','MAP_TYPE_ROUTE','MAP_TYPE_OCEAN_ROUTE')
+        nodes.append(dict(map_settings=copy.deepcopy(settings.get(name,{})),id=name,width=layer.get('width',info['width']),height=layer.get('height',info['height']),custom=bool(info.get('template_map')),outdoors=outdoors,region='johto' if template.startswith('Johto_') else 'kanto',connections=events.get('connections',[]),warps=events.get('warps',[])))
     raw=path().read_bytes() if path().exists() else b''
     revision=hashlib.sha256(raw+json.dumps(nodes,sort_keys=True).encode()+json.dumps(overlays,sort_keys=True).encode()).hexdigest()
     return nodes,revision
@@ -49,9 +54,9 @@ def defaults(nodes):
         regions.append(dict(id=id,name=name,positions=positions))
     return regions
 
-def read():
-    nodes,revision=snapshot();initial=defaults(nodes)
-    regions=json.loads(path().read_text())['regions'] if path().exists() else copy.deepcopy(initial)
+def read(state=None):
+    nodes,revision=snapshot(state);initial=defaults(nodes)
+    regions=copy.deepcopy(state['region_layout']['regions']) if state is not None and 'region_layout' in state else json.loads(path().read_text())['regions'] if path().exists() else copy.deepcopy(initial)
     known={n for r in regions for n in r['positions']}
     for source in initial:
         target=next((r for r in regions if r['id']==source['id']),None)
@@ -60,12 +65,11 @@ def read():
     links=[dict(source=n['id'],direction=c['direction'],target=c.get('map_name'),offset=c['offset']) for n in nodes for c in n['connections']]
     return dict(nodes=nodes,value=dict(regions=regions,links=links),revision=revision)
 
-def save(value,expected):
-    current=read()
-    if current['revision']!=expected:raise FileExistsError('地图或区域源已变化，请重新载入；整组未保存')
+def validate_layout(value,nodes):
     if not isinstance(value,dict) or not isinstance(value.get('regions'),list) or not 1<=len(value['regions'])<=64:raise ValueError('区域数量需要 1–64')
-    nodes={n['id']:n for n in current['nodes']};seen=set();region_ids=set()
+    seen=set();region_ids=set()
     for region in value['regions']:
+        if not isinstance(region,dict):raise ValueError('区域需要对象')
         id=region.get('id');name=region.get('name');positions=region.get('positions')
         if not isinstance(id,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',id) or id in region_ids:raise ValueError('区域标识重复或无效')
         region_ids.add(id)
@@ -75,22 +79,18 @@ def save(value,expected):
             if not isinstance(p,dict) or any(type(p.get(k)) is not int or abs(p[k])>10000 for k in ('x','y')):raise ValueError('地图位置应为 -10000 至 10000 的整数')
             seen.add(n)
     if seen!=set(nodes):raise ValueError('每张地图都应保留一个区域归属')
+
+def save(value,expected):
+    current=read()
+    if current['revision']!=expected:raise FileExistsError('地图或区域源已变化，请重新载入；整组未保存')
+    nodes={n['id']:n for n in current['nodes']}
+    validate_layout(value,nodes)
     links=value.get('links');grouped={n:[] for n in nodes};directions=set()
-    if not isinstance(links,list) or len(links)>len(nodes)*4:raise ValueError('连接列表无效')
-    previous={(l['source'],l['direction'],l['target'],l['offset']) for l in current['value']['links']}
+    if not isinstance(links,list) or len(links)>len(nodes)*255:raise ValueError('连接列表无效')
     for link in links:
-        a,b,d,o=link.get('source'),link.get('target'),link.get('direction'),link.get('offset')
-        if a not in nodes or d not in DIRECTIONS or type(o) is not int or abs(o)>255 or a==b:raise ValueError('地图连接方向、目标或偏移无效')
-        if (a,d) in directions:
-            actual=[l for l in links if l['source']==a and l['direction']==d]
-            original=[l for l in current['value']['links'] if l['source']==a and l['direction']==d]
-            if actual!=original:raise ValueError('新增通路时同一方向只能连接一张地图；原生多段连接可原样保留')
-        directions.add((a,d))
-        if (a,d,b,o) not in previous:
-            if b not in nodes:raise ValueError('连接目标地图不存在')
-            size='width' if d in ('up','down') else 'height'
-            if o>=nodes[a][size] or o+nodes[b][size]<=0:raise ValueError('连接边界没有重叠，请调整偏移')
-        grouped[a].append(dict(direction=d,offset=o,map_name=b))
+        if not isinstance(link,dict) or not isinstance(link.get('source'),str) or link['source'] not in nodes:raise ValueError('连接所属地图不存在')
+        grouped[link['source']].append(dict(direction=link.get('direction'),offset=link.get('offset'),map_name=link.get('target')))
+    for name,connections in grouped.items():studio_connections.validate(name,connections,nodes,nodes[name]['connections'])
     warp_updates=value.get('warps',{})
     if not isinstance(warp_updates,dict) or any(n not in nodes for n in warp_updates):raise ValueError('入口所属地图不存在')
     for name,warps in warp_updates.items():
@@ -108,8 +108,10 @@ def save(value,expected):
         info=registry[name];layout=layouts.effective(studio.ROOT,name,info);events=json.loads(layout.get('events_json') or info['events'].read_text());events['connections']=connections
         if name in warp_updates:events['warps']=warp_updates[name]
         existing=doc['maps'].get(name)
-        if studio.source_project(name) and (not existing or existing.get('source_project')):layout=dict(source_project=studio.source_project(name))
+        if studio.source_project(name) and not (existing or {}).get('cave_assets') and (not existing or existing.get('source_project')):layout=dict(source_project=studio.source_project(name))
         else:layout=dict(layout,tileset=layouts.signature(info))
+        import studio_map_delete
+        studio_map_delete.protect_destination(studio.ROOT,name,layout,events,doc)
         doc['maps'][name]=dict(layout,events_json=json.dumps(events,ensure_ascii=False))
     payloads={path():dict(version=1,regions=value['regions']),layouts.path(studio.ROOT):doc};backups={p:p.read_bytes() if p.exists() else None for p in payloads}
     try:
@@ -122,20 +124,23 @@ def save(value,expected):
         raise
     return read()
 
-# Region thumbnails use a shared atlas cache and skip the full editor payload.
+# Region previews keep native pixels: the canvas places every map at the same
+# tile scale, so reducing long maps first permanently loses terrain/NPC detail.
 # Keys include material and map revisions so an editor save cannot leave stale art.
 _ATLASES={}
 _THUMBNAILS={}
-def thumbnail(name):
+def thumbnail(name,info=None,layout=None):
     import base64,io
     from PIL import Image
-    info=studio.map_info(name);layout=layouts.effective(studio.ROOT,name,info)
-    art=layouts.signature(info);key=(str(studio.ROOT),name,studio.map_revision(info),art)
+    draft=layout is not None
+    info=studio.map_info(name) if info is None else info
+    layout=layouts.effective(studio.ROOT,name,info) if layout is None else layout
+    art=layouts.signature(info);key=(str(studio.ROOT),name,hashlib.sha256(json.dumps(layout,sort_keys=True).encode()).hexdigest() if draft else studio.map_revision(info),art)
     if key in _THUMBNAILS:return _THUMBNAILS[key]
-    atlas_key=(art,json.dumps([layout.get('extra',[]),layout.get('custom_tilesets',[])],sort_keys=True))
+    atlas_key=(art,json.dumps([layout.get('extra',[]),layout.get('custom_tilesets',[]),layout.get('cave_assets')],sort_keys=True))
     if atlas_key not in _ATLASES:
         if len(_ATLASES)>32:_ATLASES.clear()
-        _ATLASES[atlas_key]=studio.atlas(info,layout.get('extra'),mounts=layout.get('custom_tilesets'))[0]
+        _ATLASES[atlas_key]=studio.atlas(info,layout.get('extra'),mounts=layout.get('custom_tilesets'),cave_assets=layout.get('cave_assets'))[0]
     atlas=_ATLASES[atlas_key];w,h=layout['width'],layout['height'];image=Image.new('RGBA',(w*16,h*16),(38,49,57,255));tiles={}
     for i,block in enumerate(layout['blocks']):
         id=block&1023
@@ -144,8 +149,7 @@ def thumbnail(name):
     events=json.loads(layout.get('events_json') or info['events'].read_text())
     for npc in sorted(studio.studio_resources.npc_sprites(studio.ROOT,events),key=lambda n:n['y']):
         if npc.get('missing'):continue
-        sprite=Image.open(io.BytesIO(base64.b64decode(npc['image'].split(',',1)[1]))).convert('RGBA');image.alpha_composite(sprite,(npc['x']*16,npc['y']*16+16-npc['height']))
-    image.thumbnail((640,640),Image.Resampling.NEAREST)
+        sprite=Image.open(io.BytesIO(base64.b64decode(npc['image'].split(',',1)[1]))).convert('RGBA');image.alpha_composite(sprite,(npc['x']*16+(16-npc['width'])//2,npc['y']*16+16-npc['height']))
     if len(_THUMBNAILS)>256:_THUMBNAILS.clear()
     _THUMBNAILS[key]=studio.png(image)
     return _THUMBNAILS[key]

@@ -288,7 +288,7 @@ impl Instruction {
         }
     }
 
-    fn parse(name: &str) -> Option<Instruction> {
+    pub fn parse(name: &str) -> Option<Instruction> {
         use crate::movement::Emote as EmoteKind;
         use Instruction::*;
         let dir = |d: &str| match d {
@@ -426,6 +426,7 @@ impl Instruction {
 /// The extracted table: the shared `Common_Movement_*` sequences plus each
 /// map's own labels.
 pub struct MovementSet {
+    source_maps: std::collections::HashMap<String,std::collections::HashMap<String,Vec<String>>>,
     common: std::collections::HashMap<String, Vec<Instruction>>,
     maps: std::collections::HashMap<String, std::collections::HashMap<String, Vec<Instruction>>>,
 }
@@ -458,6 +459,7 @@ impl MovementSet {
                     )
                 })
                 .collect(),
+            source_maps:raw.maps,
         }
     }
 
@@ -473,6 +475,17 @@ impl MovementSet {
             return Some(seq);
         }
         self.common.get(label).map(|v| v.as_slice())
+    }
+
+    pub fn unchanged_local_sequence(&self,map:&str,label:&str,rows:&[String])->Option<&[Instruction]>{
+        if self.source_maps.get(map)?.get(label)?.as_slice()!=rows{return None;}
+        self.local_sequence(map,label)
+    }
+    pub fn local_sequence(&self,map:&str,label:&str)->Option<&[Instruction]>{
+        self.maps.get(map).and_then(|m|m.get(label)).map(Vec::as_slice)
+    }
+    pub fn common_sequence(&self,label:&str)->Option<&[Instruction]>{
+        self.common.get(label).map(Vec::as_slice)
     }
 
     /// Every label of a map (audit/tests).

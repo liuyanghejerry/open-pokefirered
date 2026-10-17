@@ -1,0 +1,173 @@
+[
+  {
+    "image_index": 1,
+    "table": "assets",
+    "id": "visual",
+    "kind": "sprites",
+    "item_id": "sprite",
+    "frame": 0,
+    "width": 8,
+    "height": 8,
+    "scale": 8,
+    "source": "current_unsaved_asset_snapshot",
+    "scope": "whole_selected_item_frame",
+    "transparency": "checkerboard is display-only; palette index 0 remains transparent",
+    "sha256": "b8362f8987e192949d8121a4a2f27510005771af62b2fd2b184c38b9f112f6e9"
+  },
+  {
+    "image_index": 2,
+    "table": "assets",
+    "id": "visual",
+    "kind": "sprite_sheet",
+    "item_id": "sprite",
+    "source": "current_unsaved_asset_snapshot",
+    "scope": "whole_selected_sprite_all_frames",
+    "width": 64,
+    "height": 24,
+    "scale": 4,
+    "columns": 2,
+    "rows": 1,
+    "frame_count": 2,
+    "selected_frame": 0,
+    "frame_rects": [
+      {
+        "frame": 0,
+        "x": 4,
+        "y": 12,
+        "width": 8,
+        "height": 8
+      },
+      {
+        "frame": 1,
+        "x": 36,
+        "y": 12,
+        "width": 8,
+        "height": 8
+      }
+    ],
+    "fps": 6,
+    "frame_order": "zero-based array order, row-major; labels and selected-frame star are display-only; no inferred direction or playback order",
+    "transparency": "checkerboard is display-only; palette index 0 remains transparent",
+    "sha256": "91aa027bbb3602e3eec4cefe449c1fa32183bace9feb0efce137d4ac9e343712"
+  },
+  {
+    "kind": "asset_overview",
+    "table": "assets",
+    "id": "visual",
+    "group": "tiles",
+    "source": "current_unsaved_asset_snapshot",
+    "scope": "all_items_in_group_first_sprite_frame",
+    "width": 40,
+    "height": 48,
+    "scale": 1,
+    "columns": 1,
+    "item_count": 1,
+    "items": [
+      {
+        "index": 0,
+        "item_id": "tile",
+        "x": 4,
+        "y": 12,
+        "width": 32,
+        "height": 32,
+        "source_width": 8,
+        "source_height": 8,
+        "frame": null,
+        "downsampled": false
+      }
+    ],
+    "notes": "Zero-based labels map to items. Sprites show frame 0 only. Thumbnails may be downsampled; use selected asset attachment and indexed source for exact edits. Checkerboard and labels are display-only. This does not authorize edits to other items.",
+    "sha256": "2a4faed39eaec982ce2cdfe99cd7d89b90743db657894a12d64b350274e54861",
+    "image_index": 3
+  },
+  {
+    "kind": "asset_overview",
+    "table": "assets",
+    "id": "visual",
+    "group": "metatiles",
+    "source": "current_unsaved_asset_snapshot",
+    "scope": "all_items_in_group_first_sprite_frame",
+    "width": 40,
+    "height": 48,
+    "scale": 1,
+    "columns": 1,
+    "item_count": 1,
+    "items": [
+      {
+        "index": 0,
+        "item_id": "meta",
+        "x": 4,
+        "y": 12,
+        "width": 32,
+        "height": 32,
+        "source_width": 16,
+        "source_height": 16,
+        "frame": null,
+        "downsampled": false
+      }
+    ],
+    "notes": "Zero-based labels map to items. Sprites show frame 0 only. Thumbnails may be downsampled; use selected asset attachment and indexed source for exact edits. Checkerboard and labels are display-only. This does not authorize edits to other items.",
+    "sha256": "65872d4766d2f7fe075fbfd740f0df3357fd43a077232dca60c69bfda42354de",
+    "image_index": 4
+  },
+  {
+    "kind": "asset_overview",
+    "table": "assets",
+    "id": "visual",
+    "group": "prefabs",
+    "source": "current_unsaved_asset_snapshot",
+    "scope": "all_items_in_group_first_sprite_frame",
+    "width": 72,
+    "height": 80,
+    "scale": 1,
+    "columns": 1,
+    "item_count": 1,
+    "items": [
+      {
+        "index": 0,
+        "item_id": "prefab",
+        "x": 4,
+        "y": 12,
+        "width": 64,
+        "height": 32,
+        "source_width": 32,
+        "source_height": 16,
+        "frame": null,
+        "downsampled": false
+      }
+    ],
+    "notes": "Zero-based labels map to items. Sprites show frame 0 only. Thumbnails may be downsampled; use selected asset attachment and indexed source for exact edits. Checkerboard and labels are display-only. This does not authorize edits to other items.",
+    "sha256": "479a5fe89ea410d200d04824f31f8b42ac34ae88b2b98e860d24467db34991b5",
+    "image_index": 5
+  },
+  {
+    "kind": "asset_overview",
+    "table": "assets",
+    "id": "visual",
+    "group": "sprites",
+    "source": "current_unsaved_asset_snapshot",
+    "scope": "all_items_in_group_first_sprite_frame",
+    "width": 72,
+    "height": 80,
+    "scale": 1,
+    "columns": 1,
+    "item_count": 1,
+    "items": [
+      {
+        "index": 0,
+        "item_id": "sprite",
+        "x": 4,
+        "y": 12,
+        "width": 64,
+        "height": 64,
+        "source_width": 8,
+        "source_height": 8,
+        "frame": 0,
+        "downsampled": false
+      }
+    ],
+    "notes": "Zero-based labels map to items. Sprites show frame 0 only. Thumbnails may be downsampled; use selected asset attachment and indexed source for exact edits. Checkerboard and labels are display-only. This does not authorize edits to other items.",
+    "sha256": "b0ceb3d886a5a50dfdc2ab6692b03bd941a9ea822c2168c5b26060ab5b101f23",
+    "image_index": 6
+  }
+]

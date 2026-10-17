@@ -1,0 +1,39 @@
+// Native tilemap entries: tile 0..191, flip bits 10/11, palette bank 0..4.
+export function drawCardLayoutEditor({editor,record,schema,art,helpers,submit}){
+ const {el,input,select,field,btn}=helpers,meta=schema.ui_card_layout;
+ const pixels=schema.trainer_card_tile_templates.BLUE_0.sprite.frames[0];
+ const replacements=new Map();for(const bundle of art?.tilesets||[])for(const sprite of bundle.sprites||[])if(sprite.resource?.kind==='trainer_card_tiles')replacements.set(sprite.resource.target,{pixels:sprite.frames[0],palette:bundle.palette});
+ const undo=[],redo=[];let mode='tiles',control='front_name',drag=null;const snapshot=()=>structuredClone({card_maps:record.card_maps,card_positions:record.card_positions||{}});const pos=key=>record.card_positions?.[key]||meta.positions[key];
+ const portrait=new Image();if(meta.portrait)portrait.src=meta.portrait;
+ let layer='front',tile=0,bank=0,flipX=false,flipY=false,stroke=null;
+ editor.replaceChildren();const enabled=input('','checkbox');enabled.checked=record.enabled;enabled.onchange=()=>record.enabled=enabled.checked;
+ editor.append(field('启用训练师卡图块布局',enabled),el('p','左侧绘制卡片，右侧选择原作图块。右键吸取，支持翻转和调色板组。背景、正面与背面独立；切换控件模式可调整文字与人物位置。'));
+ const workspace=el('div');workspace.className='start-menu-editor';const stage=el('section'),controls=el('section');workspace.append(stage,controls);editor.append(workspace);
+ const canvas=el('canvas');canvas.width=240;canvas.height=160;canvas.style.cssText='width:100%;image-rendering:pixelated;touch-action:none';canvas.setAttribute('aria-label','训练师卡布局画布');stage.append(canvas);
+ const layers=select([['background','背景'],['front','正面'],['back','背面']],layer);layers.onchange=()=>{layer=layers.value;paint();};controls.append(field('卡片图层',layers));
+ const modes=select([['tiles','图块绘制'],['controls','文字与人物位置']],'tiles');modes.onchange=()=>{mode=modes.value;paint();};controls.append(field('卡片编辑模式',modes));
+ const picks=select(Object.entries(meta.positions).map(([k,v])=>[k,v.label]),control);picks.onchange=()=>{control=picks.value;layer=control.startsWith('front_')?'front':'back';layers.value=layer;syncControls();paint();};controls.append(field('卡片控件',picks));
+ const coords={};for(const axis of ['x','y']){const f=input(pos(control)[axis],'number');coords[axis]=f;f.onchange=()=>{undo.push(snapshot());redo.length=0;const def=meta.positions[control],p={x:pos(control).x,y:pos(control).y};p[axis]=Math.max(0,Math.min((axis==='x'?240-def.width:160-def.height),Math.round(Number(f.value)||0)));record.card_positions||={};record.card_positions[control]=p;syncControls();paint();};controls.append(field('卡片控件 '+axis,f));}
+ function syncControls(){for(const a of ['x','y'])coords[a].value=pos(control)[a];}
+ controls.append(el('p','控件预览使用示例姓名和数值；调整位置不修改玩家数据。切换到控件模式后可拖动选中框。'));
+
+ const tiles=el('canvas');tiles.width=128;tiles.height=96;tiles.style.cssText='width:256px;image-rendering:pixelated';tiles.setAttribute('aria-label','训练师卡原作图块');controls.append(tiles);
+ const tileField=input(0,'number');tileField.min=0;tileField.max=191;tileField.onchange=()=>{tile=Math.max(0,Math.min(191,Math.floor(Number(tileField.value)||0)));sync();paint();};controls.append(field('图块编号',tileField));
+ const banks=select(Array.from({length:5},(_,i)=>[String(i),'调色板 '+i]),'0');banks.onchange=()=>{bank=Number(banks.value);paint();};controls.append(field('卡片调色板组',banks));
+ const fx=input('','checkbox'),fy=input('','checkbox');fx.onchange=()=>flipX=fx.checked;fy.onchange=()=>flipY=fy.checked;controls.append(field('水平翻转',fx),field('垂直翻转',fy));
+ function sync(){tileField.value=tile;banks.value=String(bank);fx.checked=flipX;fy.checked=flipY;}
+ function restore(from,to){if(!from.length)return;to.push(snapshot());Object.assign(record,from.pop());syncControls();paint();}
+ controls.append(btn('撤销布局修改',()=>restore(undo,redo)),btn('重做布局修改',()=>restore(redo,undo)));editor.append(btn('加入草稿',submit));
+ function drawTile(ctx,entry,dx,dy){const id=entry&1023,b=entry>>>12,replacement=replacements.get(`BLUE_${b}`),source=replacement?.pixels||pixels;for(let y=0;y<8;y++)for(let x=0;x<8;x++){const sx=entry&1024?7-x:x,sy=entry&2048?7-y:y,v=source[(Math.floor(id/16)*8+sy)*128+id%16*8+sx];if(v){ctx.fillStyle=replacement?replacement.palette[v]:meta.palettes[b*16+v];ctx.fillRect(dx+x,dy+y,1,1);}}}
+ function text(ctx,value,x,y){for(const ch of value){const g=schema.ui_font[ch];if(!g)continue;ctx.fillStyle='#636363';for(let yy=0;yy<16;yy++)for(let xx=0;xx<16;xx++)if(g.pixels[yy*16+xx]===1)ctx.fillRect(x+xx,y+yy,1,1);x+=g.width;}}
+ function drawControls(ctx){if(mode!=='controls'||layer==='background')return;const examples={front_name:'NAME: RED',front_id:'IDNo.12345',front_money:'MONEY          3000',front_dex:'POKEDEX         25',front_time:'TIME          12:34',back_name:'RED',back_hof:'HALL OF FAME DEBUT     12:34:56',back_links:'LINK BATTLES       W:  12 L:   3',back_trades:'POKEMON TRADES             25',back_union:'UNION TRADES & BATTLES      5',back_berry:'BERRY CRUSH              120'};
+ for(const [k,def]of Object.entries(meta.positions)){if(!k.startsWith(layer+'_'))continue;const p=pos(k);if(k==='front_portrait'){if(portrait.complete&&portrait.naturalWidth)ctx.drawImage(portrait,p.x,p.y);else{ctx.strokeStyle='#73938f';ctx.strokeRect(p.x,p.y,64,64);}}else text(ctx,examples[k]||def.label,p.x,p.y);if(k===control){ctx.strokeStyle='#ffae40';ctx.strokeRect(p.x+.5,p.y+.5,def.width-1,def.height-1);}}
+ }
+ function paint(){const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.fillStyle='#1b242c';ctx.fillRect(0,0,240,160);for(const key of layer==='background'?['background']:['background',layer])record.card_maps[key].forEach((e,i)=>drawTile(ctx,e,i%30*8,Math.floor(i/30)*8));ctx.strokeStyle='#15263444';for(let x=0;x<=240;x+=8){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,160);ctx.stroke();}for(let y=0;y<=160;y+=8){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(240,y);ctx.stroke();}
+ drawControls(ctx);
+ const tc=tiles.getContext('2d');tc.fillStyle='#1b242c';tc.fillRect(0,0,128,96);for(let i=0;i<192;i++)drawTile(tc,i|bank<<12,i%16*8,Math.floor(i/16)*8);tc.strokeStyle='#ffbf50';tc.strokeRect(tile%16*8+.5,Math.floor(tile/16)*8+.5,7,7);}
+ tiles.onclick=e=>{const r=tiles.getBoundingClientRect();tile=Math.min(191,Math.floor((e.clientY-r.top)*96/r.height/8)*16+Math.floor((e.clientX-r.left)*128/r.width/8));sync();paint();};
+ const cell=e=>{const r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*240/r.width/8),y=Math.floor((e.clientY-r.top)*160/r.height/8);return x>=0&&x<30&&y>=0&&y<20?y*30+x:null;};
+ function stamp(e){const i=cell(e);if(i===null)return;record.card_maps[layer][i]=tile|bank<<12|(flipX?1024:0)|(flipY?2048:0);paint();}
+ canvas.oncontextmenu=e=>e.preventDefault();canvas.onpointerdown=e=>{if(mode==='controls'){const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*240/r.width,y=(e.clientY-r.top)*160/r.height,p=pos(control),d=meta.positions[control];if(control.startsWith(layer+'_')&&x>=p.x&&x<p.x+d.width&&y>=p.y&&y<p.y+d.height){stroke=snapshot();drag={x:x-p.x,y:y-p.y};canvas.setPointerCapture(e.pointerId);}return;}const i=cell(e);if(i===null)return;if(e.button===2){const v=record.card_maps[layer][i];tile=v&1023;bank=v>>>12;flipX=!!(v&1024);flipY=!!(v&2048);sync();paint();return;}stroke=snapshot();canvas.setPointerCapture(e.pointerId);stamp(e);};canvas.onpointermove=e=>{if(drag){const r=canvas.getBoundingClientRect(),d=meta.positions[control];record.card_positions||={};record.card_positions[control]={x:Math.max(0,Math.min(240-d.width,Math.round((e.clientX-r.left)*240/r.width-drag.x))),y:Math.max(0,Math.min(160-d.height,Math.round((e.clientY-r.top)*160/r.height-drag.y)))};syncControls();paint();}else if(stroke)stamp(e);};canvas.onpointerup=canvas.onpointercancel=()=>{if(stroke&&JSON.stringify(stroke)!==JSON.stringify(snapshot())){undo.push(stroke);if(undo.length>60)undo.shift();redo.length=0;}stroke=null;drag=null;};portrait.onload=paint;paint();
+}

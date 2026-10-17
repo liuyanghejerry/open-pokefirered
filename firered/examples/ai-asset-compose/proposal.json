@@ -1,0 +1,18 @@
+{
+  "summary": "局部拼装提案已通过当前未保存快照的共享 preview 校验，未保存。",
+  "operations": [
+    {
+      "tool": "assets.compose",
+      "target": "compose-test",
+      "args_json": "{\"kind\":\"metatiles\",\"item\":\"floor\",\"cells\":[[3,{\"tile\":\"wood\",\"flip_x\":true}],[4,{\"tile\":\"wood\",\"flip_y\":true}]],\"properties\":{\"collision\":1}}"
+    },
+    {
+      "tool": "assets.compose",
+      "target": "compose-test",
+      "args_json": "{\"kind\":\"prefabs\",\"item\":\"house\",\"cells\":[[2,null]]}"
+    }
+  ],
+  "notes": [
+    "其余格子、属性、全部像素和调色板保持不变。"
+  ]
+}

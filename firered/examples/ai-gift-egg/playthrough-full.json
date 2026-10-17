@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "start": {
+    "map": "PalletTown",
+    "x": 8,
+    "y": 9,
+    "party": [
+      {
+        "species": "CHARMANDER",
+        "level": 20,
+        "moves": [
+          "GROWL"
+        ]
+      },
+      {
+        "species": "CHARMANDER",
+        "level": 20,
+        "moves": [
+          "GROWL"
+        ]
+      },
+      {
+        "species": "CHARMANDER",
+        "level": 20,
+        "moves": [
+          "GROWL"
+        ]
+      },
+      {
+        "species": "CHARMANDER",
+        "level": 20,
+        "moves": [
+          "GROWL"
+        ]
+      },
+      {
+        "species": "CHARMANDER",
+        "level": 20,
+        "moves": [
+          "GROWL"
+        ]
+      },
+      {
+        "species": "CHARMANDER",
+        "level": 20,
+        "moves": [
+          "GROWL"
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "kind": "face",
+      "direction": "up"
+    },
+    {
+      "kind": "tap",
+      "button": "A"
+    },
+    {
+      "kind": "wait",
+      "frames": 240
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "party": [
+          "CHARMANDER",
+          "CHARMANDER",
+          "CHARMANDER",
+          "CHARMANDER",
+          "CHARMANDER",
+          "CHARMANDER"
+        ],
+        "party_eggs": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "flags": {
+          "FLAG_STUDIO_AI_EGG_RECEIVED": false
+        },
+        "dialogue": "Please make room"
+      }
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "press_until",
+      "button": "A",
+      "limit": 600,
+      "expect": {
+        "party": [
+          "CHARMANDER",
+          "CHARMANDER",
+          "CHARMANDER",
+          "CHARMANDER",
+          "CHARMANDER",
+          "CHARMANDER"
+        ],
+        "party_eggs": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "flags": {
+          "FLAG_STUDIO_AI_EGG_RECEIVED": false
+        },
+        "idle": true
+      }
+    },
+    {
+      "kind": "reload"
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "party": [
+          "CHARMANDER",
+          "CHARMANDER",
+          "CHARMANDER",
+          "CHARMANDER",
+          "CHARMANDER",
+          "CHARMANDER"
+        ],
+        "party_eggs": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "flags": {
+          "FLAG_STUDIO_AI_EGG_RECEIVED": false
+        },
+        "idle": true
+      }
+    }
+  ]
+}

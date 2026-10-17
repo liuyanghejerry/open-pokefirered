@@ -1,0 +1,637 @@
+[
+  {
+    "features": [
+      "draw_batch",
+      "recolor",
+      "validate",
+      "tileset",
+      "reference",
+      "filmstrip"
+    ],
+    "headless": true,
+    "asepriteVersion": "1.3.18.6-dev",
+    "type": "hello",
+    "extensionVersion": "0.8.0",
+    "protocol": 1
+  },
+  {
+    "ok": true,
+    "id": "1",
+    "data": {
+      "height": 64,
+      "width": 64,
+      "id": 3,
+      "sprite": "Sprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "2",
+    "data": {
+      "colors": [
+        "#00000000",
+        "#401810",
+        "#406830",
+        "#709848",
+        "#c8d860",
+        "#f0f098",
+        "#fff0d0",
+        "#f0d0a0",
+        "#f88840",
+        "#804020",
+        "#ffffff"
+      ],
+      "size": 11,
+      "sprite": "Sprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "3",
+    "data": {
+      "layers": [
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 1,
+          "name": "Tail leaves",
+          "isTilemap": false
+        }
+      ],
+      "applied": 1,
+      "activeLayer": "Tail leaves",
+      "sprite": "Sprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "4",
+    "data": {
+      "colorsSnapped": [],
+      "layer": "Tail leaves",
+      "bounds": {
+        "x": 3,
+        "y": 48,
+        "height": 16,
+        "width": 25
+      },
+      "frame": 1,
+      "opsApplied": 1,
+      "pixelsChanged": 257,
+      "sprite": "Sprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "5",
+    "data": {
+      "layers": [
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 1,
+          "name": "Tail leaves",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 2,
+          "name": "Body and rump",
+          "isTilemap": false
+        }
+      ],
+      "applied": 1,
+      "activeLayer": "Body and rump",
+      "sprite": "Sprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "6",
+    "data": {
+      "colorsSnapped": [],
+      "layer": "Body and rump",
+      "bounds": {
+        "x": 16,
+        "y": 30,
+        "height": 34,
+        "width": 38
+      },
+      "frame": 1,
+      "opsApplied": 1,
+      "pixelsChanged": 1075,
+      "sprite": "Sprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "7",
+    "data": {
+      "layers": [
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 1,
+          "name": "Tail leaves",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 2,
+          "name": "Body and rump",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 3,
+          "name": "Head rear silhouette",
+          "isTilemap": false
+        }
+      ],
+      "applied": 1,
+      "activeLayer": "Head rear silhouette",
+      "sprite": "Sprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "8",
+    "data": {
+      "colorsSnapped": [],
+      "layer": "Head rear silhouette",
+      "bounds": {
+        "x": 19,
+        "y": 14,
+        "height": 27,
+        "width": 35
+      },
+      "frame": 1,
+      "opsApplied": 1,
+      "pixelsChanged": 654,
+      "sprite": "Sprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "9",
+    "data": {
+      "layers": [
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 1,
+          "name": "Tail leaves",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 2,
+          "name": "Body and rump",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 3,
+          "name": "Head rear silhouette",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 4,
+          "name": "Leaf crest",
+          "isTilemap": false
+        }
+      ],
+      "applied": 1,
+      "activeLayer": "Leaf crest",
+      "sprite": "Sprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "10",
+    "data": {
+      "colorsSnapped": [],
+      "layer": "Leaf crest",
+      "bounds": {
+        "x": 17,
+        "y": 3,
+        "height": 18,
+        "width": 27
+      },
+      "frame": 1,
+      "opsApplied": 1,
+      "pixelsChanged": 273,
+      "sprite": "Sprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "11",
+    "data": {
+      "layers": [
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 1,
+          "name": "Tail leaves",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 2,
+          "name": "Body and rump",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 3,
+          "name": "Head rear silhouette",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 4,
+          "name": "Leaf crest",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 5,
+          "name": "Far cheek and beak",
+          "isTilemap": false
+        }
+      ],
+      "applied": 1,
+      "activeLayer": "Far cheek and beak",
+      "sprite": "Sprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "12",
+    "data": {
+      "colorsSnapped": [],
+      "layer": "Far cheek and beak",
+      "bounds": {
+        "x": 45,
+        "y": 24,
+        "height": 15,
+        "width": 15
+      },
+      "frame": 1,
+      "opsApplied": 1,
+      "pixelsChanged": 112,
+      "sprite": "Sprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "13",
+    "data": {
+      "layers": [
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 1,
+          "name": "Tail leaves",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 2,
+          "name": "Body and rump",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 3,
+          "name": "Head rear silhouette",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 4,
+          "name": "Leaf crest",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 5,
+          "name": "Far cheek and beak",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 6,
+          "name": "Near wing feather clusters",
+          "isTilemap": false
+        }
+      ],
+      "applied": 1,
+      "activeLayer": "Near wing feather clusters",
+      "sprite": "Sprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "14",
+    "data": {
+      "colorsSnapped": [],
+      "layer": "Near wing feather clusters",
+      "bounds": {
+        "x": 16,
+        "y": 35,
+        "height": 29,
+        "width": 29
+      },
+      "frame": 1,
+      "opsApplied": 1,
+      "pixelsChanged": 551,
+      "sprite": "Sprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "15",
+    "data": {
+      "path": "/tmp/spring-finch-back-aseprite-v1/artwork.aseprite",
+      "id": 3,
+      "sprite": "artwork.aseprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "16",
+    "data": {
+      "op": "png",
+      "frameCount": 1,
+      "files": [
+        "/tmp/spring-finch-back-aseprite-v1/artwork.png"
+      ],
+      "frame": 1,
+      "height": 64,
+      "width": 64,
+      "sprite": "artwork.aseprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "17",
+    "data": {
+      "sourceHeight": 64,
+      "scale": 6,
+      "height": 384,
+      "width": 384,
+      "sourceWidth": 64,
+      "sprite": "artwork.aseprite"
+    }
+  },
+  {
+    "ok": true,
+    "id": "18",
+    "data": {
+      "frameCount": 1,
+      "layers": [
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 1,
+          "name": "Tail leaves",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 2,
+          "name": "Body and rump",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 3,
+          "name": "Head rear silhouette",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 4,
+          "name": "Leaf crest",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 5,
+          "name": "Far cheek and beak",
+          "isTilemap": false
+        },
+        {
+          "visible": true,
+          "isGroup": false,
+          "editable": true,
+          "cels": [
+            1
+          ],
+          "opacity": 255,
+          "blendMode": "3",
+          "index": 6,
+          "name": "Near wing feather clusters",
+          "isTilemap": false
+        }
+      ],
+      "modified": false,
+      "activeLayer": "Near wing feather clusters",
+      "tags": [],
+      "width": 64,
+      "activeFrame": 1,
+      "filename": "/tmp/spring-finch-back-aseprite-v1/artwork.aseprite",
+      "id": 3,
+      "frames": [
+        {
+          "durationMs": 100,
+          "number": 1
+        }
+      ],
+      "palette": [
+        "#00000000",
+        "#401810",
+        "#406830",
+        "#709848",
+        "#c8d860",
+        "#f0f098",
+        "#fff0d0",
+        "#f0d0a0",
+        "#f88840",
+        "#804020",
+        "#ffffff"
+      ],
+      "colorMode": "rgb",
+      "name": "artwork.aseprite",
+      "height": 64
+    }
+  }
+]

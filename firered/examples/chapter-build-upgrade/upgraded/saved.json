@@ -1,0 +1,19 @@
+{
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "1f3ef099d2ba31567f65d4ef3ff6d06f7357884e0fcba0e5a939ce9449e01eed"
+      }
+    ]
+  },
+  "animation_probes": [
+    "STUDIO_SPRING_GUST"
+  ],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "Original AI region operations unchanged; appended handwritten species rename for cross-build migration verification."
+  ]
+}

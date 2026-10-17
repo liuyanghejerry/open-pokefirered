@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "start": {
+    "map": "PalletTown",
+    "x": 3,
+    "y": 11
+  },
+  "steps": [
+    {
+      "kind": "assert",
+      "expect": {
+        "npcs": {
+          "LOCALID_PALLET_SIGN_LADY": {
+            "sprite": "studio_image_gardener",
+            "frames": 3,
+            "hidden": false
+          }
+        }
+      }
+    },
+    {
+      "kind": "face",
+      "direction": "up"
+    },
+    {
+      "kind": "tap",
+      "button": "A"
+    },
+    {
+      "kind": "wait",
+      "frames": 180
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "dialogue": "The image draft is now in the game."
+      }
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "tap",
+      "button": "A"
+    },
+    {
+      "kind": "wait",
+      "frames": 60
+    },
+    {
+      "kind": "reload"
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "npcs": {
+          "LOCALID_PALLET_SIGN_LADY": {
+            "sprite": "studio_image_gardener",
+            "frames": 3,
+            "hidden": false
+          }
+        }
+      }
+    },
+    {
+      "kind": "screenshot"
+    }
+  ]
+}

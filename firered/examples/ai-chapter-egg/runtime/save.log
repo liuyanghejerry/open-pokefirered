@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "/home/jerry/develop/.studio-proposal-4ach0b2u/firered/tools/check_studio_proposal_runtime.py", line 266, in <module>
+    main()
+    ~~~~^^
+  File "/home/jerry/develop/.studio-proposal-4ach0b2u/firered/tools/check_studio_proposal_runtime.py", line 258, in main
+    worker(args.proposal, args.context, args.output / 'saved.json', args.scenario, args.opponent_status_probe, args.opponent_hp_probe, args.trainer_lifecycle_probe, args.rematch_probe, args.healing_status_probe)
+    ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/develop/.studio-proposal-4ach0b2u/firered/tools/check_studio_proposal_runtime.py", line 86, in worker
+    preview = content.preview(plan, context)
+  File "/home/jerry/develop/.studio-proposal-4ach0b2u/firered/tools/studio_content_tools.py", line 419, in preview
+    if current['revision']!=data['revision']:raise FileExistsError(f'{table}:{id} 源版本已变化，请重新载入')
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileExistsError: project:content 源版本已变化，请重新载入

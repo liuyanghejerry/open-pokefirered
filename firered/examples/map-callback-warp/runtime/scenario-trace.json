@@ -1,0 +1,1152 @@
+[
+  {
+    "bag": [
+      [
+        "POTION",
+        3
+      ],
+      [
+        "ANTIDOTE",
+        2
+      ],
+      [
+        "PARALYZE_HEAL",
+        1
+      ],
+      [
+        "POKE_BALL",
+        5
+      ]
+    ],
+    "banner": null,
+    "battle": false,
+    "battle_enemy": null,
+    "battle_message": null,
+    "battle_phase": null,
+    "defeated": [],
+    "dialogue": null,
+    "diploma_open": false,
+    "flags": [
+      "oak_intro_seen",
+      "pika_intro_seen",
+      "starter_chosen"
+    ],
+    "interface_open": false,
+    "map": "Studio_AI_CallbackRoom",
+    "map_label": "STUDIO AI CALLBACK ROOM",
+    "map_section": null,
+    "menu": null,
+    "menu_item": null,
+    "menu_message": null,
+    "menu_region": null,
+    "npcs": {},
+    "party": [
+      [
+        "CHARMANDER",
+        18
+      ]
+    ],
+    "party_abilities": [
+      "BLAZE"
+    ],
+    "party_eggs": [
+      false
+    ],
+    "party_hp_full": [
+      true
+    ],
+    "party_moves": [
+      [
+        [
+          "SCRATCH",
+          35
+        ],
+        [
+          "GROWL",
+          40
+        ]
+      ]
+    ],
+    "pc_count": 0,
+    "pc_eggs": 0,
+    "result": 0,
+    "script": "Studio_AI_CallbackRoom_on_load",
+    "tile": [
+      3,
+      3
+    ],
+    "world_region": "kanto"
+  },
+  {
+    "action": {
+      "frames": 120,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "LavenderTown_VolunteerPokemonHouse",
+      "map_label": "LAVENDER TOWN VOLUNTEER POKEMON HOUSE",
+      "map_section": "LAVENDER_TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "mr_fuji",
+          "tile": [
+            3,
+            3
+          ]
+        },
+        "2": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "nidorino",
+          "tile": [
+            1,
+            4
+          ]
+        },
+        "3": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "psyduck",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "little_boy",
+          "tile": [
+            9,
+            5
+          ]
+        },
+        "5": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "youngster",
+          "tile": [
+            3,
+            5
+          ]
+        },
+        "6": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "little_girl",
+          "tile": [
+            7,
+            2
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        4,
+        7
+      ],
+      "world_region": "kanto"
+    },
+    "step": 0
+  },
+  {
+    "action": {
+      "expect": {
+        "idle": true,
+        "map": "LavenderTown_VolunteerPokemonHouse",
+        "tile": [
+          4,
+          7
+        ],
+        "vars": {
+          "VAR_STUDIO_CB_FRAME": 0,
+          "VAR_STUDIO_CB_RESUME": 0,
+          "VAR_STUDIO_DEST_PHASE": 2,
+          "VAR_STUDIO_DEST_VISITS": 1,
+          "VAR_STUDIO_ORIGIN_SAW": 2
+        }
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "LavenderTown_VolunteerPokemonHouse",
+      "map_label": "LAVENDER TOWN VOLUNTEER POKEMON HOUSE",
+      "map_section": "LAVENDER_TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "mr_fuji",
+          "tile": [
+            3,
+            3
+          ]
+        },
+        "2": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "nidorino",
+          "tile": [
+            1,
+            4
+          ]
+        },
+        "3": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "psyduck",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "little_boy",
+          "tile": [
+            9,
+            5
+          ]
+        },
+        "5": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "youngster",
+          "tile": [
+            3,
+            5
+          ]
+        },
+        "6": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "little_girl",
+          "tile": [
+            7,
+            2
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        4,
+        7
+      ],
+      "world_region": "kanto"
+    },
+    "step": 1
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "LavenderTown_VolunteerPokemonHouse",
+      "map_label": "LAVENDER TOWN VOLUNTEER POKEMON HOUSE",
+      "map_section": "LAVENDER_TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "mr_fuji",
+          "tile": [
+            3,
+            3
+          ]
+        },
+        "2": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "nidorino",
+          "tile": [
+            1,
+            4
+          ]
+        },
+        "3": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "psyduck",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "little_boy",
+          "tile": [
+            9,
+            5
+          ]
+        },
+        "5": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "youngster",
+          "tile": [
+            3,
+            5
+          ]
+        },
+        "6": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "little_girl",
+          "tile": [
+            7,
+            2
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        4,
+        7
+      ],
+      "world_region": "kanto"
+    },
+    "step": 2
+  },
+  {
+    "action": {
+      "kind": "reload"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "LavenderTown_VolunteerPokemonHouse",
+      "map_label": "LAVENDER TOWN VOLUNTEER POKEMON HOUSE",
+      "map_section": "LAVENDER_TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {},
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": "Studio_Dest_Transition",
+      "tile": [
+        4,
+        7
+      ],
+      "world_region": "kanto"
+    },
+    "step": 3
+  },
+  {
+    "action": {
+      "frames": 120,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "LavenderTown_VolunteerPokemonHouse",
+      "map_label": "LAVENDER TOWN VOLUNTEER POKEMON HOUSE",
+      "map_section": "LAVENDER_TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "mr_fuji",
+          "tile": [
+            3,
+            3
+          ]
+        },
+        "2": {
+          "facing": "right",
+          "flip": true,
+          "frame": 2,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "nidorino",
+          "tile": [
+            1,
+            4
+          ]
+        },
+        "3": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "psyduck",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "little_boy",
+          "tile": [
+            9,
+            5
+          ]
+        },
+        "5": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "youngster",
+          "tile": [
+            3,
+            5
+          ]
+        },
+        "6": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "little_girl",
+          "tile": [
+            7,
+            2
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        4,
+        7
+      ],
+      "world_region": "kanto"
+    },
+    "step": 4
+  },
+  {
+    "action": {
+      "expect": {
+        "idle": true,
+        "map": "LavenderTown_VolunteerPokemonHouse",
+        "tile": [
+          4,
+          7
+        ],
+        "vars": {
+          "VAR_STUDIO_CB_FRAME": 0,
+          "VAR_STUDIO_CB_RESUME": 0,
+          "VAR_STUDIO_DEST_PHASE": 2,
+          "VAR_STUDIO_DEST_VISITS": 2,
+          "VAR_STUDIO_ORIGIN_SAW": 2
+        }
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "LavenderTown_VolunteerPokemonHouse",
+      "map_label": "LAVENDER TOWN VOLUNTEER POKEMON HOUSE",
+      "map_section": "LAVENDER_TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "mr_fuji",
+          "tile": [
+            3,
+            3
+          ]
+        },
+        "2": {
+          "facing": "right",
+          "flip": true,
+          "frame": 2,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "nidorino",
+          "tile": [
+            1,
+            4
+          ]
+        },
+        "3": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "psyduck",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "little_boy",
+          "tile": [
+            9,
+            5
+          ]
+        },
+        "5": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "youngster",
+          "tile": [
+            3,
+            5
+          ]
+        },
+        "6": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "little_girl",
+          "tile": [
+            7,
+            2
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        4,
+        7
+      ],
+      "world_region": "kanto"
+    },
+    "step": 5
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "LavenderTown_VolunteerPokemonHouse",
+      "map_label": "LAVENDER TOWN VOLUNTEER POKEMON HOUSE",
+      "map_section": "LAVENDER_TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "menu_region": null,
+      "npcs": {
+        "1": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "mr_fuji",
+          "tile": [
+            3,
+            3
+          ]
+        },
+        "2": {
+          "facing": "right",
+          "flip": true,
+          "frame": 2,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "nidorino",
+          "tile": [
+            1,
+            4
+          ]
+        },
+        "3": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 3,
+          "hidden": false,
+          "sprite": "psyduck",
+          "tile": [
+            9,
+            6
+          ]
+        },
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "little_boy",
+          "tile": [
+            9,
+            5
+          ]
+        },
+        "5": {
+          "facing": "left",
+          "flip": false,
+          "frame": 2,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "youngster",
+          "tile": [
+            3,
+            5
+          ]
+        },
+        "6": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "little_girl",
+          "tile": [
+            7,
+            2
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "pc_count": 0,
+      "pc_eggs": 0,
+      "result": 0,
+      "script": null,
+      "tile": [
+        4,
+        7
+      ],
+      "world_region": "kanto"
+    },
+    "step": 6
+  }
+]

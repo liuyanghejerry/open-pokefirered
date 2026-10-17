@@ -1,0 +1,10 @@
+{
+  "summary": "人工隔离验收：落洞脚本传送后记录标志，验证编辑内容保存和续执行",
+  "operations": [
+    {
+      "tool": "content.batch",
+      "target": "project",
+      "args_json": "{\"operations\": [{\"action\": \"put\", \"table\": \"scripts\", \"id\": \"FourIsland_IcefallCave_1F_OnFrame\", \"value\": {\"gap\": null, \"runnable\": true, \"stmts\": {\"FourIsland_IcefallCave_1F_EventScript_FallDownHole\": [[\"lockall\", []], [\"delay\", [\"20\"]], [\"applymovement\", [\"LOCALID_PLAYER\", \"FourIsland_IcefallCave_1F_Movement_SetInvisible\"]], [\"waitmovement\", [\"0\"]], [\"playse\", [\"SE_FALL\"]], [\"delay\", [\"60\"]], [\"warphole\", [\"MAP_FOUR_ISLAND_ICEFALL_CAVE_B1F\"]], [\"waitstate\", []], [\"setvar\", [\"VAR_STUDIO_ICEFALL_EDITED\", \"73\"]], [\"releaseall\", []], [\"end\", []]], \"FourIsland_IcefallCave_1F_OnFrame\": [[\"map_script_2\", [\"VAR_TEMP_1\", \"1\", \"FourIsland_IcefallCave_1F_EventScript_FallDownHole\"]], [\"lockall\", []], [\"delay\", [\"20\"]], [\"applymovement\", [\"LOCALID_PLAYER\", \"FourIsland_IcefallCave_1F_Movement_SetInvisible\"]], [\"waitmovement\", [\"0\"]], [\"playse\", [\"SE_FALL\"]], [\"delay\", [\"60\"]], [\"warphole\", [\"MAP_FOUR_ISLAND_ICEFALL_CAVE_B1F\"]], [\"waitstate\", []], [\"releaseall\", []], [\"end\", []]]}}}]}"
+    }
+  ]
+}

@@ -228,6 +228,7 @@ pub(crate) fn ability_dmg_mult(
     def_mon: &firered_data::Mon,
     mv: &firered_data::MoveData,
     def_status: StatusCondition,
+    weather: u8,
 ) -> u32 {
     let physical = is_physical(mv);
     let mut m: u32 = 100;
@@ -248,7 +249,8 @@ pub(crate) fn ability_dmg_mult(
     {
         m = m * 67 / 100;
     }
-    m
+    let m = firered_data::studio_abilities::damage_percent(m, atk_mon, def_mon, mv, physical, weather);
+    firered_data::studio_items::held_damage_percent(m, atk_mon, def_mon, mv, physical, weather)
 }
 
 /// `gWishFutureKnock.futureSightDmg` — the damage FUTURE_SIGHT / DOOM_DESIRE
@@ -269,7 +271,7 @@ pub(crate) fn ability_dmg_mult(
 /// moves here are PSYCHIC and STEEL. Helping Hand ×1.5 is the one the caller
 /// supplies — `gProtectStructs[gBattlerAttacker].helpingHand`, a doubles-only
 /// field with no writer in the singles engine (:8562-8563).
-fn future_attack_damage(
+pub(crate) fn future_attack_damage(
     dex: &Pokedex,
     chart: &TypeChart,
     atk: &Mon,
@@ -281,6 +283,7 @@ fn future_attack_damage(
     mv: &firered_data::MoveData,
     helping_hand: bool,
     screen_half: bool,
+    weather: u8,
 ) -> u16 {
     let mut mv_use = mv.clone();
     if atk.hp as u32 * 3 <= atk.max_hp as u32 {
@@ -305,7 +308,7 @@ fn future_attack_damage(
         def_stages,
         &mv_use,
     );
-    let mut dmg = base as u32 * ability_dmg_mult(atk, def, &mv_use, def_status) / 100;
+    let mut dmg = base as u32 * ability_dmg_mult(atk, def, &mv_use, def_status, weather) / 100;
     if screen_half {
         dmg = (dmg / 2).max(1);
     }
@@ -507,8 +510,11 @@ fn ability_encouraged(ability: &str) -> bool {
 /// `AI_itemFlags` for a cure item (battle_ai_switch_items.c:602-631): which
 /// of the statuses the item's ITEM3 bits cover the mon actually has.
 pub fn ai_cure_flags(name: &str, status: StatusCondition) -> u8 {
+    ai_cure_flags_for(Pokedex::shared(),name,status)
+}
+pub fn ai_cure_flags_for(dex:&Pokedex,name: &str, status: StatusCondition) -> u8 {
     use crate::bag_use::CureSpec;
-    let Some(spec) = crate::bag_use::cure_spec(name) else { return 0 };
+    let Some(spec) = crate::bag_use::cure_spec_with_effect(name,dex.item_effect(name)) else { return 0 };
     let covers = |kind: &str| match spec {
         CureSpec::All => true,
         CureSpec::Single(k) => k == kind,
@@ -529,10 +535,13 @@ pub fn ai_cure_flags(name: &str, status: StatusCondition) -> u8 {
 /// `AI_itemFlags` for an X item (battle_ai_switch_items.c:632-654) — the
 /// LOWEST set bit is the stat the message names.
 pub fn ai_x_stat_flags(name: &str) -> u8 {
+    ai_x_stat_flags_for(Pokedex::shared(),name)
+}
+pub fn ai_x_stat_flags_for(dex:&Pokedex,name: &str) -> u8 {
     if name == "DIRE_HIT" {
         return ai_item_flags::DIRE_HIT;
     }
-    match crate::bag_use::x_stat_kind(name) {
+    match crate::bag_use::x_stat_kind_with_effect(name,dex.item_effect(name)) {
         Some(StatKind::Attack) => ai_item_flags::X_ATTACK,
         Some(StatKind::Defense) => ai_item_flags::X_DEFEND,
         Some(StatKind::Speed) => ai_item_flags::X_SPEED,
@@ -641,19 +650,22 @@ pub fn ai_item_type_of(name: &str, item: &firered_data::items::ItemData) -> AiIt
 }
 
 fn ai_item_type(name: &str, _item: &firered_data::items::ItemData) -> AiItemType {
-    if name == "FULL_RESTORE" {
+    ai_item_type_for(Pokedex::shared(),name)
+}
+pub fn ai_item_type_for(dex:&Pokedex,name:&str)->AiItemType {
+    if name == "FULL_RESTORE" && dex.item_effect(name).is_none() {
         return AiItemType::FullRestore;
     }
-    if crate::bag_use::hp_heal(name).is_some() {
+    if crate::bag_use::hp_heal_with_effect(name,dex.item_effect(name)).is_some() {
         return AiItemType::HealHp;
     }
-    if crate::bag_use::cure_spec(name).is_some() {
+    if crate::bag_use::cure_spec_with_effect(name,dex.item_effect(name)).is_some() {
         return AiItemType::CureCondition;
     }
-    if crate::bag_use::x_stat_kind(name).is_some() || name == "DIRE_HIT" {
+    if crate::bag_use::x_stat_kind_with_effect(name,dex.item_effect(name)).is_some() || (name == "DIRE_HIT" && dex.item_effect(name).is_none()) {
         return AiItemType::XStat;
     }
-    if name == "GUARD_SPEC" {
+    if name == "GUARD_SPEC" && dex.item_effect(name).is_none() {
         return AiItemType::GuardSpec;
     }
     AiItemType::NotRecognizable
@@ -704,7 +716,7 @@ fn semi_invul_bonus(move_name: &str, locked: Option<&str>) -> u32 {
 /// ability, stat stages and moves (5 PP each) — decomp
 /// Cmd_transformdataexecution byte-copies the BattlePokemon up to the PP
 /// block; types/ability/stages follow the documented Gen3 behaviour.
-fn apply_transform(user: &mut Mon, user_stages: &mut StatStages, target: &Mon, target_stages: &StatStages) {
+pub(crate) fn apply_transform(user: &mut Mon, user_stages: &mut StatStages, target: &Mon, target_stages: &StatStages) {
     user.species = target.species.clone();
     user.attack = target.attack;
     user.defense = target.defense;
@@ -2382,6 +2394,14 @@ pub fn magnitude_number(power: u16) -> u8 {
 
 #[derive(Clone)]
 pub enum Step {
+    /// Presentation identity, independent of the already planned replacement.
+    EnemyDisplay { mon: Mon, status: StatusCondition, reset_hp: bool },
+    /// Display-only HP timeline for a planned multi-hit strike. Never changes Mon HP.
+    StrikeHp { enemy: bool, before: u16, after: u16 },
+    /// A post-hit HP change displayed with its own message.
+    ChangeHp { enemy: bool, before: u16, after: u16 },
+    /// Hold the attacker before its contact reaction is presented.
+    HoldHp { enemy: bool, hp: u16 },
     /// A mon is immobilized (sleep/freeze/paralysis) and loses its strike.
     Immobile { is_player: bool, reason: &'static str },
     /// A mon uses a move: damage / stat / status outcome.
@@ -2610,7 +2630,10 @@ pub struct AiItemContext<'a> {
 /// order, apply the budget rule and each item class's own trigger, and return
 /// the slot it would spend. No RNG — every branch is a threshold.
 pub fn should_use_item(ctx: &AiItemContext) -> Option<(usize, AiItemType)> {
-    let db = firered_data::ItemDb::load();
+    should_use_item_for(Pokedex::shared(),ctx)
+}
+pub fn should_use_item_for(dex:&Pokedex,ctx:&AiItemContext)->Option<(usize,AiItemType)> {
+    let db = dex.items();
     let items_no = ctx.slots.no() as i32;
     for i in 0..MAX_TRAINER_ITEMS {
         // :578 — later slots are only worth spending while the party is
@@ -2619,8 +2642,8 @@ pub fn should_use_item(ctx: &AiItemContext) -> Option<(usize, AiItemType)> {
             continue;
         }
         let Some(name) = ctx.slots.name(i).map(|n| n.to_string()) else { continue };
-        let Some(item) = db.get(&name) else { continue };
-        let kind = ai_item_type(&name, &item);
+        let Some(_item) = db.get(&name) else { continue };
+        let kind = ai_item_type_for(dex,&name);
         let hp = ctx.mon.hp;
         let max_hp = ctx.mon.max_hp.max(1);
         let should_use = match kind {
@@ -2629,7 +2652,7 @@ pub fn should_use_item(ctx: &AiItemContext) -> Option<(usize, AiItemType)> {
             // :594-601 — AI_ITEM_HEAL_HP: below a quarter, or the wound is
             // bigger than the potion (the ROM's own, backwards-looking test:
             // `maxHP - hp > itemEffects[paramOffset]`).
-            AiItemType::HealHp => match crate::bag_use::hp_heal(&name) {
+            AiItemType::HealHp => match crate::bag_use::hp_heal_with_effect(&name,dex.item_effect(&name)) {
                 None => false,
                 Some(spec) => {
                     let healed = match spec {
@@ -2641,7 +2664,7 @@ pub fn should_use_item(ctx: &AiItemContext) -> Option<(usize, AiItemType)> {
             },
             // :602-631 — AI_ITEM_CURE_CONDITION: any status the item's ITEM3
             // bits cover (the flags pick the message).
-            AiItemType::CureCondition => ai_cure_flags(&name, ctx.status) != 0,
+            AiItemType::CureCondition => ai_cure_flags_for(dex,&name, ctx.status) != 0,
             // :632-654 — AI_ITEM_X_STAT / GUARD_SPEC only on the first turn.
             AiItemType::XStat => ctx.first_turn,
             AiItemType::GuardSpec => ctx.first_turn && ctx.mist == 0,
@@ -2659,9 +2682,8 @@ pub fn should_use_item(ctx: &AiItemContext) -> Option<(usize, AiItemType)> {
 /// (`PokemonUseItemEffects`) on a copy of the battler, with the battle-side
 /// status mirror folded in first (mid-battle that mirror is the live status).
 /// `None` = the table refused and the tray keeps the item.
-pub fn apply_ai_medicine(name: &str, mon: &Mon, status: StatusCondition) -> Option<Mon> {
-    let growth = firered_data::Growth::load();
-    let dex = Pokedex::load();
+pub fn apply_ai_medicine(dex: &Pokedex, name: &str, mon: &Mon, status: StatusCondition) -> Option<Mon> {
+    let growth = dex.growth();
     let mut copy = mon.clone();
     copy.status = status_option(status);
     match crate::bag_use::apply_item_to_pokemon(name, &mut copy, &growth, &dex) {
@@ -2881,6 +2903,13 @@ struct FutureShot {
 }
 
 pub struct Battle {
+    studio_habitats:std::sync::Arc<firered_data::dex_habitats::DexHabitats>,
+    studio_cries:std::sync::Arc<firered_data::studio_audio::PreviewCries>,
+    studio_cry_sources:std::sync::Arc<std::collections::BTreeMap<String,String>>,
+    studio_items:Option<std::sync::Arc<firered_data::ItemDb>>,
+    studio_item_effects:std::sync::Arc<firered_data::studio_items::PreviewEffects>,
+    pub(crate) studio_icons:Option<std::sync::Arc<firered_data::IconDb>>,
+    growth:std::sync::Arc<firered_data::Growth>,
     pub player: Mon,
     /// (max PP, `TYPE_*`) per player move, captured at construction (the
     /// move-select window prints both; `Mon` only carries the current PP).
@@ -2951,6 +2980,15 @@ pub struct Battle {
     /// spends one on the rules in `ShouldUseItem`
     /// (battle_ai_switch_items.c:562-674).
     pub trainer_items: TrainerItems,
+    /// Tower spirit battles dodge every ball, even after the Scope reveals them.
+    pub ghost_battle: bool,
+    /// The unidentified Tower ghost cannot exchange moves or reveal its species.
+    pub ghost_concealed: bool,
+    /// StartMarowakBattle returns a Boolean result instead of the usual outcome ID.
+    pub marowak_event: bool,
+    // 1 greeting, 2 Scope text, 3 mosaic transformation, 4 identity text.
+    ghost_reveal_stage: u8,
+    ghost_reveal_frame: u32,
     /// Safari Zone mode: no FIGHT/SWITCH — THROW BALL / RUN only.
     pub safari: bool,
     /// Safari Zone bounce-escape chance (%) — per species
@@ -2997,6 +3035,9 @@ pub struct Battle {
     /// the player's box before the foe's own move played (docs/regression-
     /// m1014 §1.4).
     hp_hold_recoil: [bool; 2],
+    strike_hp_target: Option<(bool,u16)>,
+    hp_timeline_active: bool,
+    enemy_display: Option<(Mon, StatusCondition)>,
     /// The side whose strike animation is running (it catches up when the
     /// animation ends).  true = the enemy is the one about to be updated.
     strike_show_side: Option<bool>,
@@ -3117,6 +3158,8 @@ pub struct Battle {
     /// Running move animation (move_anim.rs: the decomp battle-anim script
     /// interpreter) for the move currently resolving.
     pub move_anim: Option<crate::move_anim::MoveAnim<'static>>,
+    pub(crate) studio_animations:std::collections::HashMap<String,crate::game::studio_scene_preview::PreparedAnimation>,
+    pub(crate) studio_moves:std::collections::HashMap<String,(firered_data::MoveData,String)>,
     /// OPTION battle animation: off doubles the tick step (faster screen).
     pub anim_on: bool,
     /// Type-effectiveness of the LAST landed hit (5 / 10 / 20) — drives the
@@ -3382,6 +3425,7 @@ pub struct Battle {
     /// B_WEATHER_*_PERMANENT bits, which the end-turn timers skip
     /// (battle_util.c:626-655) — it never runs out.
     weather_permanent: bool,
+    map_weather_line: Option<String>,
     /// RESOURCE_FLAG_FLASH_FIRE per side: the bearer has absorbed a fire move,
     /// so its own fire moves are ×1.5 (pokemon.c:2644).
     player_flash_fire: bool,
@@ -3632,7 +3676,7 @@ impl Battle {
         let catch_rate = pokedex.species(species).map(|s| s.catch_rate).unwrap_or(45);
         b.safari_catch_factor = catch_rate as u32 * 100 / 1275;
         b.safari_catch_base = b.safari_catch_factor;
-        b.message = vec![format!("A wild {} appeared!", species)];
+        b.message = vec![format!("A wild {} appeared!", pokedex.species_label(species))];
         b
     }
 
@@ -3665,6 +3709,13 @@ impl Battle {
             })
             .collect();
         let mut b = Self {
+            studio_habitats:pokedex.habitat_snapshot(),
+            studio_cry_sources:pokedex.cry_sources(),
+            studio_cries:pokedex.preview_cries(),
+            studio_icons:pokedex.preview_icons(),
+            studio_items:pokedex.preview_items(),
+            studio_item_effects:pokedex.preview_item_effects(),
+            growth:pokedex.growth(),
             party: party.into_iter().collect::<Vec<_>>(),
             enemy_queue: Vec::new(),
             sketched: None,
@@ -3686,6 +3737,11 @@ impl Battle {
             ai_flags: 0,
             badges: firered_data::BadgeBoosts::default(),
             trainer_items: TrainerItems::default(),
+            ghost_battle: false,
+            ghost_concealed: false,
+            marowak_event: false,
+            ghost_reveal_stage: 0,
+            ghost_reveal_frame: 0,
             safari: false,
             safari_flee_pct: 20,
             safari_escape_factor: 2,
@@ -3700,6 +3756,9 @@ impl Battle {
             hp_anim: None,
             hp_show: [None, None],
             hp_hold_recoil: [false, false],
+            strike_hp_target: None,
+            hp_timeline_active: false,
+            enemy_display: None,
             strike_show_side: None,
             pending_hit: None,
             strike: None,
@@ -3733,6 +3792,8 @@ impl Battle {
             hit_anim: None,
             dash_anim: None,
             move_anim: None,
+            studio_animations:Default::default(),
+            studio_moves:Default::default(),
             anim_on: true,
             last_eff: 10,
             bag: firered_data::Bag::starter(),
@@ -3898,6 +3959,7 @@ impl Battle {
             weather: 0,
             weather_turns: 0,
             weather_permanent: false,
+            map_weather_line: None,
             player_flash_fire: false,
             enemy_flash_fire: false,
             forced_move: None,
@@ -3911,7 +3973,7 @@ impl Battle {
             phase: BattlePhase::Intro,
             cursor: 0,
             move_cursor: 0,
-            message: vec![format!("Wild {} appeared!", species)],
+            message: vec![format!("Wild {} appeared!", pokedex.species_label(species))],
             typing: false,
             // MID until the game's option says otherwise (`set_text_speed`).
             text_speed: 1,
@@ -3991,7 +4053,8 @@ impl Battle {
     /// `PlayCry_ByMode(species, pan, mode)` for the mon that side sent out
     /// (or lost): pushed onto the same queue the game drains into its bus.
     fn queue_cry(&mut self, species: &str, mode: firered_data::cries::CryMode, pan: i8) {
-        let id = firered_data::cries::cry(species).map(|c| c.cry_id).unwrap_or(0);
+        let source=self.studio_cry_sources.get(species).map(String::as_str).unwrap_or(species);
+        let id = self.studio_cries.clip(source).map(|c| c.cry_id).unwrap_or(crate::sfx::NO_CRY);
         self.pending_sfx
             .push(crate::sfx::SfxRequest::cry(id, mode, pan));
     }
@@ -4422,6 +4485,14 @@ impl Battle {
     /// DRIZZLE / SAND_STREAM / DROUGHT fill the field and stay — the ROM arms
     /// no timer for the B_WEATHER_*_PERMANENT bits. Returns the announcement.
     fn entry_weather_for(&mut self, is_player: bool) -> Option<String> {
+        let mon = if is_player { &self.player } else { &self.enemy };
+        if let Some((weather, turns, line)) = firered_data::studio_abilities::entry_weather(mon) {
+            if self.weather == weather && self.weather_permanent { return None; }
+            self.weather = weather;
+            self.weather_turns = turns;
+            self.weather_permanent = turns == 0;
+            return Some(line);
+        }
         let (ability, name) = if is_player {
             (self.player.ability.clone(), self.player.display_name().to_string())
         } else {
@@ -4448,6 +4519,7 @@ impl Battle {
     /// the opposing active's ability — TRACE itself is what it keeps on
     /// copying, so the source is read before the swap.
     fn entry_trace_for(&mut self, is_player: bool) -> Option<String> {
+        if self.ghost_concealed { return None; }
         let (ability, source, name) = if is_player {
             (
                 self.player.ability.clone(),
@@ -4491,6 +4563,7 @@ impl Battle {
     /// whose ability fires; the line is `sText_PkmnCutsAttackWith`
     /// (src/battle_message.c:276).
     fn intimidate_drop(&mut self, user_is_player: bool) -> Vec<String> {
+        if self.ghost_concealed { return Vec::new(); }
         let (sub, attack) = if user_is_player {
             (self.enemy_sub, self.enemy_stages.attack)
         } else {
@@ -4548,6 +4621,10 @@ impl Battle {
         if let Some(t) = self.entry_trace_for(is_player) {
             out.push(t);
         }
+        let mon = if is_player { &mut self.player } else { &mut self.enemy };
+        if let Some(t) = firered_data::studio_abilities::heal_event_with_status(mon, "entry_heal",Some(if is_player { self.player_status } else { self.enemy_status })) { out.push(t); }
+        let stages = if is_player { &mut self.player_stages } else { &mut self.enemy_stages };
+        out.extend(firered_data::studio_abilities::stat_event(mon, stages, "entry_stat"));
         out
     }
 
@@ -4814,11 +4891,24 @@ impl Battle {
         out
     }
 
+    /// Current battle weather, before weather-suppressing abilities are applied.
+    pub fn current_weather(&self) -> u8 { self.weather }
+
+    /// Set environmental weather before the opening abilities run.
+    pub fn set_map_weather(&mut self, weather: u8) {
+        if !(1..=4).contains(&weather) { return; }
+        self.weather = weather;
+        self.weather_turns = 0;
+        self.weather_permanent = true;
+        self.map_weather_line = weather_continues_line(weather).map(str::to_string);
+    }
+
     /// End the intro: the switch-in abilities' lines print first (one box
     /// each, paged with A — the last press opens the action menu, M711), and
     /// when there are none the menu opens right away.
     fn open_action_menu_or_abilities(&mut self) {
-        let lines = self.apply_switchin_abilities();
+        let mut lines: Vec<String> = self.map_weather_line.take().into_iter().collect();
+        lines.extend(self.apply_switchin_abilities());
         if lines.is_empty() {
             self.prompt();
             self.phase = BattlePhase::Menu;
@@ -4875,7 +4965,7 @@ impl Battle {
                 self.pending_sfx.push(req);
             }
             if self.ball_anim.as_ref().unwrap().is_done() {
-                self.finish_ball_throw();
+                self.finish_ball_throw(pokedex);
             }
             self.tick_hp_scroll();
             self.sync_low_hp_sound();
@@ -4916,7 +5006,7 @@ impl Battle {
             // (The lead-in can also be *skipped* by a press, which jumps
             // `intro_frame` straight to the end, so this is a one-shot flag
             // rather than an equality test.)
-            if !self.is_trainer && !self.wild_intro_cry {
+            if !self.is_trainer && !self.wild_intro_cry && !self.ghost_battle {
                 self.wild_intro_cry = true;
                 let mode = firered_data::cries::mode_for(
                     self.enemy.hp,
@@ -5128,7 +5218,7 @@ impl Battle {
                 let species = if is_player {
                     self.player.species.clone()
                 } else {
-                    self.enemy.species.clone()
+                    self.displayed_enemy().species.clone()
                 };
                 self.queue_cry(
                     &species,
@@ -5162,7 +5252,10 @@ impl Battle {
                 // the turn is not let go here at all (M1014): its held value
                 // is that strike's own, and it catches up when that strike's
                 // animation ends.
+                let timed_side=self.strike_hp_target.map(|v|v.0);
+                self.land_timed_strike_hp();
                 for enemy in [victim_enemy, !victim_enemy] {
+                    if timed_side==Some(enemy) {continue;}
                     // The victim's box always catches up here; the other
                     // side's only when its held value is this strike's own
                     // recoil (M1014).
@@ -5182,6 +5275,23 @@ impl Battle {
                     self.hit_anim = Some(hit);
                 }
             }
+        }
+        if self.ghost_reveal_stage == 3 {
+            self.ghost_reveal_frame += 1;
+            if self.ghost_reveal_frame == 48 {
+                if let Some(id) = firered_data::sfx::id_of("SE_M_MINIMIZE") {
+                    self.pending_sfx.push(crate::sfx::SfxRequest::panned(id, 63, crate::sfx::SfxSource::Battle));
+                }
+            }
+            // AnimTask_TransformMon: 45 frames of growing mosaic, one
+            // species swap, 45 frames of shrinking mosaic, then cleanup.
+            if self.ghost_reveal_frame >= 93 {
+                self.ghost_reveal_stage = 4;
+                self.message = vec!["The GHOST was".into(), format!("{}!", self.enemy.display_name())];
+                self.typing = true;
+                self.typed_frames = 0;
+            }
+            return;
         }
         match &self.phase {
             BattlePhase::Intro if !self.message_up() => {
@@ -5218,6 +5328,22 @@ impl Battle {
                         self.typed_frames = self.typed_cost();
                         return;
                     }
+                    if self.ghost_reveal_stage == 1 {
+                        self.ghost_reveal_stage = 2;
+                        self.message = vec!["SILPH SCOPE unveiled".into(), "the GHOST's identity!".into()];
+                        self.typing = true;
+                        self.typed_frames = 0;
+                        return;
+                    }
+                    if self.ghost_reveal_stage == 2 {
+                        self.ghost_reveal_stage = 3;
+                        self.ghost_reveal_frame = 0;
+                        if let Some(id) = firered_data::sfx::id_of("SE_M_TELEPORT") {
+                            self.pending_sfx.push(crate::sfx::SfxRequest::panned(id, 63, crate::sfx::SfxSource::Battle));
+                        }
+                        return;
+                    }
+                    if self.ghost_reveal_stage == 4 { self.ghost_reveal_stage = 0; }
                     // A Safari Zone battle never sends a mon out (its battler
                     // data is zeroed, BattleIntroDrawTrainersOrMonsSprites), so
                     // the intro closes the moment the greeting is paged.
@@ -5467,6 +5593,12 @@ impl Battle {
                 // faint, transform) keep the cursor inside the list, but a
                 // moveset that shrank under a cursor the port failed to reset
                 // would otherwise index out of range here.
+                if slots == 0 && self.pp_choice.is_none() && input.is_just_pressed(GbButton::A) {
+                    self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
+                    self.player_last_move=Some("STRUGGLE".into());
+                    self.script=self.plan_turn(pokedex,chart,"STRUGGLE");
+                    self.script_pos=0;self.phase=BattlePhase::Resolving{t:0};self.apply_step_text();return;
+                }
                 if self.move_cursor >= slots {
                     return;
                 }
@@ -5481,12 +5613,11 @@ impl Battle {
                     // the shared effect layer, then the turn passes.
                     let item = self.pp_choice.take().unwrap();
                     let slot = self.move_cursor;
-                    let dex = Pokedex::load();
                     let outcome = crate::bag_use::finish_move_choice(
                         &item,
                         &mut self.player,
                         slot,
-                        &dex,
+                        pokedex,
                     );
                     match outcome {
                         crate::bag_use::ItemApplyOutcome::Used { message, consume, .. } => {
@@ -5497,7 +5628,7 @@ impl Battle {
                                 format!("{} used\n{}!", self.player.display_name(), item),
                                 message,
                             ];
-                            self.item_turn_to_enemy();
+                            self.item_turn_to_enemy(pokedex);
                         }
                         crate::bag_use::ItemApplyOutcome::NoEffect { message } => {
                             let lines: Vec<String> =
@@ -5654,9 +5785,9 @@ impl Battle {
                 // The bag page's own walk (pockets, rows, the A menu) — the
                 // same one the field bag runs; in battle its A menu offers
                 // USE alone (item_menu.c:1344-1358).
-                let items = firered_data::ItemDb::shared();
+                let items = pokedex.items();
                 match self.bag_state.update(input, &self.bag, items) {
-                    BattleBagAction::Use(name) => self.use_item(&name),
+                    BattleBagAction::Use(name) => self.use_item(pokedex, &name),
                     BattleBagAction::Close => self.phase = BattlePhase::Menu,
                     BattleBagAction::None => {}
                 }
@@ -5915,6 +6046,8 @@ impl Battle {
                             } else if self.move_anim.is_some() {
                                 true
                             } else {
+                                // Also land a timeline when no animation script exists.
+                                self.land_timed_strike_hp();
                                 self.strike = Some(StrikeBeat::Bar);
                                 true
                             }
@@ -5967,7 +6100,8 @@ impl Battle {
                         }
                     };
                     let animated = matches!(&self.exp_bar, Some(bar) if !bar.done)
-                        || self.level_flash.is_some();
+                        || self.level_flash.is_some()
+                        || (self.hp_timeline_active && self.hp_anim.is_some());
                     if strike_holding {
                         // The chain's own beats do not take presses: the ROM's
                         // `waitanimation` and the bar's `waitstate` are blocked
@@ -6080,7 +6214,7 @@ impl Battle {
                         // `Task_ClosePartyMenuAfterText` → the battle screen
                         // comes back and the item's own turn goes to the foe.
                         self.item_party = None;
-                        self.item_turn_to_enemy();
+                        self.item_turn_to_enemy(pokedex);
                     }
                     // A refusal only clears its line: the screen stays up.
                 }
@@ -6104,8 +6238,8 @@ impl Battle {
                 // opens the mon's move chooser (`ItemUseCB_TryRestorePP`,
                 // party_menu.c:4591-4616), the medicine family applies to the
                 // mon itself (`ItemUseCB_Medicine`, :4427-4462).
-                let is_pp = crate::bag_use::pp_up_kind(&item).is_some()
-                    || crate::bag_use::pp_restore(&item).is_some();
+                let is_pp = crate::bag_use::pp_up_kind_with_effect(&item,pokedex.item_effect(&item)).is_some()
+                    || crate::bag_use::pp_restore_with_effect(&item,pokedex.item_effect(&item)).is_some();
                 if is_pp {
                     self.item_move = Some((item, cursor, 0));
                 } else {
@@ -6123,7 +6257,7 @@ impl Battle {
     /// box's HP (`Task_PartyMenuModifyHP`) and prints the restored-HP line
     /// when the crawl lands.
     fn apply_medicine(&mut self, pokedex: &Pokedex, item: &str, idx: usize) {
-        let growth = firered_data::Growth::load();
+        let growth = pokedex.growth();
         let outcome = if idx == 0 {
             // The battle's live copy is what a slot-0 heal has to touch — and
             // the live *status* lives in the battle's own mirror until the mon
@@ -6250,7 +6384,7 @@ impl Battle {
                 self.item_party = None;
                 self.item_move = None;
                 self.pp_choice = None;
-                self.item_turn_to_enemy();
+                self.item_turn_to_enemy(pokedex);
             }
             // The window stays up with the refusal (`gText_WontHaveEffect` in
             // the party menu's own band).
@@ -6434,6 +6568,10 @@ impl Battle {
     }
 
     fn prompt(&mut self) {
+        self.enemy_display = None;
+        if self.hp_timeline_active {
+            self.hp_show=[None,None];self.strike_hp_target=None;self.hp_timeline_active=false;
+        }
         self.message = vec!["What will".into(), format!("{} do?", self.player.display_name())];
     }
 
@@ -6442,13 +6580,90 @@ impl Battle {
     /// battle, `sText_FoePkmnPrefix` = "Foe " when a trainer sent it out
     /// (`HANDLE_NICKNAME_STRING_CASE`, src/battle_message.c:1807-1813,
     /// :413-414).
+    pub fn begin_ghost_reveal(&mut self) {
+        self.ghost_reveal_stage = 1;
+        self.ghost_reveal_frame = 0;
+        self.message = vec!["A GHOST appeared!".into()];
+    }
+
+    pub(crate) fn studio_ghost_observation(&self) -> serde_json::Value {
+        serde_json::json!({"enabled":self.ghost_battle,"concealed":self.ghost_concealed,
+            "ghost_art":self.ghost_art_visible(),"reveal_stage":self.ghost_reveal_stage,
+            "reveal_frame":self.ghost_reveal_frame,"mosaic_size":self.ghost_mosaic_size()})
+    }
+
+    fn ghost_art_visible(&self) -> bool {
+        self.ghost_concealed || matches!(self.ghost_reveal_stage, 1 | 2)
+            || (self.ghost_reveal_stage == 3 && self.ghost_reveal_frame < 46)
+    }
+
+    fn ghost_mosaic_size(&self) -> usize {
+        if self.ghost_reveal_stage != 3 { return 1; }
+        let f = self.ghost_reveal_frame;
+        if f < 46 { 1 + (f / 3).min(15) as usize }
+        else { 1 + 15u32.saturating_sub((f - 46) / 3) as usize }
+    }
+
     fn foe_name(&self) -> String {
+        if self.ghost_concealed { return "GHOST".into(); }
         let prefix = if self.is_trainer { "Foe " } else { "Wild " };
         format!("{prefix}{}", self.enemy.display_name())
     }
 
-    /// Text for the current script step (message box content).
+    /// Read-only scene diagnostics for the healthboxes currently on screen.
+    pub(crate) fn studio_hp_observation(&self)->serde_json::Value {
+        let shown=|enemy:bool|self.hp_anim.filter(|v|v.0==enemy).map(|v|v.1 as u16).or(self.hp_show[usize::from(enemy)]).unwrap_or(if enemy{self.displayed_enemy().hp}else{self.player.hp});
+        let attack=match self.script.get(self.script_pos) {
+            Some(Step::Attack{attacker_is_player,move_name,damage,..})=>Some(serde_json::json!({"player":attacker_is_player,"move":move_name,"damage":damage})),_=>None,
+        };
+        serde_json::json!({"shown":[shown(false),shown(true)],"enemy_species":self.displayed_enemy().species,"scroll":self.hp_anim,"pending_strike":self.strike_hp_target,"step":self.script_pos,"attack":attack,"animation":self.move_anim.is_some(),"animation_pending":self.pending_anim.is_some(),"message":self.message})
+    }
+
+    fn displayed_enemy(&self) -> &Mon {
+        self.enemy_display.as_ref().map(|(mon,_)|mon).unwrap_or(&self.enemy)
+    }
+
+    fn land_timed_strike_hp(&mut self) {
+        if let Some((enemy,after))=self.strike_hp_target.take() {
+            let side=usize::from(enemy);
+            let before=self.hp_show[side].unwrap_or(after);
+            self.hp_show[side]=Some(after);
+            if before!=after {self.hp_anim=Some((enemy,before as i32,after));}
+        }
+    }
+
     fn apply_step_text(&mut self) {
+        // Metadata shares the following visible beat and consumes no input or
+        // message time. Values are snapshots, independent of settled turn HP.
+        while let Some(step)=self.script.get(self.script_pos).cloned() {
+            match step {
+                Step::EnemyDisplay{mon,status,reset_hp}=>{
+                    self.enemy_display=Some((mon,status));
+                    if reset_hp {
+                        self.hp_show[1]=None;self.hp_hold_recoil[1]=false;
+                        if self.hp_anim.is_some_and(|(enemy,_,_)|enemy){self.hp_anim=None;}
+                        if self.strike_hp_target.is_some_and(|(enemy,_)|enemy){self.strike_hp_target=None;}
+                    }
+                }
+                Step::HoldHp{enemy,hp}=>{
+                    self.hp_timeline_active=true;
+                    self.hp_show[usize::from(enemy)]=Some(hp);
+                    self.hp_hold_recoil[usize::from(enemy)]=false;
+                }
+                Step::StrikeHp{enemy,before,after}=>{
+                    self.hp_timeline_active=true;
+                    self.hp_show[usize::from(enemy)]=Some(before);
+                    self.strike_hp_target=Some((enemy,after));
+                }
+                Step::ChangeHp{enemy,before,after}=>{
+                    self.hp_timeline_active=true;
+                    self.hp_show[usize::from(enemy)]=Some(after);
+                    if before!=after {self.hp_anim=Some((enemy,before as i32,after));}
+                }
+                _=>break,
+            }
+            self.script_pos+=1;
+        }
         if self.script_pos >= self.script.len() {
             return;
         }
@@ -6464,7 +6679,7 @@ impl Battle {
             if is_player {
                 b.player.display_name().to_string()
             } else {
-                b.foe_name()
+                format!("{}{}",if b.is_trainer{"Foe "}else{"Wild "},b.displayed_enemy().display_name())
             }
         };
         let step = self.script[self.script_pos].clone();
@@ -6493,12 +6708,13 @@ impl Battle {
             self.exp_bar = None;
         }
         match &step {
+            Step::EnemyDisplay{..}|Step::HoldHp{..}|Step::StrikeHp{..}|Step::ChangeHp{..}=>unreachable!("HP metadata consumed above"),
             Step::DexInfo { species } => {
                 // `case 0` starts the fade on this frame (it still shows the
                 // battle it was started over) and case 1 starts the page: the
                 // box goes empty under the page, which is what the ROM's own
                 // screen carries by then (M861).
-                self.dex_info = DexInfo::for_species(species);
+                self.dex_info = DexInfo::for_species_in(species,&self.studio_habitats);
                 self.message = Vec::new();
             }
             Step::Immobile { is_player, reason } => {
@@ -6526,11 +6742,11 @@ impl Battle {
                 let name = if *attacker_is_player {
                     self.player.display_name().to_string()
                 } else {
-                    self.foe_name()
+                    format!("{}{}",if self.is_trainer{"Foe "}else{"Wild "},self.displayed_enemy().display_name())
                 };
                 self.last_attack_is_player = *attacker_is_player;
                 self.message =
-                    vec![format!("{} used", name), format!("{}!", move_label(move_name))];
+                    vec![format!("{} used", name), format!("{}!", self.move_label(move_name))];
                 self.typing = true;
                 self.typed_frames = self.per_char();
                 let scripted = if let Some(n) = strength {
@@ -6565,8 +6781,8 @@ impl Battle {
                         attacker_is_player: *attacker_is_player,
                         power,
                     });
-                    firered_data::move_anims::MoveAnimsDb::shared()
-                        .script_for(move_name)
+                    self.studio_animations.contains_key(move_name)||firered_data::move_anims::MoveAnimsDb::shared()
+                        .script_for(self.move_animation_source(move_name))
                         .is_some()
                 };
                 // M583: the *victim's* healthbox catches up when this
@@ -6643,7 +6859,7 @@ impl Battle {
                     // the shield is detected (M1051 §4.1).
                     Some(vec![format!("{}'s", name), "attack missed!".into()])
                 } else if *eff_x10 == 0 {
-                    let defender = if *attacker_is_player { self.foe_name() } else { self.player.display_name().to_string() };
+                    let defender = if *attacker_is_player { format!("{}{}",if self.is_trainer{"Foe "}else{"Wild "},self.displayed_enemy().display_name()) } else { self.player.display_name().to_string() };
                     Some(vec!["It doesn't affect".into(), format!("{}…", defender)])
                 } else {
                     match *eff_x10 {
@@ -6753,7 +6969,7 @@ impl Battle {
                 // src/battle_controller_player.c:2696-2699 for the player's
                 // mon and …opponent.c:1611-1616 for the foe's).
                 let species = if enemy_fainted {
-                    self.enemy.species.clone()
+                    self.displayed_enemy().species.clone()
                 } else {
                     self.player.species.clone()
                 };
@@ -6795,6 +7011,17 @@ impl Battle {
                     self.track_swap(i);
                     let new_mon = self.party[0].clone();
                     self.player = new_mon;
+                    // This display snapshot belongs to the fallen lead, not
+                    // the replacement. Clear it at the visible send-out only;
+                    // planning a switch must not expose the new HP early.
+                    self.hp_show[0] = None;
+                    self.hp_hold_recoil[0] = false;
+                    if self.hp_anim.is_some_and(|(enemy, _, _)| !enemy) {
+                        self.hp_anim = None;
+                    }
+                    if self.strike_hp_target.is_some_and(|(enemy, _)| !enemy) {
+                        self.strike_hp_target = None;
+                    }
                     // A switch-in like any other: the whole volatile set is
                     // shed (`Cmd_switchineffects` → `SwitchInClearSetData`).
                     self.switch_in_clear(true, false);
@@ -7021,7 +7248,7 @@ impl Battle {
             return steps;
         };
         let Some(sp) = dex.species(&species) else { return steps };
-        let g = firered_data::Growth::load();
+        let g = dex.growth();
         // `sent_in` is per battle slot; the awards come back in the same space.
         let sent_slots: Vec<usize> =
             (0..self.party.len()).filter(|s| self.sent_in[*s]).collect();
@@ -7345,7 +7572,7 @@ impl Battle {
         self.party[0].status = Some(self.player_status);
         if !self.player_transformed {
             let live = self.player.moves.clone();
-            sync_battle_pp(&mut self.party[0], &live);
+            sync_battle_pp_for_moves(&mut self.party[0], &live,Some(&self.studio_moves));
         }
         self.party[0].held_item = self.player.held_item.clone();
         // NATURAL_CURE: the outgoing mon sheds its status (Gen3).
@@ -9618,59 +9845,10 @@ impl Battle {
     /// slot order and decide whether to spend one. Returns the slot, the
     /// item's `GetAI_ItemType` class and the `AI_itemFlags` bits the message
     /// needs. No RNG: every branch is a threshold.
-    fn ai_should_use_item(&mut self) -> Option<(usize, AiItemType)> {
-        if !self.is_trainer {
-            return None;
-        }
-        let db = firered_data::ItemDb::load();
-        // :568-573 — the living party count (the ROM walks gEnemyParty; the
-        // port's active mon is outside the queue).
-        let valid_mons =
-            1 + self.enemy_queue.iter().filter(|m| m.hp > 0).count();
-        let items_no = self.trainer_items.no() as i32;
-        for i in 0..MAX_TRAINER_ITEMS {
-            // :578 — later slots are only worth spending while the party is
-            // small: `if (i && validMons > (itemsNo - i) + 1) continue;`
-            if i > 0 && valid_mons as i32 > (items_no - i as i32) + 1 {
-                continue;
-            }
-            let Some(name) = self.trainer_items.name(i).map(|n| n.to_string()) else { continue };
-            let Some(item) = db.get(&name) else { continue };
-            let kind = ai_item_type(&name, &item);
-            let hp = self.enemy.hp;
-            let max_hp = self.enemy.max_hp.max(1);
-            let should_use = match kind {
-                // :587-593 — AI_ITEM_FULL_RESTORE.
-                AiItemType::FullRestore => hp != 0 && hp < max_hp / 4,
-                // :594-601 — AI_ITEM_HEAL_HP: below a quarter, or the wound
-                // is bigger than the potion (the ROM's own, backwards-looking
-                // test: `maxHP - hp > itemEffects[paramOffset]`).
-                AiItemType::HealHp => match crate::bag_use::hp_heal(&name) {
-                    None => false,
-                    Some(spec) => {
-                        let healed = match spec {
-                            crate::bag_use::HealSpec::Fixed(n) => n,
-                            crate::bag_use::HealSpec::Full => u16::MAX,
-                        };
-                        hp != 0 && (hp < max_hp / 4 || max_hp - hp > healed)
-                    }
-                },
-                // :602-631 — AI_ITEM_CURE_CONDITION: any status the item's
-                // ITEM3 bits cover (the flags below pick the message).
-                AiItemType::CureCondition => self.ai_cure_flags(&name) != 0,
-                // :632-654 — AI_ITEM_X_STAT / GUARD_SPEC only on the user's
-                // first turn (`gDisableStructs.isFirstTurn`; this port's
-                // stand-in is battle turn 1, the same one Fake Out uses).
-                AiItemType::XStat => self.battle_turn == 1,
-                AiItemType::GuardSpec => self.battle_turn == 1 && self.enemy_mist == 0,
-                // :655-656 — the ROM aborts the whole scan here.
-                AiItemType::NotRecognizable => return None,
-            };
-            if should_use {
-                return Some((i, kind));
-            }
-        }
-        None
+    fn ai_should_use_item(&mut self) -> Option<(usize,AiItemType)> {self.ai_should_use_item_for(Pokedex::shared())}
+    fn ai_should_use_item_for(&self,dex:&Pokedex)->Option<(usize,AiItemType)> {
+        if !self.is_trainer{return None;}
+        should_use_item_for(dex,&AiItemContext{mon:&self.enemy,status:self.enemy_status,valid_mons:1+self.enemy_queue.iter().filter(|m|m.hp>0).count(),first_turn:self.battle_turn==1,mist:self.enemy_mist,slots:&self.trainer_items})
     }
 
     /// The `AI_itemFlags` bits for the tray's cure items — see the free
@@ -9690,38 +9868,21 @@ impl Battle {
     /// (battle_script_commands.c:6050-6056) runs `PokemonUseItemEffects` on
     /// the *party row*, so this port runs the same shared table the bag uses
     /// (`crate::bag_use::apply_item_to_pokemon`) on a copy of the active mon.
-    fn ai_apply_item(&mut self, name: &str, kind: AiItemType) -> Option<u16> {
+    fn ai_apply_item(&mut self, dex: &Pokedex, name: &str, kind: AiItemType) -> Option<u16> {
         match kind {
             AiItemType::FullRestore | AiItemType::HealHp | AiItemType::CureCondition => {
-                let growth = firered_data::Growth::load();
-                let dex = Pokedex::load();
-                let mut mon = self.enemy.clone();
-                // Mid-battle the *mirror* is the live status (a party row only
-                // learns about it on the way out), so it is written onto the
-                // copy before the shared table reads it.
-                mon.status = status_option(self.enemy_status);
-                let old_hp = mon.hp;
-                match crate::bag_use::apply_item_to_pokemon(name, &mut mon, &growth, &dex) {
-                    // A refused item (nothing to do) stays in the tray: the
-                    // ROM never reaches the consume step.
-                    crate::bag_use::ItemApplyOutcome::Used { .. } => {
-                        self.enemy = mon;
-                        // The party row stays the source of truth for the
-                        // battle-side status mirror, as on the player's own
-                        // item path (`use_item`).
-                        self.enemy_status =
-                            self.enemy.status.clone().unwrap_or(StatusCondition::None);
-                        Some(old_hp)
-                    }
-                    _ => None,
-                }
+                let old_hp = self.enemy.hp;
+                let mon = apply_ai_medicine(dex, name, &self.enemy, self.enemy_status.clone())?;
+                self.enemy = mon;
+                self.enemy_status = self.enemy.status.clone().unwrap_or(StatusCondition::None);
+                Some(old_hp)
             }
             AiItemType::XStat => {
                 if name == "DIRE_HIT" {
                     self.enemy_focus = true;
                     return Some(0);
                 }
-                let stat = crate::bag_use::x_stat_kind(name)?;
+                let stat = crate::bag_use::x_stat_kind_with_effect(name,dex.item_effect(name))?;
                 if self.enemy_stages.modify(stat, 1) {
                     Some(0)
                 } else {
@@ -9745,8 +9906,8 @@ impl Battle {
     /// used {item}!", then the effect's own line. Using an item spends the
     /// turn (`B_ACTION_USE_ITEM`), which `plan_turn` turns into the flinch
     /// flag.
-    fn try_enemy_item(&mut self) -> Vec<Step> {
-        let Some((slot, kind)) = self.ai_should_use_item() else { return Vec::new() };
+    fn try_enemy_item(&mut self, dex: &Pokedex) -> Vec<Step> {
+        let Some((slot, kind)) = self.ai_should_use_item_for(dex) else { return Vec::new() };
         let Some(name) = self.trainer_items.name(slot).map(|n| n.to_string()) else {
             return Vec::new();
         };
@@ -9754,17 +9915,17 @@ impl Battle {
         // 599-654) and only read back by the battle script, so they are
         // captured before the effect clears the status they describe.
         let flags = match kind {
-            AiItemType::CureCondition => self.ai_cure_flags(&name),
-            AiItemType::XStat => self.ai_x_stat_flags(&name),
+            AiItemType::CureCondition => ai_cure_flags_for(dex,&name,self.enemy_status),
+            AiItemType::XStat => ai_x_stat_flags_for(dex,&name),
             _ => 0,
         };
-        let Some(old_hp) = self.ai_apply_item(&name, kind) else { return Vec::new() };
+        let Some(old_hp) = self.ai_apply_item(dex, &name, kind) else { return Vec::new() };
         // The item is gone either way once it was used (the ROM zeroes the
         // slot before the battle script runs: battle_ai_switch_items.c:669).
         self.trainer_items.spend(slot);
         // SE_USE_ITEM — the scripts' own `playse` (data/battle_scripts_2.s:138).
         self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_USE_ITEM));
-        let display = firered_data::ItemDb::load().display_name(&name);
+        let display = dex.items().display_name(&name);
         let trainer = self.trainer_name.clone();
         let mon = self.enemy.display_name().to_string();
         let mut steps = vec![
@@ -10029,7 +10190,7 @@ impl Battle {
         // bottle message is prepended and the enemy's strike is suppressed
         // this turn via the standard flinch flag.
         let switch_step = self.try_enemy_switch(pokedex, chart);
-        let item_steps = self.try_enemy_item();
+        let item_steps = self.try_enemy_item(pokedex);
         if !item_steps.is_empty() || switch_step.is_some() {
             // B_ACTION_USE_ITEM / B_ACTION_SWITCH: the foe has no move action
             // this turn (the strike call below is skipped, without the flinch
@@ -10068,7 +10229,7 @@ impl Battle {
                     }
                 }
             } else {
-                out.extend(self.plan_enemy_free_hit());
+                out.extend(self.plan_enemy_free_hit(pokedex));
             }
             // The switch resolves now (BATON_PASS keeps the buffs).
             let baton = self.baton_next;
@@ -10268,13 +10429,13 @@ impl Battle {
         }
 
         // Protect phase — Gen3's +4 priority lets the shield fire first.
-        {
+        if !self.ghost_concealed {
             // setprotectlike (battle_script_commands.c:6220): the protect
             // family fails for the turn's last battler, and its success rate
             // halves on consecutive uses (sProtectSuccessRates = 100/50/25/12.5%).
             // A different move in between resets the counter.
-            let protect_family =
-                |name: &str| matches!(name, "PROTECT" | "DETECT" | "ENDURE");
+            let protect_family = |name: &str| pokedex.move_(name)
+                .is_some_and(|mv| matches!(move_effect(mv), MoveEffect::Protect | MoveEffect::Endure));
             let rolls = |uses: u8, roll: u32| roll < (65536u32 >> uses.min(3));
             let last_family =
                 |last: Option<&str>| last.map(protect_family).unwrap_or(false);
@@ -10351,6 +10512,12 @@ impl Battle {
             if b.outcome.is_some() {
                 return;
             }
+            if b.ghost_concealed {
+                steps.push(Step::ShowText(if attacker_is_player {
+                    format!("{} is too scared\nto move!", b.player.display_name())
+                } else { "GHOST: Get out... Get out...".into() }));
+                return;
+            }
             let Some(mv0) = pokedex.move_(&mv_name).cloned() else { return };
             let mut mv = mv0;
             // The line a move's own `attackstring` prints. A branch the ROM
@@ -10363,7 +10530,7 @@ impl Battle {
                 } else {
                     b.foe_name()
                 };
-                Step::ShowTextPage(format!("{name} used"), format!("{}!", move_label(mv_name)))
+                Step::ShowTextPage(format!("{name} used"), format!("{}!", b.move_label(mv_name)))
             }
             // `STRINGID_PKMNHPFULL` ("{mon}'s HP is full!", src/battle_message.c:
             // 125) — the shared exit the heals take at full HP
@@ -10909,7 +11076,7 @@ impl Battle {
                         blocked_line = Some(format!(
                             "{}'s SOUNDPROOF blocks {}!",
                             b.player.display_name(),
-                            move_label(&mv_name)
+                            b.move_label(&mv_name)
                         ));
                     } else {
                         b.player_status = StatusCondition::None;
@@ -10928,7 +11095,7 @@ impl Battle {
                         blocked_line = Some(format!(
                             "{}'s SOUNDPROOF blocks {}!",
                             b.enemy.display_name(),
-                            move_label(&mv_name)
+                            b.move_label(&mv_name)
                         ));
                     } else {
                         b.enemy_status = StatusCondition::None;
@@ -10994,7 +11161,7 @@ impl Battle {
                     };
                     steps.push(Step::ShowTextPage(
                         format!("{name} used"),
-                        format!("{}!", move_label(&mv_name)),
+                        format!("{}!", b.move_label(&mv_name)),
                     ));
                     steps.push(Step::ShowText("It wasn't affected!".into()));
                     return;
@@ -12656,6 +12823,25 @@ impl Battle {
                 steps.push(Step::ShowTextPage(defender, "protected itself!".to_string()));
                 return;
             }
+            // PP, cancellation and protection belong to the whole action.
+            // Re-enter the complete damage/held-item path for each strike.
+            let multi=matches!(move_effect(&mv),MoveEffect::MultiHit{..}|MoveEffect::MultiHitStatus{..});
+            let triple=mv.effect=="EFFECT_TRIPLE_KICK";
+            let variable=matches!(move_effect(&mv),MoveEffect::MultiHit{min_hits,max_hits,..} if min_hits!=max_hits);
+            let mut hits=match move_effect(&mv){MoveEffect::MultiHit{min_hits,..}|MoveEffect::MultiHitStatus{min_hits,..}=>min_hits,_=>1};
+            let original_power=mv.power;
+            let mut hit=0u16;
+            let action_start=steps.len();
+            let enemy_before=if multi {Some((b.enemy.clone(),b.enemy_status,b.enemy_queue.len()))}else{None};
+            while hit<hits {
+                if multi && (b.player.hp==0||b.enemy.hp==0) {break;}
+                if hit>0 && matches!(if attacker_is_player {b.player_status}else{b.enemy_status},StatusCondition::Sleep(_))
+                    && !pokedex.move_(&mv_name).is_some_and(|m|m.effect=="EFFECT_SLEEP_TALK") {break;}
+                if triple {mv.power=original_power.saturating_mul((hit+1) as u8);}
+                let strike_start=steps.len();
+                let attacker_hp_before=if attacker_is_player {b.player.hp}else{b.enemy.hp};
+                let strike_hp_before=if attacker_is_player {b.enemy.hp}else{b.player.hp};
+                let mut strike_hp_after=strike_hp_before;
             // Riders (stat/status effects) collected here, appended after the
             // Attack step in order.
             let mut riders: Vec<Step> = Vec::new();
@@ -13133,6 +13319,7 @@ impl Battle {
                         // `gProtectStructs[].helpingHand` is the doubles field.
                         false,
                         screen_half,
+                        b.eff_weather(),
                     );
                     b.future_shot = Some(FutureShot {
                         attacker_is_player,
@@ -13157,6 +13344,7 @@ impl Battle {
                         b.bide_feed(!attacker_is_player, reflects as u32);
                         if attacker_is_player {
                             b.enemy.hp = b.enemy.hp.saturating_sub(reflects);
+                            b.studio_held_hit(false, steps);
                             if b.enemy.hp == 0 {
                                 b.note_enemy_fainted();
                                 steps.push(Step::Faint { enemy_fainted: true });
@@ -13166,6 +13354,7 @@ impl Battle {
                             }
                         } else {
                             b.player.hp = b.player.hp.saturating_sub(reflects);
+                            b.studio_held_hit(true, steps);
                             if b.player.hp == 0 {
                                 steps.push(Step::Faint { enemy_fainted: false });
                                 if b.party.iter().skip(1).any(|m| m.hp > 0) {
@@ -13262,6 +13451,7 @@ impl Battle {
                         b.bide_feed(!attacker_is_player, reflects as u32);
                         if attacker_is_player {
                             b.enemy.hp = b.enemy.hp.saturating_sub(reflects);
+                            b.studio_held_hit(false, steps);
                             if b.enemy.hp == 0 {
                                 b.note_enemy_fainted();
                                 steps.push(Step::Faint { enemy_fainted: true });
@@ -13271,6 +13461,7 @@ impl Battle {
                             }
                         } else {
                             b.player.hp = b.player.hp.saturating_sub(reflects);
+                            b.studio_held_hit(true, steps);
                             if b.player.hp == 0 {
                                 steps.push(Step::Faint { enemy_fainted: false });
                                 if b.party.iter().skip(1).any(|m| m.hp > 0) {
@@ -13581,7 +13772,12 @@ impl Battle {
                         mv.power = power as u8;
                         dyn_power = Some(DynPower { power, magnitude: Some(magnitude) });
                     }
-                    let missed = !move_hits(acc_pct, b.rng.next(100));
+                    let missed = (hit==0||triple) && !move_hits(acc_pct, b.rng.next(100));
+                    if !missed && variable && hit==0 {
+                        // Cmd_setmultihitcounter: 2/3 each 3/8, 4/5 each 1/8.
+                        let roll=b.rng.next(4);
+                        hits=if roll>1{b.rng.next(4) as u16+2}else{roll as u16+2};
+                    }
                     if missed {
                         // FURY_CUTTER: a miss resets the consecutive-hit streak.
                         if matches!(move_effect(&mv), MoveEffect::FuryCutter) {
@@ -13728,7 +13924,7 @@ impl Battle {
                         let mut boost = held_type_boost(atk_mon, &mv_use.move_type)
                             * held_species_atk_mult(atk_mon, is_physical(&mv_use)) / 100
                             * held_species_def_mult(def_mon, is_physical(&mv_use)) / 100
-                            * ability_dmg_mult(atk_mon, def_mon, &mv_use, d_status) / 100
+                            * ability_dmg_mult(atk_mon, def_mon, &mv_use, d_status, b.eff_weather()) / 100
                             // FLASH_FIRE's armed ×1.5 (pokemon.c:2644).
                             * abilities::flash_fire_percent(
                                 if attacker_is_player { b.player_flash_fire } else { b.enemy_flash_fire },
@@ -13854,30 +14050,9 @@ impl Battle {
                                 }
                                 ((atk_mon.level as u32 * (roll * 10 + 50) / 100).max(1) as u16, 10)
                             }
-                            MoveEffect::MultiHit { min_hits, max_hits, dmg_mult } => {
-                                // Decomp hits 2-5 (each strike is a separate
-                                // hit); this engine reports per-strike damage
-                                // as an even split of the total (double hit
-                                // 2, TRIPLE_KICK averaged 2x total).
-                                let hits = min_hits
-                                    + b.rng.next((max_hits - min_hits + 1) as u32) as u16;
-                                let base = calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                                                            def_mon, d_stages, &mv);
-                                let per = ((base.0 as u32 * dmg_mult).max(1)
-                                    / hits as u32).max(1) as u16;
-                                (per, base.1)
-                            }
-                            MoveEffect::MultiHitStatus { min_hits, max_hits, .. } => {
-                                // TWINEEDLE rides the multi-hit path (two
-                                // 25-power strikes; the per-strike poison
-                                // rolls live in the rider chain).
-                                let hits = min_hits
-                                    + b.rng.next((max_hits - min_hits + 1) as u32) as u16;
-                                let base = calc_damage_ctx(pokedex, chart, atk_mon, a_stages, a_status,
-                                                            def_mon, d_stages, &mv);
-                                let per = ((base.0 as u32).max(1)
-                                    / hits as u32).max(1) as u16;
-                                (per, base.1)
+                            MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. } => {
+                                let base=calc_damage_ctx(pokedex,chart,atk_mon,a_stages,a_status,def_mon,d_stages,&mv);
+                                ((base.0 as u32 * boost / 100).min(u16::MAX as u32) as u16,base.1)
                             }
                             MoveEffect::SpitUp => {
                                 // decomp stockpiletobasedamage: base damage
@@ -14093,7 +14268,7 @@ impl Battle {
                 // (:2003-2008) — that loop is the one place a contact ability
                 // spends more than one draw, and it only runs once the
                 // 1-in-10 gate is open.
-                if mv.makes_contact && e > 0 {
+                if mv.makes_contact && e > 0 && (if attacker_is_player {b.enemy_sub}else{b.player_sub})==0 {
                     let defender_ability = if attacker_is_player {
                         b.enemy.ability.clone()
                     } else {
@@ -14154,6 +14329,7 @@ impl Battle {
                         // `BattleScript_RoughSkinActivates` (:4149-4150) is a
                         // `datahpupdate BS_ATTACKER` of the contact attacker.
                         b.bide_feed(attacker_is_player, recoil as u32);
+                        if multi {riders.push(Step::ChangeHp{enemy:!attacker_is_player,before:a_hp,after:left});}
                         riders.push(Step::ShowText(
                             format!("{name} was hurt by the rough skin!"),
                         ));
@@ -14231,17 +14407,9 @@ impl Battle {
                             MoveEffect::StatusHit { status, chance }
                             | MoveEffect::MultiHitStatus { status, chance, .. }
                                 if e > 0 && {
-                                    // MultiHitStatus (TWINEEDLE): decomp
-                                    // rolls the status after every strike
-                                    // (sMULTIHIT_EFFECT); one hit suffices
-                                    // once it lands.
-                                    let rolls =
-                                        if matches!(move_effect(&mv), MoveEffect::MultiHitStatus { .. }) {
-                                            2
-                                        } else {
-                                            1
-                                        };
-                                    secondary_fires(b, attacker_is_player, chance, rolls)
+                                    // One secondary roll per actual strike, never through a doll.
+                                    (if attacker_is_player {b.enemy_sub}else{b.player_sub})==0
+                                        && secondary_fires(b, attacker_is_player, chance, 1)
                                 } => {
                                 let (target_status, is_player_target) =
                                     if attacker_is_player { (&mut b.enemy_status, false) } else { (&mut b.player_status, true) };
@@ -14464,6 +14632,13 @@ impl Battle {
                 }
             };
 
+            let endured = !missed && eff_x10>0 && damage>0 && if attacker_is_player {
+                b.enemy_sub==0 && b.enemy_endure && damage>=b.enemy.hp
+            } else {b.player_sub==0 && b.player_endure && damage>=b.player.hp};
+            // A later Triple Kick miss ends the successful chain without a new failed attack animation.
+            if triple && hit>0 && missed {break;}
+            if triple {dyn_power=Some(DynPower{power:mv.power as u16,magnitude:None});}
+            let attack_index=steps.len();
             steps.push(Step::Attack {
                 attacker_is_player,
                 move_name: mv_name.clone(),
@@ -14486,8 +14661,7 @@ impl Battle {
                     if b.enemy_sub > 0 {
                         let take = damage.min(b.enemy_sub);
                         b.enemy_sub -= take;
-                        let rest = damage - take;
-                        b.enemy.hp = b.enemy.hp.saturating_sub(rest);
+                        // Substitute absorbs the entire strike, including overkill.
                         if b.enemy_sub == 0 {
                             steps.push(Step::ShowText("The substitute vanished!".into()));
                         }
@@ -14564,6 +14738,8 @@ impl Battle {
                         b.enemy.hp = 1;
                         steps.push(Step::ShowText("The FOCUS BAND saved it!".into()));
                     }
+                    strike_hp_after=b.enemy.hp;
+                    if !enemy_had_sub { if multi {b.studio_held_hit_timed(false,steps);} else {b.studio_held_hit(false, steps);} }
                     // KING'S_ROCK: `HOLD_EFFECT_FLINCH` — the draw comes first
                     // (`(Random() % 100) < battlerHoldEffectParam`,
                     // battle_script_commands.c:2995-3007), then the gate needs
@@ -14585,7 +14761,9 @@ impl Battle {
                         && b.player.held_item.as_deref() == Some("SHELL_BELL")
                     {
                         let heal = (damage / 8).max(1);
+                        let before=b.player.hp;
                         b.player.hp = (b.player.hp + heal).min(b.player.max_hp);
+                        if multi {steps.push(Step::ChangeHp{enemy:false,before,after:b.player.hp});steps.push(Step::ShowText(format!("{} restored HP with SHELL BELL!",b.player.display_name())));}
                     }
                     // SMELLINGSALT: cures the target's paralysis (a
                     // substitute blocks the cure, decomp).
@@ -14606,7 +14784,7 @@ impl Battle {
                         steps.push(Step::ShowText(format!(
                             "{}'s {} lost all its PP due to the GRUDGE!",
                             b.player.display_name(),
-                            move_label(&mv_name)
+                            b.move_label(&mv_name)
                         )));
                     }
                     // DESTINY_BOND: the dying side takes the attacker too.
@@ -14731,6 +14909,7 @@ impl Battle {
                                 if let Some(hp) = b.weaken_to {
                                     b.enemy.hp = hp.max(1);
                                 }
+                                if multi {steps.push(Step::EnemyDisplay{mon:b.enemy.clone(),status:b.enemy_status,reset_hp:true});}
                                 steps.push(Step::ShowText(format!(
                                     "{} sent out {}!",
                                     b.trainer_name, name
@@ -14783,8 +14962,7 @@ impl Battle {
                     if b.player_sub > 0 {
                         let take = damage.min(b.player_sub);
                         b.player_sub -= take;
-                        let rest = damage - take;
-                        b.player.hp = b.player.hp.saturating_sub(rest);
+                        // The next strike may hit the body; this one never spills over.
                         if b.player_sub == 0 {
                             steps.push(Step::ShowText("The substitute vanished!".into()));
                         }
@@ -14854,12 +15032,16 @@ impl Battle {
                         b.player_flinched = true;
                         steps.push(Step::ShowText("The foe flinched!".into()));
                     }
+                    strike_hp_after=b.player.hp;
+                    if !player_had_sub { if multi {b.studio_held_hit_timed(true,steps);} else {b.studio_held_hit(true, steps);} }
                     if b.enemy.hp > 0
                         && b.enemy.hp < b.enemy.max_hp
                         && b.enemy.held_item.as_deref() == Some("SHELL_BELL")
                     {
                         let heal = (damage / 8).max(1);
+                        let before=b.enemy.hp;
                         b.enemy.hp = (b.enemy.hp + heal).min(b.enemy.max_hp);
+                        if multi {steps.push(Step::ChangeHp{enemy:true,before,after:b.enemy.hp});steps.push(Step::ShowText(format!("{} restored HP with SHELL BELL!",b.enemy.display_name())));}
                     }
                     if mv.effect == "EFFECT_SMELLINGSALT"
                         && b.player_sub == 0
@@ -14875,7 +15057,7 @@ impl Battle {
                         steps.push(Step::ShowText(format!(
                             "{}'s {} lost all its PP due to the GRUDGE!",
                             b.foe_name(),
-                            move_label(&mv_name)
+                            b.move_label(&mv_name)
                         )));
                     }
                     if b.player.hp == 0 && b.player_destiny {
@@ -15259,6 +15441,20 @@ impl Battle {
                     }
                 }
             }
+                if multi {
+                    steps.insert(attack_index,Step::StrikeHp{enemy:attacker_is_player,before:strike_hp_before,after:strike_hp_after});
+                    steps.insert(attack_index,Step::HoldHp{enemy:!attacker_is_player,hp:attacker_hp_before});
+                }
+                hit+=1;
+                // Faint handling can already have selected a replacement. Never
+                // let the remaining strikes hit that newly selected battler.
+                if missed || eff_x10==0 || endured || steps[strike_start..].iter().any(|s|matches!(s,Step::Faint{..}|Step::FaintNamed{..}|Step::AutoSwitchBackup{..}|Step::End(_))) {break;}
+            }
+            if let Some((mon,status,queue_len))=enemy_before {
+                if b.enemy_queue.len()!=queue_len {
+                    steps.insert(action_start,Step::EnemyDisplay{mon,status,reset_hp:false});
+                }
+            }
         }
 
         if player_first {
@@ -15325,7 +15521,7 @@ if let Some(mut shot) = self.future_shot.take() {
             // the" / "{B_BUFF1} attack!", src/battle_message.c:216).
             steps.push(Step::ShowTextPage(
                 format!("{defender_name} took the"),
-                format!("{} attack!", move_label(&move_name)),
+                format!("{} attack!", self.move_label(&move_name)),
             ));
             let acc = {
                 let (a_acc, d_eva) = if shot.attacker_is_player {
@@ -15384,6 +15580,8 @@ if let Some(mut shot) = self.future_shot.take() {
                     if shot.attacker_is_player { self.enemy.hp == 0 } else { self.player.hp == 0 };
                 if fainted {
                     self.faint_followup(pokedex, shot.attacker_is_player, &mut steps);
+                } else if dmg > 0 {
+                    self.studio_held_hit(!shot.attacker_is_player, &mut steps);
                 }
             } else {
                 // `BattleScript_FutureAttackMiss` (:3481-3488): the miss line
@@ -15500,6 +15698,23 @@ if *ticks > 0 {
     /// berries (`TRY_EAT_CONFUSE_BERRY` :2454-2469), the five pinch stat
     /// berries (:2655-2688), LANSAT (`HOLD_EFFECT_CRITICAL_UP` :2681-2687) and
     /// STARF (`HOLD_EFFECT_RANDOM_STAT_UP` :2690-2718).
+    fn studio_held_hit_timed(&mut self,is_player:bool,steps:&mut Vec<Step>) {
+        let before=if is_player {self.player.hp}else{self.enemy.hp};
+        let index=steps.len();self.studio_held_hit(is_player,steps);
+        let after=if is_player {self.player.hp}else{self.enemy.hp};
+        if before!=after {steps.insert(index,Step::ChangeHp{enemy:!is_player,before,after});}
+    }
+
+    fn studio_held_hit(&mut self, is_player: bool, steps: &mut Vec<Step>) {
+        let mon = if is_player { &mut self.player } else { &mut self.enemy };
+        if let Some(effect) = firered_data::studio_items::held_heal_event_with_status(mon,"after_hit_heal",Some(if is_player { self.player_status } else { self.enemy_status })) {
+            if effect.consumed.is_some() {
+                if is_player { self.player_last_consumed=effect.consumed; } else { self.enemy_last_consumed=effect.consumed; }
+            }
+            steps.push(Step::ShowText(effect.text));
+        }
+    }
+
     fn ent_items(&mut self, is_player: bool, move_turn: bool, steps: &mut Vec<Step>) {
 let (item, status, hp, max_hp) = if is_player {
     (self.player.held_item.clone(), self.player_status, self.player.hp, self.player.max_hp)
@@ -16511,6 +16726,7 @@ if self.weather_turns > 0 {
     /// walks gBattlerByTurnOrder, so one call per battler in strike order does
     /// the same.
     fn ent_weather_chip(&mut self, pokedex: &Pokedex, is_player: bool, steps: &mut Vec<Step>) {
+        if !is_player && self.ghost_concealed { return; }
         if matches!(self.eff_weather(), 3 | 4) {
     let (hp, max_hp, type_ids, ability) = if is_player {
         (self.player.hp, self.player.max_hp, self.player.type_ids.clone(),
@@ -16697,9 +16913,24 @@ for is_player in [true, false] {
                 continue;
             }
             self.ent_ingrain(is_player, steps); // ENDTURN_INGRAIN
+            let mon = if is_player { &mut self.player } else { &mut self.enemy };
+            if let Some(t) = firered_data::studio_abilities::heal_event_with_status(mon, "turn_end_heal",Some(if is_player { self.player_status } else { self.enemy_status })) {
+                steps.push(Step::ShowText(t));
+            }
+            let stages = if is_player { &mut self.player_stages } else { &mut self.enemy_stages };
+            for text in firered_data::studio_abilities::stat_event(mon, stages, "turn_end_stat") {
+                steps.push(Step::StatChange { is_player_target: is_player, text });
+            }
             self.ent_rain_dish(is_player, steps); // ENDTURN_ABILITIES
             self.ent_speed_boost(is_player, steps); // ENDTURN_ABILITIES
             self.ent_shed_skin(is_player, steps); // ENDTURN_ABILITIES
+            let mon = if is_player { &mut self.player } else { &mut self.enemy };
+            if let Some(effect) = firered_data::studio_items::held_heal_event_with_status(mon,"turn_end_heal",Some(if is_player { self.player_status } else { self.enemy_status })) {
+                if effect.consumed.is_some() {
+                    if is_player { self.player_last_consumed = effect.consumed; } else { self.enemy_last_consumed = effect.consumed; }
+                }
+                steps.push(Step::ShowText(effect.text));
+            }
             self.ent_leftovers(is_player, steps); // ENDTURN_ITEMS1
             self.ent_items(is_player, false, steps); // ENDTURN_ITEMS1
             self.ent_leech_seed(is_player, steps); // ENDTURN_LEECH_SEED
@@ -16725,8 +16956,8 @@ for is_player in [true, false] {
     /// Use an item from the bag on the lead mon, or throw a ball. Consumes
     /// the item; item use is a turn (the enemy still strikes after balls that
     /// fail and after heals).
-    fn use_item(&mut self, name: &str) {
-        let db = firered_data::ItemDb::load();
+    fn use_item(&mut self, pokedex: &Pokedex, name: &str) {
+        let db = pokedex.items();
         let Some(item) = db.get(name).cloned() else { return };
 
         // ---- Balls: the POKE_BALLS pocket decides (battleUsage 2 is
@@ -16745,10 +16976,16 @@ for is_player in [true, false] {
             if !self.bag.take(name) {
                 return;
             }
+            // Cmd_handleballthrow checks GHOST before catch odds, including
+            // the Master Ball. ItemUse already consumed the thrown ball.
+            if self.ghost_battle {
+                self.start_ball_anim_for(pokedex, name.into(), firered_data::CatchOutcome::BrokeOut(0), false, false);
+                return;
+            }
             // Cmd_handleballthrow roll (the decomp formula, unchanged).
-            let bonus = item
-                .ball_bonus
-                .unwrap_or_else(|| self.conditional_ball_bonus(name));
+            let custom_bonus = firered_data::studio_items::ball_bonus_with_effect(pokedex.item_effect(name),self.enemy.level,self.enemy.type_ids.iter().any(|t|matches!(*t,6|11)),self.enemy_already_caught,self.battle_turn as u32);
+            let bonus = custom_bonus.or(item.ball_bonus)
+                .unwrap_or_else(|| self.conditional_ball_bonus(pokedex, name));
             let asleep_or_frozen = matches!(
                 self.enemy_status,
                 StatusCondition::Sleep(_) | StatusCondition::Freeze
@@ -16757,8 +16994,8 @@ for is_player in [true, false] {
                 self.enemy_status,
                 StatusCondition::Poison | StatusCondition::Burn | StatusCondition::Paralysis
             );
-            let cr = self.enemy_catch_rate();
-            let outcome = if name == "MASTER_BALL" {
+            let cr = self.enemy_catch_rate(pokedex);
+            let outcome = if matches!(pokedex.item_effect(name),Some(firered_data::studio_items::Effect::Ball{guaranteed:true,..})) || (pokedex.item_effect(name).is_none() && name == "MASTER_BALL") {
                 firered_data::CatchOutcome::Caught
             } else {
                 let rands = [self.rng.next(65536), self.rng.next(65536), self.rng.next(65536)];
@@ -16767,7 +17004,8 @@ for is_player in [true, false] {
                     asleep_or_frozen, other_status, rands,
                 )
             };
-            self.start_ball_anim(
+            self.start_ball_anim_for(
+                pokedex,
                 name.to_string(),
                 outcome,
                 false,
@@ -16808,7 +17046,7 @@ for is_player in [true, false] {
                 format!("{} used\n{}!", self.player.display_name(), name),
                 "The team shrouded\nitself in MIST!".into(),
             ];
-            self.item_turn_to_enemy();
+            self.item_turn_to_enemy(pokedex);
             return;
         }
 
@@ -16832,7 +17070,7 @@ for is_player in [true, false] {
                     "Now, that's a catchy tune!".into(),
                 ];
             }
-            self.item_turn_to_enemy();
+            self.item_turn_to_enemy(pokedex);
             return;
         }
         if name == "YELLOW_FLUTE" {
@@ -16849,7 +17087,7 @@ for is_player in [true, false] {
         // ---- X stat items + DIRE_HIT (BattleScript_AIUseXstat shape:
         // "{mon} used X!" then the stat message; refusals keep the
         // item). ----
-        let x_boost = crate::bag_use::x_stat_kind(name);
+        let x_boost = crate::bag_use::x_stat_kind_with_effect(name,pokedex.item_effect(name));
         if let Some(stat) = x_boost {
             let applied = self.player_stages.modify(stat, 1);
             if !applied {
@@ -16872,7 +17110,7 @@ for is_player in [true, false] {
                 format!("{} used\n{}!", self.player.display_name(), name),
                 stat_line.into(),
             ];
-            self.item_turn_to_enemy();
+            self.item_turn_to_enemy(pokedex);
             return;
         }
         if name == "DIRE_HIT" {
@@ -16889,7 +17127,7 @@ for is_player in [true, false] {
                 // gText_PkmnUsedXToGetPumped ("to hustle!").
                 "to hustle!".into(),
             ];
-            self.item_turn_to_enemy();
+            self.item_turn_to_enemy(pokedex);
             return;
         }
 
@@ -16920,7 +17158,7 @@ for is_player in [true, false] {
                 format!("{} used\n{}!", self.player.display_name(), name),
                 format!("{} is revitalized!", self.party[i].display_name()),
             ];
-            self.item_turn_to_enemy();
+            self.item_turn_to_enemy(pokedex);
             return;
         }
 
@@ -17005,10 +17243,17 @@ for is_player in [true, false] {
     /// The item's own message stays up for the first resolving screen —
     /// apply_step_text only runs once the step advances (the decomp
     /// prints PlayerUsedItem before the foe's action).
-    fn item_turn_to_enemy(&mut self) {
-        self.script = self.plan_enemy_free_hit();
+    fn item_turn_to_enemy(&mut self, pokedex: &Pokedex) {
+        self.script = self.plan_enemy_free_hit(pokedex);
         self.script_pos = 0;
         self.phase = BattlePhase::Resolving { t: 0 };
+    }
+
+    fn move_label<'a>(&'a self,name:&'a str)->&'a str {
+        self.studio_moves.get(name).and_then(|(m,_)|m.display_name.as_deref()).unwrap_or_else(||move_label(name))
+    }
+    fn move_animation_source<'a>(&'a self,name:&'a str)->&'a str {
+        self.studio_moves.get(name).map(|(_,source)|source.as_str()).unwrap_or(name)
     }
 
     /// Start the move's decomp animation script (move_anim.rs interpreter).
@@ -17024,10 +17269,14 @@ for is_player in [true, false] {
         power: Option<u16>,
     ) -> bool {
         let db = firered_data::move_anims::MoveAnimsDb::shared();
-        match crate::move_anim::MoveAnim::new(db, move_name, attacker_is_player, !attacker_is_player, 0)
+        let animation=if let Some((owned,sprites))=self.studio_animations.get(move_name){
+            crate::move_anim::MoveAnim::from_owned(owned.clone(),"PREVIEW",attacker_is_player,!attacker_is_player,0).map(|mut anim|{anim.preview_sprites=Some(sprites.clone());anim})
+        }else{crate::move_anim::MoveAnim::new(db,self.move_animation_source(move_name),attacker_is_player,!attacker_is_player,0)};
+        match animation
         {
             Some(mut anim) => {
                 // The anchor model's picture offsets need the species (M583).
+                anim.preview_icons=self.studio_icons.clone();
                 anim.species = [
                     self.player.species.clone(),
                     self.enemy.species.clone(),
@@ -17037,9 +17286,9 @@ for is_player in [true, false] {
                 // (battle_anim_ground.c:560-563) — the *dynamic* one when the
                 // strike has it, the table's otherwise.
                 anim.move_power = power.map(|p| p.min(255) as u8).unwrap_or_else(|| {
-                    firered_data::pokedex::Pokedex::shared()
+                    self.studio_moves.get(move_name).map(|(m,_)|m.power).or_else(||firered_data::pokedex::Pokedex::shared()
                         .move_(move_name)
-                        .map(|m| m.power)
+                        .map(|m| m.power))
                         .unwrap_or(0)
                 });
                 self.move_anim = Some(anim);
@@ -17084,6 +17333,7 @@ for is_player in [true, false] {
         ) {
             Some(mut anim) => {
                 // The anchor model's picture offsets need the species (M583).
+                anim.preview_icons=self.studio_icons.clone();
                 anim.species = [
                     self.player.species.clone(),
                     self.enemy.species.clone(),
@@ -17104,15 +17354,20 @@ for is_player in [true, false] {
         safari: bool,
         safari_flee: bool,
     ) {
+        self.start_ball_anim_for(Pokedex::shared(),ball,outcome,safari,safari_flee)
+    }
+    fn start_ball_anim_for(&mut self,dex:&Pokedex,ball:String,outcome:firered_data::CatchOutcome,safari:bool,safari_flee:bool) {
         let (shakes, caught) = match outcome {
             firered_data::CatchOutcome::Caught => (3, true),
             firered_data::CatchOutcome::BrokeOut(n) => (n, false),
         };
-        let kind = crate::ball_anim::BallKind::from_item(&ball);
+        let kind = crate::ball_anim::BallKind::from_item_with_effect(&ball,dex.item_effect(&ball));
         self.ball_anim = Some(crate::ball_anim::BallAnim::start(
             kind,
             shakes,
-            if caught {
+            if self.ghost_battle {
+                crate::ball_anim::BallOutcome::GhostDodge
+            } else if caught {
                 crate::ball_anim::BallOutcome::Caught
             } else {
                 crate::ball_anim::BallOutcome::BrokeFree
@@ -17121,11 +17376,11 @@ for is_player in [true, false] {
         // `BattleScript_ThrowBall` / `BattleScript_ThrowSafariBall` print
         // `STRINGID_PLAYERUSEDITEM` = "{PLAYER} used the {B_LASTRESULT}!"
         // (data/battle_scripts_2.s:54-70, src/battle_message.c).
-        let dex = firered_data::ItemDb::load();
+        let items = dex.items();
         self.message = vec![format!(
             "{} used\n{}!",
             self.player.display_name(),
-            dex.display_name(&ball)
+            items.display_name(&ball)
         )];
         self.pending_ball = Some(PendingBall { outcome, ball, safari, safari_flee });
         // Hold the script until the animation finishes (update() gates the
@@ -17144,15 +17399,22 @@ for is_player in [true, false] {
     /// The ball animation landed: print the result and continue the turn
     /// (BattleScript_SuccessBallThrow / ShakeBallThrow / UseFluffyTail
     /// message flow).
-    fn finish_ball_throw(&mut self) {
+    fn finish_ball_throw(&mut self, pokedex: &Pokedex) {
         let Some(pending) = self.pending_ball.take() else {
             self.ball_anim = None;
             return;
         };
         self.ball_anim = None;
+        if self.ghost_battle {
+            let mut steps = vec![Step::ShowText("It dodged the thrown BALL!\nThis POKéMON can't be caught!".into())];
+            steps.extend(self.plan_enemy_free_hit(pokedex));
+            self.play_steps(steps);
+            return;
+        }
         match pending.outcome {
             firered_data::CatchOutcome::Caught => {
-                let caught = self.enemy.clone();
+                let mut caught = self.enemy.clone();
+                caught.capture_ball = pending.ball.clone();
                 self.caught = Some(caught);
                 self.caught_in_safari = pending.safari;
                 // `BattleScript_SuccessBallThrow` (data/battle_scripts_2.s:
@@ -17168,7 +17430,7 @@ for is_player in [true, false] {
                     // `displaydexinfo` (data/battle_scripts_2.s:82), between
                     // that line and the nickname ask: the page, then the
                     // battle rebuilt under it (M861).
-                    script.push(Step::DexInfo { species: who.clone() });
+                    script.push(Step::DexInfo { species: self.enemy.species.clone() });
                 }
                 // `BattleScript_SafariNoIncGameStat` skips only the capture
                 // stat (data/battle_scripts_2.s:74-76); the rest of the tail —
@@ -17211,7 +17473,7 @@ for is_player in [true, false] {
                     }
                 } else {
                     // Failed capture: the enemy attacks.
-                    script.extend(self.plan_enemy_free_hit().drain(..));
+                    script.extend(self.plan_enemy_free_hit(pokedex).drain(..));
                 }
                 self.script = script;
                 self.script_pos = 0;
@@ -17329,8 +17591,7 @@ for is_player in [true, false] {
         }
     }
 
-    fn enemy_catch_rate(&self) -> u8 {
-        let dex = firered_data::Pokedex::load();
+    fn enemy_catch_rate(&self, dex: &Pokedex) -> u8 {
         dex.species(&self.enemy.species).map(|s| s.catch_rate).unwrap_or(45)
     }
 
@@ -17338,10 +17599,9 @@ for is_player in [true, false] {
     /// battle context (Cmd_handleballthrow's ball switch; the basic four
     /// keep their items.json ball_bonus: ULTRA 20/GREAT 15/POKE 10/SAFARI
     /// 15, and LUXURY/PREMIER fall through to ×1).
-    fn conditional_ball_bonus(&self, ball: &str) -> u8 {
+    fn conditional_ball_bonus(&self, dex: &Pokedex, ball: &str) -> u8 {
         match ball {
             "NET_BALL" => {
-                let dex = firered_data::Pokedex::load();
                 let hit = self.enemy.type_ids.iter().any(|&t| {
                     matches!(dex.type_name(t), Some("TYPE_WATER") | Some("TYPE_BUG"))
                 });
@@ -17366,7 +17626,8 @@ for is_player in [true, false] {
         }
     }
 
-    fn plan_enemy_free_hit(&mut self) -> Vec<Step> {
+    fn plan_enemy_free_hit(&mut self, dex: &Pokedex) -> Vec<Step> {
+        if self.ghost_concealed { return vec![Step::ShowText("GHOST: Get out... Get out...".into())]; }
         let mv_name = self.enemy.moves.first().map(|(n, _)| n.clone())
             .unwrap_or_else(|| "TACKLE".into());
         let mut steps = Vec::new();
@@ -17374,13 +17635,12 @@ for is_player in [true, false] {
             steps.push(blocked);
             return steps;
         }
-        let dex = firered_data::Pokedex::load();
         let chart = firered_data::TypeChart::load();
         let Some(mv) = dex.move_(&mv_name).cloned() else { return steps };
         // The enemy's own `dynamicMoveType` view (HIDDEN_POWER / WEATHER_BALL):
         // the free hit is a full strike, so its type reads go through the same
         // view the player's does.
-        let mv_use = dynamic_move_view(&dex, &mv, &self.enemy.ivs, self.eff_weather())
+        let mv_use = dynamic_move_view(dex, &mv, &self.enemy.ivs, self.eff_weather())
             .unwrap_or_else(|| mv.clone());
         // Enemy accuracy check uses its accuracy stage and the player's evasion,
         // plus the ability riders (COMPOUND_EYES / SAND_VEIL).
@@ -17400,8 +17660,8 @@ for is_player in [true, false] {
         let boost = held_type_boost(&self.enemy, &mv_use.move_type)
             * held_species_atk_mult(&self.enemy, is_physical(&mv_use)) / 100
             * held_species_def_mult(&self.player, is_physical(&mv_use)) / 100
-            * ability_dmg_mult(&self.enemy, &self.player, &mv_use, self.player_status) / 100;
-        let (d, e) = calc_damage_ctx(&dex, &chart, &self.enemy, &self.enemy_stages,
+            * ability_dmg_mult(&self.enemy, &self.player, &mv_use, self.player_status, self.eff_weather()) / 100;
+        let (d, e) = calc_damage_ctx(dex, &chart, &self.enemy, &self.enemy_stages,
                                      self.enemy_status, &self.player, &self.player_stages, &mv_use);
         let d = (d as u32 * boost / 100) as u16;
         let crit = e > 0
@@ -17459,6 +17719,7 @@ for is_player in [true, false] {
     /// `SwitchInClearSetData` nor `FaintClearSetData` touches it — the port's
     /// per-battle constructor is that same point.
     fn plan_run(&mut self) -> Vec<Step> {
+        if self.ghost_concealed { return vec![Step::End(BattleOutcome::Ran)]; }
         let state = self.run_state();
         match run_check(&self.player, &self.enemy, state) {
             RunCheck::Prevented => {
@@ -17532,7 +17793,7 @@ for is_player in [true, false] {
             // and the party keeps its own moveset.
             if !self.player_transformed {
                 let live = self.player.moves.clone();
-                sync_battle_pp(first, &live);
+                sync_battle_pp_for_moves(first, &live,Some(&self.studio_moves));
             }
             first.held_item = self.player.held_item.clone();
         }
@@ -17545,7 +17806,7 @@ for is_player in [true, false] {
                 if let Some(dst) = party.get_mut(g) {
                     dst.hp = src.hp;
                     dst.status = src.status;
-                    sync_battle_pp(dst, &src.moves);
+                    sync_battle_pp_for_moves(dst, &src.moves,Some(&self.studio_moves));
                     dst.held_item = src.held_item.clone();
                     // The exp the battle handed out (M824) lives on the
                     // party record already, but its level-ups changed the
@@ -17660,6 +17921,8 @@ for is_player in [true, false] {
     /// the send-out), then 5 px/frame of slide — 23 frames — to rest.
     pub fn box_slide_dx(&self, is_opponent: bool) -> i32 {
         let entry = if is_opponent { self.foe_box_entry } else { self.box_entry };
+        let role=if is_opponent{"single_opponent"}else if self.safari{"safari"}else{"single_player"};
+        if let Some(dx)=crate::studio_ui::hud_slide(role,entry,is_opponent){return dx;}
         let dx = match entry {
             None => return box_off_dx(is_opponent),
             Some(t) => (115 - 5 * t.min(23) as i32).max(0),
@@ -17884,6 +18147,8 @@ for is_player in [true, false] {
     /// FRLG-style battle screen: enemy top-left / player bottom-right panels,
     /// HP bars, message box, action / move menus.
     pub fn draw(&mut self, fb: &mut FrameBuffer) {
+        let enemy=self.displayed_enemy().clone();
+        let enemy_status=self.enemy_display.as_ref().map(|(_,status)|*status).unwrap_or(self.enemy_status);
         // The bag swaps the whole screen for the bag menu
         // (`CB2_BagMenuFromBattle` → `GoToBagMenu`, item_menu.c:350-353): the
         // battle comes back on the way out (`SetCB2ToReshowScreenAfterMenu2`).
@@ -17900,7 +18165,7 @@ for is_player in [true, false] {
                     .map(|m| m.moves.iter().map(|(n, _)| n.as_str()).collect())
                     .unwrap_or_default();
                 let msg = if let Some((item, _, _)) = &self.item_move {
-                    if crate::bag_use::pp_up_kind(item).is_some() {
+                    if crate::bag_use::pp_up_kind_with_effect(item,match self.studio_item_effects.get(item){Some(rule)=>rule.as_ref(),None=>firered_data::studio_items::effect(item)}).is_some() {
                         firered_data::party_menu::BOOST_PP_WHICH_MOVE.to_string()
                     } else {
                         firered_data::party_menu::RESTORE_WHICH_MOVE.to_string()
@@ -17915,7 +18180,7 @@ for is_player in [true, false] {
                 } else {
                     firered_data::party_menu::USE_ON_WHICH_MON.to_string()
                 };
-                crate::party_menu::draw(
+                crate::party_menu::draw_with_icons(self.studio_icons.as_deref().unwrap_or_else(||firered_data::IconDb::shared()),
                     fb,
                     firered_data::party_menu::Layout::Single,
                     &crate::party_menu::PartyScreen {
@@ -17946,7 +18211,7 @@ for is_player in [true, false] {
                 }
                 return;
             }
-            draw_battle_bag(fb, &self.bag, &self.bag_state);
+            draw_battle_bag(fb, &self.bag, &self.bag_state, self.studio_items.as_deref().unwrap_or_else(||firered_data::ItemDb::shared()));
             return;
         }
         // The switch picker is the battle's party screen (a single battle uses
@@ -17959,7 +18224,7 @@ for is_player in [true, false] {
             let msg = self.switch_msg.clone().unwrap_or_else(|| {
                 firered_data::party_menu::choose_mon_message(usable, false).to_string()
             });
-            crate::party_menu::draw(
+            crate::party_menu::draw_with_icons(self.studio_icons.as_deref().unwrap_or_else(||firered_data::IconDb::shared()),
                 fb,
                 firered_data::party_menu::Layout::Single,
                 &crate::party_menu::PartyScreen {
@@ -18280,7 +18545,7 @@ for is_player in [true, false] {
         // the player's menu icon 32×32 bottom-left (FRLG placement; the
         // player back sheet is unwired). UNOWN picks its letter form by
         // personality (decomp GetUnownLetter).
-        let icons = firered_data::icons::IconDb::shared();
+        let icons = self.studio_icons.as_deref().unwrap_or_else(||firered_data::icons::IconDb::shared());
         // Ball flow: the pull-in shrinks the target sprite into the ball
         // (SpriteCB_ThrowBall_ShrinkMon); a scale of 0 hides it.
         let ball_frame = self.ball_anim.as_ref().map(|b| b.frame());
@@ -18326,15 +18591,15 @@ for is_player in [true, false] {
         };
         // The enemy picture is placed by the ROM's battler coordinate:
         // centre (176, 40 + MonCoords.y_offset - gEnemyMonElevation).
-        let (enemy_ox, enemy_oy) = firered_data::battle_bg::enemy_pic_origin(&self.enemy.species);
-        let (player_ox, player_oy) = firered_data::battle_bg::player_pic_origin(&self.player.species);
+        let (enemy_ox, enemy_oy) = firered_data::battle_bg::enemy_pic_origin(icons.graphics_source(&enemy.species));
+        let (player_ox, player_oy) = firered_data::battle_bg::player_pic_origin(icons.graphics_source(&self.player.species));
         // Ground shadow: the ROM's 32x8 sprite centred on (COORD_X, COORD_Y+29),
         // shown only for species that float (gEnemyMonElevation != 0).  It
         // rides the battler's *horizontal* displacement alone: its callback
         // copies `x`/`x2` and nothing else (`SpriteCB_EnemyShadow`,
         // src/battle_gfx_sfx_util.c:907-927) — a `ShakeMon`/emerge y2 moves the
         // picture while the shadow stays on the ground (M1021).
-        let (_, enemy_elevation) = firered_data::battle_bg::mon_coords(&self.enemy.species);
+        let (_, enemy_elevation) = firered_data::battle_bg::mon_coords(icons.graphics_source(&enemy.species));
         if portrait.is_none() && mon_scale > 0.0 && enemy_elevation != 0 {
             let shadow = firered_data::battle_bg::enemy_mon_shadow();
             let sx0 = firered_data::battle_bg::OPPONENT_LEFT_CENTER.0
@@ -18402,20 +18667,22 @@ for is_player in [true, false] {
             let stale = self
                 .enemy_shiny
                 .as_ref()
-                .map(|(sp, _)| sp != &self.enemy.species)
+                .map(|(sp, _)| sp != &enemy.species)
                 .unwrap_or(true);
-            if self.enemy.shiny && stale {
+            if enemy.shiny && stale {
                 self.enemy_shiny = None;
-                if let Some(base) = icons.front_for(&self.enemy.species, self.enemy.personality) {
-                    self.enemy_shiny = firered_data::battle_bg::tint_shiny(&self.enemy.species, base)
-                        .map(|px| (self.enemy.species.clone(), px));
+                if let Some(base) = icons.front_for(&enemy.species, enemy.personality) {
+                    self.enemy_shiny = firered_data::battle_bg::tint_shiny(&enemy.species, base)
+                        .map(|px| (enemy.species.clone(), px));
                 }
             }
             let shiny_front = self.enemy_shiny.as_ref().map(|(_, px)| px.as_slice());
-            let front = if self.enemy.shiny {
-                shiny_front.or_else(|| icons.front_for(&self.enemy.species, self.enemy.personality))
+            let front = if self.ghost_art_visible() {
+                Some(include_bytes!("../../../assets/battle_ghost.rgba").as_slice())
+            } else if enemy.shiny {
+                shiny_front.or_else(|| icons.front_for(&enemy.species, enemy.personality))
             } else {
-                icons.front_for(&self.enemy.species, self.enemy.personality)
+                icons.front_for(&enemy.species, enemy.personality)
             };
             // The foe materialises out of the same pink silhouette when its
             // own throw's burst goes off: the silhouette while it rises out of
@@ -18483,7 +18750,8 @@ for is_player in [true, false] {
                             let sy = (y as f32 / mon_scale) as usize;
                             for x in 0..size {
                                 let sx = (x as f32 / mon_scale) as usize;
-                                let i = ((sy * 64) + sx) * 4;
+                                let cell = self.ghost_mosaic_size();
+                                let i = (((sy / cell * cell) * 64) + sx / cell * cell) * 4;
                                 let px = &front[i..i + 4];
                                 if px[3] != 0 {
                                     fb.set_pixel(
@@ -18682,7 +18950,7 @@ for is_player in [true, false] {
                     fb,
                     firered_data::battle_bg::OPPONENT_LEFT_CENTER.0,
                     firered_data::battle_bg::OPPONENT_LEFT_CENTER.1 + 24,
-                    crate::ball_anim::BallKind::Poke,
+                    crate::ball_anim::BallKind::from_mon(&enemy),
                     frame,
                 );
             }
@@ -18703,7 +18971,7 @@ for is_player in [true, false] {
                 fb,
                 firered_data::battle_bg::OPPONENT_LEFT_CENTER.0,
                 firered_data::battle_bg::OPPONENT_LEFT_CENTER.1 + 24 - 5,
-                crate::ball_anim::BallKind::Poke,
+                crate::ball_anim::BallKind::from_mon(&enemy),
                 t,
                 FOE_BALL_OPEN + 1,
             );
@@ -18731,7 +18999,7 @@ for is_player in [true, false] {
             // it (M965).
             let ((px, py), _) = ball_throw_pose(
                 SEND_OUT_BALL_FROM,
-                sendout_ball_dest(&self.player.species),
+                sendout_ball_dest(icons.graphics_source(&self.player.species)),
                 SEND_OUT_BALL_SPEED,
                 SEND_OUT_BALL_END - SEND_OUT_BALL_START,
             );
@@ -18739,7 +19007,7 @@ for is_player in [true, false] {
                 fb,
                 px,
                 py - 5,
-                crate::ball_anim::BallKind::Poke,
+                crate::ball_anim::BallKind::from_mon(&self.player),
                 sendout_sprite_clock(t),
                 SEND_OUT_RELEASE,
             );
@@ -18763,7 +19031,7 @@ for is_player in [true, false] {
                     .min(SEND_OUT_BALL_END - SEND_OUT_BALL_START);
                 let ((bx, by), turns) = ball_throw_pose(
                     SEND_OUT_BALL_FROM,
-                    sendout_ball_dest(&self.player.species),
+                    sendout_ball_dest(icons.graphics_source(&self.player.species)),
                     SEND_OUT_BALL_SPEED,
                     walk,
                 );
@@ -18778,7 +19046,7 @@ for is_player in [true, false] {
                     fb,
                     bx,
                     by,
-                    crate::ball_anim::BallKind::Poke,
+                    crate::ball_anim::BallKind::from_mon(&self.player),
                     frame,
                     turns,
                 );
@@ -18888,7 +19156,10 @@ for is_player in [true, false] {
                         if GFX_LESS.contains(&sp.template.as_str()) {
                             continue;
                         }
-                        if !draw_anim_sprite_blended(fb, gfx, sp, x, y, ma.alpha_blend()) {
+                        let drawn=if sp.template.starts_with("StudioSprite:")&&ma.preview_sprites.is_some(){
+                            draw_studio_particle(fb,sp,x,y,ma.preview_sprites.as_deref())
+                        }else{draw_anim_sprite_blended(fb,gfx,sp,x,y,ma.alpha_blend())};
+                        if !drawn {
                             let c = move_anim_tag_color(sp.tag);
                             for dy in -1i32..=1 {
                                 for dx in -1i32..=1 {
@@ -18944,36 +19215,43 @@ for is_player in [true, false] {
         // the nickname, level and HP bar).
         // Both boxes carry the entry slide (box_slide_dx): the foe's comes in
         // from the left, the player's from the right.
-        let enemy_dx = self.box_slide_dx(true);
-        let player_dx = self.box_slide_dx(false);
+        {
+        let mix_original=obj_mix;
+        let obj_mix=|c|mix_original(crate::studio_ui::hud_color(c,self.level_flash.map(|f|f.coeff())));
+        let ink=obj_mix(Rgba::rgb(hb_ink[0],hb_ink[1],hb_ink[2]));
+        let ink_shadow=obj_mix(Rgba::rgb(hb_shadow[0],hb_shadow[1],hb_shadow[2]));
+        let (enemy_x,enemy_y)=crate::studio_ui::hud_offset("single_opponent");
+        let (player_x,player_y)=crate::studio_ui::hud_offset(if self.safari{"safari"}else{"single_player"});
+        let enemy_dx = self.box_slide_dx(true)+enemy_x;
+        let player_dx = self.box_slide_dx(false)+player_x;
         // The player's box rides the action menu's bounce (docs/regression-m402
         // saw it as a static one-row difference between the two oracle frames;
         // it is the same sine the mon sprite rides).
-        let player_box_y = PLAYER_BOX.1 + self.bounce_off(false);
+        let player_box_y = PLAYER_BOX.1 + self.bounce_off(false)+player_y;
         blit_rgba_faded(
             fb,
             firered_data::battle_bg::healthbox_opponent(),
             firered_data::battle_bg::HEALTHBOX_W as i32,
             firered_data::battle_bg::HEALTHBOX_OPPONENT_H as i32,
             OPPONENT_BOX.0 + enemy_dx + enemy_hit_x + enemy_dash_x,
-            OPPONENT_BOX.1 + enemy_hit_y,
+            OPPONENT_BOX.1 + enemy_hit_y+enemy_y,
             obj_mix,
         );
-        let foe_label = firered_data::unown::display_suffix(
-            &self.enemy.species,
-            self.enemy.personality,
+        let foe_label = if self.ghost_art_visible() { "GHOST".to_string() } else { firered_data::unown::display_suffix(
+            &enemy.species,
+            enemy.personality,
         )
-        .map(|suffix| format!("{}{suffix}", self.enemy.display_name()))
-        .unwrap_or_else(|| self.enemy.display_name().to_string());
+        .map(|suffix| format!("{}{suffix}", enemy.display_name()))
+        .unwrap_or_else(|| enemy.display_name().to_string()) };
         // Nickname slot: art rows 5..15 land on screen y 19..29 (the ROM's
         // window paste drops the first five rows), x from art 8 -> 20.
-        draw_text_small(fb, 20 + enemy_dx, 17, &foe_label, ink, ink_shadow);
-        if let Some(code) = gender_symbol(&self.enemy) {
+        draw_text_small(fb, 20 + enemy_dx, 17+enemy_y, &foe_label, ink, ink_shadow);
+        if let Some(code) = gender_symbol(&enemy) {
             let w = firered_data::SmallFont::text_width(&foe_label);
             draw_glyph_small(
                 fb,
                 20 + enemy_dx + w,
-                17,
+                17+enemy_y,
                 code,
                 obj_mix(gender_ink(code)),
                 ink_shadow,
@@ -18983,25 +19261,25 @@ for is_player in [true, false] {
         // glyph (small-font code 0x105) — followed by the digits, the pair
         // right-aligned in the 24-px field at art 64..88 -> screen 76..100 by
         // x = 5*(3-digits) (battle_interface.c:763-770).
-        let lv = self.enemy.level.to_string();
+        let lv = enemy.level.to_string();
         let lv_x = 76 + 5 * (3 - lv.len() as i32);
-        draw_glyph_small(fb, lv_x + enemy_dx, 17, CHAR_LV_2, ink, ink_shadow);
-        draw_text_small(fb, lv_x + 8 + enemy_dx, 17, &lv, ink, ink_shadow);
-        if !self.enemy_status.is_none() {
+        draw_glyph_small(fb, lv_x + enemy_dx, 17+enemy_y, CHAR_LV_2, ink, ink_shadow);
+        draw_text_small(fb, lv_x + 8 + enemy_dx, 17+enemy_y, &lv, ink, ink_shadow);
+        if !enemy_status.is_none() {
             // Status badge slot: art 8..32 x 16..24 -> screen (20, 30).
-            draw_status_badge_faded(fb, 20 + enemy_dx, 30, &self.enemy_status, obj_mix);
+            draw_status_badge_faded(fb, 20 + enemy_dx, 30+enemy_y, &enemy_status, obj_mix);
         }
         let enemy_shown = self
             .hp_anim
             .filter(|(e, _, _)| *e)
             .map(|(_, s, _)| s as u16)
             .or(self.hp_show[1])
-            .unwrap_or(self.enemy.hp);
+            .unwrap_or(enemy.hp);
         // HP bar: the 48-px strip starts at x 52; the ROM frame puts its top
         // at y 30 (= the box sprite's y). The "HP" label is the bar sprite's
         // first two tiles, drawn to the left of the strip (x-16).
-        draw_hp_bar(fb, 52 + enemy_dx, 30, 48, enemy_shown, self.enemy.max_hp, None, obj_mix);
-        blit_element_faded(fb, "hp_bar_hp_text", 36 + enemy_dx, 30, None, obj_mix);
+        draw_hp_bar(fb, 52 + enemy_dx, 30+enemy_y, 48, enemy_shown, enemy.max_hp, None, obj_mix);
+        blit_element_faded(fb, "hp_bar_hp_text", 36 + enemy_dx, 30+enemy_y, None, obj_mix);
 
         // Player info panel (bottom-right above message box). In Safari Zone
         // battles the player's mon is on the sidelines: the decomp's safari
@@ -19013,8 +19291,8 @@ for is_player in [true, false] {
             // (126, 56)). It carries the same entry slide and menu bounce as
             // the other boxes.
             let dx = player_dx + player_hit_x + player_dash_x;
-            let dy = self.bounce_off(false) + player_hit_y;
-            blit_rgba(fb, firered_data::battle_bg::healthbox_safari(), 128, 64, 126 + dx, 56 + dy);
+            let dy = self.bounce_off(false) + player_hit_y+player_y;
+            if crate::studio_ui::hud_enabled(){blit_rgba_faded(fb, firered_data::battle_bg::healthbox_safari(), 128, 64, 126 + dx, 56 + dy,obj_mix);}else{blit_rgba(fb,firered_data::battle_bg::healthbox_safari(),128,64,126+dx,56+dy);}
             // The ROM's two runtime texts: UpdateSafariBallsTextOnHealthbox
             // pastes the 8-tile run at tile 2 (+0x800 for its tail) and
             // UpdateLeftNoOfBallsTextOnHealthbox right-aligns "Left: N" to
@@ -19137,7 +19415,7 @@ for is_player in [true, false] {
             let filled = match &self.exp_bar {
                 Some(bar) => bar.filled_pixels(),
                 None => {
-                    let growth = firered_data::Growth::load();
+                    let growth = self.growth.clone();
                     exp_bar_rest_pixels(
                         &growth,
                         &self.player.species,
@@ -19155,6 +19433,7 @@ for is_player in [true, false] {
                 flash,
                 obj_mix,
             );
+        }
         }
 
         // The thrown ball itself (SpriteCB_ThrowBall_* positions).
@@ -19374,43 +19653,17 @@ for is_player in [true, false] {
             } else {
                 ["FIGHT", "BAG", "POKéMON", "RUN"]
             };
-            draw_battle_menu_window(fb);
-            // The action menu prints with FONT_NORMAL_COPY_1
-            // (sBattleTextColors[B_WIN_ACTION_MENU].fontId), i.e. the
-            // 16-px normal font, not FONT_SMALL; the ROM frame puts the
-            // first column's ink at x 135 and the second at 192, with the
-            // rows' ink at y 125 and 142.
-            for (i, label) in labels.iter().enumerate() {
-                let col = (i % 2) as i32;
-                let row = (i / 2) as i32;
-                draw_text_shadow_ls(
-                    fb,
-                    136 + col * 56,
-                    122 + row * 16,
-                    label,
-                    MENU_INK,
-                    MENU_INK_SHADOW,
-                    0,
-                );
-            }
-            // The cursor's cell sits one column of the tile grid left of the
-            // label column — `ActionSelectionCreateCursorAt` places it at
-            // `7 * (cursor & 1) + 16` tiles, the labels at 17 and 24 — so its
-            // x carries the same 56-px step as the labels'.
-            draw_menu_cursor(
-                fb,
-                129 + (self.cursor as i32 & 1) * 56,
-                124 + (self.cursor as i32 / 2) * 16,
-            );
+            draw_battle_actions(fb,self.cursor,&labels,self.safari);
         }
 
         // Move-select list: FIGHT opens the ROM's two windows over the message
         // box — the move list on the left and the PP/TYPE window on the right
         // (shared with the double battle's FIGHT; docs/regression-m400/m403).
         if matches!(self.phase, BattlePhase::MoveSelect) {
+            let display_moves=(!self.studio_moves.is_empty()).then(||self.player.moves.iter().map(|(name,pp)|(self.move_label(name).to_string(),*pp)).collect::<Vec<_>>());
             crate::battle::draw_move_list(
                 fb,
-                &self.player.moves,
+                display_moves.as_deref().unwrap_or(&self.player.moves),
                 &self.player_move_info,
                 self.move_cursor,
             );
@@ -19901,12 +20154,15 @@ pub(crate) fn sync_battle_pp(
     dst: &mut firered_data::Mon,
     live_moves: &[(String, u8)],
 ) {
+    sync_battle_pp_for_moves(dst,live_moves,None);
+}
+pub(crate) fn sync_battle_pp_for_moves(dst:&mut firered_data::Mon,live_moves:&[(String,u8)],overrides:Option<&std::collections::HashMap<String,(firered_data::MoveData,String)>>){
     let dex = Pokedex::shared();
     for (slot, (name, pp)) in dst.moves.iter_mut().enumerate() {
         let Some((_, live)) = live_moves.iter().find(|(n, _)| n == name) else {
             continue;
         };
-        let base = dex.move_(name).map(|m| m.pp).unwrap_or(*pp);
+        let base = overrides.and_then(|rows|rows.get(name)).map(|(m,_)|m.pp).or_else(||dex.move_(name).map(|m| m.pp)).unwrap_or(*pp);
         let cap = crate::bag_use::max_pp_with_bonus(base, *dst.pp_ups.get(slot).unwrap_or(&0));
         *pp = (*live).min(cap);
     }
@@ -19918,6 +20174,41 @@ pub(crate) fn sync_battle_pp(
 /// bag.c:199-203), and the battle location only changes which rows the A menu
 /// offers (`OpenContextMenu`, item_menu.c:1344-1358). Drawing it once keeps the
 /// two identical, which is what the ROM does.
+fn bag_list_first(cursor:usize,rows:usize)->usize {cursor.saturating_sub(rows.saturating_sub(1))}
+
+fn draw_authored_bag(fb:&mut FrameBuffer,bag:&firered_data::Bag,items:&firered_data::ItemDb,pocket:usize,cursor:usize,s:&crate::studio_ui::BagStyle) {
+    let rect=|fb:&mut FrameBuffer,x:i32,y:i32,w:i32,h:i32,c:Rgba| {
+        for py in y.max(0)..(y+h).min(160) {for px in x.max(0)..(x+w).min(240) {fb.set_pixel(px as u32,py as u32,c);}}
+    };
+    fb.clear(s.color("background"));
+    let bp=&s.positions["bag"];let pixels=firered_data::battle_bg::bag_male();
+    for y in 0..64 {for x in 0..64 {let i=(y*64+x)*4;if pixels[i+3]!=0{fb.set_pixel((bp.x+x as i32) as u32,(bp.y+y as i32) as u32,Rgba::rgb(pixels[i],pixels[i+1],pixels[i+2]));}}}
+    let p=&s.positions["list"];let h=s.rows as i32*s.row_height+8;
+    rect(fb,p.x,p.y,s.list_width,h,s.color("border"));rect(fb,p.x+2,p.y+2,s.list_width-4,h-4,s.color("panel"));
+    rect(fb,0,112,240,48,s.color("description"));
+    let title=&s.positions["title"];
+    let key=StartMenu::POCKETS[pocket];let text=s.pockets.get(key).map(String::as_str).unwrap_or(key);
+    draw_text_shadow_ls(fb,title.x,title.y,text,s.color("description_ink"),s.color("shadow"),0);
+    let list=StartMenu::pocket_items(bag,items,pocket);let cursor=cursor.min(list.len());let first=bag_list_first(cursor,s.rows);
+    // Keep counts separate even for long user-authored names.
+    let fit=|text:&str,width:i32|->String {
+        let mut out=String::new();let mut used=0;
+        for c in text.chars(){let w=firered_data::font::LatinFont::code_char(c).map(firered_data::font::LatinFont::width).unwrap_or(8) as i32;if used+w>width{break;}out.push(c);used+=w;}out
+    };
+    for i in first..(first+s.rows).min(list.len()+1) {
+        let y=p.y+4+(i-first) as i32*s.row_height;
+        let name=list.get(i).map(|(n,_)|items.display_name(n)).unwrap_or_else(||s.cancel_label.clone());
+        draw_text_shadow_ls(fb,p.x+12,y,&fit(&name,s.list_width-48),s.color("ink"),s.color("shadow"),0);
+        if let Some((_,n))=list.get(i){draw_text_small(fb,p.x+s.list_width-32,y,&format!("x{n}"),s.color("ink"),s.color("shadow"));}
+    }
+    draw_field_menu_cursor(fb,p.x+4,p.y+6+(cursor-first) as i32*s.row_height,s.color("ink"),s.color("shadow"));
+    let desc=list.get(cursor).and_then(|(n,_)|items.description(n)).unwrap_or(&s.close_description);
+    let d=&s.positions["description"];
+    for (i,line) in desc.split('\n').take(3).enumerate(){draw_text_shadow_ls(fb,d.x,d.y+i as i32*14,&fit(line,240-d.x),s.color("description_ink"),s.color("shadow"),0);}
+    let icon=list.get(cursor).and_then(|(n,_)|items.icon(n)).or_else(||items.cancel_icon());
+    if let Some(icon)=icon{let pos=&s.positions["icon"];draw_item_icon(fb,&icon,pos.x,pos.y);}
+}
+
 pub(crate) fn draw_bag_page(
     fb: &mut FrameBuffer,
     bag: &firered_data::Bag,
@@ -19925,6 +20216,7 @@ pub(crate) fn draw_bag_page(
     pocket: usize,
     cursor: usize,
 ) {
+    if let Some(style)=crate::studio_ui::bag_menu(){draw_authored_bag(fb,bag,items,pocket,cursor,style);return;}
     // The ROM's own BG1 frame (pocket tabs, list window, bottom bar) — see
     // extract_bag_screen.
     let bg = firered_data::battle_bg::bag_bg();
@@ -19981,21 +20273,28 @@ pub(crate) fn draw_bag_page(
     // The last row is always CANCEL (PrintItemDescriptionOnMessage
     // Window prints gText_CloseBag for the past-the-end index).
     let rows = list.len() + 1;
-    for i in 0..rows.min(StartMenu::BAG_ROWS) {
-        let cy = 10 + i as i32 * 16;
+    let first=bag_list_first(cursor.min(list.len()),StartMenu::BAG_ROWS);
+    for i in first..rows.min(first+StartMenu::BAG_ROWS) {
+        let cy = 10 + (i-first) as i32 * 16;
         let label = list
             .get(i)
             .map(|(name, _)| items.display_name(name))
             .unwrap_or_else(|| "CANCEL".to_string());
-        draw_text_shadow_ls(fb, 97, cy, &label, row_ink, row_shadow, 0);
-        // Counts go in the small font at column 0x6e of the window.
+        // Reserve the quantity column even for authored names. The window
+        // starts at x=88; its local 0x6e column is screen x=198.
+        let mut shown=label.clone();
+        if latin_width(&shown)>96 {
+            while !shown.is_empty() && latin_width(&shown)+latin_width("...")>96 {shown.pop();}
+            shown.push_str("...");
+        }
+        draw_text_shadow_ls(fb, 97, cy, &shown, row_ink, row_shadow, 0);
         if let Some((_, count)) = list.get(i) {
-            draw_text_small(fb, 150, cy, &format!("x{}", count), row_ink, row_shadow);
+            draw_text_small(fb, 198, cy, &format!("x{}", count), row_ink, row_shadow);
         }
     }
     // The row cursor is the field menus' ▶ (measured off the ROM
     // frame at x 90, one row above its label).
-    draw_field_menu_cursor(fb, 90, 12 + cursor as i32 * 16, row_ink, row_shadow);
+    draw_field_menu_cursor(fb, 90, 12 + cursor.saturating_sub(first) as i32 * 16, row_ink, row_shadow);
     // The bottom message window (window 1: 25x6 tiles at (5,14),
     // its text at (0,3)) prints the cursor item's own description
     // — `PrintItemDescriptionOnMessageWindow` — and `gText_
@@ -20074,6 +20373,7 @@ pub(crate) fn draw_bag_option_window(
     let (x, y, w, h) = BAG_WINDOWS[n - 1];
     draw_user_window(fb, x, y, w, h);
     for (i, label) in rows.iter().enumerate() {
+        let label=crate::studio_ui::bag_menu().and_then(|s|s.actions.get(*label)).map(String::as_str).unwrap_or(label);
         let row = y + 2 + i as i32 * 16;
         draw_text_shadow_ls(fb, x + 8, row, label, row_ink, row_shadow, 0);
         if i == cursor {
@@ -20211,8 +20511,8 @@ pub(crate) fn draw_battle_bag(
     fb: &mut FrameBuffer,
     bag: &firered_data::Bag,
     state: &BattleBag,
+    items:&firered_data::ItemDb,
 ) {
-    let items = firered_data::ItemDb::shared();
     draw_bag_page(fb, bag, items, state.pocket, state.cursor);
     if let Some((rows, cursor)) = &state.menu {
         if state.msg.is_none() {
@@ -20506,6 +20806,17 @@ pub(crate) fn draw_pokedex_toc(
     caught: &[String],
     frame: u32,
 ) {
+    draw_pokedex_toc_with_catalog(Pokedex::shared(),fb,cursor,seen,caught,frame);
+}
+
+pub(crate) fn draw_pokedex_toc_with_catalog(
+    dex:&Pokedex,
+    fb: &mut FrameBuffer,
+    cursor: usize,
+    seen: &[String],
+    caught: &[String],
+    frame: u32,
+) {
     draw_pokedex_toc_bg(fb);
     let pal = &firered_data::pokedex_gen::DEX_PALETTE;
     let c = |slot: usize| {
@@ -20538,7 +20849,7 @@ pub(crate) fn draw_pokedex_toc(
             // is greyed.
             let unlocked = *item_id >= 9
                 || (*item_id >= 0
-                    && firered_data::dex_categories_gen::is_unlocked(
+                    && dex.habitats().is_unlocked(
                         *item_id as usize,
                         |sp| seen.iter().any(|s| s == sp),
                     ));
@@ -20653,6 +20964,121 @@ fn draw_keypad_icon(fb: &mut FrameBuffer, id: usize, x: i32, y: i32, pal: &[[u8;
 /// the id at 142/10, MONEY at 20/56, POKéDEX at 20/72 and TIME at 20/88, all
 /// window-relative). The badge window on BG3 is left clear while no badge is
 /// won, exactly as `SetTrainerCardBgsAndPals` leaves it.
+/// Back-page assets use the original tilemap and sticker tile/palette indices.
+pub(crate) fn draw_trainer_card_photo(fb:&mut FrameBuffer,photo:&[(String,u32,bool)],tint:u16,icons:&firered_data::IconDb) {
+    for (slot,(species,personality,egg)) in photo.iter().take(6).enumerate() {
+        let pixels=if *egg {firered_data::IconDb::egg_icon()}else{icons.icon_for(species,*personality)};
+        let Some(pixels)=pixels else {continue;};
+        for (i,pixel) in pixels.chunks_exact(4).take(1024).enumerate() {
+            if pixel[3]==0 {continue;}
+            let mut rgb=[pixel[0],pixel[1],pixel[2]];
+            if (1..=3).contains(&tint) {
+                let gray=((rgb[0] as u32>>3)*76+(rgb[1] as u32>>3)*151+(rgb[2] as u32>>3)*29)>>8;
+                let tones=match tint {1=>[0,0,0],2=>[500,330,310],_=>[307,256,240]};
+                for channel in 0..3 {let value=((tones[channel]*gray)>>8).min(31) as u8;rgb[channel]=(value<<3)|(value>>2);}
+            }
+            fb.set_pixel((24+slot*32+i%32) as u32,(120+i/32) as u32,Rgba::rgb(rgb[0],rgb[1],rgb[2]));
+        }
+    }
+}
+
+fn trainer_card_tile_images<'a>(assets:Option<&'a firered_data::studio_graphics::PreviewSprites>,female:bool,stars:usize)->[Option<&'a [u8]>;3] {
+    std::array::from_fn(|bank| {
+        let target=if female&&bank==1 {"FEMALE_1".into()} else {format!("{}_{}",["BLUE","GREEN","BRONZE","SILVER","GOLD"][stars.min(4)],bank)};
+        match assets {Some(draft)=>draft.image("trainer_card_tiles",&target,0),None=>firered_data::studio_graphics::image("trainer_card_tiles",&target,0)}
+    })
+}
+
+pub(crate) fn draw_trainer_card_back(
+    fb: &mut FrameBuffer, name: &str, female: bool,
+    stickers: [u16; 3], stats: &firered_data::game_stats::GameStats,
+) {
+    draw_trainer_card_back_with_assets(fb,name,female,stickers,stats,None);
+}
+pub(crate) fn draw_trainer_card_back_with_assets(
+    fb: &mut FrameBuffer,name:&str,female:bool,stickers:[u16;3],
+    stats:&firered_data::game_stats::GameStats,assets:Option<&firered_data::studio_graphics::PreviewSprites>,
+) {
+    draw_trainer_card_back_with_layout(fb,name,female,stickers,stats,assets,None);
+}
+
+pub(crate) fn draw_trainer_card_back_with_layout(
+    fb: &mut FrameBuffer,name:&str,female:bool,stickers:[u16;3],
+    stats:&firered_data::game_stats::GameStats,assets:Option<&firered_data::studio_graphics::PreviewSprites>,
+    layout:Option<&crate::studio_ui::CardLayout>,
+) {
+    use firered_data::trainer_card_gen as card;
+    let tile_images=trainer_card_tile_images(assets,female,0);
+    let background=crate::studio_ui::card_tilemap("background",card::CARD_BG,layout);
+    let back=crate::studio_ui::card_tilemap("back",card::CARD_BACK,layout);
+    for map in [background.as_ref(),back.as_ref()] {
+        for (cell, raw) in map.chunks_exact(2).enumerate() {
+            let entry=u16::from_le_bytes([raw[0],raw[1]]);
+            let tile=(entry&1023) as usize;let bank=(entry>>12) as usize;
+            let Some(bytes)=card::CARD_TILES.get(tile*32..tile*32+32) else {continue;};
+            for y in 0..8usize {for x in 0..8usize {
+                let sx=if entry&1024!=0 {7-x}else{x};let sy=if entry&2048!=0 {7-y}else{y};
+                if let Some(image)=tile_images.get(bank).copied().flatten() {
+                    let i=((tile/16*8+sy)*128+tile%16*8+sx)*4;
+                    let pixel=&image[i..i+4];
+                    if pixel[3]!=0 {fb.set_pixel((cell%30*8+x) as u32,(cell/30*8+y) as u32,Rgba::rgb(pixel[0],pixel[1],pixel[2]));}
+                    continue;
+                }
+                let byte=bytes[sy*4+sx/2];let color=if sx%2==0 {byte>>4}else{byte&15};
+                if color==0 {continue;}
+                let palette=if female&&bank==1 {5*48}else{bank*16};
+                if let Some(c)=card::CARD_PALETTES.get(palette+color as usize) {
+                    fb.set_pixel((cell%30*8+x) as u32,(cell/30*8+y) as u32,Rgba::rgb(c[0],c[1],c[2]));
+                }
+            }}
+        }
+    }
+    // PrintStickersOnCard: each motif occupies four consecutive tiles;
+    // types sit at tile x=2,5,8 and y=2. Zero means no earned sticker.
+    for (kind,tier) in stickers.into_iter().enumerate() {
+        let Some(pal)=tier.checked_sub(1).and_then(|i|card::CARD_STICKER_PALETTES.get(i as usize)) else {continue;};
+        let target=format!("{}_{}",["HOF","EGG","LINK_WIN"][kind],tier);
+        let replacement=match assets {Some(draft)=>draft.image("trainer_card_sticker",&target,0),None=>firered_data::studio_graphics::image("trainer_card_sticker",&target,0)};
+        if let Some(pixels)=replacement {
+            for (i,pixel) in pixels.chunks_exact(4).enumerate(){if pixel[3]!=0{fb.set_pixel((16+kind*24+i%16) as u32,(16+i/16) as u32,Rgba::rgb(pixel[0],pixel[1],pixel[2]));}}
+            continue;
+        }
+        for y in 0..16usize {for x in 0..16usize {
+            let tile=kind*4+(y/8)*2+x/8;
+            let byte=card::CARD_STICKERS[tile*32+(y%8)*4+(x%8)/2];
+            let color=if x%2==0 {byte>>4}else{byte&15};
+            if color==0 {continue;}let o=color as usize*3;
+            fb.set_pixel((16+kind*24+x) as u32,(16+y) as u32,Rgba::rgb(pal[o],pal[o+1],pal[o+2]));
+        }}
+    }
+    let pal=&firered_data::pokedex_gen::DEX_PALETTE[15*16..16*16];
+    let ink=Rgba::rgb(pal[2][0],pal[2][1],pal[2][2]);let shadow=Rgba::rgb(pal[3][0],pal[3][1],pal[3][2]);
+    let name=if name.is_empty() {"RED"} else {name};
+    let (name_x,name_y)=crate::studio_ui::card_position("back_name",146,19,layout);
+    draw_text_shadow_ls(fb,name_x,name_y,name,ink,shadow,0);
+    let red=Rgba::rgb(pal[4][0],pal[4][1],pal[4][2]);let pale=Rgba::rgb(pal[5][0],pal[5][1],pal[5][2]);
+    let mut line=|key:&str,label:&str,value:String,y:i32,x:i32| {
+        let (left,top)=crate::studio_ui::card_position(key,18,y+8,layout);
+        draw_text_shadow_ls(fb,left,top,label,ink,shadow,0);
+        draw_text_shadow_ls(fb,x+8+left-18,top,&value,red,pale,0);
+    };
+    let debut=stats.get("GAME_STAT_FIRST_HOF_PLAY_TIME");
+    if debut!=0 {
+        let (hours,minutes,seconds)=if debut>>16>999 {(999,59,59)}else{(debut>>16,(debut>>8)&255,debut&255)};
+        line("back_hof","HALL OF FAME DEBUT",format!("{hours:3}:{minutes:02}:{seconds:02}"),35,164);
+    }
+    for (key,stat,label,y) in [("back_trades","GAME_STAT_POKEMON_TRADES","POKéMON TRADES",67),("back_union","GAME_STAT_NUM_UNION_ROOM_BATTLES","UNION TRADES & BATTLES",83),("back_berry","GAME_STAT_BERRY_CRUSH_POINTS","BERRY CRUSH",99)] {
+        let count=stats.get(stat).min(65535);if count>0 {line(key,label,format!("{count:5}"),y,186);}
+    }
+    let wins=stats.get("GAME_STAT_LINK_BATTLE_WINS").min(9999);let losses=stats.get("GAME_STAT_LINK_BATTLE_LOSSES").min(9999);
+    if wins+losses>0 {
+        let (left,top)=crate::studio_ui::card_position("back_links",18,59,layout);
+        draw_text_shadow_ls(fb,18+left-18,top,"LINK BATTLES",ink,shadow,0);
+        draw_text_shadow_ls(fb,138+left-18,top,"W:",ink,shadow,0);draw_text_shadow_ls(fb,186+left-18,top,"L:",ink,shadow,0);
+        draw_text_shadow_ls(fb,152+left-18,top,&format!("{wins:4}"),red,pale,0);draw_text_shadow_ls(fb,200+left-18,top,&format!("{losses:4}"),red,pale,0);
+    }
+}
+
 pub(crate) fn draw_trainer_card(
     fb: &mut FrameBuffer,
     name: &str,
@@ -20670,6 +21096,49 @@ pub(crate) fn draw_trainer_card(
     // src/trainer_card.c:1611).
     age: u32,
 ) {
+    draw_trainer_card_with_assets(fb,name,trainer_id,money,play_hours,play_minutes,caught,has_dex,female,stars,defeated,age,None);
+}
+
+pub(crate) fn draw_trainer_card_with_assets(
+    fb: &mut FrameBuffer,
+    name: &str,
+    trainer_id: u32,
+    money: u32,
+    play_hours: u16,
+    play_minutes: u16,
+    caught: usize,
+    has_dex: bool,
+    female: bool,
+    stars: usize,
+    defeated: &[String],
+    // The screen's own frame clock: `BlinkTimeColon` toggles the TIME
+    // separator's visibility every 61 frames (`++timer > 60`,
+    // src/trainer_card.c:1611).
+    age: u32,
+    assets: Option<&firered_data::studio_graphics::PreviewSprites>,
+) {
+    draw_trainer_card_with_layout(fb,name,trainer_id,money,play_hours,play_minutes,caught,has_dex,female,stars,defeated,age,assets,None);
+}
+
+pub(crate) fn draw_trainer_card_with_layout(
+    fb: &mut FrameBuffer,
+    name: &str,
+    trainer_id: u32,
+    money: u32,
+    play_hours: u16,
+    play_minutes: u16,
+    caught: usize,
+    has_dex: bool,
+    female: bool,
+    stars: usize,
+    defeated: &[String],
+    // The screen's own frame clock: `BlinkTimeColon` toggles the TIME
+    // separator's visibility every 61 frames (`++timer > 60`,
+    // src/trainer_card.c:1611).
+    age: u32,
+    assets: Option<&firered_data::studio_graphics::PreviewSprites>,
+    layout:Option<&crate::studio_ui::CardLayout>,
+) {
     use firered_data::trainer_card_gen as card;
     // The card's 48 colours (three banks) + the female background override of
     // bank 1.
@@ -20684,7 +21153,7 @@ pub(crate) fn draw_trainer_card(
     }
     if female {
         for i in 0..16 {
-            pal[16 + i] = card::CARD_PALETTES[5 * 48 + 16 + i];
+            pal[16 + i] = card::CARD_PALETTES[5 * 48 + i];
         }
     }
     for i in 0..16 {
@@ -20692,6 +21161,7 @@ pub(crate) fn draw_trainer_card(
         pal[48 + i] = [card::CARD_BADGES_PAL[o], card::CARD_BADGES_PAL[o + 1], card::CARD_BADGES_PAL[o + 2]];
         pal[64 + i] = [card::CARD_STAR_PAL[o], card::CARD_STAR_PAL[o + 1], card::CARD_STAR_PAL[o + 2]];
     }
+    let tile_images=trainer_card_tile_images(assets,female,stars);
     // One 8x8 cell of a 4bpp tile through the card's palette.
     let blit = |fb: &mut FrameBuffer, tilemap: &[u8], tx: usize, ty: usize| {
         let o = (ty * 30 + tx) * 2;
@@ -20712,6 +21182,12 @@ pub(crate) fn draw_trainer_card(
                     if hflip { 7 - col } else { col },
                     if vflip { 7 - row } else { row },
                 );
+                if let Some(image)=tile_images.get(pal_num).copied().flatten() {
+                    let i=((idx/16*8+sr)*128+idx%16*8+sc)*4;
+                    let pixel=&image[i..i+4];
+                    if pixel[3]!=0 {fb.set_pixel((tx*8+col) as u32,(ty*8+row) as u32,Rgba::rgb(pixel[0],pixel[1],pixel[2]));}
+                    continue;
+                }
                 let b = t[sr * 4 + sc / 2];
                 let v = if sc % 2 == 0 { b >> 4 } else { b & 0xF };
                 if v == 0 {
@@ -20728,9 +21204,11 @@ pub(crate) fn draw_trainer_card(
             }
         }
     };
+    let background=crate::studio_ui::card_tilemap("background",card::CARD_BG,layout);
+    let front=crate::studio_ui::card_tilemap("front",card::CARD_FRONT,layout);
     for ty in 0..20usize {
         for tx in 0..30usize {
-            blit(fb, card::CARD_BG, tx, ty);
+            blit(fb, &background, tx, ty);
         }
     }
     // The ROM's window 0 (`WIN0H = WIN_RANGE(0, 0xC0)`, `WIN0V` walked back
@@ -20740,7 +21218,7 @@ pub(crate) fn draw_trainer_card(
     // shows (docs/regression-m661).
     for ty in 0..20usize {
         for tx in 0..30usize {
-            blit(fb, card::CARD_FRONT, tx, ty);
+            blit(fb, &front, tx, ty);
         }
     }
 
@@ -20754,37 +21232,37 @@ pub(crate) fn draw_trainer_card(
     let ink = Rgba::rgb(p15[2][0], p15[2][1], p15[2][2]);
     let shadow = Rgba::rgb(p15[3][0], p15[3][1], p15[3][2]);
     let win = |x: i32, y: i32| (8 + x, 8 + y);
-    let (nx, ny) = win(20, 29);
+    let (nx, ny) = crate::studio_ui::card_position("front_name",28,37,layout);
     draw_text_shadow_ls(fb, nx, ny, &format!("NAME: {name}"), ink, shadow, 0);
-    let (ix, iy) = win(142, 10);
+    let (ix, iy) = crate::studio_ui::card_position("front_id",150,18,layout);
     draw_text_shadow_ls(fb, ix, iy, &format!("IDNo.{:05}", trainer_id % 100_000), ink, shadow, 0);
     // MONEY / POKéDEX / TIME: the label at x 20, the value right-aligned to
     // the window's 6-px grid (`-122 - 6 * len` in a u8, src/trainer_card.c:
     // 1247/1268), the null slot after the Pokédex count.
     let money = format!("¥{}", money);
-    let (mx, my) = win(20, 56);
+    let (mx, my) = crate::studio_ui::card_position("front_money",28,64,layout);
     draw_text_shadow_ls(fb, mx, my, "MONEY", ink, shadow, 0);
     let (vx, _) = win((-122 - 6 * money.chars().count() as i32) & 0xFF, 56);
-    draw_text_shadow_ls(fb, vx, my, &money, ink, shadow, 0);
+    draw_text_shadow_ls(fb, vx+mx-28, my, &money, ink, shadow, 0);
     if has_dex {
-        let (px, py) = win(20, 72);
+        let (px, py) = crate::studio_ui::card_position("front_dex",28,80,layout);
         draw_text_shadow_ls(fb, px, py, "POKéDEX", ink, shadow, 0);
         let count = format!("{}", caught);
         let (cx, _) = win((-120 - 6 * count.chars().count() as i32) & 0xFF, 72);
-        draw_text_shadow_ls(fb, cx, py, &count, ink, shadow, 0);
+        draw_text_shadow_ls(fb, cx+px-28, py, &count, ink, shadow, 0);
         let (zx, _) = win(138, 72);
-        draw_text_shadow_ls(fb, zx, py, "-----", ink, shadow, 0);
+        draw_text_shadow_ls(fb, zx+px-28, py, "-----", ink, shadow, 0);
     }
-    let (tx, ty) = win(20, 88);
+    let (tx, ty) = crate::studio_ui::card_position("front_time",28,96,layout);
     draw_text_shadow_ls(fb, tx, ty, "TIME", ink, shadow, 0);
     let (hx, _) = win(101, 88);
-    draw_text_shadow_ls(fb, hx, ty, &format!("{:>3}", play_hours.min(999)), ink, shadow, 0);
+    draw_text_shadow_ls(fb, hx+tx-28, ty, &format!("{:>3}", play_hours.min(999)), ink, shadow, 0);
     let (colon_x, _) = win(119, 88);
     if (age / 61) % 2 == 0 {
-        draw_text_shadow_ls(fb, colon_x, ty, ":", ink, shadow, 0);
+        draw_text_shadow_ls(fb, colon_x+tx-28, ty, ":", ink, shadow, 0);
     }
     let (min_x, _) = win(124, 88);
-    draw_text_shadow_ls(fb, min_x, ty, &format!("{:02}", play_minutes.min(59)), ink, shadow, 0);
+    draw_text_shadow_ls(fb, min_x+tx-28, ty, &format!("{:02}", play_minutes.min(59)), ink, shadow, 0);
 
     // BG3 carries the card's badge window (`sTrainerCardWindowTemplates[2]`:
     // tile (19,5), 9x10, palette 8, `baseTile 192`) — the window's own origin
@@ -20792,6 +21270,7 @@ pub(crate) fn draw_trainer_card(
     // *into* that window at (13, 4) (`CreateTrainerCardTrainerPicSprite(...,
     // sTrainerPicOffsets[CARD_TYPE_FRLG][gender], 8, 2)`,
     // src/trainer_card.c:1930), i.e. screen (152 + 13, 40 + 4) = (165, 44).
+    let (portrait_x,portrait_y)=crate::studio_ui::card_position("front_portrait",165,44,layout);
     let pic_name = if female { "TRAINER_PIC_LEAF" } else { "TRAINER_PIC_RED" };
     if let Some(pic) = firered_data::battle_bg::trainer_pic(pic_name) {
         for y in 0..pic.height {
@@ -20801,7 +21280,7 @@ pub(crate) fn draw_trainer_card(
                 if px == 0 {
                     continue;
                 }
-                let (sx, sy) = (165 + x as i32, 44 + y as i32);
+                let (sx, sy) = (portrait_x + x as i32, portrait_y + y as i32);
                 if (0..SCREEN_W).contains(&sx) && (0..SCREEN_H).contains(&sy) {
                     // The pic's asset carries the source palette's 8-bit
                     // values; the GBA shows the 5-bit ones expanded
@@ -20914,6 +21393,19 @@ pub(crate) fn draw_dex_numerical_list(
     header: &str,
     frame: u32,
 ) {
+    draw_dex_list_with_catalog(Pokedex::shared(),fb,cursor,rows,seen,caught,header,frame);
+}
+
+pub(crate) fn draw_dex_list_with_catalog(
+    dex: &Pokedex,
+    fb: &mut FrameBuffer,
+    cursor: usize,
+    rows: &[String],
+    seen: &[String],
+    caught: &[String],
+    header: &str,
+    frame: u32,
+) {
     use firered_data::summary::{CAUGHT_ICON_H, CAUGHT_ICON_W};
     draw_pokedex_toc_bg(fb);
     let pal = &firered_data::pokedex_gen::DEX_PALETTE;
@@ -20947,7 +21439,7 @@ pub(crate) fn draw_dex_numerical_list(
         draw_small_glyph(fb, 28, y, firered_data::NO_GLYPH, c(1), c(3));
         // `DexScreen_PrintMonDexNo` prints the *national* number
         // (`SpeciesToNationalPokedexNum`), which for Kanto is the dex order.
-        let no = firered_data::Pokedex::shared()
+        let no = dex
             .national_no(species)
             .unwrap_or(row as u16 + 1);
         draw_text_small(fb, 28 + 9, y, &format!("{:03}", no), c(1), c(3));
@@ -20966,7 +21458,6 @@ pub(crate) fn draw_dex_numerical_list(
                     );
                 }
             }
-            let dex = firered_data::Pokedex::shared();
             if let Some(sd) = dex.species(species) {
                 for (i, t) in sd.types.iter().take(2).enumerate() {
                     if i == 1 && sd.types[0] == *t {
@@ -20982,7 +21473,7 @@ pub(crate) fn draw_dex_numerical_list(
         // port's own keys spell `NIDORAN_F`/`NIDORAN_M` — the same mapping the
         // message boxes use.
         let label = if is_seen {
-            firered_data::pokedex::species_display_name(species)
+            dex.species_label(species)
         } else {
             "-----"
         };
@@ -21314,14 +21805,10 @@ impl DexInfo {
     /// plate and the slot on that page — `DexScreen_RegisterMonToPokedex`'s
     /// own lookup (src/pokedex_screen.c:3306-3324).
     pub fn for_species(species: &str) -> Option<DexInfo> {
-        use firered_data::dex_categories_gen as cats;
-        let (category, page, slot) = cats::DEX_CATEGORY_PAGES.iter().enumerate().find_map(
-            |(c, pages)| {
-                pages.iter().enumerate().find_map(|(p, mons)| {
-                    mons.iter().position(|m| *m == species).map(|s| (c, p, s))
-                })
-            },
-        )?;
+        Self::for_species_in(species,&firered_data::dex_habitats::DexHabitats::shared())
+    }
+    pub fn for_species_in(species:&str,habitats:&firered_data::dex_habitats::DexHabitats)->Option<DexInfo>{
+        let (category,page,slot)=habitats.locate(species)?;
         Some(DexInfo {
             screen: DexRegistration {
                 category,
@@ -21490,6 +21977,19 @@ pub fn draw_dex_info_overlay(
     footprints: &firered_data::Footprints,
     icons: &firered_data::IconDb,
 ) {
+    draw_dex_info_overlay_with_catalog(Pokedex::shared(),fb,info,dex_seen,dex_caught,dex_entries,footprints,icons);
+}
+
+pub fn draw_dex_info_overlay_with_catalog(
+    dex: &Pokedex,
+    fb: &mut FrameBuffer,
+    info: &DexInfo,
+    dex_seen: &[String],
+    dex_caught: &[String],
+    dex_entries: &firered_data::DexEntries,
+    footprints: &firered_data::Footprints,
+    icons: &firered_data::IconDb,
+) {
     // The cleared screen (`case 2`'s `CpuFill32(0, VRAM, VRAM_SIZE)`) and the
     // rebuilt one (`case 3/4`) are the *battle's* own frames now: the draw
     // blends each of its layers with its own bank of the fade (M862), so a
@@ -21499,7 +21999,8 @@ pub fn draw_dex_info_overlay(
     // already blended each of its layers with its own bank (M862), so nothing
     // else may touch those pixels.
     if info.screen.t >= DexRegistration::PAGE_AT && !info.rebuilt() {
-        draw_dex_registration(
+        draw_dex_registration_with_catalog(
+            dex,
             fb,
             &info.screen,
             info.fade_color(),
@@ -21531,6 +22032,21 @@ fn draw_dex_registration(
     footprints: &firered_data::Footprints,
     icons: &firered_data::IconDb,
 ) {
+    draw_dex_registration_with_catalog(Pokedex::shared(),fb,reg,fade_color,bg_coeff,dex_seen,dex_caught,dex_entries,footprints,icons);
+}
+
+fn draw_dex_registration_with_catalog(
+    dex: &Pokedex,
+    fb: &mut FrameBuffer,
+    reg: &DexRegistration,
+    fade_color: crate::fade::FadeColor,
+    bg_coeff: u8,
+    dex_seen: &[String],
+    dex_caught: &[String],
+    dex_entries: &firered_data::DexEntries,
+    footprints: &firered_data::Footprints,
+    icons: &firered_data::IconDb,
+) {
     let label = firered_data::dex_categories_gen::DEX_CATEGORIES
         .get(reg.category)
         .map(|(label, _)| *label)
@@ -21549,10 +22065,11 @@ fn draw_dex_registration(
             } else {
                 icons.front(&reg.species)
             };
-            draw_dex_mon_page(
+            draw_dex_mon_page_with_catalog(
+                dex,
                 fb,
                 &reg.species,
-                firered_data::Pokedex::shared()
+                dex
                     .national_no(&reg.species)
                     .unwrap_or(0),
                 caught,
@@ -21564,15 +22081,16 @@ fn draw_dex_registration(
             );
         } else {
             let slots =
-                StartMenu::category_page_slots(reg.category, reg.page, dex_seen, dex_caught);
-            draw_dex_category_page(
+                dex.habitats().slots(reg.category, reg.page, dex_seen, dex_caught);
+            draw_dex_category_with_catalog(
+                dex,
                 fb,
                 &DexCategoryPage {
                     label,
                     page: reg.page,
                     page_count: 1,
                     slots: &slots,
-                    cursor: reg.slot,
+                    cursor: slots.iter().position(|(name,_)|name==&reg.species).unwrap_or(0),
                     // `case 3`'s `DexScreen_CreateCategoryPageSelectionCursor
                     // (0xFF)` leaves every plate unselected until the page's
                     // own colours arrive; from then on the selected plate
@@ -21606,8 +22124,8 @@ fn draw_dex_registration(
         // `case 10`'s box: it grows out of the *name plate's* own tiles
         // (`sPageIconCoords_*[cursorPosInPage][2..3]`), which is how the mon
         // page's pane appears to unfold out of the plate.
-        let slots = StartMenu::category_page_slots(reg.category, reg.page, dex_seen, dex_caught);
-        let (_, _, ix, iy) = page_icon_coords(slots.len().max(1), reg.slot);
+        let slots = dex.habitats().slots(reg.category, reg.page, dex_seen, dex_caught);
+        let (_, _, ix, iy) = page_icon_coords(slots.len().max(1), slots.iter().position(|(name,_)|name==&reg.species).unwrap_or(0));
         draw_dex_page_zoom(fb, scale, ix, iy);
     }
     // The page is a BG surface: the fade's BG half covers it (the ROM blends
@@ -21697,6 +22215,15 @@ pub(crate) struct DexCategoryPage<'a> {
 }
 
 pub(crate) fn draw_dex_category_page(
+    fb: &mut FrameBuffer,
+    page: &DexCategoryPage,
+    icons: &firered_data::IconDb,
+) {
+    draw_dex_category_with_catalog(Pokedex::shared(),fb,page,icons);
+}
+
+pub(crate) fn draw_dex_category_with_catalog(
+    dex:&Pokedex,
     fb: &mut FrameBuffer,
     page: &DexCategoryPage,
     icons: &firered_data::IconDb,
@@ -21828,7 +22355,7 @@ pub(crate) fn draw_dex_category_page(
         let ink = c(1);
         let shadow = c(3);
         draw_small_glyph(fb, ix as i32 * 8 + 12, iy as i32 * 8, firered_data::NO_GLYPH, ink, shadow);
-        let no = firered_data::Pokedex::shared()
+        let no = dex
             .national_no(species)
             .unwrap_or(0);
         draw_text_small(fb, ix as i32 * 8 + 21, iy as i32 * 8, &format!("{:03}", no), ink, shadow);
@@ -21836,7 +22363,7 @@ pub(crate) fn draw_dex_category_page(
             fb,
             ix as i32 * 8 + 2,
             iy as i32 * 8 + 13,
-            firered_data::pokedex::species_display_name(species),
+            dex.species_label(species),
             ink,
             shadow,
             0,
@@ -22027,6 +22554,10 @@ pub(crate) struct DexAreaPage<'a> {
 }
 
 pub(crate) fn draw_dex_area_page(fb: &mut FrameBuffer, page: &DexAreaPage) {
+    draw_dex_area_with_catalog(Pokedex::shared(),fb,page);
+}
+
+pub(crate) fn draw_dex_area_with_catalog(dex: &Pokedex,fb: &mut FrameBuffer, page: &DexAreaPage) {
     draw_pokedex_toc_bg(fb);
     let pal = &firered_data::pokedex_gen::DEX_PALETTE;
     let c = |slot: usize| {
@@ -22237,11 +22768,10 @@ pub(crate) fn draw_dex_area_page(fb: &mut FrameBuffer, page: &DexAreaPage) {
     // the name 3 px in and 12 down.
     draw_small_glyph(fb, 40, 16, firered_data::NO_GLYPH, ink, shadow);
     draw_text_small(fb, 49, 16, &format!("{:03}", page.dex_no), ink, shadow);
-    draw_text_shadow_ls(fb, 43, 28, page.species, ink, shadow, 0);
+    draw_text_shadow_ls(fb, 43, 28, dex.species_label(page.species), ink, shadow, 0);
 
     // Type chips: the MonTypes window at (5,5), its two 32x12 slots at
     // window (0,1) and (32,1) — one chip when both types match.
-    let dex = firered_data::Pokedex::shared();
     if page.caught {
         if let Some(sd) = dex.species(page.species) {
             for (i, t) in sd.types.iter().take(2).enumerate() {
@@ -22458,6 +22988,21 @@ pub(crate) fn draw_dex_mon_page(
     header: &str,
     just_registered: bool,
 ) {
+    draw_dex_mon_page_with_catalog(Pokedex::shared(),fb,species,dex_no,caught,entry,footprint,front,header,just_registered);
+}
+
+pub(crate) fn draw_dex_mon_page_with_catalog(
+    dex: &Pokedex,
+    fb: &mut FrameBuffer,
+    species: &str,
+    dex_no: u16,
+    caught: bool,
+    entry: Option<&firered_data::pokedex_entries::DexEntryText>,
+    footprint: Option<&[u8]>,
+    front: Option<&[u8]>,
+    header: &str,
+    just_registered: bool,
+) {
     draw_pokedex_toc_bg(fb);
     let pal = &firered_data::pokedex_gen::DEX_PALETTE;
     let c = |slot: usize| {
@@ -22526,7 +23071,7 @@ pub(crate) fn draw_dex_mon_page(
         fb,
         44,
         32,
-        firered_data::pokedex::species_display_name(species),
+        dex.species_label(species),
         ink,
         shadow,
         0,
@@ -22796,7 +23341,7 @@ pub(crate) fn gender_symbol(mon: &firered_data::Mon) -> Option<u16> {
     if mon.species == "NIDORAN_F" || mon.species == "NIDORAN_M" {
         return None;
     }
-    match firered_data::pokedex::gender_of(&mon.species, mon.personality) {
+    match mon.gender() {
         firered_data::Gender::Male => Some(CHAR_MALE),
         firered_data::Gender::Female => Some(CHAR_FEMALE),
         firered_data::Gender::Genderless => None,
@@ -23243,8 +23788,25 @@ pub(crate) fn draw_field_window(fb: &mut FrameBuffer, x0: i32, y0: i32, x1: i32,
     }
 }
 
+pub(crate) fn draw_battle_actions(fb:&mut FrameBuffer,cursor:usize,labels:&[&str;4],safari:bool){
+    let style=crate::studio_ui::battle_actions();
+    let (x,y)=style.map(|s|(s.action_origin.x,s.action_origin.y)).unwrap_or((120,112));
+    draw_battle_menu_window_at(fb,x,y,style);
+    let tint=|c|style.map(|s|s.colour(c)).unwrap_or(c);
+    let keys=if safari{["ball","bait","rock","run"]}else{["fight","bag","party","run"]};
+    for (i,label) in labels.iter().enumerate(){
+        let label=style.and_then(|s|s.labels.get(keys[i])).map(String::as_str).unwrap_or(label);
+        draw_text_shadow_ls(fb,x+16+(i%2) as i32*56,y+10+(i/2) as i32*16,label,tint(MENU_INK),tint(MENU_INK_SHADOW),0);
+    }
+    draw_menu_cursor_coloured(fb,x+9+(cursor%2) as i32*56,y+12+(cursor/2) as i32*16,tint(WINB_K),tint(Rgba::rgb(214,206,214)));
+}
+
 pub(crate) fn draw_battle_menu_window(fb: &mut FrameBuffer) {
-    let (x0, y0, w, h) = MENU_RECT;
+    draw_battle_menu_window_at(fb,MENU_RECT.0,MENU_RECT.1,None);
+}
+fn draw_battle_menu_window_at(fb:&mut FrameBuffer,x0:i32,y0:i32,style:Option<&crate::studio_ui::ActionStyle>){
+    let (_,_,w,h)=MENU_RECT;
+    let tint=|c|style.map(|s|s.colour(c)).unwrap_or(c);
     let frame: i32 = MENU_FRAME_TOPLEFT.iter().map(|(n, _)| *n).sum();
     for y in y0..y0 + h {
         for x in x0..x0 + w {
@@ -23274,7 +23836,7 @@ pub(crate) fn draw_battle_menu_window(fb: &mut FrameBuffer) {
                 }
                 colour
             };
-            fb.set_pixel(x as u32, y as u32, c);
+            fb.set_pixel(x as u32, y as u32, tint(c));
         }
     }
     let (x1, y1) = (x0 + w - 1, y0 + h - 1);
@@ -23291,7 +23853,7 @@ pub(crate) fn draw_battle_menu_window(fb: &mut FrameBuffer) {
                     continue;
                 }
                 if let Some(colour) = winb_colour(ch) {
-                    fb.set_pixel(px as u32, py as u32, colour);
+                    fb.set_pixel(px as u32, py as u32, tint(colour));
                 }
             }
         }
@@ -24027,6 +24589,7 @@ pub(crate) enum PartyPick {
     /// slot, or `PARTY_SIZE` when the player backs out
     /// (`HandleChooseMonCancel`'s `SLOT_CANCEL`).
     ScriptChooseMon,
+    ScriptMoveRelearner,
     /// `special ChooseMonForMoveTutor` (M576): the tutor id from `VAR_0x8005`
     /// rides along, and the lesson answers in `VAR_RESULT` (`TRUE` taught,
     /// `FALSE` declined/cancelled).
@@ -24427,6 +24990,8 @@ pub(crate) enum MenuEntry {
 }
 
 pub struct StartMenu {
+    pub(crate) trainer_card_back: bool,
+    authored_root_cursor: usize,
     pub state: MenuState,
     pub(crate) cursor: usize,
     /// Party list cursor + grab mode (Some = a member is held for a move).
@@ -24473,6 +25038,7 @@ pub struct StartMenu {
     /// TOWN MAP fly cursor: index into fly_sections(); None = just viewing.
     pub fly_cursor: usize,
     pub world_region: String,
+    pub(crate) fly_unlocked: Vec<String>,
     /// The party page's own band is showing a *refusal* that waits for A or B
     /// (`Task_CancelAfterAorBPress`, src/party_menu.c:3985-3989): either
     /// button takes it back to the page's cursor handler with
@@ -24717,8 +25283,10 @@ impl StartMenu {
 
     pub fn new(text_speed: u8, battle_anim: bool) -> Self {
         Self {
+            trainer_card_back: false,
             state: MenuState::Root,
             root_first: 0,
+            authored_root_cursor: 0,
             cursor: 0,
             party_cursor: 0,
             party_grab: None,
@@ -24736,6 +25304,7 @@ impl StartMenu {
             target_bag_slot: None,
             fly_cursor: 0,
             world_region: "kanto".into(),
+            fly_unlocked: Vec::new(),
             party_age: 0,
             party_page_open: false,
             party_msg_ack: false,
@@ -24821,6 +25390,33 @@ impl StartMenu {
         // call site in the ROM (see each line's cite).
         sfx: &mut crate::sfx::SfxBus,
     ) -> bool {
+        self.update_with_catalog(Pokedex::shared(),&firered_data::DexEntries::load(),input,bag,items,dex_seen,dex_caught,dex_got,party_len,party_held,party,registered,can_ride,sfx)
+    }
+
+    pub fn update_with_catalog(
+        &mut self,
+        dex: &Pokedex,
+        dex_entries: &firered_data::DexEntries,
+        input: &InputState,
+        bag: &firered_data::Bag,
+        items: &firered_data::ItemDb,
+        dex_seen: &[String],
+        // The characteristic lists are picks of the caught (M670's
+        // `DexOrder::species`).
+        dex_caught: &[String],
+        dex_got: bool,
+        party_len: usize,
+        party_held: &[bool],
+        party: &[&firered_data::pokedex::Mon],
+        registered: Option<&str>,
+        // `can_ride`: a bicycle the player can actually ride
+        // (`TestPlayerAvatarFlags`'s rideable check for the KEY ITEMS pocket's
+        // WALK row).
+        can_ride: bool,
+        // The sound-event bus (M510): every screen in here is a `PlaySE(SE_*)`
+        // call site in the ROM (see each line's cite).
+        sfx: &mut crate::sfx::SfxBus,
+    ) -> bool {
         self.frame = self.frame.wrapping_add(1);
         // A screen that was just put up takes its first input on the frame
         // *after* the one it opened on: the ROM's prompts (`WaitForAButtonPress`
@@ -24837,6 +25433,7 @@ impl StartMenu {
         // Progressive open (DoDrawStartMenu, one state per frame): the
         // hardware task only takes input after the list finishes drawing.
         if matches!(self.state, MenuState::Root) {
+            if self.age == 0 && crate::studio_ui::start_menu().is_some() {self.cursor=self.authored_root_cursor;}
             self.age = self.age.saturating_add(1);
             if self.age <= Self::ROOT_DRAW_FRAMES {
                 return true; // menu stays open; input locked
@@ -24901,6 +25498,10 @@ impl StartMenu {
         }
         match self.state {
             MenuState::Root => {
+                let style=crate::studio_ui::start_menu();
+                let count=style.map_or(Self::ROOT_ITEMS.len(),|s|s.entries().count());
+                let visible_rows=style.map_or(Self::ROOT_ROWS,|s|s.rows);
+                self.cursor=self.cursor.min(count.saturating_sub(1));
                 // `StartCB_HandleInput`: every cursor move and the A press
                 // that opens a page play SE_SELECT (src/start_menu.c:410-432).
                 if input.is_just_pressed(GbButton::Up) && self.cursor > 0 {
@@ -24908,7 +25509,7 @@ impl StartMenu {
                     sfx.play(firered_data::sfx::SE_SELECT);
                 }
                 if input.is_just_pressed(GbButton::Down)
-                    && (self.cursor as usize) < Self::ROOT_ITEMS.len() - 1
+                    && (self.cursor as usize) < count - 1
                 {
                     self.cursor += 1;
                     sfx.play(firered_data::sfx::SE_SELECT);
@@ -24918,12 +25519,14 @@ impl StartMenu {
                 let cur = self.cursor as usize;
                 if cur < self.root_first {
                     self.root_first = cur;
-                } else if cur >= self.root_first + Self::ROOT_ROWS {
-                    self.root_first = cur + 1 - Self::ROOT_ROWS;
+                } else if cur >= self.root_first + visible_rows {
+                    self.root_first = cur + 1 - visible_rows;
                 }
                 if input.is_just_pressed(GbButton::A) {
                     sfx.play(firered_data::sfx::SE_SELECT);
-                    match self.cursor {
+                    self.authored_root_cursor=self.cursor;
+                    let action=style.and_then(|s|s.entries().nth(self.cursor)).map_or(self.cursor,|e|e.action_index());
+                    match action {
                         0 => {
                             if dex_got {
                                 // `CB2_OpenPokedexFromStartMenu`: same
@@ -24995,9 +25598,16 @@ impl StartMenu {
                 }
             }
             MenuState::Player => {
-                if input.is_just_pressed(GbButton::B) || input.is_just_pressed(GbButton::Start) {
+                if self.trainer_card_back && input.is_just_pressed(GbButton::B) {
+                    self.trainer_card_back = false;
+                } else if input.is_just_pressed(GbButton::Start)
+                    || (!self.trainer_card_back && input.is_just_pressed(GbButton::B))
+                    || (self.trainer_card_back && input.is_just_pressed(GbButton::A)) {
+                    self.trainer_card_back = false;
                     self.state = MenuState::Root;
                     self.cursor = 3;
+                } else if input.is_just_pressed(GbButton::A) {
+                    self.trainer_card_back = true;
                 }
             }
             MenuState::Option => {
@@ -25117,7 +25727,7 @@ impl StartMenu {
                             // The nine habitat rows open their own page
                             // (`Task_DexScreen_CategorySubmenu`).
                             self.dex_category = item_id as usize;
-                            self.dex_page = 0;
+                            self.dex_page = dex.habitats().unlocked_pages(self.dex_category,|sp|dex_seen.iter().any(|s|s==sp)).first().copied().unwrap_or(0);
                             self.dex_slot = 0;
                             self.state = MenuState::DexCategory;
                         }
@@ -25139,7 +25749,7 @@ impl StartMenu {
                 // The list's own rows, by the open mode: NUMERICAL MODE's
                 // whole Kanto dex (seen or not), or the four characteristic
                 // orders' seen/caught picks (`DexOrder::species`).
-                let rows = self.dex_order.species(dex_seen, dex_caught);
+                let rows = self.dex_order.species_with_catalog(dex_seen, dex_caught, dex, dex_entries);
                 let n = rows.len();
                 if n == 0 {
                     if input.is_just_pressed(GbButton::B) || input.is_just_pressed(GbButton::Start) {
@@ -25174,7 +25784,7 @@ impl StartMenu {
                 // to the list, START plays the cry again
                 // (`DexScreen_InputHandler_StartToCry`) and A opens the
                 // habitat page (M669; the port has nothing behind it yet).
-                let rows = self.dex_order.species(dex_seen, dex_caught);
+                let rows = self.dex_order.species_with_catalog(dex_seen, dex_caught, dex, dex_entries);
                 let seen_at = |row: usize| -> bool {
                     rows.get(row)
                         .map(|sp| dex_seen.iter().any(|s| s == sp))
@@ -25261,14 +25871,14 @@ impl StartMenu {
                 // the page's slots and, at either end, flip to the previous or
                 // next *unlocked* page; A opens the slot's mon page (seen
                 // species only); B backs out to the table of contents.
-                let slots = Self::category_page_slots(
+                let slots = dex.habitats().slots(
                     self.dex_category,
                     self.dex_page,
                     dex_seen,
                     dex_caught,
                 );
                 let n = slots.len();
-                let pages = firered_data::dex_categories_gen::unlocked_pages(
+                let pages = dex.habitats().unlocked_pages(
                     self.dex_category,
                     |sp| dex_seen.iter().any(|s| s == sp),
                 );
@@ -25767,7 +26377,8 @@ impl StartMenu {
                 // states, src/region_map.c:3879-3905).
                 self.fade.tick();
                 let fly_list: Vec<&'static str> =
-                    firered_data::region_map::fly_sections_in(&self.world_region).map(|s| s.id).collect();
+                    firered_data::region_map::fly_sections_in(&self.world_region).filter(|s| firered_data::region_map::authored_fly(s.id).is_none() || self.fly_unlocked.iter().any(|id| id==s.id)).map(|s| s.id).collect();
+                self.fly_cursor = self.fly_cursor.min(fly_list.len().saturating_sub(1));
                 if input.is_just_pressed(GbButton::B)
                     || input.is_just_pressed(GbButton::Start)
                 {
@@ -25783,6 +26394,7 @@ impl StartMenu {
                     };
                     return true;
                 }
+                if !self.fly_map_from_party { return true; }
                 if input.is_just_pressed(GbButton::Up) && self.fly_cursor > 0 {
                     self.fly_cursor -= 1;
                 }
@@ -26155,7 +26767,7 @@ impl StartMenu {
     /// `PARTY_MSG_CHOOSE_MON` line.
     pub(crate) fn open_fly_map_from_party(&mut self, current_section: Option<&str>) {
         self.world_region = current_section.map(firered_data::region_map::region_of_section).unwrap_or("kanto").into();
-        let list: Vec<&str> = firered_data::region_map::fly_sections_in(&self.world_region).map(|s| s.id).collect();
+        let list: Vec<&str> = firered_data::region_map::fly_sections_in(&self.world_region).filter(|s| firered_data::region_map::authored_fly(s.id).is_none() || self.fly_unlocked.iter().any(|id| id==s.id)).map(|s| s.id).collect();
         self.fly_cursor = current_section
             .and_then(|id| list.iter().position(|s| *s == id))
             .unwrap_or(0);
@@ -26284,8 +26896,74 @@ impl StartMenu {
         }
     }
 
+    fn draw_authored_root(&self,fb:&mut FrameBuffer,s:&crate::studio_ui::StartMenuStyle,player_name:&str) {
+        let rect=|fb:&mut FrameBuffer,x:i32,y:i32,w:i32,h:i32,c:Rgba| {
+            for py in y.max(0)..(y+h).min(160) {for px in x.max(0)..(x+w).min(240) {fb.set_pixel(px as u32,py as u32,c);}}
+        };
+        let height=16+s.rows as i32*s.row_height;
+        if self.age>=3 {
+            rect(fb,s.x,s.y,s.width,height,s.color("border"));
+            rect(fb,s.x+2,s.y+2,s.width-4,height-4,s.color("background"));
+            rect(fb,0,120,240,40,s.color("help_background"));
+        }
+        let entries:Vec<_>=s.entries().collect();
+        if self.age>=4 {
+            let shown=((self.age-4)*2) as usize;
+            for (i,e) in entries.iter().enumerate().skip(self.root_first).take(s.rows) {
+                if i>=shown {break;}
+                let label=if e.label=="{PLAYER}" {player_name}else{&e.label};
+                draw_text_shadow_ls(fb,s.x+16,s.y+6+(i-self.root_first) as i32*s.row_height,label,s.color("ink"),s.color("shadow"),0);
+            }
+        }
+        if self.age>=Self::ROOT_DRAW_FRAMES {
+            if let Some(e)=entries.get(self.cursor) {
+                for (i,line) in e.description.split('\n').take(2).enumerate() {
+                    draw_text_shadow_ls(fb,2,125+i as i32*15,line,s.color("help_ink"),s.color("shadow"),0);
+                }
+                draw_field_menu_cursor(fb,s.x+5,s.y+8+self.cursor.saturating_sub(self.root_first) as i32*s.row_height,s.color("ink"),s.color("shadow"));
+            }
+            if !self.message.is_empty(){
+                rect(fb,0,120,240,40,s.color("help_background"));
+                draw_text_shadow_ls(fb,2,125,&self.message,s.color("help_ink"),s.color("shadow"),0);
+            }
+        }
+    }
+
     pub fn draw(
         &self,
+        fb: &mut FrameBuffer,
+        party: &[firered_data::Mon],
+        money: u32,
+        bag: &firered_data::Bag,
+        items: &firered_data::ItemDb,
+        dex_seen: &[String],
+        dex_caught: &[String],
+        dex_entries: &firered_data::DexEntries,
+        footprints: &firered_data::Footprints,
+        // The habitat page's own markers (`firered_data::dex_area`: the wild
+        // tables walked through the map sections, docs/regression-m669).
+        dex_area_markers: &[firered_data::dex_area::AreaMarker],
+        icons: &firered_data::IconDb,
+        player_name: &str,
+        trainer_id: u32,
+        play_hours: u16,
+        play_minutes: u16,
+        player_female: bool,
+        defeated: &[String],
+        current_section: Option<&firered_data::region_map::MapSection>,
+        fame_met_flags: &[String],
+        // A live field message box on top of the menu (`self.dialogue`): the
+        // screens that draw their own window 7 (the learn-move screen) print
+        // this instead of their own line, exactly like the ROM's boxes.
+        overlay: Option<&str>,
+        overlay_choice: Option<&(Vec<String>, usize)>,
+    ) {
+        self.draw_with_catalog(Pokedex::shared(),fb,party,money,bag,items,dex_seen,dex_caught,dex_entries,footprints,dex_area_markers,icons,player_name,trainer_id,play_hours,play_minutes,player_female,defeated,current_section,fame_met_flags,overlay,overlay_choice);
+    }
+
+    pub fn draw_with_catalog(
+        &self,
+        dex: &Pokedex,
         fb: &mut FrameBuffer,
         party: &[firered_data::Mon],
         money: u32,
@@ -26318,6 +26996,11 @@ impl StartMenu {
         let ink = Rgba::rgb(0x58, 0x58, 0x58);
         match self.state {
             MenuState::Root => {
+                if let Some(style)=crate::studio_ui::start_menu() {
+                    self.draw_authored_root(fb,style,player_name);
+                    crate::game::apply_black_fade(fb,self.fade.y());
+                    return;
+                }
                 // Progressive draw (DoDrawStartMenu): blank -> window -> items
                 // 2 per frame -> cursor. `age` advances in update(); a freshly
                 // created menu shows nothing on the first frames, exactly like
@@ -26461,8 +27144,9 @@ impl StartMenu {
             MenuState::Dex if self.dex_list => {
                 // The open ordered list (M667's NUMERICAL MODE, and M670's
                 // four characteristic modes).
-                let rows = self.dex_order.species(dex_seen, dex_caught);
-                draw_dex_numerical_list(
+                let rows = self.dex_order.species_with_catalog(dex_seen, dex_caught, dex, dex_entries);
+                draw_dex_list_with_catalog(
+                    dex,
                     fb,
                     self.cursor,
                     &rows,
@@ -26475,7 +27159,7 @@ impl StartMenu {
             MenuState::Dex => {
                 // The table of contents (`Pokedex_InitScreen`'s backgrounds
                 // plus the list windows, src/pokedex_screen.c:290-340).
-                draw_pokedex_toc(fb, self.cursor, dex_seen, dex_caught, self.dex_age);
+                draw_pokedex_toc_with_catalog(dex, fb, self.cursor, dex_seen, dex_caught, self.dex_age);
             }
             MenuState::DexDetail => {
                 // The mon page (`DexScreen_DrawMonDexPage`, M668): the list's
@@ -26488,10 +27172,11 @@ impl StartMenu {
                     } else {
                         icons.front(sp)
                     };
-                    draw_dex_mon_page(
+                    draw_dex_mon_page_with_catalog(
+                        dex,
                         fb,
                         sp,
-                        firered_data::Pokedex::shared().national_no(sp).unwrap_or(0),
+                        dex.national_no(sp).unwrap_or(0),
                         caught,
                         dex_entries.get(sp),
                         footprints.get(sp),
@@ -26510,7 +27195,8 @@ impl StartMenu {
                 // The field-side page (the `open_dex_entry` path the scenes and
                 // tests kept) has no `DexInfo` behind it: its own beat clock is
                 // the blend, as it was before M862.
-                draw_dex_registration(
+                draw_dex_registration_with_catalog(
+                    dex,
                     fb,
                     reg,
                     crate::fade::FadeColor::White,
@@ -26527,16 +27213,16 @@ impl StartMenu {
                 // the cream field with up to four plates, the category's name
                 // and the page counter.
                 let slots =
-                    Self::category_page_slots(self.dex_category, self.dex_page, dex_seen, dex_caught);
+                    dex.habitats().slots(self.dex_category, self.dex_page, dex_seen, dex_caught);
                 let label = firered_data::dex_categories_gen::DEX_CATEGORIES
                     .get(self.dex_category)
                     .map(|(label, _)| *label)
                     .unwrap_or("");
                 let seen = |sp: &str| dex_seen.iter().any(|s| s == sp);
                 let page_count =
-                    firered_data::dex_categories_gen::renderable_page(self.dex_category, self.dex_page, &seen)
+                    dex.habitats().renderable_page(self.dex_category, self.dex_page, &seen)
                         .max(1);
-                let pages = firered_data::dex_categories_gen::unlocked_pages(self.dex_category, &seen);
+                let pages = dex.habitats().unlocked_pages(self.dex_category, &seen);
                 let total = pages.len().max(1);
                 let shown = pages
                     .iter()
@@ -26560,7 +27246,8 @@ impl StartMenu {
                 let _ = page_spec;
                 match self.dex_flip {
                     None => {
-                        draw_dex_category_page(
+                        draw_dex_category_with_catalog(
+                dex,
                             fb,
                             &DexCategoryPage {
                                 label,
@@ -26590,7 +27277,7 @@ impl StartMenu {
                             f.old
                         };
                         let src_no = pages.iter().position(|p| *p == src_page).unwrap_or(0);
-                        let src_slots = Self::category_page_slots(
+                        let src_slots = dex.habitats().slots(
                             self.dex_category,
                             src_page,
                             dex_seen,
@@ -26603,7 +27290,8 @@ impl StartMenu {
                             ),
                             Rgba::rgb(0, 0, 0),
                         );
-                        draw_dex_category_page(
+                        draw_dex_category_with_catalog(
+                dex,
                             &mut tmp,
                             &DexCategoryPage {
                                 label,
@@ -26681,7 +27369,7 @@ impl StartMenu {
                     } else {
                         icons.front(sp)
                     };
-                    let types: Vec<String> = firered_data::Pokedex::shared()
+                    let types: Vec<String> = dex
                         .species(sp)
                         .map(|sd| sd.types.clone())
                         .unwrap_or_default();
@@ -26690,11 +27378,12 @@ impl StartMenu {
                     } else {
                         "TRAINER_PIC_RED"
                     });
-                    draw_dex_area_page(
+                    draw_dex_area_with_catalog(
+                        dex,
                         fb,
                         &DexAreaPage {
                             species: sp,
-                            dex_no: firered_data::Pokedex::shared()
+                            dex_no: dex
                                 .national_no(sp)
                                 .unwrap_or(0),
                             caught: dex_caught.iter().any(|s| s == sp),
@@ -26717,7 +27406,7 @@ impl StartMenu {
                 let list = Self::pocket_items(bag, items, self.bag_pocket);
                 // The row cursor is the field menus' ▶ (measured off the ROM
                 // frame at x 90, one row above its label).
-                draw_field_menu_cursor(fb, 90, 12 + self.cursor as i32 * 16, row_ink, row_shadow);
+
                 // The A menu (`OpenContextMenu`): the option window at
                 // `sWindowTemplates[10 + n - 1]` (the bag's own user frame) and
                 // the "«item» is selected." line in window 6 (the std frame),
@@ -26806,7 +27495,7 @@ impl StartMenu {
                     let usable = refs.iter().filter(|m| m.hp > 0).count();
                     firered_data::party_menu::choose_mon_message(usable, false)
                 };
-                crate::party_menu::draw(
+                crate::party_menu::draw_with_icons(icons,
                     fb,
                     firered_data::party_menu::Layout::Single,
                     &crate::party_menu::PartyScreen {
@@ -26866,23 +27555,31 @@ impl StartMenu {
                         }
                     }
                 }
-                // FLY list (right pane): the cursor selects a destination.
-                let list: Vec<&firered_data::region_map::MapSection> =
-                    firered_data::region_map::fly_sections_in(&self.world_region).collect();
-                draw_text(fb, 168, 4, "FLY", ink);
-                for (i, sec) in list.iter().enumerate() {
-                    let cy = 16 + i as i32 * 10;
-                    if i < 14 {
-                        if self.fly_cursor == i {
-                            draw_cursor(fb, 162, cy);
-                        }
-                        draw_text(fb, 172, cy, sec.name, ink);
+                if self.fly_map_from_party {
+                    // FLY list (right pane): the cursor selects a destination.
+                    let list: Vec<&firered_data::region_map::MapSection> =
+                        firered_data::region_map::fly_sections_in(&self.world_region).filter(|s| firered_data::region_map::authored_fly(s.id).is_none() || self.fly_unlocked.iter().any(|id| id==s.id)).collect();
+                    let fit_name = |name: &str, width: usize| -> String {
+                        if name.chars().count() <= width { name.into() }
+                        else { format!("{}...", name.chars().take(width - 3).collect::<String>()) }
+                    };
+                    let heading = if list.is_empty() { "FLY".into() }
+                        else { format!("FLY {}/{}", self.fly_cursor + 1, list.len()) };
+                    draw_text(fb, 168, 4, &heading, ink);
+                    // Reserve the bottom two lines for the selected name and controls.
+                    let first = self.fly_cursor.saturating_sub(11);
+                    for (i, sec) in list.iter().enumerate().skip(first).take(12) {
+                        let cy = 16 + (i-first) as i32 * 10;
+                        if self.fly_cursor == i { draw_cursor(fb, 162, cy); }
+                        draw_text(fb, 172, cy, &fit_name(sec.name, 10), ink);
                     }
+                    if let Some(sec) = list.get(self.fly_cursor) {
+                        draw_text(fb, 4, 138, &fit_name(sec.name, 38), ink);
+                    }
+                    draw_text(fb, 4, 150, "A:FLY B:back", ink);
+                } else {
+                    draw_text(fb, 4, 150, "B:back", ink);
                 }
-                if list.len() > 14 {
-                    draw_text(fb, 172, 152, &format!("+{} more", list.len() - 14), Rgba::rgb(0x80, 0x80, 0x80));
-                }
-                draw_text(fb, 4, 150, "A:FLY B:back", ink);
                 // The map's fade-in from black.
                 crate::game::apply_black_fade(fb, self.fade.y());
             }
@@ -26942,7 +27639,7 @@ impl StartMenu {
                     let mon = self.move_choice_mon.and_then(|i| party.get(i));
                     let move_name = self.move_choice_list.get(self.sub_cursor).cloned();
                     let mv = move_name.as_deref().and_then(|n| mon.map(|_| n)).and_then(|n| {
-                        Pokedex::shared().move_(n)
+                        dex.move_(n)
                     });
                     crate::learn_move::draw(
                         fb,
@@ -27021,7 +27718,7 @@ impl StartMenu {
                 let refs: Vec<&firered_data::pokedex::Mon> = party.iter().collect();
                 let rows = self.field_party_actions(&refs);
                 let labels: Vec<&str> = rows.iter().map(|(label, _)| label.as_str()).collect();
-                crate::party_menu::draw(
+                crate::party_menu::draw_with_icons(icons,
                     fb,
                     firered_data::party_menu::Layout::Single,
                     &crate::party_menu::PartyScreen {
@@ -27050,7 +27747,7 @@ impl StartMenu {
                 // `sMailReadTakeWindowTemplate` (19, 13) 10x6 and with the
                 // mail's own line (`PARTY_MSG_DO_WHAT_WITH_MAIL`).
                 let refs: Vec<&firered_data::pokedex::Mon> = party.iter().collect();
-                crate::party_menu::draw(
+                crate::party_menu::draw_with_icons(icons,
                     fb,
                     firered_data::party_menu::Layout::Single,
                     &crate::party_menu::PartyScreen {
@@ -27074,18 +27771,19 @@ impl StartMenu {
                 // The page shows the mon the action window was opened on.
                 let mon = party.get(self.party_cursor);
                 let text = crate::summary::PageText {
+                    capture_ball: mon.map(crate::ball_anim::BallKind::from_mon).unwrap_or(crate::ball_anim::BallKind::Poke),
                     name: mon.map(|m| m.display_name()).unwrap_or(""),
                     level: mon.map(|m| m.level).unwrap_or(0),
-                    female: mon.and_then(|m| m.female),
+                    female: mon.and_then(|m|match m.gender(){firered_data::pokedex::Gender::Female=>Some(true),firered_data::pokedex::Gender::Male=>Some(false),firered_data::pokedex::Gender::Genderless=>None}),
                     dex_no: mon
-                        .and_then(|m| Pokedex::shared().national_no(&m.species))
+                        .and_then(|m| dex.national_no(&m.species))
                         .map(|n| format!("{:03}", n))
                         .unwrap_or_default(),
                     types: mon
                         .map(|m| {
                             m.type_ids
                                 .iter()
-                                .filter_map(|id| Pokedex::shared().type_name(*id))
+                                .filter_map(|id| dex.type_name(*id))
                                 .collect::<Vec<_>>()
                                 .join("/")
                         })
@@ -27120,7 +27818,7 @@ impl StartMenu {
                     exp: mon.map(|m| m.exp).unwrap_or(0),
                     exp_to_next: mon
                         .map(|m| {
-                            let growth = firered_data::Growth::load();
+                            let growth = dex.growth();
                             growth
                                 .exp_for_level(&m.species, m.level.saturating_add(1))
                                 .saturating_sub(m.exp)
@@ -27128,28 +27826,21 @@ impl StartMenu {
                         .unwrap_or(0),
                     exp_in_level: mon
                         .map(|m| {
-                            let growth = firered_data::Growth::load();
+                            let growth = dex.growth();
                             m.exp
                                 .saturating_sub(growth.exp_for_level(&m.species, m.level))
                         })
                         .unwrap_or(0),
                     exp_band: mon
                         .map(|m| {
-                            let growth = firered_data::Growth::load();
+                            let growth = dex.growth();
                             growth
                                 .exp_for_level(&m.species, m.level.saturating_add(1))
                                 .saturating_sub(growth.exp_for_level(&m.species, m.level))
                         })
                         .unwrap_or(0),
-                    ability: mon
-                        .and_then(|m| m.ability.clone())
-                        .map(|a| a.replace('_', " "))
-                        .unwrap_or_default(),
-                    ability_desc: mon
-                        .and_then(|m| m.ability.as_deref())
-                        .and_then(firered_data::summary::ability_text)
-                        .unwrap_or("")
-                        .to_string(),
+                    ability: mon.map(|m|firered_data::studio_abilities::get_for(m).map(|a|a.name.clone()).unwrap_or_else(||m.ability.as_deref().map(firered_data::studio_abilities::display_name).unwrap_or_default())).unwrap_or_default(),
+                    ability_desc: mon.and_then(|m|firered_data::studio_abilities::get_for(m).map(|a|a.description.as_str()).or_else(||m.ability.as_deref().and_then(firered_data::summary::ability_text))).unwrap_or("").to_string(),
                     // An EGG's INFO page: its hatch-time line counts the
                     // cycles left (the ROM keeps them in the egg's friendship
                     // field), and its own memo replaces the trainer memo.
@@ -27163,15 +27854,15 @@ impl StartMenu {
                     moves: (0..4)
                         .map(|i| match mon.and_then(|m| m.moves.get(i)) {
                             Some((name, cur)) => {
-                                let mv = Pokedex::shared().move_(name);
+                                let mv = dex.move_(name);
                                 crate::summary::MoveRow {
-                                    name: name.clone(),
+                                    name: mv.and_then(|m|m.display_name.clone()).unwrap_or_else(||name.clone()),
                                     cur_pp: *cur,
                                     max_pp: mv.map(|mv| mv.pp).unwrap_or(0),
                                     type_id: mv.map(|mv| mv.type_id).unwrap_or(255),
                                     power: mv.map(|mv| mv.power as u16).unwrap_or(0),
                                     accuracy: mv.map(|mv| mv.accuracy as u16).unwrap_or(0),
-                                    desc: firered_data::summary::move_text(name)
+                                    desc: mv.and_then(|m|m.description.as_deref()).or_else(||firered_data::summary::move_text(name))
                                         .unwrap_or("")
                                         .to_string(),
                                 }
@@ -27191,15 +27882,15 @@ impl StartMenu {
                     // the fifth slot, its own base PP for both figures
                     // (`BufferMonMoveI`'s `i >= 4` branch).
                     extra_move: self.move_select.as_ref().map(|s| s.name.as_str()).map(|name| {
-                        let mv = Pokedex::shared().move_(name);
+                        let mv = dex.move_(name);
                         crate::summary::MoveRow {
-                            name: name.to_string(),
+                            name: mv.and_then(|m|m.display_name.clone()).unwrap_or_else(||name.to_string()),
                             cur_pp: mv.map(|mv| mv.pp).unwrap_or(0),
                             max_pp: mv.map(|mv| mv.pp).unwrap_or(0),
                             type_id: mv.map(|mv| mv.type_id).unwrap_or(255),
                             power: mv.map(|mv| mv.power as u16).unwrap_or(0),
                             accuracy: mv.map(|mv| mv.accuracy as u16).unwrap_or(0),
-                            desc: firered_data::summary::move_text(name)
+                            desc: mv.and_then(|m|m.description.as_deref()).or_else(||firered_data::summary::move_text(name))
                                 .unwrap_or("")
                                 .to_string(),
                         }
@@ -27222,7 +27913,8 @@ impl StartMenu {
                 match self.summary_flip {
                     // Mid-flip: the incoming page's art and header strip over
                     // the outgoing page's (`PokeSum_FlipPages`).
-                    Some(flip) => crate::summary::draw_flip(
+                    Some(flip) => crate::summary::draw_flip_with_icons(
+                        icons,
                         fb,
                         species,
                         personality,
@@ -27232,7 +27924,7 @@ impl StartMenu {
                         flip.back,
                         flip.frame,
                     ),
-                    None => crate::summary::draw(fb, species, personality, &text, self.summary_page),
+                    None => crate::summary::draw_with_icons(icons, fb, species, personality, &text, self.summary_page),
                 }
             }
             MenuState::PartyItem => {
@@ -27259,6 +27951,103 @@ impl StartMenu {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn conditional_healing_observes_toxic_inflicted_this_turn() {
+        let mut d=Pokedex::load();
+        d.set_preview_abilities(r#"{"STUDIO_LIVE_RENEWAL":{"name":"RENEWAL","description":"Poisoned healing.","rules":[{"kind":"turn_end_heal","hp_at_most":50,"percent":25,"self_status":"poison"}]}}"#).unwrap();
+        let mut hits=0;
+        for seed in 0..12 {
+            let run=|enabled:bool| {
+                let mut m=Mon::new(&d,"CHARMANDER",30,&["GROWL"]);m.max_hp=1000;m.hp=400;m.ability=if enabled{Some("STUDIO_LIVE_RENEWAL".into())}else{None};
+                let mut enemy=Mon::new(&d,"RATTATA",30,&["TOXIC"]);enemy.ability=None;
+                let mut b=Battle::new_trainer(&d,vec![m],vec![enemy],"TESTER".into(),seed);
+                assert!(!matches!(b.player.status,Some(StatusCondition::Poison)));
+                b.plan_turn(&d,&chart(),"GROWL");(b.player.hp,b.player_status)
+            };
+            let base=run(false);let actual=run(true);assert_eq!(actual.1,base.1);
+            if actual.1==StatusCondition::Poison {hits+=1;assert_eq!(actual.0,base.0+250);}else{assert_eq!(actual.0,base.0);}
+        }
+        assert!(hits>0,"TOXIC actually inflicted poison through a normal turn");
+    }
+    #[test]
+    fn conditional_healing_status_in_actual_turns() {
+        for held in [false,true] { for poisoned in [false,true] { for stale in [false,true] {
+            let run=|enabled:bool| {
+                let mut d=Pokedex::load();
+                d.set_preview_abilities(r#"{"STUDIO_STATUS_RENEWAL":{"name":"RENEWAL","description":"Conditional healing.","rules":[{"kind":"turn_end_heal","hp_at_most":100,"percent":25,"self_status":"poison"}]}}"#).unwrap();
+                d.set_preview_held_items(r#"{"STUDIO_STATUS_BERRY":{"display":"STATUS BERRY","consume":true,"rules":[{"kind":"turn_end_heal","hp_at_most":100,"percent":25,"self_status":"poison"}]}}"#).unwrap();
+                let seed=|species:&str,active:bool| {let mut m=Mon::new(&d,species,30,&["GROWL"]);m.max_hp=200;m.hp=80;m.ability=None;if active&&(poisoned!=stale){m.status=Some(StatusCondition::Poison);}if enabled{if held{m.held_item=Some("STUDIO_STATUS_BERRY".into());}else{m.ability=Some("STUDIO_STATUS_RENEWAL".into());}}m};
+                let mut b=Battle::new_trainer(&d,vec![seed("CHARMANDER",true)],vec![seed("RATTATA",false)],"TESTER".into(),5);
+                b.player_status=if poisoned{StatusCondition::Poison}else{StatusCondition::None};
+                b.plan_turn(&d,&chart(),"GROWL");assert_eq!(b.enemy.hp,80);
+                (b.player.hp,b.player.held_item.is_some())
+            };
+            let baseline=run(false);let actual=run(true);
+            assert_eq!(actual.0,baseline.0+if poisoned{50}else{0},"held={held}, poisoned={poisoned}");
+            if held {assert_eq!(actual.1,!poisoned);}
+        }}}
+    }
+    #[test]
+    fn owned_held_healing_runs_in_single_turn_and_records_consumption() {
+        let mut d=Pokedex::load();d.set_preview_held_items(r#"{"STUDIO_TURN_BERRY":{"display":"DRAFT BERRY","consume":true,"rules":[{"kind":"turn_end_heal","hp_at_most":50,"percent":25}]}}"#).unwrap();
+        let mut mon=Mon::new(&d,"CHARMANDER",30,&["GROWL"]);mon.max_hp=200;mon.hp=40;mon.held_item=Some("STUDIO_TURN_BERRY".into());
+        let mut b=Battle::new_trainer(&d,vec![mon],vec![Mon::new(&d,"RATTATA",30,&["GROWL"])],"TESTER".into(),5);
+        b.plan_turn(&d,&chart(),"GROWL");assert_eq!(b.player.hp,90);assert!(b.player.held_item.is_none());
+        b.plan_turn(&d,&chart(),"GROWL");assert_eq!(b.player.hp,90);
+    }
+    #[test]
+    fn draft_bag_draws_owned_names_description_and_template_icon() {
+        let mut d=Pokedex::load();let mut item=firered_data::ItemDb::shared().get("POTION").unwrap().clone();
+        item.name="STUDIO_DRAW_TONIC".into();item.display="DRAFT TONIC".into();item.description="A draft medicine.".into();item.icon_source=Some("SUPER_POTION".into());
+        d.set_preview_items(firered_data::ItemDb::with_overrides([item]));
+        let mut b=Battle::new(&d,vec![Mon::new(&d,"CHARMANDER",10,&["SCRATCH"])],"PIDGEY",5,7);
+        b.bag=firered_data::Bag::default();b.bag.add_with_items(d.items(),"STUDIO_DRAW_TONIC",2);b.phase=BattlePhase::BagMenu;
+        let cfg=dotzuki_engine::render_config::RenderConfig::new(240,160);
+        let mut actual=FrameBuffer::new(cfg.clone(),Rgba::BLACK);b.draw(&mut actual);
+        let mut expected=FrameBuffer::new(cfg.clone(),Rgba::BLACK);draw_battle_bag(&mut expected,&b.bag,&b.bag_state,d.items());assert_eq!(actual.data,expected.data);
+        let snapshot=b.studio_items.take();let mut native=FrameBuffer::new(cfg.clone(),Rgba::BLACK);b.draw(&mut native);assert_ne!(actual.data,native.data);b.studio_items=snapshot;
+        let icon=d.items().icon("STUDIO_DRAW_TONIC").unwrap();let template=firered_data::ItemDb::shared().icon("SUPER_POTION").unwrap();assert_eq!(icon.tiles,template.tiles);assert_eq!(icon.palette,template.palette);
+        let mut custom_db=d.items().clone();let mut pixels=vec![1;576];pixels[0]=0;
+        let art=serde_json::json!({"authoritative_items":["STUDIO_DRAW_TONIC"],"tilesets":[{"palette":vec!["#13a75b";16],"sprites":[{"width":24,"height":24,"frames":[pixels],"resource":{"kind":"item_icon","target":"STUDIO_DRAW_TONIC"}}]}]});
+        custom_db.set_preview_graphics(std::sync::Arc::new(firered_data::studio_graphics::PreviewSprites::from_json(&art.to_string()).unwrap())).unwrap();d.set_preview_items(custom_db);
+        let mut custom=Battle::new(&d,vec![Mon::new(&d,"CHARMANDER",10,&["SCRATCH"])],"PIDGEY",5,7);custom.bag=b.bag.clone();custom.phase=BattlePhase::BagMenu;
+        let mut custom_frame=FrameBuffer::new(cfg.clone(),Rgba::BLACK);custom.draw(&mut custom_frame);
+        assert_eq!(custom_frame.data.chunks_exact(4).filter(|p|*p==[19,167,91,255]).count(),575);assert_ne!(custom_frame.data,actual.data);
+        d.set_preview_items(firered_data::ItemDb::load());let mut after=FrameBuffer::new(cfg.clone(),Rgba::BLACK);b.draw(&mut after);assert_eq!(actual.data,after.data);
+        let mut still_custom=FrameBuffer::new(cfg,Rgba::BLACK);custom.draw(&mut still_custom);assert_eq!(custom_frame.data,still_custom.data);
+    }
+    #[test]
+    fn owned_battle_item_heals_player_and_trainer_with_draft_rules() {
+        let mut d=Pokedex::load();let mut item=firered_data::ItemDb::shared().get("POTION").unwrap().clone();item.name="STUDIO_BATTLE_TONIC".into();item.display="DRAFT TONIC".into();
+        d.set_preview_items(firered_data::ItemDb::with_overrides([item]));
+        d.set_preview_item_effects(r#"{"STUDIO_BATTLE_TONIC":{"kind":"heal","amount":77,"full":false,"cure_all":false}}"#).unwrap();
+        let mut b=Battle::new_trainer(&d,vec![Mon::new(&d,"CHARMANDER",50,&["GROWL"])],vec![Mon::new(&d,"RATTATA",50,&["TACKLE"])],"TESTER".into(),5);
+        b.player.hp=1;b.party[0].hp=1;b.bag.add_with_items(d.items(),"STUDIO_BATTLE_TONIC",2);
+        b.apply_medicine(&d,"STUDIO_BATTLE_TONIC",0);
+        for _ in 0..200 {b.tick_item_party_hp();}
+        assert_eq!(b.player.hp,78);assert_eq!(b.bag.count("STUDIO_BATTLE_TONIC"),1);
+        b.enemy.hp=1;b.trainer_items=TrainerItems::from_names(&["STUDIO_BATTLE_TONIC"]);
+        assert_eq!(b.ai_should_use_item_for(&d),Some((0,AiItemType::HealHp)));
+        let steps=b.try_enemy_item(&d);assert_eq!(b.enemy.hp,78);assert_eq!(b.trainer_items.len(),0);
+        assert!(steps.iter().any(|s|matches!(s,Step::ShowTextPage(_,line) if line.contains("DRAFT TONIC"))));
+        assert!(b.try_enemy_item(&d).is_empty());assert_eq!(b.enemy.hp,78);
+        assert!(firered_data::ItemDb::shared().get("STUDIO_BATTLE_TONIC").is_none());
+    }
+
+    #[test]
+    fn bag_scroll_keeps_native_cursor_and_selected_rows_inside_list() {
+        let items=firered_data::ItemDb::load();let mut bag=firered_data::Bag::default();
+        let names=["ANTIDOTE","PARLYZ_HEAL","AWAKENING","BURN_HEAL","ICE_HEAL","REPEL","ESCAPE_ROPE","POTION"];
+        for name in names{bag.add(name,2);}
+        let mut tail=firered_data::Bag::default();for name in &names[2..]{tail.add(name,2);}
+        let config=dotzuki_engine::render_config::RenderConfig::new(240,160);
+        let mut full=FrameBuffer::new(config.clone(),Rgba::BLACK);let mut short=FrameBuffer::new(config,Rgba::BLACK);
+        draw_bag_page(&mut full,&bag,&items,0,7);draw_bag_page(&mut short,&tail,&items,0,5);
+        for y in 0..112{for x in 80..240{assert_eq!(full.get_pixel(x,y),short.get_pixel(x,y));}}
+        // CANCEL is also scrollable and keeps its native icon/description.
+        draw_bag_page(&mut full,&bag,&items,0,8);draw_bag_page(&mut short,&tail,&items,0,6);
+        for y in 0..160{for x in 0..240{assert_eq!(full.get_pixel(x,y),short.get_pixel(x,y));}}
+    }
 
     /// M348: the battle screen draws the enemy front 64×64 (top-right)
     /// and the player's menu icon — UNOWN letter forms switch by
@@ -28990,6 +29779,17 @@ mod tests {
         assert!(b.player.hp < hp_before, "STRUGGLE's recoil applies");
     }
 
+    #[test]
+    fn empty_moveset_reaches_struggle_through_actual_input() {
+        let (d,c)=(dex(),chart());let mut b=Battle::new(&d,vec![Mon::new(&d,"CHARMANDER",40,&[])],"RATTATA",5,3);
+        let hp=b.player.hp;let mut input=InputState::new();
+        for _ in 0..400 {
+            input.begin_frame();input.press(GbButton::A);b.update(&d,&c,&input);input.release(GbButton::A);
+            if b.player_last_move.as_deref()==Some("STRUGGLE"){break;}
+        }
+        assert_eq!(b.player_last_move.as_deref(),Some("STRUGGLE"));assert!(b.player.hp<hp);assert!(b.player.moves.is_empty());
+    }
+
     /// Equal speeds: the decomp flips a coin (battle_main.c:3509
     /// `Random() & 1`) instead of always handing the turn to the player —
     /// over a spread of seeds both sides lead the turn.
@@ -29621,6 +30421,83 @@ mod tests {
     /// boost and Swift Swim both stop, while the sky stays overcast
     /// (include/battle_util.h:49).
     #[test]
+    fn studio_opponent_hp_actual_single_damage() {
+        let mut d=dex();let c=chart();
+        let rules=serde_json::json!([{"kind":"damage_dealt","opponent_hp_at_least":25,"opponent_hp_at_most":50,"percent":200,"hp_at_most":100,"category":"any","move_type":null},{"kind":"damage_taken","opponent_hp_at_least":25,"opponent_hp_at_most":50,"percent":50,"hp_at_most":100,"category":"any","move_type":null}]);
+        d.set_preview_abilities(&serde_json::json!({"STUDIO_PAIR":{"name":"PAIR","description":"Opponent HP range.","rules":rules.clone()}}).to_string()).unwrap();
+        d.set_preview_held_items(&serde_json::json!({"STUDIO_PAIR_ITEM":{"display":"PAIR","consume":false,"rules":rules}}).to_string()).unwrap();
+        let run=|held:bool,defensive:bool,enabled:bool,hp:u16| {
+            let (_,steps)=ability_run(&d,&c,"SQUIRTLE",&["TACKLE"],"RATTATA","TACKLE",11,&|b|{
+                b.player.ability=None;b.enemy.ability=None;
+                b.player.speed=999;b.player.hp=1000;b.player.max_hp=1000;b.enemy.hp=1000;b.enemy.max_hp=1000;
+                if defensive {b.player.hp=hp;}else{b.enemy.hp=hp;}
+                if enabled {let owner=if defensive {&mut b.enemy}else{&mut b.player};if held {owner.held_item=Some("STUDIO_PAIR_ITEM".into());}else{owner.ability=Some("STUDIO_PAIR".into());}}
+            });
+            steps.iter().find_map(|s|match s {Step::Attack{attacker_is_player:true,damage,..}=>Some(*damage),_=>None}).unwrap()
+        };
+        for held in [false,true] {for defensive in [false,true] {
+            for hp in [249,250,500,501,1000] {
+                let plain=run(held,defensive,false,hp);let changed=run(held,defensive,true,hp);assert!(plain>0);
+                if (250..=500).contains(&hp) {if defensive {assert!(changed<plain);}else{assert!(changed>plain);}}
+                else {assert_eq!(changed,plain,"held={held} defensive={defensive} hp={hp}");}
+            }
+        }}
+    }
+
+    #[test]
+    fn studio_opponent_status_actual_single_damage() {
+        let mut d=dex();let c=chart();
+        let rules=serde_json::json!([{"kind":"damage_dealt","opponent_status":"poison","percent":200,"hp_at_most":100,"category":"any","move_type":null},{"kind":"damage_taken","opponent_status":"poison","percent":50,"hp_at_most":100,"category":"any","move_type":null}]);
+        d.set_preview_abilities(&serde_json::json!({"STUDIO_PAIR":{"name":"PAIR","description":"Opponent status.","rules":rules.clone()}}).to_string()).unwrap();
+        d.set_preview_held_items(&serde_json::json!({"STUDIO_PAIR_ITEM":{"display":"PAIR","consume":false,"rules":rules}}).to_string()).unwrap();
+        let run=|held:bool,defensive:bool,enabled:bool,poisoned:bool| {
+            let (_,steps)=ability_run(&d,&c,"SQUIRTLE",&["TACKLE"],"RATTATA","TACKLE",11,&|b|{
+                b.player.ability=None;b.enemy.ability=None;
+                b.player.speed=999;b.enemy.hp=900;b.enemy.max_hp=900;
+                if poisoned {if defensive {b.player.status=Some(StatusCondition::Poison);}else{b.enemy.status=Some(StatusCondition::Poison);}}
+                if enabled {let owner=if defensive {&mut b.enemy}else{&mut b.player};if held {owner.held_item=Some("STUDIO_PAIR_ITEM".into());}else{owner.ability=Some("STUDIO_PAIR".into());}}
+            });
+            steps.iter().find_map(|s|match s {Step::Attack{attacker_is_player:true,damage,..}=>Some(*damage),_=>None}).unwrap()
+        };
+        for held in [false,true] {for defensive in [false,true] {
+            assert_eq!(run(held,defensive,true,false),run(held,defensive,false,false));
+            let plain=run(held,defensive,false,true);let changed=run(held,defensive,true,true);assert!(plain>0);
+            if defensive {assert!(changed<plain);}else{assert!(changed>plain);}
+        }}
+    }
+
+    #[test]
+    fn studio_status_damage_uses_holder_in_single() {
+        let mut d=dex();let c=chart();
+        d.set_preview_abilities(&serde_json::json!({"STUDIO_CLIMATE":{"name":"CLIMATE","description":"Rain power.","rules":[{"kind":"damage_dealt","self_status":"poison","percent":200,"hp_at_most":100,"category":"any","move_type":null}]}}).to_string()).unwrap();
+        let run=|status:Option<StatusCondition>| {
+            let (_,steps)=ability_run(&d,&c,"SQUIRTLE",&["TACKLE"],"RATTATA","TACKLE",11,&|b|{
+                b.player.ability=Some("STUDIO_CLIMATE".into());b.enemy.ability=None;
+                b.player.status=status;b.player.speed=999;b.enemy.hp=900;b.enemy.max_hp=900;
+            });
+            steps.iter().find_map(|s|match s {Step::Attack{attacker_is_player:true,damage,..}=>Some(*damage),_=>None}).unwrap()
+        };
+        let plain=run(None);assert!(plain>0);assert!(run(Some(StatusCondition::Poison))>plain);
+        assert_eq!(run(Some(StatusCondition::None)),plain);
+    }
+
+    #[test]
+    fn studio_weather_damage_uses_effective_weather_in_single() {
+        let mut d=dex();let c=chart();
+        d.set_preview_abilities(&serde_json::json!({"STUDIO_CLIMATE":{"name":"CLIMATE","description":"Rain power.","rules":[{"kind":"damage_dealt","weather":"rain","percent":200,"hp_at_most":100,"category":"any","move_type":null}]}}).to_string()).unwrap();
+        let run=|weather:u8,suppress:Option<&str>| {
+            let (_,steps)=ability_run(&d,&c,"SQUIRTLE",&["TACKLE"],"RATTATA","TACKLE",11,&|b|{
+                b.player.ability=Some("STUDIO_CLIMATE".into());b.enemy.ability=suppress.map(String::from);
+                b.weather=weather;b.weather_turns=5;b.player.speed=999;b.enemy.hp=900;b.enemy.max_hp=900;
+            });
+            steps.iter().find_map(|s|match s {Step::Attack{attacker_is_player:true,damage,..}=>Some(*damage),_=>None}).unwrap()
+        };
+        let plain=run(0,None);assert!(plain>0);assert!(run(1,None)>plain);
+        for ability in ["CLOUD_NINE","AIR_LOCK"] {assert_eq!(run(1,Some(ability)),plain);}
+        assert_eq!(run(2,None),plain);
+    }
+
+    #[test]
     fn cloud_nine_suppresses_every_weather_effect() {
         let d = dex();
         let c = chart();
@@ -30209,6 +31086,139 @@ mod tests {
         assert_eq!(b.player.species, "ODDISH", "the picked mon is out");
     }
 
+    #[test]
+    fn ghost_scope_reveal_pages_mosaic_and_identity_before_player_sendout() {
+        let d = dex();
+        let mut b = Battle::new(&d, vec![Mon::new(&d,"SNORLAX",50,&["TACKLE"])],"MAROWAK",30,3);
+        b.ghost_battle = true;
+        b.begin_ghost_reveal();
+        assert!(b.ghost_art_visible());
+        let mut stages = std::collections::BTreeSet::new();
+        let mut samples = std::collections::BTreeMap::new();
+        for _ in 0..1800 {
+            stages.insert(b.ghost_reveal_stage);
+            if b.ghost_reveal_stage == 3 {
+                samples.insert(b.ghost_reveal_frame, (b.ghost_art_visible(), b.ghost_mosaic_size()));
+                assert!(b.sendout_t.is_none(),"Scope reveal precedes player throw");
+            }
+            if b.ghost_reveal_stage == 4 { assert!(b.message.join(" ").contains("MAROWAK")); }
+            if matches!(b.phase,BattlePhase::Menu) { break; }
+            let mut input=InputState::new();input.press(GbButton::A);
+            b.update(&d,&chart(),&input);
+        }
+        assert_eq!(stages, [0,1,2,3,4].into_iter().collect());
+        assert_eq!(samples.get(&45),Some(&(true,16)));
+        assert_eq!(samples.get(&46),Some(&(false,16)));
+        assert_eq!(samples.get(&91),Some(&(false,1)));
+        assert!(matches!(b.phase,BattlePhase::Menu));
+        assert!(!b.ghost_art_visible());
+        assert!(b.pending_sfx.iter().any(|s|s.id==firered_data::sfx::id_of("SE_M_TELEPORT").unwrap()));
+        assert!(b.pending_sfx.iter().any(|s|s.id==firered_data::sfx::id_of("SE_M_MINIMIZE").unwrap()));
+    }
+
+    #[test]
+    fn concealed_ghost_cancels_moves_without_spending_pp_and_can_be_escaped() {
+        let d = dex();
+        for move_name in ["TACKLE", "PROTECT", "EXPLOSION", "STRUGGLE"] {
+            let mut b = Battle::new(&d, vec![Mon::new(&d, "SNORLAX", 30, &[move_name])], "MAROWAK", 30, 5);
+            b.ghost_battle = true;
+            b.ghost_concealed = true;
+            let pp = b.player.moves.clone();
+            let hp = (b.player.hp, b.enemy.hp);
+            let steps = b.plan_turn(&d, &chart(), move_name);
+            assert_eq!((b.player.hp, b.enemy.hp), hp, "{move_name}");
+            assert_eq!(b.player.moves, pp, "no PP spent for {move_name}");
+            assert!(steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("scared"))));
+            assert!(steps.iter().any(|s| matches!(s, Step::ShowText(t) if t.contains("Get out"))));
+            assert!(!b.player_protect);
+            assert!(!steps.iter().any(|s| matches!(s, Step::Attack { .. })));
+            assert!(matches!(b.plan_run().as_slice(), [Step::End(BattleOutcome::Ran)]));
+            assert_eq!(b.foe_name(), "GHOST");
+            b.player.ability = Some("INTIMIDATE".into());
+            assert!(b.intimidate_drop(true).is_empty());
+            b.player.ability = Some("TRACE".into());
+            assert!(b.entry_trace_for(true).is_none());
+            if move_name == "TACKLE" {
+                settle_intro(&mut b, &d, &chart());
+                let mut fb = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160), Rgba::BLACK);
+                b.draw(&mut fb);
+                if let Ok(dir) = std::env::var("STUDIO_GHOST_EVIDENCE_DIR") {
+                    fb.save_png(&std::path::Path::new(&dir).join("concealed-ghost.png")).unwrap();
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn revealed_ghost_dodges_even_master_ball_and_keeps_enemy_turn() {
+        let d = dex();
+        for ball in ["POKE_BALL", "MASTER_BALL"] {
+            let party = vec![Mon::new(&d, "SNORLAX", 50, &["TACKLE"])];
+            let mut b = Battle::new(&d, party, "MAROWAK", 30, 3);
+            b.ghost_battle = true;
+            settle_intro(&mut b, &d, &chart());
+            b.enemy.moves = vec![("TACKLE".into(), 35)];
+            b.bag.add(ball, 2);
+            let before = b.bag.count(ball);
+            b.use_item(&d, ball);
+            assert_eq!(b.bag.count(ball), before - 1);
+            assert!(b.caught.is_none());
+            let anim = b.ball_anim.as_ref().expect("a thrown ball, not a menu refusal");
+            for t in 0..crate::ball_anim::choreo_len(&anim.choreo) {
+                let frame = crate::ball_anim::frame_at(&anim.choreo, t);
+                assert_eq!(frame.mon_scale, 1.0, "ghost is never pulled inside the ball");
+                assert!(!frame.open);
+            }
+            for _ in 0..100 {
+                b.update(&d, &chart(), &InputState::new());
+                if b.ball_anim.is_none() { break; }
+            }
+            assert!(b.ball_anim.is_none(), "dodge animation returns to turn resolution");
+            assert!(b.pending_ball.is_none());
+            assert!(b.caught.is_none());
+            assert!(b.script.iter().any(|s| matches!(s, Step::ShowText(text) if text.contains("dodged"))));
+            assert!(b.script.iter().any(|s| matches!(s, Step::Attack { attacker_is_player: false, .. })));
+            assert!(!b.script.iter().any(|s| matches!(s, Step::DexInfo { .. })));
+        }
+        // A living wild Marowak is still catchable; species is not the rule.
+        let mut wild = Battle::new(&d, vec![Mon::new(&d, "SNORLAX", 50, &["TACKLE"])], "MAROWAK", 30, 3);
+        wild.bag.add("MASTER_BALL", 1);
+        wild.use_item(&d, "MASTER_BALL");
+        wild.finish_ball_throw(&d);
+        assert_eq!(wild.caught.as_ref().unwrap().species, "MAROWAK");
+    }
+
+    #[test]
+    fn owned_capture_rate_and_breakout_move_use_scene_catalog() {
+        let mut d=dex();
+        let mut species=d.species("RATTATA").unwrap().clone();species.name="STUDIO_CAPTURE_FOE".into();species.catch_rate=3;
+        d.apply_species_overrides([(species,firered_data::growth::SpeciesGrowth{growth_rate:"GROWTH_FAST".into(),learnset:vec![(1,"TACKLE".into())],evolutions:vec![],machines:vec![]})]);
+        let mut mv=d.move_("TACKLE").unwrap().clone();mv.name="STUDIO_BREAKOUT_HIT".into();mv.accuracy=100;mv.power=60;
+        d.apply_move_overrides([mv]);
+        d.set_species_display_name("STUDIO_CAPTURE_FOE",Some("SPROUT".into())).unwrap();
+        d.set_species_habitat("STUDIO_CAPTURE_FOE",3).unwrap();
+        let party=vec![Mon::new(&d,"SNORLAX",50,&["TACKLE"])];
+        let mut b=Battle::new(&d,party,"STUDIO_CAPTURE_FOE",20,3);
+        b.enemy=Mon::new(&d,"STUDIO_CAPTURE_FOE",20,&["STUDIO_BREAKOUT_HIT"]);
+        assert_eq!(b.enemy_catch_rate(&d),3);
+        let hp=b.player.hp;
+        let steps=b.plan_enemy_free_hit(&d);
+        assert!(steps.iter().any(|s|matches!(s,Step::Attack{move_name,attacker_is_player:false,missed:false,..} if move_name=="STUDIO_BREAKOUT_HIT")));
+        assert!(b.player.hp<hp);
+        b.player.hp=hp;
+        b.pending_ball=Some(PendingBall{outcome:firered_data::CatchOutcome::BrokeOut(0),ball:"POKE_BALL".into(),safari:false,safari_flee:false});
+        b.finish_ball_throw(&d);
+        assert!(b.script.iter().any(|s|matches!(s,Step::Attack{move_name,attacker_is_player:false,..} if move_name=="STUDIO_BREAKOUT_HIT")));
+        assert!(b.player.hp<hp);
+        b.caught_new_dex=true;
+        b.pending_ball=Some(PendingBall{outcome:firered_data::CatchOutcome::Caught,ball:"POKE_BALL".into(),safari:false,safari_flee:false});b.finish_ball_throw(&d);
+        let index=b.script.iter().position(|step|matches!(step,Step::DexInfo{species} if species=="STUDIO_CAPTURE_FOE")).expect("registration must carry identity, not SPROUT display label");
+        b.script_pos=index;b.apply_step_text();let info=b.dex_info.as_ref().unwrap();let expected=d.habitats().locate("STUDIO_CAPTURE_FOE").unwrap();assert_eq!((info.screen.category,info.screen.page,info.screen.slot),expected);
+        assert!(DexInfo::for_species("STUDIO_CAPTURE_FOE").is_none());
+        assert!(Pokedex::shared().species("STUDIO_CAPTURE_FOE").is_none());
+        assert!(Pokedex::shared().move_("STUDIO_BREAKOUT_HIT").is_none());
+    }
+
     /// Conditional ball bonuses reproduce Cmd_handleballthrow's ball
     /// switch (NET/NEST/REPEAT/TIMER; DIVE stays ×1 — no underwater maps).
     #[test]
@@ -30218,31 +31228,66 @@ mod tests {
         let mut b = Battle::new(&d, party, "RATTATA", 5, 3);
         // NET ×3 on Water/Bug only (PSYDUCK is WATER).
         b.enemy = Mon::new(&d, "PSYDUCK", 10, &["TACKLE"]);
-        assert_eq!(b.conditional_ball_bonus("NET_BALL"), 30);
+        assert_eq!(b.conditional_ball_bonus(&d, "NET_BALL"), 30);
         b.enemy = Mon::new(&d, "RATTATA", 10, &["TACKLE"]);
-        assert_eq!(b.conditional_ball_bonus("NET_BALL"), 10);
+        assert_eq!(b.conditional_ball_bonus(&d, "NET_BALL"), 10);
         // NEST: 40-level below 40 (floor 10), ×1 from 40 up.
         b.enemy = Mon::new(&d, "RATTATA", 5, &["TACKLE"]);
-        assert_eq!(b.conditional_ball_bonus("NEST_BALL"), 35);
+        assert_eq!(b.conditional_ball_bonus(&d, "NEST_BALL"), 35);
         b.enemy = Mon::new(&d, "RATTATA", 45, &["TACKLE"]);
-        assert_eq!(b.conditional_ball_bonus("NEST_BALL"), 10);
+        assert_eq!(b.conditional_ball_bonus(&d, "NEST_BALL"), 10);
         // REPEAT ×3 only when the species is already caught.
         b.enemy_already_caught = true;
-        assert_eq!(b.conditional_ball_bonus("REPEAT_BALL"), 30);
+        assert_eq!(b.conditional_ball_bonus(&d, "REPEAT_BALL"), 30);
         b.enemy_already_caught = false;
-        assert_eq!(b.conditional_ball_bonus("REPEAT_BALL"), 10);
+        assert_eq!(b.conditional_ball_bonus(&d, "REPEAT_BALL"), 10);
         // TIMER: counter+10 cap 40 (battle_turn starts at 1).
         b.battle_turn = 1;
-        assert_eq!(b.conditional_ball_bonus("TIMER_BALL"), 10);
+        assert_eq!(b.conditional_ball_bonus(&d, "TIMER_BALL"), 10);
         b.battle_turn = 31;
-        assert_eq!(b.conditional_ball_bonus("TIMER_BALL"), 40);
+        assert_eq!(b.conditional_ball_bonus(&d, "TIMER_BALL"), 40);
         for ball in ["LUXURY_BALL", "PREMIER_BALL", "DIVE_BALL"] {
-            assert_eq!(b.conditional_ball_bonus(ball), 10, "{ball}");
+            assert_eq!(b.conditional_ball_bonus(&d, ball), 10, "{ball}");
         }
     }
 
     /// MASTER_BALL bypasses the capture roll (the decomp forces 3 shakes
     /// after the fact — battle_script_commands.c:9607).
+    #[test]
+    fn owned_ball_rules_drive_capture_animation_and_keep_identity() {
+        let mut d=dex();let mut item=firered_data::ItemDb::shared().get("POKE_BALL").unwrap().clone();
+        item.name="STUDIO_DRAFT_BALL".into();item.display="DRAFT BALL".into();
+        d.set_preview_items(firered_data::ItemDb::with_overrides([item]));
+        d.set_preview_item_effects(r#"{"STUDIO_DRAFT_BALL":{"kind":"ball","base":10,"bonus":10,"rule":"fixed","guaranteed":true,"art_source":"ULTRA_BALL"}}"#).unwrap();
+        let mut b=Battle::new(&d,vec![Mon::new(&d,"CHARMANDER",10,&["SCRATCH"])],"MEWTWO",70,7);
+        b.bag=firered_data::Bag::default();assert!(b.bag.add_with_items(d.items(),"STUDIO_DRAFT_BALL",1));
+        settle_intro(&mut b,&d,&chart());b.use_item(&d,"STUDIO_DRAFT_BALL");
+        assert_eq!(b.bag.count("STUDIO_DRAFT_BALL"),0);assert_eq!(b.ball_anim.as_ref().unwrap().kind,crate::ball_anim::BallKind::Ultra);
+        assert!(b.message.iter().any(|m|m.contains("DRAFT BALL")));
+        for _ in 0..800 {b.update(&d,&chart(),&InputState::new());if b.debug_caught().is_some(){break;}}
+        let caught=b.debug_caught().unwrap();assert_eq!(caught.species,"MEWTWO");assert_eq!(caught.capture_ball,"STUDIO_DRAFT_BALL");
+        assert_eq!(crate::ball_anim::BallKind::from_mon(caught),crate::ball_anim::BallKind::Ultra);
+        let stored=serde_json::to_string(caught).unwrap();assert!(!stored.contains("preview_item_effects"));assert!(stored.contains("STUDIO_DRAFT_BALL"));
+        d.set_preview_item_effects(r#"{"STUDIO_DRAFT_BALL":{"kind":"ball","base":10,"bonus":10,"rule":"fixed","guaranteed":true,"art_source":"GREAT_BALL"}}"#).unwrap();
+        assert_eq!(crate::ball_anim::BallKind::from_mon(caught),crate::ball_anim::BallKind::Ultra);
+        let mut fresh=Mon::new(&d,"CHARMANDER",10,&["SCRATCH"]);fresh.capture_ball="STUDIO_DRAFT_BALL".into();assert_eq!(crate::ball_anim::BallKind::from_mon(&fresh),crate::ball_anim::BallKind::Great);
+        let mut trainer=Battle::new_trainer(&d,vec![fresh],vec![Mon::new(&d,"RATTATA",10,&["TACKLE"])],"TESTER".into(),5);
+        trainer.bag.add_with_items(d.items(),"STUDIO_DRAFT_BALL",1);trainer.use_item(&d,"STUDIO_DRAFT_BALL");assert_eq!(trainer.bag.count("STUDIO_DRAFT_BALL"),1);assert!(trainer.ball_anim.is_none());assert!(trainer.message.iter().any(|m|m.contains("TRAINER blocked")));
+        // A non-guaranteed draft ball must use the native random capture roll.
+        d.set_preview_item_effects(r#"{"STUDIO_DRAFT_BALL":{"kind":"ball","base":10,"bonus":10,"rule":"fixed","guaranteed":false,"art_source":"GREAT_BALL"}}"#).unwrap();
+        for seed in [1,7,31] {
+            let party=vec![Mon::new(&d,"CHARMANDER",10,&["SCRATCH"])];
+            let mut draft=Battle::new(&d,party.clone(),"MEWTWO",70,seed);
+            let mut native=Battle::new(&d,party,"MEWTWO",70,seed);
+            draft.bag=firered_data::Bag::default();draft.bag.add_with_items(d.items(),"STUDIO_DRAFT_BALL",1);
+            native.bag=firered_data::Bag::default();native.bag.add("POKE_BALL",1);
+            draft.use_item(&d,"STUDIO_DRAFT_BALL");native.use_item(&d,"POKE_BALL");
+            assert_eq!(draft.pending_ball.as_ref().unwrap().outcome,native.pending_ball.as_ref().unwrap().outcome);
+            assert_eq!(draft.bag.count("STUDIO_DRAFT_BALL"),0);
+        }
+        assert!(firered_data::studio_items::effect("STUDIO_DRAFT_BALL").is_none());
+    }
+
     #[test]
     fn master_ball_always_catches() {
         let d = dex();
@@ -31209,7 +32254,7 @@ mod tests {
             b.enemy.hp = 500;
             b.enemy.max_hp = 500;
             b.enemy.held_item = held.map(|s| s.into());
-            let steps = b.plan_enemy_free_hit();
+            let steps = b.plan_enemy_free_hit(&dex());
             steps.iter().find_map(|st| match st {
                 Step::Attack { attacker_is_player: false, damage, .. } => Some(*damage),
                 _ => None,
@@ -33373,9 +34418,227 @@ mod tests {
         assert!(seen.len() >= 3, "several psywave steps observed: {seen:?}");
     }
 
-    /// Multi-strike family: DOUBLE_KICK/BONEMERANG split damage into 2
-    /// hits, COMET_PUNCH-class 2-5 hits (even split), TRIPLE_KICK averages
-    /// its 1x/2x/3x kicks as 2x total.
+    #[test]
+    fn single_multihit_enemy_faint_names_the_outgoing_mon() {
+        let mut d=dex();let c=chart();let mut mv=d.move_("DOUBLE_KICK").unwrap().clone();mv.accuracy=100;d.apply_move_overrides([mv]);
+        let mut b=Battle::new(&d,vec![Mon::new(&d,"HITMONTOP",30,&["DOUBLE_KICK"])],"SNORLAX",40,37);
+        settle_intro(&mut b,&d,&c);b.player.speed=1000;b.player.ability=None;b.enemy.ability=None;b.enemy.hp=1;b.enemy.moves=vec![("SPLASH".into(),30)];
+        b.is_trainer=true;b.enemy_queue.push(Mon::new(&d,"PIDGEY",20,&["SPLASH"]));
+        let replacement_hp=b.enemy_queue[0].hp;b.script=b.plan_turn(&d,&c,"DOUBLE_KICK");
+        assert_eq!(b.enemy.species,"PIDGEY");
+        b.script_pos=0;b.phase=BattlePhase::Resolving{t:0};b.apply_step_text();let mut input=InputState::new();let mut faint=false;let mut sent=false;
+        for _ in 0..6000 {
+            if matches!(b.phase,BattlePhase::Menu){break;}
+            if matches!(b.script.get(b.script_pos),Some(Step::Faint{enemy_fainted:true})) {
+                faint=true;assert_eq!(b.message[0],"Foe SNORLAX");assert_eq!(b.studio_hp_observation()["shown"][1],0);
+            }
+            if b.message.iter().any(|t|t.contains("sent out PIDGEY")) {
+                sent=true;assert_eq!(b.studio_hp_observation()["shown"][1],replacement_hp);
+            }
+            input.begin_frame();input.press(GbButton::A);b.update(&d,&c,&input);input.release(GbButton::A);
+        }
+        assert!(faint&&sent);assert!(matches!(b.phase,BattlePhase::Menu));
+    }
+
+    #[test]
+    fn single_multihit_backup_does_not_inherit_fainted_hp_display() {
+        let mut d=dex();let c=chart();let mut mv=d.move_("DOUBLE_KICK").unwrap().clone();mv.accuracy=100;d.apply_move_overrides([mv]);
+        let mut b=Battle::new(&d,vec![Mon::new(&d,"RATTATA",5,&["SPLASH"]),Mon::new(&d,"SNORLAX",40,&["SPLASH"])],"HITMONTOP",30,37);
+        settle_intro(&mut b,&d,&c);b.player.hp=1;b.player.speed=1;b.player.ability=None;b.enemy.ability=None;b.enemy.moves=vec![("DOUBLE_KICK".into(),30)];
+        b.script=b.plan_turn(&d,&c,"SPLASH");
+        assert_eq!(b.script.iter().filter(|s|matches!(s,Step::Attack{attacker_is_player:false,..})).count(),1);
+        b.script_pos=0;b.phase=BattlePhase::Resolving{t:0};b.apply_step_text();
+        let mut input=InputState::new();let mut faint=false;let mut replacement=false;
+        for _ in 0..4000 {
+            if matches!(b.phase,BattlePhase::Menu){break;}
+            if matches!(b.script.get(b.script_pos),Some(Step::Faint{enemy_fainted:false})) {
+                faint=true;assert_eq!(b.studio_hp_observation()["shown"][0],0);assert_eq!(b.player.species,"RATTATA");
+            }
+            if matches!(b.script.get(b.script_pos),Some(Step::AutoSwitchBackup{..})) {
+                replacement=true;assert_eq!(b.player.species,"SNORLAX");
+                assert_eq!(b.studio_hp_observation()["shown"][0],b.player.hp,"replacement must not inherit the fainted lead's display HP");
+            }
+            input.begin_frame();input.press(GbButton::A);b.update(&d,&c,&input);input.release(GbButton::A);
+        }
+        assert!(faint&&replacement);assert!(matches!(b.phase,BattlePhase::Menu));assert!(b.player.hp>0);
+    }
+
+    #[test]
+    fn single_multihit_contact_hp_waits_for_its_message() {
+        for (player_attacks,shell) in [(true,false),(false,false),(true,true),(false,true)] {
+            let mut d=dex();let c=chart();let mut mv=d.move_("DOUBLE_KICK").unwrap().clone();mv.accuracy=100;d.apply_move_overrides([mv]);
+            let mut b=Battle::new(&d,vec![Mon::new(&d,"HITMONTOP",30,&[if player_attacks{"DOUBLE_KICK"}else{"SPLASH"}])],"HITMONTOP",30,37);settle_intro(&mut b,&d,&c);
+            b.player.max_hp=1000;b.player.hp=500;b.enemy.max_hp=1000;b.enemy.hp=500;
+            b.player.ability=if player_attacks{None}else{Some("ROUGH_SKIN".into())};b.enemy.ability=if player_attacks{Some("ROUGH_SKIN".into())}else{None};
+            b.enemy.moves=vec![(if player_attacks{"SPLASH"}else{"DOUBLE_KICK"}.into(),30)];b.player.speed=if player_attacks{1000}else{1};
+            if shell {if player_attacks{b.player.held_item=Some("SHELL_BELL".into());}else{b.enemy.held_item=Some("SHELL_BELL".into());}}
+            b.script=b.plan_turn(&d,&c,if player_attacks{"DOUBLE_KICK"}else{"SPLASH"});
+            let hits:Vec<_>=b.script.iter().filter_map(|s|match s{Step::Attack{attacker_is_player,move_name,damage,..}if *attacker_is_player==player_attacks&&move_name=="DOUBLE_KICK"=>Some(*damage),_=>None}).collect();assert_eq!(hits.len(),2);
+            let heals:Vec<_>=hits.iter().map(|&damage|if shell{(damage/8).max(1)}else{0}).collect();
+            let side=usize::from(!player_attacks);let final_hp=if player_attacks{b.player.hp}else{b.enemy.hp};assert_eq!(final_hp,376+heals.iter().sum::<u16>());
+            b.script_pos=0;b.phase=BattlePhase::Resolving{t:0};b.apply_step_text();let mut input=InputState::new();let mut attack_steps=std::collections::BTreeSet::new();let mut contact_steps=std::collections::BTreeSet::new();let mut recovery_steps=std::collections::BTreeSet::new();
+            for _ in 0..4000 {
+                if matches!(b.phase,BattlePhase::Menu){break;}
+                let observed=b.studio_hp_observation();let shown=observed["shown"][side].as_u64().unwrap() as u16;
+                match b.script.get(b.script_pos) {
+                    Some(Step::Attack{attacker_is_player,move_name,..}) if *attacker_is_player==player_attacks&&move_name=="DOUBLE_KICK"=>{
+                        attack_steps.insert(b.script_pos);let index=attack_steps.len()-1;
+                        assert_eq!(shown,500-62*index as u16+heals[..index].iter().sum::<u16>(),"contact damage must wait for its own message");
+                    }
+                    Some(Step::ShowText(t)) if t.contains("rough skin")=>{
+                        contact_steps.insert(b.script_pos);let index=contact_steps.len();let target=500-62*index as u16+heals[..index-1].iter().sum::<u16>();
+                        assert!(shown>=target&&shown<=target+62);if let Some((enemy,_,to))=b.hp_anim{assert_eq!(enemy,!player_attacks);assert_eq!(to,target);}
+                    }
+                    Some(Step::ShowText(t)) if t.contains("SHELL BELL")=>{
+                        recovery_steps.insert(b.script_pos);let index=recovery_steps.len();let target=500-62*index as u16+heals[..index].iter().sum::<u16>();
+                        assert!(shown<=target&&shown>=target-heals[index-1]);
+                        if let Some((enemy,_,to))=b.hp_anim{assert_eq!(enemy,!player_attacks);assert_eq!(to,target);}
+                    }
+                    _=>{}
+                }
+                input.begin_frame();input.press(GbButton::A);b.update(&d,&c,&input);input.release(GbButton::A);
+            }
+            assert!(matches!(b.phase,BattlePhase::Menu));assert_eq!(attack_steps.len(),2);assert_eq!(contact_steps.len(),2);assert_eq!(recovery_steps.len(),if shell{2}else{0});assert_eq!(b.hp_show,[None,None]);assert_eq!(if player_attacks{b.player.hp}else{b.enemy.hp},final_hp);
+        }
+    }
+
+    #[test]
+    fn single_multihit_hp_timeline_waits_for_each_animation_and_recovery() {
+        for (custom,healing,sub,fallback) in [(false,false,0,false),(false,true,0,false),(false,true,1,false),(true,true,0,false),(true,true,0,true)] {
+            let mut d=dex();let c=chart();let mut mv=d.move_("DOUBLE_KICK").unwrap().clone();mv.accuracy=100;
+            if custom {mv.name="STUDIO_HP_SERIES".into();}let name=mv.name.clone();d.apply_move_overrides([mv.clone()]);
+            d.set_preview_held_items(r#"{"STUDIO_HP_CHARM":{"display":"HP CHARM","consume":false,"rules":[{"kind":"after_hit_heal","hp_at_most":100,"percent":5}]}}"#).unwrap();
+            let mut b=Battle::new(&d,vec![Mon::new(&d,"HITMONTOP",30,&[&name])],"SNORLAX",40,29);settle_intro(&mut b,&d,&c);
+            if custom {b.studio_moves.insert(name.clone(),(mv,if fallback {"NO_ANIMATION"}else{"DOUBLE_KICK"}.into()));}
+            b.player.ability=None;b.player.speed=1000;b.enemy.ability=None;b.enemy.moves=vec![("SPLASH".into(),40)];b.enemy.max_hp=1000;b.enemy.hp=500;b.enemy_sub=sub;
+            if healing {b.enemy.held_item=Some("STUDIO_HP_CHARM".into());}
+            let steps=b.plan_turn(&d,&c,&name);
+            let snapshots:Vec<_>=steps.iter().filter_map(|s|match s {Step::StrikeHp{enemy:true,before,after}=>Some((*before,*after)),_=>None}).collect();
+            let damage:Vec<_>=steps.iter().filter_map(|s|match s {Step::Attack{attacker_is_player:true,damage,move_name,..} if move_name==&name=>Some(*damage),_=>None}).collect();
+            assert_eq!(snapshots.len(),2);assert_eq!(snapshots[0],(500,if sub>0{500}else{500-damage[0]}));
+            let first_heal=if healing&&sub==0{50}else{0};assert_eq!(snapshots[1].0,snapshots[0].1+first_heal);assert_eq!(snapshots[1].1,snapshots[1].0-damage[1]);
+            let final_hp=b.enemy.hp;assert_eq!(final_hp,snapshots[1].1+if healing{50}else{0});
+            b.script=steps;b.script_pos=0;b.phase=BattlePhase::Resolving{t:0};b.apply_step_text();
+            let mut input=InputState::new();let mut landed=std::collections::BTreeSet::new();let mut animated=std::collections::BTreeSet::new();let mut recovering=0;
+            for _ in 0..4000 {
+                if matches!(b.phase,BattlePhase::Menu){break;}
+                if matches!(b.script.get(b.script_pos),Some(Step::Attack{attacker_is_player:true,move_name,..}) if move_name==&name) {
+                    let index=b.script[..b.script_pos].iter().filter(|s|matches!(s,Step::StrikeHp{..})).count()-1;
+                    let (before,after)=snapshots[index];
+                    let shown=b.hp_anim.filter(|v|v.0).map(|v|v.1 as u16).or(b.hp_show[1]).unwrap_or(b.enemy.hp);
+                    if b.move_anim.is_some()||b.pending_anim.is_some(){assert_eq!(shown,before,"must hold before strike {index}");animated.insert(index);}
+                    if matches!(b.strike,Some(StrikeBeat::Printed)){assert_eq!(shown,after,"must land only strike {index}");landed.insert(index);}
+                }
+                if let Some((true,shown,target))=b.hp_anim {if shown<(target as i32){recovering+=1;}}
+                input.begin_frame();b.update(&d,&c,&input);
+            }
+            assert!(matches!(b.phase,BattlePhase::Menu));assert_eq!(animated.len(),2);assert_eq!(landed.len(),2);assert_eq!(b.hp_show,[None,None]);assert!(b.strike_hp_target.is_none());assert_eq!(b.enemy.hp,final_hp);
+            assert_eq!(recovering>0,healing);
+        }
+    }
+
+    #[test]
+    fn single_enemy_multihit_hp_timeline_holds_player_box() {
+        let mut d=dex();let c=chart();let mut mv=d.move_("DOUBLE_KICK").unwrap().clone();mv.accuracy=100;d.apply_move_overrides([mv]);
+        let mut b=Battle::new(&d,vec![Mon::new(&d,"SNORLAX",40,&["SPLASH"])],"HITMONTOP",30,43);settle_intro(&mut b,&d,&c);
+        b.enemy.moves=vec![("DOUBLE_KICK".into(),30)];b.player.max_hp=1000;b.player.hp=500;b.player.ability=None;b.enemy.ability=None;
+        b.script=b.plan_turn(&d,&c,"SPLASH");let final_hp=b.player.hp;
+        let snapshots:Vec<_>=b.script.iter().filter_map(|s|match s {Step::StrikeHp{enemy:false,before,after}=>Some((*before,*after)),_=>None}).collect();assert_eq!(snapshots.len(),2);assert_eq!(snapshots[0].0,500);assert_eq!(snapshots[1].0,snapshots[0].1);assert_eq!(snapshots[1].1,final_hp);
+        b.script_pos=0;b.phase=BattlePhase::Resolving{t:0};b.apply_step_text();let mut input=InputState::new();let mut landed=std::collections::BTreeSet::new();
+        for _ in 0..4000 {
+            if matches!(b.phase,BattlePhase::Menu){break;}
+            if matches!(b.script.get(b.script_pos),Some(Step::Attack{attacker_is_player:false,move_name,..}) if move_name=="DOUBLE_KICK") {
+                let index=b.script[..b.script_pos].iter().filter(|s|matches!(s,Step::StrikeHp{..})).count()-1;
+                let shown=b.studio_hp_observation()["shown"][0].as_u64().unwrap() as u16;
+                if b.move_anim.is_some()||b.pending_anim.is_some(){assert_eq!(shown,snapshots[index].0);}
+                if matches!(b.strike,Some(StrikeBeat::Printed)){assert_eq!(shown,snapshots[index].1);landed.insert(index);}
+            }
+            input.begin_frame();input.press(GbButton::A);b.update(&d,&c,&input);input.release(GbButton::A);
+        }
+        assert!(matches!(b.phase,BattlePhase::Menu));assert_eq!(landed.len(),2);assert_eq!(b.hp_show,[None,None]);assert_eq!(b.player.hp,final_hp);
+    }
+
+    #[test]
+    fn single_multihit_runs_each_strike_and_held_heal() {
+        let mut d=dex();let c=chart();
+        d.set_preview_held_items(r#"{"STUDIO_SINGLE_MULTI_CHARM":{"display":"MULTI CHARM","consume":false,"rules":[{"kind":"after_hit_heal","hp_at_most":100,"percent":1}]}}"#).unwrap();
+        for name in ["FURY_ATTACK","DOUBLE_KICK","TRIPLE_KICK","TWINEEDLE"] {
+            let mut mv=d.move_(name).unwrap().clone();mv.accuracy=100;d.apply_move_overrides([mv]);
+            let mut counts=std::collections::BTreeSet::new();
+            for sample in 0..64u32 {
+                let mut b=Battle::new(&d,vec![Mon::new(&d,"BEEDRILL",30,&[name])],"SNORLAX",40,sample.wrapping_mul(0x9e3779b9));
+                b.player.ability=None;b.player.speed=1000;b.enemy.ability=Some("SHIELD_DUST".into());b.enemy.moves=vec![("SPLASH".into(),40)];
+                b.enemy.max_hp=10000;b.enemy.hp=4000;b.enemy.held_item=Some("STUDIO_SINGLE_MULTI_CHARM".into());
+                let pp=b.player.moves[0].1;let steps=b.plan_turn(&d,&c,name);
+                let strikes:Vec<_>=steps.iter().filter_map(|s|match s {Step::Attack{attacker_is_player:true,move_name,damage,missed:false,..} if move_name==name=>Some(*damage),_=>None}).collect();
+                counts.insert(strikes.len());
+                assert!(strikes.len()>=2,"{name}: {strikes:?}");
+                assert_eq!(steps.iter().filter(|s|matches!(s,Step::ShowText(t) if t.contains("MULTI CHARM"))).count(),strikes.len());
+                assert_eq!(b.player.moves[0].1,pp-1);
+                assert_eq!(b.enemy.hp as u32,4000+100*strikes.len() as u32-strikes.iter().map(|&v|v as u32).sum::<u32>());
+            }
+            assert_eq!(counts,if name=="FURY_ATTACK"{[2,3,4,5].into_iter().collect()}else{[if name=="TRIPLE_KICK"{3}else{2}].into_iter().collect()});
+        }
+    }
+
+    #[test]
+    fn single_multihit_substitute_consumption_and_faint_boundaries() {
+        let mut d=dex();let c=chart();let mut mv=d.move_("TWINEEDLE").unwrap().clone();
+        mv.name="STUDIO_SINGLE_SERIES".into();mv.accuracy=100;mv.secondary_effect_chance=100;d.apply_move_overrides([mv]);
+        d.set_preview_held_items(r#"{"STUDIO_SINGLE_BERRY":{"display":"ONE BERRY","consume":true,"rules":[{"kind":"after_hit_heal","hp_at_most":100,"percent":1}]}}"#).unwrap();
+        let setup=||{
+            let mut b=Battle::new(&d,vec![Mon::new(&d,"BEEDRILL",30,&["STUDIO_SINGLE_SERIES"])],"SNORLAX",40,17);
+            b.player.ability=None;b.player.speed=1000;b.enemy.ability=Some("SHIELD_DUST".into());b.enemy.moves=vec![("SPLASH".into(),40)];b.enemy.max_hp=1000;b.enemy.hp=500;b
+        };
+        let damage=|steps:&[Step]|steps.iter().filter_map(|s|match s {Step::Attack{attacker_is_player:true,move_name,damage,missed:false,..} if move_name=="STUDIO_SINGLE_SERIES"=>Some(*damage),_=>None}).collect::<Vec<_>>();
+        let mut b=setup();b.enemy_sub=1;b.enemy.held_item=Some("STUDIO_SINGLE_BERRY".into());
+        let steps=b.plan_turn(&d,&c,"STUDIO_SINGLE_SERIES");let hits=damage(&steps);assert_eq!(hits.len(),2);assert_eq!(b.enemy_sub,0);assert_eq!(b.enemy.hp,500-hits[1]+10);assert!(b.enemy.held_item.is_none());
+        assert_eq!(steps.iter().filter(|s|matches!(s,Step::ShowText(t) if t.contains("ONE BERRY"))).count(),1);
+        let mut b=setup();b.enemy_sub=1000;b.enemy.ability=None;b.enemy.held_item=Some("STUDIO_SINGLE_BERRY".into());
+        let steps=b.plan_turn(&d,&c,"STUDIO_SINGLE_SERIES");assert_eq!(damage(&steps).len(),2);assert_eq!(b.enemy.hp,500);assert!(b.enemy_status.is_none());assert!(b.enemy.held_item.is_some());
+        let mut b=setup();b.enemy.hp=1;let steps=b.plan_turn(&d,&c,"STUDIO_SINGLE_SERIES");assert_eq!(damage(&steps).len(),1);assert!(steps.iter().any(|s|matches!(s,Step::Faint{enemy_fainted:true})));
+        let mut b=setup();b.enemy.hp=1;b.is_trainer=true;b.enemy_queue.push(Mon::new(&d,"PIDGEY",20,&["SPLASH"]));
+        let replacement_hp=b.enemy_queue[0].hp;let steps=b.plan_turn(&d,&c,"STUDIO_SINGLE_SERIES");assert_eq!(damage(&steps).len(),1);assert_eq!(b.enemy.species,"PIDGEY");assert_eq!(b.enemy.hp,replacement_hp);
+        let mut b=setup();b.enemy_sub=1;b.enemy.ability=None;
+        let steps=b.plan_turn(&d,&c,"STUDIO_SINGLE_SERIES");assert_eq!(damage(&steps).len(),2);assert_eq!(steps.iter().filter(|s|matches!(s,Step::StatusInflict{is_player_target:false,status:StatusCondition::Poison})).count(),1);
+        let mut b=setup();b.enemy.hp=1;b.enemy.moves=vec![("ENDURE".into(),10)];
+        let steps=b.plan_turn(&d,&c,"STUDIO_SINGLE_SERIES");assert_eq!(damage(&steps).len(),1);assert_eq!(b.enemy.hp,1);
+        let mut b=setup();b.enemy.ability=Some("PRESSURE".into());let pp=b.player.moves[0].1;
+        let steps=b.plan_turn(&d,&c,"STUDIO_SINGLE_SERIES");assert_eq!(damage(&steps).len(),2);assert_eq!(b.player.moves[0].1,pp-2);
+        let mut b=setup();b.player.hp=1;b.enemy.ability=Some("ROUGH_SKIN".into());
+        // TWINEEDLE is non-contact; override the custom rule to exercise the shared contact pipeline.
+        let mut contact=d.move_("STUDIO_SINGLE_SERIES").unwrap().clone();contact.makes_contact=true;
+        let mut contact_d=dex();contact_d.apply_move_overrides([contact]);
+        let steps=b.plan_turn(&contact_d,&c,"STUDIO_SINGLE_SERIES");assert_eq!(damage(&steps).len(),1);assert_eq!(b.player.hp,0);
+    }
+
+    #[test]
+    fn single_enemy_multihit_uses_same_substitute_and_healing_path() {
+        let mut d=dex();let c=chart();let mut mv=d.move_("DOUBLE_KICK").unwrap().clone();mv.name="STUDIO_ENEMY_SERIES".into();mv.accuracy=100;d.apply_move_overrides([mv]);
+        d.set_preview_held_items(r#"{"STUDIO_SINGLE_REPLY":{"display":"REPLY CHARM","consume":false,"rules":[{"kind":"after_hit_heal","hp_at_most":100,"percent":1}]}}"#).unwrap();
+        for sub in [0,1,1000] {
+            let mut b=Battle::new(&d,vec![Mon::new(&d,"SNORLAX",40,&["SPLASH"])],"BEEDRILL",30,73);
+            b.enemy.moves=vec![("STUDIO_ENEMY_SERIES".into(),20)];b.enemy.ability=None;b.player.ability=None;b.player.max_hp=1000;b.player.hp=500;b.player_sub=sub;b.player.held_item=Some("STUDIO_SINGLE_REPLY".into());
+            let steps=b.plan_turn(&d,&c,"SPLASH");let hits:Vec<_>=steps.iter().filter_map(|s|match s {Step::Attack{attacker_is_player:false,move_name,damage,missed:false,..} if move_name=="STUDIO_ENEMY_SERIES"=>Some(*damage),_=>None}).collect();
+            assert_eq!(hits.len(),2);assert_eq!(b.enemy.moves[0].1,19);
+            assert_eq!(b.player.hp,match sub {0=>500-hits[0]-hits[1]+20,1=>500-hits[1]+10,_=>500});
+        }
+    }
+
+    #[test]
+    fn single_triple_kick_scales_and_checks_each_accuracy() {
+        let mut d=dex();let c=chart();let mut mv=d.move_("TRIPLE_KICK").unwrap().clone();mv.accuracy=50;d.apply_move_overrides([mv]);
+        let mut counts=std::collections::BTreeSet::new();
+        for sample in 0..128u32 {
+            let mut b=Battle::new(&d,vec![Mon::new(&d,"HITMONTOP",30,&["TRIPLE_KICK"])],"SNORLAX",40,sample.wrapping_mul(0x9e3779b9));
+            b.player.ability=None;b.player.speed=1000;b.enemy.ability=Some("BATTLE_ARMOR".into());b.enemy.moves=vec![("SPLASH".into(),40)];b.enemy.max_hp=10000;b.enemy.hp=10000;
+            let steps=b.plan_turn(&d,&c,"TRIPLE_KICK");let hits:Vec<_>=steps.iter().filter_map(|s|match s {Step::Attack{attacker_is_player:true,move_name,damage,missed:false,dyn_power,..} if move_name=="TRIPLE_KICK"=>Some((*damage,dyn_power.unwrap().power)),_=>None}).collect();
+            counts.insert(hits.len());for (i,h) in hits.iter().enumerate(){assert_eq!(h.1,10*(i+1) as u16);if i>0{assert!(h.0>hits[i-1].0);}}
+        }
+        assert_eq!(counts,[0,1,2,3].into_iter().collect());
+    }
+
+    /// Legacy family smoke test; exact strike counts and interactions are above.
     #[test]
     fn multi_strike_family() {
         let d = dex();
@@ -33392,21 +34655,17 @@ mod tests {
                 _ => None,
             }).unwrap_or(0)
         };
-        // DOUBLE_KICK: always 2 hits -> each stamp = base/2; total stays
-        // equal to the plain-hit damage at the same power/seed.
+        // The first strike is deterministic for the same action and seed.
         let dk = run("DOUBLE_KICK", "SNORLAX", 9);
         let dk2 = run("DOUBLE_KICK", "SNORLAX", 9);
         assert_eq!(dk, dk2, "deterministic at a fixed seed");
         assert!(dk > 0, "double kick lands");
-        // TRIPLE_KICK: averages 2x base power (10 -> ~20 effective). Its 90%
-        // accuracy roll rides the same stream the AI's simulatedRNG draws use
-        // (M513), so scan a few seeds for one that lands.
+        // TRIPLE_KICK can miss; scan for a successful first strike.
         let _ = (0..8u32)
             .map(|seed| run("TRIPLE_KICK", "SCYTHER", seed))
             .find(|v| *v > 0)
             .expect("triple kick lands");
-        // MULTI_HIT (COMET_PUNCH): hits vary 2-5 across seeds; each report
-        // is a per-strike split.
+        // COMET_PUNCH reports the first actual strike, including damage variance.
         let mut per_hit: Vec<u16> = Vec::new();
         for seed in 0..60u32 {
             let v = run("COMET_PUNCH", "SNORLAX", seed);
@@ -33418,9 +34677,7 @@ mod tests {
         let lo = *per_hit.iter().min().unwrap();
         let hi = *per_hit.iter().max().unwrap();
         assert!(hi >= lo, "varied strikes ({lo}..{hi})");
-        // Even split sanity: per-strike damage is at most the plain base.
-        let base_tackle = run("TACKLE", "SNORLAX", 9);
-        assert!(hi <= base_tackle, "per-strike split stays below a full hit ({hi} <= {base_tackle})");
+        assert!(lo>0,"successful strikes deal damage");
     }
 
     /// YAWN: the target becomes drowsy and falls asleep at the end of the
@@ -39108,6 +40365,7 @@ mod tests {
                 &mv,
                 helping_hand,
                 screen_half,
+                0,
             )
         };
         let (base, eff) =
@@ -39901,6 +41159,29 @@ mod tests {
 
     /// Weather (simplified Gen3): RAIN_DANCE boosts Water/fire halves,
     /// SANDSTORM chips non-rock/ground/steel types at turn end.
+    #[test]
+    fn map_weather_affects_damage_persists_and_yields_to_abilities() {
+        let d=dex();let c=chart();
+        let make=|| {
+            let mut b=Battle::new(&d,vec![Mon::new(&d,"BLASTOISE",30,&["SURF"])],"SNORLAX",40,5);
+            b.player.ability=None;b.enemy.ability=None;
+            b.enemy.hp=3000;b.enemy.max_hp=3000;b.enemy_status=StatusCondition::Sleep(3);b
+        };
+        let damage=|b:&mut Battle| b.plan_turn(&d,&c,"SURF").into_iter().find_map(|s|
+            match s {Step::Attack{move_name,damage,..} if move_name=="SURF"=>Some(damage),_=>None}).unwrap();
+        let mut normal=make();let dry=damage(&mut normal);
+        let mut rain=make();rain.set_map_weather(1);
+        assert!(damage(&mut rain)>dry,"map rain reaches real damage calculation");
+        for _ in 0..8 {rain.ent_weather_timer(&mut vec![]);}
+        assert_eq!(rain.weather,1);assert!(rain.weather_permanent);
+        let mut override_battle=make();override_battle.set_map_weather(1);
+        override_battle.enemy.ability=Some("DROUGHT".into());
+        settle_intro(&mut override_battle,&d,&c);
+        assert_eq!(override_battle.weather,2,"entry ability overrides map rain");
+        override_battle.player.ability=Some("CLOUD_NINE".into());
+        assert_eq!(override_battle.eff_weather(),0,"suppression still applies");
+    }
+
     #[test]
     fn weather_rain_and_sandstorm() {
         let d = dex();
@@ -41050,7 +42331,7 @@ mod tests {
             safari: true,
             safari_flee: false,
         });
-        b.finish_ball_throw();
+        b.finish_ball_throw(&dex());
         let shown = lines(&b);
         assert!(shown[0].contains("broke free"), "{shown:?}");
         assert_eq!(shown[1], "CHANSEY is angry!", "the watch's own line");
@@ -41071,7 +42352,7 @@ mod tests {
             safari: true,
             safari_flee: false,
         });
-        b.finish_ball_throw();
+        b.finish_ball_throw(&dex());
         assert_eq!(lines(&b)[1], "CHANSEY is watching\ncarefully!");
         assert_eq!(b.debug_safari_catch_factor(), base, "expiry resets the factor");
         // Bait, same beat: "is eating!" while the counter still has turns on it.
@@ -41084,7 +42365,7 @@ mod tests {
             safari: true,
             safari_flee: false,
         });
-        b.finish_ball_throw();
+        b.finish_ball_throw(&dex());
         assert_eq!(lines(&b)[1], "CHANSEY is eating!");
         assert_eq!(b.debug_safari_bait(), 1, "one turn spent");
         // Flee: the mon runs, the counter is left alone, the battle is over.
@@ -41097,7 +42378,7 @@ mod tests {
             safari: true,
             safari_flee: true,
         });
-        b.finish_ball_throw();
+        b.finish_ball_throw(&dex());
         let shown = lines(&b);
         assert_eq!(shown[1], "Wild CHANSEY fled!");
         assert_eq!(b.debug_safari_rock(), 3, "no watch on the turn it leaves");
@@ -41125,7 +42406,7 @@ mod tests {
             safari: true,
             safari_flee: false,
         });
-        b.finish_ball_throw();
+        b.finish_ball_throw(&dex());
         assert!(b.safari_no_balls, "the field runs the out-of-balls branch");
         let shown: Vec<&String> = b
             .script
@@ -41153,7 +42434,7 @@ mod tests {
             safari: true,
             safari_flee: false,
         });
-        b.finish_ball_throw();
+        b.finish_ball_throw(&dex());
         assert!(!b.safari_no_balls);
         assert!(!b
             .script
@@ -43258,7 +44539,7 @@ mod tests {
         let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH", "GROWL", "EMBER", "LEER"])];
         let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
         b.bag.add("POTION", 1); // starter bag already holds 3
-        b.use_item("POTION");
+        b.use_item(&dex(), "POTION");
         // M868: the battle bag now hands over to the party menu (the mon is
         // picked there) and the refusal lands in *its* band.
         assert!(b.item_party.is_some(), "the party screen opens first");
@@ -43297,7 +44578,7 @@ mod tests {
                 shakes,
                 crate::ball_anim::BallOutcome::BrokeFree,
             ));
-            b.finish_ball_throw();
+            b.finish_ball_throw(&dex());
             let text = b.message.join("\n");
             assert!(text.contains(expected), "shakes {shakes}: {text}");
 
@@ -43314,7 +44595,7 @@ mod tests {
         let joey = vec![Mon::new(&d, "RATTATA", 4, &["TACKLE"])];
         let mut b = Battle::new_trainer(&d, party, joey, "JOEY".into(), 5);
         b.bag.add("POKE_BALL", 1); // starter bag already holds 5
-        b.use_item("POKE_BALL");
+        b.use_item(&dex(), "POKE_BALL");
         assert_eq!(b.bag.count("POKE_BALL"), 6, "blocked balls stay in the bag");
         assert!(b.message.join(" ").contains("blocked the BALL"), "{:?}", b.message);
     }
@@ -43328,7 +44609,7 @@ mod tests {
         let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH", "GROWL", "EMBER", "LEER"])];
         let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
         b.bag.add("POKE_DOLL", 1);
-        b.use_item("POKE_DOLL");
+        b.use_item(&dex(), "POKE_DOLL");
         assert_eq!(b.bag.count("POKE_DOLL"), 0, "the doll is consumed");
         // The script ends the battle with Ran on the next step.
         b.script_pos = b.script.len().saturating_sub(1);
@@ -43347,7 +44628,7 @@ mod tests {
         let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH", "GROWL", "EMBER", "LEER"])];
         let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
         b.bag.add("GUARD_SPEC", 1);
-        b.use_item("GUARD_SPEC");
+        b.use_item(&dex(), "GUARD_SPEC");
         assert_eq!(b.bag.count("GUARD_SPEC"), 0, "consumed");
         assert!(b.player_mist > 0, "the Mist shield is up");
         assert!(b.message.join(" ").contains("MIST") || b.message.join(" ").contains("used"),
@@ -43373,7 +44654,7 @@ mod tests {
             b.player.status = Some(status);
             b.player_status = status;
             b.bag.add("FULL_HEAL", 1);
-            b.use_item("FULL_HEAL");
+            b.use_item(&dex(), "FULL_HEAL");
             // M868: the party screen takes the mon first, then the item's own
             // function runs (`ItemUseCB_Medicine`).
             assert!(b.item_party.is_some(), "the party screen opens");
@@ -43400,7 +44681,7 @@ mod tests {
         b.player.hp = 8;
         b.party[0].hp = 8;
         b.bag.add("SUPER_POTION", 1);
-        b.use_item("SUPER_POTION");
+        b.use_item(&dex(), "SUPER_POTION");
         assert!(b.item_party.is_some(), "the party screen takes the mon first");
         b.apply_medicine(&d, "SUPER_POTION", 0);
         // A SUPER POTION heals 50, so 8 HP walks to this Lv10 CHARMANDER's
@@ -43439,7 +44720,7 @@ mod tests {
         // The bag phase is where the bag's USE hands over to the item's own
         // screens.
         b.phase = BattlePhase::BagMenu;
-        b.use_item("ETHER");
+        b.use_item(&dex(), "ETHER");
         // The item's own screens: the party menu takes the mon first
         // (`EnterPartyFromItemMenuInBattle`, party_menu.c:5883-5900) and the
         // move window then asks which move (`ItemUseCB_TryRestorePP`,
@@ -43473,7 +44754,7 @@ mod tests {
         let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH", "GROWL", "EMBER", "LEER"])];
         let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
         b.bag.add("POKE_BALL", 1);
-        b.use_item("POKE_BALL");
+        b.use_item(&dex(), "POKE_BALL");
         assert!(b.ball_anim.is_some(), "the throw starts the animation");
         let mut input = InputState::new();
         for _ in 0..700 {
@@ -43621,7 +44902,7 @@ mod tests {
         let party = vec![Mon::new(&d, "CHARMANDER", 10, &["SCRATCH", "GROWL", "EMBER", "LEER"])];
         let mut b = Battle::new(&d, party, "RATTATA", 5, 2);
         b.bag.add("POKE_BALL", 1);
-        b.use_item("POKE_BALL");
+        b.use_item(&dex(), "POKE_BALL");
         assert!(b.ball_anim.is_some(), "the throw starts the animation");
         let mut input = InputState::new();
         for _ in 0..700 {
@@ -43669,6 +44950,23 @@ pub fn draw_anim_sprite(
     draw_anim_sprite_blended(fb, gfx, sp, x, y, None)
 }
 
+pub(crate) fn draw_studio_particle(fb:&mut FrameBuffer,sp:&crate::move_anim::AnimSprite,x:i32,y:i32,preview:Option<&firered_data::studio_graphics::PreviewSprites>)->bool {
+    let Some(binding)=sp.template.strip_prefix("StudioSprite:") else{return false;};
+        let fields:Vec<_>=binding.split(':').collect();
+        if fields.len()!=3{return false;}
+        let Some(ticks)=fields[2].parse::<usize>().ok().filter(|n|(1..=60).contains(n)) else{return false;};
+        let frame=sp.age as usize/ticks;
+        let art=match preview {Some(library)=>library.particle_frame(fields[0],fields[1],frame),None=>firered_data::studio_graphics::particle_frame(fields[0],fields[1],frame)};
+        let Some((w,h,pixels))=art else{return false;};
+        for sy in 0..h {for sx in 0..w {let i=(sy*w+sx)*4;
+            let px=x-w as i32/2+sx as i32;let py=y-h as i32/2+sy as i32;
+            if pixels[i+3]!=0 && (0..240).contains(&px) && (0..160).contains(&py) {
+                fb.set_pixel(px as u32,py as u32,Rgba::new(pixels[i],pixels[i+1],pixels[i+2],pixels[i+3]));
+            }
+        }}
+    true
+}
+
 /// The same blit with the animation layer's BLDALPHA in force (`setalpha`):
 /// the blend registers put the whole animation layer over what is underneath,
 /// so `eva` sixteenths of the sprite mix with the destination pixel
@@ -43681,6 +44979,7 @@ pub(crate) fn draw_anim_sprite_blended(
     y: i32,
     blend: Option<(u8, u8)>,
 ) -> bool {
+    if sp.template.starts_with("StudioSprite:"){return draw_studio_particle(fb,sp,x,y,None);}
     let Some(tg) = gfx.template(&sp.template) else {
         return false;
     };

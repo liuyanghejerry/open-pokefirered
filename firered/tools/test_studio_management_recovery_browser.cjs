@@ -1,0 +1,21 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=require('node:assert/strict');
+const cases=[
+ ['assets',[['素材集','recovery-art'],['副本标识','recovered-art'],['副本名称','Recovered art']],null,'复制素材集'],
+ ['map_identity',[['需要重命名的地图','Studio_Recovery_Map'],['新地图标识','Studio_Recovered_Map']],null,'重命名地图并迁移引用'],
+ ['map_delete',[['需要删除的地图','Studio_Recovery_Map'],['旧存档迁移到地图','PalletTown'],['迁移落点 X','8'],['迁移落点 Y','9']],null,'将地图删除加入草稿'],
+ ['pokemon_delete',[['需要删除的物种','STUDIO_RECOVERY_MON'],['旧存档替代物种','IVYSAUR']],'清楚旧存档中的该物种将被替换','将物种删除加入草稿'],
+ ['move_delete',[['需要删除的招式','STUDIO_RECOVERY_MOVE']],'清楚旧存档宝可梦会遗忘该招式','将招式删除加入草稿'],
+ ['item_delete',[['需要删除的道具','STUDIO_RECOVERY_ITEM'],['旧捕获球替代外观','GREAT_BALL']],'清楚旧存档会移除该道具库存和携带物','将道具删除加入草稿']
+];
+(async()=>{const browser=await chromium.launch();try{for(const [mode,fields,ack,submit] of cases){
+const context=await browser.newContext({viewport:{width:1500,height:1000}}),page=await context.newPage(),errors=[];let saves=0;page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());await page.route('**/api/studio/content-save',r=>{saves++;return r.abort();});
+await page.goto('http://127.0.0.1:8080/studio/');await page.evaluate(async()=>{const api=async p=>(await(await fetch('/api/studio/'+p)).json()),revision=(await api('content?table=project&id=content')).revision,operations=[];
+for(const [table,template,id]of [['pokemon','PIDGEY','STUDIO_RECOVERY_MON'],['moves','EMBER','STUDIO_RECOVERY_MOVE'],['items','POTION','STUDIO_RECOVERY_ITEM']])operations.push({action:'create',table,id,value:(await api('authoring-template?table='+table+'&template='+template+'&id='+id)).value});
+operations.push({action:'create',table:'maps',id:'Studio_Recovery_Map',value:{template_map:'PalletTown',width:8,height:8,fill:12289}},{action:'create',table:'assets',id:'recovery-art',value:{version:1,id:'recovery-art',name:'Recovery art',palette:['#000000',...Array(15).fill('#ffffff')],tiles:[],metatiles:[],prefabs:[],sprites:[{id:'icon',name:'Icon',width:8,height:8,fps:6,frames:[Array(64).fill(1)]}]}});
+await(await import('/studio/project-draft.js')).writeProjectDraft({revision,value:{operations}});});
+await page.locator('[data-id="project"]').click();await page.waitForFunction(()=>!document.querySelector('#authoring-kind').disabled);await page.locator('#authoring-kind').selectOption(mode);await page.waitForFunction(()=>!document.querySelector('#authoring-kind').disabled);
+for(const [label,value]of fields){const f=page.locator('#content-authoring').getByLabel(label,{exact:true});if(await f.evaluate(e=>e.tagName==='SELECT'))await f.selectOption(value);else await f.fill(value);}if(ack)await page.locator('#content-authoring').getByLabel(ack,{exact:true}).check();
+const key='firered.studio.authoring-form.v1';await page.waitForFunction(({key,ack})=>{const s=JSON.parse(localStorage.getItem(key))?.snapshot;return !!s&&(!ack||s.value.ack===true);},{key,ack});const backup=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);assert.equal(backup.snapshot.mode,mode);
+await page.reload();await page.locator('[data-id="project"]').click();await page.getByRole('button',{name:'恢复未提交表单',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#authoring-kind').disabled);assert.equal(await page.locator('#authoring-kind').inputValue(),mode);for(const [label,value]of fields)assert.equal(await page.locator('#content-authoring').getByLabel(label,{exact:true}).inputValue(),value);if(ack)assert(await page.locator('#content-authoring').getByLabel(ack,{exact:true}).isChecked());assert.equal(await page.locator('.authoring-operation').count(),5);
+await page.getByRole('button',{name:submit,exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('.authoring-operation').length===6,null,{timeout:60000});await page.waitForFunction(key=>localStorage.getItem(key)===null,key);await page.getByRole('button',{name:'校验整组',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('校验通过'),null,{timeout:60000});assert.equal(saves,0);assert.deepEqual(errors,[]);console.log('PASS management recovery / explicit stage / shared validation:',mode);await context.close();
+}}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1);});
