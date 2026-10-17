@@ -1,0 +1,16 @@
+{
+  "id": "dcf3d0e1b8fb43faaa52100004f5f4a8",
+  "name": "Spring Finch 菜单图标 · ImageGen 精修草稿",
+  "prompt": "Asset: one tiny menu icon of the original leaf-crested green finch in the reference image. Keep its olive wings, cream chest, small orange beak and feet, and two leaf-shaped head feathers. Full-body side view facing left, simplified plump silhouette, readable dark eye. Designed for a 32x32 logical pixel RPG party icon, shown enlarged with crisp uniform square pixel blocks. A few flat color clusters, at most 15 colors, dark brown outline. Center with transparent margin, actual transparent background. No text, labels, frame, scenery, shadow or glow. A single editable icon draft, not a sprite sheet.",
+  "kind": "reference",
+  "columns": 1,
+  "rows": 1,
+  "frame_width": 32,
+  "frame_height": 32,
+  "model": "Codex ImageGen",
+  "provider": "codex-imagegen",
+  "created": 1791848256,
+  "status": "draft",
+  "width": 1254,
+  "height": 1254
+}

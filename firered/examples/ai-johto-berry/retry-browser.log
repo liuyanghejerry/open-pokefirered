@@ -1,0 +1,1 @@
+Real AI berry proposal applied via history; first grant adds two potions; repeat and full bag add nothing, full bag does not mark claimed; actual map interaction repeats correctly; full bag frees two spaces through TOSS and retry succeeds; no legacy berry, saves or browser errors.

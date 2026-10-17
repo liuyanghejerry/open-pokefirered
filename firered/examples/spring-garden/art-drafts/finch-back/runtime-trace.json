@@ -1,0 +1,563 @@
+[
+  {
+    "bag": [
+      [
+        "POTION",
+        3
+      ],
+      [
+        "ANTIDOTE",
+        2
+      ],
+      [
+        "PARALYZE_HEAL",
+        1
+      ],
+      [
+        "POKE_BALL",
+        5
+      ]
+    ],
+    "banner": null,
+    "battle": false,
+    "battle_enemy": null,
+    "battle_message": null,
+    "battle_phase": null,
+    "defeated": [],
+    "dialogue": null,
+    "flags": [
+      "oak_intro_seen",
+      "pika_intro_seen",
+      "starter_chosen"
+    ],
+    "interface_open": false,
+    "map": "Studio_AI_SpringGarden",
+    "map_label": "SPRING GARDEN",
+    "menu": null,
+    "menu_item": null,
+    "menu_message": null,
+    "npcs": {
+      "STUDIO_SPRING_KEEPER": {
+        "facing": "down",
+        "flip": false,
+        "frame": 0,
+        "frames": 9,
+        "hidden": false,
+        "sprite": "studio_spring_gardener",
+        "tile": [
+          3,
+          4
+        ]
+      }
+    },
+    "party": [
+      [
+        "STUDIO_SPRING_FINCH",
+        64
+      ]
+    ],
+    "party_abilities": [
+      "KEEN_EYE"
+    ],
+    "party_hp_full": [
+      true
+    ],
+    "party_moves": [
+      [
+        [
+          "STUDIO_SPRING_GUST",
+          35
+        ]
+      ]
+    ],
+    "result": 0,
+    "script": null,
+    "tile": [
+      3,
+      5
+    ]
+  },
+  {
+    "action": {
+      "kind": "reload"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "STUDIO_SPRING_FINCH",
+          64
+        ]
+      ],
+      "party_abilities": [
+        "KEEN_EYE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 0
+  },
+  {
+    "action": {
+      "expect": {
+        "map": "Studio_AI_SpringGarden",
+        "party": [
+          "STUDIO_SPRING_FINCH"
+        ],
+        "party_moves": [
+          [
+            [
+              "STUDIO_SPRING_GUST",
+              35
+            ]
+          ]
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "STUDIO_SPRING_FINCH",
+          64
+        ]
+      ],
+      "party_abilities": [
+        "KEEN_EYE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 1
+  },
+  {
+    "action": {
+      "direction": "up",
+      "kind": "face"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "STUDIO_SPRING_FINCH",
+          64
+        ]
+      ],
+      "party_abilities": [
+        "KEEN_EYE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 2
+  },
+  {
+    "action": {
+      "button": "A",
+      "expect": {
+        "battle": true,
+        "battle_enemy": {
+          "display_name": "SPRINGFIN",
+          "moves": [
+            "STUDIO_SPRING_GUST"
+          ],
+          "species": "STUDIO_SPRING_FINCH"
+        },
+        "battle_phase": "menu"
+      },
+      "kind": "press_until",
+      "limit": 3000,
+      "must_see_trainer": "STUDIO_SPRING_KEEPER"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": true,
+      "battle_enemy": {
+        "display_name": "SPRINGFIN",
+        "moves": [
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ],
+        "species": "STUDIO_SPRING_FINCH"
+      },
+      "battle_message": [
+        "What will",
+        "SPRINGFIN do?"
+      ],
+      "battle_phase": "menu",
+      "defeated": [],
+      "dialogue": "Help train my bird!",
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "STUDIO_SPRING_FINCH",
+          64
+        ]
+      ],
+      "party_abilities": [
+        "KEEN_EYE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 3
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": true,
+      "battle_enemy": {
+        "display_name": "SPRINGFIN",
+        "moves": [
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ],
+        "species": "STUDIO_SPRING_FINCH"
+      },
+      "battle_message": [
+        "What will",
+        "SPRINGFIN do?"
+      ],
+      "battle_phase": "menu",
+      "defeated": [],
+      "dialogue": "Help train my bird!",
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "npcs": {
+        "STUDIO_SPRING_KEEPER": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "studio_spring_gardener",
+          "tile": [
+            3,
+            4
+          ]
+        }
+      },
+      "party": [
+        [
+          "STUDIO_SPRING_FINCH",
+          64
+        ]
+      ],
+      "party_abilities": [
+        "KEEN_EYE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 4
+  }
+]

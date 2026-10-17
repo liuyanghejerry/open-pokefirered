@@ -1,0 +1,14 @@
+{
+  "prompt": "创建一组条件回复内容，仅生成方案，不保存不构建：1) 自制特性 STUDIO_POISON_RENEWAL，显示名 POISON RENEWAL，回合末仅自身中毒（包括剧毒）且HP不高于50%时回复最大HP的25%；2) 从POTION模板创建道具 STUDIO_BURN_BERRY，显示名 BURN BERRY，保留普通使用回复20HP，同时携带时只有自身灼伤且HP不高于50%，受击后回复最大HP的25%，实际回复后消耗。读取实际schema和模板，所有关联一起交付，使用最新self_status回复条件。不要增加其他条件、天气、对手条件，不覆盖其他内容；共享preview校验。说明这不是免疫中毒/灼伤伤害。",
+  "context": {
+    "table": "project",
+    "id": "content",
+    "value": {
+      "operations": []
+    },
+    "revision": "8481a742a66a9920d1dca7ec9a519a70d0992b1ad9a4ac5a468ad6339f7b6a3f",
+    "drafts": []
+  },
+  "history": [],
+  "request_id": "9d5e87d0dd624771a76256159b2ef453"
+}

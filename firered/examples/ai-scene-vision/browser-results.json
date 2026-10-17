@@ -1,0 +1,12 @@
+{
+  "job": "15c5415cbb7a4c259ec807a27d0a0cd8",
+  "real_job": true,
+  "starts": 0,
+  "saves": 0,
+  "checks": [
+    "real scene review history",
+    "capture frame and dimensions",
+    "submission-time label",
+    "no mutation proposal"
+  ]
+}

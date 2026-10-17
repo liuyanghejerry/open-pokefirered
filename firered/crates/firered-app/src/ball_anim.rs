@@ -102,6 +102,15 @@ impl BallKind {
 
     /// Item name → ball kind (the POKE_BALLS pocket rows).
     pub fn from_item(name: &str) -> BallKind {
+        Self::from_item_with_effect(name,firered_data::studio_items::effect(name))
+    }
+    pub fn from_mon(mon:&firered_data::Mon)->BallKind {
+        let name=&mon.capture_ball;
+        let effect=match mon.preview_item_effects.get(name){Some(rule)=>rule.as_ref(),None=>firered_data::studio_items::effect(name)};
+        Self::from_item_with_effect(name,effect)
+    }
+    pub fn from_item_with_effect(name:&str,effect:Option<&firered_data::studio_items::Effect>)->BallKind {
+        let name=match effect {Some(firered_data::studio_items::Effect::Ball{art_source,..})=>art_source.as_str(),_=>name};
         match name {
             "ULTRA_BALL" => BallKind::Ultra,
             "GREAT_BALL" => BallKind::Great,
@@ -124,6 +133,7 @@ impl BallKind {
 pub enum BallOutcome {
     Caught,
     BrokeFree,
+    GhostDodge,
 }
 
 /// One choreography step: a phase kind and its frame count.
@@ -144,6 +154,7 @@ pub enum PhaseKind {
     Shake,
     RestCaught,
     Breakout,
+    GhostDodge,
 }
 
 /// Logical sound events a running animation emits (the audio backend is
@@ -215,6 +226,11 @@ pub const BREAKOUT_FRAMES: u32 = 24;
 ///pokeball animation tables: TOSS → OPEN → SHRINK → FALL → BOUNCE →
 /// [PAUSE → SHAKE × n] → RESULT).
 pub fn build_ball_choreo(shakes: u8, outcome: BallOutcome) -> Vec<BallPhase> {
+    if outcome == BallOutcome::GhostDodge {
+        // GhostBallDodge skips the open/pull-in/capture choreography.
+        return vec![BallPhase { kind: PhaseKind::Arc, frames: ARC_FRAMES },
+            BallPhase { kind: PhaseKind::GhostDodge, frames: 5 }];
+    }
     let mut v = vec![
         BallPhase { kind: PhaseKind::Arc, frames: ARC_FRAMES },
         BallPhase { kind: PhaseKind::Open, frames: OPEN_FRAMES },
@@ -231,6 +247,7 @@ pub fn build_ball_choreo(shakes: u8, outcome: BallOutcome) -> Vec<BallPhase> {
     v.push(match outcome {
         BallOutcome::Caught => BallPhase { kind: PhaseKind::RestCaught, frames: REST_FRAMES },
         BallOutcome::BrokeFree => BallPhase { kind: PhaseKind::Breakout, frames: BREAKOUT_FRAMES },
+        BallOutcome::GhostDodge => unreachable!("handled before capture choreography"),
     });
     v
 }
@@ -291,6 +308,15 @@ fn frame_in_phase(phase: &BallPhase, local: u32) -> BallFrame {
             let arc = (-40.0 * (std::f32::consts::PI * k).sin()) as i32;
             let y = THROW_Y + ((TARGET_Y - THROW_Y) as f32 * k) as i32 + arc;
             BallFrame { ball: Some((x, y)), open: false, mon_scale: 1.0 }
+        }
+        PhaseKind::GhostDodge => {
+            // Adapt the ROM's 34-frame second arc to the port's anchor;
+            // GhostBallDodge2 terminates at y >= 65 (frame 4 here).
+            let k = local as f32 / 33.0;
+            let y = TARGET_Y + ((144 - TARGET_Y) as f32 * k
+                + 32.0 * (std::f32::consts::PI * k).sin()) as i32;
+            BallFrame { ball: (y < 65).then_some((TARGET_X - (8.0 * k) as i32, y)),
+                open: false, mon_scale: 1.0 }
         }
         PhaseKind::Open => BallFrame {
             ball: Some((TARGET_X, TARGET_Y - 5)),

@@ -1,0 +1,53 @@
+{
+  "aseprite": "Aseprite 1.3.18.6-dev",
+  "plugin_commit": "f51fe6908223ef9ac476de1568234c699594722d",
+  "runner": {
+    "type": "hello",
+    "asepriteVersion": "1.3.18.6-dev",
+    "extensionVersion": "0.8.0",
+    "headless": true,
+    "protocol": 1,
+    "features": [
+      "draw_batch",
+      "recolor",
+      "validate",
+      "tileset",
+      "reference",
+      "filmstrip"
+    ]
+  },
+  "source_pixel_match": true,
+  "roundtrip_pixel_match": true,
+  "nearest_neighbor_preview": true,
+  "layer_names": [
+    "0 south / Hat",
+    "0 south / Face and hair",
+    "0 south / Overalls and boots",
+    "1 north / Hat",
+    "1 north / Face and hair",
+    "1 north / Overalls and boots",
+    "2 west / Hat",
+    "2 west / Face and hair",
+    "2 west / Overalls and boots",
+    "3 south / Hat",
+    "3 south / Face and hair",
+    "3 south / Overalls and boots",
+    "4 south / Hat",
+    "4 south / Face and hair",
+    "4 south / Overalls and boots",
+    "5 north / Hat",
+    "5 north / Face and hair",
+    "5 north / Overalls and boots",
+    "6 north / Hat",
+    "6 north / Face and hair",
+    "6 north / Overalls and boots",
+    "7 west / Hat",
+    "7 west / Face and hair",
+    "7 west / Overalls and boots",
+    "8 west / Hat",
+    "8 west / Face and hair",
+    "8 west / Overalls and boots"
+  ],
+  "visual_review": "Reviewed native south pose and the 9-pose sheet at 6x; all frames stay on a 16x32 grid with the same grounded baseline. Gameplay walking rhythm not yet inspected.",
+  "gameplay_pose_review": "Native build: all nine frames and four facing directions observed during scripted in-place walking, correct east mirroring, stationary tiles and final south idle. Four directional screenshots inspected; cross-tile walking not covered."
+}

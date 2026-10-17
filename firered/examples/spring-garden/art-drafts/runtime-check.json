@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "source_assets_unchanged": true,
+  "proposal_sha256": "6a8f5fd82307714d97f8a728d51e1a2ac0992ae73b8e0e073c694568fd08988e",
+  "scenario_sha256": "4ae7bdf207452acd187f8142234b328f01c0dcd7060a7895659cd35425bb6a22",
+  "report_path": "/tmp/studio-finch-art-runtime-a/report.json",
+  "checks": [
+    "isolated shared save and native engine build",
+    "actual chapter inputs, victory, reward, reload and return",
+    "actual Start menu to Party view",
+    "battle front and party icon screenshots visually inspected"
+  ],
+  "limitations": [
+    "art remains draft",
+    "back sprite still native placeholder",
+    "web ImageGen direct API not verified"
+  ]
+}

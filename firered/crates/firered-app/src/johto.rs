@@ -53,15 +53,16 @@ impl JohtoDemo {
             if value.get("version")?.as_u64()? != 1 {
                 return None;
             }
-            let name = value.get("map")?.as_str()?;
-            if !firered_data::johto_maps_gen::JOHTO_MAP_ASSETS
-                .iter()
-                .any(|m| m.name == name)
-            {
+            let stored_name = value.get("map")?.as_str()?;
+            let name = firered_data::maps::canonical_map_name(stored_name);
+            // Authored Johto maps may be registered outside the original
+            // generated list. GameMap::load below is the source of truth.
+            if !name.starts_with("Johto_") {
                 return None;
             }
             let x = i32::try_from(value.get("x")?.as_i64()?).ok()?;
             let y = i32::try_from(value.get("y")?.as_i64()?).ok()?;
+            let (x,y) = firered_data::maps::retired_maps().get(stored_name).map(|p| (p.x,p.y)).unwrap_or((x,y));
             let facing = match value.get("facing")?.as_str()? {
                 "up" => Direction::Up,
                 "down" => Direction::Down,
@@ -108,6 +109,7 @@ impl JohtoDemo {
         mon.hp = mon.max_hp.saturating_sub(5).max(1);
         game.party.push(mon);
         game.bag.add("POTION", 3);
+        game.apply_start_point("johto");
         Ok(Self {
             game,
             menu: false,

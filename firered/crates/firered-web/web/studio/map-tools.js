@@ -88,6 +88,7 @@
   if(!pattern.fromMap)throw Error('先从地图右拖复制完整建筑，或选择建筑预制件；这样才能保留门口与碰撞');
   if(pattern.width<4||pattern.height<5||pattern.cells.some(v=>v===null))throw Error('建筑拉伸需要至少 4×5 的完整建筑，包含屋顶中段、下檐和两行立面；其他结构请普通盖章');
   const doorIds=new Set(map.door_tiles||[]),doors=[];
+  for(const bundle of map.custom_tilesets||[]){const pack=(map.custom_packs||[]).find(p=>p.id===bundle.id);if(pack)for(const meta of bundle.metatiles)if((meta.behavior&511)===0x69&&Number.isInteger(pack.metatiles[meta.id]))doorIds.add(pack.metatiles[meta.id]);}
   for(let x=1;x<pattern.width-1;x++)if(doorIds.has(pattern.cells[(pattern.height-1)*pattern.width+x]&1023))doors.push(x);
   if(doors.length!==1)throw Error('建筑选区底行需要一个真实门口；复杂建筑请普通盖章');
   const left=Math.max(0,Math.min(a[0],b[0])),top=Math.max(0,Math.min(a[1],b[1]));

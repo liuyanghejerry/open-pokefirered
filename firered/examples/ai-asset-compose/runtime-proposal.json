@@ -1,0 +1,43 @@
+{
+  "summary": "人工运行夹具：原样使用真实AI拼装操作，添加诊断颜色和独立行走地图",
+  "operations": [
+    {
+      "tool": "content.batch",
+      "target": "project",
+      "args_json": "{\"operations\": [{\"action\": \"create\", \"table\": \"assets\", \"id\": \"compose-test\", \"value\": {\"version\": 1, \"id\": \"compose-test\", \"name\": \"Composite test\", \"palette\": [\"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\"], \"tiles\": [{\"id\": \"wood\", \"name\": \"Wood\", \"pixels\": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}], \"metatiles\": [{\"id\": \"floor\", \"name\": \"Floor\", \"tiles\": [null, null, null, null, null, null, null, null], \"collision\": 0, \"elevation\": 3, \"behavior\": 0, \"layer\": 0}], \"prefabs\": [{\"id\": \"house\", \"name\": \"House\", \"width\": 2, \"height\": 2, \"cells\": [\"floor\", \"floor\", \"floor\", \"floor\"]}], \"sprites\": []}}, {\"action\": \"create\", \"table\": \"maps\", \"id\": \"Studio_ComposeWalk\", \"value\": {\"template_map\": \"PalletTown_PlayersHouse_1F\", \"width\": 8, \"height\": 8, \"fill\": 12289}}]}"
+    },
+    {
+      "tool": "assets.compose",
+      "target": "compose-test",
+      "args_json": "{\"kind\":\"metatiles\",\"item\":\"floor\",\"cells\":[[3,{\"tile\":\"wood\",\"flip_x\":true}],[4,{\"tile\":\"wood\",\"flip_y\":true}]],\"properties\":{\"collision\":1}}"
+    },
+    {
+      "tool": "assets.compose",
+      "target": "compose-test",
+      "args_json": "{\"kind\":\"prefabs\",\"item\":\"house\",\"cells\":[[2,null]]}"
+    },
+    {
+      "tool": "assets.palette",
+      "target": "compose-test",
+      "args_json": "{\"colors\": [[1, \"#b6814b\"], [2, \"#ffe0a0\"]]}"
+    },
+    {
+      "tool": "assets.paint",
+      "target": "compose-test",
+      "args_json": "{\"kind\": \"tiles\", \"item\": \"wood\", \"pixels\": [[0, 0, 2]]}"
+    },
+    {
+      "tool": "map.mount",
+      "target": "Studio_ComposeWalk",
+      "args_json": "{\"asset\": \"compose-test\"}"
+    },
+    {
+      "tool": "map.stamp",
+      "target": "Studio_ComposeWalk",
+      "args_json": "{\"prefab\": \"compose-test:house\", \"x\": 3, \"y\": 3}"
+    }
+  ],
+  "notes": [
+    "两项AI操作原样保留；前后地图、颜色和标记为人工测试设置"
+  ]
+}

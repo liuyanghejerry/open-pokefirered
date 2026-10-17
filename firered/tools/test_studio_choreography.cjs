@@ -1,0 +1,38 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+(async()=>{const {movementGroup,choreographySequence,readChoreography,choreographyTimeline,choreographyPose,choreographySoundTiming}=await import('data:text/javascript;base64,'+fs.readFileSync('firered/crates/firered-web/web/studio/script-flow.js').toString('base64'));
+const tracks=[{target:'VAR_LAST_TALKED',movement:'NPC_Move'},{target:'LOCALID_PLAYER',movement:'Player_Move'},{target:'LOCALID_CAMERA',movement:'Camera_Move'}],before=JSON.stringify(tracks);
+assert.deepEqual(movementGroup(tracks),[['lockall',[]],['special',['SpawnCameraObject']],['applymovement',['VAR_LAST_TALKED','NPC_Move']],['applymovement',['LOCALID_PLAYER','Player_Move']],['applymovement',['LOCALID_CAMERA','Camera_Move']],['waitmovement',['0']],['special',['RemoveCameraObject']],['releaseall',[]]]);
+assert.equal(JSON.stringify(tracks),before);assert.deepEqual(movementGroup(tracks.slice(0,1),{lock:false}),[['applymovement',['VAR_LAST_TALKED','NPC_Move']],['waitmovement',['0']]]);
+for(const bad of [[],[...tracks,tracks[0]],[{target:' ',movement:'M'}],[{target:'NPC',movement:''}],Array(9).fill(tracks[0])])assert.throws(()=>movementGroup(bad));
+const stages=[{tracks,sound:'SE_SELECT',waitSound:true,delay:12},{tracks:[tracks[2]],delay:3},{tracks:[],sound:'AUDIO_BELL',waitSound:true}];
+const original=JSON.stringify(stages),sequence=choreographySequence(stages);
+assert.deepEqual(sequence,[['lockall',[]],['special',['SpawnCameraObject']],['playse',['SE_SELECT']],...movementGroup(tracks,{lock:false}).filter(([c])=>c!=='special'),['waitse',[]],['delay',['12']],['applymovement',['LOCALID_CAMERA','Camera_Move']],['waitmovement',['0']],['delay',['3']],['playse',['AUDIO_BELL']],['waitse',[]],['special',['RemoveCameraObject']],['releaseall',[]]]);
+assert.equal(JSON.stringify(stages),original);
+assert.deepEqual(choreographySequence([{tracks:[],delay:16}],{lock:false}),[['delay',['16']]]);
+for(const bad of [[],Array(33).fill(stages[0]),[{tracks:[]}],[{tracks:[],delay:-1}],[{tracks:[],delay:1.5}],[{tracks:[],delay:65536}],[{tracks:[],sound:'MUS_TEST'}],[{tracks:[],waitSound:true}],[{tracks:[tracks[0],tracks[0]]}]])assert.throws(()=>choreographySequence(bad));
+for(const lock of [true,false])for(const sample of [stages,[{tracks:tracks.slice(0,1)}],[{tracks:[],delay:5}],[{tracks:[],sound:'SE_SELECT'},{tracks:[],delay:4}]]){
+ const commands=choreographySequence(sample,{lock}),decoded=readChoreography(commands);assert.equal(decoded.lock,lock);assert.deepEqual(choreographySequence(decoded.stages,{lock:decoded.lock}),commands);
+}
+for(const commands of [[],[['msgbox',['Text']]],sequence.slice(1),sequence.slice(0,-1),[['applymovement',['NPC','M']],['waitmovement',['NPC']]], [['lockall',[]],['delay',['5']],['releaseall',[]],['end',[]]], [['delay',['005']]], [['playse',['SE_SELECT','extra']]], [['applymovement',['NPC','M','Map']],['waitmovement',['0']]]])assert.throws(()=>readChoreography(commands));
+assert.equal(JSON.stringify(stages),original);
+const metadata=[{id:'walk_right',frames:16,dx:1,dy:0},{id:'walk_up',frames:16,dx:0,dy:-1},{id:'delay_8',frames:8,dx:0,dy:0},{id:'step_end',frames:0,dx:0,dy:0}],moves={NPC_Move:['walk_right','delay_8','step_end'],Player_Move:['walk_up','step_end'],Camera_Move:['walk_up','walk_up','step_end']};
+const timeline=choreographyTimeline(stages,moves,metadata);assert.equal(timeline.duration,79);assert.equal(timeline.uncertain,true);
+assert.deepEqual(timeline.beats.map(b=>[b.start,b.movementEnd,b.end]),[[0,32,44],[44,76,79],[79,79,79]]);
+assert.deepEqual(choreographyPose(timeline,8).map(p=>[p.x,p.y]),[[.5,0],[0,-.5],[0,-.5]]);
+assert.deepEqual(choreographyPose(timeline,40).map(p=>[p.x,p.y,p.action]),[[1,0,'等待'],[0,-1,'等待'],[0,-2,'等待']]);
+assert.deepEqual(choreographyPose(timeline,60).map(p=>[p.x,p.y]),[[1,0],[0,-1],[0,-3]]);
+assert.deepEqual(choreographyPose(timeline,999).map(p=>[p.x,p.y]),[[1,0],[0,-1],[0,-4]]);
+assert.throws(()=>choreographyTimeline(stages,{},metadata));assert.throws(()=>choreographyTimeline(stages,{...moves,NPC_Move:['unknown','step_end']},metadata));
+assert.throws(()=>choreographyTimeline(stages,{...moves,NPC_Move:['walk_up']},metadata));
+assert.equal(choreographyTimeline([{tracks:[],delay:12}],{},metadata).duration,12);
+const timing={SE_LONG:{frames:100,player:1,priority:5,gate:true},SE_SHORT:{frames:9,player:2,priority:5,gate:true},SE_LOW:{frames:2,player:1,priority:1,gate:true},SE_REPLACE:{frames:8,player:1,priority:5,gate:true}};
+const cue=(sound,waitSound=false,delay=0)=>({tracks:[],sound,waitSound,delay});
+let scored=choreographyTimeline([cue('SE_LONG',false,10),cue('SE_SHORT',true,3)],{},metadata,timing);
+assert.equal(scored.duration,103);assert.equal(scored.uncertain,false);assert.equal(scored.beats[1].waitEnd,100);
+scored=choreographyTimeline([cue('SE_LONG',false,10),cue('SE_LOW',true)],{},metadata,timing);assert.equal(scored.duration,100);assert.equal(scored.sounds[1].started,false);assert.equal(scored.sounds[0].end,100);
+scored=choreographyTimeline([cue('SE_LONG',false,10),cue('SE_REPLACE',true)],{},metadata,timing);assert.equal(scored.duration,18);assert.equal(scored.sounds[0].end,10);assert.equal(scored.sounds[1].started,true);
+scored=choreographyTimeline([{tracks:tracks.slice(0,1),sound:'SE_SHORT',waitSound:true,delay:3}],moves,metadata,timing);assert.equal(scored.duration,27);
+assert.equal(choreographyTimeline([cue('SE_UNKNOWN',false,2),cue('SE_SHORT',true)],{},metadata,timing).uncertain,true);
+assert.deepEqual(choreographySoundTiming({kind:'sfx',rate:8000,samples:Array(134).fill(0)}),{frames:2,player:1,priority:5,gate:true});
+assert.throws(()=>choreographySoundTiming({kind:'cry',rate:8000,samples:[0]}));
+console.log('Choreography compiler passed: parallel order, camera lifecycle, lock ownership, invalid targets and immutable input.');})();

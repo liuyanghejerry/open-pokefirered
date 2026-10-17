@@ -1,0 +1,17 @@
+{
+  "id": "d55075fde1a94e1eae8c562ebb1be780",
+  "error": "内容标识已存在：Studio_Context_Keep",
+  "plan": {
+    "summary": "将当前编辑的 Route3_Text_BenIntro 改为指定对话，保留其他草稿及来源脚本。",
+    "operations": [
+      {
+        "tool": "content.batch",
+        "target": "project",
+        "args_json": "{\"operations\":[{\"action\":\"create\",\"table\":\"texts\",\"id\":\"Studio_Context_Keep\",\"value\":\"KEEP THIS DRAFT.$\"},{\"action\":\"put\",\"table\":\"texts\",\"id\":\"Route3_Text_BenIntro\",\"value\":\"READY FOR A FRIENDLY BATTLE?$\"}]}"
+      }
+    ],
+    "notes": [
+      "方案已通过共享只读预览校验；未保存、构建或试玩。"
+    ]
+  }
+}

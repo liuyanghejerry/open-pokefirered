@@ -1,0 +1,52 @@
+{
+  "id": "15c5415cbb7a4c259ec807a27d0a0cd8",
+  "kind": "codex",
+  "title": "请只审阅附带的实际场景截图：说明画面中的地图建筑、人物位置，以及右侧菜单有哪些可见选项。结合scene_preview说明这是不是当前草稿的有效观测；不要修改内容，operations必须为空。不要把运行状态写成游戏数据，也不要声称已完整试",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1791896466,
+  "error": null,
+  "visual_previews": [
+    {
+      "kind": "scene",
+      "width": 240,
+      "height": 160,
+      "scale": 3,
+      "frame": 60,
+      "source": "runtime_observation_only",
+      "project_matches": true,
+      "form_matches": true,
+      "stale": false,
+      "sha256": "17717c4e42437f7ff76f02b32c91f8b4a6945ffc22e01fa9fe189393aa6b3ce1",
+      "image_index": 1
+    }
+  ],
+  "usage": {
+    "input_tokens": 57640,
+    "cached_input_tokens": 28160,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 326,
+    "reasoning_output_tokens": 0
+  },
+  "exit_code": 0,
+  "plan": {
+    "summary": "截图中央偏左是一栋红色屋顶、灰蓝色墙面的房屋，正面有门窗，左侧立着一个灰色竖直物件；左边缘是树木，右下角露出另一处建筑的局部。戴红帽的人物站在房屋门口右侧、屋外的草地上。右侧菜单可见 POKéDEX、POKéMON、BAG、PLAYER、SAVE，当前箭头指向 POKéDEX；底部显示其功能说明。",
+    "operations": [],
+    "notes": [
+      "这是当前草稿的有效单帧观测：scene_preview 与附件均标明 project_matches=true、form_matches=true，且 stale=false；第60帧处于暂停状态，error=null。",
+      "运行观测定位为 PalletTown，人物坐标为 [128,128]；第0帧输入 Start 后，当前菜单状态为 Root，与截图中的暂停菜单一致。",
+      "该观测来自隔离预览，不是玩家存档；未将运行状态转为游戏数据，也不能据此声称已完整试玩。"
+    ]
+  },
+  "proposal": {
+    "summary": "截图中央偏左是一栋红色屋顶、灰蓝色墙面的房屋，正面有门窗，左侧立着一个灰色竖直物件；左边缘是树木，右下角露出另一处建筑的局部。戴红帽的人物站在房屋门口右侧、屋外的草地上。右侧菜单可见 POKéDEX、POKéMON、BAG、PLAYER、SAVE，当前箭头指向 POKéDEX；底部显示其功能说明。",
+    "drafts": [],
+    "images": [],
+    "notes": [
+      "这是当前草稿的有效单帧观测：scene_preview 与附件均标明 project_matches=true、form_matches=true，且 stale=false；第60帧处于暂停状态，error=null。",
+      "运行观测定位为 PalletTown，人物坐标为 [128,128]；第0帧输入 Start 后，当前菜单状态为 Root，与截图中的暂停菜单一致。",
+      "该观测来自隔离预览，不是玩家存档；未将运行状态转为游戏数据，也不能据此声称已完整试玩。"
+    ]
+  }
+}

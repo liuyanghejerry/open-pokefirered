@@ -1,0 +1,1 @@
+{"job":"d7738b2fddca496a815e4c1f4b5008ab","starts":0,"saves":0,"checks":["history restore","six operations apply","renamed roster and script","retired candidates hidden","draft references","validation","refresh","undo redo"]}

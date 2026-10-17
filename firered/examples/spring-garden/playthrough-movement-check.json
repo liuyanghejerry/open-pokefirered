@@ -1,0 +1,623 @@
+{
+  "version": 1,
+  "start": {
+    "map": "Studio_AI_SpringGarden",
+    "x": 3,
+    "y": 5
+  },
+  "steps": [
+    {
+      "kind": "assert",
+      "expect": {
+        "npcs": {
+          "STUDIO_SPRING_KEEPER": {
+            "tile": [
+              3,
+              4
+            ],
+            "facing": "down",
+            "frame": 0,
+            "frames": 9,
+            "hidden": false,
+            "flip": false
+          }
+        },
+        "tile": [
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "kind": "face",
+      "direction": "up"
+    },
+    {
+      "kind": "tap",
+      "button": "A"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "wait",
+      "frames": 4
+    },
+    {
+      "kind": "screenshot"
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "npcs": {
+          "STUDIO_SPRING_KEEPER": {
+            "tile": [
+              3,
+              4
+            ],
+            "facing": "down",
+            "frame": 0,
+            "frames": 9,
+            "hidden": false,
+            "flip": false
+          }
+        },
+        "tile": [
+          3,
+          5
+        ],
+        "idle": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "status": "passed",
+  "proposal_sha256": "ccb79a843a2bbddaf7a5bbf206a21c6d8bb54c0f577611ce14d3d0c888ae3785",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "saved custom animation execution and bitmap loading in single/double roles",
+    "data-driven actual-game input scenario; see scenario-trace.json for exact assertions"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "scenario_sha256": "e0e5b95fa57aef942856d69fb2e18ded66ca49d171bbd393010bffbda76a4e9d",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "271ac45b30fb68908a3917d5bfda338146f5ffe3039aec30cabfe1ecdc358517"
+      }
+    ]
+  },
+  "animation_probes": [
+    "STUDIO_SPRING_GUST"
+  ],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "正面和菜单图标为真实 ImageGen 经像素编辑器导入的草稿，仍需用户精修。",
+    "背面现为按正面造型重新逐像素编排的独立草稿，保留六层Aseprite工程与Studio索引源；不是图像生成产物。",
+    "园丁九帧外观和药剂图标均为逐像素编排的独立素材，含可编辑源。导入本包创建草稿，不自动保存或确认美术终稿。",
+    "本包包含基础章节全部内容；与其他章节变体选择一个导入，不能叠加创建同名记录。",
+    "菜单集成为人工编排；图片来自已保留的真实 ImageGen 草稿，不是本次重新生成。"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--test-threads=1"
+  ],
+  "source_assets_unchanged": true
+}

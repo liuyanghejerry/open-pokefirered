@@ -14,6 +14,42 @@ from johto_map_editor import Handler
 
 
 class AuthoringTests(unittest.TestCase):
+    def test_generic_cave_sizes_and_collision_export_match_preview(self):
+        import struct,io,base64
+        from PIL import Image
+        for width,height in [(1,1),(9,7),(24,21)]:
+            with self.subTest(size=(width,height)):
+                doc=model.new_cave_document('Studio_Test_Cave',width,height)
+                if width>1:
+                    doc['terrain'][0]='#~'+'.'*(width-2)
+                    doc['terrain'][1]='##'+'.'*(width-2)
+                    doc['terrain'][2]='L'+'.'*(width-1)
+                    doc['props'][3]='c'+'-'*(width-1)
+                before=copy.deepcopy(doc);assets=model.compile_cave_assets(doc)
+                self.assertEqual(doc,before)
+                self.assertEqual(assets,model.compile_cave_assets(doc))
+                ts,_,blocks=model.compile_cave(doc)
+                raw=assets['files']['map.bin']
+                self.assertEqual(len(raw),width*height*2)
+                if width>1:
+                    self.assertEqual(blocks[0][0]&0xC00,0xC00)
+                    self.assertEqual(blocks[0][1]&0xC00,0xC00)
+                    self.assertEqual(blocks[2][0]&0xC00,0)
+                    self.assertEqual(blocks[3][0]&0xC00,0xC00)
+                    ladder=blocks[2][0]&1023
+                    self.assertEqual(ts.attrs[ladder-640]&511,0x61)
+                result=model.preview(doc);self.assertEqual(result['anchors'],[])
+                image=Image.open(io.BytesIO(base64.b64decode(result['image'].split(',')[1])))
+                self.assertEqual(image.size,(width*16,height*16))
+                self.assertEqual(image.tobytes(),model.render_metatiles(ts,blocks).tobytes())
+                self.assertEqual(list(struct.unpack('<'+'H'*(width*height),raw)),[b for row in blocks for b in row])
+        for width,height in [(0,8),(True,8),(256,1),(200,200)]:
+            with self.assertRaises(ValueError):model.new_cave_document('Studio_Cave',width,height)
+        doc=model.new_cave_document('Studio_Cave',9,7);doc['upper'][0]='1'+doc['upper'][0][1:]
+        with self.assertRaisesRegex(ValueError,'下方不是岩层'):model.compile_cave_assets(doc)
+        doc=model.new_cave_document('Studio_Cave',9,7);doc['terrain'][-1]='~'+'.'*8
+        with self.assertRaisesRegex(ValueError,'南侧'):model.compile_cave_assets(doc)
+
     def test_painting_water_cannot_silently_create_unsupported_bank(self):
         doc=model.default_cave_document()
         rows=[list(r) for r in doc['terrain']]
@@ -153,6 +189,14 @@ class AuthoringTests(unittest.TestCase):
             doc=model.default_cave_document();doc['corner_mode']='native'
             for endpoint in ('preview','lab','terraces','repair-upper'):
                 with post('/api/editor/'+endpoint,{'document':doc}) as response:self.assertEqual(response.status,200)
+            generic=model.new_cave_document('Studio_HTTP_Cave',24,21)
+            generic['terrain']=['#'*24 for _ in range(21)]
+            with post('/api/editor/terraces',{'document':generic}) as response:
+                generated=json.load(response)['document']
+                self.assertEqual((len(generated['upper']),len(generated['upper'][0])),(42,48))
+                self.assertEqual(model.validate(generated),generated)
+            for endpoint in ('preview','repair-upper'):
+                with post('/api/editor/'+endpoint,{'document':generated}) as response:self.assertEqual(response.status,200)
             doc['terrain']=['invalid']
             with self.assertRaises(HTTPError) as error:post('/api/editor/save',{'document':doc,'revision':'new'})
             self.assertEqual(error.exception.code,400);error.exception.close()

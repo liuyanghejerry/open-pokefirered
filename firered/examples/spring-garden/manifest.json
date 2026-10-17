@@ -1,0 +1,17 @@
+{
+  "status": "draft",
+  "source": "tools/fixtures/studio-spring-labeled-move-plan.json",
+  "source_sha256": "f25646186fadbc9ed9ef84850ad854ac058f177159b28b2bf9c01aef3a6bbe4f",
+  "operations": 23,
+  "authored_audio": {
+    "theme_seconds": 8,
+    "cry_seconds": 0.5,
+    "rate": 8000
+  },
+  "unfinished": [
+    "园丁方向/行走精修",
+    "新物种正背面与图标",
+    "药剂图标",
+    "章节界面与最终地图美术验收"
+  ]
+}

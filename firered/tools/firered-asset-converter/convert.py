@@ -162,6 +162,7 @@ NPC_GFX_NAMES = {
 # graphics_id constant -> explicit asset path (the constant suffix doesn't
 # always match the png name).
 NPC_GFX_ALIASES = {
+    "OBJ_EVENT_GFX_METEORITE": "misc/birth_island_stone.png",
     "OBJ_EVENT_GFX_PUSHABLE_BOULDER": "misc/strength_boulder.png",
     "OBJ_EVENT_GFX_FOSSIL": "misc/fossil.png",
     "OBJ_EVENT_GFX_ITEM_BALL": "misc/item_ball.png",
@@ -317,13 +318,78 @@ def convert_map(ref: Path, out_root: Path, map_name: str, layouts: dict, map_ids
     return meta
 
 
+def extract_map_numbers(ref: Path, out_root: Path) -> None:
+    """Preserve original group/number identities independently of sorted assets."""
+    groups = json.loads((ref / "data/maps/map_groups.json").read_text())
+    numbers = {}
+    for group, key in enumerate(groups["group_order"]):
+        for number, name in enumerate(groups[key]):
+            header = json.loads((ref / "data/maps" / name / "map.json").read_text())
+            numbers[header["id"]] = [group, number]
+    out_root.mkdir(parents=True, exist_ok=True)
+    (out_root / "map_numbers.json").write_text(json.dumps(numbers, indent=1) + "\n")
+
+
+def extract_deoxys_rock(ref: Path, out_root: Path) -> None:
+    """Native 32x32 rock and all eleven hardware-quantized stage palettes."""
+    image = Image.open(ref / "graphics/object_events/pics/misc/birth_island_stone.png")
+    if image.mode != "P" or image.size != (32, 32):
+        raise ValueError("unexpected Deoxys rock source")
+    pixels = list(image.getdata())
+    if any(i > 3 for i in pixels):
+        raise ValueError("Deoxys rock must use the four recolored indices")
+    dest = out_root / "deoxys_rock"
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / "indices.bin").write_bytes(bytes(pixels))
+    frames = bytearray()
+    for stage in range(11):
+        colors = read_jasc_pal_all(ref / f"graphics/field_specials/deoxys_rock_{stage}.pal")
+        colors = [tuple(((v >> 3) << 3) | ((v >> 3) >> 2) for v in rgb) for rgb in colors]
+        frames.extend(v for i in pixels for v in (*colors[i], 255 if i else 0))
+    (dest / "stages.bin").write_bytes(frames)
+    fragments = bytearray()
+    colors = read_jasc_pal_all(ref / "graphics/field_specials/deoxys_rock_10.pal")
+    colors = [tuple(((v >> 3) << 3) | ((v >> 3) >> 2) for v in rgb) for rgb in colors]
+    for corner in ("top_left", "top_right", "bottom_left", "bottom_right"):
+        fragment = Image.open(ref / f"graphics/field_effects/pics/deoxys_rock_fragment_{corner}.png")
+        if fragment.mode != "P" or fragment.size != (8, 8):
+            raise ValueError("unexpected Deoxys fragment source")
+        fragments.extend(v for i in fragment.getdata() for v in (*colors[i], 255 if i else 0))
+    (dest / "fragments.bin").write_bytes(fragments)
+
+
+
+def object_graphics_sizes(ref: Path) -> dict:
+    base = ref / "src/data/object_events"
+    pointers = (base / "object_event_graphics_info_pointers.h").read_text()
+    info = (base / "object_event_graphics_info.h").read_text()
+    bodies = dict(re.findall(r"const struct ObjectEventGraphicsInfo (\w+) = \{(.*?)\};", info, re.S))
+    result = {}
+    for constant, symbol in re.findall(r"\[(OBJ_EVENT_GFX_\w+)\]\s*=\s*&(\w+)", pointers):
+        body = bodies.get(symbol, "")
+        width = re.search(r"\.width\s*=\s*(\d+)", body)
+        height = re.search(r"\.height\s*=\s*(\d+)", body)
+        if width and height:
+            result[constant.removeprefix("OBJ_EVENT_GFX_").lower()] = [int(width[1]), int(height[1])]
+    return result
+
+
+def object_graphics_numbers(ref: Path) -> dict:
+    text = (ref / "include/constants/event_objects.h").read_text()
+    return {name: int(value) for name, value in re.findall(r"^#define\s+(OBJ_EVENT_GFX_\w+)\s+(\d+)\s*$", text, re.M) if int(value) < 152}
+
+
 def extract_npc_sprites(ref: Path, out_root: Path, metas: list[dict], map_ids: dict) -> None:
     """Every object-event sprite used by the converted maps -> assets/sprites/.
     Frames are 16x32, laid out across the sheet like the player's (standard
     anim table): 0=south 1=north 2=west idle, 3..8 walk."""
     sprites_dir = out_root / "sprites"
     sprites_dir.mkdir(parents=True, exist_ok=True)
-    gfx_ids = set()
+    numbers = object_graphics_numbers(ref)
+    (out_root / "object_graphics_sizes.json").write_text(json.dumps(object_graphics_sizes(ref), indent=1) + "\n")
+    (out_root / "object_graphics_numbers.json").write_text(json.dumps(numbers, indent=1) + "\n")
+    gfx_ids = set(numbers)
+
     for meta in metas:
         ev = json.loads((out_root / "maps" / meta["map_name"] / "events.json").read_text())
         for o in ev["objects"]:
@@ -797,7 +863,11 @@ def extract_icons(ref: Path, out_root: Path) -> None:
     (out_root / "pokemon_icons.bin").write_bytes(bytes(buf))
     egg = ref / "graphics" / "pokemon" / "egg" / "icon.png"
     if egg.is_file():
-        img = Image.open(egg).convert("RGBA")
+        source = Image.open(egg)
+        img = source.convert("RGBA")
+        # GBA icon index zero is transparent even when PNG has no tRNS chunk.
+        if source.mode == "P":
+            img.putalpha(source.point(lambda index: 0 if index == 0 else 255, mode="L"))
         buf = img.crop((0, 0, 32, 32)).tobytes()
         buf += img.crop((0, 32, 32, 64)).tobytes() if img.size[1] >= 64 else img.crop((0, 0, 32, 32)).tobytes()
         (out_root / "egg_icon.bin").write_bytes(buf)
@@ -3514,12 +3584,12 @@ def extract_trainer_card(ref: Path, out_root: Path) -> None:
     dest = out_root / "trainer_card"
     dest.mkdir(parents=True, exist_ok=True)
     src = ref / "graphics" / "trainer_card"
-    for out_name, png in (("tiles.bin", "tiles.png"), ("badges.bin", "badges.png")):
+    for out_name, png in (("tiles.bin", "tiles.png"), ("badges.bin", "badges.png"), ("stickers.bin", "stickers.png")):
         img = Image.open(src / png)
         if img.mode != "P":
             raise ValueError(f"{png}: expected indexed PNG")
         (dest / out_name).write_bytes(_png_4bpp_tiles(img))
-    for out_name, tm in (("front.bin", "front.bin"), ("bg.bin", "bg.bin")):
+    for out_name, tm in (("front.bin", "front.bin"), ("back.bin", "back.bin"), ("bg.bin", "bg.bin")):
         (dest / out_name).write_bytes((src / tm).read_bytes())
     pals = bytearray()
     # `sKantoTrainerCardPals[]` order: blue (0 stars), green, bronze,
@@ -3537,7 +3607,7 @@ def extract_trainer_card(ref: Path, out_root: Path) -> None:
     # (src/trainer_card.c:1498/1507). badges.gbapal has no .pal source — the
     # Makefile builds it from badges.png's own colour map — while star.gbapal
     # comes from star.pal.
-    for out_name, pal_name in (("badges_pal.bin", None), ("star_pal.bin", "star")):
+    for out_name, pal_name in (("badges_pal.bin", None), ("star_pal.bin", "star"), *((f"stickers{i}_pal.bin", f"stickers{i}") for i in range(1,5))):
         bank = bytearray()
         if pal_name is None:
             cols = Image.open(src / "badges.png").getpalette()[:48]
@@ -3578,6 +3648,16 @@ def write_trainer_card_gen(gen_dir: Path, out_root: Path) -> None:
         "",
         "/// `sKantoTrainerCardFront_Tilemap` — the card body's 30x20 entries.",
         f'pub const CARD_FRONT: &[u8] = include_bytes!("{rel}/front.bin");',
+        "",
+        "/// Original back-page tilemap; same card tiles as the front.",
+        f'pub const CARD_BACK: &[u8] = include_bytes!("{rel}/back.bin");',
+        "/// Three 16x16 sticker motifs in original 8x8 tile order.",
+        f'pub const CARD_STICKERS: &[u8] = include_bytes!("{rel}/stickers.bin");',
+        "/// Four achievement-tier palettes, RGB8 after GBA 5-bit conversion.",
+        'pub const CARD_STICKER_PALETTES: [&[u8]; 4] = [',
+        *[f'    include_bytes!("{rel}/stickers{i}_pal.bin"),' for i in range(1,5)],
+        '];',
+
         "",
         "/// `sKantoTrainerCardBg_Tilemap` — the screen background's 30x20 entries.",
         f'pub const CARD_BG: &[u8] = include_bytes!("{rel}/bg.bin");',
@@ -5783,6 +5863,7 @@ def extract_summary(ref: Path, out_root: Path) -> None:
             out += bytes((0, 0, 0, 255))
     (dest / "bg_pal.bin").write_bytes(bytes(out))
     shutil.copyfile(src / "page_info.bin", dest / "page_info_map.bin")
+    shutil.copyfile(src / "page_egg.bin", dest / "page_egg_map.bin")
     shutil.copyfile(src / "page_skills.bin", dest / "page_skills_map.bin")
     shutil.copyfile(src / "page_moves.bin", dest / "page_moves_map.bin")
     shutil.copyfile(src / "page_moves_info.bin", dest / "page_moves_info_map.bin")
@@ -8274,6 +8355,8 @@ def main() -> None:
     extract_dex_areas(args.ref, args.out)
     extract_map_sections(args.ref, args.out)
     extract_pokedex_orders(args.ref, args.out)
+    extract_map_numbers(args.ref, args.out)
+    extract_deoxys_rock(args.ref, args.out)
     extract_trainer_card(args.ref, args.out)
     if args.gen_src:
         write_gen_src(args.gen_src, args.out, metas)

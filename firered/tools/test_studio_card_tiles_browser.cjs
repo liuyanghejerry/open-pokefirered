@@ -1,0 +1,24 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch(),page=await browser.newPage(),errors=[];
+page.on('pageerror',e=>errors.push(e.message));
+try{
+ await page.goto('http://127.0.0.1:8080/studio/');
+ await page.locator('[data-id="assets"]').click();
+ await page.locator('#px-native-card-tiles').selectOption('BLUE_0');
+ await page.locator('#px-copy-card-tiles').click();
+ assert.equal(await page.locator('#px-width').inputValue(),'128');
+ assert.equal(await page.locator('#px-unregister-resource').isDisabled(),true);
+ const original=await page.locator('#px-canvas').evaluate(c=>c.toDataURL());
+ const box=await page.locator('#px-canvas').boundingBox();await page.mouse.click(box.x+4,box.y+4);
+ assert.notEqual(await page.locator('#px-canvas').evaluate(c=>c.toDataURL()),original);
+ await page.locator('#px-undo').click();assert.equal(await page.locator('#px-canvas').evaluate(c=>c.toDataURL()),original);
+ await page.locator('#px-resource-kind').selectOption('trainer_card_tiles');
+ assert.equal(await page.locator('#px-resource-targets option').count(),16);
+ await page.locator('#px-resource-target').fill('BLUE_0');await page.locator('#px-register-resource').click();
+ assert.equal(await page.locator('#px-unregister-resource').isDisabled(),false);
+ await page.locator('#px-undo').click();assert.equal(await page.locator('#px-unregister-resource').isDisabled(),true);
+ await page.locator('#px-redo').click();assert.equal(await page.locator('#px-resource-target').inputValue(),'BLUE_0');
+ await page.locator('#px-unregister-resource').click();assert.equal(await page.locator('#px-unregister-resource').isDisabled(),true);
+ await page.screenshot({path:'firered/examples/card-background-assets/editor.png'});assert.deepEqual(errors,[]);console.log('Card tile UI: native lossless copy, 16 schema targets, bind, undo, redo, unbind passed; no source writes');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

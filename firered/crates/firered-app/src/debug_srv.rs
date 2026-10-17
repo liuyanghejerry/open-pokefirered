@@ -30,6 +30,11 @@ use serde_json::json;
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum GameDebugCommand {
+    /// Configure bounded history of the real object-script executor.
+    ScriptTrace { enabled: bool, #[serde(default)] watch: Vec<String> },
+    GetScriptTrace,
+    ScriptBreakpoints { points: Vec<(String, String, usize)> },
+    ScriptControl { action: String },
     /// Step frames until a named condition holds (checked after every
     /// frame), or `max_frames` elapse. One round trip replaces the
     /// driver's poll-every-N-frames loop; queued press inputs are
@@ -253,6 +258,24 @@ impl FireRedGame {
     /// Handle one parsed debug command against the live game.
     pub fn handle_debug_command(&mut self, cmd: DebugCommand) -> DebugResponse {
         match cmd {
+            DebugCommand::Game(GameDebugCommand::ScriptTrace { enabled, watch }) => {
+                self.configure_script_trace(enabled, watch);
+                DebugResponse::ok_with_data(self.script_trace_snapshot())
+            }
+            DebugCommand::Game(GameDebugCommand::GetScriptTrace) =>
+                DebugResponse::ok_with_data(self.script_trace_snapshot()),
+            DebugCommand::Game(GameDebugCommand::ScriptBreakpoints { points }) => {
+                match self.configure_script_breakpoints(points) {
+                    Ok(()) => DebugResponse::ok_with_data(self.script_trace_snapshot()),
+                    Err(e) => DebugResponse::err(e),
+                }
+            }
+            DebugCommand::Game(GameDebugCommand::ScriptControl { action }) => {
+                match self.control_script_debugger(&action) {
+                    Ok(()) => DebugResponse::ok_with_data(self.script_trace_snapshot()),
+                    Err(e) => DebugResponse::err(e),
+                }
+            }
             DebugCommand::Core(CoreDebugCommand::GetState) => {
                 DebugResponse::ok_with_data(self.debug_server_state())
             }
@@ -559,6 +582,18 @@ mod tests {
     /// wrapper exactly as the Python driver sends it.
     #[test]
     fn wire_json_parses_game_commands() {
+        let cmd: DebugCommand = serde_json::from_str(
+            r#"{"cmd":"script_breakpoints","points":[["Entry","Label",2]]}"#).unwrap();
+        assert!(matches!(cmd, DebugCommand::Game(GameDebugCommand::ScriptBreakpoints { points }) if points == vec![("Entry".into(), "Label".into(), 2)]));
+        let cmd: DebugCommand = serde_json::from_str(r#"{"cmd":"script_control","action":"step"}"#).unwrap();
+        assert!(matches!(cmd, DebugCommand::Game(GameDebugCommand::ScriptControl { action }) if action == "step"));
+
+        let cmd: DebugCommand = serde_json::from_str(
+            r#"{"cmd":"script_trace","enabled":true,"watch":["VAR_RESULT"]}"#).unwrap();
+        assert!(matches!(cmd, DebugCommand::Game(GameDebugCommand::ScriptTrace { enabled: true, watch }) if watch == vec!["VAR_RESULT"]));
+        let cmd: DebugCommand = serde_json::from_str(r#"{"cmd":"get_script_trace"}"#).unwrap();
+        assert!(matches!(cmd, DebugCommand::Game(GameDebugCommand::GetScriptTrace)));
+
         let cmd: DebugCommand = serde_json::from_str(r#"{"cmd":"set_money","amount":5}"#)
             .expect("set_money (struct variant) parses");
         assert!(matches!(cmd, DebugCommand::Game(GameDebugCommand::SetMoney { amount: 5 })));

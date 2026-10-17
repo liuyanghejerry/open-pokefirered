@@ -1,0 +1,50 @@
+{
+  "status": "passed",
+  "proposal_sha256": "d3c66341fab125ffe936c8013a9c622ce61c251963694f446c450da57d80ef0d",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "trusted opponent-status example probes: saved single/double damage gates, neighbor exclusion and medicine effect"
+  ],
+  "limitations": [
+    "Not chapter gameplay, visual-quality, browser or save-compatibility acceptance"
+  ],
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "bbb669fdfbe825a21ebe98d9d0a2e3a49ab58e33678091d28086d2b94e08c8dd"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [
+    "battle::tests::studio_proposal_opponent_single",
+    "double_battle::tests::studio_proposal_opponent_double",
+    "bag_use::tests::studio_proposal_opponent_medicine"
+  ],
+  "gameplay_scenario": false,
+  "proposal_notes": [
+    "VENOM FOCUS：造成伤害时，自身无主要异常状态且本次受击者中毒，伤害倍率为150%。",
+    "TOXIC GUARD：受到伤害时，自身灼伤且本次攻击者中毒，伤害倍率为50%；携带效果不消耗道具。普通使用保留 POTION 的回复20 HP行为。",
+    "两条规则均不限制天气、招式属性或类别，HP阈值为100%；poison包含剧毒，healthy不排除混乱等暂时状态。",
+    "共享 preview 返回恰好两项 create，基于当前空草稿及 revision e321a402530ad1b09d22cfe3fa2796f6314898ef31dc5f4829fe66d61df4309d；未保存、构建、试玩或生成图片。"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--nocapture",
+    "--test-threads=1"
+  ],
+  "source_assets_unchanged": true
+}

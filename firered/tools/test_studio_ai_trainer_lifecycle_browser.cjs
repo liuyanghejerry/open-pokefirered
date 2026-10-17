@@ -1,0 +1,18 @@
+// Restore one real completed model job. Never starts a model or saves project data.
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');const assert=require('node:assert/strict');const id=process.env.STUDIO_TRAINER_JOB_ID;if(!id)throw Error('Set STUDIO_TRAINER_JOB_ID');
+(async()=>{const browser=await chromium.launch(),page=await browser.newPage({viewport:{width:1500,height:1100}}),errors=[];let starts=0,saves=0;page.on('pageerror',e=>errors.push(e.message));
+try{
+ await page.route('**/api/studio/assistant-start',r=>{starts++;return r.abort();});await page.route('**/api/studio/content-save',r=>{saves++;return r.abort();});
+ const open=async()=>{await page.locator('[data-id="project"]').click();await page.waitForFunction(()=>!document.querySelector('#authoring-kind').disabled);};
+ await page.goto('http://127.0.0.1:8080/studio/');await open();await page.locator('#assistant-open').click();await page.locator('#ai-history').click();await page.locator(`.ai-job[data-job-id="${id}"]`).getByRole('button',{name:'查看任务结果',exact:true}).click();await page.getByRole('button',{name:'应用整组到草稿',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#ai-progress').textContent.includes('已应用到本机草稿'));await page.locator('#ai-close').click();
+ await page.waitForFunction(()=>document.querySelectorAll('.authoring-operation').length===6);
+ await page.locator('#authoring-kind').selectOption('trainers');await page.locator('#authoring-action').selectOption('put');await page.getByLabel('模板 / 已有内容',{exact:true}).selectOption('TRAINER_STUDIO_AI_COACH_FINAL');await page.getByRole('button',{name:'载入选中内容',exact:true}).click();assert.equal(await page.getByLabel('训练师姓名',{exact:true}).inputValue(),'BEN');
+ for(const old of ['TRAINER_STUDIO_AI_COACH_OLD','TRAINER_STUDIO_AI_COACH_SPARE'])assert.equal(await page.getByLabel('模板 / 已有内容',{exact:true}).locator(`option[value="${old}"]`).count(),0);
+ await page.getByRole('button',{name:'检查训练师引用（含草稿）',exact:true}).click();await page.locator('.authoring-state-references').getByRole('heading').waitFor();assert.match(await page.locator('.authoring-state-references').innerText(),/Studio_AI_Coach_Battle/);
+ await page.getByRole('button',{name:'校验整组',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('校验通过'));await page.screenshot({path:'/tmp/studio-ai-trainer-lifecycle.png'});
+ await page.reload();await open();await page.waitForFunction(()=>document.querySelectorAll('.authoring-operation').length===6);
+ await page.locator('#undo').click();await page.waitForFunction(()=>document.querySelectorAll('.authoring-operation').length===0);await page.locator('#redo').click();await page.waitForFunction(()=>document.querySelectorAll('.authoring-operation').length===6);
+ const response=await page.request.post('http://127.0.0.1:8080/api/studio/authoring-record',{data:{table:'scripts',id:'Studio_AI_Coach_Battle',operations:(await (await page.request.get('http://127.0.0.1:8080/api/studio/assistant-job?id='+id)).json()).proposal.drafts.find(d=>d.table==='project').value.operations}});assert(response.ok());const script=(await response.json()).value;assert.equal(script.stmts.Studio_AI_Coach_Battle.find(s=>s[0]==='trainerbattle_single')[1][0],'TRAINER_STUDIO_AI_COACH_FINAL');
+ assert.equal(starts,0);assert.equal(saves,0);assert.deepEqual(errors,[]);console.log(JSON.stringify({job:id,starts,saves,checks:['history restore','six operations apply','renamed roster and script','retired candidates hidden','draft references','validation','refresh','undo redo']}));
+}finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1)});

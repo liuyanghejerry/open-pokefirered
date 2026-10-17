@@ -1111,21 +1111,10 @@ def azalea_rooms(ts,town):
 
 def slowpoke_well(ts,town):
     """Original B1F paths, surfaced with native Gen3 cave tiles."""
-    from johto_editor_model import read_document, cave_cells, validate
-    document,_=read_document('slowpoke-well');validate(document)
-    m=Map('Johto_Azalea_SlowpokeWell_B1F',20,18)
-    def cell(x,y):
-        if x<0 or y<0 or x>=20 or y>=18:return 'VOID'
-        return authored[y][x]
-    from johto_cave_catalog import GROUND_NAMES
-    props=document.get('props',['-'*20]*18)
-    authored=cave_cells(document)
-    art=cave_materials(ts,authored,document['upper'],document['corner_mode'],props)
-    for y in range(18):
-        for x in range(20):
-            c=cell(x,y)
-            m.rect(x,y,1,1,art['blocks'][y][x],c not in GROUND_NAMES or props[y][x]!='-')
-    m.blocks[15][17]=art['ladder']
+    from johto_editor_model import read_document, compile_cave
+    document,_=read_document('slowpoke-well')
+    m=Map('Johto_Azalea_SlowpokeWell_B1F',document['width'],document['height'])
+    _,art,m.blocks=compile_cave(document,ts)
     warp(m.e,17,15,town,5)
     # B2F needs Surf/Strength and is outside this map batch: seal its ladder
     # with a visible boulder rather than leave a nonfunctional staircase.

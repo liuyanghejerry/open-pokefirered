@@ -1,0 +1,20 @@
+{
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "5069cf92127b1689c9cab38b86743d06ccfb6493d6142d69625a4564ebc8010d"
+      }
+    ]
+  },
+  "animation_probes": [
+    "STUDIO_SPRING_GUST"
+  ],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "已通过当前未保存上下文的 shared preview 校验；未保存、构建或试玩。",
+    "新增的是此前不存在的地图专用移动记录；仅返回本次增量，原有战斗、菜单、奖励、赠蛋和旗标逻辑均保留。"
+  ]
+}

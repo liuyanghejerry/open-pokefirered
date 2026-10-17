@@ -88,6 +88,7 @@ pub fn window() -> &'static [u8] {
 /// lookup strips the separators from both sides and hands back the ROM's own
 /// spelling; an unknown identifier comes back unchanged.
 pub fn move_display_name(identifier: &str) -> &str {
+    if let Some(label)=crate::Pokedex::shared().move_(identifier).and_then(|m|m.display_name.as_deref()).filter(|s|!s.is_empty()) {return label;}
     static MAP: std::sync::OnceLock<std::collections::HashMap<String, String>> =
         std::sync::OnceLock::new();
     let map = MAP.get_or_init(|| {

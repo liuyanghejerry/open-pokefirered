@@ -1,0 +1,60 @@
+[
+  {
+    "image_index": 1,
+    "table": "assets",
+    "id": "studio-visual-review",
+    "kind": "sprites",
+    "item_id": "subject",
+    "frame": 1,
+    "width": 64,
+    "height": 64,
+    "scale": 8,
+    "source": "current_unsaved_asset_snapshot",
+    "scope": "whole_selected_item_frame",
+    "transparency": "checkerboard is display-only; palette index 0 remains transparent",
+    "sha256": "f9104498a22b1584287ab9e43ffc0d2ba9e2f4cb1267fb9ed4f60876abb933b0"
+  },
+  {
+    "image_index": 2,
+    "table": "assets",
+    "id": "studio-visual-review",
+    "kind": "sprite_sheet",
+    "item_id": "subject",
+    "source": "current_unsaved_asset_snapshot",
+    "scope": "whole_selected_sprite_all_frames",
+    "width": 144,
+    "height": 160,
+    "scale": 4,
+    "columns": 2,
+    "rows": 2,
+    "frame_count": 3,
+    "selected_frame": 1,
+    "frame_rects": [
+      {
+        "frame": 0,
+        "x": 4,
+        "y": 12,
+        "width": 64,
+        "height": 64
+      },
+      {
+        "frame": 1,
+        "x": 76,
+        "y": 12,
+        "width": 64,
+        "height": 64
+      },
+      {
+        "frame": 2,
+        "x": 4,
+        "y": 92,
+        "width": 64,
+        "height": 64
+      }
+    ],
+    "fps": 6,
+    "frame_order": "zero-based array order, row-major; labels and selected-frame star are display-only; no inferred direction or playback order",
+    "transparency": "checkerboard is display-only; palette index 0 remains transparent",
+    "sha256": "3c98597986a0c559d91728e7fa31eb0181ffee6810dcf5fc835560cc4edc20b0"
+  }
+]

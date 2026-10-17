@@ -1,0 +1,8136 @@
+[
+  {
+    "bag": [
+      [
+        "POTION",
+        3
+      ],
+      [
+        "ANTIDOTE",
+        2
+      ],
+      [
+        "PARALYZE_HEAL",
+        1
+      ],
+      [
+        "POKE_BALL",
+        5
+      ]
+    ],
+    "banner": null,
+    "battle": false,
+    "battle_enemy": null,
+    "battle_message": null,
+    "battle_phase": null,
+    "defeated": [],
+    "dialogue": null,
+    "flags": [
+      "oak_intro_seen",
+      "pika_intro_seen",
+      "starter_chosen"
+    ],
+    "interface_open": false,
+    "map": "PalletTown",
+    "map_label": "PALLET TOWN",
+    "menu": null,
+    "menu_item": null,
+    "menu_message": null,
+    "party": [
+      [
+        "CHARMANDER",
+        63
+      ]
+    ],
+    "party_abilities": [
+      "BLAZE"
+    ],
+    "party_hp_full": [
+      true
+    ],
+    "party_moves": [
+      [
+        [
+          "GROWL",
+          40
+        ],
+        [
+          "STUDIO_SPRING_GUST",
+          35
+        ]
+      ]
+    ],
+    "result": 0,
+    "script": null,
+    "tile": [
+      20,
+      5
+    ]
+  },
+  {
+    "action": {
+      "expect": {
+        "flags": {
+          "FLAG_STUDIO_SPRING_DONE": false
+        },
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 0
+        },
+        "party_moves": [
+          [
+            [
+              "GROWL",
+              40
+            ],
+            [
+              "STUDIO_SPRING_GUST",
+              35
+            ]
+          ]
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 0
+  },
+  {
+    "action": {
+      "direction": "right",
+      "kind": "walk",
+      "tiles": 7
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING PATH",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringPath",
+      "map_label": "SPRING PATH",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        0,
+        5
+      ]
+    },
+    "step": 1
+  },
+  {
+    "action": {
+      "expect": {
+        "banner": "SPRING PATH",
+        "map": "Studio_AI_SpringPath",
+        "map_label": "SPRING PATH",
+        "tile": [
+          0,
+          5
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING PATH",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringPath",
+      "map_label": "SPRING PATH",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        0,
+        5
+      ]
+    },
+    "step": 2
+  },
+  {
+    "action": {
+      "direction": "right",
+      "kind": "walk",
+      "tiles": 16
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        0,
+        5
+      ]
+    },
+    "step": 3
+  },
+  {
+    "action": {
+      "expect": {
+        "banner": "SPRING GARDEN",
+        "map": "Studio_AI_SpringGarden",
+        "map_label": "SPRING GARDEN",
+        "tile": [
+          0,
+          5
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        0,
+        5
+      ]
+    },
+    "step": 4
+  },
+  {
+    "action": {
+      "direction": "right",
+      "kind": "walk",
+      "tiles": 3
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 5
+  },
+  {
+    "action": {
+      "frames": 40,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 6
+  },
+  {
+    "action": {
+      "expect": {
+        "idle": true,
+        "music": "AUDIO_SPRING_GARDEN_THEME",
+        "tile": [
+          3,
+          5
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 7
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 8
+  },
+  {
+    "action": {
+      "kind": "reload"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 9
+  },
+  {
+    "action": {
+      "frames": 40,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 10
+  },
+  {
+    "action": {
+      "expect": {
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 0
+        },
+        "map": "Studio_AI_SpringGarden",
+        "map_label": "SPRING GARDEN",
+        "party": [
+          "CHARMANDER"
+        ],
+        "tile": [
+          3,
+          5
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 11
+  },
+  {
+    "action": {
+      "direction": "up",
+      "kind": "face"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 12
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 13
+  },
+  {
+    "action": {
+      "frames": 5,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 14
+  },
+  {
+    "action": {
+      "expect": {
+        "battle": false,
+        "flags": {
+          "FLAG_STUDIO_SPRING_DONE": false
+        },
+        "interface_open": true
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 15
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 16
+  },
+  {
+    "action": {
+      "button": "B",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 127,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 17
+  },
+  {
+    "action": {
+      "frames": 5,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 127,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 18
+  },
+  {
+    "action": {
+      "expect": {
+        "battle": false,
+        "idle": true,
+        "interface_open": false,
+        "items": {
+          "STUDIO_SPRING_TONIC": 0
+        }
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 127,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 19
+  },
+  {
+    "action": {
+      "button": "A",
+      "expect": {
+        "battle": true,
+        "battle_enemy": {
+          "display_name": "SPRINGFIN",
+          "moves": [
+            "STUDIO_SPRING_GUST"
+          ],
+          "species": "STUDIO_SPRING_FINCH"
+        },
+        "battle_phase": "menu"
+      },
+      "kind": "press_until",
+      "limit": 3000,
+      "must_see_trainer": "STUDIO_SPRING_KEEPER"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": true,
+      "battle_enemy": {
+        "display_name": "SPRINGFIN",
+        "moves": [
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ],
+        "species": "STUDIO_SPRING_FINCH"
+      },
+      "battle_message": [
+        "What will",
+        "CHARMANDER do?"
+      ],
+      "battle_phase": "menu",
+      "defeated": [],
+      "dialogue": "Help train my bird!",
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 20
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": true,
+      "battle_enemy": {
+        "display_name": "SPRINGFIN",
+        "moves": [
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ],
+        "species": "STUDIO_SPRING_FINCH"
+      },
+      "battle_message": [
+        "What will",
+        "CHARMANDER do?"
+      ],
+      "battle_phase": "menu",
+      "defeated": [],
+      "dialogue": "Help train my bird!",
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 21
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": true,
+      "battle_enemy": {
+        "display_name": "SPRINGFIN",
+        "moves": [
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ],
+        "species": "STUDIO_SPRING_FINCH"
+      },
+      "battle_message": [
+        "What will",
+        "CHARMANDER do?"
+      ],
+      "battle_phase": "moves",
+      "defeated": [],
+      "dialogue": "Help train my bird!",
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 22
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": true,
+      "battle_enemy": {
+        "display_name": "SPRINGFIN",
+        "moves": [
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        "species": "STUDIO_SPRING_FINCH"
+      },
+      "battle_message": [
+        "CHARMANDER used",
+        "GROWL!"
+      ],
+      "battle_phase": "resolving",
+      "defeated": [],
+      "dialogue": "Help train my bird!",
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 23
+  },
+  {
+    "action": {
+      "button": "A",
+      "expect": {
+        "battle_message": "Foe SPRINGFIN used SPRING GUST!"
+      },
+      "kind": "press_until",
+      "limit": 4000
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": true,
+      "battle_enemy": {
+        "display_name": "SPRINGFIN",
+        "moves": [
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        "species": "STUDIO_SPRING_FINCH"
+      },
+      "battle_message": [
+        "Foe SPRINGFIN used",
+        "SPRING GUST!"
+      ],
+      "battle_phase": "resolving",
+      "defeated": [],
+      "dialogue": "Help train my bird!",
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 24
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": true,
+      "battle_enemy": {
+        "display_name": "SPRINGFIN",
+        "moves": [
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        "species": "STUDIO_SPRING_FINCH"
+      },
+      "battle_message": [
+        "Foe SPRINGFIN used",
+        "SPRING GUST!"
+      ],
+      "battle_phase": "resolving",
+      "defeated": [],
+      "dialogue": "Help train my bird!",
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 25
+  },
+  {
+    "action": {
+      "button": "A",
+      "expect": {
+        "battle_phase": "menu"
+      },
+      "kind": "press_until",
+      "limit": 4000
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": true,
+      "battle_enemy": {
+        "display_name": "SPRINGFIN",
+        "moves": [
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        "species": "STUDIO_SPRING_FINCH"
+      },
+      "battle_message": [
+        "What will",
+        "CHARMANDER do?"
+      ],
+      "battle_phase": "menu",
+      "defeated": [],
+      "dialogue": "Help train my bird!",
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 26
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": true,
+      "battle_enemy": {
+        "display_name": "SPRINGFIN",
+        "moves": [
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        "species": "STUDIO_SPRING_FINCH"
+      },
+      "battle_message": [
+        "What will",
+        "CHARMANDER do?"
+      ],
+      "battle_phase": "moves",
+      "defeated": [],
+      "dialogue": "Help train my bird!",
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 27
+  },
+  {
+    "action": {
+      "button": "Right",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": true,
+      "battle_enemy": {
+        "display_name": "SPRINGFIN",
+        "moves": [
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ],
+        "species": "STUDIO_SPRING_FINCH"
+      },
+      "battle_message": [
+        "What will",
+        "CHARMANDER do?"
+      ],
+      "battle_phase": "moves",
+      "defeated": [],
+      "dialogue": "Help train my bird!",
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            35
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 28
+  },
+  {
+    "action": {
+      "button": "A",
+      "expect": {
+        "flags": {
+          "FLAG_STUDIO_SPRING_DONE": true
+        },
+        "idle": true
+      },
+      "kind": "press_until",
+      "limit": 16000,
+      "must_see_trainer": "STUDIO_SPRING_KEEPER"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_STUDIO_SPRING_DONE"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 29
+  },
+  {
+    "action": {
+      "frames": 40,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_STUDIO_SPRING_DONE"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 30
+  },
+  {
+    "action": {
+      "expect": {
+        "defeated": [
+          "STUDIO_SPRING_KEEPER"
+        ],
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 2
+        },
+        "music": "AUDIO_SPRING_GARDEN_THEME",
+        "party_moves": [
+          [
+            [
+              "GROWL",
+              39
+            ],
+            [
+              "STUDIO_SPRING_GUST",
+              34
+            ]
+          ]
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_STUDIO_SPRING_DONE"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 31
+  },
+  {
+    "action": {
+      "kind": "reload"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 32
+  },
+  {
+    "action": {
+      "frames": 40,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 33
+  },
+  {
+    "action": {
+      "expect": {
+        "defeated": [
+          "STUDIO_SPRING_KEEPER"
+        ],
+        "flags": {
+          "FLAG_STUDIO_SPRING_DONE": true
+        },
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 2
+        },
+        "map": "Studio_AI_SpringGarden",
+        "map_label": "SPRING GARDEN",
+        "party_moves": [
+          [
+            [
+              "GROWL",
+              39
+            ],
+            [
+              "STUDIO_SPRING_GUST",
+              34
+            ]
+          ]
+        ],
+        "tile": [
+          3,
+          5
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 34
+  },
+  {
+    "action": {
+      "direction": "up",
+      "kind": "face"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 35
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 36
+  },
+  {
+    "action": {
+      "frames": 5,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 37
+  },
+  {
+    "action": {
+      "expect": {
+        "battle": false,
+        "flags": {
+          "FLAG_STUDIO_SPRING_DONE": true
+        },
+        "interface_open": true,
+        "items": {
+          "STUDIO_SPRING_TONIC": 2
+        }
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 38
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 39
+  },
+  {
+    "action": {
+      "button": "A",
+      "expect": {
+        "dialogue_open": true
+      },
+      "forbid_battle": true,
+      "kind": "press_until",
+      "limit": 2000
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": "Welcome back to Spring Garden!",
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 40
+  },
+  {
+    "action": {
+      "frames": 90,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": "Welcome back to Spring Garden!",
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 41
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": "Welcome back to Spring Garden!",
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": "Studio_AI_SpringQuest",
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 42
+  },
+  {
+    "action": {
+      "button": "A",
+      "expect": {
+        "idle": true
+      },
+      "forbid_battle": true,
+      "kind": "press_until",
+      "limit": 2000
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 43
+  },
+  {
+    "action": {
+      "expect": {
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 2
+        },
+        "party_moves": [
+          [
+            [
+              "GROWL",
+              39
+            ],
+            [
+              "STUDIO_SPRING_GUST",
+              34
+            ]
+          ]
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "SPRING GARDEN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 44
+  },
+  {
+    "action": {
+      "direction": "right",
+      "kind": "walk",
+      "tiles": 3
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        6,
+        5
+      ]
+    },
+    "step": 45
+  },
+  {
+    "action": {
+      "expect": {
+        "tile": [
+          6,
+          5
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        6,
+        5
+      ]
+    },
+    "step": 46
+  },
+  {
+    "action": {
+      "direction": "right",
+      "kind": "walk",
+      "tiles": 1
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        6,
+        5
+      ]
+    },
+    "step": 47
+  },
+  {
+    "action": {
+      "expect": {
+        "tile": [
+          6,
+          5
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        6,
+        5
+      ]
+    },
+    "step": 48
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        6,
+        5
+      ]
+    },
+    "step": 49
+  },
+  {
+    "action": {
+      "direction": "left",
+      "kind": "walk",
+      "tiles": 4
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        2,
+        5
+      ]
+    },
+    "step": 50
+  },
+  {
+    "action": {
+      "direction": "up",
+      "kind": "walk",
+      "tiles": 2
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        2,
+        3
+      ]
+    },
+    "step": 51
+  },
+  {
+    "action": {
+      "expect": {
+        "tile": [
+          2,
+          3
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        2,
+        3
+      ]
+    },
+    "step": 52
+  },
+  {
+    "action": {
+      "direction": "up",
+      "kind": "walk",
+      "tiles": 1
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        2,
+        3
+      ]
+    },
+    "step": 53
+  },
+  {
+    "action": {
+      "expect": {
+        "tile": [
+          2,
+          3
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        2,
+        3
+      ]
+    },
+    "step": 54
+  },
+  {
+    "action": {
+      "direction": "down",
+      "kind": "walk",
+      "tiles": 2
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        2,
+        5
+      ]
+    },
+    "step": 55
+  },
+  {
+    "action": {
+      "direction": "right",
+      "kind": "walk",
+      "tiles": 1
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 56
+  },
+  {
+    "action": {
+      "expect": {
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 2
+        },
+        "party_moves": [
+          [
+            [
+              "GROWL",
+              39
+            ],
+            [
+              "STUDIO_SPRING_GUST",
+              34
+            ]
+          ]
+        ],
+        "tile": [
+          3,
+          5
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "Studio_AI_SpringGarden",
+      "map_label": "SPRING GARDEN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        3,
+        5
+      ]
+    },
+    "step": 57
+  },
+  {
+    "action": {
+      "direction": "left",
+      "kind": "walk",
+      "tiles": 26
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "PALLET TOWN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 58
+  },
+  {
+    "action": {
+      "frames": 40,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "PALLET TOWN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 59
+  },
+  {
+    "action": {
+      "expect": {
+        "idle": true,
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 2
+        },
+        "map": "PalletTown",
+        "music": "MUS_PALLET",
+        "party_moves": [
+          [
+            [
+              "GROWL",
+              39
+            ],
+            [
+              "STUDIO_SPRING_GUST",
+              34
+            ]
+          ]
+        ],
+        "tile": [
+          20,
+          5
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "PALLET TOWN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 60
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "PALLET TOWN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 61
+  },
+  {
+    "action": {
+      "expect": {
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 2
+        },
+        "party_hp": [
+          57
+        ],
+        "party_hp_full": [
+          false
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": "PALLET TOWN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 62
+  },
+  {
+    "action": {
+      "button": "Start",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 63
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 64
+  },
+  {
+    "action": {
+      "button": "Up",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 65
+  },
+  {
+    "action": {
+      "button": "Up",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 66
+  },
+  {
+    "action": {
+      "button": "Up",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 67
+  },
+  {
+    "action": {
+      "button": "Up",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 68
+  },
+  {
+    "action": {
+      "button": "Up",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 69
+  },
+  {
+    "action": {
+      "button": "Up",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 70
+  },
+  {
+    "action": {
+      "button": "Up",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 71
+  },
+  {
+    "action": {
+      "button": "Down",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 72
+  },
+  {
+    "action": {
+      "button": "Down",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 73
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Bag",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 74
+  },
+  {
+    "action": {
+      "frames": 60,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Bag",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 75
+  },
+  {
+    "action": {
+      "button": "Down",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Bag",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 76
+  },
+  {
+    "action": {
+      "button": "Down",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Bag",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 77
+  },
+  {
+    "action": {
+      "button": "Down",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Bag",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 78
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Bag",
+      "menu_item": null,
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 79
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Party",
+      "menu_item": "STUDIO_SPRING_TONIC",
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 80
+  },
+  {
+    "action": {
+      "frames": 60,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Party",
+      "menu_item": "STUDIO_SPRING_TONIC",
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 81
+  },
+  {
+    "action": {
+      "expect": {
+        "menu": "Party",
+        "menu_item": "STUDIO_SPRING_TONIC",
+        "party_hp_full": [
+          false
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          2
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Party",
+      "menu_item": "STUDIO_SPRING_TONIC",
+      "menu_message": "",
+      "party": [
+        [
+          "CHARMANDER",
+          57
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        false
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 82
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Party",
+      "menu_item": null,
+      "menu_message": "CHARMANDER's HP was restored\nby 6 point(s).",
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 83
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Party",
+      "menu_item": null,
+      "menu_message": "CHARMANDER's HP was restored\nby 6 point(s).",
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 84
+  },
+  {
+    "action": {
+      "expect": {
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 1
+        },
+        "menu_message": "HP was restored",
+        "party_hp": [
+          63
+        ],
+        "party_hp_full": [
+          true
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Party",
+      "menu_item": null,
+      "menu_message": "CHARMANDER's HP was restored\nby 6 point(s).",
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 85
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Party",
+      "menu_item": null,
+      "menu_message": "CHARMANDER's HP was restored\nby 6 point(s).",
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 86
+  },
+  {
+    "action": {
+      "button": "B",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Party",
+      "menu_item": null,
+      "menu_message": "CHARMANDER's HP was restored\nby 6 point(s).",
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 87
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Root",
+      "menu_item": null,
+      "menu_message": "CHARMANDER's HP was restored\nby 6 point(s).",
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 88
+  },
+  {
+    "action": {
+      "button": "B",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 89
+  },
+  {
+    "action": {
+      "frames": 30,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_SPRING_DONE",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "FLAG_OPENED_START_MENU"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 90
+  },
+  {
+    "action": {
+      "kind": "reload"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          1
+        ]
+      ],
+      "banner": "PALLET TOWN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "FLAG_STUDIO_SPRING_DONE",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 91
+  },
+  {
+    "action": {
+      "expect": {
+        "items": {
+          "POTION": 3,
+          "STUDIO_SPRING_TONIC": 1
+        },
+        "party_hp_full": [
+          true
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ],
+        [
+          "STUDIO_SPRING_TONIC",
+          1
+        ]
+      ],
+      "banner": "PALLET TOWN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [
+        "STUDIO_SPRING_KEEPER"
+      ],
+      "dialogue": null,
+      "flags": [
+        "FLAG_OPENED_START_MENU",
+        "FLAG_STUDIO_SPRING_DONE",
+        "FLAG_WORLD_MAP_PALLET_TOWN",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          63
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            39
+          ],
+          [
+            "STUDIO_SPRING_GUST",
+            34
+          ]
+        ]
+      ],
+      "result": 2,
+      "script": null,
+      "tile": [
+        20,
+        5
+      ]
+    },
+    "step": 92
+  }
+]

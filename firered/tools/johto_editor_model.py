@@ -3,6 +3,8 @@ import base64
 import hashlib
 import io
 import json
+import re
+import struct
 from collections import deque
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -58,17 +60,23 @@ def cave_cells(doc):
 
 def validate(doc):
     if not isinstance(doc, dict) or doc.get('version') != 1: raise ValueError('需要 version=1 的地图项目')
-    project = doc.get('id'); project_path(project)
-    if doc.get('kind') != PROJECTS[project][1]: raise ValueError('项目类型不匹配')
+    project = doc.get('id')
+    if project in PROJECTS:
+        if doc.get('kind') != PROJECTS[project][1]: raise ValueError('项目类型不匹配')
+    elif doc.get('kind')!='cave' or not isinstance(project,str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,127}',project):
+        raise ValueError('通用洞穴需要合法地图标识和 cave 类型')
     if doc['kind'] == 'cave':
-        if (doc.get('width'),doc.get('height')) != (20,18): raise ValueError('井下保持 20×18 地图坐标')
-        for key,w,h,chars in [('terrain',20,18,''.join(CELL_NAMES)),('upper',40,36,'01')]:
+        w,h=doc.get('width'),doc.get('height')
+        if any(type(n) is not int or not 1<=n<=255 for n in (w,h)) or w*h>16384:raise ValueError('洞穴宽高需要 1–255，最多 16384 格')
+        if project=='slowpoke-well' and (w,h)!=(20,18):raise ValueError('井下保持 20×18 地图坐标')
+        width,height=w,h
+        for key,w,h,chars in [('terrain',width,height,''.join(CELL_NAMES)),('upper',width*2,height*2,'01')]:
             rows=doc.get(key)
             if not isinstance(rows,list) or len(rows)!=h or any(not isinstance(r,str) or len(r)!=w or set(r)-set(chars) for r in rows):
                 raise ValueError(f'{key} 网格尺寸或内容无效')
-        props=doc.get('props',['-'*20]*18)
-        if not isinstance(props,list) or len(props)!=18 or any(not isinstance(r,str) or len(r)!=20 or set(r)-set('-'+''.join(PROPS)) for r in props):
-            raise ValueError('岩石道具网格需要 20×18 合法素材')
+        props=doc.get('props',['-'*width]*height)
+        if not isinstance(props,list) or len(props)!=height or any(not isinstance(r,str) or len(r)!=width or set(r)-set('-'+''.join(PROPS)) for r in props):
+            raise ValueError('岩石道具网格尺寸或素材无效')
         if doc.get('corner_mode') not in ('legacy','native'): raise ValueError('未知转角规则')
     else:
         if doc.get('style') not in ('legacy','components'): raise ValueError('未知建筑样式')
@@ -90,9 +98,9 @@ def validate(doc):
 def diagnostics(doc):
     errors=[]
     if doc['kind']=='cave':
-        rows=doc['terrain'];props=doc.get('props',['-'*20]*18)
-        if rows[15][17]!='L': errors.append('保留出口梯口 (17,15)')
-        if rows[11][7] not in set(FLOORS)|{'L'}: errors.append('保留 B2F 岩石下的原梯口 (7,11)')
+        rows=doc['terrain'];props=doc.get('props',['-'*doc['width']]*doc['height']);well=doc['id']=='slowpoke-well'
+        if well and rows[15][17]!='L': errors.append('保留出口梯口 (17,15)')
+        if well and rows[11][7] not in set(FLOORS)|{'L'}: errors.append('保留 B2F 岩石下的原梯口 (7,11)')
         for y,row in enumerate(doc['upper']):
             for x,c in enumerate(row):
                 if c=='1' and rows[y//2][x//2]!='#':
@@ -100,12 +108,13 @@ def diagnostics(doc):
             if len(errors)>4: break
         for y,row in enumerate(rows):
             for x,c in enumerate(row):
-                if c=='~' and (y==17 or rows[y+1][x] not in '#~'):
+                if c=='~' and (y==doc['height']-1 or rows[y+1][x] not in '#~'):
                     errors.append(f'水域 ({x},{y}) 南侧需要岩台；当前素材族尚无平地南岸')
         for y,row in enumerate(props):
             for x,c in enumerate(row):
-                if c!='-' and (rows[y][x] not in FLOORS or (x,y) in ((17,15),(7,11),(7,4),(6,2),(16,14))):
+                if c!='-' and (rows[y][x] not in FLOORS or well and (x,y) in ((17,15),(7,11),(7,4),(6,2),(16,14))):
                     errors.append(f'道具 ({x},{y}) 需要普通地面，且不能覆盖入口或 NPC')
+        if not well:return list(dict.fromkeys(errors))
         walk={(x,y) for y,row in enumerate(rows) for x,c in enumerate(row) if c in set(FLOORS)|{'L'} and props[y][x]=='-'}-{(7,11)}
         reached={(17,15)}&walk; pending=deque(reached)
         while pending:
@@ -127,6 +136,7 @@ def render_metatiles(ts, blocks):
     result=Image.new('RGBA',(len(blocks[0])*16,len(blocks)*16))
     for y,row in enumerate(blocks):
         for x,mt in enumerate(row):
+            mt &= 1023
             import struct
             entries=ts.extra[mt-640] if mt>=640 else struct.unpack_from('<8H',ts.primary,mt*16)
             for q,e in enumerate(entries):
@@ -146,16 +156,52 @@ def indexed_rgba(im,palette):
     return im.convert('RGBA')
 
 
+def new_cave_document(map_id,width,height):
+    if any(type(n) is not int or not 1<=n<=255 for n in (width,height)) or width*height>16384:
+        raise ValueError('洞穴宽高需要 1–255，最多 16384 格')
+    doc=dict(version=1,id=map_id,kind='cave',width=width,height=height,
+             terrain=['.'*width for _ in range(height)],upper=['0'*(width*2) for _ in range(height*2)],
+             props=['-'*width for _ in range(height)],corner_mode='native')
+    return validate(doc)
+
+
+def compile_cave(doc,ts=None):
+    """Pure common source compiler; visual preview and game export use the same cells."""
+    validate(doc)
+    if doc['kind']!='cave':raise ValueError('需要洞穴源文档')
+    from build_johto_maps import Tileset
+    from johto_cave_art import cave_materials
+    ts=Tileset() if ts is None else ts;cells=cave_cells(doc);props=doc.get('props',['-'*doc['width']]*doc['height'])
+    try:art=cave_materials(ts,cells,doc['upper'],doc['corner_mode'],props)
+    except AssertionError as e:raise ValueError(str(e)) from e
+    blocks=[]
+    for y,row in enumerate(cells):
+        blocks.append([(art['ladder'] if c=='LADDER' else art['blocks'][y][x]) |
+                       (0xC00 if c not in GROUND_NAMES|{'LADDER'} or props[y][x]!='-' else 0)
+                       for x,c in enumerate(row)])
+    if doc['id']=='slowpoke-well':
+        blocks[15][17]=art['ladder'];blocks[11][7]=art['boulder']|0xC00
+    return ts,art,blocks
+
+
+def compile_cave_assets(doc):
+    """Return a complete, deterministic tileset and collision grid without writing files."""
+    problems=diagnostics(validate(doc))
+    if problems:raise ValueError('；'.join(problems))
+    ts,art,blocks=compile_cave(doc)
+    return dict(width=doc['width'],height=doc['height'],border_fill=art['void']|0xC00,
+                files={'map.bin':b''.join(struct.pack('<H',v) for row in blocks for v in row),
+                       'tiles.bin':bytes(ts.tiles),'palettes.bin':bytes(ts.pal),
+                       'metatiles_primary.bin':bytes(ts.primary),'attributes_primary.bin':bytes(ts.attributes),
+                       'metatiles_secondary.bin':b''.join(struct.pack('<8H',*row) for row in ts.extra),
+                       'attributes_secondary.bin':b''.join(struct.pack('<I',v) for v in ts.attrs)})
+
+
 def preview(doc):
     validate(doc)
     issues=diagnostics(doc)
     if doc['kind']=='cave':
-        from build_johto_maps import Tileset
-        from johto_cave_art import cave_materials
-        ts=Tileset()
-        try: art=cave_materials(ts,cave_cells(doc),doc['upper'],doc['corner_mode'],doc.get('props'))
-        except AssertionError as e: raise ValueError(str(e)) from e
-        blocks=art['blocks'];blocks[15][17]=art['ladder'];blocks[11][7]=art['boulder']
+        ts,art,blocks=compile_cave(doc)
         im=render_metatiles(ts,blocks)
         _,removed=resolve_upper(cave_cells(doc),doc['upper']) if doc['corner_mode']=='native' else (None,[])
         return dict(image=png_url(im),width=im.width,height=im.height,errors=issues,
@@ -163,7 +209,7 @@ def preview(doc):
                     adjusted=removed,
                     tiles=len(ts.tiles)//64,metatiles=len(ts.extra),
                     anchors=[dict(x=17,y=15,label='出口'),dict(x=7,y=11,label='B2F'),
-                             dict(x=7,y=4,label='呆呆兽'),dict(x=6,y=2,label='呆呆兽'),dict(x=16,y=14,label='NPC')])
+                             dict(x=7,y=4,label='呆呆兽'),dict(x=6,y=2,label='呆呆兽'),dict(x=16,y=14,label='NPC')] if doc['id']=='slowpoke-well' else [])
     from johto_azalea_art import legacy_town_house
     im=Image.new('RGBA',(240,112),(105,192,164,255))
     draw=ImageDraw.Draw(im);draw.rectangle((0,76,239,111),fill=(222,230,211,255))
@@ -190,6 +236,16 @@ def save_document(doc,revision):
     preview(doc)  # Check material budgets before touching the editable source.
     path=project_path(doc['id']);_,current=read_document(doc['id'])
     if current!=revision: raise FileExistsError('项目已被其他窗口修改，请重新载入或先导出草稿')
+    if doc['id']=='slowpoke-well':
+        import firered_studio as studio
+        import studio_layouts
+        name='Johto_Azalea_SlowpokeWell_B1F'
+        # The old source editor keeps its revision check, then joins the same
+        # source/compiled-map transaction once the map has been migrated.
+        if studio_layouts.entry(studio.ROOT,name) and studio_layouts.entry(studio.ROOT,name).get('cave_assets'):
+            current=studio.read_map(name)
+            studio.save_map(name,current['blocks'],current['revision'],doc['width'],doc['height'],source_document=doc)
+            return read_document(doc['id'])[1]
     path.parent.mkdir(parents=True,exist_ok=True)
     raw=(json.dumps(doc,ensure_ascii=False,indent=2)+'\n').encode()
     temp=path.with_suffix('.json.tmp');temp.write_bytes(raw);temp.replace(path)

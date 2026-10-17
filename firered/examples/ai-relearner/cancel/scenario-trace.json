@@ -1,0 +1,917 @@
+[
+  {
+    "bag": [
+      [
+        "BIG_MUSHROOM",
+        1
+      ]
+    ],
+    "banner": null,
+    "battle": false,
+    "battle_enemy": null,
+    "battle_message": null,
+    "battle_phase": null,
+    "defeated": [],
+    "dialogue": null,
+    "diploma_open": false,
+    "flags": [
+      "oak_intro_seen",
+      "pika_intro_seen",
+      "starter_chosen"
+    ],
+    "interface_open": false,
+    "map": "PalletTown",
+    "map_label": "PALLET TOWN",
+    "menu": null,
+    "menu_item": null,
+    "menu_message": null,
+    "npcs": {
+      "4": {
+        "facing": "down",
+        "flip": false,
+        "frame": 0,
+        "frames": 9,
+        "hidden": false,
+        "sprite": "fat_man",
+        "tile": [
+          8,
+          8
+        ]
+      },
+      "LOCALID_PALLET_FAT_MAN": {
+        "facing": "down",
+        "flip": false,
+        "frame": 0,
+        "frames": 9,
+        "hidden": false,
+        "sprite": "fat_man",
+        "tile": [
+          13,
+          17
+        ]
+      },
+      "LOCALID_PALLET_PROF_OAK": {
+        "facing": "up",
+        "flip": false,
+        "frame": 1,
+        "frames": 9,
+        "hidden": true,
+        "sprite": "prof_oak",
+        "tile": [
+          10,
+          8
+        ]
+      },
+      "LOCALID_PALLET_SIGN_LADY": {
+        "facing": "down",
+        "flip": false,
+        "frame": 0,
+        "frames": 10,
+        "hidden": false,
+        "sprite": "woman_1",
+        "tile": [
+          3,
+          10
+        ]
+      }
+    },
+    "party": [
+      [
+        "CHARMANDER",
+        45
+      ]
+    ],
+    "party_abilities": [
+      "BLAZE"
+    ],
+    "party_eggs": [
+      false
+    ],
+    "party_hp_full": [
+      true
+    ],
+    "party_moves": [
+      [
+        [
+          "GROWL",
+          40
+        ]
+      ]
+    ],
+    "result": 0,
+    "script": null,
+    "tile": [
+      8,
+      9
+    ]
+  },
+  {
+    "action": {
+      "direction": "up",
+      "kind": "face"
+    },
+    "state": {
+      "bag": [
+        [
+          "BIG_MUSHROOM",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "npcs": {
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            8,
+            8
+          ]
+        },
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          45
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ]
+    },
+    "step": 0
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "BIG_MUSHROOM",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": "I can help your POKéMON recall a move it could learn. One BIG MUSHROOM per lesson. You only pay if it learns!",
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "npcs": {
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            8,
+            8
+          ]
+        },
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          45
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": "STUDIO_AI_RELEARN",
+      "tile": [
+        8,
+        9
+      ]
+    },
+    "step": 1
+  },
+  {
+    "action": {
+      "button": "A",
+      "expect": {
+        "menu": "Party"
+      },
+      "kind": "press_until",
+      "limit": 3000
+    },
+    "state": {
+      "bag": [
+        [
+          "BIG_MUSHROOM",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Party",
+      "menu_item": null,
+      "menu_message": "Which POKéMON needs tutoring?",
+      "npcs": {
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            8,
+            8
+          ]
+        },
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          45
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": "STUDIO_AI_RELEARN",
+      "tile": [
+        8,
+        9
+      ]
+    },
+    "step": 2
+  },
+  {
+    "action": {
+      "frames": 60,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "BIG_MUSHROOM",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": "Party",
+      "menu_item": null,
+      "menu_message": "Which POKéMON needs tutoring?",
+      "npcs": {
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            8,
+            8
+          ]
+        },
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          45
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": "STUDIO_AI_RELEARN",
+      "tile": [
+        8,
+        9
+      ]
+    },
+    "step": 3
+  },
+  {
+    "action": {
+      "button": "B",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "BIG_MUSHROOM",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": "Come back for another lesson!",
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "npcs": {
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            8,
+            8
+          ]
+        },
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          45
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": "STUDIO_AI_RELEARN",
+      "tile": [
+        8,
+        9
+      ]
+    },
+    "step": 4
+  },
+  {
+    "action": {
+      "button": "A",
+      "expect": {
+        "idle": true,
+        "items": {
+          "BIG_MUSHROOM": 1
+        },
+        "party_moves": [
+          [
+            [
+              "GROWL",
+              40
+            ]
+          ]
+        ]
+      },
+      "kind": "press_until",
+      "limit": 3000
+    },
+    "state": {
+      "bag": [
+        [
+          "BIG_MUSHROOM",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "npcs": {
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            8,
+            8
+          ]
+        },
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          45
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ]
+    },
+    "step": 5
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "BIG_MUSHROOM",
+          1
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "diploma_open": false,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "npcs": {
+        "4": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            8,
+            8
+          ]
+        },
+        "LOCALID_PALLET_FAT_MAN": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 9,
+          "hidden": false,
+          "sprite": "fat_man",
+          "tile": [
+            13,
+            17
+          ]
+        },
+        "LOCALID_PALLET_PROF_OAK": {
+          "facing": "up",
+          "flip": false,
+          "frame": 1,
+          "frames": 9,
+          "hidden": true,
+          "sprite": "prof_oak",
+          "tile": [
+            10,
+            8
+          ]
+        },
+        "LOCALID_PALLET_SIGN_LADY": {
+          "facing": "down",
+          "flip": false,
+          "frame": 0,
+          "frames": 10,
+          "hidden": false,
+          "sprite": "woman_1",
+          "tile": [
+            3,
+            10
+          ]
+        }
+      },
+      "party": [
+        [
+          "CHARMANDER",
+          45
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_eggs": [
+        false
+      ],
+      "party_hp_full": [
+        true
+      ],
+      "party_moves": [
+        [
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 1,
+      "script": null,
+      "tile": [
+        8,
+        9
+      ]
+    },
+    "step": 6
+  }
+]

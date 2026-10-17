@@ -52,6 +52,8 @@ const BACKS_INDEX: &str = include_str!("../../../assets/battle_backs.json");
 const UNOWN_BACKS_BIN: &[u8] = include_bytes!("../../../assets/unown_backs.bin");
 
 pub struct IconDb {
+    preview: Option<std::sync::Arc<crate::studio_graphics::PreviewSprites>>,
+    sources: BTreeMap<String,String>,
     offsets: BTreeMap<String, usize>,
 }
 
@@ -73,7 +75,22 @@ impl IconDb {
         for (dir, off) in &backs {
             offsets.insert(format!("BACK:{}", dir), *off);
         }
-        Self { offsets }
+        Self { offsets,preview:None,sources:BTreeMap::new() }
+    }
+
+    /// Use draft bindings and sources without modifying the shared image library.
+    pub fn with_preview(dex:&Pokedex,sources:BTreeMap<String,String>,sprites:std::sync::Arc<crate::studio_graphics::PreviewSprites>)->Self{
+        let mut db=Self::load(dex);db.sources=sources;db.preview=Some(sprites);db
+    }
+    pub fn graphics_source<'a>(&'a self,species:&'a str)->&'a str{
+        self.sources.get(species).map(String::as_str).unwrap_or_else(||crate::studio_species::graphics_source(species))
+    }
+    fn bound_image(&self,kind:&str,species:&str,frame:usize)->Option<&[u8]>{
+        if let Some(preview)=&self.preview {
+            let image=preview.image(kind,species,frame);
+            if image.is_some()||preview.owns_species(species){return image;}
+        }
+        crate::studio_graphics::image(kind,species,frame)
     }
 
     /// Process-wide default instance (dex-keyed sheets), so render paths
@@ -84,14 +101,16 @@ impl IconDb {
     }
 
     /// Raw RGBA pixels (4096 bytes) for `species` (None if unknown).
-    pub fn icon(&self, species: &str) -> Option<&'static [u8]> {
+    pub fn icon(&self, species: &str) -> Option<&[u8]> {
         self.icon_frame(species, 0)
     }
 
     /// One of the icon's two frames (0 = the menu pose, 1 = the bounce
     /// pose the party menu's selected slot flips to; `sMonIconAnim_Fast`).
     /// Sheets without a second frame repeat frame 0.
-    pub fn icon_frame(&self, species: &str, frame: usize) -> Option<&'static [u8]> {
+    pub fn icon_frame(&self, species: &str, frame: usize) -> Option<&[u8]> {
+        if let Some(image)=self.bound_image("species_icon",species,frame) {return Some(image)}
+        let species=self.graphics_source(species);
         let off = *self.offsets.get(species)?;
         let frame = frame.min(1);
         ICONS_BIN.get(off + frame * ICON_BYTES..off + frame * ICON_BYTES + ICON_BYTES)
@@ -106,7 +125,9 @@ impl IconDb {
     /// 64×64 battle front sprite RGBA pixels for a species (M339:
     /// graphics/pokemon/<species>/front.png top frame). UNOWN letter
     /// forms live in unown_front(); castform has no front sheet.
-    pub fn front(&self, species: &str) -> Option<&'static [u8]> {
+    pub fn front(&self, species: &str) -> Option<&[u8]> {
+        if let Some(image)=self.bound_image("battle_front",species,0) {return Some(image)}
+        let species=self.graphics_source(species);
         if species == "UNOWN" {
             return None;
         }
@@ -123,7 +144,9 @@ impl IconDb {
 
     /// 64×64 player-back battle sprite RGBA pixels for a species (M350:
     /// graphics/pokemon/<species>/back.png top frame).
-    pub fn back(&self, species: &str) -> Option<&'static [u8]> {
+    pub fn back(&self, species: &str) -> Option<&[u8]> {
+        if let Some(image)=self.bound_image("battle_back",species,0) {return Some(image)}
+        let species=self.graphics_source(species);
         if species == "UNOWN" {
             return None;
         }
@@ -140,7 +163,9 @@ impl IconDb {
 
     /// Form-aware battle front (M348): UNOWN picks the letter front by
     /// personality (decomp GetUnownLetter); other species use the sheet.
-    pub fn front_for(&self, species: &str, personality: u32) -> Option<&'static [u8]> {
+    pub fn front_for(&self, species: &str, personality: u32) -> Option<&[u8]> {
+        if let Some(image)=self.bound_image("battle_front",species,0){return Some(image)}
+        let species=self.graphics_source(species);
         if species == "UNOWN" {
             Self::unown_front(crate::unown::unown_letter(personality))
         } else {
@@ -150,7 +175,9 @@ impl IconDb {
 
     /// Form-aware player back (M350): UNOWN dispatches by personality
     /// letter like front_for.
-    pub fn back_for(&self, species: &str, personality: u32) -> Option<&'static [u8]> {
+    pub fn back_for(&self, species: &str, personality: u32) -> Option<&[u8]> {
+        if let Some(image)=self.bound_image("battle_back",species,0){return Some(image)}
+        let species=self.graphics_source(species);
         if species == "UNOWN" {
             Self::unown_back(crate::unown::unown_letter(personality))
         } else {
@@ -165,7 +192,9 @@ impl IconDb {
     }
 
     /// Form-aware menu icon (M348) — the icon counterpart of front_for.
-    pub fn icon_for(&self, species: &str, personality: u32) -> Option<&'static [u8]> {
+    pub fn icon_for(&self, species: &str, personality: u32) -> Option<&[u8]> {
+        if let Some(image)=self.bound_image("species_icon",species,0){return Some(image)}
+        let species=self.graphics_source(species);
         if species == "UNOWN" {
             Self::unown_icon(crate::unown::unown_letter(personality))
         } else {
@@ -258,5 +287,31 @@ mod tests {
             assert!(opaque > 64, "letter {letter} front has {opaque} px");
         }
         assert!(IconDb::unown_front(28).is_none());
+    }
+}
+
+
+#[cfg(test)]
+mod owned_preview_tests {
+    use super::*;
+    #[test]
+    fn owned_images_precede_template_aliases_and_keep_forms_frames_and_lifetimes(){
+        let dex=Pokedex::load();let native=IconDb::shared().front("PIDGEY").unwrap().to_vec();
+        let make=|color:&str|{
+            let mut palette=vec!["#000000";16];palette[1]=color;palette[2]="#abcdef";
+            let mut front=vec![1;4096];front[0]=0;
+            let raw=serde_json::json!({"tilesets":[{"id":"draft","palette":palette,"sprites":[
+                {"id":"front","width":64,"height":64,"resource":{"kind":"battle_front","target":"STUDIO_ALIAS"},"frames":[front]},
+                {"id":"back","width":64,"height":64,"resource":{"kind":"battle_back","target":"STUDIO_ALIAS"},"frames":[vec![2;4096]]},
+                {"id":"icon","width":32,"height":32,"resource":{"kind":"species_icon","target":"STUDIO_ALIAS"},"frames":[vec![1;1024],vec![2;1024]]}
+            ]}]}).to_string();std::sync::Arc::new(crate::studio_graphics::PreviewSprites::from_json(&raw).unwrap())
+        };
+        let sprites=make("#112233");let weak=std::sync::Arc::downgrade(&sprites);
+        let sources=BTreeMap::from([("STUDIO_ALIAS".into(),"PIDGEY".into()),("STUDIO_FORM".into(),"UNOWN".into()),("STUDIO_TEMPLATE".into(),"PIDGEY".into())]);
+        let a=IconDb::with_preview(&dex,sources.clone(),sprites);let b=IconDb::with_preview(&dex,sources,make("#992244"));
+        assert_eq!(&a.front_for("STUDIO_ALIAS",12).unwrap()[..8],&[0,0,0,0,17,34,51,255]);assert_eq!(&b.front_for("STUDIO_ALIAS",12).unwrap()[4..8],&[153,34,68,255]);
+        assert_eq!(&a.back_for("STUDIO_ALIAS",12).unwrap()[..4],&[171,205,239,255]);assert_eq!(&a.icon_for("STUDIO_ALIAS",12).unwrap()[..4],&[17,34,51,255]);assert_eq!(&a.icon_frame("STUDIO_ALIAS",1).unwrap()[..4],&[171,205,239,255]);
+        assert_eq!(a.front_for("STUDIO_TEMPLATE",42).unwrap(),native);assert_eq!(a.front_for("STUDIO_FORM",1),IconDb::unown_front(1));assert_eq!(a.back_for("STUDIO_FORM",1),IconDb::unown_back(1));assert_eq!(a.icon_for("STUDIO_FORM",1),IconDb::unown_icon(1));
+        assert!(IconDb::shared().front_for("STUDIO_ALIAS",0).is_none());assert_eq!(IconDb::shared().front("PIDGEY").unwrap(),native);drop(a);assert!(weak.upgrade().is_none());
     }
 }

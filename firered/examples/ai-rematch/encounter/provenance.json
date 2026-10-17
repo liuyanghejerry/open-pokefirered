@@ -1,0 +1,6 @@
+{
+  "source_proposal": "../proposal.json",
+  "source_sha256": "f67d3e184966127e25537bece9953cb42444bfe0723a99478aac46db58938a06",
+  "new_model_calls": 0,
+  "extension": "Developer-authored NPC events binding and initial/rematch entry script; original model proposal retained unchanged"
+}

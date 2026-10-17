@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "scene",
+    "width": 240,
+    "height": 160,
+    "scale": 3,
+    "frame": 60,
+    "source": "runtime_observation_only",
+    "project_matches": true,
+    "form_matches": true,
+    "stale": false,
+    "sha256": "17717c4e42437f7ff76f02b32c91f8b4a6945ffc22e01fa9fe189393aa6b3ce1",
+    "image_index": 1
+  }
+]

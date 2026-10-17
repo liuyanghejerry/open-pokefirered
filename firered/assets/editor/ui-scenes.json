@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "scenes": {
+    "title": {
+      "enabled": false,
+      "background": "#183040",
+      "layers": [
+        {
+          "kind": "text",
+          "x": 60,
+          "y": 40,
+          "text": "MY ADVENTURE",
+          "color": "#F8D878",
+          "scale": 1,
+          "blink": 0
+        },
+        {
+          "kind": "text",
+          "x": 76,
+          "y": 120,
+          "text": "PRESS START",
+          "color": "#FFFFFF",
+          "scale": 1,
+          "blink": 30
+        }
+      ]
+    }
+  }
+}

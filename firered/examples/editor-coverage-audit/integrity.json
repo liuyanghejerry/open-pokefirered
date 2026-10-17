@@ -1,0 +1,3461 @@
+{
+  "revision": "7e1770fef998cf4a1564924d249a76f96a85c50d3bdfaf2e0195fd7fbfea244d",
+  "issues": [
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "BattleColosseum_4P",
+      "path": [
+        "coord_events",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "BattleColosseum_4P",
+      "path": [
+        "coord_events",
+        1,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "BattleColosseum_4P",
+      "path": [
+        "coord_events",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "BattleColosseum_4P",
+      "path": [
+        "coord_events",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "BirthIsland_Exterior",
+      "path": [
+        "objects",
+        1,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_0 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CeladonCity",
+      "path": [
+        "objects",
+        12
+      ],
+      "code": "event_bounds",
+      "message": "事件坐标超出地图；原生对象可能由剧情移动入场，需试玩核查"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CeladonCity_Condominiums_2F",
+      "path": [
+        "objects",
+        0,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CeladonCity_Condominiums_2F",
+      "path": [
+        "objects",
+        1,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CeladonCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CeladonCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CeladonCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CeruleanCity",
+      "path": [
+        "objects",
+        9
+      ],
+      "code": "event_bounds",
+      "message": "事件坐标超出地图；原生对象可能由剧情移动入场，需试玩核查"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CeruleanCity_PokemonCenter_1F",
+      "path": [
+        "objects",
+        5,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CeruleanCity_PokemonCenter_1F",
+      "path": [
+        "objects",
+        6,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CeruleanCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CeruleanCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CeruleanCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CinnabarIsland_PokemonCenter_1F",
+      "path": [
+        "objects",
+        4,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CinnabarIsland_PokemonCenter_1F",
+      "path": [
+        "objects",
+        5,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CinnabarIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CinnabarIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "CinnabarIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FiveIsland",
+      "path": [
+        "objects",
+        2
+      ],
+      "code": "event_bounds",
+      "message": "事件坐标超出地图；原生对象可能由剧情移动入场，需试玩核查"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FiveIsland_PokemonCenter_1F",
+      "path": [
+        "objects",
+        3,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FiveIsland_PokemonCenter_1F",
+      "path": [
+        "objects",
+        4,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FiveIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FiveIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FiveIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FourIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FourIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FourIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FuchsiaCity",
+      "path": [
+        "objects",
+        8,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_0 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FuchsiaCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FuchsiaCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FuchsiaCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FuchsiaCity_SafariZone_Entrance",
+      "path": [
+        "coord_events",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FuchsiaCity_SafariZone_Entrance",
+      "path": [
+        "coord_events",
+        1,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FuchsiaCity_SafariZone_Entrance",
+      "path": [
+        "coord_events",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "FuchsiaCity_WardensHouse",
+      "path": [
+        "objects",
+        3,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "IndigoPlateau_PokemonCenter_1F",
+      "path": [
+        "objects",
+        5,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "IndigoPlateau_PokemonCenter_1F",
+      "path": [
+        "objects",
+        7,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "IndigoPlateau_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "IndigoPlateau_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "IndigoPlateau_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "LavenderTown_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "LavenderTown_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "LavenderTown_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "NavelRock_Summit",
+      "path": [
+        "coord_events",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "OneIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "OneIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "OneIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "PewterCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "PewterCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "PewterCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "PokemonTower_6F",
+      "path": [
+        "coord_events",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "PokemonTower_6F",
+      "path": [
+        "coord_events",
+        1,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Route10_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Route10_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Route10_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Route15",
+      "path": [
+        "objects",
+        13
+      ],
+      "code": "event_bounds",
+      "message": "事件坐标超出地图；原生对象可能由剧情移动入场，需试玩核查"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Route2",
+      "path": [
+        "objects",
+        6
+      ],
+      "code": "event_bounds",
+      "message": "事件坐标超出地图；原生对象可能由剧情移动入场，需试玩核查"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Route21_North",
+      "path": [
+        "objects",
+        5
+      ],
+      "code": "event_bounds",
+      "message": "事件坐标超出地图；原生对象可能由剧情移动入场，需试玩核查"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Route4",
+      "path": [
+        "objects",
+        6
+      ],
+      "code": "event_bounds",
+      "message": "事件坐标超出地图；原生对象可能由剧情移动入场，需试玩核查"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Route4_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Route4_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Route4_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Route7",
+      "path": [
+        "objects",
+        0
+      ],
+      "code": "event_bounds",
+      "message": "事件坐标超出地图；原生对象可能由剧情移动入场，需试玩核查"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SaffronCity_PokemonCenter_1F",
+      "path": [
+        "objects",
+        4,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SaffronCity_PokemonCenter_1F",
+      "path": [
+        "objects",
+        5,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SaffronCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SaffronCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SaffronCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SaffronCity_PokemonTrainerFanClub",
+      "path": [
+        "objects",
+        8,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SaffronCity_PokemonTrainerFanClub",
+      "path": [
+        "objects",
+        9,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SevenIsland_House_Room1",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SevenIsland_House_Room2",
+      "path": [
+        "objects",
+        0,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_0 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SevenIsland_PokemonCenter_1F",
+      "path": [
+        "objects",
+        4,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SevenIsland_PokemonCenter_1F",
+      "path": [
+        "objects",
+        5,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SevenIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SevenIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SevenIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SevenIsland_SevaultCanyon_Entrance",
+      "path": [
+        "objects",
+        6
+      ],
+      "code": "event_bounds",
+      "message": "事件坐标超出地图；原生对象可能由剧情移动入场，需试玩核查"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SixIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SixIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "SixIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "ThreeIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "ThreeIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "ThreeIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TradeCenter",
+      "path": [
+        "coord_events",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TradeCenter",
+      "path": [
+        "coord_events",
+        1,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_1F",
+      "path": [
+        "objects",
+        1,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_0 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_1F",
+      "path": [
+        "objects",
+        2,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_1 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_1F",
+      "path": [
+        "objects",
+        3,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_2 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_1F",
+      "path": [
+        "objects",
+        4,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_3 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_2F",
+      "path": [
+        "objects",
+        1,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_0 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_2F",
+      "path": [
+        "objects",
+        2,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_1 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_2F",
+      "path": [
+        "objects",
+        3,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_2 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_2F",
+      "path": [
+        "objects",
+        4,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_3 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_3F",
+      "path": [
+        "objects",
+        1,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_0 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_3F",
+      "path": [
+        "objects",
+        2,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_1 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_3F",
+      "path": [
+        "objects",
+        3,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_2 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_3F",
+      "path": [
+        "objects",
+        4,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_3 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_4F",
+      "path": [
+        "objects",
+        1,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_0 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_4F",
+      "path": [
+        "objects",
+        2,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_1 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_4F",
+      "path": [
+        "objects",
+        3,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_2 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_4F",
+      "path": [
+        "objects",
+        4,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_3 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_5F",
+      "path": [
+        "objects",
+        1,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_0 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_5F",
+      "path": [
+        "objects",
+        2,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_1 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_5F",
+      "path": [
+        "objects",
+        3,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_2 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_5F",
+      "path": [
+        "objects",
+        4,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_3 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_6F",
+      "path": [
+        "objects",
+        1,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_0 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_6F",
+      "path": [
+        "objects",
+        2,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_1 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_6F",
+      "path": [
+        "objects",
+        3,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_2 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_6F",
+      "path": [
+        "objects",
+        4,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_3 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_7F",
+      "path": [
+        "objects",
+        1,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_0 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_7F",
+      "path": [
+        "objects",
+        2,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_1 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_7F",
+      "path": [
+        "objects",
+        3,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_2 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_7F",
+      "path": [
+        "objects",
+        4,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_3 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_8F",
+      "path": [
+        "objects",
+        1,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_0 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_8F",
+      "path": [
+        "objects",
+        2,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_1 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_8F",
+      "path": [
+        "objects",
+        3,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_2 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_8F",
+      "path": [
+        "objects",
+        4,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_3 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TrainerTower_Lobby",
+      "path": [
+        "bg_events",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TwoIsland_JoyfulGameCorner",
+      "path": [
+        "bg_events",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TwoIsland_JoyfulGameCorner",
+      "path": [
+        "bg_events",
+        1,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TwoIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TwoIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "TwoIsland_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "UnionRoom",
+      "path": [
+        "objects",
+        1,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_3 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "UnionRoom",
+      "path": [
+        "objects",
+        2,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_7 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "UnionRoom",
+      "path": [
+        "objects",
+        3,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_6 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "UnionRoom",
+      "path": [
+        "objects",
+        4,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_5 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "UnionRoom",
+      "path": [
+        "objects",
+        5,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_4 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "UnionRoom",
+      "path": [
+        "objects",
+        6,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_2 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "UnionRoom",
+      "path": [
+        "objects",
+        7,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_1 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "UnionRoom",
+      "path": [
+        "objects",
+        8,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_0 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "VermilionCity_PokemonCenter_1F",
+      "path": [
+        "objects",
+        5,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "VermilionCity_PokemonCenter_1F",
+      "path": [
+        "objects",
+        6,
+        "graphics_id"
+      ],
+      "code": "native_graphics_unresolved",
+      "message": "精灵注册表未找到：0；原生对象需检查专用绘制"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "VermilionCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "VermilionCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "VermilionCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "ViridianCity",
+      "path": [
+        "objects",
+        3,
+        "graphics_id"
+      ],
+      "code": "dynamic_graphics",
+      "message": "动态外观由 VAR_OBJ_GFX_ID_0 决定；静态检查不执行赋值脚本，请在场景预览中验证"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "ViridianCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "ViridianCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "ViridianCity_PokemonCenter_2F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "script_unavailable",
+      "message": "事件引用尚未转换为可执行内容的脚本"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_NewBarkTown",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_NewBarkTown",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_NewBarkTown",
+      "path": [
+        "bg_events",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_NewBarkTown",
+      "path": [
+        "bg_events",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_NewBarkTown",
+      "path": [
+        "bg_events",
+        2,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_NewBarkTown",
+      "path": [
+        "bg_events",
+        3,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Route29",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Route29",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Route29",
+      "path": [
+        "bg_events",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Berry；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Route29",
+      "path": [
+        "bg_events",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_CherrygroveCity",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_CherrygroveCity",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_CherrygroveCity",
+      "path": [
+        "bg_events",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_CherrygroveCity",
+      "path": [
+        "bg_events",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Route30",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Route30",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Route30",
+      "path": [
+        "bg_events",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Route30",
+      "path": [
+        "bg_events",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Route30",
+      "path": [
+        "bg_events",
+        2,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Route31",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Route31",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Route31",
+      "path": [
+        "bg_events",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Route31",
+      "path": [
+        "bg_events",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_VioletCity",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_VioletCity",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_VioletCity",
+      "path": [
+        "bg_events",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_VioletCity",
+      "path": [
+        "bg_events",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_VioletCity",
+      "path": [
+        "bg_events",
+        2,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_VioletCity",
+      "path": [
+        "bg_events",
+        3,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_VioletCity",
+      "path": [
+        "bg_events",
+        4,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_VioletCity",
+      "path": [
+        "bg_events",
+        5,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_ElmsLab",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_ElmsLab",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_ElmsLab",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_ElmsLab",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_ElmsLab",
+      "path": [
+        "objects",
+        4,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_PlayersHouse_1F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_NeighborsHouse",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_ElmsHouse",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Cherrygrove_PokemonCenter_1F",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Cherrygrove_Mart",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Cherrygrove_Mart",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_GuideHouse",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Cherrygrove_House1",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Cherrygrove_House2",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Route30_BerryHouse",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_MrPokemonsHouse",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Violet_Mart",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Violet_Mart",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Violet_PokemonCenter_1F",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Violet_NicknameHouse",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Violet_KylesHouse",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_VioletGym",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_VioletGym",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_VioletGym",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_VioletGym",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_VioletGym",
+      "path": [
+        "bg_events",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Statue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_VioletGym",
+      "path": [
+        "bg_events",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Statue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_EarlsAcademy",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_EarlsAcademy",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_1F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_1F",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_1F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_1F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_1F",
+      "path": [
+        "objects",
+        4,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_1F",
+      "path": [
+        "bg_events",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Statue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_1F",
+      "path": [
+        "bg_events",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Statue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_2F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_2F",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_2F",
+      "path": [
+        "bg_events",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Statue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_3F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_3F",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_3F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_3F",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_3F",
+      "path": [
+        "bg_events",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Statue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_3F",
+      "path": [
+        "bg_events",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Statue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_3F",
+      "path": [
+        "bg_events",
+        2,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Statue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_SproutTower_3F",
+      "path": [
+        "bg_events",
+        3,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Statue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_AzaleaTown",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_AzaleaTown",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_AzaleaTown",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_AzaleaTown",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_AzaleaTown",
+      "path": [
+        "objects",
+        4,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_AzaleaTown",
+      "path": [
+        "objects",
+        5,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_AzaleaTown",
+      "path": [
+        "bg_events",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_AzaleaTown",
+      "path": [
+        "bg_events",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_AzaleaTown",
+      "path": [
+        "bg_events",
+        2,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_AzaleaTown",
+      "path": [
+        "bg_events",
+        3,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_AzaleaTown",
+      "path": [
+        "bg_events",
+        4,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_AzaleaTown",
+      "path": [
+        "bg_events",
+        5,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_AzaleaTown",
+      "path": [
+        "bg_events",
+        6,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_AzaleaTown",
+      "path": [
+        "bg_events",
+        7,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Sign；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_PokemonCenter_1F",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_Mart",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_Mart",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_KurtsHouse",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_KurtsHouse",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_KurtsHouse",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_KurtsHouse",
+      "path": [
+        "bg_events",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Photo；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_KurtsHouse",
+      "path": [
+        "bg_events",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Photo；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_KurtsHouse",
+      "path": [
+        "bg_events",
+        2,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Statue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_KurtsHouse",
+      "path": [
+        "bg_events",
+        3,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Radio；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_KurtsHouse",
+      "path": [
+        "bg_events",
+        4,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Workbench；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_CharcoalKiln",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_CharcoalKiln",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_Gym",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_Gym",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_Gym",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_Gym",
+      "path": [
+        "objects",
+        3,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_Gym",
+      "path": [
+        "objects",
+        4,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_Gym",
+      "path": [
+        "objects",
+        5,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_Gym",
+      "path": [
+        "objects",
+        6,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_Gym",
+      "path": [
+        "bg_events",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Statue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_Gym",
+      "path": [
+        "bg_events",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Statue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_IlexGate",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_IlexGate",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_SlowpokeWell_B1F",
+      "path": [
+        "objects",
+        0,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_SlowpokeWell_B1F",
+      "path": [
+        "objects",
+        1,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "events",
+      "id": "Johto_Azalea_SlowpokeWell_B1F",
+      "path": [
+        "objects",
+        2,
+        "script"
+      ],
+      "code": "native_script_unresolved",
+      "message": "静态脚本表未找到：Johto_Dialogue；原生绑定需检查引擎处理"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "CableClub_EventScript_MysteryGiftMan",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：command trywondercardscript；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "Common_EventScript_DirectCornerAttendant",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special DoesPartyHaveEnigmaBerry；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "Common_EventScript_UnionRoomAttendant",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special DoesPartyHaveEnigmaBerry；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "SevenIsland_House_Room1_EventScript_OldWoman",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special ChooseHalfPartyForBattle；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "BattleColosseum_4P_EventScript_PlayerSpot0",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special ChooseHalfPartyForBattle；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "BattleColosseum_4P_EventScript_PlayerSpot1",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special ChooseHalfPartyForBattle；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "BattleColosseum_4P_EventScript_PlayerSpot2",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special ChooseHalfPartyForBattle；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "BattleColosseum_4P_EventScript_PlayerSpot3",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special ChooseHalfPartyForBattle；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerLeft",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special IsThereRoomInAnyBoxForMorePokemon；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerMid",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special IsThereRoomInAnyBoxForMorePokemon；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "FuchsiaCity_SafariZone_Entrance_EventScript_EntryTriggerRight",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special IsThereRoomInAnyBoxForMorePokemon；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "NavelRock_Summit_EventScript_HoOh",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special LoopWingFlapSound；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "PokemonTower_6F_EventScript_MarowakGhost",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special StartMarowakBattle；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "TradeCenter_EventScript_Chair0",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special EnterTradeSeat；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "TradeCenter_EventScript_Chair1",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special EnterTradeSeat；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "TrainerTower_Lobby_EventScript_ShowRecords",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special ShowBattleRecords；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "TwoIsland_JoyfulGameCorner_EventScript_ShowDodrioBerryPickingRecords",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special ShowDodrioBerryPickingRecords；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "TwoIsland_JoyfulGameCorner_EventScript_ShowPokemonJumpRecords",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special ShowPokemonJumpRecords；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "CableClub_OnResume",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special InitUnionRoom；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "CableClub_OnTransition",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special ValidateSavedWonderCard；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "FourIsland_IcefallCave_1F_OnFrame",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：command warphole；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "FourIsland_IcefallCave_1F_OnLoad",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special SetIcefallCaveCrackedIceMetatiles；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "FourIsland_IcefallCave_1F_OnResume",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：command setstepcallback；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "FourIsland_LoreleisHouse_OnTransition",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special UpdateLoreleiDollCollection；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "IndigoPlateau_Exterior_OnFrame",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special DoCredits；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "SaffronCity_PokemonTrainerFanClub_OnTransition",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special Script_TryLoseFansFromPlayTime；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "SeafoamIslands_B4F_OnFrame",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special SeafoamIslandsB4F_CurrentDumpsPlayerOnLand；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "SeafoamIslands_B4F_OnWarp",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special ForcePlayerToStartSurfing；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "SevenIsland_House_Room1_OnFrame",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special LoadPlayerParty；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "SevenIsland_House_Room1_OnTransition",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special ValidateEReaderTrainer；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "SevenIsland_House_Room2_OnFrame",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special BufferEReaderTrainerGreeting；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "SevenIsland_House_Room2_OnTransition",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special SetEReaderTrainerGfxId；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "TrainerTower_Lobby_OnResume",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：command setobjectxy；未展开内部引用，请先核查支持情况再用于剧情"
+    },
+    {
+      "severity": "warning",
+      "table": "scripts",
+      "id": "UnionRoom_OnResume",
+      "path": [],
+      "code": "script_unconverted",
+      "message": "脚本尚未转换为可执行内容：special RunUnionRoom；未展开内部引用，请先核查支持情况再用于剧情"
+    }
+  ],
+  "counts": {
+    "error": 0,
+    "warning": 298
+  },
+  "checked": {
+    "maps": 460,
+    "scripts": 1916,
+    "trainers": 742,
+    "rematches": 221,
+    "encounters": 124,
+    "assets": 0
+  },
+  "skipped": {
+    "dynamic_warps": 19,
+    "unconverted_scripts": 34,
+    "dynamic_texts": 36
+  },
+  "limitations": [
+    "检查已解析的静态引用；动态出入口、指针文本和未转换脚本需实际试玩。",
+    "不检测地图可达性、岩层接缝、演出时序、原生引擎硬编码或存档迁移兼容。",
+    "只扫描可编辑脚本的内部引用；原生触发/地图脚本用于解析目标，不展开其内部指令。",
+    "无错误不代表已通过构建或完整章节试玩。"
+  ],
+  "includes_draft": false,
+  "draft_error": null
+}

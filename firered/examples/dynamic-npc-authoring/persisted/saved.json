@@ -1,0 +1,17 @@
+{
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "b89b5ca04c8aff131bec3dfdaa69f3f11e55fd2a731493b73116e4f3195712fe"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "Handwritten dynamic NPC authoring fixture, not AI-generated."
+  ]
+}

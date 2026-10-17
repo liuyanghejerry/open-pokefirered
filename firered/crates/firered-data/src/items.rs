@@ -19,9 +19,14 @@ const ITEM_ICONS_JSON: &str = include_str!("../../../assets/item_icons.json");
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct ItemData {
+    #[serde(default)]
+    pub icon_source:Option<String>,
     /// The runtime's own item name (the decomp's ITEM_* constant minus the
     /// prefix): what the bag, the map data and every lookup speaks.
     pub name: String,
+    /// Deleted custom rows retain their numeric slot but cannot be acquired.
+    #[serde(default)]
+    pub studio_retired: bool,
     /// The ROM's own display string (`src/data/items.json`'s `english`), which
     /// differs from the constant's spelling for twenty items ("PARLYZ HEAL",
     /// "OAK'S PARCEL", "THUNDERSTONE", "{POKEBLOCK} CASE"): the screens print
@@ -69,7 +74,9 @@ pub struct ItemData {
     pub description: String,
 }
 
+#[derive(Clone)]
 pub struct ItemDb {
+    preview_graphics:Option<std::sync::Arc<crate::studio_graphics::PreviewSprites>>,
     items: Vec<ItemData>,
 }
 
@@ -85,12 +92,12 @@ fn normalize_item_name(name: &str) -> String {
 /// One item's icon picture: 24x24 4bpp tiles (`tiles`, nine 8x8 tiles) and
 /// the 16 RGBA colours its nibbles index into.
 #[derive(Clone, Copy)]
-pub struct ItemIcon {
-    pub tiles: &'static [u8],
-    pub palette: &'static [u8],
+pub struct ItemIcon<'a> {
+    pub tiles: &'a [u8],
+    pub palette: &'a [u8],
 }
 
-impl ItemIcon {
+impl ItemIcon<'_> {
     /// The picture's pixel at `(x, y)` (0..24) as an RGBA colour; index 0 is
     /// transparent, like every OBJ pixel.
     pub fn pixel(&self, x: usize, y: usize) -> Option<[u8; 4]> {
@@ -124,7 +131,32 @@ struct IconIndex {
 impl ItemDb {
     pub fn load() -> Self {
         let items: Vec<ItemData> = serde_json::from_str(ITEMS_JSON).expect("items parse");
-        Self { items }
+        Self { items,preview_graphics:None }
+    }
+
+    /// Build an isolated catalog from validated project records. Existing slots
+    /// retain their identity; new records append without changing the shared DB.
+    pub fn with_overrides(records: impl IntoIterator<Item = ItemData>) -> Self {
+        let mut db = Self::load();
+        for record in records {
+            if let Some(slot) = db.items.iter_mut().find(|item| item.name == record.name) {
+                *slot = record;
+            } else {
+                db.items.push(record);
+            }
+        }
+        db
+    }
+
+    pub fn set_preview_graphics(&mut self,graphics:std::sync::Arc<crate::studio_graphics::PreviewSprites>)->Result<(),String>{
+        for name in graphics.item_targets(){
+            let item=self.get(name).filter(|i|i.name==name).ok_or_else(||format!("Unknown preview icon item: {name}"))?;
+            if graphics.item_icon(name).is_none(){
+                let source=item.icon_source.as_deref().unwrap_or(name);
+                if self.lookup_icon_name(source).and_then(|key|self.icon_named(key)).is_none(){return Err(format!("No fallback icon for: {name}"));}
+            }
+        }
+        self.preview_graphics=Some(graphics);Ok(())
     }
 
     /// The one table, parsed once: the screens that print names, prices,
@@ -139,14 +171,19 @@ impl ItemDb {
     /// THUNDER_STONE, the ROM's own "PARLYZ HEAL" vs PARALYZE_HEAL), so the
     /// lookup falls back to an underscore/case-insensitive comparison
     /// (docs/regression-m484).
+    pub fn is_retired(&self, name: &str) -> bool {
+        let key=normalize_item_name(name);
+        self.items.iter().any(|i|i.studio_retired && normalize_item_name(&i.name)==key)
+    }
+
     pub fn get(&self, name: &str) -> Option<&ItemData> {
         if let Some(hit) = self.items.iter().find(|i| i.name == name) {
-            return Some(hit);
+            return (!hit.studio_retired).then_some(hit);
         }
         let key = normalize_item_name(name);
         self.items
             .iter()
-            .find(|i| normalize_item_name(&i.name) == key || normalize_item_name(&i.display) == key)
+            .find(|i| !i.studio_retired && (normalize_item_name(&i.name) == key || normalize_item_name(&i.display) == key))
     }
 
     /// Every item row (classification audits iterate the full table).
@@ -158,10 +195,8 @@ impl ItemDb {
     /// the extracted list is in table order) — e.g. the berry pouch's
     /// "No.{itemId - FIRST_BERRY_INDEX + 1}" row labels.
     pub fn index_of(&self, name: &str) -> Option<usize> {
-        let want = self.lookup_icon_name(name)?;
-        self.items
-            .iter()
-            .position(|d| d.name == name || d.name == want)
+        let want = &self.get(name)?.name;
+        self.items.iter().position(|d| &d.name == want)
     }
 
     /// True when the item lands in the POKE_BALLS pocket — the pocket, not
@@ -193,14 +228,19 @@ impl ItemDb {
     /// The item's own icon (`CreateItemMenuIcon`'s `sItemIconTable` entry):
     /// 24x24 4bpp art in nine 8x8 tiles plus its 16-colour RGBA palette
     /// (index 0 = the sprite's transparent colour).
-    pub fn icon(&self, name: &str) -> Option<ItemIcon> {
+    pub fn icon(&self, name: &str) -> Option<ItemIcon<'_>> {
+        if let Some(icon)=self.preview_graphics.as_ref().and_then(|g|g.item_icon(name)){return Some(icon);}
+        if !self.preview_graphics.as_ref().is_some_and(|g|g.manages_item(name)) {
+            if let Some(icon)=crate::studio_graphics::item_icon(name) {return Some(icon)}
+        }
+        let name=self.get(name).and_then(|item|item.icon_source.as_deref()).or_else(||crate::studio_items::icon_source(name)).unwrap_or(name);
         self.icon_named(self.lookup_icon_name(name)?)
     }
 
     /// The past-the-end row's icon: `sItemIconTable[ITEMS_COUNT]`, the ROM's
     /// return-to-field arrow (`CreateItemMenuIcon(ITEMS_COUNT, …)` for the
     /// bag's CANCEL row).
-    pub fn cancel_icon(&self) -> Option<ItemIcon> {
+    pub fn cancel_icon(&self) -> Option<ItemIcon<'static>> {
         let index = Self::icon_index();
         self.icon_named(index.items.get("__RETURN__")?)
     }
@@ -210,7 +250,7 @@ impl ItemDb {
         index.items.get(name).map(String::as_str)
     }
 
-    fn icon_named(&self, icon_name: &str) -> Option<ItemIcon> {
+    fn icon_named(&self, icon_name: &str) -> Option<ItemIcon<'static>> {
         let index = Self::icon_index();
         let entry = index.icons.get(icon_name)?;
         Some(ItemIcon {
@@ -273,16 +313,20 @@ impl Bag {
     }
 
     /// `ItemId_GetPocket(itemId)` through the item table.
-    fn pocket_of(name: &str) -> Option<String> {
-        ItemDb::shared().get(name).and_then(|d| d.pocket.clone())
+    fn pocket_of(items: &ItemDb, name: &str) -> Option<String> {
+        items.get(name).and_then(|d| d.pocket.clone())
     }
 
     /// How many slots `name`'s pocket has (`BagPocketGetFirstEmptySlot` walks
     /// `gBagPockets[pocket].capacity`, src/item.c:86-98).
     pub fn pocket_capacity(&self, name: &str) -> Option<usize> {
+        self.pocket_capacity_with_items(ItemDb::shared(), name)
+    }
+
+    pub fn pocket_capacity_with_items(&self, items: &ItemDb, name: &str) -> Option<usize> {
         match self.kind {
             BagKind::Pc => Some(PC_ITEMS_COUNT),
-            BagKind::Field => match Self::pocket_of(name)?.as_str() {
+            BagKind::Field => match Self::pocket_of(items, name)?.as_str() {
                 "ITEMS" => Some(BAG_ITEMS_COUNT),
                 "KEY_ITEMS" => Some(BAG_KEYITEMS_COUNT),
                 "POKE_BALLS" => Some(BAG_POKEBALLS_COUNT),
@@ -298,16 +342,16 @@ impl Bag {
     }
 
     /// The slots this bag already spends on `name`'s pocket.
-    fn pocket_slots(&self, name: &str) -> usize {
+    fn pocket_slots(&self, items: &ItemDb, name: &str) -> usize {
         let Some(pocket) = (match self.kind {
             BagKind::Pc => None,
-            BagKind::Field => Self::pocket_of(name),
+            BagKind::Field => Self::pocket_of(items, name),
         }) else {
             return self.slots.len();
         };
         self.slots
             .iter()
-            .filter(|(n, c)| *c > 0 && Self::pocket_of(n).as_deref() == Some(pocket.as_str()))
+            .filter(|(n, c)| *c > 0 && Self::pocket_of(items, n).as_deref() == Some(pocket.as_str()))
             .count()
     }
 
@@ -315,12 +359,17 @@ impl Bag {
     /// `n`, or an empty slot in the item's own pocket. Items the table does
     /// not know are not gated (nothing in the ROM would offer them).
     pub fn can_add(&self, name: &str, n: u16) -> bool {
+        self.can_add_with_items(ItemDb::shared(), name, n)
+    }
+
+    pub fn can_add_with_items(&self, items: &ItemDb, name: &str, n: u16) -> bool {
+        if n > MAX_ITEM_QUANTITY || items.is_retired(name) { return false; }
         if let Some(i) = self.slot_index(name) {
             // FR/LG check the one stack and stop there (src/item.c:186-191).
-            return self.slots[i].1 + n <= MAX_ITEM_QUANTITY;
+            return u32::from(self.slots[i].1) + u32::from(n) <= u32::from(MAX_ITEM_QUANTITY);
         }
-        match self.pocket_capacity(name) {
-            Some(capacity) => self.pocket_slots(name) < capacity,
+        match self.pocket_capacity_with_items(items, name) {
+            Some(capacity) => self.pocket_slots(items, name) < capacity,
             None => true,
         }
     }
@@ -334,15 +383,20 @@ impl Bag {
     /// their own "the case/pouch comes along" rule (:233-251). Returns false
     /// — with the bag untouched — when the pocket has no room.
     pub fn add(&mut self, name: &str, n: u16) -> bool {
+        self.add_with_items(ItemDb::shared(), name, n)
+    }
+
+    pub fn add_with_items(&mut self, items: &ItemDb, name: &str, n: u16) -> bool {
+        if n > MAX_ITEM_QUANTITY || items.is_retired(name) { return false; }
         if let Some(i) = self.slot_index(name) {
-            if self.slots[i].1 + n <= MAX_ITEM_QUANTITY {
+            if u32::from(self.slots[i].1) + u32::from(n) <= u32::from(MAX_ITEM_QUANTITY) {
                 self.slots[i].1 += n;
                 return true;
             }
             return false;
         }
-        if let Some(capacity) = self.pocket_capacity(name) {
-            if self.pocket_slots(name) >= capacity {
+        if let Some(capacity) = self.pocket_capacity_with_items(items, name) {
+            if self.pocket_slots(items, name) >= capacity {
                 return false;
             }
         }
@@ -351,13 +405,13 @@ impl Bag {
         // pouch does too (setting FLAG_SYS_GOT_BERRY_POUCH — the port's pouch
         // *is* the item).
         if self.kind == BagKind::Field {
-            let case = match Self::pocket_of(name).as_deref() {
+            let case = match Self::pocket_of(items, name).as_deref() {
                 Some("TM_CASE") => Some("TM_CASE"),
                 Some("BERRY_POUCH") => Some("BERRY_POUCH"),
                 _ => None,
             };
             if let Some(case) = case {
-                if self.count(case) == 0 && !self.add(case, 1) {
+                if self.count(case) == 0 && !self.add_with_items(items, case, 1) {
                     return false;
                 }
             }
@@ -456,6 +510,85 @@ pub fn try_capture(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn retired_item_slots_are_not_usable_or_reindexed() {
+        let db=ItemDb { preview_graphics:None,items:serde_json::from_str(r#"[
+            {"name":"POTION","display":"POTION"},
+            {"name":"STUDIO_REMOVED","display":"???","studio_retired":true},
+            {"name":"STUDIO_LATER","display":"LATER"}
+        ]"#).unwrap() };
+        assert_eq!(db.iter().nth(2).unwrap().name,"STUDIO_LATER");
+        assert!(db.get("STUDIO_REMOVED").is_none());assert!(db.get("studio removed").is_none());
+        assert!(db.get("???").is_none());assert!(db.get("later").is_some());
+        assert!(db.is_retired("STUDIO_REMOVED"));assert!(db.is_retired("studio removed"));
+        assert!(!db.is_retired("POTION"));
+    }
+
+
+    #[test]
+    fn isolated_item_catalog_controls_capacity_and_cases() {
+        let native = ItemDb::shared();
+        let potion_slot = native.iter().position(|item| item.name == "POTION").unwrap();
+        let mut potion = native.get("POTION").unwrap().clone();
+        potion.heal = Some(77);
+        potion.pocket = Some("POKE_BALLS".into());
+        let mut berry = native.get("ORAN_BERRY").unwrap().clone();
+        berry.name = "STUDIO_PREVIEW_BERRY".into();
+        let mut later = berry.clone(); later.name = "STUDIO_PREVIEW_LATER".into();
+        let mut retired = berry.clone(); retired.name = "STUDIO_PREVIEW_RETIRED".into(); retired.studio_retired = true;
+        let db = ItemDb::with_overrides([potion, berry, later, retired]);
+        assert_eq!(db.iter().nth(potion_slot).unwrap().heal, Some(77));
+        assert_eq!(native.get("POTION").unwrap().heal, Some(20));
+        assert!(native.get("STUDIO_PREVIEW_BERRY").is_none());
+        assert_eq!(db.iter().nth(native.iter().count()).unwrap().name, "STUDIO_PREVIEW_BERRY");
+        assert_eq!(db.index_of("STUDIO_PREVIEW_BERRY"), Some(native.iter().count()));
+        assert_eq!(db.index_of("STUDIO_PREVIEW_RETIRED"), None);
+        let mut bag = Bag::default();
+        bag.slots = vec![("STUDIO_PREVIEW_LATER".into(), 1), ("STUDIO_PREVIEW_BERRY".into(), 1)];
+        bag.sort_pocket(&db, "BERRY_POUCH");
+        assert_eq!(bag.slots[0].0, "STUDIO_PREVIEW_BERRY");
+        bag.slots.clear();
+        assert_eq!(bag.pocket_capacity_with_items(&db, "POTION"), Some(BAG_POKEBALLS_COUNT));
+        assert_eq!(bag.pocket_capacity("POTION"), Some(BAG_ITEMS_COUNT));
+        assert!(bag.add_with_items(&db, "STUDIO_PREVIEW_BERRY", 999));
+        assert_eq!(bag.count("BERRY_POUCH"), 1);
+        let before = bag.clone();
+        for amount in [1, u16::MAX] {
+            assert!(!bag.can_add_with_items(&db, "STUDIO_PREVIEW_BERRY", amount));
+            assert!(!bag.add_with_items(&db, "STUDIO_PREVIEW_BERRY", amount));
+        }
+        assert!(!bag.add_with_items(&db, "STUDIO_PREVIEW_LATER", 1000));
+        assert!(!bag.add_with_items(&db, "STUDIO_PREVIEW_RETIRED", 1));
+        assert_eq!(bag, before);
+        // Existing native berries and draft berries spend the same pocket slots.
+        bag.slots = native.iter().filter(|i| i.pocket.as_deref() == Some("BERRY_POUCH"))
+            .take(BAG_BERRIES_COUNT).map(|i| (i.name.clone(), 1)).collect();
+        assert_eq!(bag.slots.len(), BAG_BERRIES_COUNT);
+        assert!(!bag.can_add_with_items(&db, "STUDIO_PREVIEW_BERRY", 1));
+        let before = bag.clone();
+        assert!(!bag.add_with_items(&db, "STUDIO_PREVIEW_BERRY", 1));
+        assert_eq!(bag, before);
+        let encoded = serde_json::to_string(&bag).unwrap();
+        assert_eq!(serde_json::from_str::<Bag>(&encoded).unwrap(), bag);
+        assert!(!encoded.contains("preview"));
+    }
+
+    #[test]
+    fn owned_icons_pack_pixels_isolate_catalogs_and_revert_to_template() {
+        let mut item=ItemDb::shared().get("POTION").unwrap().clone();item.name="STUDIO_ICON".into();item.icon_source=Some("SUPER_POTION".into());
+        let mut db=ItemDb::with_overrides([item]);let native=ItemDb::shared().icon("SUPER_POTION").unwrap();
+        let mut pixels=vec![1;576];pixels[0]=0;pixels[1]=2;pixels[8*24+8]=2;
+        let mut palette=vec!["#102030";16];palette[1]="#ee4422";palette[2]="#11cc88";
+        let raw=serde_json::json!({"authoritative_items":["STUDIO_ICON"],"tilesets":[{"palette":palette,"sprites":[{"width":24,"height":24,"frames":[pixels],"resource":{"kind":"item_icon","target":"STUDIO_ICON"}}]}]});
+        let graphics=std::sync::Arc::new(crate::studio_graphics::PreviewSprites::from_json(&raw.to_string()).unwrap());let weak=std::sync::Arc::downgrade(&graphics);
+        db.set_preview_graphics(graphics).unwrap();let snapshot=db.clone();
+        let icon=db.icon("STUDIO_ICON").unwrap();assert_eq!(icon.tiles.len(),288);assert_eq!(icon.pixel(0,0),None);assert_eq!(icon.pixel(1,0),Some([17,204,136,255]));assert_eq!(icon.pixel(8,8),Some([17,204,136,255]));assert_eq!(icon.pixel(23,23),Some([238,68,34,255]));
+        assert!(ItemDb::shared().get("STUDIO_ICON").is_none());
+        let cleared=std::sync::Arc::new(crate::studio_graphics::PreviewSprites::from_json(r#"{"tilesets":[],"authoritative_items":["STUDIO_ICON"]}"#).unwrap());db.set_preview_graphics(cleared).unwrap();assert_eq!(db.icon("STUDIO_ICON").unwrap().tiles,native.tiles);assert_eq!(snapshot.icon("STUDIO_ICON").unwrap().pixel(0,0),None);
+        assert!(weak.upgrade().is_some());drop(snapshot);assert!(weak.upgrade().is_none());
+        let missing=std::sync::Arc::new(crate::studio_graphics::PreviewSprites::from_json(r#"{"tilesets":[],"authoritative_items":["MISSING"]}"#).unwrap());assert!(db.set_preview_graphics(missing).is_err());assert_eq!(db.icon("STUDIO_ICON").unwrap().tiles,native.tiles);
+        let mut malformed=raw.clone();malformed["tilesets"][0]["sprites"][0]["frames"][0][0]=serde_json::json!(16);assert!(crate::studio_graphics::PreviewSprites::from_json(&malformed.to_string()).is_err());
+    }
 
     #[test]
     fn items_load() {

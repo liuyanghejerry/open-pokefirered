@@ -6,7 +6,7 @@ Web 服务器。与 open-pokered 的 `pokered-web` 同构:thin shell + 共享游
 ## 结构
 
 - **游戏本体不在本 crate**:web 入口(`src/lib.rs`)把 `firered_app` 的
-  `TitleScreen` + `FireRedGame` 原样装进 `dotzuki-web` 0.5.5 的
+  `TitleScreen` + `FireRedGame` 原样装进 `dotzuki-web` 0.10.0 的
   `game-shell`(pixels+winit:浏览器画布走 WebGL、GB 帧步进、键位映射、
   原生回退窗口),网页与原生 `firered-app` 行为完全一致。
 - **存档**:web 构建走 `firered_app::storage` 的 localStorage 后端
@@ -14,8 +14,10 @@ Web 服务器。与 open-pokered 的 `pokered-web` 同构:thin shell + 共享游
   CONTINUE 与 START 菜单的 SAVE/LOAD 都经过这一抽象。
 - **资产**:全部由 `firered-data` 的 `include_bytes!` 编译期嵌入,无
   运行时文件请求。
-- **音频**:本移植的 `sfx` 是声音事件总线(无合成后端),web 与默认
-  原生构建一致为静音。
+- **音频**:网页通过 `web-audio` 后端播放声音总线批准的音效、背景音乐和叫声。
+  首次点击或按键后启用；右下角可静音，设置保存在 localStorage，后台标签页暂停输出。
+  背景音乐保留素材循环点，叫声支持变调、倒放、合唱及包络；原生构建仍需 `audio` 特性。
+  城都地图默认音乐为 `MUS_NONE`；可在 Studio「地图属性 / 音乐」绑定原生或自制 BGM，构建后生效。
 
 ## 前置要求
 
@@ -23,6 +25,8 @@ Web 服务器。与 open-pokered 的 `pokered-web` 同构:thin shell + 共享游
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli
 ```
+
+构建脚本另用 Python 3 标准库生成可重复的 gzip 传输包。
 
 ## 构建
 
@@ -38,8 +42,14 @@ make build               # 同 release
 web/pkg/
 ├── firered_web.js         # wasm-bindgen 胶水
 ├── firered_web_bg.wasm    # WASM 二进制
+├── firered_web_bg.wasm.gz # 无损 gzip 传输包，固定 mtime=0，不含原文件名
+├── snippets/              # wasm-bindgen 生成的音频与内联 JS 模块（含子目录）
 └── index.html             # 宿主页(canvas#game-canvas / #fps-counter)
 ```
+
+游戏宿主页下载 `.wasm.gz`，通过浏览器 `DecompressionStream('gzip')` 解压后交给
+wasm-bindgen；浏览器需支持该 API。本地保留原始 `.wasm`，供 Studio 预览直接初始化。
+音频和游戏数据均完整保留，压缩仅改变传输格式。
 
 ## 本地预览
 
@@ -78,13 +88,23 @@ make -C firered/crates/firered-web deploy        # 生产构建 + 发布 + 等�
 推送权限已配置。`wasm-bindgen-cli` 版本必须与 `firered/Cargo.lock` 的
 `wasm-bindgen` 一致（当前 0.2.114）。
 
-`deploy-pages.py` 每次从**当前工作树**重新构建 release，检查 HTML/JS 引用、WASM
-头与大小；仅把三项网页产物、`.nojekyll` 和 `deployment.json` 提交到临时克隆的
+`deploy-pages.py` 每次从**当前工作树**重新构建 release，检查 HTML/JS 引用、
+解压后的 WASM 头、发布文件大小及生成 JS 的相对模块引用；把 HTML、JS、`.wasm.gz`、完整 `snippets/`、
+`.nojekyll` 和 `deployment.json` 提交到临时克隆的
 `gh-pages` 分支，普通 push 保留发布历史，不修改源代码分支、现有工作树或存档。
+发布时替换生成的 `snippets/`，同时提交旧模块的删除，避免遗留旧构建模块。
+临时发布克隆中旧的 `firered_web_bg.wasm` 也会删除；线上仅保留 gzip 传输包，
+每个发布文件仍受 GitHub 的 100 MiB 限制。
 `deployment.json` 记录源提交、工作树是否有未提交内容、构建时间和各产物 SHA256。
-脚本等待本次发布提交的 Pages 构建成功，再下载线上三项产物校验 SHA256；失败或
+脚本等待本次发布提交的 Pages 构建成功，再下载线上全部产物逐项校验 SHA256；失败或
 超时返回非零。默认等待 600 秒，可用 `python3 deploy-pages.py --timeout 900` 调整。
 源代码不会因为部署而自动提交或推送；需要保存代码改动时应单独处理。
+
+发布打包的离线回归不构建 WASM、不连接远端，可单独执行：
+
+```bash
+python3 firered/crates/firered-web/test_deploy_pages.py  # 从仓库根目录执行
+```
 
 发布后做一次浏览器冒烟：打开正式地址，等待加载提示消失，确认标题画面与 FPS，
 点击画布后按空格/Z 检查键盘响应，确认没有 WASM 或 WebGL 错误。
@@ -131,7 +151,8 @@ cargo run -p firered-web
 
 ## dotzuki 运行时依赖
 
-本项目统一使用 crates.io 的 dotzuki 0.9.0，不需要同级 dotzuki checkout 或
+本项目统一使用 dotzuki 0.10.0，Git 依赖固定在
+`c68c501ed8100b660ca40ce0ececa648897a36dc`；不需要同级 dotzuki checkout 或
 workspace 路径 patch。构建要求 Rust 1.88 或更新版本。
 
 FireRed 显式设置行走/跑步速度为 1/2 像素每帧，使用引擎的速度覆盖与
@@ -139,3 +160,35 @@ FireRed 显式设置行走/跑步速度为 1/2 像素每帧，使用引擎的速
 不再安装单独的键盘监听器。旧的 `third_party/dotzuki-engine` 已移除。
 
 修改后按上面的本地预览流程验证。
+
+### Studio 的 Codex 连接与服务网络
+
+Studio 通过本地 `codex exec` 生成可审阅提案，再由内容工具校验。终端里
+`codex login status` 成功只证明登录状态，不证明运行编辑器的后台服务能访问
+模型服务。若持续出现 `failed to refresh available models` 或
+`workspace routing discovery timed out`，应对比终端与 **编辑器服务进程** 的网络环境。
+
+使用 systemd 启动时，服务不会自动继承当前终端刚设置的代理变量。在确实需要
+代理的机器上，应给这个服务单独设置现有的 HTTP_PROXY、HTTPS_PROXY、ALL_PROXY
+及 NO_PROXY（以及所用的小写版本），避免硬编码他人的代理端口。可用用户级
+`~/.config/systemd/user/open-pokefirered-dev.service.d/10-network.conf` 的
+`[Service]` / `Environment=` 配置持久化；含认证信息的文件保持仅本人可读，
+不要提交到仓库，也不要把密钥放进网页。
+
+修改后先确认助手任务已结束，再执行 `systemctl --user daemon-reload` 和
+`systemctl --user restart open-pokefirered-dev.service`。重启会重新构建本地 WASM
+并启动服务，不会发布网页。代理能连上主机不等于模型请求成功，最终以真实提案
+返回、内容校验通过及网页应用/撤销为准。
+
+可显式运行真实服务验收（使用独立浏览器上下文，只应用/撤销本机草稿，不保存
+游戏资产；会实际调用已登录的 Codex）：
+
+```sh
+STUDIO_LIVE_CODEX=1 PLAYWRIGHT_MODULE=/path/to/playwright \
+  node firered/tools/test_studio_live_codex_browser.cjs
+```
+
+普通自动化测试不应默认运行此实时服务验收。ImageGen 的网页直连仍使用独立的
+API 配置；Codex CLI 连通不代表 ImageGen 已配置。
+
+训练师卡布局现支持「文字与人物位置」模式：12组控件可输入坐标或拖动，并通过同一项目草稿保存。支持旧配置默认位置，实际预览与保存后的游戏共用card_positions；验收与限制见 `../../examples/card-control-layout/README.md`。

@@ -1,0 +1,13 @@
+{
+  "checks": [
+    "custom draft multi-hit move",
+    "outgoing enemy identity through attack and faint",
+    "replacement identity and HP on send-out",
+    "one strike and one PP",
+    "state and pixel replay",
+    "no content or storage write"
+  ],
+  "end_frame": 1417,
+  "saves": 0,
+  "errors": []
+}

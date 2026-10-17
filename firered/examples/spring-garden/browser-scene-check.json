@@ -1,0 +1,22 @@
+{
+  "status": "passed",
+  "package_sha256": "3fe6905cb3e343f2f25dec41c1a04eecc87ca8dbf538b41fbffafb56ce46ec51",
+  "test": "firered/tools/test_studio_spring_scene_browser.cjs",
+  "coverage": [
+    "real 28-operation package import with shared validation",
+    "actual WASM draft map and quest UI",
+    "nonzero WebAudio output; exact full chapter BGM PCM, sample rate, loop and volume",
+    "cancel and reset; unchanged browser draft; zero saves",
+    "actual challenge choice and battle against STUDIO_SPRING_FINCH using authored front sprite",
+    "actual STUDIO_SPRING_GUST use and PP 35 to 34",
+    "battle cry AudioBuffer exactly matches all 4000 source PCM samples",
+    "victory resumes script: completion flag true, two tonics, original three potions retained",
+    "return to actual gardener NPC: challenge disabled, completed dialogue, reward remains two",
+    "normal Start/Bag/Party navigation uses custom tonic: count 2 to 1, HP 42 to 45, POTION stays three",
+    "menu state inspector and continuing preview playback after script completion"
+  ],
+  "limitations": [
+    "Independent level-20 preview fixture, no actual player save or browser save/reload in this test",
+    "Art and audio are drafts; final visual/listening acceptance remains separate"
+  ]
+}
