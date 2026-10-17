@@ -1,0 +1,14 @@
+{
+  "operations": [
+    {
+      "tool": "map.palette",
+      "target": "Custom_Map_Palettes",
+      "args_json": "{\"bank\":0,\"colors\":{\"13\":\"#aa5577\"}}"
+    },
+    {
+      "tool": "map.palette",
+      "target": "Johto_Azalea_SlowpokeWell_B1F",
+      "args_json": "{\"restore\":true}"
+    }
+  ]
+}

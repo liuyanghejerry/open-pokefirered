@@ -1,0 +1,4 @@
+{
+  "passed": true,
+  "scope": "Real HTTP editor: edit and preview both species, undo/save/reload, create trade 9, refresh restores draft, save new record. No save mocks."
+}

@@ -1,0 +1,1 @@
+{"operations": [{"tool": "record.patch", "target": "items:POTION", "args_json": "{\"path\": [\"price\"], \"value\": 401}"}, {"tool": "record.patch", "target": "items:ANTIDOTE", "args_json": "{\"path\": [\"price\"], \"value\": 402}"}]}

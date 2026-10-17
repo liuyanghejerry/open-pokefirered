@@ -1,0 +1,29 @@
+{
+  "summary": "从 POTION 创建 Blue Tonic，回复量 35，绑定独立图标后将价格设为 450。",
+  "operations": [
+    {
+      "tool": "assets.copy-resource",
+      "target": "ai_potion_art",
+      "args_json": "{\"table\":\"items\",\"id\":\"13\",\"card\":0,\"sprite\":\"icon\"}"
+    },
+    {
+      "tool": "item.create",
+      "target": "AI_ART_POTION",
+      "args_json": "{\"template\":\"POTION\",\"changes\":{\"display\":\"Blue Tonic\",\"heal\":35}}"
+    },
+    {
+      "tool": "item.bind-art",
+      "target": "AI_ART_POTION",
+      "args_json": "{\"asset\":\"ai_potion_art\",\"sprite\":\"icon\"}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "items:AI_ART_POTION",
+      "args_json": "{\"path\":[\"price\"],\"value\":450}"
+    }
+  ],
+  "notes": [
+    "已确认 POTION 的 resources.cards[0] 为 24×24 道具图标。",
+    "整组方案已通过只读预览；未写文件，原道具保持不变。"
+  ]
+}

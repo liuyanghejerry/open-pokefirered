@@ -1,0 +1,20 @@
+locator.scrollIntoViewIfNeeded: Element is not attached to the DOM
+Call log:
+[2m  - attempting scroll into view action[22m
+[2m    - waiting for element to be stable[22m
+
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_native_held_browser.cjs:6:170 {
+  log: [
+    '  - attempting scroll into view action',
+    '    - waiting for element to be stable'
+  ],
+  name: 'Error'
+}
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_native_held_browser.py", line 23, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_native_held_browser.py", line 20, in main
+    port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools/test_studio_native_held_browser.cjs')],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_FERRY_OUTPUT':str(out),'STUDIO_FERRY_PROPOSAL':str(a.proposal.resolve())});assert result.returncode==0
+                                                                                                                                                                                                                                                                                            ^^^^^^^^^^^^^^^^^^^^
+AssertionError

@@ -1,0 +1,241 @@
+{
+  "id": "f6f75874f2fe45719b2cadc4af8bbf86",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792109058,
+  "error": null,
+  "usage": {
+    "input_tokens": 206362,
+    "cached_input_tokens": 132096,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 584,
+    "reasoning_output_tokens": 0
+  },
+  "plan": {
+    "summary": "创建自定义特性 AI_BATTLE_MOMENTUM，并将 RATTATA 和 MAGIKARP 的特性槽设为 AI_BATTLE_MOMENTUM、NONE。",
+    "operations": [
+      {
+        "tool": "ability.create",
+        "target": "AI_BATTLE_MOMENTUM",
+        "args_json": "{\"value\":{\"display\":\"MOMENTUM\",\"description\":\"Stats rise after move damage.\",\"on_entry\":[],\"on_damage_taken\":[{\"stat\":\"defense\",\"stages\":1}],\"on_damage_dealt\":[{\"stat\":\"attack\",\"stages\":1}]}}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "species:RATTATA",
+        "args_json": "{\"path\":[\"abilities\"],\"value\":[\"AI_BATTLE_MOMENTUM\",\"NONE\"]}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "species:MAGIKARP",
+        "args_json": "{\"path\":[\"abilities\"],\"value\":[\"AI_BATTLE_MOMENTUM\",\"NONE\"]}"
+      }
+    ],
+    "notes": [
+      "共3个操作；未添加其他效果，未写入文件。"
+    ]
+  },
+  "proposal": {
+    "summary": "创建自定义特性 AI_BATTLE_MOMENTUM，并将 RATTATA 和 MAGIKARP 的特性槽设为 AI_BATTLE_MOMENTUM、NONE。",
+    "drafts": [
+      {
+        "table": "abilities",
+        "id": "AI_BATTLE_MOMENTUM",
+        "value": {
+          "display": "MOMENTUM",
+          "description": "Stats rise after move damage.",
+          "on_entry": [],
+          "on_damage_taken": [
+            {
+              "stat": "defense",
+              "stages": 1
+            }
+          ],
+          "on_damage_dealt": [
+            {
+              "stat": "attack",
+              "stages": 1
+            }
+          ]
+        },
+        "revision": "new",
+        "before": null
+      },
+      {
+        "table": "species",
+        "id": "RATTATA",
+        "value": {
+          "name": "RATTATA",
+          "base_hp": 30,
+          "base_atk": 56,
+          "base_def": 35,
+          "base_speed": 72,
+          "base_spatk": 25,
+          "base_spdef": 35,
+          "types": [
+            "TYPE_NORMAL",
+            "TYPE_NORMAL"
+          ],
+          "catch_rate": 255,
+          "exp_yield": 57,
+          "flee_rate": 0,
+          "abilities": [
+            "AI_BATTLE_MOMENTUM",
+            "NONE"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "FIELD",
+            "FIELD"
+          ],
+          "egg_cycles": 15,
+          "tmhm": [
+            2916302368,
+            8666626
+          ],
+          "cry": "RATTATA"
+        },
+        "revision": "4919722257a5c65e6b911b30797f646bc255a6b1a3e752e2991178f939228d89",
+        "before": {
+          "name": "RATTATA",
+          "base_hp": 30,
+          "base_atk": 56,
+          "base_def": 35,
+          "base_speed": 72,
+          "base_spatk": 25,
+          "base_spdef": 35,
+          "types": [
+            "TYPE_NORMAL",
+            "TYPE_NORMAL"
+          ],
+          "catch_rate": 255,
+          "exp_yield": 57,
+          "flee_rate": 0,
+          "abilities": [
+            "RUN_AWAY",
+            "GUTS"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "FIELD",
+            "FIELD"
+          ],
+          "egg_cycles": 15,
+          "tmhm": [
+            2916302368,
+            8666626
+          ],
+          "cry": "RATTATA"
+        }
+      },
+      {
+        "table": "species",
+        "id": "MAGIKARP",
+        "value": {
+          "name": "MAGIKARP",
+          "base_hp": 20,
+          "base_atk": 10,
+          "base_def": 55,
+          "base_speed": 80,
+          "base_spatk": 15,
+          "base_spdef": 20,
+          "types": [
+            "TYPE_WATER",
+            "TYPE_WATER"
+          ],
+          "catch_rate": 255,
+          "exp_yield": 20,
+          "flee_rate": 25,
+          "abilities": [
+            "AI_BATTLE_MOMENTUM",
+            "NONE"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "WATER_2",
+            "DRAGON"
+          ],
+          "egg_cycles": 5,
+          "tmhm": [
+            0,
+            0
+          ],
+          "cry": "MAGIKARP"
+        },
+        "revision": "4919722257a5c65e6b911b30797f646bc255a6b1a3e752e2991178f939228d89",
+        "before": {
+          "name": "MAGIKARP",
+          "base_hp": 20,
+          "base_atk": 10,
+          "base_def": 55,
+          "base_speed": 80,
+          "base_spatk": 15,
+          "base_spdef": 20,
+          "types": [
+            "TYPE_WATER",
+            "TYPE_WATER"
+          ],
+          "catch_rate": 255,
+          "exp_yield": 20,
+          "flee_rate": 25,
+          "abilities": [
+            "SWIFT_SWIM",
+            "NONE"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "WATER_2",
+            "DRAGON"
+          ],
+          "egg_cycles": 5,
+          "tmhm": [
+            0,
+            0
+          ],
+          "cry": "MAGIKARP"
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "共3个操作；未添加其他效果，未写入文件。"
+    ]
+  }
+}

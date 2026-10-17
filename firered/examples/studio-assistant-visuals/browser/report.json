@@ -1,0 +1,45 @@
+{
+  "passed": true,
+  "actual_codex": true,
+  "usage": {
+    "input_tokens": 229143,
+    "cached_input_tokens": 112640,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 448,
+    "reasoning_output_tokens": 13
+  },
+  "visuals": [
+    {
+      "kind": "animation",
+      "id": "TACKLE",
+      "frames": [
+        0,
+        14,
+        17,
+        28,
+        43
+      ],
+      "selected": 0,
+      "total_frames": 43,
+      "terminated": true,
+      "scene": {
+        "doubles": false,
+        "attacker": 0,
+        "target": 1,
+        "turn": 0
+      },
+      "width": 720,
+      "height": 360,
+      "sha256": "8367da63a87e651e3d6b440d0465b0c75aa82d19d09ab2135297649423c84735"
+    }
+  ],
+  "notes": [
+    "\u62fc\u56fe\u5de6\u4fa7\u5b9d\u53ef\u68a6\u5448\u4eae\u9752\u8272\u5b9e\u5fc3\u65b9\u5757\uff0c\u53f3\u4fa7\u5448\u4eae\u6d0b\u7ea2\u8272\u5b9e\u5fc3\u65b9\u5757\uff0c\u6ca1\u6709\u53ef\u8fa8\u8bc6\u7684\u8eab\u4f53\u8f6e\u5ed3\u6216\u4e94\u5b98\uff1b\u5b83\u4eec\u662f\u5f53\u524d\u8349\u7a3f\u5360\u4f4d\u56fe\uff0c\u5e76\u975e\u5b8c\u6210\u7684\u7f8e\u672f\u3002",
+    "\u7b2c 17 \u5e27\u53f3\u4fa7\u65b9\u5757\u4e0a\u53ef\u89c1\u6d45\u8272\u661f\u72b6\u547d\u4e2d\u7279\u6548\u3002\u91c7\u6837\u9759\u5e27\u4e0d\u80fd\u8bc1\u660e\u5b8c\u6574\u8fd0\u52a8\u6216\u97f3\u6548\u8868\u73b0\u3002",
+    "\u4ec5\u4fee\u6539\u9996\u4e2a delay\uff0c\u4fdd\u7559\u5176\u4f59\u811a\u672c\u53ca\u6240\u6709\u7d20\u6750\u8349\u7a3f\uff1b\u65b9\u6848\u5c1a\u672a\u5e94\u7528\uff0c\u672a\u4fdd\u5b58\u3001\u6784\u5efa\u6216\u751f\u6210\u4fee\u6539\u540e\u9884\u89c8\u3002"
+  ],
+  "errors": [],
+  "content_writes": [],
+  "scope": "Actual engine pending art contact sheet sent via Codex image input; model proposal applied and rerendered 43\u219246 frames; undo restores manual delay11; stale image blocks before job; pending art preserved.",
+  "source_assets_unchanged": true
+}

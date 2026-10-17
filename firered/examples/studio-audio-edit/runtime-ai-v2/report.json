@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "scope": "Unchanged actual Codex edit plan saved with the same unsaved loop120 context after imports: stable IDs, cropped stereo PCM/new loop80, replaced mono12kHz600-frame SFX and native cry sample playback; map music and game bus references preserved. No hardware output claim.",
+  "supplied_plan": "firered/examples/studio-audio-edit/ai-v2/result.json"
+}

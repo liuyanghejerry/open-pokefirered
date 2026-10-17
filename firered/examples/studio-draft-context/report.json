@@ -1,0 +1,25 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Read-only pending map/NPC/script/text/movement/trainer relationship overlay, existing-script NPC binding including new scripts, explicit workspace save from linked panels, and Codex context CLI.",
+  "verification": {
+    "focused_backend_tests": 8,
+    "browser": "browser-accepted/report.json",
+    "runtime_tests": 1,
+    "runtime": "runtime/report.json",
+    "pending_cli": "runtime/pending-cli.json",
+    "native_cli": "cli-native.json",
+    "current_backend": "current-backend.json",
+    "current_build": "current-build/report.json",
+    "ui_runtime_equivalence": "payload-equivalence.json",
+    "actual_codex_base": "../studio-mon-gift/ai/report.json"
+  },
+  "new_model_request": false,
+  "test_content_not_added_to_source": true,
+  "limits": [
+    "Actual Codex base scene extended by manual pending dialogue and typed-tool binding, not a new model request.",
+    "Relationship fields follow pending values; pending art/resource previews are not fully recomputed by this overlay.",
+    "Full dynamic script execution/visibility is not inferred from a static relationship graph.",
+    "Whole-game authoring remains in progress."
+  ]
+}

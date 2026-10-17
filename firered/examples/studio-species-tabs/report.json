@@ -1,0 +1,18 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Tabbed integrated species editing, precise assistant section context and draft-safe image refresh; item creation regression repair.",
+  "verification": {
+    "browser": "final-ui/report.json",
+    "linked_save_regression": "linked-final/report.json",
+    "cry": "cry-verified.log",
+    "broad_authoring": "authoring-regression.log",
+    "item_tests": 4,
+    "item_regression": "item-creation-regression.log",
+    "current_build": "current-build/report.json"
+  },
+  "limits": [
+    "Frontend usability and existing authoring lifecycle; no new model or engine gameplay change."
+  ],
+  "test_content_not_added_to_source": true
+}

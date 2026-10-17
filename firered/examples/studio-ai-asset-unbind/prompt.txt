@@ -1,0 +1,1 @@
+读取当前内容工具、素材集 remove_ai_unused 和道具 POTION。请在同一方案中将 POTION 的 icon 字段恢复为原生 potion（用 record.patch），然后用 record.remove 删除 assets:remove_ai_unused。只生成这两项操作，不写文件，不修改其他字段或素材。

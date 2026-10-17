@@ -1,0 +1,15 @@
+{
+  "complete": true,
+  "backend_tests": 6,
+  "scope": "Party and summary indexed background layouts: manual cell painting/flips/palette and AI rectangular paint/restore tools implemented; runtime map overrides wired. Dynamic text and sprite positions retained.",
+  "remaining": [],
+  "browser": "browser/report.json",
+  "actual_ai": "ai/report.json",
+  "runtime": "runtime/report.json",
+  "current_build": "current-build/report.json",
+  "continuous_paint": {
+    "passed": true,
+    "evidence": "browser/report.json",
+    "scope": "Both UI banks: one pointer jump spans six cells; interpolated fill and whole-stroke undo/redo, then validated mocked save/reload."
+  }
+}

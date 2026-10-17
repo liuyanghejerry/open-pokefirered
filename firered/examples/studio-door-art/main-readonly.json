@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "scope": "Primary 8081 server revalidates actual ten-op door creation/binding/map/warp proposal without applying or saving.",
+  "source_cave_door_warp_preview": true
+}

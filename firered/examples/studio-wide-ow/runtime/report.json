@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": true,
+  "small_ow": false,
+  "wide_ow": true,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Saved 32x48 nine-frame NPC art and dialogue binding; all framebuffer pixels match bottom-centered art in four facings, including right mirror; actual talk, lock/release and walking run in game."
+}

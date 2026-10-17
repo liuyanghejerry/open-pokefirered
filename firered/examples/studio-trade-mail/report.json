@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "backend_tests": 11,
+  "runtime": "runtime/report.json",
+  "browser": "browser/report.json",
+  "real_codex": "ai/report.json",
+  "build": "build-report.json",
+  "scope": "Saved template edit HELLO reaches actual held mail reader, with ALICE as sender. Received mail and identity survive save/load and evolution. Browser saves/reloads existing template; real Codex edits it via record.patch.",
+  "source": "https://github.com/pret/pokefirered/blob/master/src/data/ingame_trades.h",
+  "limits": "Existing templates editable; template creation/removal pending. Runtime invokes trade handlers and mail reader directly rather than full NPC animation."
+}

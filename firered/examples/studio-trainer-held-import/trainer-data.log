@@ -1,0 +1,67 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling firered-data v0.1.0 (/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/crates/firered-data)
+warning: function `sfx_id_of` is never used
+   --> crates/firered-data/src/sfx.rs:739:8
+    |
+739 |     fn sfx_id_of(name: &str) -> u16 {
+    |        ^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `trainer`, `sys`, and `special` are never read
+  --> crates/firered-data/src/flags.rs:43:5
+   |
+41 | struct Ranges {
+   |        ------ fields in this struct
+42 |     temp: Option<[u16; 2]>,
+43 |     trainer: Option<[u16; 2]>,
+   |     ^^^^^^^
+44 |     sys: Option<[u16; 2]>,
+   |     ^^^
+45 |     special: Option<[u16; 2]>,
+   |     ^^^^^^^
+
+warning: fields `species`, `cry_id`, `rate`, `frames`, `bytes`, and `wav` are never read
+  --> crates/firered-data/src/cries_gen.rs:6:9
+   |
+ 5 | pub struct CryFile {
+   |            ------- fields in this struct
+ 6 |     pub species: &'static str,
+   |         ^^^^^^^
+ 7 |     /// `SpeciesToCryId` (src/pokemon.c:5234): the index `PlayCry` takes.
+ 8 |     pub cry_id: u16,
+   |         ^^^^^^
+ 9 |     pub rate: u32,
+   |         ^^^^
+10 |     pub frames: u32,
+   |         ^^^^^^
+11 |     pub bytes: u32,
+   |         ^^^^^
+12 |     pub wav: &'static [u8],
+   |         ^^^
+
+warning: constant `WIDTHS_COPY1` is never used
+   --> crates/firered-data/src/font_gen.rs:885:11
+    |
+885 | pub const WIDTHS_COPY1: &[u8] = include_bytes!("../../../assets/font/latin_widths_copy1.bin");
+    |           ^^^^^^^^^^^^
+
+warning: `firered-data` (lib test) generated 4 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.78s
+     Running unittests src/lib.rs (firered/target/studio-data-multihit/debug/deps/firered_data-db10c6bbc715ed87)
+
+running 10 tests
+test trainers::tests::ai_flags_match_decomp ... ok
+test trainers::tests::class_display_matches_decomp ... ok
+test trainers::tests::roster_loads_with_brock ... ok
+test trainers::tests::leftover_placeholder_parties_are_filled ... ok
+test trainers::tests::double_battle_flags_match_decomp ... ok
+test trainers::tests::npc_party_personality_follows_create_npc_trainer_party ... ok
+test trainers::tests::builds_party_mons ... ok
+test trainers::studio_held_items::legacy_members_default_empty_and_factory_equips_and_clears_held_item ... ok
+test trainers::tests::retired_trainer_keeps_slot_and_cannot_build_party ... ok
+test trainers::tests::default_moveset_rows_take_give_box_mon_initial_moveset ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 372 filtered out; finished in 1.86s
+

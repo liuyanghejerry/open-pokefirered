@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Fresh browser context: local Johto canvas boot and keyboard input; visual review required. Long menu tested in isolated native runtime."
+}

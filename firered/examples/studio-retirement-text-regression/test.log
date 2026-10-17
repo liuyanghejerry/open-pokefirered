@@ -1,0 +1,9 @@
+test_gameplay_editors_keep_all_retirement_guards (test_studio_ability_text.AbilityTextTests.test_gameplay_editors_keep_all_retirement_guards) ... ok
+test_non_gameplay_editors_do_not_load_entity_catalogs (test_studio_ability_text.AbilityTextTests.test_non_gameplay_editors_do_not_load_entity_catalogs) ... ok
+test_patch_saved_to_runtime_resource_and_stale_rejected (test_studio_ability_text.AbilityTextTests.test_patch_saved_to_runtime_resource_and_stale_rejected) ... ok
+test_single_line_and_fixed_identity (test_studio_ability_text.AbilityTextTests.test_single_line_and_fixed_identity) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.009s
+
+OK

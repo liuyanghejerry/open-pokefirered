@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_wallpaper_runtime.py", line 29, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_wallpaper_runtime.py", line 23, in main
+    content.save_batch(content.preview(plan)['drafts']);details=fixture.expected(root,out);target=root/'crates/firered-app/src/game.rs';target.write_text(target.read_text()+fixture.TEST)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1199, in save_batch
+    if not isinstance(drafts,list) or not 1<=len(drafts)<=100:raise ValueError('保存批次需要 1–100 个目标')
+                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 保存批次需要 1–100 个目标

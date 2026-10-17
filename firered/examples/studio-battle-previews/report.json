@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "backend_tests": 2,
+  "browser": "browser.log",
+  "screenshot": "editor.png",
+  "scope": "All native terrain preview pixels match runtime 240x160 scroll-zero crop. Map settings and in-map related panel update scene images, restore drafts and save. Normal terrain reference selector and compact AI resource metadata tested.",
+  "limits": "Read-only native artwork preview. Custom battle background drawing/binding not implemented; trainer-class overrides and underfoot terrain are described, not simulated from a battle snapshot."
+}

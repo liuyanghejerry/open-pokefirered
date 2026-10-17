@@ -1,0 +1,6 @@
+{
+  "passed": false,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-ability-damage/ai/result.json",
+  "scope": "Replay unchanged actual Codex damage ability/species plan: actual single/double multi-hit count, PP, full per-strike power, substitute transition, contact/target KO stop and Triple Kick increasing power/accuracy."
+}

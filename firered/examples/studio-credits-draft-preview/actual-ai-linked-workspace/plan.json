@@ -1,0 +1,19 @@
+{
+  "summary": "将第3条片尾指令的角色向左移动，并将草稿职员页姓名改为 BOB，保留其他全部草稿数据。",
+  "operations": [
+    {
+      "tool": "record.patch",
+      "target": "credits-timeline:overview",
+      "args_json": "{\"path\":[\"commands\",2,\"x\"],\"value\":100}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "credits:overview",
+      "args_json": "{\"path\":[\"pages\",42,\"names\"],\"value\":\"\\nBOB\"}"
+    }
+  ],
+  "notes": [
+    "附图角色呈玫红色方块，背景为黑色；此静帧不能证明完整动作或音频。",
+    "仅提出上述两项修改，尚未应用或保存。"
+  ]
+}

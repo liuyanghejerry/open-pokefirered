@@ -1,0 +1,14 @@
+.E
+======================================================================
+ERROR: test_points_rect_and_fill_save_preserve_source (test_studio_cave_bulk.CaveBulkTests.test_points_rect_and_fill_save_preserve_source)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_cave_bulk.py", line 20, in test_points_rect_and_fill_save_preserve_source
+    info=studio.map_info(MAP);protected=set(mounts.ANCHORS)|{(e['x'],e['y']) for k in ('objects','warps','coord_events','bg_events')for e in info['events'].get(k,[])}
+                                                                                                                                             ^^^^^^^^^^^^^^^^^^
+AttributeError: 'PosixPath' object has no attribute 'get'
+
+----------------------------------------------------------------------
+Ran 2 tests in 54.337s
+
+FAILED (errors=1)

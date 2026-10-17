@@ -1,0 +1,71 @@
+.127.0.0.1 - - [16/Oct/2026 09:21:28] "GET /api/studio/record?table=species&id=1 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 09:21:28] "POST /api/studio/save-record HTTP/1.1" 403 -
+127.0.0.1 - - [16/Oct/2026 09:21:28] "POST /api/studio/save-record HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 09:21:28] "POST /api/studio/save-record HTTP/1.1" 409 -
+127.0.0.1 - - [16/Oct/2026 09:21:28] "GET /studio/ HTTP/1.1" 200 -
+......E..E....E...............................
+======================================================================
+ERROR: test_asset_mount_roundtrip_and_limits (test_studio_content.ContentTests.test_asset_mount_roundtrip_and_limits)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_content.py", line 43, in test_asset_mount_roundtrip_and_limits
+    studio.save_map('PalletTown',v['blocks'],d['revision'],v['width'],v['height'],v['extra'],v['border_fill'],custom_tilesets=v['custom_tilesets'])
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 748, in save_map
+    studio_heal_locations.validate_scopes(__import__(__name__),{**(heal_values or {}),('maps',name):value})
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 71, in validate_scopes
+    if ('heal-locations',key) in overrides or value.get('map') in changed_maps or value.get('center') in changed_maps|changed_events:validate(studio,key,value,overrides)
+                                                                                                                                     ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 41, in validate
+    landing(studio,value['map'],value['x'],value['y'],overrides);landing(studio,value['center'],*value['respawn'],overrides)
+                                                                 ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 34, in landing
+    if v['blocks'][y*v['width']+x]&0xC00:raise ValueError('治疗／重生落点不能位于阻挡图块：'+name)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 治疗／重生落点不能位于阻挡图块：PalletTown_PlayersHouse_1F
+
+======================================================================
+ERROR: test_create_mount_stamp_in_one_proposal (test_studio_content.ContentTests.test_create_mount_stamp_in_one_proposal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_content.py", line 64, in test_create_mount_stamp_in_one_proposal
+    p=content.preview(dict(operations=operations,notes=[]));self.assertEqual(len(p['drafts']),2)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 979, in preview
+    studio.studio_heal_locations.validate_scopes(studio,final_values)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 71, in validate_scopes
+    if ('heal-locations',key) in overrides or value.get('map') in changed_maps or value.get('center') in changed_maps|changed_events:validate(studio,key,value,overrides)
+                                                                                                                                     ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 41, in validate
+    landing(studio,value['map'],value['x'],value['y'],overrides);landing(studio,value['center'],*value['respawn'],overrides)
+                                                                 ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 34, in landing
+    if v['blocks'][y*v['width']+x]&0xC00:raise ValueError('治疗／重生落点不能位于阻挡图块：'+name)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 治疗／重生落点不能位于阻挡图块：PalletTown_PlayersHouse_1F
+
+======================================================================
+ERROR: test_terrain_proposal_uses_shared_rules (test_studio_content.ContentTests.test_terrain_proposal_uses_shared_rules)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_content.py", line 59, in test_terrain_proposal_uses_shared_rules
+    p=content.preview(dict(operations=[dict(tool='map.paint',target='PalletTown',args_json=json.dumps(dict(brush='pond',rect=[0,0,3,3])))],notes=[]))
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 979, in preview
+    studio.studio_heal_locations.validate_scopes(studio,final_values)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 71, in validate_scopes
+    if ('heal-locations',key) in overrides or value.get('map') in changed_maps or value.get('center') in changed_maps|changed_events:validate(studio,key,value,overrides)
+                                                                                                                                     ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 41, in validate
+    landing(studio,value['map'],value['x'],value['y'],overrides);landing(studio,value['center'],*value['respawn'],overrides)
+                                                                 ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 34, in landing
+    if v['blocks'][y*v['width']+x]&0xC00:raise ValueError('治疗／重生落点不能位于阻挡图块：'+name)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 治疗／重生落点不能位于阻挡图块：PalletTown_PlayersHouse_1F
+
+----------------------------------------------------------------------
+Ran 47 tests in 32.437s
+
+FAILED (errors=3)

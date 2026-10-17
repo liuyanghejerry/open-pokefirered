@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "tests": 4,
+  "scope": "Standalone ability text preview/save/stale revision and retirement guard dispatch.",
+  "fix": "Retirement entity guards run only for gameplay reference tables; text, menu labels and pixel resources do not require gameplay catalogs.",
+  "full_suite": "Separate comprehensive run is still pending; this report does not claim full integration success."
+}

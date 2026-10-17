@@ -1,0 +1,23 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Typed pending new-record dependency promotion; cross-record and native standard script execution; saved-state-before-entry ordering; actual Codex full Studio group save and runtime verification.",
+  "verification": {
+    "python_regression_tests": 17,
+    "data_resolver_tests": 1,
+    "compiled_scene_tests": 5,
+    "native_entry_and_save_tests": 8,
+    "actual_codex": "ai/report.json",
+    "browser": "browser-accepted/report.json",
+    "runtime": "runtime-final/report.json",
+    "native_regression": "native-entry-verified/report.json",
+    "current_build": "current-build/report.json"
+  },
+  "test_content_not_added_to_source": true,
+  "limits": [
+    "Scene content was a user-like manual fixture; actual Codex authored the one-operation placement continuation.",
+    "Typed promotion covers explicit supported fields, not arbitrary dynamic string/variable references.",
+    "Existing record edits remain explicit; unsupported native closures and exhaustive story/battle parity remain unproven.",
+    "Whole-game editing and AI delivery remain in progress."
+  ]
+}

@@ -1,0 +1,35 @@
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_image_prefab.py:39: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  colors=sorted({p[:3] for p in image.getdata() if p[3]})
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_image_prefab.py:42: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  source=list(image.getdata());result=None
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_image_prefab.py:9: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  pixels=list(image.crop((x,y,x+8,y+8)).getdata())
+.....E
+======================================================================
+ERROR: test_duplicate_owner_migration_and_rollback (test_studio_screen_art.ScreenBindingTests.test_duplicate_owner_migration_and_rollback)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_screen_art.py", line 75, in test_duplicate_owner_migration_and_rollback
+    content.save_batch(drafts)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1222, in save_batch
+    studio.studio_move_animations.validate_scopes(studio,scope_overrides)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_move_animations.py", line 82, in validate_scopes
+    rows=studio.table_root(TABLE)[3]
+         ~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 114, in table_root
+    raw = path.read_bytes() if path.exists() or table!='map-settings' else b'{"version":1,"maps":{}}\n'
+          ~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 778, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/tmpfe_2alid/assets/move_anims.json'
+
+----------------------------------------------------------------------
+Ran 6 tests in 3.790s
+
+FAILED (errors=1)

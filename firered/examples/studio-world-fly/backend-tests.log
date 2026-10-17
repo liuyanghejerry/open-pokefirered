@@ -1,0 +1,10 @@
+test_ai_world_map_and_new_map_save_atomically (test_studio_regions.RegionTests.test_ai_world_map_and_new_map_save_atomically) ... ok
+test_ai_world_map_preserves_drafts_and_rejects_invalid_bindings (test_studio_regions.RegionTests.test_ai_world_map_preserves_drafts_and_rejects_invalid_bindings) ... ok
+test_semantic_world_tools_preserve_unrelated_content (test_studio_regions.RegionTests.test_semantic_world_tools_preserve_unrelated_content) ... ok
+test_world_fly_landing_validates_pending_map_and_collision (test_studio_regions.RegionTests.test_world_fly_landing_validates_pending_map_and_collision) ... ok
+test_world_roundtrip_bounds_bindings_and_preserve_fly (test_studio_regions.RegionTests.test_world_roundtrip_bounds_bindings_and_preserve_fly) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 28.526s
+
+OK

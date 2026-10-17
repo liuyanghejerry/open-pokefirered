@@ -1,0 +1,6 @@
+{
+  "passed": false,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-delayed-damage/ai/result.json",
+  "scope": "Actual saved Codex damage rules and delayed aliases: cast-time outgoing/incoming integer scaling, type/category/HP gates, snapshot-only landing with no extra RNG and partner isolation."
+}

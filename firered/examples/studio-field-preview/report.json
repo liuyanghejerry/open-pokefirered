@@ -1,0 +1,46 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "scope": "Native field-move show-mon preview with draft settings/art and reviewed Codex visual feedback, alongside existing battle previews.",
+  "features": [
+    "Real FireRedGame draw/tick frames without content saves",
+    "Indoor/outdoor fixed scene and four native reference species",
+    "Play/pause/step/scrub/speed and explicit truncation",
+    "Pending bank/palette resources and binding snapshot",
+    "Side-by-side manual settings and preview",
+    "Validated current-context contact sheet to actual Codex",
+    "Exact actual Codex patch apply/re-preview/undo/save/reload"
+  ],
+  "verification": {
+    "backend_tests": 16,
+    "actual_codex_operations": 1,
+    "observed_before": 89,
+    "observed_after": 97,
+    "observed_delta": 8,
+    "scope_of_model_test": "Requested hold9->17, not unrestricted visual judgment or autonomous iteration"
+  },
+  "evidence": [
+    "firered/examples/studio-field-preview/browser-final/report.json",
+    "firered/examples/studio-field-preview/ai/report.json",
+    "firered/examples/studio-field-preview/ai-browser-verified/report.json",
+    "firered/examples/studio-field-preview/main/report.json",
+    "firered/examples/studio-field-preview/smoke/report.json",
+    "firered/examples/studio-field-preview/backend-final.log",
+    "firered/examples/studio-field-preview/pixel-regression.log",
+    "firered/examples/studio-field-preview/build.log"
+  ],
+  "limits": [
+    "Fixed PalletTown/CeruleanCave_B1F scenes and four existing species; new actors, current map geometry and arbitrary runtime/story capture not supported.",
+    "Show-mon presentation only; Surf/Waterfall preambles, cry playback, Teleport/Dig handoff and arbitrary triggers are not played in this preview.",
+    "2000-frame maximum with explicit unfinished status.",
+    "User-driven review/apply/re-preview; no autonomous model-controlled gameplay or capture.",
+    "Main browser edits were local drafts only. Actual AI saves belong to owned disposable projects; formal game config and art retained native values."
+  ],
+  "local_url": "http://127.0.0.1:8081/studio/",
+  "deployed": false,
+  "source_sha256": {
+    "firered/tools/studio_animation_preview.py": "19b34d7f3760b93bed1138d3158e0eab977b225458a99686c874186b51a74384",
+    "firered/crates/firered-app/src/bin/studio_animation_preview.rs": "b6afb611e9da151e4fab074d59dd7bb953c6c32b69da8e5225561927a0fab94d",
+    "firered/crates/firered-data/src/field_animation.rs": "d0e42586ad24357915dc0e0d011dc628a2884d9125962b42ec8de8e4b7f74be6"
+  }
+}

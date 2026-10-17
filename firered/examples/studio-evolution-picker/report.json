@@ -1,0 +1,16 @@
+{
+  "complete": true,
+  "scope": "手工选择进化道具与资源预览",
+  "verified": [
+    "Real isolated browser creates item, lists native and custom item names, decodes icon preview",
+    "Condition switch to beauty exposes 0–255; undo restores prior item",
+    "New species draft refresh preserves selected custom item; combined save persists exact evolution parameter and other base/growth edits",
+    "15 backend growth tests pass",
+    "Screenshot inspected; preview button stretch corrected"
+  ],
+  "test": "tools/test_studio_new_growth_browser.cjs",
+  "screenshot": "picker.png",
+  "limitations": [
+    "下拉列表来自已保存道具；同批未保存道具条件可由 AI 设置，界面保留该标识但不会假装已有可预览资源"
+  ]
+}

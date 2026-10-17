@@ -9,7 +9,13 @@ name = "firered-app"
 path = "src/main.rs"
 required-features = ["desktop"]
 
+[[bin]]
+name = "studio-animation-preview"
+path = "src/bin/studio_animation_preview.rs"
+required-features = ["studio-preview"]
+
 [features]
+studio-preview = ["firered-data/studio-preview"]
 default = ["desktop"]
 # Mobile shells own presentation and must not link Winit/NativeActivity.
 desktop = ["dep:dotzuki-app", "dotzuki-renderer/gpu", "dep:winit", "dep:pixels"]
@@ -20,6 +26,8 @@ debug-server = ["desktop", "dep:serde"]
 # the default build links no audio crate at all, and headless runs (tests,
 # the regression harness, screenshots) never open a device.
 audio = ["dep:cpal"]
+# Shared mixer driven by the browser; no native device dependency.
+web-audio = []
 
 [dependencies]
 firered-data = { path = "../firered-data" }

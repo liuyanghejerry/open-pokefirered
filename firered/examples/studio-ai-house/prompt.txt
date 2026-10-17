@@ -1,0 +1,5 @@
+请读取当前工具和 PalletTown 的预制件，生成方案，不写文件。
+用 assets.copy-pattern 将完整“真新镇住宅”复制到新素材集 ai_house，保留其原始 block 属性、颜色和尺寸。
+创建 Custom_AI_House，使用 PalletTown 素材，20×18 格，填充原始 block 0x3001。
+将 ai_house 挂载到新地图，并用 map.stamp 把 ai_house:selection 放在 (2,2)。
+只执行这四项；不要添加 NPC、出口、地区绑定或生成图片。

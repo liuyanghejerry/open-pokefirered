@@ -1,0 +1,28 @@
+test_johto_wooden_double_copy_and_reference_guards (test_studio_door_art.DoorArtTests.test_johto_wooden_double_copy_and_reference_guards) ... FAIL
+test_native_single_double_and_multi_palette_copy_are_lossless (test_studio_door_art.DoorArtTests.test_native_single_double_and_multi_palette_copy_are_lossless) ... ERROR
+test_tools_mount_save_snapshot_removal_and_unbind (test_studio_door_art.DoorAuthoringTests.test_tools_mount_save_snapshot_removal_and_unbind) ... ok
+
+======================================================================
+ERROR: test_native_single_double_and_multi_palette_copy_are_lossless (test_studio_door_art.DoorArtTests.test_native_single_double_and_multi_palette_copy_are_lossless)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_door_art.py", line 24, in test_native_single_double_and_multi_palette_copy_are_lossless
+    b=doors.create(studio,'door_probe',args);binding=next(iter(b['door_animations'].values()))
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_door_art.py", line 80, in create
+    if len(pixels)!=height*16*3 or any(p>15 for p in pixels):raise ValueError('原生门动画数据不完整')
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 原生门动画数据不完整
+
+======================================================================
+FAIL: test_johto_wooden_double_copy_and_reference_guards (test_studio_door_art.DoorArtTests.test_johto_wooden_double_copy_and_reference_guards)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_door_art.py", line 48, in test_johto_wooden_double_copy_and_reference_guards
+    with self.assertRaises(ValueError):studio_assets.validate(broken)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 3 tests in 31.014s
+
+FAILED (failures=1, errors=1)

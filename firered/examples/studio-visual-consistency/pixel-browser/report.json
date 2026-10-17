@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "real_model_calls": 0,
+  "current_frame_and_selection_survive_reload": true,
+  "selection_fill_and_right_clear": true,
+  "outside_click_unchanged": true,
+  "undo_redo": true,
+  "button_and_escape_deselect": true,
+  "ai_current_frame_and_selection": true,
+  "other_pixels_and_frames_preserved": true,
+  "apply_group_undo_and_save": true,
+  "errors": [],
+  "source_assets_unchanged": true
+}

@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_custom_tile_animation_runtime.py", line 44, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_custom_tile_animation_runtime.py", line 42, in main
+    assert before==hashes(original);report=dict(passed=result.returncode==0,actual_codex_proposal_saved_unchanged=True,manual_followup=bool(a.manual),source_assets_unchanged=True,scope='Saved exact actual-Codex custom tile frames/timing; deterministic tool-created two-map mounted scene. Real field dispatcher three complete cycles, shared neighbour clocks, static-twin isolation and actual field PNGs; unchanged native tile/actor/story.')
+                                                                                                                                            ^^^^^^^^
+AttributeError: 'dict' object has no attribute 'manual'

@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "skill": ".agents/skills/firered-content-editor/SKILL.md",
+  "reference": ".agents/skills/firered-content-editor/references/new-content.md",
+  "installed_skill": "/home/jerry/.codex/skills/firered-content-editor/SKILL.md",
+  "validators_passed": 2,
+  "assistant_tests": 3,
+  "real_codex": "forward/report.json",
+  "scope": "Updated existing skills without replacing unrelated instructions. Natural-language cross-content request with repository skill available generated a validated plan and saved unchanged in isolation. ImageGen handoff versus optional API documented."
+}

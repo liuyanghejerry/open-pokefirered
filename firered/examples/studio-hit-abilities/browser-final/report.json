@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Actual unchanged Codex three-operation ability/species proposal: apply/undo/save/reload, readable hit-hook fields, last-effect removal guard, manual stat edit undo/redo/save/reload/restore; real isolated backend."
+}

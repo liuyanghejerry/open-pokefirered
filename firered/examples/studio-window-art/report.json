@@ -1,0 +1,35 @@
+{
+  "complete": true,
+  "backend": {
+    "tests": 12,
+    "log": "backend.log",
+    "scope": "Window art, player art and standalone ability text; includes real isolated saves and rollback."
+  },
+  "rust_decode_tests": 1,
+  "compile": "compile.log",
+  "browser": {
+    "test": "tools/test_studio_window_art_browser.cjs",
+    "screenshot": "editor.png",
+    "scope": "Real copy preview; pixel edit/undo; binding, deletion/resize/frame protection, undo/redo, reload and unbind. Save HTTP mocked with real backend validation."
+  },
+  "remaining": [],
+  "real_codex": "ai/report.json",
+  "runtime": "runtime/report.json",
+  "scenes": "scenes-v2/report.json",
+  "scope": "Window art authoring feature only; not whole-game completion.",
+  "visual_review": "NPC dialogue, signpost, title-menu frames 1 and 10 inspected; conspicuous palettes are isolated fixtures.",
+  "discarded_evidence": "scenes/title-error-frame.png is blank because native invalid-save warning is unimplemented; not used as passing visual evidence.",
+  "standard_border": {
+    "backend_roundtrip": true,
+    "browser": true,
+    "decode_log": "standard-decode.log",
+    "runtime": "standard-runtime/report.json",
+    "scope": "13 slots total; standard shared map-name/save-information border uses the same copy, pixel edit and binding tools. Runtime renderer and banner pixels verified; screenshots inspected."
+  },
+  "assembled_preview": {
+    "test": "tools/test_studio_window_preview.cjs",
+    "browser": "tools/test_studio_window_art_browser.cjs",
+    "passed": true,
+    "scope": "Runtime-equivalent border tile layout, signpost taper, vertical flips; browser pixel edit changes composed preview and undo restores it. Screenshot reviewed."
+  }
+}

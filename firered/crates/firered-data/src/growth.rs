@@ -490,7 +490,7 @@ impl Growth {
     /// RTC), so Espeon/Umbreon are unobtainable — and EVO_LEVEL_SHEDINJA has
     /// no case at all (the shell is granted separately by CreateShedinja).
     pub fn evolve_normal_target(&self, mon: &Mon) -> Option<String> {
-        if mon.held_item.as_deref() == Some("EVERSTONE") {
+        if mon.held_item.as_deref().map(|name| crate::items::ItemDb::shared().behavior_name(name)) == Some("EVERSTONE") {
             return None;
         }
         let entries = self.evolutions.get(&mon.species)?;
@@ -529,7 +529,7 @@ impl Growth {
     /// site exists yet (FRLG needs a link partner): exposed for the cable
     /// club system and exercised by unit tests.
     pub fn evolve_trade(&self, mon: &mut Mon, national_dex: bool) -> Option<String> {
-        if mon.held_item.as_deref() == Some("EVERSTONE") {
+        if mon.held_item.as_deref().map(|name| crate::items::ItemDb::shared().behavior_name(name)) == Some("EVERSTONE") {
             return None;
         }
         let entries = self.evolutions.get(&mon.species)?;
@@ -543,7 +543,10 @@ impl Growth {
                     // EVO_TRADE_ITEM target in the FRLG table is
                     // cross-generation, so the item path needs it enabled;
                     // the catalyst item is consumed only when it fires.
-                    if national_dex && e.param == mon.held_item.as_deref().unwrap_or("") {
+                    let held = mon.held_item.as_deref().unwrap_or("");
+                    let held = held.strip_prefix("ITEM_").unwrap_or(held);
+                    let required = e.param.strip_prefix("ITEM_").unwrap_or(&e.param);
+                    if national_dex && (required == held || required == crate::items::ItemDb::shared().behavior_name(held)) {
                         target = Some(e.to.clone());
                         consume_item = true;
                     }
@@ -578,6 +581,13 @@ impl Growth {
         new_mon.traded = mon.traded;
         new_mon.personality = mon.personality;
         new_mon.beauty = mon.beauty;
+        new_mon.cool = mon.cool; new_mon.cute = mon.cute;
+        new_mon.smart = mon.smart; new_mon.tough = mon.tough; new_mon.sheen = mon.sheen;
+        new_mon.ot_female = mon.ot_female;
+        new_mon.mail = mon.mail.clone();
+        new_mon.ot_id = mon.ot_id; new_mon.ot_name = mon.ot_name.clone();
+        new_mon.nickname = mon.nickname.clone();
+        new_mon.met_place = mon.met_place.clone(); new_mon.met_level = mon.met_level;
         // Stats recomputed for the new species from the carried identity
         // (CalculateMonStats runs after a species swap in the decomp).
         let s = dex.species(new_species).unwrap();

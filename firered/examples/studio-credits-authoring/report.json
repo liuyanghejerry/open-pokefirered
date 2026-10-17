@@ -1,0 +1,39 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Manual and AI staff-page authoring, ordered native credits.json persistence, shared drafts and actual credits playback.",
+  "capabilities": [
+    "Edit staff titles/names",
+    "Create/duplicate/remove/reorder 0–256 pages",
+    "Seven shared row positions with blank-line preservation",
+    "Native-font character and 224-pixel line validation",
+    "Optimistic revision and atomic group rollback",
+    "Undo/redo, refresh recovery and variable-length JSON import/export",
+    "Actual Codex preserves unsaved user text and produces a reviewable full ordered proposal"
+  ],
+  "evidence": {
+    "backend": "backend.log (5 tests)",
+    "content_regression": "content-regression.log (11 tests)",
+    "native_credits": "native-credits-final.log (7 executions; pre-existing duplicate test annotation)",
+    "actual_codex": "ai/report.json",
+    "browser": "browser/report.json",
+    "runtime": "runtime-v2/report.json (43 ordered pages, independent glyph pixels and full return)",
+    "empty_roll": "runtime-empty/report.json",
+    "typography": "runtime-typography/report.json (PKMN ligature, accented glyph, row seven and native CLEAR_TO padding)",
+    "art_regression": "art-regression/report.json (18 artwork getters and eight scene groups)",
+    "current_build": "current-build/report.json"
+  },
+  "found_and_fixed": [
+    "Native roles and names were trimmed/concatenated instead of sharing row positions, clipping long pages.",
+    "New editor module was initially missing from the local HTTP static allowlist.",
+    "Blur-triggered full form redraw swallowed an immediate move-button click; text commits now update state/preview without replacing controls.",
+    "Credits draft import initially inherited fixed-list shape checking; it now uses the dedicated validated preview.",
+    "Credits centering now measures the same PK/MN glyph ligature printed by the font."
+  ],
+  "limits": [
+    "Editor layout preview uses a readable browser font; actual engine text verified independently.",
+    "Browser persistence routes are Python-validated mocks; actual disk saves, version conflicts, rollback and compiled runtime are separate isolated checks.",
+    "Existing credits scene cycle, ground-strip composition and timing are retained; full original cutscene parity and scene-sequence authoring remain outside this feature.",
+    "Testing does not overwrite project staff content or user saves. No deployment."
+  ]
+}

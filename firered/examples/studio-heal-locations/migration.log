@@ -1,0 +1,20 @@
+E
+======================================================================
+ERROR: test_resize_with_point_migration_and_center_retirement_same_batch (test_studio_heal_locations.HealLocationTests.test_resize_with_point_migration_and_center_retirement_same_batch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_heal_locations.py", line 38, in test_resize_with_point_migration_and_center_retirement_same_batch
+    self.seed();moved={**value(),'respawn':[4,4]};content.save_batch(self.plan(op('heal.location',KEY,value=moved),op('map.resize',CENTER,width=12,height=6)));self.assertEqual(heal.read(studio,KEY)['value']['respawn'],[4,4])
+                                                                     ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_heal_locations.py", line 14, in plan
+    def plan(self,*ops):return content.preview(dict(operations=list(ops)))['drafts']
+                               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 891, in preview
+    if tool=='map.resize' and (type(args.get('fill')) is not int or not 0<=args['fill']<=65535 or args['fill']&1023 not in info['valid']):raise ValueError('无效图外填充')
+                                                                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 无效图外填充
+
+----------------------------------------------------------------------
+Ran 1 test in 21.502s
+
+FAILED (errors=1)

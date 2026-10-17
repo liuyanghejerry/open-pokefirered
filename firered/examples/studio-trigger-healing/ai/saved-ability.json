@@ -1,0 +1,1 @@
+{"display": "RECOVERY", "description": "Restores HP at each trigger.", "on_entry": [], "entry_heal_percent": 15, "turn_end_heal_percent": 5, "damage_taken_heal_percent": 25, "damage_dealt_heal_percent": 10, "damage_taken_filter": {"chance_percent": 100, "contact": "any", "move_type": "ANY", "category": "any", "hp_at_most_percent": 50}}

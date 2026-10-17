@@ -1,0 +1,30 @@
+{
+  "complete": true,
+  "scope": "Item-PC deposit heading fits the existing 40-pixel plaque without leaking ink into the list.",
+  "change": "Use separate DEPOSIT and ITEM lines; withdraw heading remains WITHDRAW / ITEM. Removed misleading comment about centering the different bag deposit heading.",
+  "verification": {
+    "native": {
+      "log": "../../target/pc-plaque-native.log",
+      "passed": 5,
+      "meaningful_regression": "Empty withdraw/deposit list rectangles must match pixel-for-pixel; both deposit heading rows must remain visible."
+    },
+    "saved_actual_codex_art": {
+      "report": "runtime/report.json",
+      "passed": 4,
+      "scope": "Previously generated actual Codex screen-art plan saved unchanged; all five RGBA resources and real menu renderer checks retained."
+    },
+    "current_build": "current-build/report.json"
+  },
+  "screenshots_inspected": [
+    "native/item-pc-3.png",
+    "native/item-pc-4.png",
+    "runtime/item-pc-4.png",
+    "current-build/johto-preview.png",
+    "current-build/firered-boot.png"
+  ],
+  "primary_reference": "https://github.com/pret/pokefirered/blob/master/src/item_pc.c",
+  "limits": [
+    "This fixes the current PC-layout heading; it does not replace the complete deposit interaction with the original bag-based workflow.",
+    "Overall editable-game and AI objective remains incomplete."
+  ]
+}

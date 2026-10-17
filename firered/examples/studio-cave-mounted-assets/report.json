@@ -1,0 +1,49 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "backend_tests": 3,
+  "native_data_regressions": 6,
+  "native_source_runtime_tests": 2,
+  "actual_codex": "actual-ai/report.json",
+  "browser": "browser/report.json",
+  "runtime_ai": "runtime/report.json",
+  "runtime_manual": "runtime-manual/report.json",
+  "main": "main-readonly.json",
+  "scope": "Stable named custom tileset/prefab placements retained within semantic source caves; source brushes, clear/undo, asset snapshots and pending dependency promotion, native-safe source overlays with custom clocks after final export. Actual model and manual saved versions both compared pixel-by-pixel against pre-export source preview.",
+  "evidence": [
+    "backend-verified.log",
+    "native-data.log",
+    "actual-ai/result.json",
+    "actual-ai/saved-source.json",
+    "browser/report.json",
+    "browser/manual-source.json",
+    "browser/cave-editor.png",
+    "runtime/report.json",
+    "runtime/preview.png",
+    "runtime/field-5.png",
+    "runtime-manual/report.json",
+    "runtime-manual/preview.png",
+    "runtime-manual/field-5.png",
+    "main-readonly.json",
+    "main-readonly.png",
+    "current-build-smoke.log",
+    "restart.json",
+    "build-delivery.log"
+  ],
+  "fixes": [
+    "Source-project layers accept derived custom graphics/metatiles and sparse named overlay blocks while retaining generated dimensions/base grid.",
+    "Final export compiles against pending regenerated source assets before writing outputs.",
+    "Map mount dependencies promote new pending pixel bundles, source-library references protect deletion.",
+    "Delayed mounted-atlas refresh retains the selected cave brush; targeted held-response browser regression passed.",
+    "Source editor request size accounts for mounted frame data."
+  ],
+  "limits": [
+    "Current semantic source project is SlowpokeWellB1F; other maps retain ordinary editor paths.",
+    "Placements use snapshots on ordinary cave floor, never fixed anchors/water/rock/source props/events.",
+    "Canvas/thumbnail previews show first animation frame; real field animation is verified.",
+    "Dedicated cave-unmount workflow and drag/flood custom stamping remain pending; explicit deletion of used source/library art is guarded.",
+    "Foreground/NPC composition for arbitrary layered art is not exhaustively verified.",
+    "Initial primary-browser timing and hidden-select test failures are retained; final named delayed-response regression is authoritative.",
+    "All saved tests use owned copied sources; primary browser only used temporary local drafts. No formal content save, player-save mutation, commit, push or deploy."
+  ]
+}

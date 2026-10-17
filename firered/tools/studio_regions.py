@@ -13,11 +13,14 @@ def path():return studio.ROOT/'assets/editor/regions.json'
 def snapshot():
     registry=studio.map_registry();overlays=layouts.document(studio.ROOT)['maps'];nodes=[]
     index_path=studio.ROOT/'assets/maps/index.json'
+    settings=studio.table_root('map-settings')[3]
     headers={m['name']:m for m in json.loads(index_path.read_text())['maps']} if index_path.exists() else {}
     for name,info in registry.items():
         layer=overlays.get(name,{})
+        if studio.source_project(name):layer={**layer,**{k:v for k,v in layouts.effective(studio.ROOT,name,info).items() if k in ('width','height')}}
         events=json.loads(layer.get('events_json') or info['events'].read_text());template=info.get('template_map',name)
-        outdoors=headers.get(template,{}).get('map_type') in ('MAP_TYPE_TOWN','MAP_TYPE_CITY','MAP_TYPE_ROUTE','MAP_TYPE_OCEAN_ROUTE') or template.startswith('Johto_') and info.get('show_map_name',False)
+        kind=(settings.get(name) or settings.get(template) or headers.get(template,{})).get('map_type')
+        outdoors=kind in ('MAP_TYPE_TOWN','MAP_TYPE_CITY','MAP_TYPE_ROUTE','MAP_TYPE_OCEAN_ROUTE') if kind else template.startswith('Johto_') and info.get('show_map_name',False)
         nodes.append(dict(id=name,width=layer.get('width',info['width']),height=layer.get('height',info['height']),custom=bool(info.get('template_map')),outdoors=outdoors,region='johto' if template.startswith('Johto_') else 'kanto',connections=events.get('connections',[]),warps=events.get('warps',[])))
     raw=path().read_bytes() if path().exists() else b''
     revision=hashlib.sha256(raw+json.dumps(nodes,sort_keys=True).encode()+json.dumps(overlays,sort_keys=True).encode()).hexdigest()
@@ -60,9 +63,7 @@ def read():
     links=[dict(source=n['id'],direction=c['direction'],target=c.get('map_name'),offset=c['offset']) for n in nodes for c in n['connections']]
     return dict(nodes=nodes,value=dict(regions=regions,links=links),revision=revision)
 
-def save(value,expected):
-    current=read()
-    if current['revision']!=expected:raise FileExistsError('地图或区域源已变化，请重新载入；整组未保存')
+def validate(value,current):
     if not isinstance(value,dict) or not isinstance(value.get('regions'),list) or not 1<=len(value['regions'])<=64:raise ValueError('区域数量需要 1–64')
     nodes={n['id']:n for n in current['nodes']};seen=set();region_ids=set()
     for region in value['regions']:
@@ -101,6 +102,12 @@ def save(value,expected):
             if not 0<=w['x']<nodes[name]['width'] or not 0<=w['y']<nodes[name]['height'] or not 0<=w['elevation']<=15:raise ValueError('入口坐标超出地图')
             target=w.get('dest_map_name')
             if target not in nodes or not 0<=w['dest_warp_id']<len(warp_updates.get(target,nodes[target]['warps'])):raise ValueError('目标入口不存在')
+    return nodes,grouped,warp_updates
+
+def save(value,expected):
+    current=read()
+    if current['revision']!=expected:raise FileExistsError('地图或区域源已变化，请重新载入；整组未保存')
+    nodes,grouped,warp_updates=validate(value,current)
     doc=layouts.document(studio.ROOT);registry=studio.map_registry()
     for name,connections in grouped.items():
         old=nodes[name]['connections']
@@ -109,7 +116,7 @@ def save(value,expected):
         if name in warp_updates:events['warps']=warp_updates[name]
         existing=doc['maps'].get(name)
         if studio.source_project(name) and (not existing or existing.get('source_project')):layout=dict(source_project=studio.source_project(name))
-        else:layout=dict(layout,tileset=layouts.signature(info))
+        else:layout=dict(layout,tileset=layouts.source_signature(info))
         doc['maps'][name]=dict(layout,events_json=json.dumps(events,ensure_ascii=False))
     payloads={path():dict(version=1,regions=value['regions']),layouts.path(studio.ROOT):doc};backups={p:p.read_bytes() if p.exists() else None for p in payloads}
     try:
@@ -129,23 +136,61 @@ _THUMBNAILS={}
 def thumbnail(name):
     import base64,io
     from PIL import Image
-    info=studio.map_info(name);layout=layouts.effective(studio.ROOT,name,info)
+    info=studio.map_info(name);layout=layouts.effective(studio.ROOT,name,info);info=studio.studio_tilesets.info(studio,info,layout)
     art=layouts.signature(info);key=(str(studio.ROOT),name,studio.map_revision(info),art)
     if key in _THUMBNAILS:return _THUMBNAILS[key]
-    atlas_key=(art,json.dumps([layout.get('extra',[]),layout.get('custom_tilesets',[])],sort_keys=True))
+    atlas_key=(art,json.dumps([layout.get('extra',[]),layout.get('custom_tilesets',[]),layout.get('palette_overrides',{})],sort_keys=True))
     if atlas_key not in _ATLASES:
         if len(_ATLASES)>32:_ATLASES.clear()
         _ATLASES[atlas_key]=studio.atlas(info,layout.get('extra'),mounts=layout.get('custom_tilesets'))[0]
     atlas=_ATLASES[atlas_key];w,h=layout['width'],layout['height'];image=Image.new('RGBA',(w*16,h*16),(38,49,57,255));tiles={}
-    for i,block in enumerate(layout['blocks']):
-        id=block&1023
-        if id not in tiles:tiles[id]=atlas.crop((id%16*16,id//16*16,id%16*16+16,id//16*16+16))
-        image.alpha_composite(tiles[id],(i%w*16,i//w*16))
+    authoring=studio.source_authoring(name)
+    if authoring:image=Image.open(io.BytesIO(base64.b64decode(authoring['preview']['image'].split(',',1)[1]))).convert('RGBA')
+    else:
+        for i,block in enumerate(layout['blocks']):
+            id=block&1023
+            if id not in tiles:tiles[id]=atlas.crop((id%16*16,id//16*16,id%16*16+16,id//16*16+16))
+            image.alpha_composite(tiles[id],(i%w*16,i//w*16))
     events=json.loads(layout.get('events_json') or info['events'].read_text())
-    for npc in sorted(studio.studio_resources.npc_sprites(studio.ROOT,events),key=lambda n:n['y']):
-        if npc.get('missing'):continue
-        sprite=Image.open(io.BytesIO(base64.b64decode(npc['image'].split(',',1)[1]))).convert('RGBA');image.alpha_composite(sprite,(npc['x']*16,npc['y']*16+16-npc['height']))
-    image.thumbnail((640,640),Image.Resampling.NEAREST)
+    import studio_map_composition as composition
+    foreground=composition.decode(authoring['preview']['foreground_image']) if authoring else composition.foreground(studio,info,layout)
+    composition.objects(image,studio.studio_resources.npc_sprites(studio.ROOT,events),foreground)
+    # Keep the same 16 pixels per metatile for every map. A fixed thumbnail
+    # bound destroys long routes' tiles and sprites before the canvas zooms in.
     if len(_THUMBNAILS)>256:_THUMBNAILS.clear()
     _THUMBNAILS[key]=studio.png(image)
     return _THUMBNAILS[key]
+
+
+def draft_thumbnail(name,value=None,events=None,bundles=()):
+    """Render browser snapshots without persisting maps, events or pixel assets."""
+    import base64,io
+    from PIL import Image
+    import studio_content_tools as content
+    registry=studio.map_registry();is_new=name not in registry
+    if value is not None and not isinstance(value,dict):raise ValueError('地图草稿需要对象')
+    source=(value or {}).get('template_map') if is_new else name
+    if source not in registry:raise ValueError('地图草稿缺少有效素材模板')
+    info=studio.map_info(source);layout=value if value is not None else layouts.effective(studio.ROOT,source,info)
+    if events is None:
+        saved_events=(layouts.effective(studio.ROOT,name,info).get('events_json') if not is_new else None)
+        events=json.loads(layout.get('events_json') or saved_events or ('{}' if is_new else info['events'].read_text()))
+    if not isinstance(events,dict) or not isinstance(events.get('objects',[]),list):raise ValueError('地图事件草稿格式错误')
+    if not isinstance(bundles,(list,tuple)):raise ValueError('像素草稿需要列表')
+    source_doc=layout.get('source_document')
+    if source_doc is None and not is_new and studio.source_project(name):
+        import johto_editor_model as model
+        source_doc=model.read_document(studio.source_project(name))[0]
+    if source_doc is not None:
+        import johto_editor_model as model
+        if not isinstance(source_doc,dict) or source_doc.get('id')!=(studio.source_project(name) or 'cave:'+name):raise ValueError('洞穴源图层与地图不匹配')
+        preview=model.preview(source_doc)
+        import studio_map_composition as composition
+        image=composition.decode(preview['image'])
+        composition.objects(image,studio.studio_resources.npc_sprites(studio.ROOT,events,bundles),composition.decode(preview['foreground_image']))
+        return dict(image=studio.png(image),width=image.width,height=image.height)
+    rendered=content.map_preview(source,layout,events,bundles)
+    image=Image.open(io.BytesIO(base64.b64decode(rendered.split(',',1)[1]))).convert('RGBA')
+    # Region rectangles describe the playable map, not its two-tile export border.
+    if layout.get('border_pattern'):image=image.crop((32,32,32+layout['width']*16,32+layout['height']*16))
+    return dict(image=studio.png(image),width=image.width,height=image.height)

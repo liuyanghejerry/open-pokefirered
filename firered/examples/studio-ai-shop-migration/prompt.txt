@@ -1,0 +1,1 @@
+读取 PalletTown 事件及对象脚本 AI_Shop_Clerk。把现有店员从 AI_Shop_Old 库存迁移到新库存 AI_Shop_Items（依次 POTION、ANTIDOTE），删除旧库存 AI_Shop_Old。用 shop.remove、shop.stock 和 script.program replace:true 放在同一个方案；保留原脚本名、lock/faceplayer/release/end，保留全部 NPC、出口和默认库存。不要先保存或写文件。

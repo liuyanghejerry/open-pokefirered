@@ -1,0 +1,32 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "scope": "Single-battle authored recovery presentation: separate damage and heal bars, player/enemy symmetry, per-hit endpoints, turn-end capped healing followed by burn, and input gating.",
+  "evidence": {
+    "saved_codex_input": "../studio-trigger-healing/ai/result.json",
+    "combined_acceptance": "checked-acceptance/report.json",
+    "test_log": "checked-acceptance/test.log",
+    "native_regression": "regression.log",
+    "local_build": "build.log",
+    "smoke": "smoke/report.json",
+    "frames": "checked-frames"
+  },
+  "checks": {
+    "combined_runtime": 14,
+    "presentation_cases": 4,
+    "native_regressions": 682,
+    "existing_ignored": 3,
+    "visible_native_frames": 53
+  },
+  "visual_check": "Both healthboxes fully on screen; whole 48x8 bar strips compared to expected HP, must differ from empty; intermediate scroll values sampled and native PNGs inspected.",
+  "verification_corrections": [
+    "An early screenshot check sampled off-screen intro healthboxes and was insufficient; final fixture completes both box slides and asserts visible nonempty bars.",
+    "The bar frame occupies the top rows; final comparison samples all eight native rows. Earlier weak checks are superseded by checked-acceptance."
+  ],
+  "source_game_assets_unchanged": true,
+  "limitations": [
+    "Double-battle HP presentation is not fixed or verified by this stage.",
+    "Single entry/switch/forced-replacement presentation, general residual chains, recoil/drain/item combinations and full delayed landing presentation remain unverified.",
+    "Existing state/switch/delayed behavior retained through ten saved-proposal regression cases; this is not an exhaustive combat parity claim."
+  ]
+}

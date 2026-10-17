@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "errors": [],
+  "replayed_actual_codex": true,
+  "before": {
+    "frames": 40,
+    "hp": 114
+  },
+  "after": {
+    "frames": 44,
+    "hp": 122
+  },
+  "scope": "Exact actual Codex two-op proposal and promoted three-resource group, pending program/new species baseline, UI apply/undo/save/reload with actual native previews; party, levels and actor slots retained across re-render and reload without re-selection. Owned saves only.",
+  "source_assets_unchanged": true
+}

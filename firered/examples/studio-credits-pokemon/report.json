@@ -1,0 +1,120 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Native and authored species fronts plus scheduled non-ducking cries in the existing editable/AI-addressable timeline.",
+  "default_front_stages": [
+    [
+      13,
+      "species:CHARIZARD"
+    ],
+    [
+      31,
+      "species:VENUSAUR"
+    ],
+    [
+      51,
+      "species:BLASTOISE"
+    ],
+    [
+      71,
+      "species:PIKACHU"
+    ]
+  ],
+  "default_cues": [
+    {
+      "index": 18,
+      "species": "CHARIZARD",
+      "frame": 0
+    },
+    {
+      "index": 36,
+      "species": "VENUSAUR",
+      "frame": 0
+    },
+    {
+      "index": 56,
+      "species": "BLASTOISE",
+      "frame": 0
+    },
+    {
+      "index": 76,
+      "species": "PIKACHU",
+      "frame": 0
+    }
+  ],
+  "ai_cues": [
+    {
+      "index": 13,
+      "species": "PIKACHU",
+      "frame": 12
+    },
+    {
+      "index": 18,
+      "species": "CHARIZARD",
+      "frame": 0
+    },
+    {
+      "index": 36,
+      "species": "VENUSAUR",
+      "frame": 0
+    },
+    {
+      "index": 56,
+      "species": "BLASTOISE",
+      "frame": 0
+    },
+    {
+      "index": 75,
+      "species": "PIKACHU",
+      "frame": 0
+    }
+  ],
+  "evidence": [
+    "ai/report.json",
+    "runtime-ai/report.json",
+    "runtime-bound/report.json",
+    "browser/report.json",
+    "current-build/report.json"
+  ],
+  "backend": {
+    "backend-final.log": 9,
+    "species-regression-final.log": 31,
+    "new-species-batch-final.log": 1
+  },
+  "native_tests": {
+    "native-with-audio.log": 8,
+    "cry-regression.log": 8
+  },
+  "compiled_runtime_tests": {
+    "runtime-ai/test.log": 4,
+    "runtime-bound/test.log": 4
+  },
+  "pixel_cases": {
+    "real_codex": 553,
+    "new_bound_species": 15
+  },
+  "verified": [
+    "Real Codex exact two-operation proposal saved unchanged, including delayed PIKACHU cry and species-bound art.",
+    "Default four species front windows use 64x64 art at x88/y48, with four final-stage no-duck cry cues.",
+    "Native shared species getter consumes saved custom front bindings; UNOWN defaults to letter A.",
+    "Runtime compares full RGBA frames, checks exact once-only cue frames/volume, silent repeated draws, field lock and return.",
+    "Manual browser species/cry/frame controls, explicit-only playable audition, draft lifecycle and import/save.",
+    "Same-batch new species, pixel asset, imported cry and timeline save works; referenced authored species retirement blocked until migration.",
+    "Ordinary cry BGM ducking remains intact; credits cry sample mixer is audible and preserves prior BGM duck state."
+  ],
+  "visual_review": [
+    "browser/editor.png",
+    "runtime-bound/command-0-0-0.png"
+  ],
+  "references": [
+    "https://github.com/pret/pokefirered/blob/master/src/credits.c",
+    "https://github.com/pret/pokefirered/blob/master/include/constants/sound.h"
+  ],
+  "limits": [
+    "Exact native enlarged-window assembly and affine transition timing remain incomplete.",
+    "Map cameras still omit NPCs and animated terrain.",
+    "No shiny/form selector; UNOWN uses A. Only species with exported or bound fronts and known cry resources are offered.",
+    "Native sample output verified in shared mixer tests; browser audition validates saved WAV playback. No hardware listening claim."
+  ],
+  "followup": "../studio-credits-composition/report.json"
+}

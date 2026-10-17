@@ -1,0 +1,4 @@
+{
+  "passed": true,
+  "scope": "Browser playback of native BFP music via read-only PCM preview; stereo sample conversion, file aliases, SFX pass-through, HTTP byte ranges, lazy loading, music draft switching/undo/reload and stopping on navigation. No audio import, editing or game-mixer simulation."
+}

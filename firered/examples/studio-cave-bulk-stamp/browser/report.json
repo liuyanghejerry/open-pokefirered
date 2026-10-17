@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "actual_model_cells": 74,
+  "rectangle_cells": 91,
+  "connected_cells": 74,
+  "global_cells": 91,
+  "errors": [],
+  "scope": "Owned source map: real Codex apply/undo/save; complete-prefab drag as one undo, clipped repeating rectangle, connected and Ctrl global bucket fill, source-grid and event protection, save/reload.",
+  "source_assets_unchanged": true
+}

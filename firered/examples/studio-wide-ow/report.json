@@ -1,0 +1,45 @@
+{
+  "passed": true,
+  "dimensions": "8–128 pixels on each axis",
+  "frames": [
+    1,
+    9
+  ],
+  "preview_test_dimensions": [
+    [
+      16,
+      16
+    ],
+    [
+      16,
+      32
+    ],
+    [
+      32,
+      32
+    ],
+    [
+      64,
+      64
+    ],
+    [
+      17,
+      33
+    ],
+    [
+      128,
+      128
+    ],
+    [
+      8,
+      8
+    ]
+  ],
+  "runtime": "runtime/report.json",
+  "browser": "browser-tests.log",
+  "build": "build-report.json",
+  "limits": "NPC collision and interaction remain one event tile. Runtime exact-pixel proof uses 32x48 nine-frame diagnostic art; other dimensions tested in decoder and previews.",
+  "live_smoke": "live/report.json",
+  "real_codex": "../studio-ai-wide-ow/report.json",
+  "real_codex_runtime": "../studio-ai-wide-ow/runtime/report.json"
+}

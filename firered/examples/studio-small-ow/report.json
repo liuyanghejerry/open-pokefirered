@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": true,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "16x16 single-frame diagnostic NPC: real engine frame geometry and zero lift; all four facings select frame zero without flipping; dialogue and control release; diagnostic rectangle screenshot inspected. Data tests cover 16x16/16x32 at 1/9 frames.",
+  "small_ow": true,
+  "browser": "tools/test_studio_ow_sizes_browser.cjs passed: static and nine-frame supported sizes enabled, unsupported sizes/frame counts disabled; no content saved"
+}

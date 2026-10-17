@@ -1,0 +1,7 @@
+test_initial_refinement_mount_snapshot_and_static_tile_isolation (test_studio_custom_tile_animation.CustomTileTests.test_initial_refinement_mount_snapshot_and_static_tile_isolation) ... ok
+test_retiming_disable_invalid_no_write_and_distinct_clocks (test_studio_custom_tile_animation.CustomTileTests.test_retiming_disable_invalid_no_write_and_distinct_clocks) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 42.064s
+
+OK

@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "errors": [],
+  "replayed_actual_codex": true,
+  "selected_tile_visual_frame_checked": true,
+  "image_request_capture_only": true,
+  "scope": "Actual model custom-animation proposal apply/undo/save/reload; manual pixel/frame/timing/phase edits, add/remove/disable/undo, playback, selected static frame, phase clamp and create/disable on a second tile. No main-project saves.",
+  "source_assets_unchanged": true
+}

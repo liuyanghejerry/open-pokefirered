@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "actual_codex": false,
+  "errors": [],
+  "scope": "Final resource order; closing origin shortcut preserves all pixels and actual species bindings, supports undo/redo, saves and survives reload.",
+  "source_assets_unchanged": true
+}

@@ -1,0 +1,1 @@
+先用 python3 firered/tools/studio_content_tools.py art-sources 查询可复制原图目录。为“物品 PC 背景”创建 ai_source_pc，为“宝可梦摘要图块组”创建 ai_source_summary。每份只复制一次，再将主调色板索引 1 改为 #2468ac；暂不绑定、不保存、不写文件。返回按此顺序排列的四个工具操作。资源类别和标识从目录确认，不将图片文件路径当作 slot。

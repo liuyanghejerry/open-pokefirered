@@ -35,6 +35,34 @@ class ResourcesTest(unittest.TestCase):
         self.assertTrue(all(decode(c).getbbox() for c in cards))
         self.assertEqual(resources.move_cards(ROOT, 'UNKNOWN_MOVE'), [])
 
+    def test_walking_previews_match_native_initial_facings(self):
+        raw=(ROOT/'assets/sprites/woman_1.bin').read_bytes();sheet=Image.frombytes('RGBA',(len(raw)//128,32),raw)
+        for family in ('WALK','WANDER'):
+            for suffix,direction in [('UP_AND_DOWN','UP'),('DOWN_AND_UP','DOWN'),('LEFT_AND_RIGHT','LEFT'),('RIGHT_AND_LEFT','RIGHT')]:
+                event=dict(x=0,y=0,graphics_id='OBJ_EVENT_GFX_WOMAN_1',movement_type='MOVEMENT_TYPE_'+family+'_'+suffix,flag='0')
+                card=resources.npc_sprites(ROOT,dict(objects=[event]))[0]
+                frame=1 if direction=='UP' else 2 if direction in ('LEFT','RIGHT') else 0
+                expected=sheet.crop((frame*16,0,frame*16+16,32))
+                if direction=='RIGHT':expected=ImageOps.mirror(expected)
+                self.assertEqual(decode(card).tobytes(),expected.tobytes(),event['movement_type'])
+                self.assertFalse(card['conditional'])
+        for flag,conditional in [(None,False),(0,False),('',False),('FLAG_CUSTOM_HIDDEN',True)]:
+            event['flag']=flag
+            self.assertEqual(resources.npc_sprites(ROOT,dict(objects=[event]))[0]['conditional'],conditional)
+
+    def test_every_exposed_route_exists_in_engine_and_previews_first_direction(self):
+        import studio_npcs
+        source=(ROOT/'crates/firered-app/src/game.rs').read_text()
+        routes=[m for m in studio_npcs.MOVEMENTS if m.startswith('MOVEMENT_TYPE_WALK_SEQUENCE_')]
+        self.assertEqual(len(routes),24)
+        for route in routes:
+            self.assertIn('"'+route+'"',source)
+            direction=route.removeprefix('MOVEMENT_TYPE_WALK_SEQUENCE_').split('_')[0]
+            events=lambda movement:dict(objects=[dict(x=0,y=0,graphics_id='OBJ_EVENT_GFX_WOMAN_1',movement_type=movement)])
+            actual=resources.npc_sprites(ROOT,events(route))[0]
+            expected=resources.npc_sprites(ROOT,events('MOVEMENT_TYPE_FACE_'+direction))[0]
+            self.assertEqual(decode(actual).tobytes(),decode(expected).tobytes(),route)
+
     def test_npc_direction_and_missing_dynamic_graphic(self):
         events = {'objects': [dict(x=3, y=5, graphics_id='OBJ_EVENT_GFX_WOMAN_1',
                   movement_type='MOVEMENT_TYPE_FACE_RIGHT'),

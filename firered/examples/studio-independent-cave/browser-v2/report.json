@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "errors": [],
+  "actual_model_plan_replayed": true,
+  "scope": "Owned actual Codex new cave proposal: pending source/NPC display, group apply/undo/reapply/save/reload. Manual cave creation type, ladder brush, undo/redo/save, resize/save/reload. No original content writes.",
+  "source_assets_unchanged": true
+}

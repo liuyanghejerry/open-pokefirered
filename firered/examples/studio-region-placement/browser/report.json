@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Full Studio: map-only real Codex draft listed as unplaced, placed without overlap, undo/redo and refresh; manual coordinates/membership; locating from tiny overview zooms and loads native preview, cross-region hidden-room focus, workspace save and reload without invented runtime connections.",
+  "source_assets_unchanged": true,
+  "native_positions_and_links_preserved": true
+}

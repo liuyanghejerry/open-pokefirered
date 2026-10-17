@@ -1,0 +1,68 @@
+{
+  "passed": false,
+  "tables": {
+    "items": {
+      "records": 375,
+      "retired_skipped": 0,
+      "resource_cards": 375,
+      "errors": []
+    },
+    "moves": {
+      "records": 355,
+      "retired_skipped": 0,
+      "resource_cards": 553,
+      "errors": []
+    },
+    "species": {
+      "records": 387,
+      "retired_skipped": 0,
+      "resource_cards": 1540,
+      "errors": [
+        {
+          "index": 0,
+          "name": "NONE",
+          "error": "缺少成长数据"
+        }
+      ]
+    },
+    "trainers": {
+      "records": 742,
+      "retired_skipped": 0,
+      "resource_cards": 2451,
+      "errors": [
+        {
+          "index": 5,
+          "name": "TRAINER_INTERVIEWER",
+          "error": "双打训练师至少需要两只宝可梦"
+        },
+        {
+          "index": 28,
+          "name": "TATE&LIZA",
+          "error": "双打训练师至少需要两只宝可梦"
+        },
+        {
+          "index": 31,
+          "name": "TRAINER_SR_AND_JR",
+          "error": "双打训练师至少需要两只宝可梦"
+        },
+        {
+          "index": 52,
+          "name": "TRAINER_RS_TWINS",
+          "error": "双打训练师至少需要两只宝可梦"
+        },
+        {
+          "index": 75,
+          "name": "TRAINER_OLD_COUPLE",
+          "error": "双打训练师至少需要两只宝可梦"
+        },
+        {
+          "index": 76,
+          "name": "TRAINER_RS_SIS_AND_BRO",
+          "error": "双打训练师至少需要两只宝可梦"
+        }
+      ]
+    }
+  },
+  "seconds": 143.67,
+  "scope": "Read every active saved record through Studio, validate unchanged form data and generate available resource previews. No writes, not a runtime verification of every mechanic."
+}

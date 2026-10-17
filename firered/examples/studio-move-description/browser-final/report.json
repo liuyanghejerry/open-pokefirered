@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Native fallback description textarea; unchanged real Codex new/native two-move plan apply/undo/save/reload; manual four-line text undo/redo/save/reload; explicit empty clears; over-width save rejects without changing source; final restoration."
+}

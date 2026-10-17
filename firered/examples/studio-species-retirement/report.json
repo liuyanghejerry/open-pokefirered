@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "backend_tests": 30,
+  "compatibility_tests": 57,
+  "runtime_tests": 1,
+  "real_browser": "tools/test_studio_species_removal_browser.cjs: real isolated HTTP preview, undo, refreshed deletion draft, save, stable successor and hidden retired record.",
+  "real_codex": "ai-report.json",
+  "runtime": "runtime-report.json",
+  "scope": "Authored species retirement preserves numeric position, dex/art/growth records and rejects native retirement, ID reuse and direct retired references. Trainer, encounter, evolution, trade and numeric script references checked; final party migration and rollback verified. Legacy party roundtrip, native-template front/back/icon, growth, battle damage and PP verified.",
+  "limits": [
+    "Dynamic computed numeric references are not subject to full program dataflow analysis.",
+    "Retired species data remains in the runtime for existing saves."
+  ]
+}

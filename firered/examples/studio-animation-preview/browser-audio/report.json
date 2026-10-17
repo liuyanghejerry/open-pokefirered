@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "errors": [],
+  "audio_playing": [
+    {
+      "src": "http://127.0.0.1:46317/api/studio/audio?kind=sfx&id=SE_M_COMET_PUNCH",
+      "readyState": 4
+    }
+  ],
+  "content_writes": [],
+  "scope": "Actual engine native/draft frames, stale late job suppression, frame stepping, sound cue seek, play/pause, double enemy attacker, current draft not saved.",
+  "source_assets_unchanged": true
+}

@@ -1,0 +1,106 @@
+{
+  "id": "6c508db8f42949d4bee5a71e1a7dcb95",
+  "running": false,
+  "phase": "预览已就绪",
+  "error": null,
+  "result": {
+    "actors": [
+      {
+        "display": "PIKACHU",
+        "level": 15,
+        "max_hp": 35,
+        "species": "PIKACHU"
+      },
+      {
+        "display": "RATTATA",
+        "level": 25,
+        "max_hp": 50,
+        "species": "RATTATA"
+      },
+      {
+        "display": "AI MOUSE",
+        "level": 40,
+        "max_hp": 122,
+        "species": "PREVIEW_AI_MOUSE"
+      },
+      {
+        "display": "AI MOUSE",
+        "level": 60,
+        "max_hp": 178,
+        "species": "PREVIEW_AI_MOUSE"
+      }
+    ],
+    "fallbacks": [],
+    "frames": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      2,
+      3,
+      4,
+      4,
+      3,
+      2,
+      1,
+      0,
+      0,
+      0,
+      0,
+      5,
+      5,
+      5,
+      6,
+      6,
+      5,
+      5,
+      6,
+      6,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "height": 160,
+    "images": [
+      "/api/studio/animation-preview-frame?id=6c508db8f42949d4bee5a71e1a7dcb95&image=0",
+      "/api/studio/animation-preview-frame?id=6c508db8f42949d4bee5a71e1a7dcb95&image=1",
+      "/api/studio/animation-preview-frame?id=6c508db8f42949d4bee5a71e1a7dcb95&image=2",
+      "/api/studio/animation-preview-frame?id=6c508db8f42949d4bee5a71e1a7dcb95&image=3",
+      "/api/studio/animation-preview-frame?id=6c508db8f42949d4bee5a71e1a7dcb95&image=4",
+      "/api/studio/animation-preview-frame?id=6c508db8f42949d4bee5a71e1a7dcb95&image=5",
+      "/api/studio/animation-preview-frame?id=6c508db8f42949d4bee5a71e1a7dcb95&image=6"
+    ],
+    "renderer": "firered-app Battle/DoubleBattle + MoveAnim",
+    "sfx": [
+      {
+        "frame": 18,
+        "pan": 63,
+        "song": 132,
+        "name": "SE_M_COMET_PUNCH",
+        "audio": "/api/studio/audio?kind=sfx&id=SE_M_COMET_PUNCH"
+      }
+    ],
+    "terminated": true,
+    "total_frames": 44,
+    "version": 1,
+    "width": 240
+  }
+}

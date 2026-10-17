@@ -128,6 +128,14 @@ pub enum ItemApplyOutcome {
 /// (`src/data/pokemon/item_effects.h`: Potion 20, Super Potion 50, Hyper
 /// Potion 200, Max Potion/FULL_RESTORE `ITEM6_HEAL_HP_FULL`).
 pub(crate) fn hp_heal(name: &str) -> Option<HealSpec> {
+    if let Some(item) = ItemDb::shared().get(name).filter(|i| i.behavior.is_some()) {
+        if let Some(amount) = item.heal {
+            if !(item.behavior.as_deref() == Some("FULL_RESTORE") && amount == 999) {
+                return Some(HealSpec::Fixed(amount));
+            }
+        }
+    }
+    let name = ItemDb::shared().behavior_name(name);
     match name {
         "POTION" => Some(HealSpec::Fixed(20)),
         "SUPER_POTION" => Some(HealSpec::Fixed(50)),
@@ -149,6 +157,7 @@ pub(crate) fn hp_heal(name: &str) -> Option<HealSpec> {
 /// One table for every caller: the bag's battle path, the doubles battle and
 /// the enemy AI (`GetAI_ItemType`'s ITEM0/1/2 arm).
 pub(crate) fn x_stat_kind(name: &str) -> Option<firered_data::battle::StatKind> {
+    let name = ItemDb::shared().behavior_name(name);
     use firered_data::battle::StatKind;
     match name {
         "X_ATTACK" => Some(StatKind::Attack),
@@ -190,6 +199,19 @@ pub(crate) enum HealSpec {
 /// equivalents and the "everything" items (FULL_HEAL / LUM_BERRY /
 /// FULL_RESTORE's ITEM3_STATUS_ALL mask).
 pub(crate) fn cure_spec(name: &str) -> Option<CureSpec> {
+    if let Some(status) = ItemDb::shared().get(name)
+        .filter(|i| i.behavior.is_some()).and_then(|i| i.cures.as_deref()) {
+        return match status {
+            "POISON" => Some(CureSpec::Single("POISON")),
+            "BURN" => Some(CureSpec::Single("BURN")),
+            "FREEZE" => Some(CureSpec::Single("FREEZE")),
+            "SLEEP" => Some(CureSpec::Single("SLEEP")),
+            "PARALYSIS" => Some(CureSpec::Single("PARALYSIS")),
+            "ALL" => Some(CureSpec::All),
+            _ => None,
+        };
+    }
+    let name = ItemDb::shared().behavior_name(name);
     match name {
         "ANTIDOTE" => Some(CureSpec::Single("POISON")),
         "BURN_HEAL" => Some(CureSpec::Single("BURN")),
@@ -214,6 +236,7 @@ pub(crate) enum CureSpec {
 
 /// Revive family (ITEM4_REVIVE + field-6 arg): half vs full HP.
 pub(crate) fn revive_spec(name: &str) -> Option<bool> {
+    let name = ItemDb::shared().behavior_name(name);
     match name {
         "REVIVE" => Some(false),
         "MAX_REVIVE" => Some(true),
@@ -223,6 +246,7 @@ pub(crate) fn revive_spec(name: &str) -> Option<bool> {
 
 /// EV vitamins (ITEM4_EV_*/ITEM5_EV_*): stat index into Mon::evs.
 pub(crate) fn vitamin_stat(name: &str) -> Option<usize> {
+    let name = ItemDb::shared().behavior_name(name);
     match name {
         "HP_UP" => Some(0),
         "PROTEIN" => Some(1),
@@ -237,6 +261,7 @@ pub(crate) fn vitamin_stat(name: &str) -> Option<usize> {
 /// PP restorers (ITEM4_HEAL_PP_ONE / ITEM4_HEAL_PP_ALL + field-6 arg).
 /// All of them need a move choice when they target one slot.
 pub(crate) fn pp_restore(name: &str) -> Option<PpRestoreSpec> {
+    let name = ItemDb::shared().behavior_name(name);
     match name {
         "ETHER" | "LEPPA_BERRY" => Some(PpRestoreSpec::One(10)),
         "MAX_ETHER" => Some(PpRestoreSpec::OneFull),
@@ -261,6 +286,7 @@ pub(crate) enum PpRestoreSpec {
 /// PP_Up / PP_Max (ITEM4_PP_UP / ITEM5_PP_MAX): +1 up per use, cap 3
 /// (2-bit field), PP_MAX fills the slot.
 pub(crate) fn pp_up_kind(name: &str) -> Option<bool> {
+    let name = ItemDb::shared().behavior_name(name);
     match name {
         "PP_UP" => Some(false),
         "PP_MAX" => Some(true),
@@ -278,6 +304,7 @@ pub fn max_pp_with_bonus(base: u8, ups: u8) -> u8 {
 /// TM/HM machine number of an item name: TM01..TM50 = 1..50,
 /// HM01..HM08 = 51..58. None for non-machines.
 pub fn machine_no(name: &str) -> Option<u8> {
+    let name = ItemDb::shared().behavior_name(name);
     if let Some(rest) = name.strip_prefix("TM") {
         rest.parse::<u8>().ok().filter(|n| (1..=50).contains(n))
     } else if let Some(rest) = name.strip_prefix("HM") {
@@ -285,6 +312,12 @@ pub fn machine_no(name: &str) -> Option<u8> {
     } else {
         None
     }
+}
+
+/// The actual item owns an optional list; its template still controls TM/HM use rules.
+fn can_learn_machine_item(item_name: &str, species: &str, machine: u8, growth: &Growth) -> bool {
+    ItemDb::shared().get(item_name).and_then(|i| i.machine_species_override(species))
+        .unwrap_or_else(|| growth.can_learn_machine(species, machine))
 }
 
 /// Whether a move name is one of the eight HM moves (CUT / FLY / SURF /
@@ -320,9 +353,13 @@ fn status_matches(cure: &str, status: &Option<StatusCondition>) -> bool {
 /// ("ITEM_THUNDER_STONE") — they disagree exactly where the ROM name
 /// Thunderstone has no space.
 pub(crate) fn evo_item_ids(item_name: &str) -> Vec<String> {
-    let mut ids = vec![format!("ITEM_{}", item_name)];
+    let original = item_name.strip_prefix("ITEM_").unwrap_or(item_name);
+    let item_name = ItemDb::shared().behavior_name(original);
+    let mut ids = vec![format!("ITEM_{}", original)];
+    let template = format!("ITEM_{}", item_name);
+    if template != ids[0] { ids.push(template); }
     let alt = format!("ITEM_{}", item_name.replace("THUNDERSTONE", "THUNDER_STONE"));
-    if alt != ids[0] {
+    if !ids.contains(&alt) {
         ids.push(alt);
     }
     ids
@@ -339,6 +376,7 @@ pub fn apply_item_to_pokemon(
     growth: &Growth,
     dex: &Pokedex,
 ) -> ItemApplyOutcome {
+    let effect_name = ItemDb::shared().behavior_name(item_name);
     // Shedinja guard: HP EV items refuse (NotUsingHPEVItemOnShedinja,
     // party_menu.c) — an HP EV would give it HP beyond its fixed 1.
     if let Some(0) = vitamin_stat(item_name) {
@@ -353,7 +391,7 @@ pub fn apply_item_to_pokemon(
         }
         let before = mon.hp;
         mon.hp = match spec {
-            HealSpec::Fixed(n) => (mon.hp + n).min(mon.max_hp),
+            HealSpec::Fixed(n) => mon.hp.saturating_add(n).min(mon.max_hp),
             HealSpec::Full => mon.max_hp,
         };
         // Also cures status when the item says so (FULL_RESTORE's
@@ -404,7 +442,7 @@ pub fn apply_item_to_pokemon(
     // SACRED_ASH (ITEM0_SACRED_ASH): revives EVERY fainted party member to
     // full HP (FieldUseFunc_SacredAsh). Handled by the caller over the
     // whole party — see `apply_sacred_ash`.
-    if item_name == "SACRED_ASH" {
+    if effect_name == "SACRED_ASH" {
         return ItemApplyOutcome::NoEffect { message: String::new() };
     }
     // EV vitamins (ITEM4/5_EV_*): +10, capped at 100, stats recompute.
@@ -467,7 +505,7 @@ pub fn apply_item_to_pokemon(
         return ItemApplyOutcome::OpenMoveChoice { item: item_name.to_string() };
     }
     // Rare Candy (FieldUseFunc_RareCandy → ITEM_EFFECT_RAISE_LEVEL).
-    if item_name == "RARE_CANDY" {
+    if effect_name == "RARE_CANDY" {
         if mon.level >= 100 {
             return no_effect();
         }
@@ -491,7 +529,7 @@ pub fn apply_item_to_pokemon(
     }
     // Evolution stones (FieldUseFunc_EvoItem → ItemUseEvoStone): forced
     // cutscene (wForceEvolution — B cannot cancel).
-    if item_name.ends_with("_STONE") || item_name == "THUNDERSTONE" {
+    if effect_name.ends_with("_STONE") || effect_name == "THUNDERSTONE" {
         let mut to = None;
         for id in evo_item_ids(item_name) {
             if let Some(t) = growth.evolve_at_item(&mon.species, &id) {
@@ -520,7 +558,7 @@ pub fn apply_item_to_pokemon(
         if mon.hp == 0 {
             return no_effect();
         }
-        if !growth.can_learn_machine(&mon.species, machine) {
+        if !can_learn_machine_item(item_name, &mon.species, machine, growth) {
             // gText_PkmnCantLearnMove (src/strings.c:280).
             return ItemApplyOutcome::NoEffect {
                 message: format!(
@@ -556,7 +594,7 @@ pub fn apply_item_to_pokemon(
                 mon.display_name(),
                 move_label(&mv)
             ),
-            !item_name.starts_with("HM"),
+            machine <= 50,
         );
     }
     no_effect()
@@ -636,6 +674,7 @@ pub fn finish_move_choice(
     let Some(machine) = machine_no(item_name) else {
         return no_effect();
     };
+    if !can_learn_machine_item(item_name, &mon.species, machine, &Growth::load()) { return no_effect(); }
     let db = ItemDb::load();
     let Some(mv) = db.get(item_name).and_then(|i| i.teach.clone()) else {
         return no_effect();
@@ -652,7 +691,6 @@ pub fn finish_move_choice(
     mon.known_moves.push(old_name.clone());
     let pp = dex.move_(&mv).map(|m| m.pp).unwrap_or(10);
     mon.moves[slot] = (mv.clone(), pp);
-    let _ = machine;
     used(
         format!(
             "1, 2 and... poof!\n{} forgot {}...\nand learned {}!",
@@ -661,7 +699,7 @@ pub fn finish_move_choice(
             move_label(&mv)
         ),
         // TMs are consumed, HMs are not (party_menu.c:4307-4309).
-        !item_name.starts_with("HM"),
+        machine <= 50,
     )
 }
 

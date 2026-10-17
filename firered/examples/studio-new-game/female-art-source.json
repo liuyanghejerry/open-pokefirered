@@ -1,0 +1,26 @@
+[
+  {
+    "source": "https://raw.githubusercontent.com/pret/pokefirered/037335f4c725d7c9aecdac87066f2002b4bd7e14/graphics/object_events/pics/people/green_normal.png",
+    "png_sha256": "1229935843ebeb349176fe0c0dad579fdb855c5b89ecad8a22cbb9096581e1df",
+    "asset": "player_female",
+    "frames": 9,
+    "bytes": 18432,
+    "asset_sha256": "26f0dc682da6bed59fb9d362b64f5834947a2ba790547195840b2397d30b49ff"
+  },
+  {
+    "source": "https://raw.githubusercontent.com/pret/pokefirered/037335f4c725d7c9aecdac87066f2002b4bd7e14/graphics/object_events/pics/people/green_item.png",
+    "png_sha256": "3084ace890902518ae7f85102e0062e4c3e0f171ac50b8be1aa0e817ed825b87",
+    "asset": "player_female_field_move",
+    "frames": 5,
+    "bytes": 10240,
+    "asset_sha256": "f6addb2584f54496b1294b74094e0b811dc6e82eb1bf227365be81644658cea3"
+  },
+  {
+    "source": "https://raw.githubusercontent.com/pret/pokefirered/037335f4c725d7c9aecdac87066f2002b4bd7e14/graphics/object_events/pics/people/green_surf_run.png",
+    "png_sha256": "6457fa188cada46e25e9389c2bba1d974320d09f6f4a27678086340714740f1f",
+    "asset": "player_female_surf",
+    "frames": 3,
+    "bytes": 6144,
+    "asset_sha256": "d3573649405e1f7f48aea4d20080920bf7dd0d6f83f520283dc7094c2a6ec611"
+  }
+]

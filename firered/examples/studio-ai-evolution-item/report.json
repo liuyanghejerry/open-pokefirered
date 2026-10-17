@@ -1,0 +1,19 @@
+{
+  "complete": true,
+  "scope": "新道具与专属进化条件的同批 AI 编辑",
+  "verified": [
+    "15 growth backend tests including read-only preview, pending context, unknown rejection, reversed save order, atomic rollback",
+    "Actual Codex two-operation plan saved without modification",
+    "Actual plan compiled into isolated game: native stone refused, custom stone evolution scene completed, correct custom inventory consumption, source assets unchanged"
+  ],
+  "evidence": [
+    "ai-report.json",
+    "ai-result.json",
+    "runtime-report.json",
+    "runtime-test.log",
+    "runtime-evolution.json"
+  ],
+  "limits": [
+    "此样例验证 EVO_ITEM，EVO_TRADE_ITEM 的新道具引用由后端测试覆盖；此处不宣称联机交换界面已验收"
+  ]
+}

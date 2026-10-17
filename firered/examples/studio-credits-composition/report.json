@@ -1,0 +1,48 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Editable image layers, rectangular foreground replacement and 8.8 affine backdrop sampling in manual and Codex timeline authoring; original source-backed foreground geometry for four credits mons.",
+  "default_commands": 94,
+  "evidence": [
+    "reference/report.json",
+    "runtime-reference-all-affine/report.json",
+    "ai/report.json",
+    "runtime-ai/report.json",
+    "browser-final/report.json",
+    "current-build/report.json"
+  ],
+  "independent_source_cases": 84,
+  "compiled_pixel_cases": {
+    "default_all_affine_steps": 632,
+    "actual_codex_plan": 669
+  },
+  "backend_tests": 11,
+  "native_tests": 8,
+  "layer_reference_tests": 1,
+  "logs": [
+    "backend.log",
+    "native.log",
+    "layer-references.log"
+  ],
+  "verified": [
+    "Source window-template positions and dimensions, including species-dependent large-image Y offsets.",
+    "Transparent window pixels clear older foreground while revealing the backdrop; ordinary alpha overlays retain older foreground.",
+    "Every original coefficient 16,32,...256 sampled from the full original 256x256 plane; coefficient zero samples the source centre.",
+    "Default source expansion separates initial waits, both window replacements, affine steps, hold, 128-frame cry stage and final fade.",
+    "Actual Codex unchanged 95-command proposal edits ordered layers and affine coefficients while preserving unrequested content; compiled game consumes it.",
+    "Manual layer add/edit/reorder/delete, mode-specific controls, undo/redo, refresh, JSON import, preview and explicit cry audition.",
+    "Species references in layers block retirement until migrated in the same batch."
+  ],
+  "visual_review": [
+    "reference/contact.png",
+    "browser-final/editor.png",
+    "current-build/contact.png"
+  ],
+  "limits": [
+    "Original loader overhead, palette-fade task scheduling, complete transition timing and BG1 ball palettes/layout parity not established.",
+    "Map camera shots still omit NPCs and animated terrain.",
+    "Native image-slot identities remain fixed apart from species-bound fronts; arbitrary direct pixel-library cutaway sources not exposed.",
+    "Browser save is mocked and Python validated; actual persistence, references, atomic rollback and compiled playback are checked separately."
+  ],
+  "followup": "../studio-credits-pixel-sources/report.json"
+}

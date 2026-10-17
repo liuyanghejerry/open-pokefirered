@@ -1,0 +1,15 @@
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
++ actual - expected
+
++ 'cave:.'
+- 'cave:clear-custom'
+        ^
+
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_cave_mounts_main.cjs:2:2232 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 'cave:.',
+  expected: 'cave:clear-custom',
+  operator: 'strictEqual',
+  diff: 'simple'
+}

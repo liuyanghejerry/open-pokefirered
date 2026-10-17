@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Real isolated backend: actual Codex port/map/script/route migration apply/undo/save, pending and saved tombstone ID skipping, rejected ID reuse, manual directed route removal/undo with reverse preserved, manual unused port retirement, native deletion UI protected. No API mocks."
+}

@@ -1,0 +1,1 @@
+恰好四个操作：1 chat.group AI_VILLAGE，name=VILLAGE，words=[HELLO THERE,NICE DAY]，availability=always，hidden_words=[1]；2 record.patch easy-chat:GREETINGS path=[words,0] value=STUDIO HI；3 record.patch easy-chat:MOVE_1 path=[words,0] value=BATTLE WORD；4 record.patch easy-chat:POKEMON path=[words,0] value=FIELD MON。原位改字，不改变原始编号、其他词和其他字段。读取真实记录和工具后返回，不写文件。这些是聊天短语，不重命名实际宝可梦或战斗招式。

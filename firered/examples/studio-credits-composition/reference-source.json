@@ -1,0 +1,9 @@
+{
+  "source": "https://github.com/pret/pokefirered/blob/master/src/credits.c",
+  "source_sha256": "96690b500af63cc588b2ca8060f4af5b1a69a99797870099831d77a32027af25",
+  "native_macro_commands": 66,
+  "expanded_commands": 94,
+  "staff_pages": 42,
+  "mon_state_expansion": "Source window positions and rectangle replacement, 8.8 affine sampling, species fronts and no-duck cries; loader overhead and palette fade task scheduling not original-ROM parity.",
+  "zero_map_hold": "A zero macro hold becomes one presentation frame for loading."
+}

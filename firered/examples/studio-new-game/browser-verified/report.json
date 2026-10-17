@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Actual Codex linked five-target group apply/undo/save/reload; startup manual undo/redo and source-map navigation draft recovery; party/stock/PC edits; native/skip/enable modes; invalid spawn preserves source; three female player native sheets copied, bound, saved and reloaded through real backend. No game saves touched."
+}

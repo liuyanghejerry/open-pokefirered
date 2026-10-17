@@ -1,0 +1,65 @@
+locator.click: Timeout 90000ms exceeded.
+Call log:
+[2m  - waiting for locator('#events').getByRole('button', { name: /^NPC \(5, 4\)/ })[22m
+[2m    - locator resolved to <button>NPC (5, 4) · LOCALID_MON_GIFT</button>[22m
+[2m  - attempting click action[22m
+[2m    2 × waiting for element to be visible, enabled and stable[22m
+[2m      - element is visible, enabled and stable[22m
+[2m      - scrolling into view if needed[22m
+[2m      - done scrolling[22m
+[2m      - <div id="context-records">…</div> from <aside id="context-panel">…</aside> subtree intercepts pointer events[22m
+[2m    - retrying click action[22m
+[2m    - waiting 20ms[22m
+[2m    2 × waiting for element to be visible, enabled and stable[22m
+[2m      - element is visible, enabled and stable[22m
+[2m      - scrolling into view if needed[22m
+[2m      - done scrolling[22m
+[2m      - <div id="context-records">…</div> from <aside id="context-panel">…</aside> subtree intercepts pointer events[22m
+[2m    - retrying click action[22m
+[2m      - waiting 100ms[22m
+[2m    174 × waiting for element to be visible, enabled and stable[22m
+[2m        - element is visible, enabled and stable[22m
+[2m        - scrolling into view if needed[22m
+[2m        - done scrolling[22m
+[2m        - <div id="context-records">…</div> from <aside id="context-panel">…</aside> subtree intercepts pointer events[22m
+[2m      - retrying click action[22m
+[2m        - waiting 500ms[22m
+
+    at inspect (/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_draft_context_browser.cjs:4:99)
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_draft_context_browser.cjs:5:623 {
+  log: [
+    "  - waiting for locator('#events').getByRole('button', { name: /^NPC \\(5, 4\\)/ })",
+    '    - locator resolved to <button>NPC (5, 4) · LOCALID_MON_GIFT</button>',
+    '  - attempting click action',
+    '    2 × waiting for element to be visible, enabled and stable',
+    '      - element is visible, enabled and stable',
+    '      - scrolling into view if needed',
+    '      - done scrolling',
+    '      - <div id="context-records">…</div> from <aside id="context-panel">…</aside> subtree intercepts pointer events',
+    '    - retrying click action',
+    '    - waiting 20ms',
+    '    2 × waiting for element to be visible, enabled and stable',
+    '      - element is visible, enabled and stable',
+    '      - scrolling into view if needed',
+    '      - done scrolling',
+    '      - <div id="context-records">…</div> from <aside id="context-panel">…</aside> subtree intercepts pointer events',
+    '    - retrying click action',
+    '      - waiting 100ms',
+    '    174 × waiting for element to be visible, enabled and stable',
+    '        - element is visible, enabled and stable',
+    '        - scrolling into view if needed',
+    '        - done scrolling',
+    '        - <div id="context-records">…</div> from <aside id="context-panel">…</aside> subtree intercepts pointer events',
+    '      - retrying click action',
+    '        - waiting 500ms'
+  ],
+  name: 'TimeoutError'
+}
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_draft_context_browser.py", line 29, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_draft_context_browser.py", line 22, in main
+    port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools/test_studio_draft_context_browser.cjs')],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_DRAFT_CONTEXT_OUTPUT':str(out)});assert result.returncode==0
+                                                                                                                                                                                                                                                    ^^^^^^^^^^^^^^^^^^^^
+AssertionError

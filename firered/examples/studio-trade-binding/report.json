@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "backend_tests": 7,
+  "browser": "browser/report.json",
+  "limits": "Browser binding, actual game branches and real model script.trade generation verified separately. Unsupported trade OT gender/contest/mail fields remain read-only; not a claim of complete game editability.",
+  "runtime": "runtime/report.json",
+  "real_codex": "ai/report.json"
+}

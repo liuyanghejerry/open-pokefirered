@@ -1,0 +1,13 @@
+{
+  "complete": true,
+  "verified": [
+    "2 isolated backend tests: delete common and map-scoped records, preserve other sequences, block referenced record, same-batch script+movement removal",
+    "Real isolated browser: create/edit/save, referenced removal rejected, removal draft apply/undo/reload/group save",
+    "Real Codex record.remove proposal saved unchanged; original movement sequences remain identical",
+    "Compiled MovementSet does not resolve removed label; unrelated map-scoped NPC movement, wait, dialogue, release and walking passed; source assets unchanged"
+  ],
+  "remaining": [],
+  "limitations": [
+    "Conservative static label scan also blocks same-label references in other scopes"
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "id": "927e4ea7aad740e7afd2c013c2dbe692",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792112856,
+  "error": null,
+  "usage": {
+    "input_tokens": 209602,
+    "cached_input_tokens": 137088,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 310,
+    "reasoning_output_tokens": 0
+  },
+  "plan": {
+    "summary": "已确认第0名成员为HITMONLEE，当前携带BLACK_BELT；仅将其改为LEFTOVERS。",
+    "operations": [
+      {
+        "tool": "record.patch",
+        "target": "trainers:BLACK_BELT_KOICHI",
+        "args_json": "{\"path\":[\"party\",0,\"held_item\"],\"value\":\"LEFTOVERS\"}"
+      }
+    ],
+    "notes": [
+      "保留第1名成员及其余字段；未写入文件。"
+    ]
+  },
+  "proposal": {
+    "summary": "已确认第0名成员为HITMONLEE，当前携带BLACK_BELT；仅将其改为LEFTOVERS。",
+    "drafts": [
+      {
+        "table": "trainers",
+        "id": "BLACK_BELT_KOICHI",
+        "value": {
+          "id": "BLACK_BELT_KOICHI",
+          "name": "KOICHI",
+          "class": "TRAINER_CLASS_BLACK_BELT",
+          "class_display": "BLACK BELT",
+          "pic": "TRAINER_PIC_BLACK_BELT",
+          "money_mult": 6,
+          "party": [
+            {
+              "level": 37,
+              "species": "HITMONLEE",
+              "moves": [],
+              "iv": 100,
+              "held_item": "LEFTOVERS"
+            },
+            {
+              "level": 37,
+              "species": "HITMONCHAN",
+              "moves": [],
+              "iv": 100,
+              "held_item": "BLACK_BELT"
+            }
+          ],
+          "items": [],
+          "ai_flags": 1,
+          "double_battle": false,
+          "female": false
+        },
+        "revision": "5970c09b3a5a6060d7068d23a38ae2bcd2f52ae7ea9ede5919b87e9ddd5d0250",
+        "before": {
+          "id": "BLACK_BELT_KOICHI",
+          "name": "KOICHI",
+          "class": "TRAINER_CLASS_BLACK_BELT",
+          "class_display": "BLACK BELT",
+          "pic": "TRAINER_PIC_BLACK_BELT",
+          "money_mult": 6,
+          "party": [
+            {
+              "level": 37,
+              "species": "HITMONLEE",
+              "moves": [],
+              "iv": 100,
+              "held_item": "BLACK_BELT"
+            },
+            {
+              "level": 37,
+              "species": "HITMONCHAN",
+              "moves": [],
+              "iv": 100,
+              "held_item": "BLACK_BELT"
+            }
+          ],
+          "items": [],
+          "ai_flags": 1,
+          "double_battle": false,
+          "female": false
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "保留第1名成员及其余字段；未写入文件。"
+    ]
+  }
+}

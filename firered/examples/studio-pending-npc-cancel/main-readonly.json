@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "errors": [],
+  "writes": [],
+  "source_unchanged": true,
+  "scope": "Primary8081 preview-only new map/two pending actors. UI cancel/undo in a never-saved map retains sibling ID2. Catalog and native events unchanged, all content saves blocked."
+}

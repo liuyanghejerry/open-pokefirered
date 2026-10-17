@@ -1,0 +1,5 @@
+读取当前工具和道具模板 POTION，生成方案，不写文件。
+先用 assets.copy-resource 将 POTION 的道具图标（读取 resources.cards 确认）复制到新素材集 ai_potion_art，精灵标识 icon。
+使用 item.create 从 POTION 创建新道具 AI_ART_POTION，显示名 Blue Tonic，回复量 35。
+用 item.bind-art 将 ai_potion_art 的 icon 绑定给 AI_ART_POTION。
+绑定后用 record.patch 将新道具价格改为 450。全部放进同一方案，不改原道具，不创建地图或其他内容。

@@ -1,0 +1,38 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "backend_tests": 2,
+  "native_runtime_cases": 2,
+  "actual_codex": "actual-ai/report.json",
+  "browser": "browser/report.json",
+  "runtime": [
+    "runtime-model/report.json",
+    "runtime/report.json"
+  ],
+  "main": "main-readonly.json",
+  "scope": "Shared custom-prefab source-cave drag, clipped rectangle, connected/global tagged bucket fill, manual and real Codex cave.stamp, pending asset promotion, grouped undo/save, named source references and runtime animation.",
+  "evidence": [
+    "pure-engine.log",
+    "backend-final.log",
+    "actual-ai/result.json",
+    "actual-ai/report.json",
+    "browser/report.json",
+    "browser/bulk-editor.png",
+    "runtime-model/report.json",
+    "runtime/report.json",
+    "main-readonly.json",
+    "current-smoke/report.json",
+    "build.log",
+    "restart.json"
+  ],
+  "limits": [
+    "Existing SlowpokeWellB1F semantic source; not a generic new cave source-project generator.",
+    "Rectangle/fill clip repeating patterns to floor; use whole-footprint points for complete buildings.",
+    "Arbitrary foreground and NPC art layer composition is not exhaustively verified.",
+    "Native verification uses diagnostic color tiles, not final game artwork.",
+    "No formal source content save, player save modification, commit, push or deployment."
+  ],
+  "test_notes": [
+    "Initial backend runs exposed test-fixture mistakes: raw event path treated as events, and optional props assumed present. Corrected fixture handling; backend-final.log is authoritative."
+  ]
+}

@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_storage_defaults_runtime.py", line 32, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_storage_defaults_runtime.py", line 24, in main
+    content.save_batch(drafts);pictures.expected(root,out);expected=studio.read_record('new-game','overview')['value'];assert expected==drafts[0]['value'];(out/'expected.json').write_text(json.dumps(expected,indent=2))
+                               ^^^^^^^^^^^^^^^^^
+AttributeError: module 'studio_storage_defaults_runtime_fixture' has no attribute 'expected'

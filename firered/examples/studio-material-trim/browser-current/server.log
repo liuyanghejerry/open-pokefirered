@@ -1,0 +1,345 @@
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/ HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/studio.css HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/cave-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/terrain-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/map-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/pixel-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/studio.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/map-palette-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/content-equality.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/new-game-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/easy-chat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/field-animation-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/map-capacity.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/machine-compatibility-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/record-identity.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/prize-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/heal-location-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/ferry-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/ability-hit-filter.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/ability-damage-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/move-animation-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/move-stat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/credits-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/credits-timeline-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/credits-scenes-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/battle-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/shop-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/audio-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/starter-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/menu-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/tileset-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/trade-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/script-flow.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/mon-gift-dialog.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/border-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/choice-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/growth-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/region-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/trainer-party.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/assistant.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/related.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/animation-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/ HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/studio.css HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/terrain-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/pixel-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/cave-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/map-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/studio.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/map-capacity.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/content-equality.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/map-palette-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/new-game-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/field-animation-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/easy-chat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/machine-compatibility-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/prize-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/record-identity.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/ability-hit-filter.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/ferry-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/heal-location-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/ability-damage-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/move-animation-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/credits-timeline-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/credits-scenes-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/move-stat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/credits-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/battle-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/starter-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/menu-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/shop-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/audio-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/trade-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/tileset-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/script-flow.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/mon-gift-dialog.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/choice-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/growth-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/border-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/trainer-party.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/region-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/related.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/assistant.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:34] "GET /studio/animation-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:35] "GET /api/studio/catalog HTTP/1.1" 200 -
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 59518)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-linked-resources-t7yzstej/firered/tools/johto_map_editor.py", line 100, in __init__
+    def __init__(self,*args,**kwargs): super().__init__(*args,directory=str(WEB/'web/pkg'),**kwargs)
+                                       ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 732, in __init__
+    super().__init__(*args, **kwargs)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 496, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 484, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-linked-resources-t7yzstej/firered/tools/johto_map_editor.py", line 156, in do_GET
+    if url.path=='/api/studio/catalog':return self.reply(studio.catalog())
+                                              ~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-linked-resources-t7yzstej/firered/tools/johto_map_editor.py", line 110, in reply
+    self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
+                                                                        ~~~~~~~~~~~~~~~~^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+127.0.0.1 - - [17/Oct/2026 20:33:36] "GET /api/studio/catalog HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:36] "GET /api/studio/content?table=maps&id=Custom_AI_Material_Trim HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:36] "GET /api/studio/content?table=assets&id=ai_trim_kit HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:36] "GET /api/studio/content?table=texts&id=Studio_Trim_Hello HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:36] "GET /api/studio/content?table=scripts&id=Studio_Trim_Talk HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:36] "GET /api/studio/content?table=events&id=Custom_AI_Material_Trim HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:37] "GET /api/studio/map?id=CeladonCity_DepartmentStore_Elevator HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:37] "POST /api/studio/events-preview HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:38] "POST /api/studio/preview-mounts HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:38] "POST /api/studio/map-capacity HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:39] "GET /api/studio/content?table=maps&id=Custom_AI_Material_Trim HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:39] "GET /api/studio/content?table=assets&id=ai_trim_kit HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:39] "GET /api/studio/content?table=texts&id=Studio_Trim_Hello HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:39] "GET /api/studio/content?table=scripts&id=Studio_Trim_Talk HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:39] "GET /api/studio/content?table=events&id=Custom_AI_Material_Trim HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:52] "POST /api/studio/content-save HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:53] "GET /api/studio/catalog HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:54] "GET /api/studio/map?id=Custom_AI_Material_Trim HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:55] "GET /api/studio/content?table=maps&id=Custom_AI_Material_Trim HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:56] "POST /api/studio/map-capacity HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:33:58] "POST /api/studio/content-preview HTTP/1.1" 400 -
+127.0.0.1 - - [17/Oct/2026 20:34:01] "POST /api/studio/save-map HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:02] "GET /api/studio/content?table=maps&id=Custom_AI_Material_Trim HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "POST /api/studio/content-preview HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/ HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/terrain-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/studio.css HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/pixel-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/studio.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/map-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/cave-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/map-capacity.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/map-palette-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/field-animation-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/new-game-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/content-equality.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/easy-chat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/prize-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/ferry-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/machine-compatibility-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/heal-location-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/record-identity.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/ability-hit-filter.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/ability-damage-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/credits-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/credits-timeline-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/move-animation-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/battle-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/move-stat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/credits-scenes-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/starter-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/shop-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/trade-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/audio-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/tileset-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/menu-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/script-flow.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/mon-gift-dialog.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/border-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/choice-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/growth-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/trainer-party.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/assistant.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/region-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/related.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:08] "GET /studio/animation-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:09] "GET /api/studio/catalog HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:10] "GET /api/studio/content?table=maps&id=Custom_AI_Material_Trim HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:18] "POST /api/studio/content-save HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:19] "GET /api/studio/map?id=Custom_AI_Material_Trim HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:20] "POST /api/studio/map-capacity HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:25] "POST /api/studio/content-preview HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:25] "POST /api/studio/map-capacity HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:27] "POST /api/studio/preview-mounts HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:28] "POST /api/studio/save-map HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /api/studio/content?table=maps&id=Custom_AI_Material_Trim HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/ HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/studio.css HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/terrain-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/cave-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/pixel-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/map-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/studio.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/map-capacity.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/map-palette-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/field-animation-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/new-game-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/content-equality.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/easy-chat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/machine-compatibility-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/record-identity.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/ability-hit-filter.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/prize-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/ferry-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/heal-location-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/ability-damage-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/move-animation-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/credits-timeline-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/move-stat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/credits-scenes-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/credits-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/battle-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/audio-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/menu-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/starter-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/shop-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/trade-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/tileset-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/script-flow.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/growth-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/mon-gift-dialog.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/trainer-party.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/border-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/choice-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/assistant.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/region-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/animation-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /studio/related.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:30] "GET /api/studio/catalog HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:31] "GET /api/studio/map?id=Custom_AI_Material_Trim HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:32] "POST /api/studio/map-capacity HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:38] "POST /api/studio/content-preview HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:39] "POST /api/studio/map-capacity HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:40] "POST /api/studio/preview-mounts HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "POST /api/studio/save-map HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/ HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/studio.css HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/map-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/terrain-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/pixel-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/cave-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/studio.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/map-capacity.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/map-palette-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/content-equality.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/field-animation-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/new-game-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/easy-chat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/machine-compatibility-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/record-identity.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/prize-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/ability-hit-filter.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/ferry-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/heal-location-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/ability-damage-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/move-animation-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/credits-scenes-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/credits-timeline-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/credits-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/move-stat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/battle-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/starter-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/menu-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/trade-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/audio-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/shop-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/tileset-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/mon-gift-dialog.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/script-flow.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/border-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/choice-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/growth-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/trainer-party.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/region-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/assistant.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/related.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:42] "GET /studio/animation-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:43] "GET /api/studio/catalog HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:44] "GET /api/studio/map?id=Custom_AI_Material_Trim HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:45] "GET /api/studio/content?table=maps&id=Custom_AI_Material_Trim HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "POST /api/studio/content-preview HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/ HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/terrain-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/studio.css HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/cave-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/studio.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/map-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/pixel-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/map-capacity.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/map-palette-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/content-equality.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/field-animation-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/new-game-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/easy-chat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/machine-compatibility-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/prize-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/record-identity.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/ability-hit-filter.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/ferry-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/heal-location-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/ability-damage-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/move-animation-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/credits-scenes-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/credits-timeline-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/credits-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/move-stat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/battle-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/starter-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/shop-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/trade-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/menu-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/script-flow.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/audio-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/tileset-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/mon-gift-dialog.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/choice-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/border-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/growth-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/region-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/trainer-party.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/assistant.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/related.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /studio/animation-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:49] "GET /api/studio/catalog HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:50] "GET /api/studio/content?table=maps&id=Custom_Trim_Terrain HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:55] "POST /api/studio/content-save HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:56] "GET /api/studio/catalog HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:57] "GET /api/studio/map?id=Custom_Trim_Terrain HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:34:58] "POST /api/studio/map-capacity HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:35:05] "POST /api/studio/content-preview HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:35:05] "POST /api/studio/map-capacity HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:35:06] "POST /api/studio/preview-mounts HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:35:09] "POST /api/studio/save-map HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:35:09] "GET /api/studio/map?id=PalletTown HTTP/1.1" 200 -
+127.0.0.1 - - [17/Oct/2026 20:35:10] "POST /api/studio/map-capacity HTTP/1.1" 200 -

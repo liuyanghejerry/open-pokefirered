@@ -92,7 +92,7 @@ pub struct LearnMoveScreen<'a> {
     pub choice: Option<(Vec<String>, usize)>,
 }
 
-pub fn draw(fb: &mut FrameBuffer, screen: &LearnMoveScreen) {
+fn draw_background(fb: &mut FrameBuffer) {
     let bg = firered_data::learn_move::tiles();
     let pal = firered_data::learn_move::palette();
     let map = firered_data::learn_move::map();
@@ -118,6 +118,10 @@ pub fn draw(fb: &mut FrameBuffer, screen: &LearnMoveScreen) {
             }
         }
     }
+}
+
+pub fn draw(fb: &mut FrameBuffer, screen: &LearnMoveScreen) {
+    draw_background(fb);
     // The info chips (`sMenuInfoIcons`): the type chip and the four labels
     // with the values beside them (`LoadMoveInfoUI` / `PrintMoveInfo`).
     let chips = firered_data::learn_move::menu_info::tiles();

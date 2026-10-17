@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-audio-bindings/ai/result.json",
+  "scope": "Unchanged actual Codex binding plan compiled into isolated game. Native music/effect IDs and player/priority/volume preserved; actual mixer uses authored PCM and loop, low-health repeats until stop, fanfare uses new sample duration, native Pallet map reference unchanged."
+}

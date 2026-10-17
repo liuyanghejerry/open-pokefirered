@@ -1,0 +1,1 @@
+使用仓库的 firered-content-editor 技能完成整组内容提案：新建特性 AI_FOCUS_GUARD，显示名称 FOCUS，说明 Raises special defense on entry.，登场自身特防提升三级，每回合结束自身速度提升两级。以 RATTATA 为模板新增 AI_FOCUS_MOUSE，配置该特性及 NONE。另把标题主角图复制为独立素材 ai_skill_title_box，绑定到标题主角图层，保留其原色。只返回提案，不直接写文件。

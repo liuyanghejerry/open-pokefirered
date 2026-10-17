@@ -1,0 +1,18 @@
+locator.click: Timeout 90000ms exceeded.
+Call log:
+[2m  - waiting for locator('#activities button[data-id="scripts"]')[22m
+
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_mon_gift_browser.cjs:3:95 {
+  log: [
+    `  - waiting for locator('#activities button[data-id="scripts"]')`
+  ],
+  name: 'TimeoutError'
+}
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_mon_gift_browser.py", line 20, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_mon_gift_browser.py", line 17, in main
+    port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools/test_studio_mon_gift_browser.cjs')],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_LIFECYCLE_OUTPUT':str(out)});assert result.returncode==0
+                                                                                                                                                                                                                                           ^^^^^^^^^^^^^^^^^^^^
+AssertionError

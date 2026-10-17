@@ -1,0 +1,14 @@
+{
+  "summary": "将妙蛙种子的教学兼容性改为仅编号 0（MEGA_PUNCH）与 15（FRENZY_PLANT）。",
+  "operations": [
+    {
+      "tool": "growth.replace",
+      "target": "BULBASAUR",
+      "args_json": "{\"value\":{\"rate\":\"GROWTH_MEDIUM_SLOW\",\"learnset\":[{\"level\":1,\"move\":\"TACKLE\"},{\"level\":4,\"move\":\"GROWL\"},{\"level\":7,\"move\":\"LEECH_SEED\"},{\"level\":10,\"move\":\"VINE_WHIP\"},{\"level\":15,\"move\":\"POISON_POWDER\"},{\"level\":15,\"move\":\"SLEEP_POWDER\"},{\"level\":20,\"move\":\"RAZOR_LEAF\"},{\"level\":25,\"move\":\"SWEET_SCENT\"},{\"level\":32,\"move\":\"GROWTH\"},{\"level\":39,\"move\":\"SYNTHESIS\"},{\"level\":46,\"move\":\"SOLAR_BEAM\"}],\"evolutions\":[{\"kind\":\"EVO_LEVEL\",\"param\":\"16\",\"to\":\"IVYSAUR\"}],\"machines\":[6,9,10,11,17,19,21,22,27,32,36,42,43,44,45,51,54,55,56],\"egg_moves\":[\"LIGHT_SCREEN\",\"SKULL_BASH\",\"SAFEGUARD\",\"CHARM\",\"PETAL_DANCE\",\"MAGICAL_LEAF\",\"GRASS_WHISTLE\",\"CURSE\"],\"tutors\":[0,15]}}"
+    }
+  ],
+  "notes": [
+    "已读取成长记录及 choices.tutor，确认两个教学编号对应正确。",
+    "保留经验曲线、等级招式、遗传招式、进化和技能机列表；不涉及其他宝可梦。仅生成方案，未保存内容。"
+  ]
+}

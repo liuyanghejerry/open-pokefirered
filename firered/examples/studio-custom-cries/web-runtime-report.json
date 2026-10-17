@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "scope": "audio.import + native Charizard cry binding saved in isolated project; real WASM title interaction triggers cry; authored stereo PCM signature verified in scheduled Web Audio output. Browser destination analyser detects output."
+}

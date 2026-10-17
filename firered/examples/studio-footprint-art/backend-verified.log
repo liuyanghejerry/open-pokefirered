@@ -1,0 +1,7 @@
+.../home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_footprint_art.py:26: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  for i,pixel in enumerate(image.getdata()):self.assertEqual(pixel,(52,65,70,255 if i%3 else 0))
+...............
+----------------------------------------------------------------------
+Ran 18 tests in 62.805s
+
+OK

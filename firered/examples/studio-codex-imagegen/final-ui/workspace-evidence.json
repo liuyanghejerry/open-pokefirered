@@ -1,0 +1,7 @@
+{
+  "pid": 2958801,
+  "workspace_outside_checkout": true,
+  "workspace_write_scope": "isolated task directory",
+  "sandbox": "workspace-write",
+  "ephemeral": true
+}

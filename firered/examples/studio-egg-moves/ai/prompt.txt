@@ -1,0 +1,1 @@
+读取 growth:PICHU 的成长记录，用 growth.replace 将其 egg_moves 改为仅 SPLASH，完整保留经验曲线、等级招式、进化和技能机列表。不修改其他宝可梦，不写文件，只生成方案。

@@ -1,0 +1,146 @@
+{
+  "id": "edb8bb2c31b94d748ebb4a54aa1f9950",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792071688,
+  "error": null,
+  "usage": {
+    "input_tokens": 198937,
+    "cached_input_tokens": 145792,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 408,
+    "reasoning_output_tokens": 0
+  },
+  "plan": {
+    "summary": "恢复 RATTATA 的两个特性槽，并退役自定义特性 AI_FOCUS_GUARD。",
+    "operations": [
+      {
+        "tool": "record.patch",
+        "target": "species:RATTATA",
+        "args_json": "{\"path\":[\"abilities\"],\"value\":[\"RUN_AWAY\",\"GUTS\"]}"
+      },
+      {
+        "tool": "record.remove",
+        "target": "abilities:AI_FOCUS_GUARD",
+        "args_json": "{}"
+      }
+    ],
+    "notes": [
+      "未写入文件。整组应用时先迁移特性槽，再检查剩余引用并退役特性；保留旧队伍所需定义。"
+    ]
+  },
+  "proposal": {
+    "summary": "恢复 RATTATA 的两个特性槽，并退役自定义特性 AI_FOCUS_GUARD。",
+    "drafts": [
+      {
+        "table": "species",
+        "id": "RATTATA",
+        "value": {
+          "name": "RATTATA",
+          "base_hp": 30,
+          "base_atk": 56,
+          "base_def": 35,
+          "base_speed": 72,
+          "base_spatk": 25,
+          "base_spdef": 35,
+          "types": [
+            "TYPE_NORMAL",
+            "TYPE_NORMAL"
+          ],
+          "catch_rate": 255,
+          "exp_yield": 57,
+          "flee_rate": 0,
+          "abilities": [
+            "RUN_AWAY",
+            "GUTS"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "FIELD",
+            "FIELD"
+          ],
+          "egg_cycles": 15,
+          "tmhm": [
+            2916302368,
+            8666626
+          ],
+          "cry": "RATTATA"
+        },
+        "revision": "8681d74023294c258d8bdfc0fa04e76655eefb95b775c7ab30355a656f9587d7",
+        "before": {
+          "name": "RATTATA",
+          "base_hp": 30,
+          "base_atk": 56,
+          "base_def": 35,
+          "base_speed": 72,
+          "base_spatk": 25,
+          "base_spdef": 35,
+          "types": [
+            "TYPE_NORMAL",
+            "TYPE_NORMAL"
+          ],
+          "catch_rate": 255,
+          "exp_yield": 57,
+          "flee_rate": 0,
+          "abilities": [
+            "AI_FOCUS_GUARD",
+            "NONE"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "FIELD",
+            "FIELD"
+          ],
+          "egg_cycles": 15,
+          "tmhm": [
+            2916302368,
+            8666626
+          ],
+          "cry": "RATTATA"
+        }
+      },
+      {
+        "table": "abilities",
+        "id": "AI_FOCUS_GUARD",
+        "value": {
+          "_studio_delete": true
+        },
+        "revision": "05e025de57fefa5fccc28ad2eb489b9dcdfa7d52de3ae8305a087624ea702127",
+        "before": {
+          "display": "FOCUS",
+          "description": "Raises special defense on entry.",
+          "on_entry": [
+            {
+              "stat": "sp_def",
+              "stages": 3
+            }
+          ]
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "未写入文件。整组应用时先迁移特性槽，再检查剩余引用并退役特性；保留旧队伍所需定义。"
+    ]
+  }
+}

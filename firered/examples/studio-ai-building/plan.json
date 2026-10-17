@@ -1,0 +1,14 @@
+{
+  "operations": [
+    {
+      "tool": "map.create",
+      "target": "Custom_Building_Review",
+      "args_json": "{\"template\": \"PalletTown\", \"width\": 20, \"height\": 20, \"fill\": 12289}"
+    },
+    {
+      "tool": "map.building",
+      "target": "Custom_Building_Review",
+      "args_json": "{\"prefab\": \"\\u771f\\u65b0\\u9547\\u4f4f\\u5b85\", \"rect\": [3, 3, 11, 9]}"
+    }
+  ]
+}

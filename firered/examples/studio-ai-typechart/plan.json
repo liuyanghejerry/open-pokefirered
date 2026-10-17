@@ -1,0 +1,19 @@
+{
+  "summary": "同组调整属性相克：火对草改为半伤（5），水对火改为无效（0）。",
+  "operations": [
+    {
+      "tool": "record.patch",
+      "target": "typechart:TYPE_FIRE",
+      "args_json": "{\"path\":[\"TYPE_GRASS\"],\"value\":5}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "typechart:TYPE_WATER",
+      "args_json": "{\"path\":[\"TYPE_FIRE\"],\"value\":0}"
+    }
+  ],
+  "notes": [
+    "已读取当前工具说明及 TYPE_FIRE、TYPE_WATER 两行；两项原值均为 20。",
+    "仅修改指定倍率，保留其他属性关系，不修改宝可梦或招式；未写入文件。"
+  ]
+}

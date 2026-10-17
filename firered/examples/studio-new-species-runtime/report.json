@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": true,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "New species + trainer + dialogue/NPC saved together; actual talk-triggered battle and victory, custom enemy identity, native template front/back/icon bytes, growth and TM compatibility. Independent display name and native cry-template sample/ID/rate are verified. Custom artwork and imported audio remain unverified.",
+  "custom_species": true
+}

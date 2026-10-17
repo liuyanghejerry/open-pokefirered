@@ -1,0 +1,19 @@
+{
+  "summary": "从 TACKLE 新建威力61的 CUSTOM_AI_ANIM，并制作独立动画，仅将原作 delay 从6帧改为9帧。",
+  "operations": [
+    {
+      "tool": "move.create",
+      "target": "CUSTOM_AI_ANIM",
+      "args_json": "{\"template\":\"TACKLE\",\"changes\":{\"power\":61}}"
+    },
+    {
+      "tool": "animation.program",
+      "target": "CUSTOM_AI_ANIM",
+      "args_json": "{\"enabled\":true,\"entry\":\"Move_TACKLE\",\"labels\":{\"Move_TACKLE\":[[\"loadspritegfx\",10135],[\"monbg\",1],[\"setalpha\",12,8],[\"createsprite\",\"gHorizontalLungeSpriteTemplate\",0,2,4,4],[\"delay\",9],[\"createsprite\",\"gBasicHitSplatSpriteTemplate\",0,2,0,0,1,2],[\"createvisualtask\",\"AnimTask_ShakeMon\",2,1,3,0,6,1],[\"playsewithpan\",132,63],[\"waitforvisualfinish\"],[\"clearmonbg\",1],[\"blendoff\"],[\"end\"]]},\"template\":\"TACKLE\"}"
+    }
+  ],
+  "notes": [
+    "已读取 TACKLE 当前原作程序，其余指令完整保留。",
+    "仅包含上述两项操作；不修改 CUSTOM_MANUAL_ANIM 未保存草稿或原作招式。"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Manual and Codex once-only Pokémon gift authoring with optional held item; party/PC/full retry, persisted claim, explicit givemon third operand and variable/hex/bounded levels.",
+  "verification": {
+    "backend_tests": 22,
+    "compiled_actual_codex_scene_tests": 5,
+    "native_regression_tests": 3,
+    "actual_codex": "ai/report.json",
+    "runtime": "runtime-verified/report.json",
+    "browser": "browser-verified/report.json",
+    "native_regression": "native-regression/report.json",
+    "current_build": "current-build/report.json",
+    "dialog_layout": "current-build/dialog-layout.json"
+  },
+  "test_content_not_added_to_source": true,
+  "limits": [
+    "The template creates a new script plus referenced text records; NPC binding is explicit via existing tools.",
+    "Nickname selection and egg gifts require separate script authoring; arbitrary gift/capture story parity is not established.",
+    "Whole-game content editing remains in progress."
+  ]
+}

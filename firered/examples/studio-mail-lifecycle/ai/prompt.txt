@@ -1,0 +1,1 @@
+使用 mail.create 新建邮件模板编号 1，九段正文依次为 HELLO、A、B、C、D、E、F、G、H。随后用 record.patch 把 trades:8 的 held_item 改为 FAB_MAIL、mail_num 改为 1。整组恰好三个操作，其他内容不变，不写文件。

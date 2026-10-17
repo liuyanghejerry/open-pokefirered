@@ -1,0 +1,18 @@
+{
+  "summary": "将 YOUNGSTER_BEN 的显示名称改为 ALEX，并将 TACKLE 的动画改为 EMBER。",
+  "operations": [
+    {
+      "tool": "record.patch",
+      "target": "trainers:YOUNGSTER_BEN",
+      "args_json": "{\"path\":[\"name\"],\"value\":\"ALEX\"}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "moves:TACKLE",
+      "args_json": "{\"path\":[\"animation\"],\"value\":\"EMBER\"}"
+    }
+  ],
+  "notes": [
+    "已读取当前工具及三条已有记录；仅修改指定字段，保留其他全部内容，不创建记录，未写入文件。"
+  ]
+}

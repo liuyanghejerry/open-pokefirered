@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "initial_saved_workspace_equals_previously_compiled_ai_scene": true,
+  "compiled_evidence": "../studio-assistant-focus/runtime/report.json",
+  "later_text_refinements_verified_by_content_api_and_reload": true
+}

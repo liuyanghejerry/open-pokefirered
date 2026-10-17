@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "whole_editor_complete": false,
+  "scope": "Manual NPC/dialogue creation on unsaved ordinary and independent cave map drafts, using the existing typed content tools and grouped draft lifecycle.",
+  "evidence": {
+    "two_scene_browser": "browser-current/report.json",
+    "save_receipts": "receipts.log",
+    "task_launch_regression": "launch.log"
+  },
+  "limits": [
+    "Browser scenes use tool-generated map drafts without a model call.",
+    "No engine behavior or original map art changes; native NPC/script execution was verified by existing authoring/runtime work."
+  ]
+}

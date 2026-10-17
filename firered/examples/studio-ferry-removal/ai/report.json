@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Actual unchanged11-operation Codex proposal migrates old port11 to new13, creates return routes/captain, deletes old port/routes/script/map and reserves11. Saved atomically in isolation; native ports and12 preserved."
+}

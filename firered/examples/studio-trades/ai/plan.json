@@ -1,0 +1,28 @@
+{
+  "summary": "修改 trades:8（INGAME_TRADE_SEEL）的收到种族、请求种族、昵称和原训练师名称。",
+  "operations": [
+    {
+      "tool": "record.patch",
+      "target": "trades:8",
+      "args_json": "{\"path\":[\"species\"],\"value\":\"PIKACHU\"}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "trades:8",
+      "args_json": "{\"path\":[\"requested_species\"],\"value\":\"RATTATA\"}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "trades:8",
+      "args_json": "{\"path\":[\"nickname\"],\"value\":\"SPARK\"}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "trades:8",
+      "args_json": "{\"path\":[\"ot_name\"],\"value\":\"ALICE\"}"
+    }
+  ],
+  "notes": [
+    "已读取 trades:8；四项修改放在同一方案，保留其他交换资料及其他记录，未写入文件。"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "id": "4370e820a5a04f2fac4df81cc1f9c8a1",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792062496,
+  "error": null,
+  "usage": {
+    "input_tokens": 237145,
+    "cached_input_tokens": 186880,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 449,
+    "reasoning_output_tokens": 0
+  },
+  "plan": {
+    "summary": "删除闲置动作序列 common/Studio_AI_RetiredMovement",
+    "operations": [
+      {
+        "tool": "record.remove",
+        "target": "movements:common/Studio_AI_RetiredMovement",
+        "args_json": "{}"
+      }
+    ],
+    "notes": [
+      "引用检查及只读预览通过，未发现阻止删除的引用。仅提议删除该序列，保留其他内容，未写入文件。"
+    ]
+  },
+  "proposal": {
+    "summary": "删除闲置动作序列 common/Studio_AI_RetiredMovement",
+    "drafts": [
+      {
+        "table": "movements",
+        "id": "common/Studio_AI_RetiredMovement",
+        "value": {
+          "_studio_delete": true
+        },
+        "revision": "7d9e009c3fac53e20c98c9b9b2bb28fbed6d93d73161156e970d35f2ea4f5fa6",
+        "before": [
+          "face_up",
+          "step_end"
+        ]
+      }
+    ],
+    "images": [],
+    "notes": [
+      "引用检查及只读预览通过，未发现阻止删除的引用。仅提议删除该序列，保留其他内容，未写入文件。"
+    ]
+  }
+}

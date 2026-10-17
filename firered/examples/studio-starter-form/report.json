@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "backend_tests": 3,
+  "browser": "browser/report.json",
+  "runtime": "runtime/report.json",
+  "real_codex": "ai/report.json",
+  "scope": "Dedicated form in three native ball scripts; species, level and confirmation generated/saved together. All slots, local draft preservation and rollback verified. Browser apply/undo/refresh/save, actual Codex starter.configure and actual game receipt/query verified.",
+  "limits": "Moves use growth learnset. Rival teams edited separately. Unrecognizable rewritten starter scripts require full script editor; this form targets native three-slot lab sequence."
+}

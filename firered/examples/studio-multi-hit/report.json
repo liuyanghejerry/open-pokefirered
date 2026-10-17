@@ -1,0 +1,44 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Native and authored sequential multi-hit resolution, real Codex five-operation creation and editor lifecycle, saved single/double runtime behavior.",
+  "baseline": {
+    "report": "before/report.json",
+    "passed": 1,
+    "failed": 5,
+    "expected_failure": true
+  },
+  "real_codex": "ai/report.json",
+  "editor_browser": "browser/report.json",
+  "compiled_actual_plan": {
+    "report": "runtime-delivery/report.json",
+    "tests": 10,
+    "source_assets_unchanged": true
+  },
+  "independent_count_oracle": "data.log",
+  "permanent_hit_and_playback_tests": "native-final.log",
+  "expanded_regression": {
+    "log": "battle-delivery.log",
+    "passed": 671,
+    "failed": 0,
+    "ignored": 3
+  },
+  "additional_failure_and_fix": {
+    "original_log": "battle-verified.log",
+    "diagnostic": "misty-diagnostic-text.log",
+    "isolated_pass": "misty-verified.log",
+    "cause": "Gym flow test attempted Misty interaction while Diana opening dialogue still owned input. Updated test to finish actual dialogue with A; no runtime interaction bypass or direct state clearing."
+  },
+  "current_build": "current-build/report.json",
+  "documentation": [
+    "../../docs/studio-content-tools.md",
+    "../../docs/firered-studio.md"
+  ],
+  "remaining": [
+    "Exhaustive original move/item/status interaction and RNG draw ordering parity.",
+    "Complete double-battle healthbox and replacement presentation timeline.",
+    "Arbitrary custom battle callbacks and the rest of the whole-game authoring audit."
+  ],
+  "no_user_saves_modified": true,
+  "no_deployment": true
+}

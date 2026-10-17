@@ -32,3 +32,19 @@ const b=Array(12*12).fill(0),house={width:5,height:5,cells:Array.from({length:25
 MT.building(b,{width:12,height:12,door_tiles:[99]},house,[1,1],[9,7],{layer:'tiles',protected:new Set()});assert.equal(b[7*12+5],99,'door stays centered');assert.equal(b.filter(v=>v===99).length,1,'door must not repeat');assert.equal(b[3*12+2],8,'repeat roof middle, never eave');assert.equal(b[7*12+9],25);
 
 console.log('Terrain passed: concave banks, whole-tree erase, event protection, resize stride, connected seeded maze, building doorway');
+// Whole maze generation must leave adjacent scenery untouched, including odd
+// origins where global forest snapping previously crossed the selection edge.
+const region=[3,3,16,14],seed=42,base=empty(22,20);base.blocks.fill(0x3008);
+const options={brush:'forest',floor:0x3001,seed};
+const forestMaze=T.mazeRegion(base,map,region,options,new Set(),MT);
+assert.deepEqual(forestMaze,T.mazeRegion(base,map,region,options,new Set(),MT));
+assert.notDeepEqual(forestMaze.blocks,T.mazeRegion(base,map,region,{...options,seed:43},new Set(),MT).blocks);
+for(let y=0;y<20;y++)for(let x=0;x<22;x++)if(x<3||x>16||y<3||y>14)assert.equal(forestMaze.blocks[y*22+x],base.blocks[y*22+x]);
+assert.throws(()=>T.mazeRegion(base,map,region,options,new Set([5*22+5]),MT),/事件/);
+assert.throws(()=>T.mazeRegion(base,map,[3,3,12,12],options,new Set(),MT),/树根/);
+// Trace the actual unblocked corridor cells, not only the abstract maze mask.
+const open=new Set();for(let y=3;y<=14;y++)for(let x=3;x<=16;x++)if(!(forestMaze.blocks[y*22+x]&0xc00))open.add(y*22+x);
+const queue2=[6*22+3],seen2=new Set(queue2);assert(open.has(queue2[0]));
+for(let n=0;n<queue2.length;n++)for(const j of [queue2[n]-22,queue2[n]+22,queue2[n]-1,queue2[n]+1])if(open.has(j)&&!seen2.has(j)){seen2.add(j);queue2.push(j);}
+assert(seen2.has(10*22+16),'forest entrance reaches exit through actual walkable cells');
+console.log('Maze region: deterministic seed, actual corridor reachability, odd-origin bounds and protected events passed.');

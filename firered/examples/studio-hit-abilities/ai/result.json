@@ -1,0 +1,40 @@
+{
+  "id": "b97078351ddb4362b33a27c97d928f13",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "任务未完成",
+  "created": 1792108985,
+  "error": "description 需要 1–32 个可显示字符",
+  "usage": {
+    "input_tokens": 203238,
+    "cached_input_tokens": 147584,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 529,
+    "reasoning_output_tokens": 0
+  },
+  "plan": {
+    "summary": "创建特性 AI_BATTLE_MOMENTUM，并将 RATTATA 和 MAGIKARP 的特性槽设为 AI_BATTLE_MOMENTUM、NONE。",
+    "operations": [
+      {
+        "tool": "ability.create",
+        "target": "AI_BATTLE_MOMENTUM",
+        "args_json": "{\"value\":{\"display\":\"MOMENTUM\",\"description\":\"Stats grow after real move damage.\",\"on_entry\":[],\"on_damage_taken\":[{\"stat\":\"defense\",\"stages\":1}],\"on_damage_dealt\":[{\"stat\":\"attack\",\"stages\":1}]}}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "species:RATTATA",
+        "args_json": "{\"path\":[\"abilities\"],\"value\":[\"AI_BATTLE_MOMENTUM\",\"NONE\"]}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "species:MAGIKARP",
+        "args_json": "{\"path\":[\"abilities\"],\"value\":[\"AI_BATTLE_MOMENTUM\",\"NONE\"]}"
+      }
+    ],
+    "notes": [
+      "仅包含指定的受伤后防御提升和造成伤害后攻击提升，无其他效果。",
+      "共3个操作；未写入文件。"
+    ]
+  }
+}

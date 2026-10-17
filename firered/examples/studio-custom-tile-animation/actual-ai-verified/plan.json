@@ -1,0 +1,25 @@
+{
+  "summary": "将未保存素材的 moving 图块设为三帧地图动画，保留第0帧及其他所有手工修改。",
+  "operations": [
+    {
+      "tool": "assets.tile-animation",
+      "target": "custom_tile_lights",
+      "args_json": "{\"tile\":\"moving\",\"frames\":3,\"period\":4,\"phase\":1}"
+    },
+    {
+      "tool": "assets.paint-tile-frame",
+      "target": "custom_tile_lights",
+      "args_json": "{\"tile\":\"moving\",\"frame\":1,\"color\":2,\"rect\":[0,0,7,7]}"
+    },
+    {
+      "tool": "assets.paint-tile-frame",
+      "target": "custom_tile_lights",
+      "args_json": "{\"tile\":\"moving\",\"frame\":2,\"color\":3,\"rect\":[0,0,7,7]}"
+    }
+  ],
+  "notes": [
+    "保留 moving 第0帧、static_twin 的全部手改像素，以及其他地砖、组合和配色。",
+    "动画装入地图后播放；已有地图需重新装入素材以更新快照。",
+    "仅提供审阅方案，不写文件。"
+  ]
+}

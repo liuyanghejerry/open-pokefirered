@@ -1,0 +1,250 @@
+{
+  "id": "d1e51adfe37f49f08848b771f5a084c5",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792063657,
+  "error": null,
+  "usage": {
+    "input_tokens": 144562,
+    "cached_input_tokens": 90368,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 639,
+    "reasoning_output_tokens": 0
+  },
+  "plan": {
+    "summary": "创建 Studio Spark 进化石，并将皮卡丘的唯一进化条件改为使用该道具进化为雷丘。",
+    "operations": [
+      {
+        "tool": "item.create",
+        "target": "CUSTOM_AI_EVOSTONE",
+        "args_json": "{\"template\":\"THUNDER_STONE\",\"changes\":{\"display\":\"Studio Spark\"}}"
+      },
+      {
+        "tool": "growth.replace",
+        "target": "PIKACHU",
+        "args_json": "{\"value\":{\"rate\":\"GROWTH_MEDIUM_FAST\",\"learnset\":[{\"level\":1,\"move\":\"THUNDER_SHOCK\"},{\"level\":1,\"move\":\"GROWL\"},{\"level\":6,\"move\":\"TAIL_WHIP\"},{\"level\":8,\"move\":\"THUNDER_WAVE\"},{\"level\":11,\"move\":\"QUICK_ATTACK\"},{\"level\":15,\"move\":\"DOUBLE_TEAM\"},{\"level\":20,\"move\":\"SLAM\"},{\"level\":26,\"move\":\"THUNDERBOLT\"},{\"level\":33,\"move\":\"AGILITY\"},{\"level\":41,\"move\":\"THUNDER\"},{\"level\":50,\"move\":\"LIGHT_SCREEN\"}],\"evolutions\":[{\"kind\":\"EVO_ITEM\",\"param\":\"ITEM_CUSTOM_AI_EVOSTONE\",\"to\":\"RAICHU\"}],\"machines\":[1,6,10,16,17,18,21,23,24,25,27,28,31,32,34,42,43,44,45,54,55,56],\"egg_moves\":[],\"tutors\":[0,2,3,4,5,6,7,11,14]}}"
+      }
+    ],
+    "notes": [
+      "保留读取到的经验曲线、等级招式、技能机、遗传招式和教学列表。仅返回提案，未写入文件。"
+    ]
+  },
+  "proposal": {
+    "summary": "创建 Studio Spark 进化石，并将皮卡丘的唯一进化条件改为使用该道具进化为雷丘。",
+    "drafts": [
+      {
+        "table": "items",
+        "id": "CUSTOM_AI_EVOSTONE",
+        "value": {
+          "name": "CUSTOM_AI_EVOSTONE",
+          "display": "Studio Spark",
+          "price": 2100,
+          "battle_usage": 0,
+          "item_type": "PARTY_MENU",
+          "field_use_func": "FieldUseFunc_EvoItem",
+          "pocket": "ITEMS",
+          "description": "A peculiar stone that makes certain\nspecies of POKéMON evolve.\nIt has a thunderbolt pattern.",
+          "icon": "thunder_stone",
+          "behavior": "THUNDER_STONE"
+        },
+        "revision": "new",
+        "before": null
+      },
+      {
+        "table": "growth",
+        "id": "PIKACHU",
+        "value": {
+          "rate": "GROWTH_MEDIUM_FAST",
+          "learnset": [
+            {
+              "level": 1,
+              "move": "THUNDER_SHOCK"
+            },
+            {
+              "level": 1,
+              "move": "GROWL"
+            },
+            {
+              "level": 6,
+              "move": "TAIL_WHIP"
+            },
+            {
+              "level": 8,
+              "move": "THUNDER_WAVE"
+            },
+            {
+              "level": 11,
+              "move": "QUICK_ATTACK"
+            },
+            {
+              "level": 15,
+              "move": "DOUBLE_TEAM"
+            },
+            {
+              "level": 20,
+              "move": "SLAM"
+            },
+            {
+              "level": 26,
+              "move": "THUNDERBOLT"
+            },
+            {
+              "level": 33,
+              "move": "AGILITY"
+            },
+            {
+              "level": 41,
+              "move": "THUNDER"
+            },
+            {
+              "level": 50,
+              "move": "LIGHT_SCREEN"
+            }
+          ],
+          "evolutions": [
+            {
+              "kind": "EVO_ITEM",
+              "param": "ITEM_CUSTOM_AI_EVOSTONE",
+              "to": "RAICHU"
+            }
+          ],
+          "machines": [
+            1,
+            6,
+            10,
+            16,
+            17,
+            18,
+            21,
+            23,
+            24,
+            25,
+            27,
+            28,
+            31,
+            32,
+            34,
+            42,
+            43,
+            44,
+            45,
+            54,
+            55,
+            56
+          ],
+          "egg_moves": [],
+          "tutors": [
+            0,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            11,
+            14
+          ]
+        },
+        "revision": "cc9dfa7a9c80e52249fe0a3b62cb08c65e8e110370ec58666327c673ba50cfe4",
+        "before": {
+          "rate": "GROWTH_MEDIUM_FAST",
+          "learnset": [
+            {
+              "level": 1,
+              "move": "THUNDER_SHOCK"
+            },
+            {
+              "level": 1,
+              "move": "GROWL"
+            },
+            {
+              "level": 6,
+              "move": "TAIL_WHIP"
+            },
+            {
+              "level": 8,
+              "move": "THUNDER_WAVE"
+            },
+            {
+              "level": 11,
+              "move": "QUICK_ATTACK"
+            },
+            {
+              "level": 15,
+              "move": "DOUBLE_TEAM"
+            },
+            {
+              "level": 20,
+              "move": "SLAM"
+            },
+            {
+              "level": 26,
+              "move": "THUNDERBOLT"
+            },
+            {
+              "level": 33,
+              "move": "AGILITY"
+            },
+            {
+              "level": 41,
+              "move": "THUNDER"
+            },
+            {
+              "level": 50,
+              "move": "LIGHT_SCREEN"
+            }
+          ],
+          "evolutions": [
+            {
+              "kind": "EVO_ITEM",
+              "param": "ITEM_THUNDER_STONE",
+              "to": "RAICHU"
+            }
+          ],
+          "machines": [
+            1,
+            6,
+            10,
+            16,
+            17,
+            18,
+            21,
+            23,
+            24,
+            25,
+            27,
+            28,
+            31,
+            32,
+            34,
+            42,
+            43,
+            44,
+            45,
+            54,
+            55,
+            56
+          ],
+          "egg_moves": [],
+          "tutors": [
+            0,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            11,
+            14
+          ]
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "保留读取到的经验曲线、等级招式、技能机、遗传招式和教学列表。仅返回提案，未写入文件。"
+    ]
+  }
+}

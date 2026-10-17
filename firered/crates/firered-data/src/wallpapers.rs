@@ -12,6 +12,45 @@ const WALLPAPERS_BIN: &[u8] = include_bytes!("../../../assets/wallpapers.bin");
 
 /// Raster width of every wallpaper sheet (4 tile columns).
 pub const WALLPAPER_W: u32 = 64;
+pub const NAMES: [&str; 16] = ["forest","city","desert","savanna","crag","volcano","snow","cave","beach","seafloor","river","sky","stars","pokecenter","tiles","simple"];
+const PLANES: [&[u8];16] = [
+    include_bytes!("../../../assets/pokemon_storage/wallpapers/forest.bin"),
+    include_bytes!("../../../assets/pokemon_storage/wallpapers/city.bin"),
+    include_bytes!("../../../assets/pokemon_storage/wallpapers/desert.bin"),
+    include_bytes!("../../../assets/pokemon_storage/wallpapers/savanna.bin"),
+    include_bytes!("../../../assets/pokemon_storage/wallpapers/crag.bin"),
+    include_bytes!("../../../assets/pokemon_storage/wallpapers/volcano.bin"),
+    include_bytes!("../../../assets/pokemon_storage/wallpapers/snow.bin"),
+    include_bytes!("../../../assets/pokemon_storage/wallpapers/cave.bin"),
+    include_bytes!("../../../assets/pokemon_storage/wallpapers/beach.bin"),
+    include_bytes!("../../../assets/pokemon_storage/wallpapers/seafloor.bin"),
+    include_bytes!("../../../assets/pokemon_storage/wallpapers/river.bin"),
+    include_bytes!("../../../assets/pokemon_storage/wallpapers/sky.bin"),
+    include_bytes!("../../../assets/pokemon_storage/wallpapers/stars.bin"),
+    include_bytes!("../../../assets/pokemon_storage/wallpapers/pokecenter.bin"),
+    include_bytes!("../../../assets/pokemon_storage/wallpapers/tiles.bin"),
+    include_bytes!("../../../assets/pokemon_storage/wallpapers/simple.bin"),
+];
+
+/// Complete 20x18 tilemap plane; indexed atlas geometry stays separate.
+pub fn plane(index:u8)->&'static [u8]{
+    let index=if index<16{index as usize}else{0};
+    crate::studio_screen_art::layer(&format!("storage_wallpaper_{}",NAMES[index])).unwrap_or(PLANES[index])
+}
+
+/// Global full-screen overrides retain priority over per-wallpaper artwork.
+pub fn background(index:u8)->&'static [u8]{
+    if let Some(global)=crate::studio_screen_art::layer("storage_bg"){return global}
+    static BACKGROUNDS:[OnceLock<Vec<u8>>;16]=[const {OnceLock::new()};16];
+    let index=if index<16{index as usize}else{0};
+    BACKGROUNDS[index].get_or_init(||{
+        let mut output=vec![0;240*160*4];let wall=plane(index as u8);
+        for y in 0..144{for x in 0..160{let src=(y*160+x)*4;let dst=((y+16)*240+x+80)*4;if wall[src+3]!=0{output[dst..dst+4].copy_from_slice(&wall[src..src+4]);}}}
+        let interface=include_bytes!("../../../assets/pokemon_storage/interface_base.bin");
+        for (dst,src) in output.chunks_exact_mut(4).zip(interface.chunks_exact(4)){if src[3]!=0{dst.copy_from_slice(src);}}
+        output
+    })
+}
 
 #[derive(Debug, Clone)]
 pub struct Wallpaper {
@@ -85,5 +124,14 @@ mod tests {
             assert!((32..=64).contains(&w.h));
             assert!(!pixels(w).is_empty());
         }
+    }
+    #[test]
+    fn complete_native_planes_and_default_screen_are_preserved() {
+        let canonical=|raw:&[u8]|raw.chunks_exact(4).flat_map(|p|if p[3]==0{[0,0,0,0]}else{[p[0],p[1],p[2],p[3]]}).collect::<Vec<_>>();
+        let native=include_bytes!("../../../assets/pokemon_storage/screen_base.bin");
+        assert_eq!(canonical(background(0)),canonical(native));
+        let mut screens=std::collections::HashSet::new();
+        for index in 0..16 {assert_eq!(plane(index).len(),160*144*4);assert_eq!(background(index).len(),240*160*4);assert!(screens.insert(canonical(background(index))),"wallpaper {index} must be distinct");}
+        assert_eq!(background(255),background(0));assert_eq!(plane(255),plane(0));
     }
 }

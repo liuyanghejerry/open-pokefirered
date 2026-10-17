@@ -1,0 +1,5 @@
+frame.waitForFunction: Timeout 60000ms exceeded.
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_current_build_browser.cjs:13:15 {
+  log: [],
+  name: 'TimeoutError'
+}

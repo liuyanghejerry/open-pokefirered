@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Real worker proposes one asset deletion, no pre-save writes; unchanged proposal removes only target in isolated library."
+}

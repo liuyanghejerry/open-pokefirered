@@ -1,0 +1,14 @@
+{
+  "summary": "仅将 PREVIEW_AI_MOUSE 的 base_hp 从80调整为90。",
+  "operations": [
+    {
+      "tool": "record.patch",
+      "target": "species:PREVIEW_AI_MOUSE",
+      "args_json": "{\"path\":[\"base_hp\"],\"value\":90}"
+    }
+  ],
+  "notes": [
+    "附图为 PREVIEW_AI_MOUSE 在室内洞穴固定场景中的真实引擎出场预览，第73帧可见独立换色角色；采样静帧不能证明完整动作或音效。",
+    "保留图片绑定、颜色、身份、RATTATA模板及其他数值，不修改秘传技参数；本方案未应用、未写文件。"
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "passed": true,
+  "errors": [],
+  "ordinary": {
+    "map": "PalletTown",
+    "limit": 1024,
+    "metatiles": {
+      "primary_defined": 640,
+      "secondary_defined": 89,
+      "native_end": 729,
+      "terrain_extra": 0,
+      "mounted": 0,
+      "custom_start": 1024,
+      "free": 295,
+      "visible_native": 98,
+      "visible_total": 98
+    },
+    "tiles": {
+      "native_defined": 720,
+      "reserved_end": 720,
+      "animation_reserved": 70,
+      "compiled_total": 720,
+      "free": 304
+    },
+    "palettes": {
+      "limit": 13,
+      "native_or_overridden_banks": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "compiled_allocated_banks": [],
+      "color_remapped_assets": []
+    },
+    "mounts": [],
+    "fits": true,
+    "errors": [],
+    "notes": [
+      "可见使用量不包含剧情换图块等动态引用，不能据此直接删除素材。",
+      "原生元瓦片编号和动画写入位置需要保留。"
+    ]
+  },
+  "pending": {
+    "map": "PalletTown",
+    "limit": 1024,
+    "metatiles": {
+      "primary_defined": 640,
+      "secondary_defined": 89,
+      "native_end": 729,
+      "terrain_extra": 0,
+      "mounted": 0,
+      "custom_start": 1024,
+      "free": 295,
+      "visible_native": 1,
+      "visible_total": 1
+    },
+    "tiles": {
+      "native_defined": 720,
+      "reserved_end": 720,
+      "animation_reserved": 70,
+      "compiled_total": 720,
+      "free": 304
+    },
+    "palettes": {
+      "limit": 13,
+      "native_or_overridden_banks": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "compiled_allocated_banks": [],
+      "color_remapped_assets": []
+    },
+    "mounts": [],
+    "fits": true,
+    "errors": [],
+    "notes": [
+      "可见使用量不包含剧情换图块等动态引用，不能据此直接删除素材。",
+      "原生元瓦片编号和动画写入位置需要保留。"
+    ]
+  },
+  "source_cave": true,
+  "narrow_desktop": true,
+  "no_save_requests": true
+}

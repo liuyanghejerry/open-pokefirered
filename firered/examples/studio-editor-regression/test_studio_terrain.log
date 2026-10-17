@@ -1,0 +1,2 @@
+Terrain passed: concave banks, whole-tree erase, event protection, resize stride, connected seeded maze, building doorway
+Maze region: deterministic seed, actual corridor reachability, odd-origin bounds and protected events passed.

@@ -1,0 +1,6 @@
+test_region_preview_preserves_native_pixels_on_long_routes (test_studio_regions.RegionTests.test_region_preview_preserves_native_pixels_on_long_routes) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 2.586s
+
+OK

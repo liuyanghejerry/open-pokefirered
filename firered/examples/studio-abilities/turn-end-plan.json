@@ -1,0 +1,18 @@
+{
+  "summary": "创建登场时自身特防提升三级的 FOCUS 特性，并设置小拉达的两个特性槽。",
+  "operations": [
+    {
+      "tool": "ability.create",
+      "target": "AI_FOCUS_GUARD",
+      "args_json": "{\"value\": {\"display\": \"FOCUS\", \"description\": \"Raises special defense on entry.\", \"on_entry\": [{\"stat\": \"sp_def\", \"stages\": 3}], \"on_turn_end\": [{\"stat\": \"speed\", \"stages\": 2}]}}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "species:RATTATA",
+      "args_json": "{\"path\":[\"abilities\"],\"value\":[\"AI_FOCUS_GUARD\",\"NONE\"]}"
+    }
+  ],
+  "notes": [
+    "仅生成两个提案操作，未写入文件。"
+  ]
+}

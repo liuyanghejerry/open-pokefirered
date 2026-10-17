@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "records": [
+    {
+      "table": "events",
+      "id": "Custom_Mon_Gift",
+      "revision": "new"
+    },
+    {
+      "table": "scripts",
+      "id": "Studio_Context_B",
+      "revision": "new"
+    },
+    {
+      "table": "texts",
+      "id": "Studio_Context_B_Text",
+      "revision": "new"
+    }
+  ]
+}

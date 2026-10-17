@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Real isolated backend: fixed shared-caption navigation, deletion unavailable, actual Codex apply/undo/save, manual undo/redo/save/reload, over-wide text rejection without source mutation and corrected save."
+}

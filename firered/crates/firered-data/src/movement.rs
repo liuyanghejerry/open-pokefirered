@@ -135,6 +135,8 @@ pub enum Instruction {
     /// `disable_anim` / `restore_anim`: hold / resume the sprite animation
     /// (`sprite->animPaused`); the sapphire thief falls inside a held anim.
     AnimPaused(bool),
+    /// Keep the object facing its current direction while scripted steps move it.
+    FacingLocked(bool),
     /// `emote_*`: the bubble goes up; the sequence runs on.
     Emote(Emote),
     /// `face_player` / `face_away_player` / `face_original_direction`.
@@ -332,6 +334,8 @@ impl Instruction {
         if name == "set_visible" {
             return Some(SetVisible(true));
         }
+        if name == "lock_facing_direction" { return Some(FacingLocked(true)); }
+        if name == "unlock_facing_direction" { return Some(FacingLocked(false)); }
         if name == "disable_anim" {
             return Some(AnimPaused(true));
         }
@@ -506,6 +510,20 @@ mod tests {
         assert_eq!(Instruction::Delay(16).frames(), 16);
         assert_eq!(Instruction::Delay(48).frames(), 48);
         assert_eq!(Instruction::Face(Dir::Up).frames(), 0, "a turn is instant");
+    }
+
+    #[test]
+    fn facing_lock_and_all_extracted_actions_are_recognized() {
+        assert_eq!(Instruction::parse("lock_facing_direction"), Some(Instruction::FacingLocked(true)));
+        assert_eq!(Instruction::parse("unlock_facing_direction"), Some(Instruction::FacingLocked(false)));
+        let doc: serde_json::Value = serde_json::from_str(MOVEMENTS_JSON).unwrap();
+        for sequence in doc["common"].as_object().unwrap().values().chain(
+            doc["maps"].as_object().unwrap().values().flat_map(|m| m.as_object().unwrap().values())) {
+            for name in sequence.as_array().unwrap() {
+                let name = name.as_str().unwrap();
+                assert!(Instruction::parse(name).is_some(), "unsupported extracted action: {name}");
+            }
+        }
     }
 
     /// The instruction names parse the way `asm/macros/movement.inc` spells

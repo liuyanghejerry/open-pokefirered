@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Saved item, texts, one-time gift script and NPC binding execute through actual dialogue. Full stack refuses without setting claim flag; retry grants two custom items; repeated interaction and actual save-file reload prevent another claim, including after making room. Saved map-entry script parameter moves the NPC to (7,15) after reload. Player control is restored. Other gift/reward mechanics are outside this fixture.",
+  "gift_npc": true
+}

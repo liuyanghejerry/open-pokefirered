@@ -1,0 +1,20 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "AI image attachment from region overview and player Town Map; review/apply/undo on current unsaved drafts",
+  "backend_tests": 24,
+  "live_codex_verification": "live-ui/report.json",
+  "main_replay_verification": "main-ui/report.json",
+  "async_capture_guards": "guards.json",
+  "cache_regression": "cache-regression.log",
+  "source_assets_unchanged": true,
+  "main_server_port": 8081,
+  "limits": [
+    "Current editor viewport only, not an assembled full-world or game runtime screenshot",
+    "128 visible maps and2048 pixels per edge, existing1.5MB image and2MB context limits",
+    "Region art is static; hidden NPC state, movement, collision, travel and runtime connectivity still require playtesting",
+    "Labels, selected connection lines and Town Map grid are editor overlays",
+    "Live Codex tested region.place and world.paint with apply/undo; not every region editing command or all layouts",
+    "Diagnostic yellow NPC is a test asset, not final game artwork"
+  ]
+}

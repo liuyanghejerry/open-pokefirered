@@ -1,0 +1,84 @@
+E127.0.0.1 - - [16/Oct/2026 05:53:11] "GET /api/studio/record?table=species&id=1 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 05:53:11] "POST /api/studio/save-record HTTP/1.1" 403 -
+127.0.0.1 - - [16/Oct/2026 05:53:11] "POST /api/studio/save-record HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 05:53:11] "POST /api/studio/save-record HTTP/1.1" 409 -
+127.0.0.1 - - [16/Oct/2026 05:53:11] "GET /studio/ HTTP/1.1" 200 -
+.E...E
+======================================================================
+ERROR: test_event_positions_must_remain_inside_map (test_firered_studio.StudioTests.test_event_positions_must_remain_inside_map)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_firered_studio.py", line 95, in test_event_positions_must_remain_inside_map
+    with self.assertRaises(ValueError):studio.save_record('events','PalletTown',value,studio.revision(raw))
+                                       ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 387, in save_record
+    studio_heal_locations.validate_scopes(__import__(__name__),{**(scope_overrides or {}),(table,key):value})
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 67, in validate_scopes
+    effective=rows(studio,overrides)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 8, in rows
+    result=copy.deepcopy(studio.table_root('heal-locations')[3])
+                         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 95, in table_root
+    raw = path.read_bytes() if path.exists() or table!='map-settings' else b'{"version":1,"maps":{}}\n'
+          ~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 778, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/tmp_t792z6k/assets/heal_locations.json'
+
+======================================================================
+ERROR: test_map_paint_preserves_other_bits_and_protects_event_collision (test_firered_studio.StudioTests.test_map_paint_preserves_other_bits_and_protects_event_collision)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_firered_studio.py", line 67, in test_map_paint_preserves_other_bits_and_protects_event_collision
+    revision=studio.save_map('PalletTown',blocks,doc['revision'])
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 720, in save_map
+    studio_heal_locations.validate_scopes(__import__(__name__),{**(heal_values or {}),('maps',name):value})
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 67, in validate_scopes
+    effective=rows(studio,overrides)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_heal_locations.py", line 8, in rows
+    result=copy.deepcopy(studio.table_root('heal-locations')[3])
+                         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 95, in table_root
+    raw = path.read_bytes() if path.exists() or table!='map-settings' else b'{"version":1,"maps":{}}\n'
+          ~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 778, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/tmpobcjapm8/assets/heal_locations.json'
+
+======================================================================
+ERROR: test_shared_file_revision_prevents_species_move_lost_update (test_firered_studio.StudioTests.test_shared_file_revision_prevents_species_move_lost_update)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_firered_studio.py", line 38, in test_shared_file_revision_prevents_species_move_lost_update
+    studio.save_record('moves','1',moves['value'],moves['revision'])
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 410, in save_record
+    if table=='moves':return studio_moves.save(__import__(__name__),key,value,expected)
+                             ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_moves.py", line 75, in save
+    value=normalize_animation(studio,value)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_moves.py", line 53, in normalize_animation
+    document=json.loads((studio.ROOT/'assets/move_anims.json').read_text());entries=document['moves']
+                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 788, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/tmpgjlkl1xp/assets/move_anims.json'
+
+----------------------------------------------------------------------
+Ran 7 tests in 2.102s
+
+FAILED (errors=3)

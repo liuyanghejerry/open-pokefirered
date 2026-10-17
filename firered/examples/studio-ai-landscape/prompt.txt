@@ -1,0 +1,5 @@
+请先读取当前工具和 PalletTown 兼容预制件，生成方案，不写文件。
+创建 Custom_AI_Landscape，使用 PalletTown 素材，32×28 格，填充原始 block 0x3001。
+用 map.building 将“真新镇住宅”拉伸到矩形 [2,2,10,8]。
+用 map.maze 在 [3,12,24,24] 创建森林迷宫，seed=42，floor=1。
+三项放在同一方案中。保留矩形以外的地面；不加角色、传送、地区绑定或图片。

@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "whole_editor_complete": false,
+  "scope": "Per-tab restoration of displayed unapplied proposals independent of volatile server jobs; keep current draft conflict validation and applied-group save lifecycle.",
+  "evidence": {
+    "owned_editor_lifecycle": "browser-current/report.json",
+    "storage_faults": "storage-report.json",
+    "save_receipts": "receipts.log",
+    "history_regression": "history.log",
+    "task_recovery_regression": "recovery.log"
+  },
+  "limits": [
+    "Per-tab session storage; not cross-tab/project-long-term version history.",
+    "Rendered preview images omitted from snapshots; complete before/after editable values and image-generation request descriptions retained.",
+    "Browser quota or blocked storage may prevent snapshot persistence; current page shows explicit warning."
+  ]
+}

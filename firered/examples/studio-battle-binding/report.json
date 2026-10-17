@@ -1,0 +1,26 @@
+{
+  "complete": true,
+  "implemented": [
+    "lossless native viewport copy into multi-palette prefab",
+    "editor bind/unbind with draft undo/redo",
+    "AI assets.bind-battle-background",
+    "opaque 15x10 validation and unique terrain ownership",
+    "runtime decode with layers/flips and edge-extended shake margins",
+    "saved custom preview and native fallback"
+  ],
+  "verified": {
+    "backend": "5 tests in test_studio_battle_art.py; all 20 native viewports match byte-for-byte",
+    "browser": "test_studio_battle_binding_browser.cjs passed; save mocked with real Python validation",
+    "rust": "studio_battle_art test passed; 13 battle_bg regressions passed",
+    "build": {
+      "running": false,
+      "phase": "试玩已更新",
+      "error": null
+    },
+    "real_codex": "ai-result.json: two exact copy/bind operations saved unchanged in an isolated project",
+    "runtime": "runtime-report.json: 25,081 matching background pixels in actual NPC battle; dialogue/victory/control release; source assets unchanged",
+    "visual_review": "battle.png inspected: authored recolor visible, sprites and interface intact"
+  },
+  "remaining": [],
+  "scope": "global native-terrain replacement; no arbitrary per-map new terrain identifier"
+}

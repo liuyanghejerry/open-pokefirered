@@ -17,6 +17,9 @@
 use serde::Deserialize;
 use std::sync::OnceLock;
 
+#[path = "studio_audio.rs"]
+mod studio_audio;
+
 const SONGS_JSON: &str = include_str!("../../../assets/sfx/songs.json");
 
 /// Ids below this are the SE bank; 256 and up are music (decomp
@@ -192,12 +195,12 @@ pub fn count() -> usize {
 
 /// The table entry for a `PlaySE` / `PlayBGM` id.
 pub fn lookup(id: u16) -> Option<&'static SongName> {
-    table().get(id as usize).filter(|s| s.id == id)
+    bound_names().iter().find(|s|s.id==id).or_else(||table().get(id as usize).filter(|s| s.id == id)).or_else(||studio_audio::names().iter().find(|s|s.id==id))
 }
 
 /// The entry whose FRLG constant is `name` (`"SE_SELECT"`).
 pub fn lookup_name(name: &str) -> Option<&'static SongName> {
-    table().iter().find(|s| s.name == name)
+    bound_names().iter().chain(table()).chain(studio_audio::names()).find(|s| s.name == name)
 }
 
 /// `"SE_SELECT"` — or the placeholder the debug traces use for an id the
@@ -207,6 +210,7 @@ pub fn name_of(id: u16) -> &'static str {
 }
 
 pub fn id_of(name: &str) -> Option<u16> {
+    if name=="MUS_NONE" {return Some(MUS_NONE);}
     lookup_name(name).map(|s| s.id)
 }
 
@@ -457,8 +461,10 @@ pub fn se_files() -> &'static [RenderedSe] {
 }
 
 /// The rendered SE with the table's `id` — what a `PlaySE` request can sound.
+pub fn authored_effects() -> &'static [RenderedSe] {studio_audio::effects()}
+
 pub fn se_for(id: u16) -> Option<&'static RenderedSe> {
-    se_files().iter().find(|s| s.id == id)
+    bound_effects().iter().chain(se_files()).chain(studio_audio::effects()).find(|s| s.id == id)
 }
 
 /// Whether `id`'s cue loops until stopped (M556): `PlaySE(SE_LOW_HEALTH)`
@@ -481,7 +487,7 @@ pub fn rendered_se_labels() -> Vec<&'static str> {
 
 /// One rendered SE's WAV bytes.
 pub fn wav(label: &str) -> Option<&'static [u8]> {
-    SE_FILES.iter().find(|s| s.label == label).map(|s| s.wav)
+    bound_wav(label).or_else(||SE_FILES.iter().find(|s| s.label == label).map(|s| s.wav)).or_else(||studio_audio::wav(label))
 }
 
 /// A parsed WAV header plus its PCM payload.
@@ -600,19 +606,20 @@ pub fn music_loops() -> &'static [MusicLoop] {
 
 /// The loop whose `MUS_*` id is `id` — what a `PlayBGM` request can sound.
 pub fn music_for(id: u16) -> Option<&'static MusicLoop> {
-    music_loops().iter().find(|m| m.id == id)
+    bound_music().iter().chain(music_loops()).chain(studio_audio::music()).find(|m| m.id == id)
 }
 
 pub fn music_loop_of(label: &str) -> Option<&'static MusicLoop> {
-    music_loops().iter().find(|m| m.label == label)
+    bound_music().iter().chain(music_loops()).chain(studio_audio::music()).find(|m| m.label == label)
 }
 
 /// One rendered loop's WAV bytes: the row's `file`, looked up in the embedded
 /// table (M1071 — the table holds one entry a *file*, so two labels whose rows
 /// name the same one get the same bytes, embedded once).
 pub fn music_wav(label: &str) -> Option<&'static [u8]> {
+    if let Some(raw)=bound_wav(label){return Some(raw);}
     let file = music_loop_of(label)?.file.as_str();
-    MUSIC_FILES.iter().find(|m| m.file == file).map(|m| m.wav)
+    MUSIC_FILES.iter().find(|m| m.file == file).map(|m| m.wav).or_else(||studio_audio::wav(label))
 }
 
 /// The songs the size guardrail could not hold, with the converter's reason
@@ -723,6 +730,8 @@ pub fn parse_wav(bytes: &'static [u8]) -> Option<Wav> {
 
 #[cfg(test)]
 mod tests {
+    #[test] fn silence_token_resolves_without_becoming_a_song(){assert_eq!(super::id_of("MUS_NONE"),Some(super::MUS_NONE));assert!(super::lookup(super::MUS_NONE).is_none());}
+
     use super::*;
 
     /// The `SE_*` name the tests pass around, as an id (`sfx_id_of` keeps the
@@ -1415,4 +1424,45 @@ mod bfp_tests {
         assert!(snr > 30.0, "the codec's SNR is {snr:.1} dB");
         assert_eq!(ENC.len() * 8 / (frames * 2), 6, "6.5 bits a sample, floored");
     }
+}
+
+
+fn bound_wav(label: &str) -> Option<&'static [u8]> {
+    let native=table().iter().find(|s|s.label==label)?;
+    let source=studio_audio::bound_source(native.name)?;
+    let authored=studio_audio::names().iter().find(|s|s.name==source)?;
+    studio_audio::wav(authored.label)
+}
+
+fn bound_names() -> &'static [SongName] {
+    static CACHE: OnceLock<Vec<SongName>>=OnceLock::new();
+    CACHE.get_or_init(||table().iter().filter_map(|native|{
+        let source=studio_audio::bound_source(native.name)?;
+        let authored=studio_audio::names().iter().find(|s|s.name==source)?;
+        Some(SongName{frames:authored.frames,..*native})
+    }).collect())
+}
+
+/// A replacement fanfare holds for its new sample duration; original tables stay intact.
+pub fn bound_audio_frames(id:u16)->Option<u32>{bound_names().iter().find(|s|s.id==id).map(|s|s.frames)}
+
+fn bound_music() -> &'static [MusicLoop] {
+    static CACHE: OnceLock<Vec<MusicLoop>>=OnceLock::new();
+    CACHE.get_or_init(||music_index().iter().filter_map(|native|{
+        let source=studio_audio::bound_source(&native.name)?;
+        let mut row=studio_audio::music().iter().find(|s|s.name==source)?.clone();
+        row.id=native.id;row.name=native.name.clone();row.label=native.label.clone();row.volume=native.volume;
+        Some(row)
+    }).collect())
+}
+
+fn bound_effects() -> &'static [RenderedSe] {
+    static CACHE: OnceLock<Vec<RenderedSe>>=OnceLock::new();
+    CACHE.get_or_init(||se_files().iter().filter_map(|native|{
+        let source=studio_audio::bound_source(&native.name)?;
+        let mut row=studio_audio::effects().iter().find(|s|s.name==source)?.clone();
+        row.id=native.id;row.name=native.name.clone();row.label=native.label.clone();row.player=native.player;row.volume=native.volume;row.voicegroup=native.voicegroup;row.loops=native.loops;
+        row.loop_seconds=if native.loops{row.seconds}else{0.0};
+        Some(row)
+    }).collect())
 }

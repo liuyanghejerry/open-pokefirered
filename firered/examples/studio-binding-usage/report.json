@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "tests": 12,
+  "scope": "Saved native copies for five runtime binding families appear in references; whole-bundle deletion rejected until explicit unbind/save. Existing final-reference and atomic deletion regression tests pass.",
+  "log": "../../target/asset-binding-usage-tests.log",
+  "integration": {
+    "tests": 45,
+    "passed": true,
+    "log": "../../target/studio-binding-integration.log",
+    "scope": "Asset deletion/batch, player/window/title/intro/battle bindings, pixel deletion and record deletion; backend only."
+  },
+  "ai_preview": {
+    "tests": 6,
+    "passed": true,
+    "log": "../../target/studio-binding-ai-deletion.log",
+    "scope": "Tool proposal validation rejects bound-bundle deletion without writing files. No model generation in this test."
+  }
+}

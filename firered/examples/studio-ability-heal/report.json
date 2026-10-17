@@ -1,0 +1,33 @@
+{
+  "complete": true,
+  "implemented": [
+    "typed 0..100 percent field with legacy default disabled",
+    "single and double end-turn bearer healing",
+    "editor field and optional-field creation",
+    "AI ability.create/record.patch schema"
+  ],
+  "verified": [
+    "4 backend tests",
+    "2 authored-ability data tests",
+    "application test target compiled (zero matching authored tests; not battle execution evidence)",
+    "JavaScript syntax check",
+    "runtime-v2/report.json: six actual-engine tests including saved custom healing in single/double full turns, switch and faint guards",
+    "four voluntary-switch regression tests including SPLASH at one HP",
+    "Actual Codex creation/species binding saved unchanged; same plan compiled and passed six engine tests",
+    "Heal-only browser form, range checks, undo/redo, validated mocked save/reload, legacy field creation",
+    "14 related ability backend tests",
+    "Updated repository and installed content-editor references; both skill validators passed",
+    "Latest WASM smoke passed: keyboard movement, checkpoint refresh, FireRed title/FPS, zero browser errors; screenshots inspected"
+  ],
+  "pending": [],
+  "fixes": [
+    "SPLASH on a voluntary-switch free-hit path no longer deals damage"
+  ],
+  "scope": "Typed bearer HP recovery at turn end, combined or standalone with authored stat abilities; not arbitrary ability scripting.",
+  "evidence": {
+    "ai": "ai/report.json",
+    "browser": "browser/report.json",
+    "runtime": "ai-runtime/report.json",
+    "current_build": "current-build/report.json"
+  }
+}

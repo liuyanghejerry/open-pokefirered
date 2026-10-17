@@ -1,0 +1,24 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Independent native/custom move display names: manual/actual Codex authoring, fallback, searchable drafts, immutable identities, saved single/double battle and summary/relearner consumers.",
+  "source_game_data_unchanged": true,
+  "verification": {
+    "backend_move_tests": 17,
+    "backend_content_tests": 11,
+    "backend_item_tests": 4,
+    "compiled_runtime_tests": 5,
+    "native_name_regression_tests": 1,
+    "actual_codex": "ai/report.json",
+    "browser": "browser-search/report.json",
+    "runtime": "runtime/report.json",
+    "current_build": "current-build/report.json",
+    "backend_species_tests": 13,
+    "backend_tests_total": 45
+  },
+  "limits": [
+    "Uses original font, up to 12 characters and 72 pixels; empty native names fall back to original spelling, custom names to identifier.",
+    "Static Easy Chat word-bank entries are not automatically rewritten.",
+    "Does not assert complete move-relearner story/background parity or whole-game authoring completion."
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "a1e198e64d9d45e7a0cac25d1c2e69e7",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792062103,
+  "error": null,
+  "usage": {
+    "input_tokens": 136735,
+    "cached_input_tokens": 88576,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 267,
+    "reasoning_output_tokens": 0
+  },
+  "plan": {
+    "summary": "更新 OVERGROW 的完整说明文案",
+    "operations": [
+      {
+        "tool": "record.patch",
+        "target": "ability-text:OVERGROW",
+        "args_json": "{\"path\":[],\"value\":\"Boosts GRASS at low HP.\"}"
+      }
+    ],
+    "notes": [
+      "仅修改说明，不改变特性标识或效果；未写入文件。"
+    ]
+  },
+  "proposal": {
+    "summary": "更新 OVERGROW 的完整说明文案",
+    "drafts": [
+      {
+        "table": "ability-text",
+        "id": "OVERGROW",
+        "value": "Boosts GRASS at low HP.",
+        "revision": "f6a9fcb020d93fc6b871b933ed1f2aa2dcfc7fe36860d7569cc277e5233fc1ec",
+        "before": "Ups GRASS moves in a pinch."
+      }
+    ],
+    "images": [],
+    "notes": [
+      "仅修改说明，不改变特性标识或效果；未写入文件。"
+    ]
+  }
+}

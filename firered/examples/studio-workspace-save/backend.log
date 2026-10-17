@@ -1,0 +1,69 @@
+EEEEE
+======================================================================
+ERROR: test_connections_preserve_event_edits_and_guard_competing_changes (test_studio_workspace.WorkspaceTests.test_connections_preserve_event_edits_and_guard_competing_changes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_workspace.py", line 27, in test_connections_preserve_event_edits_and_guard_competing_changes
+    content.save_batch(self.scene());region=content.read_target('regions','overview');a=content.read_target('events','Custom_Work_A');a['value']['objects'][0]['x']=6;a['value']['connections'][0]['offset']=1
+                       ~~~~~~~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_workspace.py", line 15, in scene
+    return content.preview(dict(operations=[op('map.create','Custom_Work_A',template='PalletTown',width=12,height=10,fill=0x3001),op('map.create','Custom_Work_B',template='PalletTown',width=12,height=10,fill=0x3001),op('script.program','Studio_Work_Npc',stmts={'Studio_Work_Npc':[['setflag',['FLAG_STUDIO_WORK_DONE']],['end',[]]]}),op('npc.create','Custom_Work_A',local_id='LOCALID_WORK',graphics_id='OBJ_EVENT_GFX_BOY',x=5,y=4,script='Studio_Work_Npc'),op('warp.connect','Custom_Work_A',destination='Custom_Work_B',x=3,y=3,dest_x=4,dest_y=4),op('region.connect','Custom_Work_A',target='Custom_Work_B',direction='right')]))['drafts']
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               ~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: op() got multiple values for argument 'target'
+
+======================================================================
+ERROR: test_late_region_failure_rolls_back_all_associated_writes (test_studio_workspace.WorkspaceTests.test_late_region_failure_rolls_back_all_associated_writes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_workspace.py", line 34, in test_late_region_failure_rolls_back_all_associated_writes
+    drafts=self.modified();before=hashes(self.root)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_workspace.py", line 17, in modified
+    drafts=self.scene();region=next(d for d in drafts if d['table']=='regions');a=next(d for d in drafts if (d['table'],d['id'])==('events','Custom_Work_A'));b=next(d for d in drafts if (d['table'],d['id'])==('events','Custom_Work_B'))
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_workspace.py", line 15, in scene
+    return content.preview(dict(operations=[op('map.create','Custom_Work_A',template='PalletTown',width=12,height=10,fill=0x3001),op('map.create','Custom_Work_B',template='PalletTown',width=12,height=10,fill=0x3001),op('script.program','Studio_Work_Npc',stmts={'Studio_Work_Npc':[['setflag',['FLAG_STUDIO_WORK_DONE']],['end',[]]]}),op('npc.create','Custom_Work_A',local_id='LOCALID_WORK',graphics_id='OBJ_EVENT_GFX_BOY',x=5,y=4,script='Studio_Work_Npc'),op('warp.connect','Custom_Work_A',destination='Custom_Work_B',x=3,y=3,dest_x=4,dest_y=4),op('region.connect','Custom_Work_A',target='Custom_Work_B',direction='right')]))['drafts']
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               ~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: op() got multiple values for argument 'target'
+
+======================================================================
+ERROR: test_later_conflicting_warp_edit_rejected_before_any_write (test_studio_workspace.WorkspaceTests.test_later_conflicting_warp_edit_rejected_before_any_write)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_workspace.py", line 23, in test_later_conflicting_warp_edit_rejected_before_any_write
+    drafts=self.modified();a=next(d for d in drafts if (d['table'],d['id'])==('events','Custom_Work_A'));a['value']['warps'][0]['y']=8;before=hashes(self.root)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_workspace.py", line 17, in modified
+    drafts=self.scene();region=next(d for d in drafts if d['table']=='regions');a=next(d for d in drafts if (d['table'],d['id'])==('events','Custom_Work_A'));b=next(d for d in drafts if (d['table'],d['id'])==('events','Custom_Work_B'))
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_workspace.py", line 15, in scene
+    return content.preview(dict(operations=[op('map.create','Custom_Work_A',template='PalletTown',width=12,height=10,fill=0x3001),op('map.create','Custom_Work_B',template='PalletTown',width=12,height=10,fill=0x3001),op('script.program','Studio_Work_Npc',stmts={'Studio_Work_Npc':[['setflag',['FLAG_STUDIO_WORK_DONE']],['end',[]]]}),op('npc.create','Custom_Work_A',local_id='LOCALID_WORK',graphics_id='OBJ_EVENT_GFX_BOY',x=5,y=4,script='Studio_Work_Npc'),op('warp.connect','Custom_Work_A',destination='Custom_Work_B',x=3,y=3,dest_x=4,dest_y=4),op('region.connect','Custom_Work_A',target='Custom_Work_B',direction='right')]))['drafts']
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               ~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: op() got multiple values for argument 'target'
+
+======================================================================
+ERROR: test_new_maps_npc_pending_warps_and_region_edits_save_together (test_studio_workspace.WorkspaceTests.test_new_maps_npc_pending_warps_and_region_edits_save_together)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_workspace.py", line 21, in test_new_maps_npc_pending_warps_and_region_edits_save_together
+    drafts=self.modified();result=content.save_batch(drafts);self.assertTrue(result['saved']);a=studio.read_record('events','Custom_Work_A')['value'];self.assertEqual(a['objects'][0]['x'],6);self.assertEqual(a['warps'][0]['x'],7);self.assertEqual(a['warps'][0]['dest_map_name'],'Custom_Work_B');self.assertEqual(a['connections'],[dict(direction='right',offset=0,map_name='Custom_Work_B')]);self.assertEqual(studio.read_record('events','Custom_Work_B')['value']['warps'][0]['dest_warp_id'],0)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_workspace.py", line 17, in modified
+    drafts=self.scene();region=next(d for d in drafts if d['table']=='regions');a=next(d for d in drafts if (d['table'],d['id'])==('events','Custom_Work_A'));b=next(d for d in drafts if (d['table'],d['id'])==('events','Custom_Work_B'))
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_workspace.py", line 15, in scene
+    return content.preview(dict(operations=[op('map.create','Custom_Work_A',template='PalletTown',width=12,height=10,fill=0x3001),op('map.create','Custom_Work_B',template='PalletTown',width=12,height=10,fill=0x3001),op('script.program','Studio_Work_Npc',stmts={'Studio_Work_Npc':[['setflag',['FLAG_STUDIO_WORK_DONE']],['end',[]]]}),op('npc.create','Custom_Work_A',local_id='LOCALID_WORK',graphics_id='OBJ_EVENT_GFX_BOY',x=5,y=4,script='Studio_Work_Npc'),op('warp.connect','Custom_Work_A',destination='Custom_Work_B',x=3,y=3,dest_x=4,dest_y=4),op('region.connect','Custom_Work_A',target='Custom_Work_B',direction='right')]))['drafts']
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               ~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: op() got multiple values for argument 'target'
+
+======================================================================
+ERROR: test_original_inputs_are_not_mutated_and_stale_event_revision_rejects (test_studio_workspace.WorkspaceTests.test_original_inputs_are_not_mutated_and_stale_event_revision_rejects)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_workspace.py", line 38, in test_original_inputs_are_not_mutated_and_stale_event_revision_rejects
+    drafts=self.modified();original=copy.deepcopy(drafts);content.save_batch(drafts);self.assertEqual(drafts,original)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_workspace.py", line 17, in modified
+    drafts=self.scene();region=next(d for d in drafts if d['table']=='regions');a=next(d for d in drafts if (d['table'],d['id'])==('events','Custom_Work_A'));b=next(d for d in drafts if (d['table'],d['id'])==('events','Custom_Work_B'))
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_workspace.py", line 15, in scene
+    return content.preview(dict(operations=[op('map.create','Custom_Work_A',template='PalletTown',width=12,height=10,fill=0x3001),op('map.create','Custom_Work_B',template='PalletTown',width=12,height=10,fill=0x3001),op('script.program','Studio_Work_Npc',stmts={'Studio_Work_Npc':[['setflag',['FLAG_STUDIO_WORK_DONE']],['end',[]]]}),op('npc.create','Custom_Work_A',local_id='LOCALID_WORK',graphics_id='OBJ_EVENT_GFX_BOY',x=5,y=4,script='Studio_Work_Npc'),op('warp.connect','Custom_Work_A',destination='Custom_Work_B',x=3,y=3,dest_x=4,dest_y=4),op('region.connect','Custom_Work_A',target='Custom_Work_B',direction='right')]))['drafts']
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               ~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: op() got multiple values for argument 'target'
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.054s
+
+FAILED (errors=5)

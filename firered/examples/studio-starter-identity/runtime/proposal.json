@@ -1,0 +1,5344 @@
+{
+  "summary": "",
+  "drafts": [
+    {
+      "table": "scripts",
+      "id": "PalletTown_ProfessorOaksLab_EventScript_BulbasaurBall",
+      "value": {
+        "gap": null,
+        "runnable": true,
+        "stmts": {
+          "EventScript_ChangePokemonNickname": [
+            [
+              "fadescreen",
+              [
+                "FADE_TO_BLACK"
+              ]
+            ],
+            [
+              "special",
+              [
+                "ChangePokemonNickname"
+              ]
+            ],
+            [
+              "waitstate",
+              []
+            ],
+            [
+              "return",
+              []
+            ]
+          ],
+          "EventScript_GiveNicknameToStarter": [
+            [
+              "setvar",
+              [
+                "VAR_0x8004",
+                "0"
+              ]
+            ],
+            [
+              "call",
+              [
+                "EventScript_ChangePokemonNickname"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "PalletTown_ProfessorOaksLab_EventScript_RivalPicksStarter"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "EventScript_RestorePrevTextColor": [
+            [
+              "copyvar",
+              [
+                "VAR_TEXT_COLOR",
+                "VAR_PREV_TEXT_COLOR"
+              ]
+            ],
+            [
+              "return",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_BulbasaurBall": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "setvar",
+              [
+                "VAR_TEMP_1",
+                "0"
+              ]
+            ],
+            [
+              "setvar",
+              [
+                "VAR_TEMP_2",
+                "SPECIES_PIKACHU"
+              ]
+            ],
+            [
+              "setvar",
+              [
+                "VAR_TEMP_3",
+                "SPECIES_CHARMANDER"
+              ]
+            ],
+            [
+              "setvar",
+              [
+                "VAR_TEMP_4",
+                "LOCALID_CHARMANDER_BALL"
+              ]
+            ],
+            [
+              "goto_if_ge",
+              [
+                "VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB",
+                "3",
+                "PalletTown_ProfessorOaksLab_EventScript_LastPokeBall"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB",
+                "2",
+                "PalletTown_ProfessorOaksLab_EventScript_ConfirmStarterChoice"
+              ]
+            ],
+            [
+              "msgbox",
+              [
+                "PalletTown_ProfessorOaksLab_Text_ThoseArePokeBalls"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_ChoseStarter": [
+            [
+              "hidemonpic",
+              []
+            ],
+            [
+              "removeobject",
+              [
+                "VAR_LAST_TALKED"
+              ]
+            ],
+            [
+              "msgbox",
+              [
+                "PalletTown_ProfessorOaksLab_Text_OakThisMonIsEnergetic"
+              ]
+            ],
+            [
+              "call",
+              [
+                "EventScript_RestorePrevTextColor"
+              ]
+            ],
+            [
+              "setflag",
+              [
+                "FLAG_SYS_POKEMON_GET"
+              ]
+            ],
+            [
+              "setflag",
+              [
+                "FLAG_PALLET_LADY_NOT_BLOCKING_SIGN"
+              ]
+            ],
+            [
+              "givemon",
+              [
+                "VAR_TEMP_2",
+                "9"
+              ]
+            ],
+            [
+              "copyvar",
+              [
+                "VAR_STARTER_MON",
+                "VAR_TEMP_1"
+              ]
+            ],
+            [
+              "bufferspeciesname",
+              [
+                "STR_VAR_1",
+                "VAR_TEMP_2"
+              ]
+            ],
+            [
+              "message",
+              [
+                "PalletTown_ProfessorOaksLab_Text_ReceivedMonFromOak"
+              ]
+            ],
+            [
+              "waitmessage",
+              []
+            ],
+            [
+              "playfanfare",
+              [
+                "MUS_OBTAIN_KEY_ITEM"
+              ]
+            ],
+            [
+              "waitfanfare",
+              []
+            ],
+            [
+              "msgbox",
+              [
+                "Text_GiveNicknameToThisMon",
+                "MSGBOX_YESNO"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "YES",
+                "EventScript_GiveNicknameToStarter"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "NO",
+                "PalletTown_ProfessorOaksLab_EventScript_RivalPicksStarter"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_ConfirmBulbasaur": [
+            [
+              "msgbox",
+              [
+                "PalletTown_ProfessorOaksLab_Text_OakChoosingBulbasaur",
+                "MSGBOX_YESNO"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "YES",
+                "PalletTown_ProfessorOaksLab_EventScript_ChoseStarter"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "NO",
+                "PalletTown_ProfessorOaksLab_EventScript_DeclinedStarter"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_ConfirmCharmander": [
+            [
+              "msgbox",
+              [
+                "PalletTown_ProfessorOaksLab_Text_OakChoosingCharmander",
+                "MSGBOX_YESNO"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "YES",
+                "PalletTown_ProfessorOaksLab_EventScript_ChoseStarter"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "NO",
+                "PalletTown_ProfessorOaksLab_EventScript_DeclinedStarter"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_ConfirmSquirtle": [
+            [
+              "msgbox",
+              [
+                "PalletTown_ProfessorOaksLab_Text_OakChoosingSquirtle",
+                "MSGBOX_YESNO"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "YES",
+                "PalletTown_ProfessorOaksLab_EventScript_ChoseStarter"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "NO",
+                "PalletTown_ProfessorOaksLab_EventScript_DeclinedStarter"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_ConfirmStarterChoice": [
+            [
+              "applymovement",
+              [
+                "LOCALID_OAKS_LAB_PROF_OAK",
+                "Common_Movement_FaceRight"
+              ]
+            ],
+            [
+              "waitmovement",
+              [
+                "0"
+              ]
+            ],
+            [
+              "showmonpic",
+              [
+                "VAR_TEMP_2",
+                "10",
+                "3"
+              ]
+            ],
+            [
+              "textcolor",
+              [
+                "NPC_TEXT_COLOR_MALE"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_TEMP_1",
+                "0",
+                "PalletTown_ProfessorOaksLab_EventScript_ConfirmBulbasaur"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_TEMP_1",
+                "1",
+                "PalletTown_ProfessorOaksLab_EventScript_ConfirmSquirtle"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_TEMP_1",
+                "2",
+                "PalletTown_ProfessorOaksLab_EventScript_ConfirmCharmander"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_DeclinedStarter": [
+            [
+              "hidemonpic",
+              []
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_LastPokeBall": [
+            [
+              "msgbox",
+              [
+                "PalletTown_ProfessorOaksLab_Text_OaksLastMon"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_ReadyEndSignLadyScene": [
+            [
+              "setvar",
+              [
+                "VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY",
+                "1"
+              ]
+            ],
+            [
+              "return",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_RivalPicksStarter": [
+            [
+              "closemessage",
+              []
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_TEMP_1",
+                "0",
+                "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToCharmander"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_TEMP_1",
+                "1",
+                "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToBulbasaur"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_TEMP_1",
+                "2",
+                "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToSquirtle"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_RivalTakesStarter": [
+            [
+              "textcolor",
+              [
+                "NPC_TEXT_COLOR_MALE"
+              ]
+            ],
+            [
+              "msgbox",
+              [
+                "PalletTown_ProfessorOaksLab_Text_RivalIllTakeThisOneThen"
+              ]
+            ],
+            [
+              "removeobject",
+              [
+                "VAR_TEMP_4"
+              ]
+            ],
+            [
+              "textcolor",
+              [
+                "NPC_TEXT_COLOR_NEUTRAL"
+              ]
+            ],
+            [
+              "bufferspeciesname",
+              [
+                "STR_VAR_1",
+                "VAR_TEMP_3"
+              ]
+            ],
+            [
+              "message",
+              [
+                "PalletTown_ProfessorOaksLab_Text_RivalReceivedMonFromOak"
+              ]
+            ],
+            [
+              "waitmessage",
+              []
+            ],
+            [
+              "playfanfare",
+              [
+                "MUS_OBTAIN_KEY_ITEM"
+              ]
+            ],
+            [
+              "waitfanfare",
+              []
+            ],
+            [
+              "setvar",
+              [
+                "VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB",
+                "3"
+              ]
+            ],
+            [
+              "call_if_set",
+              [
+                "FLAG_OPENED_START_MENU",
+                "PalletTown_ProfessorOaksLab_EventScript_ReadyEndSignLadyScene"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToBulbasaur": [
+            [
+              "applymovement",
+              [
+                "LOCALID_OAKS_LAB_RIVAL",
+                "PalletTown_ProfessorOaksLab_Movement_RivalWalksToBulbasaur"
+              ]
+            ],
+            [
+              "waitmovement",
+              [
+                "0"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "PalletTown_ProfessorOaksLab_EventScript_RivalTakesStarter"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToCharmander": [
+            [
+              "applymovement",
+              [
+                "LOCALID_OAKS_LAB_RIVAL",
+                "PalletTown_ProfessorOaksLab_Movement_RivalWalksToCharmander"
+              ]
+            ],
+            [
+              "waitmovement",
+              [
+                "0"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "PalletTown_ProfessorOaksLab_EventScript_RivalTakesStarter"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToSquirtle": [
+            [
+              "applymovement",
+              [
+                "LOCALID_OAKS_LAB_RIVAL",
+                "PalletTown_ProfessorOaksLab_Movement_RivalWalksToSquirtle"
+              ]
+            ],
+            [
+              "waitmovement",
+              [
+                "0"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "PalletTown_ProfessorOaksLab_EventScript_RivalTakesStarter"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      },
+      "revision": "d947473c676764cff6ea045029afecb7d71a4b7cee7538761b8dc2d933c6d523",
+      "script_commands": {
+        "addcoins": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "500"
+          ],
+          "forms": {
+            "1": [
+              "500"
+            ]
+          }
+        },
+        "additem": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "VAR_0x8000",
+            "VAR_0x8001"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8000",
+              "VAR_0x8001"
+            ],
+            "1": [
+              "VAR_0x8009"
+            ]
+          }
+        },
+        "addobject": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "LOCALID_BIRTH_ISLAND_DEOXYS"
+          ],
+          "forms": {
+            "1": [
+              "LOCALID_BIRTH_ISLAND_DEOXYS"
+            ]
+          }
+        },
+        "addvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_TEMP_1",
+            "1"
+          ],
+          "forms": {
+            "2": [
+              "VAR_TEMP_1",
+              "1"
+            ]
+          }
+        },
+        "applymovement": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "LOCALID_BIRTH_ISLAND_DEOXYS",
+            "Movement_DeoxysApproach"
+          ],
+          "forms": {
+            "2": [
+              "LOCALID_BIRTH_ISLAND_DEOXYS",
+              "Movement_DeoxysApproach"
+            ]
+          }
+        },
+        "braillemessage": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "Braille_Text_ABC"
+          ],
+          "forms": {
+            "1": [
+              "Braille_Text_ABC"
+            ]
+          }
+        },
+        "bufferboxname": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_3",
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_3",
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "bufferitemname": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_1",
+            "VAR_0x8008"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_1",
+              "VAR_0x8008"
+            ]
+          }
+        },
+        "bufferitemnameplural": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "STR_VAR_2",
+            "VAR_0x8000",
+            "VAR_0x8001"
+          ],
+          "forms": {
+            "3": [
+              "STR_VAR_2",
+              "VAR_0x8000",
+              "VAR_0x8001"
+            ]
+          }
+        },
+        "bufferleadmonspeciesname": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "STR_VAR_1"
+          ],
+          "forms": {
+            "1": [
+              "STR_VAR_1"
+            ]
+          }
+        },
+        "buffermovename": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_2",
+            "MOVE_ICE_BEAM"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_2",
+              "MOVE_ICE_BEAM"
+            ]
+          }
+        },
+        "buffernumberstring": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_1",
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_1",
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "bufferpartymonnick": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_1",
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_1",
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "bufferspeciesname": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_1",
+            "VAR_0x8004"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_1",
+              "VAR_0x8004"
+            ]
+          }
+        },
+        "bufferstdstring": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_3",
+            "STDSTRING_BERRY_POUCH"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_3",
+              "STDSTRING_BERRY_POUCH"
+            ]
+          }
+        },
+        "call": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "EventScript_BufferPocketNameTryFanfare"
+          ],
+          "forms": {
+            "1": [
+              "EventScript_BufferPocketNameTryFanfare"
+            ]
+          }
+        },
+        "call_if_defeated": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_16",
+            "RocketHideout_B4F_EventScript_CountGruntDefeated"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_TEAM_ROCKET_GRUNT_16",
+              "RocketHideout_B4F_EventScript_CountGruntDefeated"
+            ]
+          }
+        },
+        "call_if_eq": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_0x8007",
+            "TRUE",
+            "EventScript_PlayFanfareObtainedItem"
+          ],
+          "forms": {
+            "3": [
+              "VAR_0x8007",
+              "TRUE",
+              "EventScript_PlayFanfareObtainedItem"
+            ]
+          }
+        },
+        "call_if_ge": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F",
+            "4",
+            "MtEmber_Exterior_EventScript_OpenCave"
+          ],
+          "forms": {
+            "3": [
+              "VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F",
+              "4",
+              "MtEmber_Exterior_EventScript_OpenCave"
+            ]
+          }
+        },
+        "call_if_le": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_0x8004",
+            "24",
+            "FiveIsland_RocketWarehouse_EventScript_AdminWalkToSwitchFar"
+          ],
+          "forms": {
+            "3": [
+              "VAR_0x8004",
+              "24",
+              "FiveIsland_RocketWarehouse_EventScript_AdminWalkToSwitchFar"
+            ]
+          }
+        },
+        "call_if_lt": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_MAP_SCENE_PALLET_TOWN_RIVALS_HOUSE",
+            "2",
+            "OneIsland_PokemonCenter_1F_EventScript_ReceiveTownMap"
+          ],
+          "forms": {
+            "3": [
+              "VAR_MAP_SCENE_PALLET_TOWN_RIVALS_HOUSE",
+              "2",
+              "OneIsland_PokemonCenter_1F_EventScript_ReceiveTownMap"
+            ]
+          }
+        },
+        "call_if_ne": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_FACING",
+            "DIR_WEST",
+            "CeladonCity_GameCorner_Text_GruntExit"
+          ],
+          "forms": {
+            "3": [
+              "VAR_FACING",
+              "DIR_WEST",
+              "CeladonCity_GameCorner_Text_GruntExit"
+            ]
+          }
+        },
+        "call_if_not_defeated": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_12",
+            "RocketHideout_B1F_EventScript_SetBarrier"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_TEAM_ROCKET_GRUNT_12",
+              "RocketHideout_B1F_EventScript_SetBarrier"
+            ]
+          }
+        },
+        "call_if_set": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FLAG_SYS_NOT_SOMEONES_PC",
+            "EventScript_TransferredBillsPC"
+          ],
+          "forms": {
+            "2": [
+              "FLAG_SYS_NOT_SOMEONES_PC",
+              "EventScript_TransferredBillsPC"
+            ]
+          }
+        },
+        "call_if_unset": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FLAG_SYS_NOT_SOMEONES_PC",
+            "EventScript_TransferredSomeonesPC"
+          ],
+          "forms": {
+            "2": [
+              "FLAG_SYS_NOT_SOMEONES_PC",
+              "EventScript_TransferredSomeonesPC"
+            ]
+          }
+        },
+        "checkcoins": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_TEMP_1"
+          ],
+          "forms": {
+            "1": [
+              "VAR_TEMP_1"
+            ]
+          }
+        },
+        "checkitem": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "ITEM_FRESH_WATER"
+          ],
+          "forms": {
+            "1": [
+              "ITEM_FRESH_WATER"
+            ],
+            "2": [
+              "ITEM_TINY_MUSHROOM",
+              "2"
+            ]
+          }
+        },
+        "checkitemspace": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "VAR_0x8009"
+          ],
+          "forms": {
+            "1": [
+              "VAR_0x8009"
+            ],
+            "2": [
+              "VAR_0x8000",
+              "VAR_0x8001"
+            ]
+          }
+        },
+        "checkitemtype": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_0x8000"
+          ],
+          "forms": {
+            "1": [
+              "VAR_0x8000"
+            ]
+          }
+        },
+        "checkmoney": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "10000"
+          ],
+          "forms": {
+            "1": [
+              "10000"
+            ]
+          }
+        },
+        "checkpartymove": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "MOVE_CUT"
+          ],
+          "forms": {
+            "1": [
+              "MOVE_CUT"
+            ]
+          }
+        },
+        "checkplayergender": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "clearflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLAG_SYS_SPECIAL_WILD_BATTLE"
+          ],
+          "forms": {
+            "1": [
+              "FLAG_SYS_SPECIAL_WILD_BATTLE"
+            ]
+          }
+        },
+        "cleartrainerflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "TRAINER_CHAMPION_FIRST_SQUIRTLE"
+          ],
+          "forms": {
+            "1": [
+              "TRAINER_CHAMPION_FIRST_SQUIRTLE"
+            ]
+          }
+        },
+        "closedoor": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "9",
+            "1"
+          ],
+          "forms": {
+            "2": [
+              "9",
+              "1"
+            ]
+          }
+        },
+        "closemessage": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "copyobjectxytoperm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "LOCALID_RESORT_GORGEOUS_HOUSE_BUTLER"
+          ],
+          "forms": {
+            "1": [
+              "LOCALID_RESORT_GORGEOUS_HOUSE_BUTLER"
+            ]
+          }
+        },
+        "copyvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_0x8000",
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8000",
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "delay": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "40"
+          ],
+          "forms": {
+            "1": [
+              "40"
+            ]
+          }
+        },
+        "dofieldeffect": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLDEFF_DESTROY_DEOXYS_ROCK"
+          ],
+          "forms": {
+            "1": [
+              "FLDEFF_DESTROY_DEOXYS_ROCK"
+            ]
+          }
+        },
+        "doweather": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "dowildbattle": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "end": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "erasebox": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "0",
+            "0",
+            "29",
+            "19"
+          ],
+          "forms": {
+            "4": [
+              "0",
+              "0",
+              "29",
+              "19"
+            ]
+          }
+        },
+        "faceplayer": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "fadedefaultbgm": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "fadeinbgm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "0"
+          ],
+          "forms": {
+            "1": [
+              "0"
+            ]
+          }
+        },
+        "fadenewbgm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "MUS_SURF"
+          ],
+          "forms": {
+            "1": [
+              "MUS_SURF"
+            ]
+          }
+        },
+        "fadeoutbgm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "0"
+          ],
+          "forms": {
+            "1": [
+              "0"
+            ]
+          }
+        },
+        "fadescreen": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FADE_TO_BLACK"
+          ],
+          "forms": {
+            "1": [
+              "FADE_TO_BLACK"
+            ]
+          }
+        },
+        "fadescreenspeed": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FADE_TO_BLACK",
+            "24"
+          ],
+          "forms": {
+            "2": [
+              "FADE_TO_BLACK",
+              "24"
+            ]
+          }
+        },
+        "finditem": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "ITEM_ETHER"
+          ],
+          "forms": {
+            "1": [
+              "ITEM_ETHER"
+            ]
+          }
+        },
+        "getbraillestringwidth": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "Braille_Text_Everything"
+          ],
+          "forms": {
+            "1": [
+              "Braille_Text_Everything"
+            ]
+          }
+        },
+        "getpartysize": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "getplayerxy": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_0x8004",
+            "VAR_0x8005"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8004",
+              "VAR_0x8005"
+            ]
+          }
+        },
+        "giveitem": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "ITEM_TEA"
+          ],
+          "forms": {
+            "1": [
+              "ITEM_TEA"
+            ],
+            "2": [
+              "VAR_0x8008",
+              "4"
+            ]
+          }
+        },
+        "giveitem_msg": {
+          "arities": [
+            2,
+            3,
+            4
+          ],
+          "example": [
+            "CeladonCity_Gym_Text_ReceivedTM19FromErika",
+            "ITEM_TM19"
+          ],
+          "forms": {
+            "2": [
+              "CeladonCity_Gym_Text_ReceivedTM19FromErika",
+              "ITEM_TM19"
+            ],
+            "4": [
+              "LavenderTown_VolunteerPokemonHouse_Text_ReceivedPokeFluteFromMrFuji",
+              "ITEM_POKE_FLUTE",
+              "1",
+              "MUS_OBTAIN_KEY_ITEM"
+            ],
+            "3": [
+              "PalletTown_ProfessorOaksLab_Text_ReceivedFivePokeBalls",
+              "ITEM_POKE_BALL",
+              "5"
+            ]
+          }
+        },
+        "givemon": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "SPECIES_EEVEE",
+            "25"
+          ],
+          "forms": {
+            "2": [
+              "SPECIES_EEVEE",
+              "25"
+            ]
+          }
+        },
+        "goto": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "EventScript_MonFlewAway"
+          ],
+          "forms": {
+            "1": [
+              "EventScript_MonFlewAway"
+            ]
+          }
+        },
+        "goto_if_defeated": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_5",
+            "CeruleanCity_EventScript_GruntDefeated"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_TEAM_ROCKET_GRUNT_5",
+              "CeruleanCity_EventScript_GruntDefeated"
+            ]
+          }
+        },
+        "goto_if_eq": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_RESULT",
+            "B_OUTCOME_WON",
+            "BirthIsland_Exterior_EventScript_DefeatedDeoxys"
+          ],
+          "forms": {
+            "3": [
+              "VAR_RESULT",
+              "B_OUTCOME_WON",
+              "BirthIsland_Exterior_EventScript_DefeatedDeoxys"
+            ]
+          }
+        },
+        "goto_if_ge": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_TEMP_1",
+            "9500",
+            "CeladonCity_GameCorner_EventScript_ClerkNoRoomForCoins"
+          ],
+          "forms": {
+            "3": [
+              "VAR_TEMP_1",
+              "9500",
+              "CeladonCity_GameCorner_EventScript_ClerkNoRoomForCoins"
+            ]
+          }
+        },
+        "goto_if_le": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_0x8005",
+            "99",
+            "FourIsland_House2_EventScript_BragEggsLowest"
+          ],
+          "forms": {
+            "3": [
+              "VAR_0x8005",
+              "99",
+              "FourIsland_House2_EventScript_BragEggsLowest"
+            ]
+          }
+        },
+        "goto_if_lt": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_RESULT",
+            "VAR_TEMP_2",
+            "CeladonCity_GameCorner_PrizeRoom_EventScript_NotEnoughCoins"
+          ],
+          "forms": {
+            "3": [
+              "VAR_RESULT",
+              "VAR_TEMP_2",
+              "CeladonCity_GameCorner_PrizeRoom_EventScript_NotEnoughCoins"
+            ]
+          }
+        },
+        "goto_if_ne": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_0x8004",
+            "SEAGALLOP_VERMILION_CITY",
+            "EventScript_DepartingNotVermilion"
+          ],
+          "forms": {
+            "3": [
+              "VAR_0x8004",
+              "SEAGALLOP_VERMILION_CITY",
+              "EventScript_DepartingNotVermilion"
+            ]
+          }
+        },
+        "goto_if_not_defeated": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_SUPER_NERD_AVERY",
+            "CinnabarIsland_Gym_EventScript_BattleAvery"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_SUPER_NERD_AVERY",
+              "CinnabarIsland_Gym_EventScript_BattleAvery"
+            ]
+          }
+        },
+        "goto_if_questlog": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "EventScript_ReleaseEnd"
+          ],
+          "forms": {
+            "1": [
+              "EventScript_ReleaseEnd"
+            ]
+          }
+        },
+        "goto_if_set": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FLAG_TALKED_TO_TEA_LADY_AFTER_HOF",
+            "CeladonCity_Condominiums_1F_EventScript_TeaWomanAfterTea"
+          ],
+          "forms": {
+            "2": [
+              "FLAG_TALKED_TO_TEA_LADY_AFTER_HOF",
+              "CeladonCity_Condominiums_1F_EventScript_TeaWomanAfterTea"
+            ]
+          }
+        },
+        "goto_if_unset": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FLAG_GOT_COIN_CASE",
+            "CeladonCity_GameCorner_EventScript_ClerkNoCoinCase"
+          ],
+          "forms": {
+            "2": [
+              "FLAG_GOT_COIN_CASE",
+              "CeladonCity_GameCorner_EventScript_ClerkNoCoinCase"
+            ]
+          }
+        },
+        "hidecoinsbox": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "5"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "5"
+            ]
+          }
+        },
+        "hidemoneybox": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "hidemonpic": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "hideobjectat": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "LOCALID_PLAYER",
+            "0"
+          ],
+          "forms": {
+            "2": [
+              "LOCALID_PLAYER",
+              "0"
+            ]
+          }
+        },
+        "incrementgamestat": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "GAME_STAT_USED_POKECENTER"
+          ],
+          "forms": {
+            "1": [
+              "GAME_STAT_USED_POKECENTER"
+            ]
+          }
+        },
+        "lock": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "lockall": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "message": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "Text_WhereDoYouWantToSail"
+          ],
+          "forms": {
+            "1": [
+              "Text_WhereDoYouWantToSail"
+            ]
+          }
+        },
+        "messageautoscroll": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "CableClub_Text_PleaseEnter"
+          ],
+          "forms": {
+            "1": [
+              "CableClub_Text_PleaseEnter"
+            ]
+          }
+        },
+        "msgbox": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "Text_TakeSeatStartBattle"
+          ],
+          "forms": {
+            "1": [
+              "Text_TakeSeatStartBattle"
+            ],
+            "2": [
+              "Text_ThankYouForAccessingMysteryGift",
+              "MSGBOX_NPC"
+            ]
+          }
+        },
+        "msgreceiveditem": {
+          "arities": [
+            2,
+            4
+          ],
+          "example": [
+            "CeruleanCity_BikeShop_Text_ExchangedVoucherForBicycle",
+            "ITEM_BICYCLE",
+            "1",
+            "MUS_OBTAIN_KEY_ITEM"
+          ],
+          "forms": {
+            "4": [
+              "CeruleanCity_BikeShop_Text_ExchangedVoucherForBicycle",
+              "ITEM_BICYCLE",
+              "1",
+              "MUS_OBTAIN_KEY_ITEM"
+            ],
+            "2": [
+              "Route12_FishingHouse_Text_ReceivedSuperRod",
+              "ITEM_SUPER_ROD"
+            ]
+          }
+        },
+        "multichoice": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "20",
+            "8",
+            "MULTICHOICE_SEAGALLOP_VERMILION",
+            "FALSE"
+          ],
+          "forms": {
+            "4": [
+              "20",
+              "8",
+              "MULTICHOICE_SEAGALLOP_VERMILION",
+              "FALSE"
+            ]
+          }
+        },
+        "multichoicedefault": {
+          "arities": [
+            5
+          ],
+          "example": [
+            "0",
+            "0",
+            "MULTICHOICE_DEPT_STORE_ELEVATOR",
+            "4",
+            "FALSE"
+          ],
+          "forms": {
+            "5": [
+              "0",
+              "0",
+              "MULTICHOICE_DEPT_STORE_ELEVATOR",
+              "4",
+              "FALSE"
+            ]
+          }
+        },
+        "multichoicegrid": {
+          "arities": [
+            5
+          ],
+          "example": [
+            "7",
+            "1",
+            "MULTICHOICE_TRAINER_SCHOOL_WHITEBOARD",
+            "3",
+            "FALSE"
+          ],
+          "forms": {
+            "5": [
+              "7",
+              "1",
+              "MULTICHOICE_TRAINER_SCHOOL_WHITEBOARD",
+              "3",
+              "FALSE"
+            ]
+          }
+        },
+        "normalmsg": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "opendoor": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "9",
+            "1"
+          ],
+          "forms": {
+            "2": [
+              "9",
+              "1"
+            ]
+          }
+        },
+        "playbgm": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "MUS_ENCOUNTER_DEOXYS",
+            "0"
+          ],
+          "forms": {
+            "2": [
+              "MUS_ENCOUNTER_DEOXYS",
+              "0"
+            ]
+          }
+        },
+        "playfanfare": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "MUS_LEVEL_UP"
+          ],
+          "forms": {
+            "1": [
+              "MUS_LEVEL_UP"
+            ]
+          }
+        },
+        "playmoncry": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "SPECIES_DEOXYS",
+            "CRY_MODE_ENCOUNTER"
+          ],
+          "forms": {
+            "2": [
+              "SPECIES_DEOXYS",
+              "CRY_MODE_ENCOUNTER"
+            ]
+          }
+        },
+        "playse": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "SE_SHOP"
+          ],
+          "forms": {
+            "1": [
+              "SE_SHOP"
+            ]
+          }
+        },
+        "playslotmachine": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "1": [
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "pokemart": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "CeladonCity_DepartmentStore_2F_Items"
+          ],
+          "forms": {
+            "1": [
+              "CeladonCity_DepartmentStore_2F_Items"
+            ]
+          }
+        },
+        "putitemaway": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_0x8009"
+          ],
+          "forms": {
+            "1": [
+              "VAR_0x8009"
+            ]
+          }
+        },
+        "random": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "3"
+          ],
+          "forms": {
+            "1": [
+              "3"
+            ]
+          }
+        },
+        "release": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "releaseall": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "removecoins": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_TEMP_2"
+          ],
+          "forms": {
+            "1": [
+              "VAR_TEMP_2"
+            ]
+          }
+        },
+        "removeitem": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "VAR_0x8008"
+          ],
+          "forms": {
+            "1": [
+              "VAR_0x8008"
+            ],
+            "2": [
+              "ITEM_TINY_MUSHROOM",
+              "2"
+            ]
+          }
+        },
+        "removemoney": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "10000"
+          ],
+          "forms": {
+            "1": [
+              "10000"
+            ]
+          }
+        },
+        "removeobject": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_LAST_TALKED"
+          ],
+          "forms": {
+            "1": [
+              "VAR_LAST_TALKED"
+            ]
+          }
+        },
+        "return": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "savebgm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "MUS_FOLLOW_ME"
+          ],
+          "forms": {
+            "1": [
+              "MUS_FOLLOW_ME"
+            ]
+          }
+        },
+        "setdynamicwarp": {
+          "arities": [
+            3,
+            4
+          ],
+          "example": [
+            "MAP_CELADON_CITY_DEPARTMENT_STORE_1F",
+            "255",
+            "6",
+            "1"
+          ],
+          "forms": {
+            "4": [
+              "MAP_CELADON_CITY_DEPARTMENT_STORE_1F",
+              "255",
+              "6",
+              "1"
+            ],
+            "3": [
+              "MAP_TRAINER_TOWER_LOBBY",
+              "17",
+              "8"
+            ]
+          }
+        },
+        "setescapewarp": {
+          "arities": [
+            3,
+            4
+          ],
+          "example": [
+            "MAP_SIX_ISLAND_GREEN_PATH",
+            "255",
+            "45",
+            "10"
+          ],
+          "forms": {
+            "4": [
+              "MAP_SIX_ISLAND_GREEN_PATH",
+              "255",
+              "45",
+              "10"
+            ],
+            "3": [
+              "MAP_THREE_ISLAND_BOND_BRIDGE",
+              "12",
+              "6"
+            ]
+          }
+        },
+        "setfieldeffectargument": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK"
+            ]
+          }
+        },
+        "setflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLAG_DEOXYS_FLEW_AWAY"
+          ],
+          "forms": {
+            "1": [
+              "FLAG_DEOXYS_FLEW_AWAY"
+            ]
+          }
+        },
+        "setmaplayoutindex": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "LAYOUT_SEAFOAM_ISLANDS_B3F_CURRENT_STOPPED"
+          ],
+          "forms": {
+            "1": [
+              "LAYOUT_SEAFOAM_ISLANDS_B3F_CURRENT_STOPPED"
+            ]
+          }
+        },
+        "setmetatile": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "17",
+            "8",
+            "711",
+            "0"
+          ],
+          "forms": {
+            "4": [
+              "17",
+              "8",
+              "711",
+              "0"
+            ]
+          }
+        },
+        "setobjectmovementtype": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "LOCALID_CINNABAR_BILL",
+            "MOVEMENT_TYPE_FACE_UP"
+          ],
+          "forms": {
+            "2": [
+              "LOCALID_CINNABAR_BILL",
+              "MOVEMENT_TYPE_FACE_UP"
+            ]
+          }
+        },
+        "setobjectxyperm": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "LOCALID_OAKS_LAB_RIVAL",
+            "6",
+            "10"
+          ],
+          "forms": {
+            "3": [
+              "LOCALID_OAKS_LAB_RIVAL",
+              "6",
+              "10"
+            ]
+          }
+        },
+        "setrespawn": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "HEAL_LOCATION_CERULEAN_CITY"
+          ],
+          "forms": {
+            "1": [
+              "HEAL_LOCATION_CERULEAN_CITY"
+            ]
+          }
+        },
+        "settrainerflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "TRAINER_LASS_KAY"
+          ],
+          "forms": {
+            "1": [
+              "TRAINER_LASS_KAY"
+            ]
+          }
+        },
+        "setvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_0x8004",
+            "SPECIES_DEOXYS"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8004",
+              "SPECIES_DEOXYS"
+            ]
+          }
+        },
+        "setweather": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "WEATHER_SHADE"
+          ],
+          "forms": {
+            "1": [
+              "WEATHER_SHADE"
+            ]
+          }
+        },
+        "setwildbattle": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "SPECIES_MEWTWO",
+            "70"
+          ],
+          "forms": {
+            "2": [
+              "SPECIES_MEWTWO",
+              "70"
+            ]
+          }
+        },
+        "setworldmapflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLAG_WORLD_MAP_BIRTH_ISLAND_EXTERIOR"
+          ],
+          "forms": {
+            "1": [
+              "FLAG_WORLD_MAP_BIRTH_ISLAND_EXTERIOR"
+            ]
+          }
+        },
+        "showcoinsbox": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "5"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "5"
+            ]
+          }
+        },
+        "showmoneybox": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "0"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "0"
+            ]
+          }
+        },
+        "showmonpic": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_TEMP_2",
+            "10",
+            "3"
+          ],
+          "forms": {
+            "3": [
+              "VAR_TEMP_2",
+              "10",
+              "3"
+            ]
+          }
+        },
+        "signmsg": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "special": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "Script_FacePlayer"
+          ],
+          "forms": {
+            "1": [
+              "Script_FacePlayer"
+            ]
+          }
+        },
+        "specialvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_RESULT",
+            "GetBattleOutcome"
+          ],
+          "forms": {
+            "2": [
+              "VAR_RESULT",
+              "GetBattleOutcome"
+            ]
+          }
+        },
+        "subvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_RESULT",
+            "1"
+          ],
+          "forms": {
+            "2": [
+              "VAR_RESULT",
+              "1"
+            ]
+          }
+        },
+        "textcolor": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "NPC_TEXT_COLOR_NEUTRAL"
+          ],
+          "forms": {
+            "1": [
+              "NPC_TEXT_COLOR_NEUTRAL"
+            ]
+          }
+        },
+        "trainerbattle_double": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "TRAINER_CRUSH_KIN_MIK_KIA",
+            "OneIsland_KindleRoad_Text_KiaIntro",
+            "OneIsland_KindleRoad_Text_KiaDefeat",
+            "OneIsland_KindleRoad_Text_KiaNotEnoughMons"
+          ],
+          "forms": {
+            "4": [
+              "TRAINER_CRUSH_KIN_MIK_KIA",
+              "OneIsland_KindleRoad_Text_KiaIntro",
+              "OneIsland_KindleRoad_Text_KiaDefeat",
+              "OneIsland_KindleRoad_Text_KiaNotEnoughMons"
+            ]
+          }
+        },
+        "trainerbattle_earlyrival": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "TRAINER_RIVAL_OAKS_LAB_BULBASAUR",
+            "RIVAL_BATTLE_TUTORIAL",
+            "PalletTown_ProfessorOaksLab_Text_RivalDefeat",
+            "Text_RivalVictory"
+          ],
+          "forms": {
+            "4": [
+              "TRAINER_RIVAL_OAKS_LAB_BULBASAUR",
+              "RIVAL_BATTLE_TUTORIAL",
+              "PalletTown_ProfessorOaksLab_Text_RivalDefeat",
+              "Text_RivalVictory"
+            ]
+          }
+        },
+        "trainerbattle_no_intro": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_5",
+            "CeruleanCity_Text_GruntDefeat"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_TEAM_ROCKET_GRUNT_5",
+              "CeruleanCity_Text_GruntDefeat"
+            ]
+          }
+        },
+        "trainerbattle_rematch": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "TRAINER_BIRD_KEEPER_CHAZ",
+            "FiveIsland_MemorialPillar_Text_ChazRematchIntro",
+            "FiveIsland_MemorialPillar_Text_ChazDefeat"
+          ],
+          "forms": {
+            "3": [
+              "TRAINER_BIRD_KEEPER_CHAZ",
+              "FiveIsland_MemorialPillar_Text_ChazRematchIntro",
+              "FiveIsland_MemorialPillar_Text_ChazDefeat"
+            ]
+          }
+        },
+        "trainerbattle_rematch_double": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "TRAINER_CRUSH_KIN_MIK_KIA",
+            "OneIsland_KindleRoad_Text_KiaRematchIntro",
+            "OneIsland_KindleRoad_Text_KiaDefeat",
+            "OneIsland_KindleRoad_Text_KiaNotEnoughMons"
+          ],
+          "forms": {
+            "4": [
+              "TRAINER_CRUSH_KIN_MIK_KIA",
+              "OneIsland_KindleRoad_Text_KiaRematchIntro",
+              "OneIsland_KindleRoad_Text_KiaDefeat",
+              "OneIsland_KindleRoad_Text_KiaNotEnoughMons"
+            ]
+          }
+        },
+        "trainerbattle_single": {
+          "arities": [
+            3,
+            4,
+            5
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_7",
+            "CeladonCity_GameCorner_Text_GruntIntro",
+            "CeladonCity_GameCorner_Text_GruntDefeat",
+            "CeladonCity_GameCorner_Text_DefeatedGrunt"
+          ],
+          "forms": {
+            "4": [
+              "TRAINER_TEAM_ROCKET_GRUNT_7",
+              "CeladonCity_GameCorner_Text_GruntIntro",
+              "CeladonCity_GameCorner_Text_GruntDefeat",
+              "CeladonCity_GameCorner_Text_DefeatedGrunt"
+            ],
+            "3": [
+              "TRAINER_BEAUTY_BRIDGET",
+              "CeladonCity_Gym_Text_BridgetIntro",
+              "CeladonCity_Gym_Text_BridgetDefeat"
+            ],
+            "5": [
+              "TRAINER_LEADER_ERIKA",
+              "CeladonCity_Gym_Text_ErikaIntro",
+              "CeladonCity_Gym_Text_ErikaDefeat",
+              "CeladonCity_Gym_EventScript_DefeatedErika",
+              "NO_MUSIC"
+            ]
+          }
+        },
+        "turnobject": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_0x8007",
+            "DIR_WEST"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8007",
+              "DIR_WEST"
+            ]
+          }
+        },
+        "updatecoinsbox": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "5"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "5"
+            ]
+          }
+        },
+        "updatemoneybox": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitbuttonpress": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitdooranim": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitfanfare": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitfieldeffect": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLDEFF_DESTROY_DEOXYS_ROCK"
+          ],
+          "forms": {
+            "1": [
+              "FLDEFF_DESTROY_DEOXYS_ROCK"
+            ]
+          }
+        },
+        "waitmessage": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitmoncry": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitmovement": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "0"
+          ],
+          "forms": {
+            "1": [
+              "0"
+            ]
+          }
+        },
+        "waitse": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitstate": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "warp": {
+          "arities": [
+            3,
+            4
+          ],
+          "example": [
+            "MAP_CINNABAR_ISLAND",
+            "14",
+            "11"
+          ],
+          "forms": {
+            "3": [
+              "MAP_CINNABAR_ISLAND",
+              "14",
+              "11"
+            ],
+            "4": [
+              "MAP_SAFARI_ZONE_CENTER",
+              "255",
+              "26",
+              "30"
+            ]
+          }
+        }
+      },
+      "before": {
+        "gap": null,
+        "runnable": true,
+        "stmts": {
+          "EventScript_ChangePokemonNickname": [
+            [
+              "fadescreen",
+              [
+                "FADE_TO_BLACK"
+              ]
+            ],
+            [
+              "special",
+              [
+                "ChangePokemonNickname"
+              ]
+            ],
+            [
+              "waitstate",
+              []
+            ],
+            [
+              "return",
+              []
+            ]
+          ],
+          "EventScript_GiveNicknameToStarter": [
+            [
+              "setvar",
+              [
+                "VAR_0x8004",
+                "0"
+              ]
+            ],
+            [
+              "call",
+              [
+                "EventScript_ChangePokemonNickname"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "PalletTown_ProfessorOaksLab_EventScript_RivalPicksStarter"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "EventScript_RestorePrevTextColor": [
+            [
+              "copyvar",
+              [
+                "VAR_TEXT_COLOR",
+                "VAR_PREV_TEXT_COLOR"
+              ]
+            ],
+            [
+              "return",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_BulbasaurBall": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "setvar",
+              [
+                "VAR_TEMP_1",
+                "0"
+              ]
+            ],
+            [
+              "setvar",
+              [
+                "VAR_TEMP_2",
+                "SPECIES_BULBASAUR"
+              ]
+            ],
+            [
+              "setvar",
+              [
+                "VAR_TEMP_3",
+                "SPECIES_CHARMANDER"
+              ]
+            ],
+            [
+              "setvar",
+              [
+                "VAR_TEMP_4",
+                "LOCALID_CHARMANDER_BALL"
+              ]
+            ],
+            [
+              "goto_if_ge",
+              [
+                "VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB",
+                "3",
+                "PalletTown_ProfessorOaksLab_EventScript_LastPokeBall"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB",
+                "2",
+                "PalletTown_ProfessorOaksLab_EventScript_ConfirmStarterChoice"
+              ]
+            ],
+            [
+              "msgbox",
+              [
+                "PalletTown_ProfessorOaksLab_Text_ThoseArePokeBalls"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_ChoseStarter": [
+            [
+              "hidemonpic",
+              []
+            ],
+            [
+              "removeobject",
+              [
+                "VAR_LAST_TALKED"
+              ]
+            ],
+            [
+              "msgbox",
+              [
+                "PalletTown_ProfessorOaksLab_Text_OakThisMonIsEnergetic"
+              ]
+            ],
+            [
+              "call",
+              [
+                "EventScript_RestorePrevTextColor"
+              ]
+            ],
+            [
+              "setflag",
+              [
+                "FLAG_SYS_POKEMON_GET"
+              ]
+            ],
+            [
+              "setflag",
+              [
+                "FLAG_PALLET_LADY_NOT_BLOCKING_SIGN"
+              ]
+            ],
+            [
+              "givemon",
+              [
+                "VAR_TEMP_2",
+                "5"
+              ]
+            ],
+            [
+              "copyvar",
+              [
+                "VAR_STARTER_MON",
+                "VAR_TEMP_1"
+              ]
+            ],
+            [
+              "bufferspeciesname",
+              [
+                "STR_VAR_1",
+                "VAR_TEMP_2"
+              ]
+            ],
+            [
+              "message",
+              [
+                "PalletTown_ProfessorOaksLab_Text_ReceivedMonFromOak"
+              ]
+            ],
+            [
+              "waitmessage",
+              []
+            ],
+            [
+              "playfanfare",
+              [
+                "MUS_OBTAIN_KEY_ITEM"
+              ]
+            ],
+            [
+              "waitfanfare",
+              []
+            ],
+            [
+              "msgbox",
+              [
+                "Text_GiveNicknameToThisMon",
+                "MSGBOX_YESNO"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "YES",
+                "EventScript_GiveNicknameToStarter"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "NO",
+                "PalletTown_ProfessorOaksLab_EventScript_RivalPicksStarter"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_ConfirmBulbasaur": [
+            [
+              "msgbox",
+              [
+                "PalletTown_ProfessorOaksLab_Text_OakChoosingBulbasaur",
+                "MSGBOX_YESNO"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "YES",
+                "PalletTown_ProfessorOaksLab_EventScript_ChoseStarter"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "NO",
+                "PalletTown_ProfessorOaksLab_EventScript_DeclinedStarter"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_ConfirmCharmander": [
+            [
+              "msgbox",
+              [
+                "PalletTown_ProfessorOaksLab_Text_OakChoosingCharmander",
+                "MSGBOX_YESNO"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "YES",
+                "PalletTown_ProfessorOaksLab_EventScript_ChoseStarter"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "NO",
+                "PalletTown_ProfessorOaksLab_EventScript_DeclinedStarter"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_ConfirmSquirtle": [
+            [
+              "msgbox",
+              [
+                "PalletTown_ProfessorOaksLab_Text_OakChoosingSquirtle",
+                "MSGBOX_YESNO"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "YES",
+                "PalletTown_ProfessorOaksLab_EventScript_ChoseStarter"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "NO",
+                "PalletTown_ProfessorOaksLab_EventScript_DeclinedStarter"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_ConfirmStarterChoice": [
+            [
+              "applymovement",
+              [
+                "LOCALID_OAKS_LAB_PROF_OAK",
+                "Common_Movement_FaceRight"
+              ]
+            ],
+            [
+              "waitmovement",
+              [
+                "0"
+              ]
+            ],
+            [
+              "showmonpic",
+              [
+                "VAR_TEMP_2",
+                "10",
+                "3"
+              ]
+            ],
+            [
+              "textcolor",
+              [
+                "NPC_TEXT_COLOR_MALE"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_TEMP_1",
+                "0",
+                "PalletTown_ProfessorOaksLab_EventScript_ConfirmBulbasaur"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_TEMP_1",
+                "1",
+                "PalletTown_ProfessorOaksLab_EventScript_ConfirmSquirtle"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_TEMP_1",
+                "2",
+                "PalletTown_ProfessorOaksLab_EventScript_ConfirmCharmander"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_DeclinedStarter": [
+            [
+              "hidemonpic",
+              []
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_LastPokeBall": [
+            [
+              "msgbox",
+              [
+                "PalletTown_ProfessorOaksLab_Text_OaksLastMon"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_ReadyEndSignLadyScene": [
+            [
+              "setvar",
+              [
+                "VAR_MAP_SCENE_PALLET_TOWN_SIGN_LADY",
+                "1"
+              ]
+            ],
+            [
+              "return",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_RivalPicksStarter": [
+            [
+              "closemessage",
+              []
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_TEMP_1",
+                "0",
+                "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToCharmander"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_TEMP_1",
+                "1",
+                "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToBulbasaur"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_TEMP_1",
+                "2",
+                "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToSquirtle"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_RivalTakesStarter": [
+            [
+              "textcolor",
+              [
+                "NPC_TEXT_COLOR_MALE"
+              ]
+            ],
+            [
+              "msgbox",
+              [
+                "PalletTown_ProfessorOaksLab_Text_RivalIllTakeThisOneThen"
+              ]
+            ],
+            [
+              "removeobject",
+              [
+                "VAR_TEMP_4"
+              ]
+            ],
+            [
+              "textcolor",
+              [
+                "NPC_TEXT_COLOR_NEUTRAL"
+              ]
+            ],
+            [
+              "bufferspeciesname",
+              [
+                "STR_VAR_1",
+                "VAR_TEMP_3"
+              ]
+            ],
+            [
+              "message",
+              [
+                "PalletTown_ProfessorOaksLab_Text_RivalReceivedMonFromOak"
+              ]
+            ],
+            [
+              "waitmessage",
+              []
+            ],
+            [
+              "playfanfare",
+              [
+                "MUS_OBTAIN_KEY_ITEM"
+              ]
+            ],
+            [
+              "waitfanfare",
+              []
+            ],
+            [
+              "setvar",
+              [
+                "VAR_MAP_SCENE_PALLET_TOWN_PROFESSOR_OAKS_LAB",
+                "3"
+              ]
+            ],
+            [
+              "call_if_set",
+              [
+                "FLAG_OPENED_START_MENU",
+                "PalletTown_ProfessorOaksLab_EventScript_ReadyEndSignLadyScene"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToBulbasaur": [
+            [
+              "applymovement",
+              [
+                "LOCALID_OAKS_LAB_RIVAL",
+                "PalletTown_ProfessorOaksLab_Movement_RivalWalksToBulbasaur"
+              ]
+            ],
+            [
+              "waitmovement",
+              [
+                "0"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "PalletTown_ProfessorOaksLab_EventScript_RivalTakesStarter"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToCharmander": [
+            [
+              "applymovement",
+              [
+                "LOCALID_OAKS_LAB_RIVAL",
+                "PalletTown_ProfessorOaksLab_Movement_RivalWalksToCharmander"
+              ]
+            ],
+            [
+              "waitmovement",
+              [
+                "0"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "PalletTown_ProfessorOaksLab_EventScript_RivalTakesStarter"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "PalletTown_ProfessorOaksLab_EventScript_RivalWalksToSquirtle": [
+            [
+              "applymovement",
+              [
+                "LOCALID_OAKS_LAB_RIVAL",
+                "PalletTown_ProfessorOaksLab_Movement_RivalWalksToSquirtle"
+              ]
+            ],
+            [
+              "waitmovement",
+              [
+                "0"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "PalletTown_ProfessorOaksLab_EventScript_RivalTakesStarter"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "table": "scripts",
+      "id": "Studio_ReadStarter",
+      "value": {
+        "gap": null,
+        "runnable": true,
+        "studio_flow": true,
+        "stmts": {
+          "Studio_ReadStarter": [
+            [
+              "specialvar",
+              [
+                "VAR_RESULT",
+                "GetStarterSpecies"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      },
+      "revision": "new",
+      "script_commands": {
+        "addcoins": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "500"
+          ],
+          "forms": {
+            "1": [
+              "500"
+            ]
+          }
+        },
+        "additem": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "VAR_0x8000",
+            "VAR_0x8001"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8000",
+              "VAR_0x8001"
+            ],
+            "1": [
+              "VAR_0x8009"
+            ]
+          }
+        },
+        "addobject": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "LOCALID_BIRTH_ISLAND_DEOXYS"
+          ],
+          "forms": {
+            "1": [
+              "LOCALID_BIRTH_ISLAND_DEOXYS"
+            ]
+          }
+        },
+        "addvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_TEMP_1",
+            "1"
+          ],
+          "forms": {
+            "2": [
+              "VAR_TEMP_1",
+              "1"
+            ]
+          }
+        },
+        "applymovement": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "LOCALID_BIRTH_ISLAND_DEOXYS",
+            "Movement_DeoxysApproach"
+          ],
+          "forms": {
+            "2": [
+              "LOCALID_BIRTH_ISLAND_DEOXYS",
+              "Movement_DeoxysApproach"
+            ]
+          }
+        },
+        "braillemessage": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "Braille_Text_ABC"
+          ],
+          "forms": {
+            "1": [
+              "Braille_Text_ABC"
+            ]
+          }
+        },
+        "bufferboxname": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_3",
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_3",
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "bufferitemname": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_1",
+            "VAR_0x8008"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_1",
+              "VAR_0x8008"
+            ]
+          }
+        },
+        "bufferitemnameplural": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "STR_VAR_2",
+            "VAR_0x8000",
+            "VAR_0x8001"
+          ],
+          "forms": {
+            "3": [
+              "STR_VAR_2",
+              "VAR_0x8000",
+              "VAR_0x8001"
+            ]
+          }
+        },
+        "bufferleadmonspeciesname": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "STR_VAR_1"
+          ],
+          "forms": {
+            "1": [
+              "STR_VAR_1"
+            ]
+          }
+        },
+        "buffermovename": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_2",
+            "MOVE_ICE_BEAM"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_2",
+              "MOVE_ICE_BEAM"
+            ]
+          }
+        },
+        "buffernumberstring": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_1",
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_1",
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "bufferpartymonnick": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_1",
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_1",
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "bufferspeciesname": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_1",
+            "VAR_0x8004"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_1",
+              "VAR_0x8004"
+            ]
+          }
+        },
+        "bufferstdstring": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "STR_VAR_3",
+            "STDSTRING_BERRY_POUCH"
+          ],
+          "forms": {
+            "2": [
+              "STR_VAR_3",
+              "STDSTRING_BERRY_POUCH"
+            ]
+          }
+        },
+        "call": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "EventScript_BufferPocketNameTryFanfare"
+          ],
+          "forms": {
+            "1": [
+              "EventScript_BufferPocketNameTryFanfare"
+            ]
+          }
+        },
+        "call_if_defeated": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_16",
+            "RocketHideout_B4F_EventScript_CountGruntDefeated"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_TEAM_ROCKET_GRUNT_16",
+              "RocketHideout_B4F_EventScript_CountGruntDefeated"
+            ]
+          }
+        },
+        "call_if_eq": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_0x8007",
+            "TRUE",
+            "EventScript_PlayFanfareObtainedItem"
+          ],
+          "forms": {
+            "3": [
+              "VAR_0x8007",
+              "TRUE",
+              "EventScript_PlayFanfareObtainedItem"
+            ]
+          }
+        },
+        "call_if_ge": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F",
+            "4",
+            "MtEmber_Exterior_EventScript_OpenCave"
+          ],
+          "forms": {
+            "3": [
+              "VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F",
+              "4",
+              "MtEmber_Exterior_EventScript_OpenCave"
+            ]
+          }
+        },
+        "call_if_le": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_0x8004",
+            "24",
+            "FiveIsland_RocketWarehouse_EventScript_AdminWalkToSwitchFar"
+          ],
+          "forms": {
+            "3": [
+              "VAR_0x8004",
+              "24",
+              "FiveIsland_RocketWarehouse_EventScript_AdminWalkToSwitchFar"
+            ]
+          }
+        },
+        "call_if_lt": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_MAP_SCENE_PALLET_TOWN_RIVALS_HOUSE",
+            "2",
+            "OneIsland_PokemonCenter_1F_EventScript_ReceiveTownMap"
+          ],
+          "forms": {
+            "3": [
+              "VAR_MAP_SCENE_PALLET_TOWN_RIVALS_HOUSE",
+              "2",
+              "OneIsland_PokemonCenter_1F_EventScript_ReceiveTownMap"
+            ]
+          }
+        },
+        "call_if_ne": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_FACING",
+            "DIR_WEST",
+            "CeladonCity_GameCorner_Text_GruntExit"
+          ],
+          "forms": {
+            "3": [
+              "VAR_FACING",
+              "DIR_WEST",
+              "CeladonCity_GameCorner_Text_GruntExit"
+            ]
+          }
+        },
+        "call_if_not_defeated": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_12",
+            "RocketHideout_B1F_EventScript_SetBarrier"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_TEAM_ROCKET_GRUNT_12",
+              "RocketHideout_B1F_EventScript_SetBarrier"
+            ]
+          }
+        },
+        "call_if_set": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FLAG_SYS_NOT_SOMEONES_PC",
+            "EventScript_TransferredBillsPC"
+          ],
+          "forms": {
+            "2": [
+              "FLAG_SYS_NOT_SOMEONES_PC",
+              "EventScript_TransferredBillsPC"
+            ]
+          }
+        },
+        "call_if_unset": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FLAG_SYS_NOT_SOMEONES_PC",
+            "EventScript_TransferredSomeonesPC"
+          ],
+          "forms": {
+            "2": [
+              "FLAG_SYS_NOT_SOMEONES_PC",
+              "EventScript_TransferredSomeonesPC"
+            ]
+          }
+        },
+        "checkcoins": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_TEMP_1"
+          ],
+          "forms": {
+            "1": [
+              "VAR_TEMP_1"
+            ]
+          }
+        },
+        "checkitem": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "ITEM_FRESH_WATER"
+          ],
+          "forms": {
+            "1": [
+              "ITEM_FRESH_WATER"
+            ],
+            "2": [
+              "ITEM_TINY_MUSHROOM",
+              "2"
+            ]
+          }
+        },
+        "checkitemspace": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "VAR_0x8009"
+          ],
+          "forms": {
+            "1": [
+              "VAR_0x8009"
+            ],
+            "2": [
+              "VAR_0x8000",
+              "VAR_0x8001"
+            ]
+          }
+        },
+        "checkitemtype": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_0x8000"
+          ],
+          "forms": {
+            "1": [
+              "VAR_0x8000"
+            ]
+          }
+        },
+        "checkmoney": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "10000"
+          ],
+          "forms": {
+            "1": [
+              "10000"
+            ]
+          }
+        },
+        "checkpartymove": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "MOVE_CUT"
+          ],
+          "forms": {
+            "1": [
+              "MOVE_CUT"
+            ]
+          }
+        },
+        "checkplayergender": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "clearflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLAG_SYS_SPECIAL_WILD_BATTLE"
+          ],
+          "forms": {
+            "1": [
+              "FLAG_SYS_SPECIAL_WILD_BATTLE"
+            ]
+          }
+        },
+        "cleartrainerflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "TRAINER_CHAMPION_FIRST_SQUIRTLE"
+          ],
+          "forms": {
+            "1": [
+              "TRAINER_CHAMPION_FIRST_SQUIRTLE"
+            ]
+          }
+        },
+        "closedoor": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "9",
+            "1"
+          ],
+          "forms": {
+            "2": [
+              "9",
+              "1"
+            ]
+          }
+        },
+        "closemessage": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "copyobjectxytoperm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "LOCALID_RESORT_GORGEOUS_HOUSE_BUTLER"
+          ],
+          "forms": {
+            "1": [
+              "LOCALID_RESORT_GORGEOUS_HOUSE_BUTLER"
+            ]
+          }
+        },
+        "copyvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_0x8000",
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8000",
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "delay": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "40"
+          ],
+          "forms": {
+            "1": [
+              "40"
+            ]
+          }
+        },
+        "dofieldeffect": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLDEFF_DESTROY_DEOXYS_ROCK"
+          ],
+          "forms": {
+            "1": [
+              "FLDEFF_DESTROY_DEOXYS_ROCK"
+            ]
+          }
+        },
+        "doweather": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "dowildbattle": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "end": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "erasebox": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "0",
+            "0",
+            "29",
+            "19"
+          ],
+          "forms": {
+            "4": [
+              "0",
+              "0",
+              "29",
+              "19"
+            ]
+          }
+        },
+        "faceplayer": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "fadedefaultbgm": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "fadeinbgm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "0"
+          ],
+          "forms": {
+            "1": [
+              "0"
+            ]
+          }
+        },
+        "fadenewbgm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "MUS_SURF"
+          ],
+          "forms": {
+            "1": [
+              "MUS_SURF"
+            ]
+          }
+        },
+        "fadeoutbgm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "0"
+          ],
+          "forms": {
+            "1": [
+              "0"
+            ]
+          }
+        },
+        "fadescreen": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FADE_TO_BLACK"
+          ],
+          "forms": {
+            "1": [
+              "FADE_TO_BLACK"
+            ]
+          }
+        },
+        "fadescreenspeed": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FADE_TO_BLACK",
+            "24"
+          ],
+          "forms": {
+            "2": [
+              "FADE_TO_BLACK",
+              "24"
+            ]
+          }
+        },
+        "finditem": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "ITEM_ETHER"
+          ],
+          "forms": {
+            "1": [
+              "ITEM_ETHER"
+            ]
+          }
+        },
+        "getbraillestringwidth": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "Braille_Text_Everything"
+          ],
+          "forms": {
+            "1": [
+              "Braille_Text_Everything"
+            ]
+          }
+        },
+        "getpartysize": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "getplayerxy": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_0x8004",
+            "VAR_0x8005"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8004",
+              "VAR_0x8005"
+            ]
+          }
+        },
+        "giveitem": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "ITEM_TEA"
+          ],
+          "forms": {
+            "1": [
+              "ITEM_TEA"
+            ],
+            "2": [
+              "VAR_0x8008",
+              "4"
+            ]
+          }
+        },
+        "giveitem_msg": {
+          "arities": [
+            2,
+            3,
+            4
+          ],
+          "example": [
+            "CeladonCity_Gym_Text_ReceivedTM19FromErika",
+            "ITEM_TM19"
+          ],
+          "forms": {
+            "2": [
+              "CeladonCity_Gym_Text_ReceivedTM19FromErika",
+              "ITEM_TM19"
+            ],
+            "4": [
+              "LavenderTown_VolunteerPokemonHouse_Text_ReceivedPokeFluteFromMrFuji",
+              "ITEM_POKE_FLUTE",
+              "1",
+              "MUS_OBTAIN_KEY_ITEM"
+            ],
+            "3": [
+              "PalletTown_ProfessorOaksLab_Text_ReceivedFivePokeBalls",
+              "ITEM_POKE_BALL",
+              "5"
+            ]
+          }
+        },
+        "givemon": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "SPECIES_EEVEE",
+            "25"
+          ],
+          "forms": {
+            "2": [
+              "SPECIES_EEVEE",
+              "25"
+            ]
+          }
+        },
+        "goto": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "EventScript_MonFlewAway"
+          ],
+          "forms": {
+            "1": [
+              "EventScript_MonFlewAway"
+            ]
+          }
+        },
+        "goto_if_defeated": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_5",
+            "CeruleanCity_EventScript_GruntDefeated"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_TEAM_ROCKET_GRUNT_5",
+              "CeruleanCity_EventScript_GruntDefeated"
+            ]
+          }
+        },
+        "goto_if_eq": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_RESULT",
+            "B_OUTCOME_WON",
+            "BirthIsland_Exterior_EventScript_DefeatedDeoxys"
+          ],
+          "forms": {
+            "3": [
+              "VAR_RESULT",
+              "B_OUTCOME_WON",
+              "BirthIsland_Exterior_EventScript_DefeatedDeoxys"
+            ]
+          }
+        },
+        "goto_if_ge": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_TEMP_1",
+            "9500",
+            "CeladonCity_GameCorner_EventScript_ClerkNoRoomForCoins"
+          ],
+          "forms": {
+            "3": [
+              "VAR_TEMP_1",
+              "9500",
+              "CeladonCity_GameCorner_EventScript_ClerkNoRoomForCoins"
+            ]
+          }
+        },
+        "goto_if_le": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_0x8005",
+            "99",
+            "FourIsland_House2_EventScript_BragEggsLowest"
+          ],
+          "forms": {
+            "3": [
+              "VAR_0x8005",
+              "99",
+              "FourIsland_House2_EventScript_BragEggsLowest"
+            ]
+          }
+        },
+        "goto_if_lt": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_RESULT",
+            "VAR_TEMP_2",
+            "CeladonCity_GameCorner_PrizeRoom_EventScript_NotEnoughCoins"
+          ],
+          "forms": {
+            "3": [
+              "VAR_RESULT",
+              "VAR_TEMP_2",
+              "CeladonCity_GameCorner_PrizeRoom_EventScript_NotEnoughCoins"
+            ]
+          }
+        },
+        "goto_if_ne": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_0x8004",
+            "SEAGALLOP_VERMILION_CITY",
+            "EventScript_DepartingNotVermilion"
+          ],
+          "forms": {
+            "3": [
+              "VAR_0x8004",
+              "SEAGALLOP_VERMILION_CITY",
+              "EventScript_DepartingNotVermilion"
+            ]
+          }
+        },
+        "goto_if_not_defeated": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_SUPER_NERD_AVERY",
+            "CinnabarIsland_Gym_EventScript_BattleAvery"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_SUPER_NERD_AVERY",
+              "CinnabarIsland_Gym_EventScript_BattleAvery"
+            ]
+          }
+        },
+        "goto_if_questlog": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "EventScript_ReleaseEnd"
+          ],
+          "forms": {
+            "1": [
+              "EventScript_ReleaseEnd"
+            ]
+          }
+        },
+        "goto_if_set": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FLAG_TALKED_TO_TEA_LADY_AFTER_HOF",
+            "CeladonCity_Condominiums_1F_EventScript_TeaWomanAfterTea"
+          ],
+          "forms": {
+            "2": [
+              "FLAG_TALKED_TO_TEA_LADY_AFTER_HOF",
+              "CeladonCity_Condominiums_1F_EventScript_TeaWomanAfterTea"
+            ]
+          }
+        },
+        "goto_if_unset": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "FLAG_GOT_COIN_CASE",
+            "CeladonCity_GameCorner_EventScript_ClerkNoCoinCase"
+          ],
+          "forms": {
+            "2": [
+              "FLAG_GOT_COIN_CASE",
+              "CeladonCity_GameCorner_EventScript_ClerkNoCoinCase"
+            ]
+          }
+        },
+        "hidecoinsbox": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "5"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "5"
+            ]
+          }
+        },
+        "hidemoneybox": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "hidemonpic": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "hideobjectat": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "LOCALID_PLAYER",
+            "0"
+          ],
+          "forms": {
+            "2": [
+              "LOCALID_PLAYER",
+              "0"
+            ]
+          }
+        },
+        "incrementgamestat": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "GAME_STAT_USED_POKECENTER"
+          ],
+          "forms": {
+            "1": [
+              "GAME_STAT_USED_POKECENTER"
+            ]
+          }
+        },
+        "lock": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "lockall": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "message": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "Text_WhereDoYouWantToSail"
+          ],
+          "forms": {
+            "1": [
+              "Text_WhereDoYouWantToSail"
+            ]
+          }
+        },
+        "messageautoscroll": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "CableClub_Text_PleaseEnter"
+          ],
+          "forms": {
+            "1": [
+              "CableClub_Text_PleaseEnter"
+            ]
+          }
+        },
+        "msgbox": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "Text_TakeSeatStartBattle"
+          ],
+          "forms": {
+            "1": [
+              "Text_TakeSeatStartBattle"
+            ],
+            "2": [
+              "Text_ThankYouForAccessingMysteryGift",
+              "MSGBOX_NPC"
+            ]
+          }
+        },
+        "msgreceiveditem": {
+          "arities": [
+            2,
+            4
+          ],
+          "example": [
+            "CeruleanCity_BikeShop_Text_ExchangedVoucherForBicycle",
+            "ITEM_BICYCLE",
+            "1",
+            "MUS_OBTAIN_KEY_ITEM"
+          ],
+          "forms": {
+            "4": [
+              "CeruleanCity_BikeShop_Text_ExchangedVoucherForBicycle",
+              "ITEM_BICYCLE",
+              "1",
+              "MUS_OBTAIN_KEY_ITEM"
+            ],
+            "2": [
+              "Route12_FishingHouse_Text_ReceivedSuperRod",
+              "ITEM_SUPER_ROD"
+            ]
+          }
+        },
+        "multichoice": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "20",
+            "8",
+            "MULTICHOICE_SEAGALLOP_VERMILION",
+            "FALSE"
+          ],
+          "forms": {
+            "4": [
+              "20",
+              "8",
+              "MULTICHOICE_SEAGALLOP_VERMILION",
+              "FALSE"
+            ]
+          }
+        },
+        "multichoicedefault": {
+          "arities": [
+            5
+          ],
+          "example": [
+            "0",
+            "0",
+            "MULTICHOICE_DEPT_STORE_ELEVATOR",
+            "4",
+            "FALSE"
+          ],
+          "forms": {
+            "5": [
+              "0",
+              "0",
+              "MULTICHOICE_DEPT_STORE_ELEVATOR",
+              "4",
+              "FALSE"
+            ]
+          }
+        },
+        "multichoicegrid": {
+          "arities": [
+            5
+          ],
+          "example": [
+            "7",
+            "1",
+            "MULTICHOICE_TRAINER_SCHOOL_WHITEBOARD",
+            "3",
+            "FALSE"
+          ],
+          "forms": {
+            "5": [
+              "7",
+              "1",
+              "MULTICHOICE_TRAINER_SCHOOL_WHITEBOARD",
+              "3",
+              "FALSE"
+            ]
+          }
+        },
+        "normalmsg": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "opendoor": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "9",
+            "1"
+          ],
+          "forms": {
+            "2": [
+              "9",
+              "1"
+            ]
+          }
+        },
+        "playbgm": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "MUS_ENCOUNTER_DEOXYS",
+            "0"
+          ],
+          "forms": {
+            "2": [
+              "MUS_ENCOUNTER_DEOXYS",
+              "0"
+            ]
+          }
+        },
+        "playfanfare": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "MUS_LEVEL_UP"
+          ],
+          "forms": {
+            "1": [
+              "MUS_LEVEL_UP"
+            ]
+          }
+        },
+        "playmoncry": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "SPECIES_DEOXYS",
+            "CRY_MODE_ENCOUNTER"
+          ],
+          "forms": {
+            "2": [
+              "SPECIES_DEOXYS",
+              "CRY_MODE_ENCOUNTER"
+            ]
+          }
+        },
+        "playse": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "SE_SHOP"
+          ],
+          "forms": {
+            "1": [
+              "SE_SHOP"
+            ]
+          }
+        },
+        "playslotmachine": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_RESULT"
+          ],
+          "forms": {
+            "1": [
+              "VAR_RESULT"
+            ]
+          }
+        },
+        "pokemart": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "CeladonCity_DepartmentStore_2F_Items"
+          ],
+          "forms": {
+            "1": [
+              "CeladonCity_DepartmentStore_2F_Items"
+            ]
+          }
+        },
+        "putitemaway": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_0x8009"
+          ],
+          "forms": {
+            "1": [
+              "VAR_0x8009"
+            ]
+          }
+        },
+        "random": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "3"
+          ],
+          "forms": {
+            "1": [
+              "3"
+            ]
+          }
+        },
+        "release": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "releaseall": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "removecoins": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_TEMP_2"
+          ],
+          "forms": {
+            "1": [
+              "VAR_TEMP_2"
+            ]
+          }
+        },
+        "removeitem": {
+          "arities": [
+            1,
+            2
+          ],
+          "example": [
+            "VAR_0x8008"
+          ],
+          "forms": {
+            "1": [
+              "VAR_0x8008"
+            ],
+            "2": [
+              "ITEM_TINY_MUSHROOM",
+              "2"
+            ]
+          }
+        },
+        "removemoney": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "10000"
+          ],
+          "forms": {
+            "1": [
+              "10000"
+            ]
+          }
+        },
+        "removeobject": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "VAR_LAST_TALKED"
+          ],
+          "forms": {
+            "1": [
+              "VAR_LAST_TALKED"
+            ]
+          }
+        },
+        "return": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "savebgm": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "MUS_FOLLOW_ME"
+          ],
+          "forms": {
+            "1": [
+              "MUS_FOLLOW_ME"
+            ]
+          }
+        },
+        "setdynamicwarp": {
+          "arities": [
+            3,
+            4
+          ],
+          "example": [
+            "MAP_CELADON_CITY_DEPARTMENT_STORE_1F",
+            "255",
+            "6",
+            "1"
+          ],
+          "forms": {
+            "4": [
+              "MAP_CELADON_CITY_DEPARTMENT_STORE_1F",
+              "255",
+              "6",
+              "1"
+            ],
+            "3": [
+              "MAP_TRAINER_TOWER_LOBBY",
+              "17",
+              "8"
+            ]
+          }
+        },
+        "setescapewarp": {
+          "arities": [
+            3,
+            4
+          ],
+          "example": [
+            "MAP_SIX_ISLAND_GREEN_PATH",
+            "255",
+            "45",
+            "10"
+          ],
+          "forms": {
+            "4": [
+              "MAP_SIX_ISLAND_GREEN_PATH",
+              "255",
+              "45",
+              "10"
+            ],
+            "3": [
+              "MAP_THREE_ISLAND_BOND_BRIDGE",
+              "12",
+              "6"
+            ]
+          }
+        },
+        "setfieldeffectargument": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK"
+            ]
+          }
+        },
+        "setflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLAG_DEOXYS_FLEW_AWAY"
+          ],
+          "forms": {
+            "1": [
+              "FLAG_DEOXYS_FLEW_AWAY"
+            ]
+          }
+        },
+        "setmaplayoutindex": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "LAYOUT_SEAFOAM_ISLANDS_B3F_CURRENT_STOPPED"
+          ],
+          "forms": {
+            "1": [
+              "LAYOUT_SEAFOAM_ISLANDS_B3F_CURRENT_STOPPED"
+            ]
+          }
+        },
+        "setmetatile": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "17",
+            "8",
+            "711",
+            "0"
+          ],
+          "forms": {
+            "4": [
+              "17",
+              "8",
+              "711",
+              "0"
+            ]
+          }
+        },
+        "setobjectmovementtype": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "LOCALID_CINNABAR_BILL",
+            "MOVEMENT_TYPE_FACE_UP"
+          ],
+          "forms": {
+            "2": [
+              "LOCALID_CINNABAR_BILL",
+              "MOVEMENT_TYPE_FACE_UP"
+            ]
+          }
+        },
+        "setobjectxyperm": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "LOCALID_OAKS_LAB_RIVAL",
+            "6",
+            "10"
+          ],
+          "forms": {
+            "3": [
+              "LOCALID_OAKS_LAB_RIVAL",
+              "6",
+              "10"
+            ]
+          }
+        },
+        "setrespawn": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "HEAL_LOCATION_CERULEAN_CITY"
+          ],
+          "forms": {
+            "1": [
+              "HEAL_LOCATION_CERULEAN_CITY"
+            ]
+          }
+        },
+        "settrainerflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "TRAINER_LASS_KAY"
+          ],
+          "forms": {
+            "1": [
+              "TRAINER_LASS_KAY"
+            ]
+          }
+        },
+        "setvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_0x8004",
+            "SPECIES_DEOXYS"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8004",
+              "SPECIES_DEOXYS"
+            ]
+          }
+        },
+        "setweather": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "WEATHER_SHADE"
+          ],
+          "forms": {
+            "1": [
+              "WEATHER_SHADE"
+            ]
+          }
+        },
+        "setwildbattle": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "SPECIES_MEWTWO",
+            "70"
+          ],
+          "forms": {
+            "2": [
+              "SPECIES_MEWTWO",
+              "70"
+            ]
+          }
+        },
+        "setworldmapflag": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLAG_WORLD_MAP_BIRTH_ISLAND_EXTERIOR"
+          ],
+          "forms": {
+            "1": [
+              "FLAG_WORLD_MAP_BIRTH_ISLAND_EXTERIOR"
+            ]
+          }
+        },
+        "showcoinsbox": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "5"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "5"
+            ]
+          }
+        },
+        "showmoneybox": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "0"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "0"
+            ]
+          }
+        },
+        "showmonpic": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "VAR_TEMP_2",
+            "10",
+            "3"
+          ],
+          "forms": {
+            "3": [
+              "VAR_TEMP_2",
+              "10",
+              "3"
+            ]
+          }
+        },
+        "signmsg": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "special": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "Script_FacePlayer"
+          ],
+          "forms": {
+            "1": [
+              "Script_FacePlayer"
+            ]
+          }
+        },
+        "specialvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_RESULT",
+            "GetBattleOutcome"
+          ],
+          "forms": {
+            "2": [
+              "VAR_RESULT",
+              "GetBattleOutcome"
+            ]
+          }
+        },
+        "subvar": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_RESULT",
+            "1"
+          ],
+          "forms": {
+            "2": [
+              "VAR_RESULT",
+              "1"
+            ]
+          }
+        },
+        "textcolor": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "NPC_TEXT_COLOR_NEUTRAL"
+          ],
+          "forms": {
+            "1": [
+              "NPC_TEXT_COLOR_NEUTRAL"
+            ]
+          }
+        },
+        "trainerbattle_double": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "TRAINER_CRUSH_KIN_MIK_KIA",
+            "OneIsland_KindleRoad_Text_KiaIntro",
+            "OneIsland_KindleRoad_Text_KiaDefeat",
+            "OneIsland_KindleRoad_Text_KiaNotEnoughMons"
+          ],
+          "forms": {
+            "4": [
+              "TRAINER_CRUSH_KIN_MIK_KIA",
+              "OneIsland_KindleRoad_Text_KiaIntro",
+              "OneIsland_KindleRoad_Text_KiaDefeat",
+              "OneIsland_KindleRoad_Text_KiaNotEnoughMons"
+            ]
+          }
+        },
+        "trainerbattle_earlyrival": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "TRAINER_RIVAL_OAKS_LAB_BULBASAUR",
+            "RIVAL_BATTLE_TUTORIAL",
+            "PalletTown_ProfessorOaksLab_Text_RivalDefeat",
+            "Text_RivalVictory"
+          ],
+          "forms": {
+            "4": [
+              "TRAINER_RIVAL_OAKS_LAB_BULBASAUR",
+              "RIVAL_BATTLE_TUTORIAL",
+              "PalletTown_ProfessorOaksLab_Text_RivalDefeat",
+              "Text_RivalVictory"
+            ]
+          }
+        },
+        "trainerbattle_no_intro": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_5",
+            "CeruleanCity_Text_GruntDefeat"
+          ],
+          "forms": {
+            "2": [
+              "TRAINER_TEAM_ROCKET_GRUNT_5",
+              "CeruleanCity_Text_GruntDefeat"
+            ]
+          }
+        },
+        "trainerbattle_rematch": {
+          "arities": [
+            3
+          ],
+          "example": [
+            "TRAINER_BIRD_KEEPER_CHAZ",
+            "FiveIsland_MemorialPillar_Text_ChazRematchIntro",
+            "FiveIsland_MemorialPillar_Text_ChazDefeat"
+          ],
+          "forms": {
+            "3": [
+              "TRAINER_BIRD_KEEPER_CHAZ",
+              "FiveIsland_MemorialPillar_Text_ChazRematchIntro",
+              "FiveIsland_MemorialPillar_Text_ChazDefeat"
+            ]
+          }
+        },
+        "trainerbattle_rematch_double": {
+          "arities": [
+            4
+          ],
+          "example": [
+            "TRAINER_CRUSH_KIN_MIK_KIA",
+            "OneIsland_KindleRoad_Text_KiaRematchIntro",
+            "OneIsland_KindleRoad_Text_KiaDefeat",
+            "OneIsland_KindleRoad_Text_KiaNotEnoughMons"
+          ],
+          "forms": {
+            "4": [
+              "TRAINER_CRUSH_KIN_MIK_KIA",
+              "OneIsland_KindleRoad_Text_KiaRematchIntro",
+              "OneIsland_KindleRoad_Text_KiaDefeat",
+              "OneIsland_KindleRoad_Text_KiaNotEnoughMons"
+            ]
+          }
+        },
+        "trainerbattle_single": {
+          "arities": [
+            3,
+            4,
+            5
+          ],
+          "example": [
+            "TRAINER_TEAM_ROCKET_GRUNT_7",
+            "CeladonCity_GameCorner_Text_GruntIntro",
+            "CeladonCity_GameCorner_Text_GruntDefeat",
+            "CeladonCity_GameCorner_Text_DefeatedGrunt"
+          ],
+          "forms": {
+            "4": [
+              "TRAINER_TEAM_ROCKET_GRUNT_7",
+              "CeladonCity_GameCorner_Text_GruntIntro",
+              "CeladonCity_GameCorner_Text_GruntDefeat",
+              "CeladonCity_GameCorner_Text_DefeatedGrunt"
+            ],
+            "3": [
+              "TRAINER_BEAUTY_BRIDGET",
+              "CeladonCity_Gym_Text_BridgetIntro",
+              "CeladonCity_Gym_Text_BridgetDefeat"
+            ],
+            "5": [
+              "TRAINER_LEADER_ERIKA",
+              "CeladonCity_Gym_Text_ErikaIntro",
+              "CeladonCity_Gym_Text_ErikaDefeat",
+              "CeladonCity_Gym_EventScript_DefeatedErika",
+              "NO_MUSIC"
+            ]
+          }
+        },
+        "turnobject": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "VAR_0x8007",
+            "DIR_WEST"
+          ],
+          "forms": {
+            "2": [
+              "VAR_0x8007",
+              "DIR_WEST"
+            ]
+          }
+        },
+        "updatecoinsbox": {
+          "arities": [
+            2
+          ],
+          "example": [
+            "0",
+            "5"
+          ],
+          "forms": {
+            "2": [
+              "0",
+              "5"
+            ]
+          }
+        },
+        "updatemoneybox": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitbuttonpress": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitdooranim": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitfanfare": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitfieldeffect": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "FLDEFF_DESTROY_DEOXYS_ROCK"
+          ],
+          "forms": {
+            "1": [
+              "FLDEFF_DESTROY_DEOXYS_ROCK"
+            ]
+          }
+        },
+        "waitmessage": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitmoncry": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitmovement": {
+          "arities": [
+            1
+          ],
+          "example": [
+            "0"
+          ],
+          "forms": {
+            "1": [
+              "0"
+            ]
+          }
+        },
+        "waitse": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "waitstate": {
+          "arities": [
+            0
+          ],
+          "example": [],
+          "forms": {
+            "0": []
+          }
+        },
+        "warp": {
+          "arities": [
+            3,
+            4
+          ],
+          "example": [
+            "MAP_CINNABAR_ISLAND",
+            "14",
+            "11"
+          ],
+          "forms": {
+            "3": [
+              "MAP_CINNABAR_ISLAND",
+              "14",
+              "11"
+            ],
+            "4": [
+              "MAP_SAFARI_ZONE_CENTER",
+              "255",
+              "26",
+              "30"
+            ]
+          }
+        }
+      },
+      "before": null
+    }
+  ],
+  "images": [],
+  "notes": []
+}

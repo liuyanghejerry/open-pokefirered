@@ -1,0 +1,51 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "scope": "Editable native battle-animation preview actors/levels, saved and pending species art/data, and actual Codex image-guided grouped refinement.",
+  "features": [
+    "Four actor slots with all valid saved/pending species and independent levels1..100",
+    "Two visible actor controls in single, four in double; front/back native rendering",
+    "Same pending species at multiple slots and different levels",
+    "Validated explicit party/levels on AI contact sheets",
+    "Actual Codex delay and species-stat edits with promoted new art",
+    "Scene/party/levels/target session persistence across edits, group undo and reload",
+    "Native audio/transport/late-result and narrow-layout regression"
+  ],
+  "verification": {
+    "backend_tests": 26,
+    "actual_codex_operations": 2,
+    "promoted_saved_resources": 3,
+    "initial_frames": 40,
+    "final_frames": 44,
+    "initial_ally_hp": 114,
+    "final_ally_hp": 122,
+    "initial_foe_hp": 166,
+    "final_foe_hp": 178
+  },
+  "evidence": [
+    "firered/examples/studio-battle-preview-party/browser/report.json",
+    "firered/examples/studio-battle-preview-party/ai/report.json",
+    "firered/examples/studio-battle-preview-party/ai-browser/report.json",
+    "firered/examples/studio-battle-preview-party/main/report.json",
+    "firered/examples/studio-battle-preview-party/smoke/report.json",
+    "firered/examples/studio-battle-preview-party/transport-regression/report.json",
+    "firered/examples/studio-battle-preview-party/backend-regression.log",
+    "firered/examples/studio-battle-preview-party/backend-new.log",
+    "firered/examples/studio-battle-preview-party/build.log"
+  ],
+  "limits": [
+    "Preview runs existing animation interpreter and battle drawing, not full battle-turn resolution or arbitrary new callbacks.",
+    "Level/species/slot choices are browser-session preview settings; they do not configure trainers, encounters or saved parties.",
+    "IV/personality/status/held-item controls and general battle-scene authoring are not included.",
+    "All four species records are validated, even inactive single-scene bench choices; image orientation checks apply to active actors.",
+    "Actual model plan and its browser replay are separate artifacts. Diagnostic art and species saves were owned disposable projects; main checks blocked content saves."
+  ],
+  "source_sha256": {
+    "firered/tools/studio_animation_preview.py": "a6cd196c92f4c090aa8aa8ed2ec1d3722d07ce11b22d99d26e48c3c71059f541",
+    "firered/tools/studio_assistant_visuals.py": "8641c8884fbe3f7d5752c2028f41498b92793198241804f0e3c289a1f5a20fd8",
+    "firered/crates/firered-web/web/studio/animation-preview.js": "5dc098ef23ab4c24b44b30bcb4e5d94b2da3c941c0bf9e7fca89ba6688014f2e",
+    "firered/crates/firered-app/src/bin/studio_animation_preview.rs": "ab93e5c7288d5cb4864738c10ab5015bb265e64dffdd3466dec126946fa67809"
+  },
+  "local_url": "http://127.0.0.1:8081/studio/",
+  "deployed": false
+}

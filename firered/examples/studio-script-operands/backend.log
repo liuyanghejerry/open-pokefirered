@@ -1,0 +1,108 @@
+...F..F.EEE.E.
+======================================================================
+ERROR: test_late_failure_restores_custom_species_moves_items_and_scripts (test_studio_linked_dependencies.LinkedDependenciesTests.test_late_failure_restores_custom_species_moves_items_and_scripts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_linked_dependencies.py", line 22, in test_late_failure_restores_custom_species_moves_items_and_scripts
+    proposal=content.preview(dict(operations=[place()]),dict(drafts=self.staged()));before=hashes(self.root);files={name:(self.root/'assets'/name).read_bytes() for name in (*studio.studio_species.FILES,'items.json','move_anims.json','trainers.json')}
+                                                                    ~~~~~~~~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_linked_dependencies.py", line 16, in staged
+    def staged(self):return content.preview(fixture.plan())['drafts']
+                            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1088, in preview
+    studio_script_operands.validate_scopes(studio,{k:v['value'] for k,v in {**local,**drafts}.items()},targets=set(drafts))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_script_operands.py", line 57, in validate_scopes
+    validate(value,previous,pools,texts)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_script_operands.py", line 42, in validate
+    raise ValueError(f'{label} 第 {index+1} 条 {op} 参数 {position+1} 的{table}标识不存在：{token}')
+ValueError: Studio_Link_Battle 第 3 条 trainerbattle_single 参数 1 的trainers标识不存在：TRAINER_STUDIO_LINK_TRAINER
+
+======================================================================
+ERROR: test_map_placement_promotes_entry_gift_trainer_and_party_chain (test_studio_linked_dependencies.LinkedDependenciesTests.test_map_placement_promotes_entry_gift_trainer_and_party_chain)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_linked_dependencies.py", line 18, in test_map_placement_promotes_entry_gift_trainer_and_party_chain
+    staged=self.staged();proposal=content.preview(dict(operations=[place()]),dict(drafts=staged));self.assertEqual({(d['table'],d['id']) for d in proposal['drafts']},{(d['table'],d['id']) for d in staged}|{('regions','overview')});content.save_batch(proposal['drafts']);self.assertIn(fixture.MAP,studio.map_registry());self.assertEqual(studio.read_record('map-bindings',fixture.MAP)['value']['on_resume'],fixture.ENTRY);trainer=next(t for t in studio.table_root('trainers')[3] if t['id']==fixture.TRAINER);self.assertEqual(trainer['party'][0]['species'],fixture.SPECIES);self.assertEqual(trainer['party'][0]['moves'],[fixture.MOVE]);self.assertEqual(trainer['party'][0]['held_item'],fixture.ITEM)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_linked_dependencies.py", line 16, in staged
+    def staged(self):return content.preview(fixture.plan())['drafts']
+                            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1088, in preview
+    studio_script_operands.validate_scopes(studio,{k:v['value'] for k,v in {**local,**drafts}.items()},targets=set(drafts))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_script_operands.py", line 57, in validate_scopes
+    validate(value,previous,pools,texts)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_script_operands.py", line 42, in validate
+    raise ValueError(f'{label} 第 {index+1} 条 {op} 参数 {position+1} 的{table}标识不存在：{token}')
+ValueError: Studio_Link_Battle 第 3 条 trainerbattle_single 参数 1 的trainers标识不存在：TRAINER_STUDIO_LINK_TRAINER
+
+======================================================================
+ERROR: test_stale_promoted_record_rejects_without_writing_new_scene (test_studio_linked_dependencies.LinkedDependenciesTests.test_stale_promoted_record_rejects_without_writing_new_scene)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_linked_dependencies.py", line 29, in test_stale_promoted_record_rejects_without_writing_new_scene
+    staged=self.staged();item=next(d for d in staged if d['table']=='items');content.save_batch([item]);before=hashes(self.root)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_linked_dependencies.py", line 16, in staged
+    def staged(self):return content.preview(fixture.plan())['drafts']
+                            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1088, in preview
+    studio_script_operands.validate_scopes(studio,{k:v['value'] for k,v in {**local,**drafts}.items()},targets=set(drafts))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_script_operands.py", line 57, in validate_scopes
+    validate(value,previous,pools,texts)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_script_operands.py", line 42, in validate
+    raise ValueError(f'{label} 第 {index+1} 条 {op} 参数 {position+1} 的{table}标识不存在：{token}')
+ValueError: Studio_Link_Battle 第 3 条 trainerbattle_single 参数 1 的trainers标识不存在：TRAINER_STUDIO_LINK_TRAINER
+
+======================================================================
+ERROR: test_unrelated_new_records_and_saved_record_edits_stay_out (test_studio_linked_dependencies.LinkedDependenciesTests.test_unrelated_new_records_and_saved_record_edits_stay_out)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_linked_dependencies.py", line 20, in test_unrelated_new_records_and_saved_record_edits_stay_out
+    staged=self.staged();unrelated=content.preview(dict(operations=[dict(tool='item.create',target='UNRELATED_LINK_ITEM',args_json=json.dumps(dict(template='POTION')))]))['drafts'];native=content.read_target('items','POTION');original=copy.deepcopy(native['value']);native['value']['heal']=99;context=staged+unrelated+[native];proposal=content.preview(dict(operations=[place()]),dict(drafts=context));self.assertNotIn(('items','UNRELATED_LINK_ITEM'),{(d['table'],d['id']) for d in proposal['drafts']});self.assertNotIn(('items','POTION'),{(d['table'],d['id']) for d in proposal['drafts']});content.save_batch(proposal['drafts']);self.assertEqual(studio.read_record('items','POTION')['value'],original);self.assertNotIn('UNRELATED_LINK_ITEM',{r['name'] for r in studio.table_root('items')[3]})
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_linked_dependencies.py", line 16, in staged
+    def staged(self):return content.preview(fixture.plan())['drafts']
+                            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1088, in preview
+    studio_script_operands.validate_scopes(studio,{k:v['value'] for k,v in {**local,**drafts}.items()},targets=set(drafts))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_script_operands.py", line 57, in validate_scopes
+    validate(value,previous,pools,texts)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_script_operands.py", line 42, in validate
+    raise ValueError(f'{label} 第 {index+1} 条 {op} 参数 {position+1} 的{table}标识不存在：{token}')
+ValueError: Studio_Link_Battle 第 3 条 trainerbattle_single 参数 1 的trainers标识不存在：TRAINER_STUDIO_LINK_TRAINER
+
+======================================================================
+FAIL: test_missing_trainer_dialogue_cannot_silently_disappear (test_studio_script_operands.ScriptOperandsTests.test_missing_trainer_dialogue_cannot_silently_disappear)
+----------------------------------------------------------------------
+ValueError: Studio_Operand_Test 第 1 条 trainerbattle_single 参数 1 的trainers标识不存在：TRAINER_YOUNGSTER_BEN
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_script_operands.py", line 18, in test_missing_trainer_dialogue_cannot_silently_disappear
+    with self.assertRaisesRegex(ValueError,'对话文本标签不存在'):content.preview(program('trainerbattle_single',['TRAINER_YOUNGSTER_BEN','Studio_Missing_Intro','Studio_Missing_Defeat']))
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "对话文本标签不存在" does not match "Studio_Operand_Test 第 1 条 trainerbattle_single 参数 1 的trainers标识不存在：TRAINER_YOUNGSTER_BEN"
+
+======================================================================
+FAIL: test_unknown_symbols_rejected_by_preview (test_studio_script_operands.ScriptOperandsTests.test_unknown_symbols_rejected_by_preview) (command='givemon')
+----------------------------------------------------------------------
+ValueError: Studio_Operand_Test 第 1 条 givemon 参数格式不正确
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_script_operands.py", line 16, in test_unknown_symbols_rejected_by_preview
+    with self.subTest(command=command),self.assertRaisesRegex(ValueError,'标识不存在'):content.preview(program(command,args))
+                                       ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "标识不存在" does not match "Studio_Operand_Test 第 1 条 givemon 参数格式不正确"
+
+----------------------------------------------------------------------
+Ran 14 tests in 34.918s
+
+FAILED (failures=2, errors=4)

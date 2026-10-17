@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Unchanged actual Codex ability description plan saved in isolation; normal menu navigation opens skills page; authored description glyph pixels match runtime render; source assets unchanged",
+  "ability_text": true,
+  "real_ai_plan": true
+}

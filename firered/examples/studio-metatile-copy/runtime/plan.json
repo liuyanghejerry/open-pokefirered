@@ -1,0 +1,29 @@
+{
+  "operations": [
+    {
+      "tool": "assets.copy-metatile",
+      "target": "copied_tree",
+      "args_json": "{\"map\": \"PalletTown\", \"block\": 15374}"
+    },
+    {
+      "tool": "map.create",
+      "target": "Custom_Copied_Tile",
+      "args_json": "{\"template\": \"PalletTown\", \"width\": 20, \"height\": 18, \"fill\": 12289}"
+    },
+    {
+      "tool": "map.mount",
+      "target": "Custom_Copied_Tile",
+      "args_json": "{\"asset\": \"copied_tree\"}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "maps:Custom_Copied_Tile",
+      "args_json": "{\"path\": [\"blocks\", 126], \"value\": 16383}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "maps:Custom_Copied_Tile",
+      "args_json": "{\"path\": [\"blocks\", 128], \"value\": 15374}"
+    }
+  ]
+}

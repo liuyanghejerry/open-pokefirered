@@ -1,0 +1,10 @@
+{
+  "restored": true,
+  "removed_test_labels": [
+    "Studio_Ferry_Question",
+    "Studio_Ferry_Cancel"
+  ],
+  "automatic_label_counter_restored": true,
+  "all_other_fields_equal_to_head": true,
+  "restored_sha256": "3bb35e4a7c350409d57cf553a3918b2199af33109e85636b9497c6c200ac5708"
+}

@@ -6,7 +6,15 @@
 //! this crate defines full 16-color palettes for backgrounds,
 //! sprites, and UI elements.
 
+pub mod studio_preview_resources;
+mod studio_ow;
+mod studio_species_art;
+mod studio_item_art;
+mod studio_battle_art;
+mod studio_player_art;
+pub mod studio_window_art;
 pub mod abilities;
+pub mod authored_moves;
 pub mod battle;
 pub mod battle_bg;
 pub mod berry_pouch;
@@ -20,11 +28,14 @@ pub mod credits;
 pub use credits::credits_image;
 pub mod daycare;
 pub mod emotes;
+pub mod field_art;
+pub mod field_animation;
 pub mod dex_area;
 pub mod pokedex_orders;
 pub mod encounters;
 pub mod fan_club;
 pub mod easy_chat;
+pub mod new_game;
 pub mod events;
 pub mod fame_checker;
 pub mod font;
@@ -54,6 +65,7 @@ pub mod party_menu;
 pub mod pokedex;
 pub mod pokedex_entries;
 pub mod footprints;
+pub mod studio_pixel_art;
 pub mod icons;
 pub mod prizes;
 pub mod region_map;
@@ -273,3 +285,15 @@ pub const GBA_SCREEN_HEIGHT: u32 = 160;
 pub const GBA_TILE_SIZE: u32 = 8;
 pub const GBA_SCREEN_TILES_X: u32 = GBA_SCREEN_WIDTH / GBA_TILE_SIZE; // 30
 pub const GBA_SCREEN_TILES_Y: u32 = GBA_SCREEN_HEIGHT / GBA_TILE_SIZE; // 20
+
+pub mod authored_abilities;
+
+pub mod studio_title_art;
+pub mod studio_screen_art;
+
+pub mod studio_intro_art;
+
+mod studio_ui_art;
+
+mod studio_ui_tiles;
+pub mod trainer_card;

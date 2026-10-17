@@ -415,7 +415,9 @@ def extract_door_anims(ref: Path, out_root: Path) -> None:
         out = bytearray()
         for y in range(img.height):
             for x in range(img.width):
-                out.append(px[x, y])
+                # Match gbagfx ConvertBitDepth for 4bpp: indexed PNG palette
+                # pages are preview information, not a BG color index.
+                out.append(px[x, y] & 15)
         (anim_dir / f"{stem}.bin").write_bytes(out)
         pal = palettes[pal_name]
         index.append(
@@ -1754,6 +1756,20 @@ def extract_growth(ref: Path, out_root: Path) -> None:
     (out_root / "growth.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
+def _trainer_party_entries(body):
+    """Top-level member bodies; a moves array is nested inside its member."""
+    depth=0;start=None
+    for i,char in enumerate(body):
+        if char=='{':
+            if depth==0:start=i+1
+            depth+=1
+        elif char=='}':
+            depth-=1
+            if depth<0:raise ValueError('unbalanced trainer party initializer')
+            if depth==0:yield body[start:i]
+    if depth:raise ValueError('unclosed trainer party initializer')
+
+
 def extract_trainers(ref: Path, out_root: Path) -> None:
     """The trainer roster: parse trainers.h entries that reference sParty_*
     tables, then those party tables (lvl/species/moves).
@@ -1767,6 +1783,7 @@ def extract_trainers(ref: Path, out_root: Path) -> None:
 
     trainers_src = (ref / "src" / "data" / "trainers.h").read_text()
     parties_src = (ref / "src" / "data" / "trainer_parties.h").read_text()
+    parties_src = _re.sub(r"/\*.*?\*/|//[^\n]*", "", parties_src, flags=_re.S)
     # The class string the battle text prints before the trainer's name
     # (battle_message.c:2048 `gTrainerClassNames[gTrainers[...].trainerClass]`).
     class_names = {
@@ -1808,18 +1825,19 @@ def extract_trainers(ref: Path, out_root: Path) -> None:
     parties = {}
     for m in _re.finditer(r"static const struct TrainerMon\w+ (s\w+)\[\]\s*=\s*\{(.*?)\};", parties_src, _re.S):
         table = []
-        for pm in _re.finditer(r"\{(.*?)\}", m.group(2), _re.S):
-            body = pm.group(1)
+        for body in _trainer_party_entries(m.group(2)):
             lvl = _re.search(r"\.lvl\s*=\s*(\d+)", body)
             sp = _re.search(r"\.species\s*=\s*SPECIES_(\w+)", body)
             moves = _re.findall(r"MOVE_(\w+)", body)
             iv = _re.search(r"\.iv\s*=\s*(\d+)", body)
+            held = _re.search(r"\.heldItem\s*=\s*ITEM_(\w+)", body)
             if sp:
                 table.append({
                     "level": int(lvl.group(1)) if lvl else 5,
                     "species": sp.group(1),
                     "moves": [mv for mv in moves if mv != "NONE"],
                     "iv": int(iv.group(1)) if iv else 0,
+                    "held_item": held.group(1) if held else "NONE",
                 })
         if table:
             parties[m.group(1)] = table
@@ -2115,9 +2133,9 @@ def extract_pokemon_storage_screen(ref: Path, out_root: Path) -> None:
       copied as a 20x18-tile rect at tile (10,2)
       (`DrawWallpaper`, pokemon_storage_system_graphics.c:1225-1230; Box 1's
       default is `WALLPAPER_FOREST`, `SetBoxWallpaper(boxId, boxId % 4)`,
-      pokemon_storage_system_menu.c:420).  Only Forest is extracted — the other
-      fifteen are a follow-up (each is `tiles.png` ~0.7 KB + `tilemap.bin` 720 B,
-      see docs/regression-m885/notes.md).  Its art is one 32-colour palette for
+      pokemon_storage_system_menu.c:420). All sixteen wallpaper planes are also
+      extracted separately, with a clean interface plane for runtime switching.
+      Its art is one 32-colour palette for
       both of its banks, so a pixel is read at its *global* index (M885) — and
       an index whose **bank-local** value is 0 (0 and 16) is transparent, the
       layer the drifting plane shows through (M886: those were painted white
@@ -2283,6 +2301,20 @@ def extract_pokemon_storage_screen(ref: Path, out_root: Path) -> None:
         (sprite(gfx / "box_scroll_arrow.png", misc2, 8, 16, 0), 88, 20),
         (sprite(gfx / "box_scroll_arrow.png", misc2, 8, 16, 1), 224, 20),
     ]
+    # Keep the complete native tilemap, not a repeated sample of its atlas.
+    wallpaper_names = ["forest", "city", "desert", "savanna", "crag", "volcano", "snow", "cave", "beach", "seafloor", "river", "sky", "stars", "pokecenter", "tiles", "simple"]
+    wallpaper_dest = dest / "wallpapers"
+    wallpaper_dest.mkdir(exist_ok=True)
+    for name in wallpaper_names:
+        png = gfx / "wallpapers" / name / "tiles.png"
+        pal = png_pal(Image.open(png))
+        cells = lay(png, png.parent / "tilemap.bin", pal, 20, 18, 0, 20, True, org_fallback=pal)
+        plane = bytearray(160 * 144 * 4)
+        for (x, y), color in cells.items():
+            start = (y * 160 + x) * 4
+            plane[start:start + 4] = bytes((*color, 255))
+        (wallpaper_dest / (name + ".bin")).write_bytes(plane)
+
     # The drifting plane goes down first with alpha 0: the port tiles
     # `scroll_pattern.bin` under it at the frame's own offset (M886).  Its RGB
     # is the phase-0 rendering, so the asset still looks like the screen.
@@ -2298,8 +2330,22 @@ def extract_pokemon_storage_screen(ref: Path, out_root: Path) -> None:
                 out[o : o + 4] = bytes((c[0], c[1], c[2], alpha))
 
     blit(bg3, 0, 0, 0)
-    for cells, ox, oy in layers:
+    for index, (cells, ox, oy) in enumerate(layers):
+        if index not in (0, 5, 6):
+            blit(cells, ox, oy, 255)
+    (dest / "interface_base.bin").write_bytes(bytes(out))
+    # Rebuild the legacy Forest composition for existing global overrides.
+    out = bytearray(BATTLE_SCREEN_W * BATTLE_SCREEN_H * 4)
+    blit(bg3, 0, 0, 0)
+    # Keep waveform sprites separate so edited transparent pixels expose
+    # the real background instead of a baked copy of the original pose.
+    for index, (cells, ox, oy) in enumerate(layers):
+        if index not in (5, 6):
+            blit(cells, ox, oy, 255)
+    (dest / "screen_base.bin").write_bytes(bytes(out))
+    for cells, ox, oy in layers[5:7]:
         blit(cells, ox, oy, 255)
+    # Retain the original composed image for native-reference checks.
     (dest / "screen.bin").write_bytes(bytes(out))
 
     # The scrolling plane's own patch: the tilemap's first 32x32 pixels, which
@@ -3290,6 +3336,13 @@ def extract_player_field_move(ref: Path, out_root: Path) -> None:
     (dest / "player_field_move.bin").write_bytes(indexed_png_to_rgba(img.crop((0, 0, 5 * 16, 32))))
     print(f"player_field_move: 5 frames of 16x32 ({(dest / 'player_field_move.bin').stat().st_size} bytes)")
 
+    # Green's native pictures share the same frame order and palette encoding.
+    for filename, output, frames in [("green_normal.png", "player_female", 9),
+                                     ("green_item.png", "player_female_field_move", 5),
+                                     ("green_surf_run.png", "player_female_surf", 3)]:
+        image = Image.open(ref / "graphics/object_events/pics/people" / filename)
+        (dest / (output + ".bin")).write_bytes(indexed_png_to_rgba(image.crop((0, 0, frames * 16, 32))))
+
     # The surfer and the water blob. The riding avatar
     # (`OBJ_EVENT_GFX_RED_SURF`) draws from `gObjectEventPic_RedSurfRun`, not
     # from `gObjectEventPic_RedSurf`: `sPicTable_RedSurf` (src/data/object_
@@ -3525,8 +3578,8 @@ def extract_trainer_card(ref: Path, out_root: Path) -> None:
     # `sKantoTrainerCardPals[]` order: blue (0 stars), green, bronze,
     # silver, gold — then the female background variant.
     for name in ("blue", "green", "bronze", "silver", "gold", "female_bg"):
-        # Each card palette is 48 colours (three banks), unlike the 16-colour
-        # single-bank assets `parse_jasc_pal` serves.
+        # The five card palettes have 48 colours each (three banks);
+        # female_bg is one 16-colour bank appended after those 240 colours.
         for r, g, b in read_jasc_pal_all(src / f"{name}.pal"):
             v5 = r >> 3
             pals += bytes(((v5 << 3) | (v5 >> 2), ((g >> 3) << 3) | ((g >> 3) >> 2),
@@ -3582,9 +3635,9 @@ def write_trainer_card_gen(gen_dir: Path, out_root: Path) -> None:
         "/// `sKantoTrainerCardBg_Tilemap` — the screen background's 30x20 entries.",
         f'pub const CARD_BG: &[u8] = include_bytes!("{rel}/bg.bin");',
         "",
-        "/// `sKantoTrainerCardPals` + the female background: six cards' worth of",
-        "/// three palette banks (blue = 0 stars, green, bronze, silver, gold,",
-        "/// female_bg).",
+        "/// `sKantoTrainerCardPals` + the female background: five cards' worth of",
+        "/// three palette banks (blue = 0 stars, green, bronze, silver, gold), plus",
+        "/// one 16-colour female_bg bank.",
         "///",
         "/// The badge face and the star ride their own banks (BG_PLTT_ID(3) and",
         "/// (4)), so they are separate constants below.",

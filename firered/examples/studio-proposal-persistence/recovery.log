@@ -1,0 +1,1 @@
+Assistant recovery passed: transient failure, same-job retry, refresh, proposal without auto-apply, cancellation, missing handle. Transport mocked; no content/model writes.

@@ -1,0 +1,1 @@
+使用 starter.configure 把初始伙伴槽位0改为 PIKACHU、等级9、确认文案 Would you like PIKACHU?$。只生成这一个操作，保留劲敌和其他剧情，不写文件。

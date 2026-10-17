@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-trigger-healing/ai/result.json",
+  "scope": "Doubles actual manual/Baton Pass/forced switches, same-profile distinct party members, hazard KO replacement and native level-up; actor/max-HP page snapshots and rendered card checks."
+}

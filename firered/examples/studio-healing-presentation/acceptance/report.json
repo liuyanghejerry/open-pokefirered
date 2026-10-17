@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-trigger-healing/ai/result.json",
+  "scope": "Saved actual Codex healing definitions: state, switches/hazards, delayed landing, plus single-battle frame-by-frame and rendered-bar presentation. Doubles HP presentation remains unverified."
+}

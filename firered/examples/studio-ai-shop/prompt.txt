@@ -1,0 +1,1 @@
+读取当前内容工具以及 PalletTown 的事件。在 PalletTown 创建库存 AI_Shop_Items，按顺序只出售 POTION、ANTIDOTE。创建新对象脚本 AI_Shop_Clerk：lock、faceplayer、pokemart AI_Shop_Items、release、end。把 LOCALID_PALLET_SIGN_LADY 绑定到此脚本，保留位置外观及其他 NPC。请用 shop.stock、script.program、npc.bind-script 生成同一方案，不写文件，不修改其他内容。

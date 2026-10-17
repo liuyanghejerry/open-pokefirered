@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "scope": [
+    "actual WASM native music to Web Audio analyser",
+    "imported WAV + map settings through isolated WASM and stereo sample signature",
+    "gesture, mute preference, background and editor play-dialog pause/resume",
+    "14 native mixer tests including normalization and stereo interpolation",
+    "MUS_NONE token and silence playback tests"
+  ],
+  "limitations": [
+    "This does not certify every battle/scene audio cue or every browser/device.",
+    "Overall game content editing goal remains active."
+  ]
+}

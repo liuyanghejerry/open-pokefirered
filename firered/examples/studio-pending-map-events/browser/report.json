@@ -1,0 +1,24 @@
+{
+  "passed": true,
+  "real_model_calls": 0,
+  "scenes": [
+    {
+      "kind": "tiles",
+      "empty_map_entry": true,
+      "npc_and_warp_manual_edit": true,
+      "undo_redo": true,
+      "reload": true,
+      "group_save": true
+    },
+    {
+      "kind": "cave",
+      "empty_map_entry": true,
+      "npc_and_warp_manual_edit": true,
+      "undo_redo": true,
+      "reload": true,
+      "group_save": true
+    }
+  ],
+  "errors": [],
+  "source_assets_unchanged": true
+}

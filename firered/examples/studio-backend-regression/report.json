@@ -1,0 +1,22 @@
+{
+  "initial_suite": {
+    "tests": 88,
+    "passed": 87,
+    "errors": 1,
+    "error": "Event bounds test fixture lacked assets/scripts/objects.json"
+  },
+  "repair": "Copy script data into the isolated adapter fixture",
+  "targeted_recheck": {
+    "module": "test_firered_studio",
+    "tests": 7,
+    "passed": 7
+  },
+  "javascript_checks": [
+    "test_firered_map_tools.cjs",
+    "test_studio_terrain.cjs",
+    "test_firered_studio_ui.cjs",
+    "test_studio_palette.cjs"
+  ],
+  "ui_test_repair": "Keep the complete workbench source, omit only startup request, and stub unrelated module initialization",
+  "scope": "Backend adapters and validators, plus deterministic map/terrain/palette and UI behavior checks. Not a claim that all requested editor features are complete."
+}

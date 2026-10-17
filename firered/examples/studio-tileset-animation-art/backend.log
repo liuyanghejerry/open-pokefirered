@@ -1,0 +1,8 @@
+test_all_native_slots_copy_losslessly_and_save_bind_restore (test_studio_tileset_animation_art.TilesetAnimationTests.test_all_native_slots_copy_losslessly_and_save_bind_restore) ... ok
+test_invalid_shape_pixels_duplicate_bindings_and_retirement_guard (test_studio_tileset_animation_art.TilesetAnimationTests.test_invalid_shape_pixels_duplicate_bindings_and_retirement_guard) ... ok
+test_pending_pixel_paint_keeps_other_frames_and_manual_pixels (test_studio_tileset_animation_art.TilesetAnimationTests.test_pending_pixel_paint_keeps_other_frames_and_manual_pixels) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 25.488s
+
+OK

@@ -1,0 +1,985 @@
+{
+  "id": "f9fd2b373c524e8d9033dd74505a6791",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792141632,
+  "error": null,
+  "visuals": [
+    {
+      "kind": "animation",
+      "id": "TACKLE",
+      "frames": [
+        0,
+        14,
+        17,
+        28,
+        43
+      ],
+      "selected": 0,
+      "total_frames": 43,
+      "terminated": true,
+      "scene": {
+        "doubles": false,
+        "attacker": 0,
+        "target": 1,
+        "turn": 0
+      },
+      "width": 720,
+      "height": 360,
+      "sha256": "8367da63a87e651e3d6b440d0465b0c75aa82d19d09ab2135297649423c84735"
+    }
+  ],
+  "usage": {
+    "input_tokens": 229143,
+    "cached_input_tokens": 112640,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 448,
+    "reasoning_output_tokens": 13
+  },
+  "plan": {
+    "summary": "将当前未保存 TACKLE 动画的首个 delay 从 11 增至 14 帧。",
+    "operations": [
+      {
+        "tool": "animation.program",
+        "target": "TACKLE",
+        "args_json": "{\"enabled\":true,\"entry\":\"Move_TACKLE\",\"labels\":{\"Move_TACKLE\":[[\"loadspritegfx\",10135],[\"monbg\",1],[\"setalpha\",12,8],[\"createsprite\",\"gHorizontalLungeSpriteTemplate\",0,2,4,4],[\"delay\",14],[\"createsprite\",\"gBasicHitSplatSpriteTemplate\",0,2,0,0,1,2],[\"createvisualtask\",\"AnimTask_ShakeMon\",2,1,3,0,6,1],[\"playsewithpan\",132,63],[\"waitforvisualfinish\"],[\"clearmonbg\",1],[\"blendoff\"],[\"end\"]]}}"
+      }
+    ],
+    "notes": [
+      "拼图左侧宝可梦呈亮青色实心方块，右侧呈亮洋红色实心方块，没有可辨识的身体轮廓或五官；它们是当前草稿占位图，并非完成的美术。",
+      "第 17 帧右侧方块上可见浅色星状命中特效。采样静帧不能证明完整运动或音效表现。",
+      "仅修改首个 delay，保留其余脚本及所有素材草稿；方案尚未应用，未保存、构建或生成修改后预览。"
+    ]
+  },
+  "proposal": {
+    "summary": "将当前未保存 TACKLE 动画的首个 delay 从 11 增至 14 帧。",
+    "drafts": [
+      {
+        "table": "move-animations",
+        "id": "TACKLE",
+        "value": {
+          "enabled": true,
+          "entry": "Move_TACKLE",
+          "labels": {
+            "Move_TACKLE": [
+              [
+                "loadspritegfx",
+                10135
+              ],
+              [
+                "monbg",
+                1
+              ],
+              [
+                "setalpha",
+                12,
+                8
+              ],
+              [
+                "createsprite",
+                "gHorizontalLungeSpriteTemplate",
+                0,
+                2,
+                4,
+                4
+              ],
+              [
+                "delay",
+                14
+              ],
+              [
+                "createsprite",
+                "gBasicHitSplatSpriteTemplate",
+                0,
+                2,
+                0,
+                0,
+                1,
+                2
+              ],
+              [
+                "createvisualtask",
+                "AnimTask_ShakeMon",
+                2,
+                1,
+                3,
+                0,
+                6,
+                1
+              ],
+              [
+                "playsewithpan",
+                132,
+                63
+              ],
+              [
+                "waitforvisualfinish"
+              ],
+              [
+                "clearmonbg",
+                1
+              ],
+              [
+                "blendoff"
+              ],
+              [
+                "end"
+              ]
+            ]
+          }
+        },
+        "revision": "5cb68a6c3b4429d865a6b0a697f31a732871bd7ba416daab3f9190b3872b2e91",
+        "choices": {
+          "commands": {
+            "playsewithpan": {
+              "min": 2,
+              "max": 2
+            },
+            "createsprite": {
+              "min": 3,
+              "max": 11
+            },
+            "delay": {
+              "min": 1,
+              "max": 1
+            },
+            "return": {
+              "min": 0,
+              "max": 0
+            },
+            "createvisualtask": {
+              "min": 2,
+              "max": 9
+            },
+            "waitforvisualfinish": {
+              "min": 0,
+              "max": 0
+            },
+            "blendoff": {
+              "min": 0,
+              "max": 0
+            },
+            "end": {
+              "min": 0,
+              "max": 0
+            },
+            "goto": {
+              "min": 1,
+              "max": 1
+            },
+            "waitplaysewithpan": {
+              "min": 3,
+              "max": 3
+            },
+            "loadspritegfx": {
+              "min": 1,
+              "max": 1
+            },
+            "monbg": {
+              "min": 1,
+              "max": 1
+            },
+            "setalpha": {
+              "min": 2,
+              "max": 2
+            },
+            "clearmonbg": {
+              "min": 1,
+              "max": 1
+            },
+            "loopsewithpan": {
+              "min": 4,
+              "max": 4
+            },
+            "call": {
+              "min": 1,
+              "max": 1
+            },
+            "fadetobg": {
+              "min": 1,
+              "max": 1
+            },
+            "waitbgfadeout": {
+              "min": 0,
+              "max": 0
+            },
+            "waitbgfadein": {
+              "min": 0,
+              "max": 0
+            },
+            "panse": {
+              "min": 5,
+              "max": 5
+            },
+            "restorebg": {
+              "min": 0,
+              "max": 0
+            },
+            "setarg": {
+              "min": 2,
+              "max": 2
+            },
+            "monbg_static": {
+              "min": 1,
+              "max": 1
+            },
+            "clearmonbg_static": {
+              "min": 1,
+              "max": 1
+            },
+            "visible": {
+              "min": 1,
+              "max": 1
+            },
+            "jumprettrue": {
+              "min": 1,
+              "max": 1
+            },
+            "jumpretfalse": {
+              "min": 1,
+              "max": 1
+            },
+            "jumpreteq": {
+              "min": 2,
+              "max": 2
+            },
+            "waitsound": {
+              "min": 0,
+              "max": 0
+            },
+            "invisible": {
+              "min": 1,
+              "max": 1
+            },
+            "jumpargeq": {
+              "min": 3,
+              "max": 3
+            },
+            "playse": {
+              "min": 1,
+              "max": 1
+            },
+            "splitbgprio_foes": {
+              "min": 1,
+              "max": 1
+            },
+            "splitbgprio": {
+              "min": 1,
+              "max": 1
+            },
+            "choosetwoturnanim": {
+              "min": 2,
+              "max": 2
+            },
+            "createsoundtask": {
+              "min": 3,
+              "max": 8
+            },
+            "splitbgprio_all": {
+              "min": 0,
+              "max": 0
+            },
+            "fadetobgfromset": {
+              "min": 3,
+              "max": 3
+            },
+            "unloadspritegfx": {
+              "min": 1,
+              "max": 1
+            },
+            "jumpifcontest": {
+              "min": 1,
+              "max": 1
+            },
+            "jumpifmoveturn": {
+              "min": 2,
+              "max": 2
+            },
+            "panse_adjustnone": {
+              "min": 5,
+              "max": 5
+            },
+            "setpan": {
+              "min": 1,
+              "max": 1
+            },
+            "panse_adjustall": {
+              "min": 5,
+              "max": 5
+            },
+            "changebg": {
+              "min": 1,
+              "max": 1
+            },
+            "stopsound": {
+              "min": 0,
+              "max": 0
+            }
+          },
+          "symbols": {
+            "createsprite": [
+              "gAbsorptionOrbSpriteTemplate",
+              "gAcidPoisonBubbleSpriteTemplate",
+              "gAcidPoisonDropletSpriteTemplate",
+              "gAirCutterSliceSpriteTemplate",
+              "gAirWaveCrescentSpriteTemplate",
+              "gAncientPowerRockSpriteTemplate",
+              "gAngelSpriteTemplate",
+              "gAngerMarkSpriteTemplate",
+              "gArmThrustHandSpriteTemplate",
+              "gAromatherapyBigFlowerSpriteTemplate",
+              "gAromatherapySmallFlowerSpriteTemplate",
+              "gAssistPawprintSpriteTemplate",
+              "gAuroraBeamRingSpriteTemplate",
+              "gBarrierWallSpriteTemplate",
+              "gBasicHitSplatSpriteTemplate",
+              "gBatonPassPokeballSpriteTemplate",
+              "gBellSpriteTemplate",
+              "gBellyDrumHandSpriteTemplate",
+              "gBentSpoonSpriteTemplate",
+              "gBlackBallSpriteTemplate",
+              "gBlackSmokeSpriteTemplate",
+              "gBlendThinRingExpandingSpriteTemplate",
+              "gBlizzardIceCrystalSpriteTemplate",
+              "gBlockXSpriteTemplate",
+              "gBonemerangSpriteTemplate",
+              "gBounceBallLandSpriteTemplate",
+              "gBounceBallShrinkSpriteTemplate",
+              "gBowMonSpriteTemplate",
+              "gBreathPuffSpriteTemplate",
+              "gBrickBreakWallShardSpriteTemplate",
+              "gBrickBreakWallSpriteTemplate",
+              "gBulletSeedSpriteTemplate",
+              "gBurnFlameSpriteTemplate",
+              "gClampJawSpriteTemplate",
+              "gClappingHand2SpriteTemplate",
+              "gClappingHandSpriteTemplate",
+              "gClawSlashSpriteTemplate",
+              "gCoinThrowSpriteTemplate",
+              "gComplexPaletteBlendSpriteTemplate",
+              "gConfuseRayBallBounceSpriteTemplate",
+              "gConfuseRayBallSpiralSpriteTemplate",
+              "gConfusionDuckSpriteTemplate",
+              "gConstrictBindingSpriteTemplate",
+              "gConversion2SpriteTemplate",
+              "gConversionSpriteTemplate",
+              "gCrossChopHandSpriteTemplate",
+              "gCrossImpactSpriteTemplate",
+              "gCurseGhostSpriteTemplate",
+              "gCurseNailSpriteTemplate",
+              "gCuttingSliceSpriteTemplate",
+              "gDevilSpriteTemplate",
+              "gDirtMoundSpriteTemplate",
+              "gDirtPlumeSpriteTemplate",
+              "gDiveBallSpriteTemplate",
+              "gDiveWaterSplashSpriteTemplate",
+              "gDizzyPunchDuckSpriteTemplate",
+              "gDragonBreathFireSpriteTemplate",
+              "gDragonDanceOrbSpriteTemplate",
+              "gDragonRageFirePlumeSpriteTemplate",
+              "gDragonRageFireSpitSpriteTemplate",
+              "gEclipsingOrbSpriteTemplate",
+              "gEggThrowSpriteTemplate",
+              "gElectricPuffSpriteTemplate",
+              "gElectricitySpriteTemplate",
+              "gEllipticalGustSpriteTemplate",
+              "gEmberFlareSpriteTemplate",
+              "gEmberSpriteTemplate",
+              "gEndureEnergySpriteTemplate",
+              "gEruptionFallingRockSpriteTemplate",
+              "gExplosionSpriteTemplate",
+              "gEyeSparkleSpriteTemplate",
+              "gFallingCoinSpriteTemplate",
+              "gFallingFeatherSpriteTemplate",
+              "gFallingRockSpriteTemplate",
+              "gFalseSwipePositionedSliceSpriteTemplate",
+              "gFalseSwipeSliceSpriteTemplate",
+              "gFangSpriteTemplate",
+              "gFastFlyingMusicNotesSpriteTemplate",
+              "gFireBlastCrossSpriteTemplate",
+              "gFireBlastRingSpriteTemplate",
+              "gFirePlumeSpriteTemplate",
+              "gFireSpinSpriteTemplate",
+              "gFireSpiralInwardSpriteTemplate",
+              "gFireSpiralOutwardSpriteTemplate",
+              "gFireSpreadSpriteTemplate",
+              "gFistFootRandomPosSpriteTemplate",
+              "gFistFootSpriteTemplate",
+              "gFlamethrowerFlameSpriteTemplate",
+              "gFlashingHitSplatSpriteTemplate",
+              "gFlatterConfettiSpriteTemplate",
+              "gFlatterSpotlightSpriteTemplate",
+              "gFlyBallAttackSpriteTemplate",
+              "gFlyBallUpSpriteTemplate",
+              "gFlyingSandCrescentSpriteTemplate",
+              "gFocusPunchFistSpriteTemplate",
+              "gFollowMeFingerSpriteTemplate",
+              "gForesightMagnifyingGlassSpriteTemplate",
+              "gFrenzyPlantRootSpriteTemplate",
+              "gFurySwipesSpriteTemplate",
+              "gGoldRingSpriteTemplate",
+              "gGrantingStarsSpriteTemplate",
+              "gGreenStarSpriteTemplate",
+              "gGrowingChargeOrbSpriteTemplate",
+              "gGrowingShockWaveOrbSpriteTemplate",
+              "gGuardRingSpriteTemplate",
+              "gGuillotineSpriteTemplate",
+              "gGustToTargetSpriteTemplate",
+              "gHandleInvertHitSplatSpriteTemplate",
+              "gHealBellMusicNoteSpriteTemplate",
+              "gHealingBlueStarSpriteTemplate",
+              "gHelpingHandClapSpriteTemplate",
+              "gHiddenPowerOrbScatterSpriteTemplate",
+              "gHiddenPowerOrbSpriteTemplate",
+              "gHorizontalLungeSpriteTemplate",
+              "gHornHitSpriteTemplate",
+              "gHydroCannonBeamSpriteTemplate",
+              "gHydroCannonChargeSpriteTemplate",
+              "gHydroPumpOrbSpriteTemplate",
+              "gHyperBeamOrbSpriteTemplate",
+              "gHyperVoiceRingSpriteTemplate",
+              "gIceBallChunkSpriteTemplate",
+              "gIceBallImpactShardSpriteTemplate",
+              "gIceBeamInnerCrystalSpriteTemplate",
+              "gIceBeamOuterCrystalSpriteTemplate",
+              "gIceCrystalHitLargeSpriteTemplate",
+              "gIceCrystalHitSmallSpriteTemplate",
+              "gIceCrystalSpiralInwardLarge",
+              "gIceCrystalSpiralInwardSmall",
+              "gIceGroundSpikeSpriteTemplate",
+              "gIcicleSpearSpriteTemplate",
+              "gIngrainOrbSpriteTemplate",
+              "gIngrainRootSpriteTemplate",
+              "gItemStealSpriteTemplate",
+              "gJaggedMusicNoteSpriteTemplate",
+              "gJumpKickSpriteTemplate",
+              "gKarateChopSpriteTemplate",
+              "gKinesisZapEnergySpriteTemplate",
+              "gKnockOffItemSpriteTemplate",
+              "gKnockOffStrikeSpriteTemplate",
+              "gLargeFlameScatterSpriteTemplate",
+              "gLargeFlameSpriteTemplate",
+              "gLeechLifeNeedleSpriteTemplate",
+              "gLeechSeedSpriteTemplate",
+              "gLeerSpriteTemplate",
+              "gLetterZSpriteTemplate",
+              "gLickSpriteTemplate",
+              "gLightScreenWallSpriteTemplate",
+              "gLightningSpriteTemplate",
+              "gLinearStingerSpriteTemplate",
+              "gLockOnMoveTargetSpriteTemplate",
+              "gLockOnTargetSpriteTemplate",
+              "gLusterPurgeCircleSpriteTemplate",
+              "gMagentaHeartSpriteTemplate",
+              "gMagicCoatWallSpriteTemplate",
+              "gMeanLookEyeSpriteTemplate",
+              "gMegaPunchKickSpriteTemplate",
+              "gMegahornHornSpriteTemplate",
+              "gMetalSoundSpriteTemplate",
+              "gMeteorMashStarSpriteTemplate",
+              "gMetronomeFingerSpriteTemplate",
+              "gMilkBottleSpriteTemplate",
+              "gMimicOrbSpriteTemplate",
+              "gMirrorCoatWallSpriteTemplate",
+              "gMistBallSpriteTemplate",
+              "gMistCloudSpriteTemplate",
+              "gMonEdgeHitSplatSpriteTemplate",
+              "gMoonSpriteTemplate",
+              "gMoonlightSparkleSpriteTemplate",
+              "gMovementWavesSpriteTemplate",
+              "gMudShotOrbSpriteTemplate",
+              "gMudSlapMudSpriteTemplate",
+              "gMudsportMudSpriteTemplate",
+              "gNeedleArmSpikeSpriteTemplate",
+              "gNightmareDevilSpriteTemplate",
+              "gOctazookaBallSpriteTemplate",
+              "gOctazookaSmokeSpriteTemplate",
+              "gOpeningEyeSpriteTemplate",
+              "gOutrageFlameSpriteTemplate",
+              "gOverheatFlameSpriteTemplate",
+              "gPainSplitProjectileSpriteTemplate",
+              "gPencilSpriteTemplate",
+              "gPerishSongMusicNote2SpriteTemplate",
+              "gPerishSongMusicNoteSpriteTemplate",
+              "gPersistHitSplatSpriteTemplate",
+              "gPetalDanceBigFlowerSpriteTemplate",
+              "gPetalDanceSmallFlowerSpriteTemplate",
+              "gPinMissileSpriteTemplate",
+              "gPinkHeartSpriteTemplate",
+              "gPoisonBubbleSpriteTemplate",
+              "gPoisonGasCloudSpriteTemplate",
+              "gPoisonPowderParticleSpriteTemplate",
+              "gPowderSnowSnowballSpriteTemplate",
+              "gPowerAbsorptionOrbSpriteTemplate",
+              "gPresentHealParticleSpriteTemplate",
+              "gPresentSpriteTemplate",
+              "gProtectSpriteTemplate",
+              "gPsychUpSpiralSpriteTemplate",
+              "gPsychoBoostOrbSpriteTemplate",
+              "gPsywaveRingSpriteTemplate",
+              "gQuestionMarkSpriteTemplate",
+              "gRandomPosHitSplatSpriteTemplate",
+              "gRapidSpinSpriteTemplate",
+              "gRazorLeafCutterSpriteTemplate",
+              "gRazorLeafParticleSpriteTemplate",
+              "gRazorWindTornadoSpriteTemplate",
+              "gRecycleSpriteTemplate",
+              "gRedHeartBurstSpriteTemplate",
+              "gRedHeartProjectileSpriteTemplate",
+              "gRedHeartRisingSpriteTemplate",
+              "gRedXSpriteTemplate",
+              "gReflectSparkleSpriteTemplate",
+              "gReflectWallSpriteTemplate",
+              "gRevengeBigScratchSpriteTemplate",
+              "gRevengeSmallScratchSpriteTemplate",
+              "gReversalOrbSpriteTemplate",
+              "gRoarNoiseLineSpriteTemplate",
+              "gRockBlastRockSpriteTemplate",
+              "gRockFragmentSpriteTemplate",
+              "gRockScatterSpriteTemplate",
+              "gRockTombRockSpriteTemplate",
+              "gSafariBaitSpriteTemplate",
+              "gSafariRockTemplate",
+              "gSandAttackDirtSpriteTemplate",
+              "gScratchSpriteTemplate",
+              "gScreechRingSpriteTemplate",
+              "gShadowBallSpriteTemplate",
+              "gShakeMonOrTerrainSpriteTemplate",
+              "gSharpTeethSpriteTemplate",
+              "gSharpenSphereSpriteTemplate",
+              "gSignalBeamGreenOrbSpriteTemplate",
+              "gSignalBeamRedOrbSpriteTemplate",
+              "gSilverWindBigSparkSpriteTemplate",
+              "gSilverWindMediumSparkSpriteTemplate",
+              "gSilverWindSmallSparkSpriteTemplate",
+              "gSimplePaletteBlendSpriteTemplate",
+              "gSkyAttackBirdSpriteTemplate",
+              "gSlamHitSpriteTemplate",
+              "gSlashSliceSpriteTemplate",
+              "gSleepLetterZSpriteTemplate",
+              "gSleepPowderParticleSpriteTemplate",
+              "gSlideMonToOffsetAndBackSpriteTemplate",
+              "gSlideMonToOffsetSpriteTemplate",
+              "gSlideMonToOriginalPosSpriteTemplate",
+              "gSlidingKickSpriteTemplate",
+              "gSlowFlyingMusicNotesSpriteTemplate",
+              "gSludgeBombHitParticleSpriteTemplate",
+              "gSludgeProjectileSpriteTemplate",
+              "gSmallBubblePairSpriteTemplate",
+              "gSmallDriftingBubblesSpriteTemplate",
+              "gSmellingSaltExclamationSpriteTemplate",
+              "gSmellingSaltsHandSpriteTemplate",
+              "gSmogCloudSpriteTemplate",
+              "gSmokeBallEscapeCloudSpriteTemplate",
+              "gSnoreZSpriteTemplate",
+              "gSoftBoiledEggSpriteTemplate",
+              "gSolarBeamBigOrbSpriteTemplate",
+              "gSonicBoomSpriteTemplate",
+              "gSparkElectricityFlashingSpriteTemplate",
+              "gSparkElectricitySpriteTemplate",
+              "gSparklingStarsSpriteTemplate",
+              "gSpecialScreenSparkleSpriteTemplate",
+              "gSpiderWebSpriteTemplate",
+              "gSpikesSpriteTemplate",
+              "gSpinningBoneSpriteTemplate",
+              "gSpinningHandOrFootSpriteTemplate",
+              "gSpinningSparkleSpriteTemplate",
+              "gSpitUpOrbSpriteTemplate",
+              "gSporeParticleSpriteTemplate",
+              "gSpotlightSpriteTemplate",
+              "gSprayWaterDropletSpriteTemplate",
+              "gStockpileAbsorptionOrbSpriteTemplate",
+              "gStompFootSpriteTemplate",
+              "gStringWrapSpriteTemplate",
+              "gStunSporeParticleSpriteTemplate",
+              "gSunlightRaySpriteTemplate",
+              "gSuperFangSpriteTemplate",
+              "gSuperpowerFireballSpriteTemplate",
+              "gSuperpowerOrbSpriteTemplate",
+              "gSuperpowerRockSpriteTemplate",
+              "gSupersonicRingSpriteTemplate",
+              "gSwallowBlueOrbSpriteTemplate",
+              "gSweetScentPetalSpriteTemplate",
+              "gSwiftStarSpriteTemplate",
+              "gSwirlingDirtSpriteTemplate",
+              "gSwirlingSnowballSpriteTemplate",
+              "gSwordsDanceBladeSpriteTemplate",
+              "gTailGlowOrbSpriteTemplate",
+              "gTauntFingerSpriteTemplate",
+              "gTealAlertSpriteTemplate",
+              "gTearDropSpriteTemplate",
+              "gThinRingExpandingSpriteTemplate",
+              "gThinRingShrinkingSpriteTemplate",
+              "gThoughtBubbleSpriteTemplate",
+              "gThunderWaveSpriteTemplate",
+              "gThunderboltOrbSpriteTemplate",
+              "gToxicBubbleSpriteTemplate",
+              "gTriAttackTriangleSpriteTemplate",
+              "gTrickBagSpriteTemplate",
+              "gTwisterLeafSpriteTemplate",
+              "gTwisterRockSpriteTemplate",
+              "gUproarRingSpriteTemplate",
+              "gVerticalDipSpriteTemplate",
+              "gViceGripSpriteTemplate",
+              "gVineWhipSpriteTemplate",
+              "gVoltTackleOrbSlideSpriteTemplate",
+              "gWaterBubbleProjectileSpriteTemplate",
+              "gWaterBubbleSpriteTemplate",
+              "gWaterGunDropletSpriteTemplate",
+              "gWaterGunProjectileSpriteTemplate",
+              "gWaterHitSplatSpriteTemplate",
+              "gWaterPulseBubbleSpriteTemplate",
+              "gWaterPulseRingSpriteTemplate",
+              "gWavyMusicNotesSpriteTemplate",
+              "gWeakFrustrationAngerMarkSpriteTemplate",
+              "gWeatherBallFireDownSpriteTemplate",
+              "gWeatherBallIceDownSpriteTemplate",
+              "gWeatherBallNormalDownSpriteTemplate",
+              "gWeatherBallRockDownSpriteTemplate",
+              "gWeatherBallUpSpriteTemplate",
+              "gWeatherBallWaterDownSpriteTemplate",
+              "gWebThreadSpriteTemplate",
+              "gWhirlpoolSpriteTemplate",
+              "gWhirlwindLineSpriteTemplate",
+              "gWhiteHaloSpriteTemplate",
+              "gWillOWispFireSpriteTemplate",
+              "gWillOWispOrbSpriteTemplate",
+              "gWishStarSpriteTemplate",
+              "gYawnCloudSpriteTemplate",
+              "gZapCannonBallSpriteTemplate",
+              "gZapCannonSparkSpriteTemplate"
+            ],
+            "createvisualtask": [
+              "AnimTask_AcidArmor",
+              "AnimTask_AirCutterProjectile",
+              "AnimTask_AllocBackupPalBuffer",
+              "AnimTask_AlphaFadeIn",
+              "AnimTask_AnimateGustTornadoPalette",
+              "AnimTask_AttackerFadeFromInvisible",
+              "AnimTask_AttackerFadeToInvisible",
+              "AnimTask_AttackerPunchWithTrace",
+              "AnimTask_AttackerStretchAndDisappear",
+              "AnimTask_BarrageBall",
+              "AnimTask_BlendBackground",
+              "AnimTask_BlendBattleAnimPal",
+              "AnimTask_BlendBattleAnimPalExclude",
+              "AnimTask_BlendColorCycle",
+              "AnimTask_BlendColorCycleByTag",
+              "AnimTask_BlendColorCycleExclude",
+              "AnimTask_BlendMonInAndOut",
+              "AnimTask_BlendNonAttackerPalettes",
+              "AnimTask_BlendPalInAndOutByTag",
+              "AnimTask_BlendParticle",
+              "AnimTask_CastformGfxChange",
+              "AnimTask_Conversion2AlphaBlend",
+              "AnimTask_ConversionAlphaBlend",
+              "AnimTask_CopyPalFadedToUnfaded",
+              "AnimTask_CopyPalUnfadedFromBackup",
+              "AnimTask_CopyPalUnfadedToBackup",
+              "AnimTask_CreateRaindrops",
+              "AnimTask_CreateSmallSolarBeamOrbs",
+              "AnimTask_CreateSpotlight",
+              "AnimTask_CreateSurfWave",
+              "AnimTask_CurseStretchingBlackBg",
+              "AnimTask_CycleMagicalLeafPal",
+              "AnimTask_DeepInhale",
+              "AnimTask_DefenseCurlDeformMon",
+              "AnimTask_DestinyBondWhiteShadow",
+              "AnimTask_DigDownMovement",
+              "AnimTask_DigUpMovement",
+              "AnimTask_DoomDesireLightBeam",
+              "AnimTask_DoubleTeam",
+              "AnimTask_DragonDanceWaver",
+              "AnimTask_DrawFallingWhiteLinesOnAttacker",
+              "AnimTask_DrillPeckHitSplats",
+              "AnimTask_ElectricBolt",
+              "AnimTask_ElectricChargingParticles",
+              "AnimTask_EruptionLaunchRocks",
+              "AnimTask_ExtrasensoryDistortion",
+              "AnimTask_ExtremeSpeedImpact",
+              "AnimTask_ExtremeSpeedMonReappear",
+              "AnimTask_FacadeColorBlend",
+              "AnimTask_FadeScreenToWhite",
+              "AnimTask_FakeOut",
+              "AnimTask_FlailMovement",
+              "AnimTask_Flash",
+              "AnimTask_FlashAnimTagWithColor",
+              "AnimTask_FlashHealthboxOnLevelUp",
+              "AnimTask_FreeBackupPalBuffer",
+              "AnimTask_FreeBaitGfx",
+              "AnimTask_FreeBallGfx",
+              "AnimTask_FreeHealthboxPalsForLevelUp",
+              "AnimTask_FreeMusicNotesPals",
+              "AnimTask_FrozenIceCube",
+              "AnimTask_GetAttackerSide",
+              "AnimTask_GetBattleTerrain",
+              "AnimTask_GetBattlersFromArg",
+              "AnimTask_GetFrustrationPowerLevel",
+              "AnimTask_GetFuryCutterHitCount",
+              "AnimTask_GetReturnPowerLevel",
+              "AnimTask_GetRolloutCounter",
+              "AnimTask_GetSeismicTossDamageLevel",
+              "AnimTask_GetTargetIsAttackerPartner",
+              "AnimTask_GetTargetSide",
+              "AnimTask_GetTrappedMoveAnimId",
+              "AnimTask_GetWeather",
+              "AnimTask_GhostGetOut",
+              "AnimTask_GlareEyeDots",
+              "AnimTask_GrowAndGrayscale",
+              "AnimTask_GrowAndShrink",
+              "AnimTask_GrudgeFlames",
+              "AnimTask_Hail",
+              "AnimTask_HardwarePaletteFade",
+              "AnimTask_HazeScrollingFog",
+              "AnimTask_HeartsBackground",
+              "AnimTask_HelpingHandAttackerMovement",
+              "AnimTask_HorizontalShake",
+              "AnimTask_ImprisonOrbs",
+              "AnimTask_InitAttackerFadeFromInvisible",
+              "AnimTask_InitMementoShadow",
+              "AnimTask_InvertScreenColor",
+              "AnimTask_IsAttackerBehindSubstitute",
+              "AnimTask_IsBallBlockedByTrainerOrDodged",
+              "AnimTask_IsContest",
+              "AnimTask_IsFuryCutterHitRight",
+              "AnimTask_IsHealingMove",
+              "AnimTask_IsMonInvisible",
+              "AnimTask_IsPowerOver99",
+              "AnimTask_IsTargetPlayerSide",
+              "AnimTask_IsTargetSameSide",
+              "AnimTask_LeafBlade",
+              "AnimTask_LoadBaitGfx",
+              "AnimTask_LoadBallGfx",
+              "AnimTask_LoadHealthboxPalsForLevelUp",
+              "AnimTask_LoadMusicNotesPals",
+              "AnimTask_LoadSandstormBackground",
+              "AnimTask_MeditateStretchAttacker",
+              "AnimTask_MementoHandleBg",
+              "AnimTask_MetallicShine",
+              "AnimTask_Minimize",
+              "AnimTask_MistBallFog",
+              "AnimTask_MonToSubstitute",
+              "AnimTask_MoonlightEndFade",
+              "AnimTask_MorningSunLightBeam",
+              "AnimTask_MoveAttackerMementoShadow",
+              "AnimTask_MoveHeatWaveTargets",
+              "AnimTask_MoveSeismicTossBg",
+              "AnimTask_MoveSkyUppercutBg",
+              "AnimTask_MoveTargetMementoShadow",
+              "AnimTask_MusicNotesClearRainbowBlend",
+              "AnimTask_MusicNotesRainbowBlend",
+              "AnimTask_NightShadeClone",
+              "AnimTask_NightmareClone",
+              "AnimTask_OdorSleuthMovement",
+              "AnimTask_PainSplitMovement",
+              "AnimTask_PositionFissureBgOnBattler",
+              "AnimTask_RapinSpinMonElevation",
+              "AnimTask_RemoveSpotlight",
+              "AnimTask_RockMonBackAndForth",
+              "AnimTask_RolePlaySilhouette",
+              "AnimTask_Rollout",
+              "AnimTask_RotateAuroraRingColors",
+              "AnimTask_RotateMonSpriteToSide",
+              "AnimTask_RotateMonToSideAndRestore",
+              "AnimTask_SafariGetReaction",
+              "AnimTask_SafariOrGhost_DecideAnimSides",
+              "AnimTask_ScaleMonAndRestore",
+              "AnimTask_ScaryFace",
+              "AnimTask_SeismicTossBgAccelerateDownAtEnd",
+              "AnimTask_SetAllNonAttackersInvisiblity",
+              "AnimTask_SetAnimAttackerAndTargetForEffectAtk",
+              "AnimTask_SetAnimAttackerAndTargetForEffectTgt",
+              "AnimTask_SetAnimTargetToBattlerTarget",
+              "AnimTask_SetAttackerInvisibleWaitForSignal",
+              "AnimTask_SetCamouflageBlend",
+              "AnimTask_SetGrayscaleOrOriginalPal",
+              "AnimTask_SetPsychicBackground",
+              "AnimTask_SetTargetToEffectBattler",
+              "AnimTask_ShakeAndSinkMon",
+              "AnimTask_ShakeBattleTerrain",
+              "AnimTask_ShakeMon",
+              "AnimTask_ShakeMon2",
+              "AnimTask_ShakeMonInPlace",
+              "AnimTask_ShakeTargetBasedOnMovePowerOrDmg",
+              "AnimTask_ShakeTargetInPattern",
+              "AnimTask_ShockWaveLightning",
+              "AnimTask_ShockWaveProgressingBolt",
+              "AnimTask_ShrinkTargetCopy",
+              "AnimTask_SketchDrawMon",
+              "AnimTask_SkillSwap",
+              "AnimTask_SkullBashPosition",
+              "AnimTask_SlackOffSquish",
+              "AnimTask_SlideMonForFocusBand",
+              "AnimTask_SlideOffScreen",
+              "AnimTask_SmellingSaltsSquish",
+              "AnimTask_SmokescreenImpact",
+              "AnimTask_SnatchOpposingMonMove",
+              "AnimTask_SnatchPartnerMove",
+              "AnimTask_SpeedDust",
+              "AnimTask_SpitUpDeformMon",
+              "AnimTask_SpiteTargetShadow",
+              "AnimTask_Splash",
+              "AnimTask_SporeDoubleBattle",
+              "AnimTask_SquishAndSweatDroplets",
+              "AnimTask_StartSinAnimTimer",
+              "AnimTask_StartSlidingBg",
+              "AnimTask_StatsChange",
+              "AnimTask_StatusClearedEffect",
+              "AnimTask_StockpileDeformMon",
+              "AnimTask_StretchAttackerUp",
+              "AnimTask_StretchTargetUp",
+              "AnimTask_StrongFrustrationGrowAndShrink",
+              "AnimTask_SubstituteFadeToInvisible",
+              "AnimTask_SwallowDeformMon",
+              "AnimTask_SwapMonSpriteToFromSubstitute",
+              "AnimTask_SwayMon",
+              "AnimTask_SwitchOutBallEffect",
+              "AnimTask_SwitchOutShrinkMon",
+              "AnimTask_TeeterDanceMovement",
+              "AnimTask_Teleport",
+              "AnimTask_ThrashMoveMonHorizontal",
+              "AnimTask_ThrashMoveMonVertical",
+              "AnimTask_ThrowBall",
+              "AnimTask_ThrowBallSpecial",
+              "AnimTask_TormentAttacker",
+              "AnimTask_TraceMonBlended",
+              "AnimTask_TransformMon",
+              "AnimTask_TranslateMonElliptical",
+              "AnimTask_TranslateMonEllipticalRespectSide",
+              "AnimTask_TransparentCloneGrowAndShrink",
+              "AnimTask_UproarDistortion",
+              "AnimTask_VoltTackleAttackerReappear",
+              "AnimTask_VoltTackleBolt",
+              "AnimTask_WaterSport",
+              "AnimTask_WaterSpoutLaunch",
+              "AnimTask_WaterSpoutRain",
+              "AnimTask_WindUpLunge",
+              "AnimTask_Withdraw",
+              "GetIsDoomDesireHitTurn",
+              "SoundTask_AdjustPanningVar",
+              "SoundTask_PlayCryHighPitch",
+              "SoundTask_PlayCryWithEcho",
+              "SoundTask_PlayDoubleCry",
+              "SoundTask_PlaySE1WithPanning",
+              "SoundTask_PlaySE2WithPanning",
+              "SoundTask_WaitForCry"
+            ],
+            "createsoundtask": [
+              "SoundTask_FireBlast",
+              "SoundTask_LoopSEAdjustPanning"
+            ]
+          },
+          "targets": {
+            "call": [
+              0
+            ],
+            "goto": [
+              0
+            ],
+            "choosetwoturnanim": [
+              0,
+              1
+            ],
+            "jumpargeq": [
+              2
+            ],
+            "jumpreteq": [
+              1
+            ],
+            "jumpretfalse": [
+              0
+            ],
+            "jumprettrue": [
+              0
+            ],
+            "jumpifcontest": [
+              0
+            ],
+            "jumpifmoveturn": [
+              1
+            ]
+          }
+        },
+        "before": {
+          "enabled": true,
+          "entry": "Move_TACKLE",
+          "labels": {
+            "Move_TACKLE": [
+              [
+                "loadspritegfx",
+                10135
+              ],
+              [
+                "monbg",
+                1
+              ],
+              [
+                "setalpha",
+                12,
+                8
+              ],
+              [
+                "createsprite",
+                "gHorizontalLungeSpriteTemplate",
+                0,
+                2,
+                4,
+                4
+              ],
+              [
+                "delay",
+                11
+              ],
+              [
+                "createsprite",
+                "gBasicHitSplatSpriteTemplate",
+                0,
+                2,
+                0,
+                0,
+                1,
+                2
+              ],
+              [
+                "createvisualtask",
+                "AnimTask_ShakeMon",
+                2,
+                1,
+                3,
+                0,
+                6,
+                1
+              ],
+              [
+                "playsewithpan",
+                132,
+                63
+              ],
+              [
+                "waitforvisualfinish"
+              ],
+              [
+                "clearmonbg",
+                1
+              ],
+              [
+                "blendoff"
+              ],
+              [
+                "end"
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "拼图左侧宝可梦呈亮青色实心方块，右侧呈亮洋红色实心方块，没有可辨识的身体轮廓或五官；它们是当前草稿占位图，并非完成的美术。",
+      "第 17 帧右侧方块上可见浅色星状命中特效。采样静帧不能证明完整运动或音效表现。",
+      "仅修改首个 delay，保留其余脚本及所有素材草稿；方案尚未应用，未保存、构建或生成修改后预览。"
+    ]
+  }
+}

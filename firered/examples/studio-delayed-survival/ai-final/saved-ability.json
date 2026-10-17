@@ -1,0 +1,1 @@
+{"display": "SURVIVAL", "description": "Stats change after real HP loss.", "on_entry": [], "on_damage_taken": [{"stat": "defense", "stages": 1}], "on_damage_dealt": [{"stat": "attack", "stages": 1}]}

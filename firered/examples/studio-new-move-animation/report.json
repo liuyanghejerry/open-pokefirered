@@ -1,0 +1,19 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Atomic new move and independent animation creation, manual review/undo/refinement/reload and actual Codex creation with unrelated drafts preserved; compiled final data and actual Battle animation startup.",
+  "verification": {
+    "backend_tests": 29,
+    "backend": "backend-verified.log",
+    "actual_codex": "browser-final/report.json",
+    "runtime": "runtime-final/report.json",
+    "exact_payload": "payload-equivalence.json",
+    "current_build": "current-build/report.json"
+  },
+  "test_content_not_added_to_source": true,
+  "limits": [
+    "Current command/template/task catalog; arbitrary Rust callbacks and branch loops remain unsupported.",
+    "Runtime validates Battle animation startup and both sides/single-double interpreter contexts; not every full battle-turn interaction.",
+    "No editor frame-preview canvas yet."
+  ]
+}

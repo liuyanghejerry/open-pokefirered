@@ -1,0 +1,1 @@
+{"passed": true, "source_assets_unchanged": true, "proposal_saved_unchanged": true, "scope": "Actual Codex map entry and NPC scripts compiled: all nine omitted commands; immediate/variable assignment, true/false flag checks, gt call/branch, money/stat read, variable delay, screen fades, party move replacement and isolated saved-game persistence."}

@@ -1,0 +1,4 @@
+{
+  "passed": true,
+  "scope": "Real browser menu text edit/save, creation, draft refresh recovery and new menu save; deletion preview, group undo, refreshed tombstone and save; native deletion hidden; no save mocks"
+}

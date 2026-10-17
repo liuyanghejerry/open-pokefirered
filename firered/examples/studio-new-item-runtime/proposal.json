@@ -1,0 +1,189 @@
+{
+  "summary": "",
+  "drafts": [
+    {
+      "table": "items",
+      "id": "CUSTOM_RUNTIME_POTION",
+      "value": {
+        "name": "CUSTOM_RUNTIME_POTION",
+        "display": "Studio Potion",
+        "price": 300,
+        "battle_usage": 1,
+        "item_type": "PARTY_MENU",
+        "field_use_func": "FieldUseFunc_Medicine",
+        "pocket": "ITEMS",
+        "description": "A spray-type wound medicine.\nIt restores the HP of one POKéMON\nby 20 points.",
+        "heal": 35,
+        "behavior": "POTION",
+        "icon": "potion"
+      },
+      "revision": "new",
+      "before": null
+    },
+    {
+      "table": "items",
+      "id": "CUSTOM_RUNTIME_REPEL",
+      "value": {
+        "name": "CUSTOM_RUNTIME_REPEL",
+        "display": "SUPER REPEL",
+        "price": 500,
+        "battle_usage": 0,
+        "item_type": "BAG_MENU",
+        "field_use_func": "FieldUseFunc_Repel",
+        "pocket": "ITEMS",
+        "description": "Prevents weak wild POKéMON from\nappearing for 200 steps.",
+        "behavior": "SUPER_REPEL",
+        "icon": "repel"
+      },
+      "revision": "new",
+      "before": null
+    },
+    {
+      "table": "items",
+      "id": "CUSTOM_RUNTIME_BALL",
+      "value": {
+        "name": "CUSTOM_RUNTIME_BALL",
+        "display": "MASTER BALL",
+        "price": 0,
+        "battle_usage": 2,
+        "item_type": "BALL_ID_0",
+        "field_use_func": null,
+        "pocket": "POKE_BALLS",
+        "description": "The best BALL with the ultimate\nperformance. It will catch any wild\nPOKéMON without fail.",
+        "behavior": "MASTER_BALL",
+        "icon": "master_ball"
+      },
+      "revision": "new",
+      "before": null
+    },
+    {
+      "table": "items",
+      "id": "CUSTOM_RUNTIME_GUARD",
+      "value": {
+        "name": "CUSTOM_RUNTIME_GUARD",
+        "display": "GUARD SPEC.",
+        "price": 700,
+        "battle_usage": 2,
+        "item_type": "BAG_MENU",
+        "field_use_func": "FieldUseFunc_OakStopsYou",
+        "pocket": "ITEMS",
+        "description": "An item that prevents stat reduction\namong party POKéMON for five turns\nafter use.",
+        "behavior": "GUARD_SPEC",
+        "icon": "battle_stat_item"
+      },
+      "revision": "new",
+      "before": null
+    },
+    {
+      "table": "items",
+      "id": "CUSTOM_RUNTIME_LEFTOVERS",
+      "value": {
+        "name": "CUSTOM_RUNTIME_LEFTOVERS",
+        "display": "LEFTOVERS",
+        "price": 200,
+        "battle_usage": 0,
+        "item_type": "BAG_MENU",
+        "field_use_func": "FieldUseFunc_OakStopsYou",
+        "pocket": "ITEMS",
+        "description": "An item to be held by a POKéMON.\nThe holding POKéMON gradually\nregains HP during battle.",
+        "behavior": "LEFTOVERS",
+        "icon": "leftovers"
+      },
+      "revision": "new",
+      "before": null
+    },
+    {
+      "table": "items",
+      "id": "CUSTOM_RUNTIME_BERRY",
+      "value": {
+        "name": "CUSTOM_RUNTIME_BERRY",
+        "display": "ORAN BERRY",
+        "price": 20,
+        "battle_usage": 1,
+        "item_type": "PARTY_MENU",
+        "field_use_func": "FieldUseFunc_Medicine",
+        "pocket": "BERRY_POUCH",
+        "description": "When held by a POKéMON, it will be\nused in battle to restore 10 HP.",
+        "behavior": "ORAN_BERRY",
+        "icon": "oran_berry"
+      },
+      "revision": "new",
+      "before": null
+    },
+    {
+      "table": "items",
+      "id": "CUSTOM_RUNTIME_CHESTO",
+      "value": {
+        "name": "CUSTOM_RUNTIME_CHESTO",
+        "display": "CHESTO BERRY",
+        "price": 20,
+        "battle_usage": 1,
+        "item_type": "PARTY_MENU",
+        "field_use_func": "FieldUseFunc_Medicine",
+        "pocket": "BERRY_POUCH",
+        "description": "When held by a POKéMON, it will be\nused in battle to wake up.",
+        "behavior": "CHESTO_BERRY",
+        "icon": "chesto_berry"
+      },
+      "revision": "new",
+      "before": null
+    },
+    {
+      "table": "items",
+      "id": "CUSTOM_RUNTIME_CHARCOAL",
+      "value": {
+        "name": "CUSTOM_RUNTIME_CHARCOAL",
+        "display": "CHARCOAL",
+        "price": 9800,
+        "battle_usage": 0,
+        "item_type": "BAG_MENU",
+        "field_use_func": "FieldUseFunc_OakStopsYou",
+        "pocket": "ITEMS",
+        "description": "An item to be held by a POKéMON.\nA combustible fuel that boosts the\npower of FIRE-type moves.",
+        "behavior": "CHARCOAL",
+        "icon": "charcoal"
+      },
+      "revision": "new",
+      "before": null
+    },
+    {
+      "table": "items",
+      "id": "CUSTOM_RUNTIME_LIGHT_BALL",
+      "value": {
+        "name": "CUSTOM_RUNTIME_LIGHT_BALL",
+        "display": "LIGHT BALL",
+        "price": 100,
+        "battle_usage": 0,
+        "item_type": "BAG_MENU",
+        "field_use_func": "FieldUseFunc_OakStopsYou",
+        "pocket": "ITEMS",
+        "description": "An orb to be held by a PIKACHU\nthat raises the SP. ATK stat.\nTouching it may cause a shock.",
+        "behavior": "LIGHT_BALL",
+        "icon": "light_ball"
+      },
+      "revision": "new",
+      "before": null
+    },
+    {
+      "table": "items",
+      "id": "CUSTOM_RUNTIME_CURE",
+      "value": {
+        "name": "CUSTOM_RUNTIME_CURE",
+        "display": "ANTIDOTE",
+        "price": 100,
+        "battle_usage": 1,
+        "item_type": "PARTY_MENU",
+        "field_use_func": "FieldUseFunc_Medicine",
+        "pocket": "ITEMS",
+        "description": "A spray-type medicine.\nIt heals one POKéMON from a\npoisoning.",
+        "cures": "BURN",
+        "behavior": "ANTIDOTE",
+        "icon": "antidote"
+      },
+      "revision": "new",
+      "before": null
+    }
+  ],
+  "images": [],
+  "notes": []
+}

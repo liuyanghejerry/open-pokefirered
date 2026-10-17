@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "whole_editor_complete": false,
+  "scope": "Consistent editor context and attached image across pixel frame/item/selection, with frontend recheck for content/navigation/related-draft changes during capture.",
+  "evidence": {
+    "backend": "backend.log",
+    "previous_mismatch_acceptance": "before.log",
+    "capture_races": "snapshot-report.json",
+    "current_pixel_ui": "pixel-browser/report.json",
+    "actual_frontend_payload_backend_validation": "pixel-payload-validation.json",
+    "real_codex_image_and_group_lifecycle": "actual-ai/report.json"
+  },
+  "limits": [
+    "The attached pixel image shows the whole selected item; selection coordinates are text metadata.",
+    "Legacy callers that omit active item/frame fields retain their original protocol compatibility.",
+    "This verifies snapshot identity and lifecycle, not generated artwork quality or arbitrary animation timing."
+  ]
+}

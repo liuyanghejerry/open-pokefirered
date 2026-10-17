@@ -1,0 +1,18 @@
+locator.fill: Timeout 45000ms exceeded.
+Call log:
+[2m  - waiting for locator('.region-inspector').getByLabel('本图 X', { exact: true })[22m
+
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_workspace_browser.cjs:7:171 {
+  log: [
+    "  - waiting for locator('.region-inspector').getByLabel('本图 X', { exact: true })"
+  ],
+  name: 'TimeoutError'
+}
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_workspace_browser.py", line 30, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_workspace_browser.py", line 25, in main
+    port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools/test_studio_workspace_browser.cjs')],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_WORKSPACE_OUTPUT':str(out),'STUDIO_WORKSPACE_PROPOSAL':str(out/'proposal.json')});assert result.returncode==0
+                                                                                                                                                                                                                                                                                                 ^^^^^^^^^^^^^^^^^^^^
+AssertionError

@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "migration": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Real worker replaces existing shop script, creates new stock and removes its old referenced stock in one unchanged batch. No pre-save writes; NPCs/warps/default stock and original project unchanged."
+}

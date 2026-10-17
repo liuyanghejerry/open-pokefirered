@@ -1,0 +1,74 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Shared MoveAnim integration in double battles and saved Studio move-background consumption, not exhaustive original-game animation parity.",
+  "implementation": [
+    "Typed action cues; no parsing of displayed messages and no extra target RNG selection.",
+    "Four physical battlers with anchors, partner targeting, per-actor visibility/shakes/rotation/palette and OAM ordering.",
+    "Move-background swap/fade/restore, native particles, SFX and cries; animation setting copied from Game.",
+    "Protected/missed damage suppressed; redirected target recorded; action background takes precedence over lingering intro flash."
+  ],
+  "ai_provenance": {
+    "proposal": "../studio-move-backgrounds/ai/result.json",
+    "operations": 81,
+    "new_model_call_this_feature": false,
+    "method": "Previous actual Codex background proposal reused unchanged, saved in an isolated project and compiled; no production source assets changed."
+  },
+  "verification": {
+    "battle_regression": {
+      "passed": 597,
+      "ignored": 3,
+      "log": "../../target/double-animation-all-battles-v2.log"
+    },
+    "interpreter_regression": {
+      "passed": 130,
+      "ignored": 1,
+      "log": "../../target/double-animation-core-final.log"
+    },
+    "bridge_unit_cases": {
+      "passed": 4,
+      "log": "../../target/double-animation-cases.log",
+      "coverage": [
+        "real action messages and SFX",
+        "disabled animations",
+        "Protect and Follow Me retargeting",
+        "intro-flash precedence"
+      ]
+    },
+    "saved_runtime": {
+      "report": "runtime-v4/report.json",
+      "passed": 5,
+      "backgrounds": 26,
+      "actor_target_contexts_per_background": 4,
+      "unobscured_pixels_per_case": 3566,
+      "coverage": [
+        "independent saved RGBA comparison in actual double renderer",
+        "exact full-frame restore",
+        "fade levels preserve HUD",
+        "real player/enemy/partner Psychic moves and SFX",
+        "both animation settings propagated from Game",
+        "actual NPC challenge, victory, post-battle dialogue and movement"
+      ]
+    },
+    "browser": "current-build/report.json",
+    "visual_inspection": [
+      "runtime-v4/real-player-1-target-Player-0.png",
+      "runtime-v4/real-enemy.png",
+      "runtime-v4/double-bg-26.png",
+      "runtime-v4/after.png",
+      "current-build/johto-preview.png",
+      "current-build/firered-boot.png"
+    ]
+  },
+  "test_fixture_corrections": [
+    "Use sufficient fixture HP to retain all four action cues.",
+    "Continue verification beyond first visible background until the script schedules SFX."
+  ],
+  "limits": [
+    "Not all animation callbacks or original-game frame parity verified.",
+    "Status-move failure gates not exhaustively covered.",
+    "Resolution still computes results ahead of message playback; complete HP-change timeline remains separate.",
+    "Double trainer-back intro animation remains unverified.",
+    "No deployment; no production asset or user save edits."
+  ]
+}

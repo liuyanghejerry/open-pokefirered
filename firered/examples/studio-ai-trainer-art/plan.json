@@ -1,0 +1,23 @@
+{
+  "summary": "以 YOUNGSTER_BEN 为模板创建 ALEX，绑定 hiker 立绘，再将 money_mult 设为 9。",
+  "operations": [
+    {
+      "tool": "trainer.create",
+      "target": "Custom_AI_Portrait",
+      "args_json": "{\"template\":\"88\",\"name\":\"ALEX\",\"party\":[{\"species\":\"PIKACHU\",\"level\":12,\"iv\":0,\"moves\":[\"THUNDER_SHOCK\"]}]}"
+    },
+    {
+      "tool": "trainer.bind-art",
+      "target": "Custom_AI_Portrait",
+      "args_json": "{\"asset\":\"battle_portrait\",\"sprite\":\"hiker\"}"
+    },
+    {
+      "tool": "record.patch",
+      "target": "trainers:Custom_AI_Portrait",
+      "args_json": "{\"path\":[\"money_mult\"],\"value\":9}"
+    }
+  ],
+  "notes": [
+    "三项操作已通过只读预览校验，未写入文件；仅新增该训练师，不修改其他训练师或素材。"
+  ]
+}

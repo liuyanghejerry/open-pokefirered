@@ -1,0 +1,17 @@
+test_bad_slot_and_dimensions (test_studio_window_art.WindowArtTests.test_bad_slot_and_dimensions) ... ok
+test_copy_bind_unbind_and_frame_protection (test_studio_window_art.WindowArtTests.test_copy_bind_unbind_and_frame_protection) ... ok
+test_duplicate_migration_and_rollback (test_studio_window_art.WindowArtTests.test_duplicate_migration_and_rollback) ... ok
+test_native_frames_roundtrip (test_studio_window_art.WindowArtTests.test_native_frames_roundtrip) ... ok
+test_bad_slot_and_dimensions (test_studio_player_art.PlayerArtTests.test_bad_slot_and_dimensions) ... ok
+test_copy_bind_unbind_and_frame_protection (test_studio_player_art.PlayerArtTests.test_copy_bind_unbind_and_frame_protection) ... ok
+test_duplicate_migration_and_rollback (test_studio_player_art.PlayerArtTests.test_duplicate_migration_and_rollback) ... ok
+test_native_frames_roundtrip (test_studio_player_art.PlayerArtTests.test_native_frames_roundtrip) ... ok
+test_gameplay_editors_keep_all_retirement_guards (test_studio_ability_text.AbilityTextTests.test_gameplay_editors_keep_all_retirement_guards) ... ok
+test_non_gameplay_editors_do_not_load_entity_catalogs (test_studio_ability_text.AbilityTextTests.test_non_gameplay_editors_do_not_load_entity_catalogs) ... ok
+test_patch_saved_to_runtime_resource_and_stale_rejected (test_studio_ability_text.AbilityTextTests.test_patch_saved_to_runtime_resource_and_stale_rejected) ... ok
+test_single_line_and_fixed_identity (test_studio_ability_text.AbilityTextTests.test_single_line_and_fixed_identity) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.088s
+
+OK

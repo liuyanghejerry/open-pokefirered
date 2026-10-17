@@ -1,0 +1,11 @@
+{
+  "complete": true,
+  "url": "http://127.0.0.1:8081/studio/",
+  "codex": true,
+  "codex_imagegen": true,
+  "api_configured": false,
+  "proposal_source": "replayed image-only proposal",
+  "generated_in_main": false,
+  "game_assets_saved": false,
+  "errors": []
+}

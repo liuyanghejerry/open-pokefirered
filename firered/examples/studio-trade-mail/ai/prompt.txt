@@ -1,0 +1,1 @@
+用 record.patch 修改 trade-mail:0 的 words 第0项为 HELLO，只生成这一个操作。保留其余八段正文，不写文件。

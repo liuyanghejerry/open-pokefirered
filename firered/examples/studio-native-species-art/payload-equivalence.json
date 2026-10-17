@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "records": 4,
+  "scope": "All saved browser species and asset values exactly match compiled runtime inputs."
+}

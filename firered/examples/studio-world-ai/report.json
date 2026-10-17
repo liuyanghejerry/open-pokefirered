@@ -1,0 +1,6 @@
+{
+  "world_map_batch_backend": true,
+  "world_map_browser_workflow": true,
+  "real_codex_generation_verified": false,
+  "scope": "world.replace reads existing document, validates native fly locations and pending map bindings, atomically saves map plus world map and rolls back late failures. Browser verifies unsaved context, apply, undo, open correct tab, save and draft cleanup. Browser assistant response is mocked; actual content preview and save run against isolated server."
+}

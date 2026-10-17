@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": true,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Saved growth.replace proposal compiled into real engine. Independent experience curve, initial and level-up moves, level evolution threshold and applied evolution, all 58 TM/HM compatibility values and species bitmap verified. Talk-triggered custom-species trainer battle completes. Evolution animation and every evolution condition remain outside this fixture.",
+  "custom_species": true,
+  "species_growth": true
+}

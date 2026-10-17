@@ -1,0 +1,122 @@
+.E.E....EEE
+======================================================================
+ERROR: test_batch_preview_stale_conflict_and_atomic_rollback (test_studio_content.ContentTests.test_batch_preview_stale_conflict_and_atomic_rollback)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_content.py", line 51, in test_batch_preview_stale_conflict_and_atomic_rollback
+    p=content.preview(dict(summary='测试',operations=[op('1',46),op('2',61)],notes=[]))
+      ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1121, in preview
+    studio.studio_move_animations.validate_scopes(studio,{k:d['value'] for k,d in drafts.items()})
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_move_animations.py", line 82, in validate_scopes
+    rows=studio.table_root(TABLE)[3]
+         ~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 114, in table_root
+    raw = path.read_bytes() if path.exists() or table!='map-settings' else b'{"version":1,"maps":{}}\n'
+          ~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 778, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/tmpak244m4z/assets/move_anims.json'
+
+======================================================================
+ERROR: test_create_mount_stamp_in_one_proposal (test_studio_content.ContentTests.test_create_mount_stamp_in_one_proposal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_content.py", line 64, in test_create_mount_stamp_in_one_proposal
+    p=content.preview(dict(operations=operations,notes=[]));self.assertEqual(len(p['drafts']),2)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1121, in preview
+    studio.studio_move_animations.validate_scopes(studio,{k:d['value'] for k,d in drafts.items()})
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_move_animations.py", line 82, in validate_scopes
+    rows=studio.table_root(TABLE)[3]
+         ~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 114, in table_root
+    raw = path.read_bytes() if path.exists() or table!='map-settings' else b'{"version":1,"maps":{}}\n'
+          ~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 778, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/tmpl4eyol65/assets/move_anims.json'
+
+======================================================================
+ERROR: test_terrain_proposal_uses_shared_rules (test_studio_content.ContentTests.test_terrain_proposal_uses_shared_rules)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_content.py", line 59, in test_terrain_proposal_uses_shared_rules
+    p=content.preview(dict(operations=[dict(tool='map.paint',target='PalletTown',args_json=json.dumps(dict(brush='pond',rect=[0,0,3,3])))],notes=[]))
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1121, in preview
+    studio.studio_move_animations.validate_scopes(studio,{k:d['value'] for k,d in drafts.items()})
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_move_animations.py", line 82, in validate_scopes
+    rows=studio.table_root(TABLE)[3]
+         ~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 114, in table_root
+    raw = path.read_bytes() if path.exists() or table!='map-settings' else b'{"version":1,"maps":{}}\n'
+          ~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 778, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/tmpo8rv1l8y/assets/move_anims.json'
+
+======================================================================
+ERROR: test_text_batch_creation_rolls_back_with_invalid_second_record (test_studio_content.ContentTests.test_text_batch_creation_rolls_back_with_invalid_second_record)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_content.py", line 157, in test_text_batch_creation_rolls_back_with_invalid_second_record
+    with self.assertRaises(ValueError):content.save_batch(drafts)
+                                       ~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1215, in save_batch
+    studio.studio_move_animations.validate_scopes(studio,scope_overrides)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_move_animations.py", line 82, in validate_scopes
+    rows=studio.table_root(TABLE)[3]
+         ~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 114, in table_root
+    raw = path.read_bytes() if path.exists() or table!='map-settings' else b'{"version":1,"maps":{}}\n'
+          ~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 778, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/tmphnsysexd/assets/move_anims.json'
+
+======================================================================
+ERROR: test_text_creation_preview_save_collision_and_root_patch (test_studio_content.ContentTests.test_text_creation_preview_save_collision_and_root_patch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_content.py", line 137, in test_text_creation_preview_save_collision_and_root_patch
+    plan=content.preview(dict(operations=[op],notes=[]))
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1121, in preview
+    studio.studio_move_animations.validate_scopes(studio,{k:d['value'] for k,d in drafts.items()})
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_move_animations.py", line 82, in validate_scopes
+    rows=studio.table_root(TABLE)[3]
+         ~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 114, in table_root
+    raw = path.read_bytes() if path.exists() or table!='map-settings' else b'{"version":1,"maps":{}}\n'
+          ~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 778, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/tmp9_ygmmfz/assets/move_anims.json'
+
+----------------------------------------------------------------------
+Ran 11 tests in 16.204s
+
+FAILED (errors=5)

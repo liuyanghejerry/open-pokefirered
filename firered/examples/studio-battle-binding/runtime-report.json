@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": true,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "New trainer + text + battle script + NPC binding; actual talk, win, defeated state, postbattle dialogue, no repeat battle, player control and screenshots",
+  "battle_art": true,
+  "background_pixels": {
+    "exact_backdrop_pixels": 25081,
+    "top_strip_exact": true
+  }
+}

@@ -1,0 +1,16 @@
+..........E..
+======================================================================
+ERROR: test_storage_boxes_default_choices_and_targeted_patch_roundtrip (test_studio_new_game.NewGameTests.test_storage_boxes_default_choices_and_targeted_patch_roundtrip)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_new_game.py", line 79, in test_storage_boxes_default_choices_and_targeted_patch_roundtrip
+    p=content.preview(dict(operations=[op('record.patch','new-game:overview',path=['storage_boxes','0','name'],value='FOREST'),op('record.patch','new-game:overview',path=['storage_boxes','0','wallpaper'],value=11)]));content.save_batch(p['drafts']);expected=copy.deepcopy(r['value']);expected['storage_boxes'][0]=dict(name='FOREST',wallpaper=11);self.assertEqual(self.config(),expected)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 815, in preview
+    for k in path[:-1]:obj=obj[k]
+                           ~~~^^^
+TypeError: list indices must be integers or slices, not str
+
+----------------------------------------------------------------------
+Ran 13 tests in 98.325s
+
+FAILED (errors=1)

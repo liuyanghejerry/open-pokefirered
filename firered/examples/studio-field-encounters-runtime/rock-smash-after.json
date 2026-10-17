@@ -1,0 +1,142 @@
+{
+  "anim": true,
+  "bag": [],
+  "bike": false,
+  "boxed": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "coins": 200,
+  "dex": [
+    1,
+    0
+  ],
+  "dir": "right",
+  "evo": null,
+  "flags": [
+    "FLAG_BADGE06_GET",
+    "FLAG_TEMP_12"
+  ],
+  "flash": false,
+  "hof": 0,
+  "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+  "ledges": 0,
+  "locked": false,
+  "locked_all": false,
+  "map": "CeruleanCave_B1F",
+  "mid": "MAP_CERULEAN_CAVE_B1F",
+  "mode": "overworld",
+  "money": 3000,
+  "moving": false,
+  "npcs": [
+    {
+      "d": "down",
+      "x": 496.0,
+      "y": 144.0
+    },
+    {
+      "d": "down",
+      "x": 512.0,
+      "y": 32.0
+    },
+    {
+      "d": "down",
+      "x": 112.0,
+      "y": 192.0
+    },
+    {
+      "d": "down",
+      "x": 608.0,
+      "y": 32.0
+    },
+    {
+      "d": "up",
+      "x": 560.0,
+      "y": 16.0
+    },
+    {
+      "d": "up",
+      "x": 592.0,
+      "y": 64.0
+    },
+    {
+      "d": "down",
+      "x": 560.0,
+      "y": 80.0
+    },
+    {
+      "d": "down",
+      "x": 32.0,
+      "y": 32.0
+    },
+    {
+      "d": "down",
+      "x": 64.0,
+      "y": 16.0
+    },
+    {
+      "d": "down",
+      "x": 96.0,
+      "y": 16.0
+    },
+    {
+      "d": "left",
+      "x": 48.0,
+      "y": 64.0
+    }
+  ],
+  "party": [
+    {
+      "hp": 268,
+      "id": 9,
+      "item": null,
+      "lv": 100,
+      "max": 268,
+      "moves": [
+        "TACKLE",
+        "SURF",
+        "ROCK_SMASH"
+      ],
+      "sp": "BLASTOISE"
+    }
+  ],
+  "pc": [
+    14,
+    0,
+    0
+  ],
+  "picked": 0,
+  "px": 576.0,
+  "py": 16.0,
+  "rematches": 0,
+  "repel": 0,
+  "riding": false,
+  "rng": 3143520015,
+  "rng_calls": 18,
+  "safari": [
+    0,
+    0
+  ],
+  "script": null,
+  "script_pos": null,
+  "shoes": false,
+  "steps": 0,
+  "tid": 3932295394,
+  "trainers": 0,
+  "tspeed": 1,
+  "vss": 0,
+  "x": 36,
+  "y": 1
+}
