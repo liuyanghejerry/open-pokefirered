@@ -257,6 +257,36 @@ pub fn is_authored(label: &str) -> bool {
     }).contains(label)
 }
 
+/// Resolve a frame in its original closure first, then an exported runnable
+/// script. Studio programs reference other records without copying their bodies.
+/// Shared native helpers (including Std_ObtainItem) are exported from compiled
+/// closures in stable root order; unsupported closures never become callable.
+pub fn statements(root: &str, label: &str) -> Option<&'static [Stmt]> {
+    if let Some(body) = get(root).or_else(|| get_trigger(root))
+        .and_then(|script| script.stmts.get(label)) {
+        return Some(body.as_slice());
+    }
+    if let Some(body) = get(label).or_else(|| get_trigger(label))
+        .filter(|script| script.runnable)
+        .and_then(|script| script.stmts.get(label)) {
+        return Some(body.as_slice());
+    }
+    static EXPORTS: OnceLock<HashMap<&'static str, &'static [Stmt]>> = OnceLock::new();
+    EXPORTS.get_or_init(|| {
+        let mut exports = HashMap::new();
+        for scripts in [&tables().scripts, &map_script_tables().scripts, &trigger_tables().scripts] {
+            let mut roots: Vec<_> = scripts.iter().filter(|(_, script)| script.runnable).collect();
+            roots.sort_unstable_by_key(|(root, _)| **root);
+            for (_, script) in roots {
+                for (&label, body) in &script.stmts {
+                    exports.entry(label).or_insert(body.as_slice());
+                }
+            }
+        }
+        exports
+    }).get(label).copied()
+}
+
 /// Whether the executor may take this object's script over.
 pub fn is_runnable(label: &str) -> bool {
     get(label).map(|s| s.runnable).unwrap_or(false)
@@ -281,6 +311,10 @@ fn map_script_tables() -> &'static MapScripts {
         #[derive(serde::Deserialize)]
         struct Raw {
             maps: HashMap<String, HashMap<String, String>>,
+            #[serde(default)]
+            studio_bindings: HashMap<String, Vec<String>>,
+            #[serde(default)]
+            studio_conditions: HashMap<String, Vec<StudioMapCondition>>,
             compiled: usize,
             runnable: usize,
             scripts: HashMap<String, RawScript>,
@@ -330,12 +364,17 @@ fn map_script_tables() -> &'static MapScripts {
                 (leak(map), tags)
             })
             .collect();
-        MapScripts { maps, scripts, compiled: raw.compiled, runnable: raw.runnable }
+        MapScripts { maps, scripts, authored: raw.studio_bindings, conditions: raw.studio_conditions, compiled: raw.compiled, runnable: raw.runnable }
     })
 }
 
 /// One map's script table: tag -> label, plus the compiled scripts.
+#[derive(serde::Deserialize)]
+struct StudioMapCondition { var: String, value: String, script: String }
+
 struct MapScripts {
+    conditions: HashMap<String, Vec<StudioMapCondition>>,
+    authored: HashMap<String, Vec<String>>,
     maps: HashMap<&'static str, HashMap<&'static str, &'static str>>,
     scripts: HashMap<&'static str, Script>,
     compiled: usize,
@@ -352,11 +391,12 @@ pub fn map_script_label(map: &str, tag: &str) -> Option<&'static str> {
 
 /// Whether that label's whole closure is supported (`runnable`) — the port
 /// only takes a map script over when nothing in it would half-run.
+pub fn is_authored_map_hook(map: &str, tag: &str) -> bool {
+    map_script_tables().authored.get(map).is_some_and(|tags| tags.iter().any(|t| t == tag))
+}
+
 pub fn is_map_script_runnable(map: &str, tag: &str) -> bool {
-    map_script_label(map, tag)
-        .and_then(|label| map_script_tables().scripts.get(label))
-        .map(|s| s.runnable)
-        .unwrap_or(false)
+    map_script_label(map, tag).is_some_and(is_map_label_runnable)
 }
 
 /// `(maps with a script table, compiled labels, runnable labels)`.
@@ -369,7 +409,12 @@ pub fn map_script_stats() -> (usize, usize, usize) {
 /// `(var, value, dest)` triples, in file order (`MapHeaderCheckScriptTable`,
 /// src/script.c:407-432 — the comparison is `value(var1) == value(var2)`,
 /// where an id that is not a var reads as itself).
+pub fn is_authored_condition(label: &str) -> bool { map_script_tables().conditions.contains_key(label) }
+
 pub fn map_script_table(label: &str) -> Vec<(&'static str, &'static str, &'static str)> {
+    if let Some(rows) = map_script_tables().conditions.get(label) {
+        return rows.iter().map(|r| (r.var.as_str(),r.value.as_str(),r.script.as_str())).collect();
+    }
     let Some(script) = map_script_tables().scripts.get(label) else {
         return Vec::new();
     };
@@ -467,7 +512,14 @@ pub fn is_trigger_runnable(label: &str) -> bool {
 /// label the map-script table carries (the port declines it otherwise and the
 /// hand-written path stays, M586).
 pub fn is_map_label_runnable(label: &str) -> bool {
-    map_script_tables().scripts.get(label).map(|s| s.runnable).unwrap_or(false)
+    let tables = map_script_tables();
+    if let Some(rows) = tables.conditions.get(label) {
+        return rows.iter().all(|r| get(&r.script).or_else(|| get_trigger(&r.script)).is_some_and(|s| s.runnable));
+    }
+    tables.scripts.get(label).map(|s| s.runnable).unwrap_or_else(|| {
+        tables.authored.iter().any(|(map,tags)| tags.iter().any(|tag| map_script_label(map,tag)==Some(label)))
+            && get(label).is_some_and(|s| s.runnable)
+    })
 }
 
 /// `(trigger scripts seen, compiled, runnable)`.
@@ -795,4 +847,25 @@ mod tests {
         }
         assert!(with_calls > 0, "some object scripts call shared labels");
     }
+    #[test]
+    fn frame_resolution_preserves_closures_and_exports_runnable_helpers() {
+        for scripts in [&tables().scripts, &map_script_tables().scripts, &trigger_tables().scripts] {
+            for (&root, script) in scripts {
+                for (&label, body) in &script.stmts {
+                    assert_eq!(statements(root, label), Some(body.as_slice()), "{root}: {label}");
+                }
+                if script.runnable {
+                    if let Some(body) = script.stmts.get(root) {
+                        assert_eq!(statements("Studio_Uncompiled_Caller", root), Some(body.as_slice()));
+                    }
+                }
+            }
+        }
+        for label in ["Std_ObtainItem", "Std_FindItem"] {
+            let body = statements("Studio_Uncompiled_Caller", label).expect("shared standard helper");
+            assert!(!body.is_empty());
+        }
+        assert!(statements("Studio_Uncompiled_Caller", "Studio_Missing_Target").is_none());
+    }
+
 }

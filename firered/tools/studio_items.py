@@ -148,3 +148,16 @@ def validate_identities(root,state):
 
 def tombstone(name):
     return dict(name=name,display='???',price=0,battle_usage=0,item_type='UNUSED',field_use_func=None,pocket=None,description='',studio_retired=True)
+
+
+# Transaction authoring and record editors retain independent validated APIs.
+def __getattr__(name):
+    import studio_items_records as records
+    return getattr(records,name)
+
+_transaction_validate = validate
+def validate(*args, **kwargs):
+    import studio_items_records as records
+    if bool(args) and hasattr(args[0], 'ROOT'):
+        return records.validate(*args, **kwargs)
+    return _transaction_validate(*args, **kwargs)

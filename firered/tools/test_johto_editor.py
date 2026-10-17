@@ -48,14 +48,16 @@ class AuthoringTests(unittest.TestCase):
         doc=model.new_cave_document('Studio_Cave',9,7);doc['upper'][0]='1'+doc['upper'][0][1:]
         with self.assertRaisesRegex(ValueError,'下方不是岩层'):model.compile_cave_assets(doc)
         doc=model.new_cave_document('Studio_Cave',9,7);doc['terrain'][-1]='~'+'.'*8
-        with self.assertRaisesRegex(ValueError,'南侧'):model.compile_cave_assets(doc)
+        self.assertEqual(model.diagnostics(doc),[])
+        self.assertEqual(model.compile_cave_assets(doc)['height'],7)
 
-    def test_painting_water_cannot_silently_create_unsupported_bank(self):
+    def test_painting_water_supports_flat_southern_bank(self):
         doc=model.default_cave_document()
         rows=[list(r) for r in doc['terrain']]
-        rows[4][14]='~';rows[5][14]='.'
+        rows[2][2]='~'
         doc['terrain']=[''.join(r) for r in rows]
-        self.assertTrue(any('南侧' in e for e in model.diagnostics(doc)))
+        self.assertEqual(model.diagnostics(doc),[])
+        self.assertEqual(model.preview(doc)['errors'],[])
 
     def test_sealed_exit_or_floating_rock_cannot_be_saved(self):
         doc=model.default_cave_document()
@@ -133,7 +135,9 @@ class AuthoringTests(unittest.TestCase):
         ts.tiles=bytearray(pending[root/'well/tiles.bin'])
         ts.pal=bytearray(pending[root/'well/palettes.bin'])
         ts.primary=bytearray(pending[root/'well/metatiles_primary.bin'])
+        ts.attributes=bytearray(pending[root/'well/attributes_primary.bin'])
         ts.extra=list(struct.iter_unpack('<8H',pending[root/'well/metatiles_secondary.bin']))
+        ts.attrs=[a for a, in struct.iter_unpack('<I',pending[root/'well/attributes_secondary.bin'])]
         ids=[v&1023 for v, in struct.iter_unpack('<H',raw)]
         actual=model.render_metatiles(ts,[ids[y*20:(y+1)*20] for y in range(18)])
         shown=Image.open(io.BytesIO(base64.b64decode(model.preview(doc)['image'].split(',')[1])))
@@ -158,6 +162,32 @@ class AuthoringTests(unittest.TestCase):
                 if c=='ROCK':self.assertTrue(same,f'animated water leaked into rock {x},{y}')
                 if c=='WATER' and not same:water_changed=True
         self.assertTrue(water_changed)
+
+    def test_flat_bank_keeps_animated_water_under_static_foreground(self):
+        from build_johto_maps import Tileset
+        from johto_cave_art import cave_materials
+        import struct
+        cells=[['WATER' if 2<=x<=7 and 2<=y<=7 and not(x>5 and y>5) else 'FLOOR'
+                for x in range(10)] for y in range(10)]
+        ts=Tileset();art=cave_materials(ts,cells,corner_mode='native')
+        before=model.render_metatiles(ts,art['blocks'])
+        animations=json.loads((model.ROOT/'assets/tileset_anims.json').read_text())
+        indices={i for a in animations['tilesets']['general']['anims']
+                 for i in range(a['tile_offset'],a['tile_offset']+a['tiles'])}
+        for i in indices:ts.tiles[i*64:(i+1)*64]=bytes([1])*64
+        after=model.render_metatiles(ts,art['blocks'])
+        for y,row in enumerate(cells):
+            for x,c in enumerate(row):
+                box=(x*16,y*16,x*16+16,y*16+16)
+                if c=='FLOOR':self.assertEqual(before.crop(box).tobytes(),after.crop(box).tobytes())
+                else:self.assertNotEqual(before.crop(box).tobytes(),after.crop(box).tobytes())
+        # The straight southern bank must retain both visible static shoreline
+        # pixels and animated water below it, with no transparency holes.
+        box=(3*16,7*16,4*16,8*16)
+        a=list(before.crop(box).getdata());b=list(after.crop(box).getdata())
+        self.assertTrue(any(p==q for p,q in zip(a,b)))
+        self.assertTrue(any(p!=q for p,q in zip(a,b)))
+        self.assertTrue(all(p[3]==255 for p in a))
 
     def test_half_tile_staircase_resolves_into_whole_corner_components(self):
         from johto_rock_terraces import resolve_upper,concave_components

@@ -1,0 +1,7 @@
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_image_prefab.py:9: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  pixels=list(image.crop((x,y,x+8,y+8)).getdata())
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.300s
+
+OK

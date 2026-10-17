@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "tests": 6,
+  "log": "test.log",
+  "screenshot": "invalid-save.png",
+  "scope": "Main-menu invalid save notice waits without exiting, A starts new-game flow and B returns to title. Existing normal and empty-save menu tests pass. Screenshot inspected.",
+  "save_safety": "MainMenu owns only parsed state and has no persistence API; this change neither deletes nor writes saves. NewGame dispatch was inspected: enters intro, not a save write. User save files were not accessed by the test."
+}

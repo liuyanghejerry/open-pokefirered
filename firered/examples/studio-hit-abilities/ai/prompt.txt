@@ -1,0 +1,1 @@
+创建自定义特性 AI_BATTLE_MOMENTUM，display=MOMENTUM，description=Stats grow after real move damage.，on_entry=[]，on_damage_taken=[{stat:defense,stages:1}]，on_damage_dealt=[{stat:attack,stages:1}]，没有其他效果。将RATTATA和MAGIKARP的两特性槽都改成AI_BATTLE_MOMENTUM和NONE。共3个操作（1个ability.create和2个record.patch），不要写文件，返回整组工具方案。

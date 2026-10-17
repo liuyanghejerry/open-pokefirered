@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "backend_tests": 5,
+  "browser": "browser/report.json",
+  "runtime": "runtime/report.json",
+  "real_codex": "ai/report.json",
+  "limits": "Long vertical menus and custom deletion separately verified in ../studio-long-menus/report.json and ../studio-menu-removal/report.json."
+}

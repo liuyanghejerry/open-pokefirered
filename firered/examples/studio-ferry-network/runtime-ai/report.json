@@ -1,0 +1,6 @@
+{
+  "passed": false,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-ferry-network/ai/result.json",
+  "scope": "Unchanged actual Codex21-operation network compiled into isolated game: actual NPC interactions at both new ports, long menu scroll/select returns destination IDs, full round-trip exact arrivals, configured direction/number, cancel/EXIT and empty graph all release control."
+}

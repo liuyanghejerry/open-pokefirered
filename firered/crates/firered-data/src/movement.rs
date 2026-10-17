@@ -589,6 +589,20 @@ mod tests {
         assert_eq!(Instruction::Face(Dir::Up).frames(), 0, "a turn is instant");
     }
 
+    #[test]
+    fn facing_lock_and_all_extracted_actions_are_recognized() {
+        assert_eq!(Instruction::parse("lock_facing_direction"), Some(Instruction::FacingLocked(true)));
+        assert_eq!(Instruction::parse("unlock_facing_direction"), Some(Instruction::FacingLocked(false)));
+        let doc: serde_json::Value = serde_json::from_str(MOVEMENTS_JSON).unwrap();
+        for sequence in doc["common"].as_object().unwrap().values().chain(
+            doc["maps"].as_object().unwrap().values().flat_map(|m| m.as_object().unwrap().values())) {
+            for name in sequence.as_array().unwrap() {
+                let name = name.as_str().unwrap();
+                assert!(Instruction::parse(name).is_some(), "unsupported extracted action: {name}");
+            }
+        }
+    }
+
     /// The instruction names parse the way `asm/macros/movement.inc` spells
     /// them (the speed prefix sits between `walk_` and the direction).
     #[test]

@@ -1,0 +1,16 @@
+.......E
+======================================================================
+ERROR: test_validation_repair_keeps_context_image_and_manual_arrays_without_saving (test_studio_assistant_repair.RepairTests.test_validation_repair_keeps_context_image_and_manual_arrays_without_saving)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_assistant_repair.py", line 48, in test_validation_repair_keeps_context_image_and_manual_arrays_without_saving
+    self.assertIsNone(studio_assets.read(self.root,self.bundle['id'])['value']);self.assertNotIn('image_path',str(result));self.assertFalse(Path(calls[0]['image_path']).exists())
+                      ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_assets.py", line 84, in read
+    raise ValueError('未知素材集')
+ValueError: 未知素材集
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.260s
+
+FAILED (errors=1)

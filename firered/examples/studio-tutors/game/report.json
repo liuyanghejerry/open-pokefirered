@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Saved BULBASAUR tutor compatibility [0,15]. Actual game script_tutor_pick teaches MEGA_PUNCH and FRENZY_PLANT with PP and success result, rejects removed SWORDS_DANCE without changing moves. Handler invoked directly; full tutor NPC conversation not exercised.",
+  "tutors": true,
+  "actual_codex_plan": false
+}

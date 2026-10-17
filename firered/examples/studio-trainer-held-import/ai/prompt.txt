@@ -1,0 +1,1 @@
+读取训练师BLACK_BELT_KOICHI，确认第0名成员HITMONLEE现在携带BLACK_BELT。只把这名成员的held_item改成LEFTOVERS，保留第1名成员和其余字段。仅返回1个record.patch操作，path=[party,0,held_item]，不写文件。

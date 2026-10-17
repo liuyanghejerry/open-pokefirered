@@ -1,0 +1,1 @@
+读取当前工具和素材集 pixel_cleanup。删除 unused_tile 图块，并删除 animation 精灵的第 2 帧（从 0 开始编号为 1）。请使用 assets.remove-item 和 assets.remove-frame，两项放在同一方案，保留其他素材、调色板和帧顺序。仅生成方案，不写文件。

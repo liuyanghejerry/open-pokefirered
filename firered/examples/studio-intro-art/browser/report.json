@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "layers": 2,
+  "errors": [],
+  "scope": "Real backend native copy preview; manual ordered binding, composite preview, deletion/resize protection, undo, validated mocked save, reload, unbind. User assets unchanged."
+}

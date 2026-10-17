@@ -1,0 +1,22 @@
+E...
+======================================================================
+ERROR: test_cave_before_and_after_preserve_pending_npc_art (test_studio_map_picture_context.MapPictureContextTests.test_cave_before_and_after_preserve_pending_npc_art)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_map_picture_context.py", line 32, in test_cave_before_and_after_preserve_pending_npc_art
+    name='Johto_Azalea_SlowpokeWell_B1F';events=content.read_target('events',name);npc=events['value']['objects'][0]
+                                                ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 173, in read_target
+    else:data=studio.read_record(table,id)
+              ~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 201, in read_record
+    return dict(value=json.loads(raw),revision=revision(raw),source=str(source.relative_to(ROOT)),choices=dict(menu=[dict(id=k,**v) for k,v in table_root('menus')[3].items()],trade=[dict(id=k,**v) for k,v in table_root('trades')[3].items()],event_script=list(studio_script_flow.event_scripts(ROOT)),item=['ITEM_'+r['name'] for r in table_root('items')[3] if r['name']!='NONE' and not r.get('studio_retired')],script=[k for k,v in table_root('scripts')[3].items() if v.get('runnable')],dest_map_name=list(map_registry()),graphics_id=studio_npcs.graphics(ROOT),prize_counter=list(studio_prizes.KINDS),movement_type=studio_npcs.MOVEMENTS,movement_labels=studio_npcs.MOVEMENT_LABELS,graphics_labels={'OBJ_EVENT_GFX_'+n.upper():s['label'] for n,s in studio_npcs.studio_ow.sheets(ROOT).items()}),resources=studio_resources.record_resources(ROOT,table,key,json.loads(raw)))
+                                                                        ~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 489, in relative_to
+    raise ValueError(f"{str(self)!r} is not in the subpath of {str(other)!r}")
+ValueError: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/assets/johto/Johto_Azalea_SlowpokeWell_B1F/events.json' is not in the subpath of '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/tmph8ji5dtx'
+
+----------------------------------------------------------------------
+Ran 4 tests in 39.448s
+
+FAILED (errors=1)

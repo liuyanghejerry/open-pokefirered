@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Unchanged AI tile bank plan saved and compiled; raw indices/palette banks and real party background plus all four summary tilemap renderings compared pixelwise. Full-party screenshot and dialogue smoke retained.",
+  "ui_tiles": true,
+  "real_codex_plan": "firered/examples/studio-ui-layout/ai/result.json"
+}

@@ -1,0 +1,1 @@
+读取 growth:BULBASAUR 成长记录和 choices.tutor，用 growth.replace 将其 tutors 改为仅教学编号 0 与 15（MEGA_PUNCH、FRENZY_PLANT），保留经验曲线、等级招式、遗传招式、进化和技能机列表。不修改其他宝可梦，不写文件，只生成方案。

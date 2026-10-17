@@ -1,0 +1,34 @@
+{
+  "passed": true,
+  "errors": [],
+  "replayed_actual_codex_creation": true,
+  "actors": [
+    {
+      "display": "PIKACHU",
+      "level": 15,
+      "max_hp": 35,
+      "species": "PIKACHU"
+    },
+    {
+      "display": "RATTATA",
+      "level": 25,
+      "max_hp": 50,
+      "species": "RATTATA"
+    },
+    {
+      "display": "AI MOUSE",
+      "level": 40,
+      "max_hp": 114,
+      "species": "PREVIEW_AI_MOUSE"
+    },
+    {
+      "display": "AI MOUSE",
+      "level": 60,
+      "max_hp": 166,
+      "species": "PREVIEW_AI_MOUSE"
+    }
+  ],
+  "total_frames": 40,
+  "scope": "Real owned HTTP native double preview, prior actual-Codex new species/art drafts, per-slot choice/level and single/double toggle preservation, pending delay8, target2->3, actor metadata and current image to Codex, stale preview invalidation. No content saves or live model call here.",
+  "source_assets_unchanged": true
+}

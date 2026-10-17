@@ -174,6 +174,7 @@ def expected_roster(repo: Path):
                 "species": re.sub(r"^SPECIES_", "", mon.get("species", "")),
                 "moves": [mv for mv in mon.get("moves", []) if mv != "NONE"],
                 "iv": int(mon.get("iv", 0)),
+                "held_item": re.sub(r"^ITEM_", "", mon.get("heldItem", "ITEM_NONE")),
             }
             for mon in parties.get(party_m.group(1), [])
             if "species" in mon
@@ -226,8 +227,10 @@ def main():
             diff(want["id"], "<missing>", "row", None)
             continue
         for field, value in want.items():
-            if have.get(field) != value:
-                diff(want["id"], field, value, have.get(field))
+            actual=have.get(field)
+            if field=="party":actual=[dict(mon,held_item=mon.get("held_item","NONE")) for mon in actual or []]
+            if actual != value:
+                diff(want["id"], field, value, actual)
     for extra in sorted(set(got_by_id) - {row["id"] for row in expected}):
         diff(extra, "<extra>", None, "row")
 

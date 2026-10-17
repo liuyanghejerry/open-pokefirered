@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": true,
+  "trainer_sight": true,
+  "trainer_double": true,
+  "scope": "Authored double trainer creation and NPC sight binding; one healthy mon plus egg refused with authored text; healthy slots 0 and 3 selected, automatic approach, double battle win, postbattle dialogue, no repeated challenge, restored movement"
+}

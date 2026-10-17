@@ -1,0 +1,14 @@
+test_bad_stock (test_studio_shops.ShopTests.test_bad_stock) ... ok
+test_default_stock_alias (test_studio_shops.ShopTests.test_default_stock_alias) ... ok
+test_forged_before_cannot_bypass_pending_reference (test_studio_shops.ShopTests.test_forged_before_cannot_bypass_pending_reference) ... ok
+test_remove_default_and_npc_reference (test_studio_shops.ShopTests.test_remove_default_and_npc_reference) ... ok
+test_remove_referenced_and_pending_script (test_studio_shops.ShopTests.test_remove_referenced_and_pending_script) ... ok
+test_remove_unused_and_stale_guard (test_studio_shops.ShopTests.test_remove_unused_and_stale_guard) ... ok
+test_same_batch_migration_and_rollback (test_studio_shops.ShopTests.test_same_batch_migration_and_rollback) ... ok
+test_same_batch_script_and_stock_removal (test_studio_shops.ShopTests.test_same_batch_script_and_stock_removal) ... ok
+test_stock_script_npc_batch (test_studio_shops.ShopTests.test_stock_script_npc_batch) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 57.774s
+
+OK

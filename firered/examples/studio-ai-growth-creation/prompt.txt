@@ -1,0 +1,6 @@
+请读取实际内容工具说明，创建一个可整组预览和保存的宝可梦家族，不直接写文件或调用保存接口。
+新增 CUSTOM_AI_SEED，以 PIKACHU 为模板，显示名称 SEED，基础 HP 65。
+新增 CUSTOM_AI_BLOOM，以 RAICHU 为模板，显示名称 BLOOM。
+新增招式 CUSTOM_AI_SPARK，以 THUNDERSHOCK 为模板。
+在同一方案中配置 CUSTOM_AI_SEED 的完整成长数据：GROWTH_FAST；等级招式仅为 1 级 TACKLE 和 7 级 CUSTOM_AI_SPARK；唯一进化分支为 25 级进化到 CUSTOM_AI_BLOOM；仅兼容编号 1 和 33 的技能机。
+必须在这一次方案里完成新建和成长配置，不要求用户先保存一次种族。不要修改其他内容，不生成图片。

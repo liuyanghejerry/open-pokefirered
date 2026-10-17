@@ -3,7 +3,7 @@
 //!
 //! The scene paints BG3 with `water.bin` under the 32x32-tile `wb_tilemap` /
 //! `eb_tilemap` (west- / eastbound, scrolled by `ChangeBgX(3, 0x600, …)`) and
-//! rides a 64x64 ferry sprite with a 32x32 two-frame wake, both through
+//! rides a 64x64 ferry sprite with a 32x32 wake sheet, both through
 //! `ferry_and_wake.pal`. `scripts/extract_seagallop.py` copies them out of the
 //! reference checkout.
 
@@ -17,6 +17,20 @@ const FERRY: &[u8] = include_bytes!("../../../assets/seagallop/ferry.bin");
 const WAKE: &[u8] = include_bytes!("../../../assets/seagallop/wake.bin");
 const FERRY_PAL: &[u8] = include_bytes!("../../../assets/seagallop/ferry_pal.bin");
 const DESTINATIONS: &str = include_str!("../../../assets/seagallop/destinations.json");
+
+fn authored_sheet(slot:&str)->Option<&'static [u8]>{
+    static ART:OnceLock<std::collections::HashMap<&'static str,Vec<u8>>>=OnceLock::new();
+    ART.get_or_init(||{
+        let mut result=std::collections::HashMap::new();
+        for (slot,w,h,n) in [("ferry_boat",64,40,1),("ferry_wake",32,32,4)]{
+            if let Some((packed,_))=crate::studio_ui_art::indexed(slot){
+                let pixels:Vec<u8>=packed.iter().flat_map(|b|[b>>4,b&15]).collect();let mut tiles=Vec::with_capacity(w*h*n);
+                for f in 0..n{for ty in 0..h/8{for tx in 0..w/8{for y in 0..8{for x in 0..8{tiles.push(pixels[f*w*h+(ty*8+y)*w+tx*8+x]);}}}}}
+                result.insert(slot,tiles);
+            }
+        }result
+    }).get(slot).map(Vec::as_slice)
+}
 
 /// `SEAGALLOP_*` (`include/constants/seagallop.h:4-16`): the destination ids
 /// the harbor scripts hand around in `VAR_0x8004` (where the menu starts) and
@@ -39,13 +53,11 @@ pub mod dest {
 
 #[derive(serde::Deserialize)]
 struct DestinationText {
-    destinations: Vec<String>,
     other: String,
     exit: String,
 }
 
 struct DestinationTable {
-    rows: Vec<String>,
     other: String,
     exit: String,
 }
@@ -55,14 +67,14 @@ fn destination_table() -> &'static DestinationTable {
     TABLE.get_or_init(|| {
         let raw: DestinationText =
             serde_json::from_str(DESTINATIONS).expect("seagallop destination parse");
-        DestinationTable { rows: raw.destinations, other: raw.other, exit: raw.exit }
+        DestinationTable { other: raw.other, exit: raw.exit }
     })
 }
 
 /// `sSeagallopDestStrings[i]` (`src/script_menu.c:664-673`): the island's own
 /// label, indexed by `SEAGALLOP_*`.
 pub fn destination_name(id: u16) -> Option<&'static str> {
-    destination_table().rows.get(id as usize).map(|s| s.as_str())
+    ports().get(&id.to_string())?.name.as_deref()
 }
 
 /// `gText_Other` (`:1283`) — the list's "OTHER" row (page 1 → page 2).
@@ -75,29 +87,70 @@ pub fn exit_label() -> &'static str {
     &destination_table().exit
 }
 
-/// `sSeag` (`src/seagallop.c:62-73`): where each destination docks. The ROM
-/// hands the triple to `SetWarpDestination` at the end of the crossing.
+#[derive(serde::Deserialize)]
+struct FerryPort { name: Option<String>, map: String, x: i32, y: i32 }
+#[derive(serde::Deserialize)]
+struct FerryPorts { ports: std::collections::BTreeMap<String, FerryPort> }
+fn ports() -> &'static std::collections::BTreeMap<String, FerryPort> {
+    static PORTS: OnceLock<FerryPorts> = OnceLock::new();
+    &PORTS.get_or_init(||serde_json::from_str(include_str!("../../../assets/seagallop/ports.json")).expect("ferry ports parse")).ports
+}
+
+/// Stable script IDs resolve authored arrival maps and tiles after building.
 pub fn dock(id: u16) -> Option<(&'static str, i32, i32)> {
-    Some(match id {
-        dest::VERMILION_CITY => ("VermilionCity", 0x17, 0x20),
-        dest::ONE_ISLAND => ("OneIsland_Harbor", 0x08, 0x05),
-        dest::TWO_ISLAND => ("TwoIsland_Harbor", 0x08, 0x05),
-        dest::THREE_ISLAND => ("ThreeIsland_Harbor", 0x08, 0x05),
-        dest::FOUR_ISLAND => ("FourIsland_Harbor", 0x08, 0x05),
-        dest::FIVE_ISLAND => ("FiveIsland_Harbor", 0x08, 0x05),
-        dest::SIX_ISLAND => ("SixIsland_Harbor", 0x08, 0x05),
-        dest::SEVEN_ISLAND => ("SevenIsland_Harbor", 0x08, 0x05),
-        dest::CINNABAR_ISLAND => ("CinnabarIsland", 0x15, 0x07),
-        dest::NAVEL_ROCK => ("NavelRock_Harbor", 0x08, 0x05),
-        dest::BIRTH_ISLAND => ("BirthIsland_Harbor", 0x08, 0x05),
-        _ => return None,
-    })
+    let port = ports().get(&id.to_string())?;
+    Some((port.map.as_str(), port.x, port.y))
+}
+
+#[derive(serde::Deserialize)]
+struct FerryRoute { eastbound: bool, number: u8, #[serde(default)] requirements: Vec<FerryRequirement> }
+#[derive(serde::Deserialize)]
+#[serde(tag="kind",rename_all="lowercase",deny_unknown_fields)]
+enum FerryRequirement {
+    Flag { flag:String, value:bool },
+    Var { var:String, op:FerryComparison, value:u16 },
+    Item { item:String, count:u16 },
+}
+#[derive(serde::Deserialize)]
+#[serde(rename_all="lowercase")]
+enum FerryComparison { Eq,Ne,Lt,Le,Gt,Ge }
+impl FerryRequirement {
+    fn satisfied(&self,flag:&impl Fn(&str)->bool,var:&impl Fn(&str)->u16,item:&impl Fn(&str)->u16)->bool {
+        match self {
+            Self::Flag{flag:name,value}=>flag(name)==*value,
+            Self::Var{var:name,op,value}=>{let n=var(name);match op{FerryComparison::Eq=>n==*value,FerryComparison::Ne=>n!=*value,FerryComparison::Lt=>n<*value,FerryComparison::Le=>n<=*value,FerryComparison::Gt=>n>*value,FerryComparison::Ge=>n>=*value}},
+            Self::Item{item:name,count}=>item(name.trim_start_matches("ITEM_"))>=*count,
+        }
+    }
+}
+#[derive(serde::Deserialize)]
+struct FerryRoutes { routes: std::collections::BTreeMap<String, FerryRoute> }
+fn routes() -> &'static std::collections::BTreeMap<String, FerryRoute> {
+    static ROUTES: OnceLock<FerryRoutes> = OnceLock::new();
+    &ROUTES.get_or_init(||serde_json::from_str(include_str!("../../../assets/seagallop/routes.json")).expect("ferry routes parse")).routes
+}
+fn route(origin:u16,destination:u16)->Option<&'static FerryRoute>{routes().get(&format!("{origin}:{destination}"))}
+pub fn has_authored_route(origin:u16,destination:u16)->bool{route(origin,destination).is_some()&&dock(origin).is_some()&&dock(destination).is_some()}
+/// Non-consuming availability; callers supply the actual live game state.
+pub fn route_available(origin:u16,destination:u16,flag:impl Fn(&str)->bool,var:impl Fn(&str)->u16,item:impl Fn(&str)->u16)->bool {
+    has_authored_route(origin,destination)&&route(origin,destination).is_some_and(|r|r.requirements.iter().all(|q|q.satisfied(&flag,&var,&item)))
+}
+pub fn authored_destinations(origin:u16)->Vec<(u16,&'static str)>{
+    let mut result:Vec<_>=routes().keys().filter_map(|key|{
+        let (a,b)=key.split_once(':')?;
+        if a.parse::<u16>().ok()?!=origin{return None}
+        let id=b.parse::<u16>().ok()?;let port=ports().get(b)?;
+        let label=port.name.as_deref().unwrap_or(match id{8=>"CINNABAR",9=>"NAVEL ROCK",10=>"BIRTH ISLAND",_=>"PORT"});
+        Some((id,label))
+    }).collect();result.sort_by_key(|(id,_)|*id);result
 }
 
 /// `sTravelDirectionMatrix` (`src/seagallop.c:87-99`) read through
 /// `GetDirectionOfTravel` (:443-450): eastbound (the ferry faces the other
 /// way) for the pair of ports the matrix's bit marks.
 pub fn eastbound(origin: u16, destination: u16) -> bool {
+    if let Some(route)=route(origin,destination){return route.eastbound}
+    if destination>=11{return true}
     const MATRIX: [u16; 11] = [0x6fe, 0x6fc, 0x6f8, 0x6f0, 0x6e0, 0x4c0, 0x400, 0x440, 0x7ff,
         0x6e0, 0x000];
     if origin as usize >= MATRIX.len() {
@@ -113,34 +166,46 @@ fn colour(pal: &[u8], index: usize) -> [u8; 3] {
 
 /// One 8x8 water tile (48 of them), one palette index per pixel.
 pub fn water_tile(tile: usize) -> Option<&'static [u8]> {
-    WATER.get(tile * 64..tile * 64 + 64)
+    let start=tile.checked_mul(64)?;water_tiles().get(start..start.checked_add(64)?)
+}
+
+pub fn water_tiles()->&'static [u8]{crate::studio_ui_tiles::tiles("ferry_water").unwrap_or(WATER)}
+pub fn water_map(westbound:bool)->&'static [u8]{
+    crate::studio_ui_tiles::layout("ferry_water",if westbound{"wb_tilemap"}else{"eb_tilemap"}).unwrap_or(if westbound{WB_MAP}else{EB_MAP})
 }
 
 /// A colour of the water palette (16 entries).
 pub fn water_colour(index: usize) -> [u8; 3] {
-    colour(WATER_PAL, index)
+    colour(crate::studio_ui_tiles::palette("ferry_water").unwrap_or(WATER_PAL), index)
 }
 
 /// BG3's tilemap entry at `(tx, ty)` (32x32 two-byte entries, little-endian).
 pub fn sea_map_entry(westbound: bool, tx: usize, ty: usize) -> u16 {
-    let map = if westbound { WB_MAP } else { EB_MAP };
+    let map = water_map(westbound);
     let o = (ty * 32 + tx) * 2;
     u16::from_le_bytes([map[o], map[o + 1]])
 }
 
 /// The ferry sprite's 8x8 tiles (64x40 sheet, 40 tiles).
 pub fn ferry_tile(tile: usize) -> Option<&'static [u8]> {
-    FERRY.get(tile * 64..tile * 64 + 64)
+    let start=tile.checked_mul(64)?;authored_sheet("ferry_boat").unwrap_or(FERRY).get(start..start.checked_add(64)?)
 }
 
-/// The wake sprite's 8x8 tiles (two 32x32 frames, 64 tiles).
+/// The wake sprite's 8x8 tiles (four source 32x32 frames, 64 tiles; the crossing uses frames 0–2).
 pub fn wake_tile(tile: usize) -> Option<&'static [u8]> {
-    WAKE.get(tile * 64..tile * 64 + 64)
+    let start=tile.checked_mul(64)?;authored_sheet("ferry_wake").unwrap_or(WAKE).get(start..start.checked_add(64)?)
 }
 
 /// A colour of the ferry/wake palette (16 entries, `ferry_and_wake.pal`).
 pub fn ferry_colour(index: usize) -> [u8; 3] {
+    if let Some((_,palette))=crate::studio_ui_art::indexed("ferry_boat"){return palette[index%16]}
     colour(FERRY_PAL, index)
+}
+
+/// Wake colors bind independently of the boat; native art shares their palette.
+pub fn wake_colour(index:usize)->[u8;3]{
+    if let Some((_,palette))=crate::studio_ui_art::indexed("ferry_wake"){return palette[index%16]}
+    colour(FERRY_PAL,index)
 }
 
 /// `GetSelectedSeagallopDestination` (`src/script_menu.c:1291-1330`): the
@@ -173,6 +238,7 @@ pub fn selected_destination(page: u8, origin: u16, result: u16) -> u16 {
 /// "All aboard SEAGALLOP HI-SPEED ##" line names for an origin/destination
 /// pair.
 pub fn ferry_number(origin: u16, destination: u16) -> u8 {
+    if let Some(route)=route(origin,destination){return route.number}
     if origin == dest::CINNABAR_ISLAND || destination == dest::CINNABAR_ISLAND {
         return 1;
     }
@@ -203,6 +269,21 @@ pub fn ferry_number(origin: u16, destination: u16) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn typed_requirements_compare_actual_state_without_consuming_items() {
+        for (op,accepted) in [("eq",vec![3]),("ne",vec![2,4]),("lt",vec![2]),("le",vec![2,3]),("gt",vec![4]),("ge",vec![3,4])] {
+            let q:FerryRequirement=serde_json::from_value(serde_json::json!({"kind":"var","var":"VAR_QUEST","op":op,"value":3})).unwrap();
+            for value in [2,3,4] {assert_eq!(q.satisfied(&|_|false,&|name|{assert_eq!(name,"VAR_QUEST");value},&|_|0),accepted.contains(&value),"{op} {value}");}
+        }
+        for required in [false,true] {
+            let q=FerryRequirement::Flag{flag:"FLAG_QUEST".into(),value:required};
+            for actual in [false,true] {assert_eq!(q.satisfied(&|name|{assert_eq!(name,"FLAG_QUEST");actual},&|_|0,&|_|0),actual==required);}
+        }
+        let q=FerryRequirement::Item{item:"ITEM_TRI_PASS".into(),count:2};
+        for n in [0,1,2,3] {assert_eq!(q.satisfied(&|_|false,&|_|0,&|name|{assert_eq!(name,"TRI_PASS");n}),n>=2);}
+        let old:FerryRoute=serde_json::from_str(r#"{"eastbound":true,"number":7}"#).unwrap();assert!(old.requirements.is_empty());
+    }
 
     #[test]
     fn the_shipped_art_has_the_roms_shape() {

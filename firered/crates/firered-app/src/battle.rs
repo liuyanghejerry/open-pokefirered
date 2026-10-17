@@ -16,6 +16,7 @@ use firered_data::battle::{
     StatusCondition, TypeChart,
 };
 use firered_data::pokedex::{Mon, Pokedex};
+use firered_data::authored_abilities::Trigger as AbilityTrigger;
 use firered_data::LatinFont;
 use dotzuki_engine::overworld::types::Direction;
 use dotzuki_engine::render::{FrameBuffer, Rgba};
@@ -161,7 +162,7 @@ pub(crate) fn held_type_boost(mon: &firered_data::Mon, mv_type: &str) -> u32 {
         ("DRAGON_FANG", "TYPE_DRAGON", 110),
         ("SILK_SCARF", "TYPE_NORMAL", 110),
     ];
-    let Some(item) = mon.held_item.as_deref() else { return 100 };
+    let Some(item) = mon.held_behavior() else { return 100 };
     for (it, ty, percent) in BOOSTS {
         if *it == item && *ty == mv_type {
             return *percent;
@@ -173,7 +174,7 @@ pub(crate) fn held_type_boost(mon: &firered_data::Mon, mv_type: &str) -> u32 {
 /// Species-specific attack-side hold items (decomp CalculateBaseDamage):
 /// THICK_CLUB doubles attack, the others double the special attack.
 pub(crate) fn held_species_atk_mult(mon: &firered_data::Mon, physical: bool) -> u32 {
-    let Some(item) = mon.held_item.as_deref() else { return 100 };
+    let Some(item) = mon.held_behavior() else { return 100 };
     match (item, mon.species.as_str(), physical) {
         ("THICK_CLUB", "CUBONE" | "MAROWAK", true) => 200,
         ("LIGHT_BALL", "PIKACHU", false) => 200,
@@ -190,7 +191,7 @@ pub(crate) fn held_species_atk_mult(mon: &firered_data::Mon, physical: bool) -> 
 /// species check makes "untransformed only": TRANSFORM copies the target's
 /// species into the battle mon (`Cmd_transformdataexecution`, :7420-7422).
 pub(crate) fn held_species_def_mult(mon: &firered_data::Mon, physical: bool) -> u32 {
-    let Some(item) = mon.held_item.as_deref() else { return 100 };
+    let Some(item) = mon.held_behavior() else { return 100 };
     match (item, mon.species.as_str(), physical) {
         ("DEEP_SEA_SCALE", "CLAMPERL", false) => 50,
         ("SOUL_DEW", "LATIAS" | "LATIOS", false) => 67,
@@ -258,6 +259,14 @@ pub(crate) fn ability_dmg_mult(
     firered_data::studio_items::held_damage_percent(m, atk_mon, def_mon, mv, physical, weather)
 }
 
+/// Custom aliases retain their native animation template's landing effect.
+pub(crate) fn future_attack_label(name:&str)->&'static str {
+    let db=firered_data::move_anims::MoveAnimsDb::shared();
+    if name=="DOOM_DESIRE" || db.moves.get(name).zip(db.moves.get("DOOM_DESIRE")).is_some_and(|(a,b)|a.entry==b.entry) {
+        "General_DoomDesireHit"
+    } else {"General_FutureSightHit"}
+}
+
 /// `gWishFutureKnock.futureSightDmg` — the damage FUTURE_SIGHT / DOOM_DESIRE
 /// store when they are used (`Cmd_trysetfutureattack`,
 /// battle_script_commands.c:8556-8560).
@@ -289,17 +298,11 @@ pub(crate) fn future_attack_damage(
     weather: u8,
 ) -> u16 {
     let mv_use = mv.clone();
-    let (base, _) = firered_data::battle::calc_base_damage_ctx(
-        dex,
-        chart,
-        atk,
-        atk_stages,
-        atk_status,
-        def,
-        def_stages,
-        &mv_use,
+    let base = firered_data::battle::calc_base_damage_untyped_ctx(
+        atk, atk_stages, atk_status, def, def_stages, &mv_use,
     );
     let mut dmg = base as u32 * ability_dmg_mult(atk, def, &mv_use, def_status, weather) / 100;
+    dmg = firered_data::battle::apply_authored_damage_rules(dmg, atk, def, &mv_use);
     if screen_half {
         dmg = (dmg / 2).max(1);
     }
@@ -654,7 +657,8 @@ fn ai_item_type(name: &str, _item: &firered_data::items::ItemData) -> AiItemType
     ai_item_type_for(Pokedex::shared(),name)
 }
 pub fn ai_item_type_for(dex:&Pokedex,name:&str)->AiItemType {
-    if name == "FULL_RESTORE" && dex.item_effect(name).is_none() {
+    let effect_name = dex.items().behavior_name(name);
+    if effect_name == "FULL_RESTORE" && dex.item_effect(name).is_none() {
         return AiItemType::FullRestore;
     }
     if crate::bag_use::hp_heal_with_effect(name,dex.item_effect(name)).is_some() {
@@ -663,10 +667,10 @@ pub fn ai_item_type_for(dex:&Pokedex,name:&str)->AiItemType {
     if crate::bag_use::cure_spec_with_effect(name,dex.item_effect(name)).is_some() {
         return AiItemType::CureCondition;
     }
-    if crate::bag_use::x_stat_kind_with_effect(name,dex.item_effect(name)).is_some() || (name == "DIRE_HIT" && dex.item_effect(name).is_none()) {
+    if crate::bag_use::x_stat_kind_with_effect(name,dex.item_effect(name)).is_some() || (effect_name == "DIRE_HIT" && dex.item_effect(name).is_none()) {
         return AiItemType::XStat;
     }
-    if name == "GUARD_SPEC" && dex.item_effect(name).is_none() {
+    if effect_name == "GUARD_SPEC" && dex.item_effect(name).is_none() {
         return AiItemType::GuardSpec;
     }
     AiItemType::NotRecognizable
@@ -742,7 +746,7 @@ fn summary_move_rows_with_catalog(dex: &Pokedex, mon: Option<&Mon>) -> Vec<crate
             Some((name, cur)) => {
                 let mv = dex.move_(name);
                 crate::summary::MoveRow {
-                    name: mv.and_then(|data| data.display_name.clone()).unwrap_or_else(|| name.clone()),
+                    name: mv.and_then(|data| data.display_name.clone().or(data.display.clone())).unwrap_or_else(|| name.clone()),
                     cur_pp: *cur,
                     max_pp: mv.map(|mv| crate::bag_use::max_pp_with_bonus(
                         mv.pp, mon.and_then(|m| m.pp_ups.get(i)).copied().unwrap_or(0)))
@@ -904,7 +908,7 @@ fn apply_flinch(b: &mut Battle, player: bool, had_sub: bool, certain: bool, step
 /// move flags and surviving HP are checked afterwards, then SetMoveEffect.
 fn kings_rock_flinch(b: &mut Battle, player: bool, had_sub: bool, flagged: bool, steps: &mut Vec<Step>) {
     let actor=if player {&b.player} else {&b.enemy};
-    if had_sub || actor.held_item.as_deref()!=Some("KINGS_ROCK") {return;}
+    if had_sub || actor.held_behavior()!=Some("KINGS_ROCK") {return;}
     if b.rng.next(100)>=10 || !flagged {return;}
     apply_flinch(b,player,had_sub,false,steps);
 }
@@ -1008,7 +1012,7 @@ fn shell_bell_after_hit(b: &mut Battle, player: bool, dealt: u16, steps: &mut Ve
     if dealt==0 || dealt==u16::MAX {return false;}
     let name=if player {b.player.display_name().to_string()} else {b.foe_name()};
     let actor=if player {&mut b.player} else {&mut b.enemy};
-    if actor.hp==0 || actor.hp>=actor.max_hp || actor.held_item.as_deref()!=Some("SHELL_BELL") {return false;}
+    if actor.hp==0 || actor.hp>=actor.max_hp || actor.held_behavior()!=Some("SHELL_BELL") {return false;}
     actor.hp=actor.hp.saturating_add((dealt/8).max(1)).min(actor.max_hp);
     steps.push(Step::ShowTextPage(format!("{name}'s SHELL BELL"),"restored its HP a little!".into()));
     true
@@ -3947,6 +3951,8 @@ pub struct Battle {
     /// one slot covers it (a second use while one is pending fails, which is
     /// that same one-slot rule).
     future_shot: Option<FutureShot>,
+    /// A concurrent shot aimed at the other native battler position.
+    future_shot_other: Option<FutureShot>,
     /// Physical damage each side took this turn (COUNTER reflection).
     player_took_phys: u16,
     enemy_took_phys: u16,
@@ -4579,6 +4585,7 @@ impl Battle {
             player_foresight: false,
             enemy_foresight: false,
             future_shot: None,
+            future_shot_other: None,
             player_took_phys: 0,
             enemy_took_phys: 0,
             player_took_special: 0,
@@ -5437,8 +5444,72 @@ impl Battle {
         if let Some(t) = firered_data::studio_abilities::heal_event_with_status(mon, "entry_heal",Some(if is_player { self.player_status } else { self.enemy_status })) { out.push(t); }
         let stages = if is_player { &mut self.player_stages } else { &mut self.enemy_stages };
         out.extend(firered_data::studio_abilities::stat_event(mon, stages, "entry_stat"));
+        out.extend(self.authored_stat_texts(is_player, AbilityTrigger::Entry));
         out
     }
+
+    fn authored_hit_texts(&mut self, is_player:bool, trigger:AbilityTrigger, mv:&firered_data::MoveData, physical:bool)->Vec<String> {
+        let mon=if is_player{&self.player}else{&self.enemy};
+        let chance=firered_data::authored_abilities::get_for(mon)
+            .and_then(|a|a.hit_chance(trigger,mv,physical,mon.hp,mon.max_hp));
+        let Some(chance)=chance else{return Vec::new()};
+        if chance<100 && self.rng.next(100)>=chance as u32{return Vec::new();}
+        self.authored_stat_texts(is_player,trigger)
+    }
+
+    fn authored_stat_texts(&mut self, is_player: bool, trigger: AbilityTrigger) -> Vec<String> {
+        let mut out = Vec::new();
+        let mon = if is_player { &self.player } else { &self.enemy };
+        if mon.hp == 0 { return out; }
+        if let Some(custom) = firered_data::authored_abilities::get_for(mon).cloned() {
+            let name = mon.display_name().to_string();
+            let stages = if is_player { &mut self.player_stages } else { &mut self.enemy_stages };
+            for change in custom.changes(trigger) {
+                let (stat, delta) = change.change();
+                if stages.modify(stat, delta) {
+                    out.push(format!("{name}'s {}: {} {}!",custom.display,stat_label(stat),if delta>0 {"rose"} else {"fell"}));
+                }
+            }
+            {
+                let mon=if is_player { &mut self.player } else { &mut self.enemy };
+                let heal=custom.heal_amount_for(trigger,mon.hp,mon.max_hp);
+                if heal>0 {mon.hp+=heal;out.push(format!("{name}'s {} restored HP!",custom.display));}
+            }
+        }
+        out
+    }
+
+    fn authored_recovery_steps(&mut self, before: [u16; 2], mut lines: Vec<String>) -> Vec<Step> {
+        let after = [self.player.hp, self.enemy.hp];
+        let mut steps = Vec::new();
+        // An authored trigger heals only its own bearer; its recovery text
+        // is the final line after any stat-change lines.
+        let recovery = lines.pop();
+        steps.extend(lines.into_iter().map(Step::ShowText));
+        if let Some(text) = recovery {
+            for side in 0..2 {
+                if after[side] > before[side] {
+                    self.hp_show[side].get_or_insert(before[side]);
+                    steps.push(Step::ChangeHp { enemy: side == 1, before: before[side], after: after[side] });
+                }
+            }
+            steps.push(Step::ShowText(text));
+        }
+        steps
+    }
+
+    fn authored_hit_steps(&mut self, is_player: bool, trigger: AbilityTrigger, mv: &firered_data::MoveData, physical: bool) -> Vec<Step> {
+        let before = [self.player.hp, self.enemy.hp];
+        let lines = self.authored_hit_texts(is_player, trigger, mv, physical);
+        self.authored_recovery_steps(before, lines)
+    }
+
+    fn authored_turn_end_steps(&mut self, is_player: bool) -> Vec<Step> {
+        let before = [self.player.hp, self.enemy.hp];
+        let lines = self.authored_stat_texts(is_player, AbilityTrigger::TurnEnd);
+        self.authored_recovery_steps(before, lines)
+    }
+
 
     /// The incoming battler's own `ABILITYEFFECT_ON_SWITCHIN` lines
     /// (battle_util.c:1748): the entry weather / TRACE texts plus INTIMIDATE.
@@ -5636,6 +5707,7 @@ impl Battle {
                 steps.extend(exp.iter().cloned());
             }
             if let Some((name, _, dmg, false, _)) = survivor.first() {
+                steps.push(Step::EnemyDisplay { mon: self.enemy.clone(), status: self.enemy_status, reset_hp: true });
                 steps.push(Step::ShowText(format!(
                     "{} sent out {}!",
                     self.trainer_name, name
@@ -7468,7 +7540,7 @@ impl Battle {
     /// `gBattleStruct->moneyMultiplier` (1, or 2 with an AMULET_COIN holder
     /// on the player's side — battle_util.c:2535-2537).
     pub fn money_multiplier(&self) -> u32 {
-        let holder = |m: &Mon| m.held_item.as_deref() == Some("AMULET_COIN");
+        let holder = |m: &Mon| m.held_behavior() == Some("AMULET_COIN");
         // Slot 0 is the battler that is out: read the live copy, not the row.
         let mut doubled = holder(&self.player);
         for (i, m) in self.party.iter().enumerate().skip(1) {
@@ -7923,6 +7995,24 @@ impl Battle {
         }
     }
 
+    fn multi_attack_display_endpoints(script: &[Step], position: usize) -> Option<([u16; 2], [u16; 2])> {
+        let Step::MultiAttack { before_hp, after_hp, .. } = script.get(position)? else { return None };
+        let mut endpoints = *after_hp;
+        let mut timed = [false; 2];
+        for step in &script[position + 1..] {
+            match step {
+                Step::MultiAttack { .. } | Step::Attack { .. } | Step::Faint { .. }
+                    | Step::ExecuteSingleAction { .. } | Step::FinishSingleTurn => break,
+                Step::ChangeHp { enemy, before, .. } => {
+                    let side = usize::from(*enemy);
+                    if !timed[side] { endpoints[side] = *before; timed[side] = true; }
+                }
+                _ => {}
+            }
+        }
+        Some((*before_hp, endpoints))
+    }
+
     fn apply_step_text(&mut self) {
         // Metadata shares the following visible beat and consumes no input or
         // message time. Values are snapshots, independent of settled turn HP.
@@ -7931,7 +8021,9 @@ impl Battle {
                 Step::EnemyDisplay{mon,status,reset_hp}=>{
                     self.enemy_display=Some((mon,status));
                     if reset_hp {
-                        self.hp_show[1]=None;self.hp_hold_recoil[1]=false;
+                        self.hp_show[1]=None;self.hp_hold_recoil[1]=false;self.faint_hidden[1]=false;
+                        self.strike_hp_target[1]=None;
+                        if self.hp_native.as_ref().is_some_and(|(enemy,_)|*enemy) { self.hp_native=None; }
                         if self.hp_anim.is_some_and(|(enemy,_,_)|enemy){self.hp_anim=None;}
                         if self.legacy_strike_hp_target.is_some_and(|(enemy,_)|enemy){self.legacy_strike_hp_target=None;}
                     }
@@ -8085,7 +8177,7 @@ impl Battle {
             }
             Step::Attack { attacker_is_player, move_name, damage, eff_x10, missed, dyn_power }
             | Step::MultiAttack { attacker_is_player, move_name, damage, eff_x10, missed, dyn_power, .. } => {
-                if let Step::MultiAttack { before_hp, after_hp, .. } = &step {
+                if let Some((before_hp, after_hp)) = Self::multi_attack_display_endpoints(&self.script, self.script_pos) {
                     for side in 0..2 {
                         let actor = side == usize::from(!*attacker_is_player);
                         let changed = before_hp[side] != after_hp[side];
@@ -8414,10 +8506,10 @@ impl Battle {
             }
             Step::Faint { enemy_fainted } => {
                 let enemy=*enemy_fainted;
-                let mon=if enemy {&self.enemy}else{&self.player};
+                let mon=if enemy {self.displayed_enemy()}else{&self.player};
                 let species=mon.species.clone();
                 let (coords,_)=firered_data::battle_bg::mon_coords(&species);
-                let caption=vec![if enemy {self.foe_name()}else{self.player.display_name().to_string()},"fainted!".into()];
+                let caption=vec![if enemy {format!("{}{}",if self.is_trainer {"Foe "} else {"Wild "},mon.display_name())}else{self.player.display_name().to_string()},"fainted!".into()];
                 let converted=if enemy {self.enemy_sub==0}else{self.player_sub==0};
                 self.single_faint=Some(SingleFaint {enemy,phase:0,pause:0,caption,swap:None,
                     visual:crate::faint_visual::FaintVisual {converted,battler:usize::from(enemy),player:!enemy,center_y:80+i32::from(coords.back_y),offset:0,rows:8-i32::from(coords.front_y)/8,delay:1,initialized:false}});
@@ -8814,7 +8906,7 @@ impl Battle {
             growth.exp_gain(sp.exp_yield, level), &sent, self.is_trainer);
         if !self.is_trainer && self.party.iter().enumerate().any(|(i,m)|
             m.level<100 && (self.sent_in.get(i).copied().unwrap_or(false)
-                || m.held_item.as_deref()==Some("EXP_SHARE"))) {
+                || m.held_behavior()==Some("EXP_SHARE"))) {
             steps.push(Step::WildVictoryMusic);
         }
         for award in awards {
@@ -8825,7 +8917,7 @@ impl Battle {
                 scratch.hp = self.player.hp;
                 scratch.status = Some(self.player_status);
             }
-            let macho = scratch.held_item.as_deref()==Some("MACHO_BRACE");
+            let macho = scratch.held_behavior()==Some("MACHO_BRACE");
             firered_data::growth::gain_evs_with_pokerus(&mut scratch.evs, &sp.ev_yield, macho, scratch.pokerus);
             let name = scratch.display_name().to_string();
             let word = if award.boosted {"gained a boosted"} else {"gained"};
@@ -9222,7 +9314,7 @@ impl Battle {
         let base = self_hit_damage(mon, stages, status,
             if is_player { self.badges } else { Default::default() }, current_move);
         let hp = mon.hp;
-        let band = mon.held_item.as_deref() == Some("FOCUS_BAND");
+        let band = mon.held_behavior() == Some("FOCUS_BAND");
         let name = if is_player { mon.display_name().to_string() } else { format!("Foe {}", mon.display_name()) };
         let (damage, survival) = adjust_self_hit(base, hp, band, endure, sub > 0, |bound| self.rng.next(bound));
         self.hp_show[usize::from(!is_player)].get_or_insert(hp);
@@ -9327,7 +9419,7 @@ impl Battle {
             || (taunted>0 && mv.power==0)
             || (imprisoned && opponent.moves.iter().any(|(n,_)|n==name))
             || encore.as_ref().is_some_and(|(n,t)|*t!=0&&n!=name)
-            || (actor.held_item.as_deref()==Some("CHOICE_BAND")
+            || (actor.held_behavior()==Some("CHOICE_BAND")
                 && choice.as_ref().is_some_and(|n|!matches!(n.as_str(),"NONE"|"UNAVAILABLE")&&n!=name))
     }
 
@@ -9358,7 +9450,7 @@ impl Battle {
         if self.enemy_imprison && self.enemy.moves.iter().any(|(n,_)|n==name) {
             text=Some(vec![format!("{mon} can't use the"),format!("sealed {label}!")]);
         }
-        if self.player.held_item.as_deref()==Some("CHOICE_BAND") {
+        if self.player.held_behavior()==Some("CHOICE_BAND") {
             if let Some(locked)=self.player_choiced.as_ref().filter(|n|*n!=name) {
                 text=Some(vec!["CHOICE BAND's effect allows only".into(),format!("{} to be used!",move_label(locked))]);
             }
@@ -9710,7 +9802,7 @@ impl Battle {
             // AI_CBM_FakeOut (:510-513): only the user's first turn.
             MoveEffect::FakeOut => if self.enemy_first_turn == 0 { -10 } else { 0 },
             // AI_CBM_FutureSight (:505-508): a shot is already in the air.
-            MoveEffect::FutureSight => if self.future_shot.is_some() { -10 } else { 0 },
+            MoveEffect::FutureSight => if self.has_future_attack(false) { -10 } else { 0 },
             // AI_CBM_Spikes (:443-445) / AI_CBM_Safeguard (:482-484).
             MoveEffect::Spikes => if self.player_spikes > 0 { -10 } else { 0 },
             MoveEffect::Safeguard => if self.enemy_safeguard > 0 { -8 } else { 0 },
@@ -9925,7 +10017,7 @@ impl Battle {
             // AI_CV_Thief (:1964-1975) over the hold-effect list at
             // :1977-1985.
             MoveEffect::Thief => {
-                if !ai_hold_effect_stealable(self.player.held_item.as_deref()) {
+                if !ai_hold_effect_stealable(self.player.held_behavior()) {
                     -2
                 } else if self.rng.next(256) < 50 {
                     0
@@ -10231,8 +10323,8 @@ impl Battle {
             // AI_CV_Trick (:2448-2470) over the hold-effect lists at
             // :2472-2484.
             MoveEffect::Trick => {
-                let mine = ai_hold_effect(self.enemy.held_item.as_deref());
-                let theirs = ai_hold_effect(self.player.held_item.as_deref());
+                let mine = ai_hold_effect(self.enemy.held_behavior());
+                let theirs = ai_hold_effect(self.player.held_behavior());
                 if mine == AiHoldEffect::ChoiceBand {
                     // :2457-2461 AI_CV_Trick3.
                     if theirs == AiHoldEffect::ChoiceBand {
@@ -11966,8 +12058,8 @@ impl Battle {
 
     fn refresh_quick_claw_flags(&mut self) {
         let activates = u32::from(self.random_turn_number) < (0xFFFF * 20) / 100;
-        self.player_quick_claw = self.player.held_item.as_deref() == Some("QUICK_CLAW") && activates;
-        self.enemy_quick_claw = self.enemy.held_item.as_deref() == Some("QUICK_CLAW") && activates;
+        self.player_quick_claw = self.player.held_behavior() == Some("QUICK_CLAW") && activates;
+        self.enemy_quick_claw = self.enemy.held_behavior() == Some("QUICK_CLAW") && activates;
     }
 
     fn turn_order_speed(&self, player: bool) -> u32 {
@@ -12319,7 +12411,7 @@ impl Battle {
         if attacker.ability.as_deref()==Some("COMPOUND_EYES") {calc=calc*130/100;}
         if target.ability.as_deref()==Some("SAND_VEIL") && self.eff_weather()==3 {calc=calc*80/100;}
         if attacker.ability.as_deref()==Some("HUSTLE") && is_physical(mv) {calc=calc*80/100;}
-        let param=match target.held_item.as_deref() {Some("BRIGHT_POWDER")=>10,Some("LAX_INCENSE")=>5,_=>0};
+        let param=match target.held_behavior() {Some("BRIGHT_POWDER")=>10,Some("LAX_INCENSE")=>5,_=>0};
         calc=calc*(100-param)/100;
         FutureAccuracyGate::Roll(calc)
     }
@@ -12365,13 +12457,13 @@ impl Battle {
                 if !self.future_accuracy_hits(pokedex,p.shot.attacker_is_player,&p.shot.move_name) {p.phase=20;p.wait=0;}
                 else {
                     p.damage=firered_data::damage_spread(u32::from(p.shot.damage),self.rng.next(16) as u8).min(u32::from(u16::MAX)) as u16;
-                    let band=(if player {self.player.held_item.as_deref()}else {self.enemy.held_item.as_deref()})==Some("FOCUS_BAND");
+                    let band=(if player {self.player.held_behavior()}else {self.enemy.held_behavior()})==Some("FOCUS_BAND");
                     let band_saved=band && self.rng.next(100)<10;
                     let endured=if player {self.player_endure}else {self.enemy_endure};
                     if p.sub_start==0 && (endured || band_saved) && p.start<=p.damage {
                         p.damage=p.start.saturating_sub(1);p.survival=if endured {1}else {2};
                     }
-                    let label=if p.shot.move_name=="FUTURE_SIGHT" {"General_FutureSightHit"}else {"General_DoomDesireHit"};
+                    let label=future_attack_label(self.move_animation_source(&p.shot.move_name));
                     p.phase=if self.start_label_anim(label,p.shot.attacker_is_player,player,None) {3}else {4};
                 }
             }
@@ -12395,7 +12487,14 @@ impl Battle {
             }
             7=>{if self.future_controller_printed(input) && (input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B)) {p.phase=9;}},
             8=>{if self.hp_anim.is_none() {self.hp_show[usize::from(!player)]=Some(p.start.saturating_sub(p.damage.min(10000)));p.phase=9;}},
-            9=>{self.write_future_attack_hp(player,p.damage);self.hp_show[usize::from(!player)]=None;p.phase=10;},
+            9=>{
+                self.write_future_attack_hp(player,p.damage);self.hp_show[usize::from(!player)]=None;
+                let mut effects=Vec::new();
+                self.authored_future_attack_steps(pokedex,player,p.shot.attacker_is_player,&p.shot.move_name,
+                    p.damage,p.sub_start>0,&mut effects);
+                self.script.splice(self.script_pos+1..self.script_pos+1,effects);
+                p.phase=10;
+            },
             10=>{
                 if p.sub_start>0 && (if player {self.player_sub}else {self.enemy_sub})==0 {
                     self.start_label_anim_with_substitute_state("General_SubstituteFade",player,player,None,true);p.phase=11;
@@ -13003,7 +13102,7 @@ impl Battle {
         let choice_lock = |b: &mut Battle, is_player: bool,
                               pick: &mut String| {
             let held = if is_player { &b.player } else { &b.enemy };
-            if pick=="STRUGGLE" || held.held_item.as_deref() != Some("CHOICE_BAND") {
+            if pick=="STRUGGLE" || held.held_behavior() != Some("CHOICE_BAND") {
                 return;
             }
             let locked = if is_player { b.player_choiced.clone() } else { b.enemy_choiced.clone() };
@@ -13191,6 +13290,16 @@ if self.enemy_bide_phase == 1 || self.enemy_bide_phase == 2 {
         if !self.live_endturn_execution && !steps.iter().any(|s|matches!(s,Step::End(_))) {self.battle_turn += 1;}
     }
 
+    fn has_future_attack(&self, attacker_is_player: bool) -> bool {
+        [&self.future_shot, &self.future_shot_other].into_iter().flatten()
+            .any(|shot| shot.attacker_is_player == attacker_is_player)
+    }
+
+    fn store_future_attack(&mut self, shot: FutureShot) {
+        if self.future_shot.is_none() { self.future_shot = Some(shot); }
+        else { self.future_shot_other = Some(shot); }
+    }
+
     /// Original BattleTurnPassed runs this after field/battler residuals and
     /// HandleFaintedMonActions, before the Perish Song pass.
     fn ent_future_attack(&mut self,pokedex:&Pokedex,steps:&mut Vec<Step>) {
@@ -13202,7 +13311,11 @@ if self.enemy_bide_phase == 1 || self.enemy_bide_phase == 2 {
 // the landing beat: the "took the … attack!" string, an `accuracycheck`
 // against the stored move, `adjustnormaldamage2` (spread + healthbar), then
 // `tryfaintmon BS_TARGET` / `checkteamslost` — the tail M1045 added.
-if let Some(mut shot) = self.future_shot.take() {
+let mut shots: Vec<_> = [self.future_shot.take(), self.future_shot_other.take()].into_iter().flatten().collect();
+// HandleWishPerishSongOnTurnEnd visits native target positions in order.
+shots.sort_by_key(|shot| usize::from(shot.attacker_is_player));
+for mut shot in shots {
+    if steps.iter().any(|step| matches!(step, Step::End(_))) { break; }
     if shot.turns > 0 {
         shot.turns -= 1;
     }
@@ -13211,7 +13324,7 @@ if let Some(mut shot) = self.future_shot.take() {
         // battler at 0 HP is simply not struck (the ROM's `hp != 0` guard).
         let struck_side = if shot.attacker_is_player { &mut self.enemy } else { &mut self.player };
         if struck_side.hp != 0 {
-            if self.live_endturn_execution {steps.push(Step::ArmSingleFutureAttack(shot));return;}
+            if self.live_endturn_execution {steps.push(Step::ArmSingleFutureAttack(shot));continue;}
             let move_name = shot.move_name.clone();
             // `printstring STRINGID_PKMNTOOKATTACK`, then the `accuracycheck`
             // the *landing* owns (the use's own script has none —
@@ -13255,11 +13368,7 @@ if let Some(mut shot) = self.future_shot.take() {
                 // `:3474`'s twin label.  The shot carries the move it was used
                 // with, so the branch reads off that name.
                 steps.push(Step::PlayLabelAnim {
-                    label: if shot.move_name == "FUTURE_SIGHT" {
-                        "General_FutureSightHit"
-                    } else {
-                        "General_DoomDesireHit"
-                    },
+                    label: future_attack_label(self.move_animation_source(&shot.move_name)),
                     attacker_is_player: shot.attacker_is_player,
                     target_is_player: !shot.attacker_is_player,
                     controller_behind_substitute: if shot.attacker_is_player { self.player_sub > 0 } else { self.enemy_sub > 0 },
@@ -13272,7 +13381,7 @@ if let Some(mut shot) = self.future_shot.take() {
                     // Do not commit HP/doll damage before the landing movie and
                     // substitute's healthbar-message controller finish.
                     steps.push(Step::ApplySingleFutureDamage {player,damage:dmg});
-                } else {self.apply_future_attack_damage(pokedex,player,dmg,steps);}
+                } else {self.apply_future_attack_damage_for(pokedex,player,dmg,steps,Some((shot.attacker_is_player,&shot.move_name)));}
             } else {
                 // `BattleScript_FutureAttackMiss` (:3481-3488): the miss line
                 // (`gMissStringIds` = "{B_ATK_NAME_WITH_PREFIX}'s" / "attack
@@ -13284,7 +13393,7 @@ if let Some(mut shot) = self.future_shot.take() {
             }
         }
     } else {
-        self.future_shot = Some(shot);
+        self.store_future_attack(shot);
     }
 }
     }
@@ -13305,7 +13414,22 @@ if let Some(mut shot) = self.future_shot.take() {
         } else {let dealt=self.enemy.hp.min(damage);self.enemy.hp-=dealt;self.enemy_took_phys=dealt;}
         false
     }
+    fn authored_future_attack_steps(&mut self, dex:&Pokedex, victim:bool, attacker:bool,
+        move_name:&str, damage:u16, had_sub:bool, steps:&mut Vec<Step>) {
+        if damage == 0 || had_sub { return; }
+        self.studio_held_hit_timed(victim, steps);
+        if let Some(mv) = dex.move_(move_name) {
+            steps.extend(self.authored_hit_steps(victim, AbilityTrigger::DamageTaken, mv, is_physical(mv)));
+            steps.extend(self.authored_hit_steps(attacker, AbilityTrigger::DamageDealt, mv, is_physical(mv)));
+        }
+    }
+
     fn apply_future_attack_damage(&mut self,pokedex:&Pokedex,player:bool,damage:u16,steps:&mut Vec<Step>) {
+        self.apply_future_attack_damage_for(pokedex, player, damage, steps, None);
+    }
+
+    fn apply_future_attack_damage_for(&mut self,pokedex:&Pokedex,player:bool,damage:u16,
+        steps:&mut Vec<Step>, source:Option<(bool, &str)>) {
         let had_sub=(if player {self.player_sub}else {self.enemy_sub})>0;
         let broke=self.write_future_attack_hp(player,damage);
         if had_sub {
@@ -13315,6 +13439,9 @@ if let Some(mut shot) = self.future_shot.take() {
                 steps.push(Step::ShowTextPage(format!("{name}'s"),"SUBSTITUTE faded!".into()));
             }
             return;
+        }
+        if let Some((attacker, move_name)) = source {
+            self.authored_future_attack_steps(pokedex, player, attacker, move_name, damage, false, steps);
         }
         if (if player {self.player.hp}else {self.enemy.hp})==0 {self.faint_followup(pokedex,!player,steps);}
     }
@@ -13404,9 +13531,10 @@ let (item, status, hp, max_hp) = if is_player {
     (self.enemy.held_item.clone(), self.enemy_status, self.enemy.hp, self.enemy.max_hp)
 };
 let Some(item) = item else { return };
+let effect_name = (if is_player {self.player.held_behavior()} else {self.enemy.held_behavior()}).unwrap_or(&item).to_owned();
 let confusion = if is_player { self.player_confusion } else { self.enemy_confusion };
 let own_tempo = if is_player { self.player.ability.as_deref() } else { self.enemy.ability.as_deref() } == Some("OWN_TEMPO");
-let status_cure = match item.as_str() {
+let status_cure = match effect_name.as_str() {
     "CHERI_BERRY" => matches!(status, StatusCondition::Paralysis),
     "CHESTO_BERRY" => matches!(status, StatusCondition::Sleep(_)),
     "PECHA_BERRY" => matches!(status, StatusCondition::Poison),
@@ -13421,7 +13549,7 @@ let heal = if crisis && !move_turn {
     // `HOLD_EFFECT_RESTORE_HP` (battle_util.c:2562-2572): the item's own
     // param is the flat heap — ORAN 10, SITRUS 30 (`src/data/items.json`),
     // BERRY_JUICE 20 (the same branch; M1077).
-    match item.as_str() {
+    match effect_name.as_str() {
         "ORAN_BERRY" => 10,
         "SITRUS_BERRY" => 30,
         "BERRY_JUICE" => 20,
@@ -13437,7 +13565,7 @@ let stages = if is_player { &self.player_stages } else { &self.enemy_stages };
 // that flavor (`GetFlavorRelationByPersonality(personality, flavor) < 0`,
 // pokemon.c:5959) — confuse it on the way (`BattleScript_BerryConfuseHealEnd2`,
 // battle_scripts_1.s:4346-4358).
-let flavor = firered_data::battle::flavor_berry_flavor(&item);
+let flavor = firered_data::battle::flavor_berry_flavor(&effect_name);
 let flavor_heal = if crisis && !move_turn && flavor.is_some() {
     (max_hp / 8).max(1)
 } else {
@@ -13452,13 +13580,13 @@ let flavor_confuses = flavor_heal > 0
         .unwrap_or(false);
 // Pinch stat berries: at ≤ maxHP/4 (param 4), one stage, stat below +6.
 let pinch = if !move_turn && hp > 0 && (hp as u32) * 4 <= max_hp as u32 {
-    firered_data::battle::pinch_stat_berry(&item).filter(|k| stage_of(stages, *k) < 6)
+    firered_data::battle::pinch_stat_berry(&effect_name).filter(|k| stage_of(stages, *k) < 6)
 } else {
     None
 };
 // STARF: the same trigger, +2 on a random atk..spDef that isn't maxed
 // (the ROM's do-while re-rolls until it finds one).
-let starf = item == "STARF_BERRY"
+let starf = effect_name == "STARF_BERRY"
     && !move_turn
     && hp > 0
     && (hp as u32) * 4 <= max_hp as u32
@@ -13472,13 +13600,13 @@ let starf = item == "STARF_BERRY"
     .iter()
     .any(|k| stage_of(stages, *k) < 6);
 // LANSAT: grants FOCUS_ENERGY (STATUS2_FOCUS_ENERGY) at the same blood line.
-let focus_up = item == "LANSAT_BERRY"
+let focus_up = effect_name == "LANSAT_BERRY"
     && !move_turn
     && hp > 0
     && (hp as u32) * 4 <= max_hp as u32
     && !(if is_player { self.player_focus } else { self.enemy_focus });
 // WHITE_HERB: every lowered stage snaps back to neutral.
-let restore_stats = item == "WHITE_HERB"
+let restore_stats = effect_name == "WHITE_HERB"
     && [
         StatKind::Attack,
         StatKind::Defense,
@@ -13492,11 +13620,11 @@ let restore_stats = item == "WHITE_HERB"
     .any(|k| stage_of(stages, *k) < 0);
 // MENTAL_HERB: `HOLD_EFFECT_CURE_ATTRACT` — Gen III's herb sheds
 // infatuation only (no taunt/encore/disable arm exists in this ROM).
-let cure_attract = item == "MENTAL_HERB"
+let cure_attract = effect_name == "MENTAL_HERB"
     && (if is_player { self.player_love } else { self.enemy_love }) > 0;
 // LEPPA_BERRY: restores 10 PP on the first exhausted move.
 let mut pp_restored = false;
-if item == "LEPPA_BERRY" && !move_turn {
+if effect_name == "LEPPA_BERRY" && !move_turn {
     let moves = if is_player { &self.player.moves } else { &self.enemy.moves };
     if moves.iter().any(|(_, pp)| *pp == 0) {
         pp_restored = true;
@@ -13516,9 +13644,9 @@ if status_cure
     // (`HOLD_EFFECT_CURE_SLP` :2757-2762 and `HOLD_EFFECT_CURE_STATUS`'s
     // sleep arm :2774-2779 both `status2 &= ~STATUS2_NIGHTMARE`).
     let was_asleep = matches!(status, StatusCondition::Sleep(_));
-    let clears_nightmare = was_asleep && matches!(item.as_str(), "CHESTO_BERRY" | "LUM_BERRY");
+    let clears_nightmare = was_asleep && matches!(effect_name.as_str(), "CHESTO_BERRY" | "LUM_BERRY");
     let eater = if is_player { self.player.display_name().to_string() } else { self.foe_name() };
-    if status_cure && item != "PERSIM_BERRY" {
+    if status_cure && effect_name != "PERSIM_BERRY" {
         if is_player { self.player_toxic_turns = 0; } else { self.enemy_toxic_turns = 0; }
     }
     // The apply half reads/writes the eater's own fields; a STARF pick rolls
@@ -13547,8 +13675,8 @@ if status_cure
         )
     };
     if status_cure {
-        if item != "PERSIM_BERRY" { *status_slot = StatusCondition::None; }
-        if matches!(item.as_str(), "PERSIM_BERRY" | "LUM_BERRY") { *confusion_slot = 0; }
+        if effect_name != "PERSIM_BERRY" { *status_slot = StatusCondition::None; }
+        if matches!(effect_name.as_str(), "PERSIM_BERRY" | "LUM_BERRY") { *confusion_slot = 0; }
         if clears_nightmare {
             *nightmare = false;
         }
@@ -13821,7 +13949,7 @@ if dmg > 0 && *hp > 0 {
     /// ENDTURN_ITEMS1 — LEFTOVERS is retained, not consumed.
     fn ent_leftovers(&mut self,player:bool,steps:&mut Vec<Step>) {
         let mon=if player {&self.player}else {&self.enemy};
-        if mon.held_item.as_deref()==Some("LEFTOVERS") {self.queue_endturn_heal(player,(mon.max_hp/16).max(1),2,steps);}
+        if mon.held_behavior()==Some("LEFTOVERS") {self.queue_endturn_heal(player,(mon.max_hp/16).max(1),2,steps);}
     }
 
     /// ENDTURN_ABILITIES — SPEED_BOOST.
@@ -14200,6 +14328,7 @@ if victim_hp > 0 {
 
     /// ENDTURN_ABILITIES — RAIN_DISH has no animation in its script.
     fn ent_rain_dish(&mut self,player:bool,steps:&mut Vec<Step>) {
+        steps.extend(self.authored_turn_end_steps(player));
         let mon = if player { &mut self.player } else { &mut self.enemy };
         if let Some(t) = firered_data::studio_abilities::heal_event_with_status(mon, "turn_end_heal",Some(if player { self.player_status } else { self.enemy_status })) {
             steps.push(Step::ShowText(t));
@@ -14492,6 +14621,7 @@ for is_player in [true, false] {
     fn use_item(&mut self, pokedex: &Pokedex, name: &str) {
         let db = pokedex.items();
         let Some(item) = db.get(name).cloned() else { return };
+        let effect_name = db.behavior_name(name);
 
         // ---- Balls: the POKE_BALLS pocket decides (battleUsage 2 is
         // shared with the escape dolls; include/item.h leaves `type`
@@ -14535,8 +14665,8 @@ for is_player in [true, false] {
                 StatusCondition::Poison | StatusCondition::Burn | StatusCondition::Paralysis
             );
             let cr = self.enemy_catch_rate_for(pokedex);
-            let outcome = if matches!(pokedex.item_effect(name),Some(firered_data::studio_items::Effect::Ball{guaranteed:true,..})) || (pokedex.item_effect(name).is_none() && name == "MASTER_BALL") {
-                if name == "MASTER_BALL" && pokedex.item_effect(name).is_none() {
+            let outcome = if matches!(pokedex.item_effect(name),Some(firered_data::studio_items::Effect::Ball{guaranteed:true,..})) || (pokedex.item_effect(name).is_none() && effect_name == "MASTER_BALL") {
+                if effect_name == "MASTER_BALL" && pokedex.item_effect(name).is_none() {
                     // The retail zero-threshold Master Ball branch consumes one draw.
                     self.rng.next(65536);
                 }
@@ -14557,7 +14687,7 @@ for is_player in [true, false] {
 
         // ---- Escape dolls: wild-only flee, no message, the battle just
         // ends (BattleScript_UseFluffyTail: SE_FLEE + B_OUTCOME_RAN). ----
-        if name == "POKE_DOLL" || name == "FLUFFY_TAIL" {
+        if effect_name == "POKE_DOLL" || effect_name == "FLUFFY_TAIL" {
             if self.is_trainer {
                 self.message = vec!["It won't have any".into(), "effect.".into()];
                 return;
@@ -14574,7 +14704,7 @@ for is_player in [true, false] {
 
         // ---- GUARD SPEC: Mist — the team's stats can't be lowered this
         // battle (ITEM3_GUARD_SPEC works like the move). ----
-        if name == "GUARD_SPEC" {
+        if effect_name == "GUARD_SPEC" {
             if self.player_mist > 0 {
                 self.message = vec!["It won't have any".into(), "effect.".into()];
                 return;
@@ -14592,7 +14722,7 @@ for is_player in [true, false] {
         }
 
         // ---- Flutes (BattleScript_UsePokeFlute et al). ----
-        if name == "POKE_FLUTE" {
+        if effect_name == "POKE_FLUTE" {
             if self.bag.count(name) == 0 { return; }
             let woke = self.play_poke_flute(pokedex);
             self.flute_script = Some(crate::poke_flute::PokeFluteScript::new(&self.player_name, woke, self.text_speed));
@@ -14600,7 +14730,7 @@ for is_player in [true, false] {
             self.phase = BattlePhase::Resolving { t: 0 };
             return;
         }
-        if name == "WHITE_FLUTE" || name == "BLACK_FLUTE" {
+        if effect_name == "WHITE_FLUTE" || effect_name == "BLACK_FLUTE" {
             self.message = vec!["It won't have any".into(), "effect.".into()];
             return;
         }
@@ -14634,7 +14764,7 @@ for is_player in [true, false] {
             self.item_turn_to_enemy(pokedex);
             return;
         }
-        if name == "DIRE_HIT" {
+        if effect_name == "DIRE_HIT" {
             if self.player_focus {
                 self.message = vec!["It won't have any".into(), "effect.".into()];
                 return;
@@ -14655,7 +14785,7 @@ for is_player in [true, false] {
         // ---- REVIVE / MAX_REVIVE: the battle flow revives the first
         // fainted BACKUP at half/full HP (the decomp opens the party
         // chooser; this port auto-targets the fainted backup).
-        if name == "REVIVE" || name == "MAX_REVIVE" {
+        if effect_name == "REVIVE" || effect_name == "MAX_REVIVE" {
             let idx = self
                 .party
                 .iter()
@@ -14669,7 +14799,7 @@ for is_player in [true, false] {
             if !self.bag.take(name) {
                 return;
             }
-            self.party[i].hp = if name == "MAX_REVIVE" {
+            self.party[i].hp = if effect_name == "MAX_REVIVE" {
                 self.party[i].max_hp
             } else {
                 (self.party[i].max_hp / 2).max(1)
@@ -14836,7 +14966,7 @@ for is_player in [true, false] {
     }
 
     fn move_label<'a>(&'a self,name:&'a str)->&'a str {
-        self.studio_moves.get(name).and_then(|(m,_)|m.display_name.as_deref()).unwrap_or_else(||move_label(name))
+        self.studio_moves.get(name).and_then(|(m,_)|m.display_name.as_deref().or(m.display.as_deref())).unwrap_or_else(||move_label(name))
     }
     fn move_animation_source<'a>(&'a self,name:&'a str)->&'a str {
         self.studio_moves.get(name).map(|(_,source)|source.as_str()).unwrap_or(name)
@@ -14848,6 +14978,15 @@ for is_player in [true, false] {
     /// dynamic one for this strike (`gDynamicBasePower`, M892) — the ROM hands
     /// `BtlController_EmitMoveAnimation` exactly that (battle_script_commands.c:
     /// 1688).  `None` leaves `gAnimMovePower` at the move table's own power.
+    #[cfg(feature = "studio-preview")]
+    pub fn prepare_studio_animation_preview(&mut self, anim: crate::move_anim::MoveAnim<'static>) {
+        self.phase = BattlePhase::Resolving { t: 0 };
+        self.message = vec![String::new()];self.typing = false;
+        self.sendout_t = None;self.foe_sendout_t = None;
+        self.box_entry = Some(23);self.foe_box_entry = Some(23);self.party_tray = None;
+        self.move_anim = Some(anim);
+    }
+
     pub fn start_move_anim(
         &mut self,
         move_name: &str,
@@ -14988,8 +15127,10 @@ for is_player in [true, false] {
             // Cmd_handleballthrow commits this before the ball controller
             // animation. Preserve it even when Transform has a scratch mon.
             self.enemy.pokeball = ball_id;
+            self.enemy.capture_ball = ball.clone();
             if let Some(original) = self.enemy_transform_original.as_mut() {
                 original.pokeball = ball_id;
+                original.capture_ball = ball.clone();
             }
         }
         let (shakes, caught) = match outcome {
@@ -15268,6 +15409,7 @@ for is_player in [true, false] {
     /// 15, and LUXURY/PREMIER fall through to ×1).
     fn conditional_ball_bonus(&self, ball: &str) -> u8 { self.conditional_ball_bonus_for(Pokedex::shared(), ball) }
     fn conditional_ball_bonus_for(&self, dex: &Pokedex, ball: &str) -> u8 {
+        let ball = dex.items().behavior_name(ball);
         match ball {
             "NET_BALL" => {
                 let hit = self.enemy.type_ids.iter().any(|&t| {
@@ -17873,7 +18015,8 @@ pub(crate) fn draw_text(fb: &mut FrameBuffer, x: i32, y: i32, s: &str, ink: Rgba
 /// glyph for at all.  M858 wired the rest of the screens up; the two battle
 /// sites (the "used X!" box and the move list) came first in M857.
 pub(crate) fn move_label(name: &str) -> &str {
-    firered_data::easy_chat::move_display_name(name)
+    Pokedex::shared().move_(name).and_then(|data| data.display_name.as_deref().or(data.display.as_deref()))
+        .unwrap_or_else(|| firered_data::easy_chat::move_display_name(name))
 }
 
 /// Draw one `FONT_SMALL` glyph by char code (the gender symbols are codes
@@ -25824,6 +25967,7 @@ impl StartMenu {
                         .unwrap_or_default(),
                     type_ids: mon.map(|m| m.type_ids.clone()).unwrap_or_default(),
                     ot_name: mon.map(|m| m.ot_name.clone()).unwrap_or_default(),
+                    ot_female: mon.and_then(|m| m.ot_female),
                     met_place: mon.map(|m| m.met_place.clone()).unwrap_or_default(),
                     met_level: mon.map(|m| m.met_level).unwrap_or(0),
                     nature: mon
@@ -25873,8 +26017,8 @@ impl StartMenu {
                                 .saturating_sub(growth.exp_for_level(&m.species, m.level))
                         })
                         .unwrap_or(0),
-                    ability: mon.map(|m|firered_data::studio_abilities::get_for(m).map(|a|a.name.clone()).unwrap_or_else(||m.ability.as_deref().map(firered_data::studio_abilities::display_name).unwrap_or_default())).unwrap_or_default(),
-                    ability_desc: mon.and_then(|m|firered_data::studio_abilities::get_for(m).map(|a|a.description.as_str()).or_else(||m.ability.as_deref().and_then(firered_data::summary::ability_text))).unwrap_or("").to_string(),
+                    ability: mon.map(|m|firered_data::studio_abilities::get_for(m).map(|a|a.name.clone()).or_else(||firered_data::authored_abilities::get_for(m).map(|a|a.display.clone())).unwrap_or_else(||m.ability.as_deref().map(firered_data::studio_abilities::display_name).unwrap_or_default())).unwrap_or_default(),
+                    ability_desc: mon.and_then(|m|firered_data::studio_abilities::get_for(m).map(|a|a.description.as_str()).or_else(||firered_data::authored_abilities::get_for(m).map(|a|a.description.as_str())).or_else(||m.ability.as_deref().and_then(firered_data::summary::ability_text))).unwrap_or("").to_string(),
                     // An EGG's INFO page: its hatch-time line counts the
                     // cycles left (the ROM keeps them in the egg's friendship
                     // field), and its own memo replaces the trainer memo.
@@ -25894,7 +26038,7 @@ impl StartMenu {
                         .map(|s| s.name.as_str()).map(|name| {
                         let mv = dex.move_(name);
                         crate::summary::MoveRow {
-                            name: mv.and_then(|data| data.display_name.clone()).unwrap_or_else(|| name.to_string()),
+                            name: mv.and_then(|data| data.display_name.clone().or(data.display.clone())).unwrap_or_else(|| name.to_string()),
                             cur_pp: mv.map(|mv| mv.pp).unwrap_or(0),
                             max_pp: mv.map(|mv| mv.pp).unwrap_or(0),
                             type_id: mv.map(|mv| mv.type_id).unwrap_or(255),
@@ -31274,6 +31418,8 @@ mod tests {
             assert!(b.pending_ball.is_none());
             assert!(b.caught.is_none());
             assert!(b.script.iter().any(|s| matches!(s, Step::ShowText(text) if text.contains("dodged"))));
+            assert!(b.script.iter().any(|s| matches!(s, Step::ExecuteSingleAction { player: false, .. })));
+            single_test_tick_until(&mut b, &d, &chart(), |b| b.script.iter().any(|s| matches!(s, Step::Attack { attacker_is_player: false, .. })));
             assert!(b.script.iter().any(|s| matches!(s, Step::Attack { attacker_is_player: false, .. })));
             assert!(!b.script.iter().any(|s| matches!(s, Step::DexInfo { .. })));
         }
@@ -31305,6 +31451,7 @@ mod tests {
         b.player.hp=hp;
         b.pending_ball=Some(PendingBall{outcome:firered_data::CatchOutcome::BrokeOut(0),ball:"POKE_BALL".into(),safari:false,safari_flee:false});
         b.finish_ball_throw(&d);
+        single_test_tick_until(&mut b, &d, &chart(), |b| b.player.hp < hp);
         assert!(b.script.iter().any(|s|matches!(s,Step::Attack{move_name,attacker_is_player:false,..} if move_name=="STUDIO_BREAKOUT_HIT")));
         assert!(b.player.hp<hp);
         b.caught_new_dex=true;
@@ -35213,16 +35360,18 @@ mod tests {
         let mut b=Battle::new(&d,vec![Mon::new(&d,"HITMONTOP",30,&["DOUBLE_KICK"])],"SNORLAX",40,37);
         settle_intro(&mut b,&d,&c);b.player.speed=1000;b.player.ability=None;b.enemy.ability=None;b.enemy.hp=1;b.enemy.moves=vec![("SPLASH".into(),30)];
         b.is_trainer=true;b.enemy_queue.push(Mon::new(&d,"PIDGEY",20,&["SPLASH"]));
-        let replacement_hp=b.enemy_queue[0].hp;b.script=b.plan_turn(&d,&c,"DOUBLE_KICK");
-        assert_eq!(b.enemy.species,"PIDGEY");
+        let replacement_hp=b.enemy_queue[0].hp;b.script=b.begin_live_turn(&d,&c,"DOUBLE_KICK",true);
+        assert_eq!(b.enemy.species,"SNORLAX", "the outgoing mon remains live until faint callbacks finish");
         b.script_pos=0;b.phase=BattlePhase::Resolving{t:0};b.apply_step_text();let mut input=InputState::new();let mut faint=false;let mut sent=false;
         for _ in 0..6000 {
             if matches!(b.phase,BattlePhase::Menu){break;}
             if matches!(b.script.get(b.script_pos),Some(Step::Faint{enemy_fainted:true})) {
-                faint=true;assert_eq!(b.message[0],"Foe SNORLAX");assert_eq!(b.studio_hp_observation()["shown"][1],0);
+                faint=true;assert_eq!(b.single_faint.as_ref().unwrap().caption[0],"Foe SNORLAX");
+                assert_eq!(b.studio_hp_observation()["shown"][1],0);
             }
             if b.message.iter().any(|t|t.contains("sent out PIDGEY")) {
-                sent=true;assert_eq!(b.studio_hp_observation()["shown"][1],replacement_hp);
+                sent=true;assert_eq!(b.studio_hp_observation()["shown"][1],replacement_hp,
+                    "send-out must show its own HP: {:?}, live={}, displayed={}, shown={:?}", b.studio_hp_observation(), b.enemy.hp, b.displayed_enemy().hp, b.hp_show);
             }
             input.begin_frame();input.press(GbButton::A);b.update(&d,&c,&input);input.release(GbButton::A);
         }
@@ -35235,7 +35384,7 @@ mod tests {
         let mut b=Battle::new(&d,vec![Mon::new(&d,"RATTATA",5,&["SPLASH"]),Mon::new(&d,"SNORLAX",40,&["SPLASH"])],"HITMONTOP",30,37);
         settle_intro(&mut b,&d,&c);b.player.hp=1;b.player.speed=1;b.player.ability=None;b.enemy.ability=None;b.enemy.moves=vec![("DOUBLE_KICK".into(),30)];
         b.script=b.plan_turn(&d,&c,"SPLASH");
-        assert_eq!(b.script.iter().filter(|s|matches!(s,Step::Attack{attacker_is_player:false,..})).count(),1);
+        assert_eq!(b.script.iter().filter(|s|matches!(s,Step::MultiAttack{attacker_is_player:false,..})).count(),1);
         b.script_pos=0;b.phase=BattlePhase::Resolving{t:0};b.apply_step_text();
         let mut input=InputState::new();let mut faint=false;let mut replacement=false;
         for _ in 0..4000 {
@@ -35262,7 +35411,7 @@ mod tests {
             b.enemy.moves=vec![(if player_attacks{"SPLASH"}else{"DOUBLE_KICK"}.into(),30)];b.player.speed=if player_attacks{1000}else{1};
             if shell {if player_attacks{b.player.held_item=Some("SHELL_BELL".into());}else{b.enemy.held_item=Some("SHELL_BELL".into());}}
             b.script=b.plan_turn(&d,&c,if player_attacks{"DOUBLE_KICK"}else{"SPLASH"});
-            let hits:Vec<_>=b.script.iter().filter_map(|s|match s{Step::Attack{attacker_is_player,move_name,damage,..}if *attacker_is_player==player_attacks&&move_name=="DOUBLE_KICK"=>Some(*damage),_=>None}).collect();assert_eq!(hits.len(),2);
+            let hits:Vec<_>=b.script.iter().filter_map(|s|match s{Step::MultiAttack{attacker_is_player,move_name,damage,..}if *attacker_is_player==player_attacks&&move_name=="DOUBLE_KICK"=>Some(*damage),_=>None}).collect();assert_eq!(hits.len(),2);
             let heals:Vec<_>=hits.iter().map(|&damage|if shell{(damage/8).max(1)}else{0}).collect();
             let side=usize::from(!player_attacks);let final_hp=if player_attacks{b.player.hp}else{b.enemy.hp};assert_eq!(final_hp,376+heals.iter().sum::<u16>());
             b.script_pos=0;b.phase=BattlePhase::Resolving{t:0};b.apply_step_text();let mut input=InputState::new();let mut attack_steps=std::collections::BTreeSet::new();let mut contact_steps=std::collections::BTreeSet::new();let mut recovery_steps=std::collections::BTreeSet::new();
@@ -35270,7 +35419,7 @@ mod tests {
                 if matches!(b.phase,BattlePhase::Menu){break;}
                 let observed=b.studio_hp_observation();let shown=observed["shown"][side].as_u64().unwrap() as u16;
                 match b.script.get(b.script_pos) {
-                    Some(Step::Attack{attacker_is_player,move_name,..}) if *attacker_is_player==player_attacks&&move_name=="DOUBLE_KICK"=>{
+                    Some(Step::MultiAttack{attacker_is_player,move_name,..}) if *attacker_is_player==player_attacks&&move_name=="DOUBLE_KICK"=>{
                         attack_steps.insert(b.script_pos);let index=attack_steps.len()-1;
                         assert_eq!(shown,500-62*index as u16+heals[..index].iter().sum::<u16>(),"contact damage must wait for its own message");
                     }
@@ -35278,7 +35427,7 @@ mod tests {
                         contact_steps.insert(b.script_pos);let index=contact_steps.len();let target=500-62*index as u16+heals[..index-1].iter().sum::<u16>();
                         assert!(shown>=target&&shown<=target+62);if let Some((enemy,_,to))=b.hp_anim{assert_eq!(enemy,!player_attacks);assert_eq!(to,target);}
                     }
-                    Some(Step::ShowText(t)) if t.contains("SHELL BELL")=>{
+                    Some(Step::ShowText(t) | Step::ShowTextPage(t, _)) if t.contains("SHELL BELL")=>{
                         recovery_steps.insert(b.script_pos);let index=recovery_steps.len();let target=500-62*index as u16+heals[..index].iter().sum::<u16>();
                         assert!(shown<=target&&shown>=target-heals[index-1]);
                         if let Some((enemy,_,to))=b.hp_anim{assert_eq!(enemy,!player_attacks);assert_eq!(to,target);}
@@ -35302,8 +35451,8 @@ mod tests {
             b.player.ability=None;b.player.speed=1000;b.enemy.ability=None;b.enemy.moves=vec![("SPLASH".into(),40)];b.enemy.max_hp=1000;b.enemy.hp=500;b.enemy_sub=sub;
             if healing {b.enemy.held_item=Some("STUDIO_HP_CHARM".into());}
             let steps=b.plan_turn(&d,&c,&name);
-            let snapshots:Vec<_>=steps.iter().filter_map(|s|match s {Step::StrikeHp{enemy:true,before,after}=>Some((*before,*after)),_=>None}).collect();
-            let damage:Vec<_>=steps.iter().filter_map(|s|match s {Step::Attack{attacker_is_player:true,damage,move_name,..} if move_name==&name=>Some(*damage),_=>None}).collect();
+            let snapshots:Vec<_>=steps.iter().enumerate().filter_map(|(i, s)|match s {Step::MultiAttack{attacker_is_player:true,..}=>Battle::multi_attack_display_endpoints(&steps, i).map(|(before,after)|(before[1],after[1])),_=>None}).collect();
+            let damage:Vec<_>=steps.iter().filter_map(|s|match s {Step::MultiAttack{attacker_is_player:true,damage,move_name,..} if move_name==&name=>Some(*damage),_=>None}).collect();
             assert_eq!(snapshots.len(),2);assert_eq!(snapshots[0],(500,if sub>0{500}else{500-damage[0]}));
             let first_heal=if healing&&sub==0{50}else{0};assert_eq!(snapshots[1].0,snapshots[0].1+first_heal);assert_eq!(snapshots[1].1,snapshots[1].0-damage[1]);
             let final_hp=b.enemy.hp;assert_eq!(final_hp,snapshots[1].1+if healing{50}else{0});
@@ -35311,11 +35460,11 @@ mod tests {
             let mut input=InputState::new();let mut landed=std::collections::BTreeSet::new();let mut animated=std::collections::BTreeSet::new();let mut recovering=0;
             for _ in 0..4000 {
                 if matches!(b.phase,BattlePhase::Menu){break;}
-                if matches!(b.script.get(b.script_pos),Some(Step::Attack{attacker_is_player:true,move_name,..}) if move_name==&name) {
-                    let index=b.script[..b.script_pos].iter().filter(|s|matches!(s,Step::StrikeHp{..})).count()-1;
+                if matches!(b.script.get(b.script_pos),Some(Step::MultiAttack{attacker_is_player:true,move_name,..}) if move_name==&name) {
+                    let index=b.script[..b.script_pos].iter().filter(|s|matches!(s,Step::MultiAttack{..})).count();
                     let (before,after)=snapshots[index];
                     let shown=b.hp_anim.filter(|v|v.0).map(|v|v.1 as u16).or(b.hp_show[1]).unwrap_or(b.enemy.hp);
-                    if b.move_anim.is_some()||b.pending_anim.is_some(){assert_eq!(shown,before,"must hold before strike {index}");animated.insert(index);}
+                    if b.move_anim.is_some()||b.pending_anim.is_some()||matches!(b.strike,Some(StrikeBeat::Anim)){assert_eq!(shown,before,"must hold before strike {index}");animated.insert(index);}
                     if matches!(b.strike,Some(StrikeBeat::Printed)){assert_eq!(shown,after,"must land only strike {index}");landed.insert(index);}
                 }
                 if let Some((true,shown,target))=b.hp_anim {if shown<(target as i32){recovering+=1;}}
@@ -35332,12 +35481,12 @@ mod tests {
         let mut b=Battle::new(&d,vec![Mon::new(&d,"SNORLAX",40,&["SPLASH"])],"HITMONTOP",30,43);settle_intro(&mut b,&d,&c);
         b.enemy.moves=vec![("DOUBLE_KICK".into(),30)];b.player.max_hp=1000;b.player.hp=500;b.player.ability=None;b.enemy.ability=None;
         b.script=b.plan_turn(&d,&c,"SPLASH");let final_hp=b.player.hp;
-        let snapshots:Vec<_>=b.script.iter().filter_map(|s|match s {Step::StrikeHp{enemy:false,before,after}=>Some((*before,*after)),_=>None}).collect();assert_eq!(snapshots.len(),2);assert_eq!(snapshots[0].0,500);assert_eq!(snapshots[1].0,snapshots[0].1);assert_eq!(snapshots[1].1,final_hp);
+        let snapshots:Vec<_>=b.script.iter().filter_map(|s|match s {Step::MultiAttack{attacker_is_player:false,before_hp,after_hp,..}=>Some((before_hp[0],after_hp[0])),_=>None}).collect();assert_eq!(snapshots.len(),2);assert_eq!(snapshots[0].0,500);assert_eq!(snapshots[1].0,snapshots[0].1);assert_eq!(snapshots[1].1,final_hp);
         b.script_pos=0;b.phase=BattlePhase::Resolving{t:0};b.apply_step_text();let mut input=InputState::new();let mut landed=std::collections::BTreeSet::new();
         for _ in 0..4000 {
             if matches!(b.phase,BattlePhase::Menu){break;}
-            if matches!(b.script.get(b.script_pos),Some(Step::Attack{attacker_is_player:false,move_name,..}) if move_name=="DOUBLE_KICK") {
-                let index=b.script[..b.script_pos].iter().filter(|s|matches!(s,Step::StrikeHp{..})).count()-1;
+            if matches!(b.script.get(b.script_pos),Some(Step::MultiAttack{attacker_is_player:false,move_name,..}) if move_name=="DOUBLE_KICK") {
+                let index=b.script[..b.script_pos].iter().filter(|s|matches!(s,Step::MultiAttack{..})).count();
                 let shown=b.studio_hp_observation()["shown"][0].as_u64().unwrap() as u16;
                 if b.move_anim.is_some()||b.pending_anim.is_some(){assert_eq!(shown,snapshots[index].0);}
                 if matches!(b.strike,Some(StrikeBeat::Printed)){assert_eq!(shown,snapshots[index].1);landed.insert(index);}
@@ -35359,7 +35508,7 @@ mod tests {
                 b.player.ability=None;b.player.speed=1000;b.enemy.ability=Some("SHIELD_DUST".into());b.enemy.moves=vec![("SPLASH".into(),40)];
                 b.enemy.max_hp=10000;b.enemy.hp=4000;b.enemy.held_item=Some("STUDIO_SINGLE_MULTI_CHARM".into());
                 let pp=b.player.moves[0].1;let steps=b.plan_turn(&d,&c,name);
-                let strikes:Vec<_>=steps.iter().filter_map(|s|match s {Step::Attack{attacker_is_player:true,move_name,damage,missed:false,..} if move_name==name=>Some(*damage),_=>None}).collect();
+                let strikes:Vec<_>=steps.iter().filter_map(|s|match s {Step::MultiAttack{attacker_is_player:true,move_name,damage,missed:false,..} if move_name==name=>Some(*damage),_=>None}).collect();
                 counts.insert(strikes.len());
                 assert!(strikes.len()>=2,"{name}: {strikes:?}");
                 assert_eq!(steps.iter().filter(|s|matches!(s,Step::ShowText(t) if t.contains("MULTI CHARM"))).count(),strikes.len());
@@ -35379,7 +35528,7 @@ mod tests {
             let mut b=Battle::new(&d,vec![Mon::new(&d,"BEEDRILL",30,&["STUDIO_SINGLE_SERIES"])],"SNORLAX",40,17);
             b.player.ability=None;b.player.speed=1000;b.enemy.ability=Some("SHIELD_DUST".into());b.enemy.moves=vec![("SPLASH".into(),40)];b.enemy.max_hp=1000;b.enemy.hp=500;b
         };
-        let damage=|steps:&[Step]|steps.iter().filter_map(|s|match s {Step::Attack{attacker_is_player:true,move_name,damage,missed:false,..} if move_name=="STUDIO_SINGLE_SERIES"=>Some(*damage),_=>None}).collect::<Vec<_>>();
+        let damage=|steps:&[Step]|steps.iter().filter_map(|s|match s {Step::MultiAttack{attacker_is_player:true,move_name,damage,missed:false,..} if move_name=="STUDIO_SINGLE_SERIES"=>Some(*damage),_=>None}).collect::<Vec<_>>();
         let mut b=setup();b.enemy_sub=1;b.enemy.held_item=Some("STUDIO_SINGLE_BERRY".into());
         let steps=b.plan_turn(&d,&c,"STUDIO_SINGLE_SERIES");let hits=damage(&steps);assert_eq!(hits.len(),2);assert_eq!(b.enemy_sub,0);assert_eq!(b.enemy.hp,500-hits[1]+10);assert!(b.enemy.held_item.is_none());
         assert_eq!(steps.iter().filter(|s|matches!(s,Step::ShowText(t) if t.contains("ONE BERRY"))).count(),1);
@@ -35408,7 +35557,7 @@ mod tests {
         for sub in [0,1,1000] {
             let mut b=Battle::new(&d,vec![Mon::new(&d,"SNORLAX",40,&["SPLASH"])],"BEEDRILL",30,73);
             b.enemy.moves=vec![("STUDIO_ENEMY_SERIES".into(),20)];b.enemy.ability=None;b.player.ability=None;b.player.max_hp=1000;b.player.hp=500;b.player_sub=sub;b.player.held_item=Some("STUDIO_SINGLE_REPLY".into());
-            let steps=b.plan_turn(&d,&c,"SPLASH");let hits:Vec<_>=steps.iter().filter_map(|s|match s {Step::Attack{attacker_is_player:false,move_name,damage,missed:false,..} if move_name=="STUDIO_ENEMY_SERIES"=>Some(*damage),_=>None}).collect();
+            let steps=b.plan_turn(&d,&c,"SPLASH");let hits:Vec<_>=steps.iter().filter_map(|s|match s {Step::MultiAttack{attacker_is_player:false,move_name,damage,missed:false,..} if move_name=="STUDIO_ENEMY_SERIES"=>Some(*damage),_=>None}).collect();
             assert_eq!(hits.len(),2);assert_eq!(b.enemy.moves[0].1,19);
             assert_eq!(b.player.hp,match sub {0=>500-hits[0]-hits[1]+20,1=>500-hits[1]+10,_=>500});
         }
@@ -35421,7 +35570,7 @@ mod tests {
         for sample in 0..128u32 {
             let mut b=Battle::new(&d,vec![Mon::new(&d,"HITMONTOP",30,&["TRIPLE_KICK"])],"SNORLAX",40,sample.wrapping_mul(0x9e3779b9));
             b.player.ability=None;b.player.speed=1000;b.enemy.ability=Some("BATTLE_ARMOR".into());b.enemy.moves=vec![("SPLASH".into(),40)];b.enemy.max_hp=10000;b.enemy.hp=10000;
-            let steps=b.plan_turn(&d,&c,"TRIPLE_KICK");let hits:Vec<_>=steps.iter().filter_map(|s|match s {Step::Attack{attacker_is_player:true,move_name,damage,missed:false,dyn_power,..} if move_name=="TRIPLE_KICK"=>Some((*damage,dyn_power.unwrap().power)),_=>None}).collect();
+            let steps=b.plan_turn(&d,&c,"TRIPLE_KICK");let hits:Vec<_>=steps.iter().filter_map(|s|match s {Step::MultiAttack{attacker_is_player:true,move_name,damage,missed:false,dyn_power,..} if move_name=="TRIPLE_KICK"=>Some((*damage,dyn_power.unwrap().power)),_=>None}).collect();
             counts.insert(hits.len());for (i,h) in hits.iter().enumerate(){assert_eq!(h.1,10*(i+1) as u16);if i>0{assert!(h.0>hits[i-1].0);}}
         }
         assert_eq!(counts,[0,1,2,3].into_iter().collect());
@@ -51070,6 +51219,12 @@ fn strike_inner(b: &mut Battle, pokedex: &Pokedex, chart: &TypeChart,
     if b.defer_action_execution {
         steps.push(Step::ExecuteSingleAction {player:attacker_is_player,move_name:mv_name,rebound});return;
     }
+    if b.ghost_concealed {
+        steps.push(Step::ShowText(if attacker_is_player {
+            format!("{} is too scared\nto move!", b.player.display_name())
+        } else { "GHOST: Get out... Get out...".into() }));
+        return;
+    }
     let mut context=native_action::ActionContext::selected(b,attacker_is_player,mv_name,rebound);
     strike_action_sequence(b,pokedex,chart,steps,&mut context);
 }
@@ -51104,7 +51259,11 @@ fn strike_action_sequence(b:&mut Battle,pokedex:&Pokedex,chart:&TypeChart,steps:
         let had_sub = if attacker_is_player { b.enemy_sub > 0 } else { b.player_sub > 0 };
         let before = steps.len();
         let before_hp = [b.player.hp, b.enemy.hp];
+        let outgoing_enemy = (b.enemy.clone(), b.enemy_status, b.enemy_queue.len());
         dispatch_effect(b, pokedex, chart, steps, attacker_is_player, mv_name.clone(), rebound, Some(&mut series),context);
+        if b.enemy_queue.len() < outgoing_enemy.2 {
+            steps.insert(before, Step::EnemyDisplay { mon: outgoing_enemy.0, status: outgoing_enemy.1, reset_hp: false });
+        }
         let hit = steps[before..].iter().any(|s| matches!(s, Step::Attack { missed: false, eff_x10, damage, .. } if *eff_x10 > 0 && *damage > 0));
         no_effect = steps[before..].iter().any(|s| matches!(s, Step::Attack { missed: false, eff_x10: 0, .. }));
         if triple && landed > 0 && !hit && !no_effect {
@@ -52016,6 +52175,7 @@ fn dispatch_effect(
                 if let Some(hp) = b.weaken_to {
                     b.enemy.hp = hp.max(1);
                 }
+                steps.push(Step::EnemyDisplay { mon: b.enemy.clone(), status: b.enemy_status, reset_hp: true });
                 steps.push(Step::ShowText(format!(
                     "{} sent out {}!",
                     b.trainer_name, name
@@ -53746,9 +53906,9 @@ fn dispatch_effect(
     // SAND_VEIL / HUSTLE.
     {
         let def_item = if attacker_is_player {
-            b.enemy.held_item.as_deref()
+            b.enemy.held_behavior()
         } else {
-            b.player.held_item.as_deref()
+            b.player.held_behavior()
         };
         let param = match def_item {
             Some("BRIGHT_POWDER") => 10,
@@ -53763,7 +53923,7 @@ fn dispatch_effect(
     // CHANSEY/FARFETCHD) — decomp critChance accumulation.
     let held_crit = {
         let mon = if attacker_is_player { &b.player } else { &b.enemy };
-        match mon.held_item.as_deref() {
+        match mon.held_behavior() {
             Some("SCOPE_LENS") => 1,
             Some("LUCKY_PUNCH") if mon.species == "CHANSEY" => 2,
             Some("STICK") if mon.species == "FARFETCHD" => 2,
@@ -54074,7 +54234,7 @@ fn dispatch_effect(
             // *before* `BattleScript_EffectFutureSight`'s
             // `attackanimation` (:1881-1882), so the attack string and
             // the failure text are the whole beat.
-            if b.future_shot.is_some() {
+            if b.has_future_attack(attacker_is_player) {
                 steps.extend(context.attack_string(b));
                 steps.push(Step::ShowText("But it failed!".into()));
                 return;
@@ -54123,7 +54283,7 @@ fn dispatch_effect(
                 screen_half,
                 b.eff_weather(),
             );
-            b.future_shot = Some(FutureShot {
+            b.store_future_attack(FutureShot {
                 attacker_is_player,
                 turns: 3,
                 damage: dmg,
@@ -54186,7 +54346,7 @@ fn dispatch_effect(
                 steps.push(Step::ShowTextPage(format!("{name} avoided"), "damage with WONDER GUARD!".into()));
                 return;
             } else {
-                let band = target.held_item.as_deref() == Some("FOCUS_BAND") && b.rng.next(100) < 10;
+                let band = target.held_behavior() == Some("FOCUS_BAND") && b.rng.next(100) < 10;
                 if abilities::blocks_ohko(target.ability.as_deref()) {
                     steps.extend(context.attack_string(b));
                     steps.push(Step::ShowText(format!("{} was protected by STURDY!", target.display_name())));
@@ -54964,7 +55124,7 @@ fn dispatch_effect(
                     riders.insert(0, Step::ShowText("A critical hit!".into()));
                 }
                 if rampage_no_effect {
-                    if def_mon.held_item.as_deref() == Some("FOCUS_BAND") { b.rng.next(100); }
+                    if def_mon.held_behavior() == Some("FOCUS_BAND") { b.rng.next(100); }
                     if e != 0 {
                         let name = if attacker_is_player { b.foe_name() }
                             else { b.player.display_name().to_string() };
@@ -55014,7 +55174,7 @@ fn dispatch_effect(
         && move_effect(&prepared.mv)!=MoveEffect::Explosion {
         let (target,sub,endure)=if attacker_is_player {(&b.enemy,b.enemy_sub,b.enemy_endure)} else {(&b.player,b.player_sub,b.player_endure)};
         if prepared.mv.effect!="EFFECT_SUPER_FANG" && move_effect(&prepared.mv)!=MoveEffect::Ohko
-            && target.held_item.as_deref()==Some("FOCUS_BAND") && prepared.flinch_focus_band.is_none() {
+            && target.held_behavior()==Some("FOCUS_BAND") && prepared.flinch_focus_band.is_none() {
             prepared.flinch_focus_band=Some(b.rng.next(100)<10);
         }
         let effective=if prepared.mv.effect=="EFFECT_FALSE_SWIPE" {damage.min(target.hp.saturating_sub(1))} else {damage};
@@ -55088,7 +55248,7 @@ fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut Vec<Step>,
             // save clamps the blow to `hp - 1` (`MOVE_RESULT_FOE_HUNG_ON`)
             // and the item stays put.
             if mv.effect != "EFFECT_SUPER_FANG" && move_effect(&mv) != MoveEffect::Ohko
-                && b.enemy.held_item.as_deref() == Some("FOCUS_BAND")
+                && b.enemy.held_behavior() == Some("FOCUS_BAND")
                 && flinch_focus_band.unwrap_or_else(|| b.rng.next(100) < 10)
                 && b.enemy.hp == 0
                 && b.enemy_sub == 0
@@ -55160,9 +55320,19 @@ fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut Vec<Step>,
                     mv_use.move_type.strip_prefix("TYPE_").unwrap_or(&mv_use.move_type)
                 )));
             }
+            let actor_before = b.player.hp;
+            let contact_page = steps.len();
             rough_skin_after_hit(b, true, enemy_had_sub, mv.makes_contact, steps);
+            if series.is_some() && b.player.hp != actor_before {
+                steps.insert(contact_page, Step::ChangeHp { enemy: false, before: actor_before, after: b.player.hp });
+            }
             contact_status_after_hit(b, pokedex, true, enemy_had_sub, mv.makes_contact, steps);
+            let authored_body_hit = !enemy_had_sub && b.enemy.hp < enemy_hp_before;
             if !enemy_had_sub && b.enemy.hp > 0 && b.enemy.hp < enemy_hp_before { b.studio_held_hit_timed(false, steps); }
+            if authored_body_hit {
+                steps.extend(b.authored_hit_steps(false, AbilityTrigger::DamageTaken, &mv_use, is_physical(&mv_dmg_class)));
+                steps.extend(b.authored_hit_steps(true, AbilityTrigger::DamageDealt, &mv_use, is_physical(&mv_dmg_class)));
+            }
             kings_rock_flinch(b, true, enemy_had_sub, mv.kings_rock, steps);
             }
             // SHELL_BELL: the attacker heals 1/8 of the damage dealt
@@ -55173,8 +55343,13 @@ fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut Vec<Step>,
                 if s.bell_record==0 {s.bell_record=bell_dealt;}
                 s.bell_record
             } else {bell_dealt};
+            let actor_before = b.player.hp;
+            let heal_page = steps.len();
             if bell_dealt>0 && shell_bell_after_hit(b, true, recorded, steps) {
-                if let Some(s)=series.as_deref_mut() {s.bell_record=0;}
+                if let Some(s)=series.as_deref_mut() {
+                    s.bell_record=0;
+                    steps.insert(heal_page, Step::ChangeHp { enemy: false, before: actor_before, after: b.player.hp });
+                }
             }
             // SMELLINGSALT: cures the target's paralysis (a
             // substitute blocks the cure, decomp).
@@ -55321,6 +55496,7 @@ fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut Vec<Step>,
                         if let Some(hp) = b.weaken_to {
                             b.enemy.hp = hp.max(1);
                         }
+                        steps.push(Step::EnemyDisplay { mon: b.enemy.clone(), status: b.enemy_status, reset_hp: true });
                         steps.push(Step::ShowText(format!(
                             "{} sent out {}!",
                             b.trainer_name, name
@@ -55407,7 +55583,7 @@ fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut Vec<Step>,
             // draw (battle_script_commands.c:1587-1612) — one roll per
             // damaging hit, no consumption.
             if mv.effect != "EFFECT_SUPER_FANG" && move_effect(&mv) != MoveEffect::Ohko
-                && b.player.held_item.as_deref() == Some("FOCUS_BAND")
+                && b.player.held_behavior() == Some("FOCUS_BAND")
                 && flinch_focus_band.unwrap_or_else(|| b.rng.next(100) < 10)
                 && b.player.hp == 0
                 && b.player_sub == 0
@@ -55471,9 +55647,19 @@ fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut Vec<Step>,
                     mv_use.move_type.strip_prefix("TYPE_").unwrap_or(&mv_use.move_type)
                 )));
             }
+            let actor_before = b.enemy.hp;
+            let contact_page = steps.len();
             rough_skin_after_hit(b, false, player_had_sub, mv.makes_contact, steps);
+            if series.is_some() && b.enemy.hp != actor_before {
+                steps.insert(contact_page, Step::ChangeHp { enemy: true, before: actor_before, after: b.enemy.hp });
+            }
             contact_status_after_hit(b, pokedex, false, player_had_sub, mv.makes_contact, steps);
+            let authored_body_hit = !player_had_sub && b.player.hp < player_hp_before;
             if !player_had_sub && b.player.hp > 0 && b.player.hp < player_hp_before { b.studio_held_hit_timed(true, steps); }
+            if authored_body_hit {
+                steps.extend(b.authored_hit_steps(true, AbilityTrigger::DamageTaken, &mv_use, is_physical(&mv_dmg_class)));
+                steps.extend(b.authored_hit_steps(false, AbilityTrigger::DamageDealt, &mv_use, is_physical(&mv_dmg_class)));
+            }
             kings_rock_flinch(b, false, player_had_sub, mv.kings_rock, steps);
             }
             let bell_dealt=if player_had_sub {player_sub_before.saturating_sub(b.player_sub)}
@@ -55482,8 +55668,13 @@ fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut Vec<Step>,
                 if s.bell_record==0 {s.bell_record=bell_dealt;}
                 s.bell_record
             } else {bell_dealt};
+            let actor_before = b.enemy.hp;
+            let heal_page = steps.len();
             if bell_dealt>0 && shell_bell_after_hit(b, false, recorded, steps) {
-                if let Some(s)=series.as_deref_mut() {s.bell_record=0;}
+                if let Some(s)=series.as_deref_mut() {
+                    s.bell_record=0;
+                    steps.insert(heal_page, Step::ChangeHp { enemy: true, before: actor_before, after: b.enemy.hp });
+                }
             }
             if mv.effect == "EFFECT_SMELLINGSALT"
                 && b.player_sub == 0
@@ -55795,7 +55986,7 @@ fn apply_single_riders(b:&mut Battle,pokedex:&Pokedex,attacker_is_player:bool,mv
                 let flinch_percent=if mv_name=="SKY_ATTACK" {Some(mv.secondary_effect_chance)}
                     else if let MoveEffect::FlinchHit {chance}=move_effect(&mv) {Some(chance)} else {None};
                 if let Some(chance)=flinch_percent {
-                    if !live && def_mon.held_item.as_deref()==Some("FOCUS_BAND") {
+                    if !live && def_mon.held_behavior()==Some("FOCUS_BAND") {
                         flinch_focus_band=Some(b.rng.next(100)<10);
                     }
                     pending_flinch=if live {passed.then_some(effect_certain)}else{flinch_chance(b,attacker_is_player,chance)};
@@ -55828,7 +56019,7 @@ fn apply_single_riders(b:&mut Battle,pokedex:&Pokedex,attacker_is_player:bool,mv
                 // Rider effects.
                 match move_effect(&mv) {
                     MoveEffect::StatusHit { status: StatusCondition::Confusion(_), chance } if e > 0 => {
-                        if !live && def_mon.held_item.as_deref() == Some("FOCUS_BAND") {
+                        if !live && def_mon.held_behavior() == Some("FOCUS_BAND") {
                             flinch_focus_band = Some(b.rng.next(100) < 10);
                         }
                         let fires = if live {passed && target_allowed}else{flinch_chance(b, attacker_is_player, chance).is_some()};
@@ -56074,7 +56265,7 @@ fn commit_single_data_only(b:&mut Battle,steps:&mut Vec<Step>,prepared:&mut Sing
             // save clamps the blow to `hp - 1` (`MOVE_RESULT_FOE_HUNG_ON`)
             // and the item stays put.
             if mv.effect != "EFFECT_SUPER_FANG" && move_effect(&mv) != MoveEffect::Ohko
-                && b.enemy.held_item.as_deref() == Some("FOCUS_BAND")
+                && b.enemy.held_behavior() == Some("FOCUS_BAND")
                 && flinch_focus_band.unwrap_or_else(|| b.rng.next(100) < 10)
                 && b.enemy.hp == 0
                 && b.enemy_sub == 0
@@ -56127,7 +56318,7 @@ fn commit_single_data_only(b:&mut Battle,steps:&mut Vec<Step>,prepared:&mut Sing
             // draw (battle_script_commands.c:1587-1612) — one roll per
             // damaging hit, no consumption.
             if mv.effect != "EFFECT_SUPER_FANG" && move_effect(&mv) != MoveEffect::Ohko
-                && b.player.held_item.as_deref() == Some("FOCUS_BAND")
+                && b.player.held_behavior() == Some("FOCUS_BAND")
                 && flinch_focus_band.unwrap_or_else(|| b.rng.next(100) < 10)
                 && b.player.hp == 0
                 && b.player_sub == 0
@@ -57920,3 +58111,135 @@ mod called_action_followup_tests;
 #[cfg(test)]
 #[path="../../../../assets/recreation-battle-pp/drafts/disobedient-action-next-002/actual_tests.rs"]
 mod disobedient_action_original_tests;
+
+
+#[cfg(test)]
+mod independent_future_attack_tests {
+    use super::*;
+
+    #[test]
+    fn opposing_casts_keep_independent_native_target_counters_and_damage() {
+        let dex = Pokedex::load();
+        let chart = TypeChart::load();
+        let mut battle = Battle::new(&dex,
+            vec![Mon::new(&dex, "UMBREON", 40, &["FUTURE_SIGHT"])], "UMBREON", 40, 7);
+        battle.enemy.moves = vec![("FUTURE_SIGHT".into(), 10)];
+        battle.player.max_hp = 30000; battle.player.hp = 30000;
+        battle.enemy.max_hp = 30000; battle.enemy.hp = 30000;
+        let mut steps = Vec::new();
+        strike_inner(&mut battle, &dex, &chart, &mut steps, true, "FUTURE_SIGHT".into(), false);
+        strike_inner(&mut battle, &dex, &chart, &mut steps, false, "FUTURE_SIGHT".into(), false);
+        assert!(battle.has_future_attack(true) && battle.has_future_attack(false));
+        let original = battle.future_shot.as_ref().unwrap().damage;
+        assert!(original > 0, "typecalc immunity is absent at cast time");
+        strike_inner(&mut battle, &dex, &chart, &mut steps, true, "FUTURE_SIGHT".into(), false);
+        assert_eq!(battle.future_shot.as_ref().unwrap().damage, original);
+        assert_eq!(battle.future_shot_other.as_ref().unwrap().turns, 3);
+        for remaining in [2, 1] {
+            battle.ent_future_attack(&dex, &mut Vec::new());
+            assert_eq!(battle.future_shot.as_ref().unwrap().turns, remaining);
+            assert_eq!(battle.future_shot_other.as_ref().unwrap().turns, remaining);
+            assert_eq!((battle.player.hp, battle.enemy.hp), (30000, 30000));
+        }
+        let mut landing = Vec::new(); battle.ent_future_attack(&dex, &mut landing);
+        assert!(!battle.has_future_attack(true) && !battle.has_future_attack(false));
+        assert!(battle.player.hp < 30000 && battle.enemy.hp < 30000);
+        let targets: Vec<_> = landing.iter().filter_map(|step| match step {
+            Step::PlayLabelAnim { label: "General_FutureSightHit", target_is_player, .. } => Some(*target_is_player),
+            _ => None,
+        }).collect();
+        assert_eq!(targets, [true, false]);
+    }
+}
+
+#[cfg(test)]
+mod held_alias_runtime_tests {
+    use super::*;
+
+    fn catalog(names: &[&str]) -> Pokedex {
+        let mut dex = Pokedex::load();
+        let items = names.iter().map(|name| {
+            let mut row = firered_data::ItemDb::shared().get(name).unwrap().clone();
+            row.name = format!("STUDIO_ALIAS_{name}");
+            row.behavior = Some((*name).to_string());
+            row
+        });
+        dex.set_preview_items(firered_data::ItemDb::with_overrides(items));
+        dex
+    }
+
+    #[test]
+    fn owned_held_aliases_keep_native_damage_pp_locks_and_rng() {
+        let names = ["CHOICE_BAND", "QUICK_CLAW", "FOCUS_BAND", "BRIGHT_POWDER", "SCOPE_LENS", "SHELL_BELL"];
+        let dex = catalog(&names);
+        let chart = TypeChart::load();
+        for native in names {
+            let run = |alias: bool| {
+                let mut b = Battle::new(&dex, vec![Mon::new(&dex, "SNORLAX", 40, &["TACKLE", "GROWL"])], "SNORLAX", 40, 7);
+                let id = if alias { format!("STUDIO_ALIAS_{native}") } else { native.to_string() };
+                for mon in [&mut b.player, &mut b.enemy] {
+                    mon.max_hp = 1000; mon.hp = 500; mon.ability = None;
+                    mon.held_item = Some(id.clone());
+                }
+                b.player.speed = 999; b.enemy.speed = 1;
+                b.enemy_status = StatusCondition::Sleep(3);
+                let _ = b.plan_turn(&dex, &chart, "TACKLE");
+                let first = (b.player.hp, b.enemy.hp, b.player.moves.clone(), b.player_choiced.clone(), b.rng.state(), b.rng.calls());
+                let _ = b.plan_turn(&dex, &chart, "GROWL");
+                (first, b.player.hp, b.enemy.hp, b.player.moves, b.player_choiced, b.rng.state(), b.rng.calls())
+            };
+            assert_eq!(run(true), run(false), "held alias {native}");
+        }
+        assert!(firered_data::ItemDb::shared().get("STUDIO_ALIAS_CHOICE_BAND").is_none());
+    }
+
+    #[test]
+    fn owned_berry_aliases_use_native_effects_but_consume_the_actual_id() {
+        let names = ["ORAN_BERRY", "CHERI_BERRY", "LEPPA_BERRY", "FIGY_BERRY", "LIECHI_BERRY", "STARF_BERRY"];
+        let dex = catalog(&names);
+        for native in names {
+            let run = |alias: bool| {
+                let mut b = Battle::new(&dex, vec![Mon::new(&dex, "SNORLAX", 40, &["TACKLE"])], "RATTATA", 40, 7);
+                let id = if alias { format!("STUDIO_ALIAS_{native}") } else { native.to_string() };
+                b.player.held_item = Some(id.clone()); b.player.hp = 20; b.player.max_hp = 100;
+                b.player.moves[0].1 = 0; b.player_status = StatusCondition::Paralysis;
+                b.ent_items(true, false, &mut Vec::new());
+                assert!(b.player.held_item.is_none(), "{native} triggers");
+                assert_eq!(b.player_last_consumed.as_deref(), Some(id.as_str()));
+                (b.player.hp, b.player_status, b.player_stages, b.player.moves, b.player_confusion, b.rng.state(), b.rng.calls())
+            };
+            assert_eq!(run(true), run(false), "berry alias {native}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod owned_trigger_runtime_tests {
+    use super::*;
+
+    #[test]
+    fn both_owned_ability_schemas_dispatch_once_through_a_real_single_turn() {
+        let mut dex=Pokedex::load();
+        dex.set_preview_abilities(r#"{
+            "STUDIO_TRIGGER":{"display":"TRIGGER","description":"Owned triggers.","on_entry":[{"stat":"attack","stages":2}],"on_turn_end":[{"stat":"speed","stages":1}],"on_damage_dealt":[{"stat":"defense","stages":1}],"turn_end_heal_percent":20},
+            "STUDIO_RULE":{"name":"RULE","description":"Owned rules.","rules":[{"kind":"entry_stat","stat":"defense","stages":2,"hp_at_most":100},{"kind":"turn_end_stat","stat":"sp_def","stages":1,"hp_at_most":100}]}
+        }"#).unwrap();
+        let mut b=Battle::new(&dex,vec![Mon::new(&dex,"SNORLAX",40,&["TACKLE"])],"SNORLAX",40,7);
+        b.player.ability=Some("STUDIO_TRIGGER".into());b.enemy.ability=Some("STUDIO_RULE".into());
+        for mon in [&mut b.player,&mut b.enemy] {mon.hp=5000;mon.max_hp=10000;}
+        b.player.speed=999;b.enemy.speed=1;b.enemy_status=StatusCondition::Sleep(3);
+        b.switchin_ability_texts(true);b.switchin_ability_texts(false);
+        assert_eq!(b.player_stages.attack,2);assert_eq!(b.enemy_stages.defense,2);
+        let before_rng=b.rng.calls();
+        let _=b.plan_turn(&dex,&TypeChart::load(),"TACKLE");
+        assert!(b.rng.calls()>before_rng,"the real action owns its native draws");
+        assert_eq!(b.player_stages.defense,1,"DamageDealt runs once");
+        assert_eq!(b.player_stages.speed,1,"trigger TurnEnd runs once");
+        assert_eq!(b.enemy_stages.sp_def,1,"rule TurnEnd runs once");
+        assert_eq!(b.player.hp,7000,"owned turn-end recovery reaches the native turn");
+        assert_eq!(b.player.moves[0].1,dex.move_("TACKLE").unwrap().pp-1);
+        assert!(firered_data::authored_abilities::get_for(&b.enemy).is_none());
+        assert!(firered_data::studio_abilities::get_for(&b.player).is_none());
+        assert!(firered_data::authored_abilities::get("STUDIO_TRIGGER").is_none());
+    }
+}

@@ -1,0 +1,42 @@
+
+running 1 test
+test battle::tests::held_berries_auto_consume ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1711 filtered out; finished in 0.04s
+
+
+running 17 tests
+test berry_pouch::tests::the_pouch_wobble_follows_the_roms_affine_table ... ok
+test berry_pouch::tests::the_windows_fill_and_the_rows_advance_like_the_printer ... ok
+test battle::tests581::items2_is_the_status_berrys_second_chance ... ok
+test berry_pouch::tests::the_wobble_turns_the_sprite ... ok
+test berry_pouch::tests::the_list_window_and_arrows_follow_the_decomp ... ok
+test battle::tests::berry_juice_heals_twenty_at_half_hp ... ok
+test double_battle::tests325::leftovers_and_berry_hold_effects ... ok
+test game::tests::berry_pouch_toss_walks_the_quantity_flow ... ok
+test double_battle::tests1077::berry_juice_heals_in_doubles ... ok
+test game::tests::wonder_news_berry_man_answers_none ... ok
+test game::tests::berry_powder_man_lends_his_jar_once ... ok
+test game::tests::berry_pouch_screen_lists_uses_and_closes ... ok
+test game::johto_mvp_tests::johto_center_shop_berry_and_ledge_use_real_interactions ... ok
+test game::tests::the_berry_crush_rankings_screen_reads_the_saved_records ... ok
+test game::tests::the_berry_forest_escape_warp_is_the_scenes_own ... ok
+test game::tests::berry_pouch_give_hands_the_berry_over ... ok
+test game::tests::berry_powder_vendor_sells_nothing_without_crush ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 1695 filtered out; finished in 0.43s
+
+
+running 2 tests
+test battle::tests1076::herbs_clean_up_in_singles ... ok
+test double_battle::tests1076::herbs_clean_up_in_doubles ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 1710 filtered out; finished in 0.42s
+
+
+running 2 tests
+test battle::tests::focus_punch_and_recycle ... ok
+test double_battle::tests527d::refresh_tickle_skill_swap_and_recycle ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 1710 filtered out; finished in 0.37s
+

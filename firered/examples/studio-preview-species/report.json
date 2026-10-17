@@ -1,0 +1,54 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "scope": "Saved and unsaved species in field-move native previews, draft stats/front images/template fallback and actual Codex creation plus visual follow-up.",
+  "features": [
+    "All saved native/custom field-preview choices",
+    "Pending new-species choices and removal after group undo",
+    "Full selected species snapshot in isolated native process",
+    "Native-template front/back/icon fallback indices for appended species",
+    "Saved and pending custom front palette with no engine rebuild",
+    "Unknown/stale/retired/template-change guards; missing native front asks for binding",
+    "Copied resource string provenance can be recolored; transparent index zero retained",
+    "Actual Codex new species/art creation and new actor contact-sheet follow-up"
+  ],
+  "verification": {
+    "backend_tests": 36,
+    "creation_model_operations": 4,
+    "visual_followup_model_operations": 1,
+    "level": 25,
+    "initial_max_hp": 75,
+    "followup_max_hp": 80,
+    "main_saved_options": 386
+  },
+  "evidence": [
+    "firered/examples/studio-preview-species/ai-verified/report.json",
+    "firered/examples/studio-preview-species/browser-verified/report.json",
+    "firered/examples/studio-preview-species/ai-visual/report.json",
+    "firered/examples/studio-preview-species/ai-isolated/report.json",
+    "firered/examples/studio-preview-species/ai-visual-isolated/report.json",
+    "firered/examples/studio-preview-species/main-verified/report.json",
+    "firered/examples/studio-preview-species/smoke/report.json",
+    "firered/examples/studio-preview-species/backend-verified.log",
+    "firered/examples/studio-preview-species/missing-front.log",
+    "firered/examples/studio-preview-species/palette-regression.log",
+    "firered/examples/studio-preview-species/build.log"
+  ],
+  "found_and_fixed": "assets.copy-resource stores legacy string provenance; recolor incorrectly called .get on it. Dictionary-only UI metadata lookup now preserves string provenance and transparency.",
+  "limits": [
+    "Field preview uses fixed map scenes, level25 and default personality; no actor level/IV/form controls in this stage.",
+    "Battle-animation actor selectors remain the four existing references, although shared resource snapshots now also carry their effective rows.",
+    "No growth/evolution/full battle behavior or arbitrary map/story capture claimed. New audio-reference drafts and cry playback are not established by this scope.",
+    "Native CASTFORM without a front image is refused with a clear binding request; a bound front is verified.",
+    "Diagnostic copied/recolored art and created records were saved only in disposable owned projects; formal content retains original species and resources.",
+    "Actual model calls and their exact captured-plan replays are separate artifacts."
+  ],
+  "local_url": "http://127.0.0.1:8081/studio/",
+  "deployed": false,
+  "source_sha256": {
+    "firered/tools/studio_animation_preview.py": "2491c233d1c56ccddbcd272dbbd60d3b39b04907eeb85653bb5306c7f7136ded",
+    "firered/tools/studio_content_tools.py": "b42fa3f8d9b69148034d11e3310c590678217382cc382b3aacbb29cd8f701ccf",
+    "firered/crates/firered-data/src/studio_preview_resources.rs": "01819f1935c784c9ccb3b0f778ee46e9ec8d5b0ea6757c0bb274c0f5c44efefe",
+    "firered/crates/firered-data/src/icons.rs": "32795e7ecf0150b56df6e6d6bab3da549b92a7ee4d223a0ce7ace46563d2b489"
+  }
+}

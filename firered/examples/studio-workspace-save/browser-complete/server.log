@@ -1,0 +1,406 @@
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/ HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/studio.css HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/terrain-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/map-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/cave-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/pixel-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/studio.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/new-game-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/prize-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/easy-chat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/machine-compatibility-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/record-identity.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/ability-hit-filter.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/ferry-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/credits-scenes-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/heal-location-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/ability-damage-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/credits-timeline-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/credits-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/move-stat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/battle-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/starter-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/trade-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/menu-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/shop-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/audio-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/border-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/script-flow.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/tileset-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/choice-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/growth-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/trainer-party.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/region-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/assistant.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:37] "GET /studio/related.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /api/studio/catalog HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/ HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/studio.css HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/cave-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/pixel-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/terrain-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/map-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/studio.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/new-game-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/easy-chat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/prize-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/machine-compatibility-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/record-identity.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/ability-hit-filter.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/ferry-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/credits-timeline-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/ability-damage-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/heal-location-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/credits-scenes-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/credits-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/move-stat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/starter-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/menu-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/shop-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/trade-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/battle-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/audio-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/tileset-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/script-flow.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/border-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/choice-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/growth-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/trainer-party.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/assistant.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/region-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:38] "GET /studio/related.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:39] "GET /api/studio/catalog HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:39] "GET /api/studio/regions HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:40] "GET /api/studio/map-thumbnail?id=BirthIsland_Exterior HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:40] "GET /api/studio/map-thumbnail?id=Route16 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:41] "GET /api/studio/map-thumbnail?id=CeladonCity HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "POST /api/studio/content-preview HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/ HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/terrain-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/map-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/pixel-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/studio.css HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/cave-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/studio.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/new-game-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/prize-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/easy-chat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/machine-compatibility-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/record-identity.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/ability-hit-filter.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/ferry-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/ability-damage-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/heal-location-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/credits-timeline-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/credits-scenes-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/credits-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/move-stat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/starter-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/battle-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/menu-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/audio-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/trade-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/script-flow.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/shop-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/tileset-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/border-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/choice-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/growth-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/trainer-party.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/region-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/assistant.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /studio/related.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:42] "GET /api/studio/map-thumbnail?id=Route7 HTTP/1.1" 200 -
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 47484)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 73, in __init__
+    def __init__(self,*args,**kwargs): super().__init__(*args,directory=str(WEB/'web/pkg'),**kwargs)
+                                       ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 732, in __init__
+    super().__init__(*args, **kwargs)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 496, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 484, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 116, in do_GET
+    id=query.get('id',[''])[0];return self.reply(dict(image=studio_regions.thumbnail(id)))
+                                      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 83, in reply
+    self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
+                                                                        ~~~~~~~~~~~~~~~~^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+127.0.0.1 - - [16/Oct/2026 12:28:43] "GET /api/studio/map-thumbnail?id=Route17 HTTP/1.1" 200 -
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 47492)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 73, in __init__
+    def __init__(self,*args,**kwargs): super().__init__(*args,directory=str(WEB/'web/pkg'),**kwargs)
+                                       ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 732, in __init__
+    super().__init__(*args, **kwargs)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 496, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 484, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 116, in do_GET
+    id=query.get('id',[''])[0];return self.reply(dict(image=studio_regions.thumbnail(id)))
+                                      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 83, in reply
+    self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
+                                                                        ~~~~~~~~~~~~~~~~^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+127.0.0.1 - - [16/Oct/2026 12:28:43] "GET /api/studio/map-thumbnail?id=SaffronCity_Connection HTTP/1.1" 200 -
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 50018)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 73, in __init__
+    def __init__(self,*args,**kwargs): super().__init__(*args,directory=str(WEB/'web/pkg'),**kwargs)
+                                       ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 732, in __init__
+    super().__init__(*args, **kwargs)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 496, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 484, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 116, in do_GET
+    id=query.get('id',[''])[0];return self.reply(dict(image=studio_regions.thumbnail(id)))
+                                      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 83, in reply
+    self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
+                                                                        ~~~~~~~~~~~~~~~~^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+127.0.0.1 - - [16/Oct/2026 12:28:44] "GET /api/studio/catalog HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:44] "GET /api/studio/regions HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:45] "GET /api/studio/map-thumbnail?id=BirthIsland_Exterior HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:45] "GET /api/studio/map-thumbnail?id=CeladonCity HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:45] "GET /api/studio/map-thumbnail?id=Route16 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:45] "GET /api/studio/records?table=events HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:46] "GET /api/studio/record?table=events&id=PalletTown HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:46] "GET /api/studio/map-thumbnail?id=BirthIsland_Exterior HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:47] "GET /api/studio/map-thumbnail?id=Route16 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:28:47] "GET /api/studio/map-thumbnail?id=CeladonCity HTTP/1.1" 200 -
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 230, in do_POST
+    return self.reply(content.save_batch(data['drafts']))
+                      ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/studio_content_tools.py", line 1183, in save_batch
+    elif table=='regions':studio_region_tools.regions.save(value,expected)
+                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "<string>", line 4, in fail_once
+    raise OSError('workspace simulated failure')
+OSError: workspace simulated failure
+127.0.0.1 - - [16/Oct/2026 12:28:59] "POST /api/studio/content-save HTTP/1.1" 500 -
+127.0.0.1 - - [16/Oct/2026 12:29:00] "GET /api/studio/map-thumbnail?id=Route7 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:00] "GET /api/studio/map-thumbnail?id=Route17 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:00] "GET /api/studio/map-thumbnail?id=SaffronCity_Connection HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:00] "GET /api/studio/content?table=maps&id=Custom_AI_Money HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:01] "GET /api/studio/map-thumbnail?id=Route18 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:01] "GET /api/studio/map-thumbnail?id=Route5 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:02] "GET /api/studio/map-thumbnail?id=Route6 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:19] "POST /api/studio/content-save HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:19] "GET /api/studio/map-thumbnail?id=Route8 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:20] "GET /api/studio/map-thumbnail?id=FuchsiaCity HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:20] "GET /api/studio/map-thumbnail?id=CeruleanCity HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:21] "GET /api/studio/catalog HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:21] "GET /api/studio/map-thumbnail?id=VermilionCity HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:22] "GET /api/studio/map-thumbnail?id=LavenderTown HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:22] "GET /api/studio/map-thumbnail?id=Route19 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:22] "GET /api/studio/regions HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:23] "GET /api/studio/map-thumbnail?id=Route15 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:23] "GET /api/studio/map-thumbnail?id=Route24 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:23] "GET /api/studio/map-thumbnail?id=Route4 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /api/studio/record?table=events&id=Custom_AI_Money HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/ HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/studio.css HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/terrain-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/cave-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/studio.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/pixel-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/map-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/new-game-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/easy-chat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/record-identity.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/prize-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/machine-compatibility-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/ability-hit-filter.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/ferry-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/heal-location-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/credits-scenes-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/ability-damage-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/credits-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/credits-timeline-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/move-stat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/battle-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/starter-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/trade-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/shop-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/menu-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/tileset-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/border-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/audio-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/script-flow.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/choice-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/growth-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/trainer-party.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/region-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/related.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /studio/assistant.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /api/studio/map-thumbnail?id=BirthIsland_Exterior HTTP/1.1" 200 -
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 34666)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 73, in __init__
+    def __init__(self,*args,**kwargs): super().__init__(*args,directory=str(WEB/'web/pkg'),**kwargs)
+                                       ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 732, in __init__
+    super().__init__(*args, **kwargs)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 496, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 484, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 116, in do_GET
+    id=query.get('id',[''])[0];return self.reply(dict(image=studio_regions.thumbnail(id)))
+                                      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 83, in reply
+    self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
+                                                                        ~~~~~~~~~~~~~~~~^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+127.0.0.1 - - [16/Oct/2026 12:29:24] "GET /api/studio/map-thumbnail?id=CeladonCity HTTP/1.1" 200 -
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 34682)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 73, in __init__
+    def __init__(self,*args,**kwargs): super().__init__(*args,directory=str(WEB/'web/pkg'),**kwargs)
+                                       ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 732, in __init__
+    super().__init__(*args, **kwargs)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 496, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 484, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 116, in do_GET
+    id=query.get('id',[''])[0];return self.reply(dict(image=studio_regions.thumbnail(id)))
+                                      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 83, in reply
+    self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
+                                                                        ~~~~~~~~~~~~~~~~^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+127.0.0.1 - - [16/Oct/2026 12:29:25] "GET /api/studio/map-thumbnail?id=Route16 HTTP/1.1" 200 -
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 34696)
+Traceback (most recent call last):
+  File "/usr/lib/python3.14/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 73, in __init__
+    def __init__(self,*args,**kwargs): super().__init__(*args,directory=str(WEB/'web/pkg'),**kwargs)
+                                       ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/http/server.py", line 732, in __init__
+    super().__init__(*args, **kwargs)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 766, in __init__
+    self.handle()
+    ~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 496, in handle
+    self.handle_one_request()
+    ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/http/server.py", line 484, in handle_one_request
+    method()
+    ~~~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 116, in do_GET
+    id=query.get('id',[''])[0];return self.reply(dict(image=studio_regions.thumbnail(id)))
+                                      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-workspace-browser-q_88jeah/firered/tools/johto_map_editor.py", line 83, in reply
+    self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
+                                                                        ~~~~~~~~~~~~~~~~^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+127.0.0.1 - - [16/Oct/2026 12:29:25] "GET /api/studio/catalog HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 12:29:26] "GET /api/studio/regions HTTP/1.1" 200 -

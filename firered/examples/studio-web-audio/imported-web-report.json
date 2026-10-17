@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "scope": "audio.import + map.settings saved in isolated project; compiled actual WASM starts on configured map; imported stereo sample signature verified in scheduled output and nonzero destination analyser; mute, gesture, page lifecycle verified."
+}

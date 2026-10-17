@@ -64,3 +64,26 @@ def validate_map(root,state,map_id,value,deleted=False):
         for events in state['events'].values():
             for _,text in studio_authoring.strings(events):
                 if text in removed:raise ValueError('地图移动序列仍被引用：'+text)
+
+
+# Transaction authoring and record editors retain independent validated APIs.
+def __getattr__(name):
+    import studio_movements_records as records
+    return getattr(records,name)
+
+_transaction_validate = validate
+def validate(*args, **kwargs):
+    import studio_movements_records as records
+    if len(args) == 1 and not kwargs:
+        return records.validate(*args, **kwargs)
+    return _transaction_validate(*args, **kwargs)
+
+
+def read(studio,key):
+    import studio_movements_records as records
+    return records.read(studio,key if '/' in key else 'common/'+key)
+
+
+def save(studio,key,value,expected):
+    import studio_movements_records as records
+    return records.save(studio,key if '/' in key else 'common/'+key,value,expected)

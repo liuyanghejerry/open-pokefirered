@@ -1,0 +1,9 @@
+test_context_resolves_actual_script_text_and_trainer_usage (test_studio_authoring.AuthoringTests.test_context_resolves_actual_script_text_and_trainer_usage) ... ok
+test_quadrants_use_inner_corner_and_runtime_metatiles (test_studio_authoring.AuthoringTests.test_quadrants_use_inner_corner_and_runtime_metatiles) ... ok
+test_resize_roundtrip_crop_and_conflict (test_studio_authoring.AuthoringTests.test_resize_roundtrip_crop_and_conflict) ... ok
+test_south_bank_flips_only_foreground_not_animated_water (test_studio_authoring.AuthoringTests.test_south_bank_flips_only_foreground_not_animated_water) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 12.685s
+
+OK

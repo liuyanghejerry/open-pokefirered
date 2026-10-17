@@ -1,0 +1,52 @@
+{
+  "drafts": [
+    {
+      "table": "scripts",
+      "id": "Studio_Operand_Gift",
+      "value": {
+        "gap": null,
+        "runnable": true,
+        "studio_flow": true,
+        "stmts": {
+          "Studio_Operand_Gift": [
+            [
+              "giveitem",
+              [
+                "ITEM_POTION",
+                "1"
+              ]
+            ],
+            [
+              "setvar",
+              [
+                "VAR_STUDIO_OPERAND_DONE",
+                "1"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      },
+      "revision": "342d5912a908c04353c1d90683d89623290905a9e9353bbf50fc625e8355c2dd"
+    },
+    {
+      "table": "items",
+      "id": "STUDIO_OPERAND_TOKEN",
+      "value": {
+        "_studio_delete": true
+      },
+      "revision": "82270a4d8bec1c8cef2f5a30f7e24f48fd6db76ec302c2b8312bbb79e6917fa4"
+    },
+    {
+      "table": "trainers",
+      "id": "742",
+      "value": {
+        "_studio_delete": true
+      },
+      "revision": "e161d0f1d4f87a11e2fc624a31375abe4d9ddab81dc6013c6f88fa57c54cf72c"
+    }
+  ]
+}

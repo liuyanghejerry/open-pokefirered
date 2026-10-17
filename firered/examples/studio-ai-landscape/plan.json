@@ -1,0 +1,25 @@
+{
+  "summary": "创建 32×28 的 Custom_AI_Landscape，使用 PalletTown 素材，放置拉伸住宅和森林迷宫。",
+  "operations": [
+    {
+      "tool": "map.create",
+      "target": "Custom_AI_Landscape",
+      "args_json": "{\"template\":\"PalletTown\",\"width\":32,\"height\":28,\"fill\":12289}"
+    },
+    {
+      "tool": "map.building",
+      "target": "Custom_AI_Landscape",
+      "args_json": "{\"prefab\":\"真新镇住宅\",\"rect\":[2,2,10,8]}"
+    },
+    {
+      "tool": "map.maze",
+      "target": "Custom_AI_Landscape",
+      "args_json": "{\"rect\":[3,12,24,24],\"seed\":42,\"brush\":\"forest\",\"floor\":1}"
+    }
+  ],
+  "notes": [
+    "已读取当前工具及 PalletTown 兼容预制件，并通过只读预览。",
+    "两个矩形以外的 547 格均保留原始 block 0x3001（12289）。",
+    "未写文件；未添加角色、传送、地区绑定或图片。"
+  ]
+}

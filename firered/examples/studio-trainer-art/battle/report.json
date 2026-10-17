@@ -1,0 +1,23 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": true,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "One saved batch creates a custom indexed portrait, trainer, battle dialogue and NPC binding. Actual talk-triggered battle uses the custom portrait, wins and returns to dialogue and walking. Screenshot pixel comparison performed separately.",
+  "trainer_art": true,
+  "portrait_pixel_check": {
+    "matched": 1903,
+    "opaque": 1903,
+    "screen_origin": [
+      22,
+      8
+    ],
+    "exact_rgb": true
+  },
+  "visual_review": "battle.png viewed: recolored portrait visible, no rectangular background or cropping; after.png separately inspected"
+}

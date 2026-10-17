@@ -1,0 +1,239 @@
+{
+  "id": "beb3566c29db4a8b8a633bf36d3dd081",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792147697,
+  "error": null,
+  "attempts": [
+    {
+      "number": 1,
+      "status": "accepted",
+      "usage": {
+        "input_tokens": 83257,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 237,
+        "reasoning_output_tokens": 18
+      },
+      "summary": "仅修改当前未保存开局配置的第2盒和第14盒名称及壁纸。",
+      "operation_count": 4
+    }
+  ],
+  "usage": {
+    "input_tokens": 83257,
+    "cached_input_tokens": 0,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 237,
+    "reasoning_output_tokens": 18
+  },
+  "plan": {
+    "summary": "仅修改当前未保存开局配置的第2盒和第14盒名称及壁纸。",
+    "operations": [
+      {
+        "tool": "record.patch",
+        "target": "new-game:overview",
+        "args_json": "{\"path\":[\"storage_boxes\",1,\"name\"],\"value\":\"SKY\"}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "new-game:overview",
+        "args_json": "{\"path\":[\"storage_boxes\",1,\"wallpaper\"],\"value\":11}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "new-game:overview",
+        "args_json": "{\"path\":[\"storage_boxes\",13,\"name\"],\"value\":\"RESERVE\"}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "new-game:overview",
+        "args_json": "{\"path\":[\"storage_boxes\",13,\"wallpaper\"],\"value\":15}"
+      }
+    ],
+    "notes": [
+      "保留第1盒手工名称 MANUAL、壁纸6及其余所有字段；仅提出草稿操作，不写文件或存档。"
+    ]
+  },
+  "proposal": {
+    "summary": "仅修改当前未保存开局配置的第2盒和第14盒名称及壁纸。",
+    "drafts": [
+      {
+        "table": "new-game",
+        "id": "overview",
+        "value": {
+          "enabled": true,
+          "intro": "skip",
+          "identity": {
+            "name": "RED",
+            "rival": "BLUE",
+            "female": false
+          },
+          "spawn": {
+            "map": "PalletTown_PlayersHouse_2F",
+            "x": 6,
+            "y": 6,
+            "facing": "down"
+          },
+          "money": 3000,
+          "coins": 200,
+          "party": [],
+          "bag": [],
+          "pc_items": [
+            {
+              "item": "POTION",
+              "quantity": 1
+            }
+          ],
+          "storage_boxes": [
+            {
+              "name": "MANUAL",
+              "wallpaper": 6
+            },
+            {
+              "name": "SKY",
+              "wallpaper": 11
+            },
+            {
+              "name": "BOX3",
+              "wallpaper": 2
+            },
+            {
+              "name": "BOX4",
+              "wallpaper": 3
+            },
+            {
+              "name": "BOX5",
+              "wallpaper": 0
+            },
+            {
+              "name": "BOX6",
+              "wallpaper": 1
+            },
+            {
+              "name": "BOX7",
+              "wallpaper": 2
+            },
+            {
+              "name": "BOX8",
+              "wallpaper": 3
+            },
+            {
+              "name": "BOX9",
+              "wallpaper": 0
+            },
+            {
+              "name": "BOX10",
+              "wallpaper": 1
+            },
+            {
+              "name": "BOX11",
+              "wallpaper": 2
+            },
+            {
+              "name": "BOX12",
+              "wallpaper": 3
+            },
+            {
+              "name": "BOX13",
+              "wallpaper": 0
+            },
+            {
+              "name": "RESERVE",
+              "wallpaper": 15
+            }
+          ]
+        },
+        "revision": "def7419f134a7f27b9dc01c85da899c4fc08580231b9e6b312592d8e0b64dfcb",
+        "before": {
+          "enabled": true,
+          "intro": "skip",
+          "identity": {
+            "name": "RED",
+            "rival": "BLUE",
+            "female": false
+          },
+          "spawn": {
+            "map": "PalletTown_PlayersHouse_2F",
+            "x": 6,
+            "y": 6,
+            "facing": "down"
+          },
+          "money": 3000,
+          "coins": 200,
+          "party": [],
+          "bag": [],
+          "pc_items": [
+            {
+              "item": "POTION",
+              "quantity": 1
+            }
+          ],
+          "storage_boxes": [
+            {
+              "name": "MANUAL",
+              "wallpaper": 6
+            },
+            {
+              "name": "BOX2",
+              "wallpaper": 1
+            },
+            {
+              "name": "BOX3",
+              "wallpaper": 2
+            },
+            {
+              "name": "BOX4",
+              "wallpaper": 3
+            },
+            {
+              "name": "BOX5",
+              "wallpaper": 0
+            },
+            {
+              "name": "BOX6",
+              "wallpaper": 1
+            },
+            {
+              "name": "BOX7",
+              "wallpaper": 2
+            },
+            {
+              "name": "BOX8",
+              "wallpaper": 3
+            },
+            {
+              "name": "BOX9",
+              "wallpaper": 0
+            },
+            {
+              "name": "BOX10",
+              "wallpaper": 1
+            },
+            {
+              "name": "BOX11",
+              "wallpaper": 2
+            },
+            {
+              "name": "BOX12",
+              "wallpaper": 3
+            },
+            {
+              "name": "BOX13",
+              "wallpaper": 0
+            },
+            {
+              "name": "BOX14",
+              "wallpaper": 1
+            }
+          ]
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "保留第1盒手工名称 MANUAL、壁纸6及其余所有字段；仅提出草稿操作，不写文件或存档。"
+    ]
+  }
+}

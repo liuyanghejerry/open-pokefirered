@@ -1,0 +1,21 @@
+test_ai_timeline_patch_promotes_linked_workspace_and_saves_same_pixels (test_studio_credits_draft_preview.DraftCreditsTests.test_ai_timeline_patch_promotes_linked_workspace_and_saves_same_pixels) ... ok
+test_cave_source_raster_in_current_snapshot (test_studio_credits_draft_preview.DraftCreditsTests.test_cave_source_raster_in_current_snapshot) ... ok
+test_credits_visual_contract (test_studio_credits_draft_preview.DraftCreditsTests.test_credits_visual_contract) ... ok
+test_late_group_save_rolls_back_map_pages_species_and_art_then_retries (test_studio_credits_draft_preview.DraftCreditsTests.test_late_group_save_rolls_back_map_pages_species_and_art_then_retries) ... ok
+test_map_and_staff_edits_refresh_and_new_template_fallback (test_studio_credits_draft_preview.DraftCreditsTests.test_map_and_staff_edits_refresh_and_new_template_fallback) ... ok
+test_new_map_staff_species_and_art_drafts_render_without_save (test_studio_credits_draft_preview.DraftCreditsTests.test_new_map_staff_species_and_art_drafts_render_without_save) ... ok
+test_pending_closing_screen_binding_and_legacy_presentation (test_studio_credits_draft_preview.DraftCreditsTests.test_pending_closing_screen_binding_and_legacy_presentation) ... /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_image_prefab.py:39: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  colors=sorted({p[:3] for p in image.getdata() if p[3]})
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_image_prefab.py:42: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  source=list(image.getdata());result=None
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_image_prefab.py:9: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  pixels=list(image.crop((x,y,x+8,y+8)).getdata())
+ok
+test_stale_deleted_invalid_and_mismatched_context_reject_without_write (test_studio_credits_draft_preview.DraftCreditsTests.test_stale_deleted_invalid_and_mismatched_context_reject_without_write) ... ok
+test_timeline_patch_preserves_saved_species_art_draft_and_changed_staff (test_studio_credits_draft_preview.DraftCreditsTests.test_timeline_patch_preserves_saved_species_art_draft_and_changed_staff) ... ok
+test_timeline_patch_promotes_changed_existing_map_but_not_unrelated_staff (test_studio_credits_draft_preview.DraftCreditsTests.test_timeline_patch_promotes_changed_existing_map_but_not_unrelated_staff) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 115.793s
+
+OK

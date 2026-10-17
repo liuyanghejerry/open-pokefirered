@@ -25,7 +25,7 @@ macro_rules! ball_sheet {
 /// file stem). Unknown names fall back to the Poké Ball, the kind the ROM's
 /// `ItemIdToBallId` defaults to.
 pub fn art(name: &str) -> BallArt {
-    match name {
+    let native: BallArt = match name {
         "great" => ball_sheet!("great"),
         "ultra" => ball_sheet!("ultra"),
         "master" => ball_sheet!("master"),
@@ -38,7 +38,14 @@ pub fn art(name: &str) -> BallArt {
         "luxury" => ball_sheet!("luxury"),
         "premier" => ball_sheet!("premier"),
         _ => ball_sheet!("poke"),
-    }
+    };
+    let canonical = match name {
+        "great" | "ultra" | "master" | "safari" | "net" | "dive" | "nest" | "repeat" | "timer" | "luxury" | "premier" => name,
+        _ => "poke",
+    };
+    crate::studio_ui_art::sheet(&format!("battle_ball_{canonical}"))
+        .and_then(|raw| raw.try_into().ok())
+        .unwrap_or(native)
 }
 
 /// One frame of a sheet (0 closed, 1 opening, 2 shell).
@@ -55,7 +62,8 @@ pub const PARTICLE_BYTES: usize = 8 * 8 * 4;
 pub const PARTICLE_FRAMES: usize = 8;
 
 pub fn particles() -> &'static [u8] {
-    include_bytes!("../../../assets/battle_balls/particles.bin")
+    crate::studio_ui_art::sheet("battle_ball_particles")
+        .unwrap_or(include_bytes!("../../../assets/battle_balls/particles.bin"))
 }
 
 /// One 8x8 burst frame.

@@ -1,0 +1,21 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Full-word currency script operands and safe addition; manual/actual Codex scene editing, optional ignore forms/booleans, legacy parameter guards and saved visible NPC reward/fee flow.",
+  "verification": {
+    "backend_tests": 3,
+    "flow_tests": 9,
+    "native_currency_tests": 1,
+    "compiled_runtime_tests": 3,
+    "currency_boundary_cases": 18,
+    "actual_codex": "ai/report.json",
+    "browser": "browser/report.json",
+    "runtime": "runtime/report.json",
+    "current_build": "current-build/report.json"
+  },
+  "test_content_not_added_to_source": true,
+  "limits": [
+    "Currency variable operands retain existing u16 variable values; wallet cap remains 999999.",
+    "Scoped command/purchase tests do not establish all native economic/story parity or whole-game authoring completion."
+  ]
+}

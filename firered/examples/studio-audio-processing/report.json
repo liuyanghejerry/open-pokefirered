@@ -1,0 +1,61 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Authored PCM gain, linear fade-in/out and bounded source/result channel waveform previews through manual Studio editing and actual Codex audio.edit.",
+  "behavior": {
+    "gain_percent": "integer 0..400, default100",
+    "fade_lengths": "integer frames 0..post-trim length; default0",
+    "order": "crop then gain and multiplicative linear envelopes",
+    "endpoints": "outer endpoint is zero; a one-frame fade silences its endpoint",
+    "pcm": "8-bit unsigned centered at128; signed16; truncate toward zero and saturate limits; channel/rate/width preserved",
+    "waveforms": "up to256 min/max groups per channel, signed16 display scale and actual peak percentage; display-only metadata"
+  },
+  "evidence": {
+    "backend": {
+      "file": "backend-final.log",
+      "passed": 18
+    },
+    "audio_compatibility": {
+      "file": "audio-regression.log",
+      "passed": 22
+    },
+    "actual_codex": "ai/report.json",
+    "compiled_saved_plan": {
+      "file": "runtime-ai/report.json",
+      "tests": 3,
+      "music_frames_compared": 360,
+      "effect_frames_compared": 800
+    },
+    "live_browser": "browser-v2/report.json",
+    "current_build": "current-build/report.json"
+  },
+  "verified": [
+    "Same-batch import and processing, unsaved loop migration, exact8/16-bit signed/unsigned samples, stereo separation, clipping, rounding, overlapping and one-frame fades, no-op preservation and late-failure rollback.",
+    "Actual unchanged two-operation Codex plan saved with stable IDs and map music/species cry references.",
+    "Native mixer compares every saved music/effect sample against independent integer envelope expectations; loop, rate, one-shot completion and bound cry playback pass.",
+    "Live manual crop/process and replacement/process, visible waveform ink, silent preview, exact saved samples, concurrent change rejection, assistant before/after waveform/audition, group apply/undo/save and over4MiB review request."
+  ],
+  "visual_review": {
+    "reviewed": true,
+    "files": [
+      "browser-v2/processing.png",
+      "browser-v2/editor.png",
+      "current-build/firered-boot.png",
+      "current-build/johto-preview.png"
+    ],
+    "finding": "Independent source/result channels, true peak levels, controls and proposal waves visible. Constant-level envelopes now retain a visible pixel even when min=max. Current local title/Johto preview render and keyboard/checkpoint refresh pass."
+  },
+  "limits": [
+    "This is sample gain and linear envelopes, not music composition, spectral processing or loudness normalization.",
+    "No new Images API or image generation integration is part of this feature.",
+    "Hardware speaker output not tested; native PCM/mixing and browser WAV decoding are tested.",
+    "Whole-game authoring and native scene/behavior parity remain incomplete."
+  ],
+  "delivery": {
+    "source_game_content_unchanged": true,
+    "user_saves_changed": false,
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  }
+}

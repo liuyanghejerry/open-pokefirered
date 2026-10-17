@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-heal-locations/ai/result.json",
+  "scope": "Unchanged actual Codex heal scene compiled into isolated game: custom maps/NPC and map-entry activation arm exact authored respawn coordinates. Save roundtrip, actual whiteout warp/party heal/healer ownership and complete recovery scene release verified."
+}

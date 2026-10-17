@@ -1,0 +1,34 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Native/custom timed attacks, target-position storage, substitute and authored hit effects in singles/doubles with general-label landing animation.",
+  "real_codex": "ai/report.json",
+  "browser": "browser/report.json",
+  "compiled_actual_plan": {
+    "report": "runtime-final/report.json",
+    "tests": 10,
+    "source_assets_unchanged": true
+  },
+  "native_targeted": "native-targeted.log",
+  "expanded_regression": {
+    "log": "battle-final.log",
+    "passed": 677,
+    "failed": 0,
+    "ignored": 3
+  },
+  "fresh_local_build": "current-build/report.json",
+  "visual_review": [
+    "browser/saved-delayed-move.png: custom effect, accuracy, power and FUTURE_SIGHT animation binding visible.",
+    "current-build/johto-preview.png: map, character and active FPS.",
+    "current-build/firered-boot.png: title animation and active FPS."
+  ],
+  "remaining": [
+    "Exhaustive native item/Endure/absent-position/RNG interactions.",
+    "Complete double healthbox and replacement timing/visual parity.",
+    "Authored damage_rules not added to future stored base calculation.",
+    "Other HP paths and arbitrary callbacks, plus remaining whole-game authoring audit."
+  ],
+  "test_content_isolated": true,
+  "no_user_saves_modified": true,
+  "no_deployment": true
+}

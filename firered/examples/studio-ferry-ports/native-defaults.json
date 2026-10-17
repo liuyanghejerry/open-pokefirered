@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "ports": 11,
+  "scope": "New native config matches all11 previously hardcoded dock triples and the untouched8 original menu strings;3 special destinations retain null menu rows."
+}

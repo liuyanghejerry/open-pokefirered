@@ -120,7 +120,7 @@ impl BallKind {
         Self::from_item_with_effect(name,effect)
     }
     pub fn from_item_with_effect(name:&str,effect:Option<&firered_data::studio_items::Effect>)->BallKind {
-        let name=match effect {Some(firered_data::studio_items::Effect::Ball{art_source,..})=>art_source.as_str(),_=>name};
+        let name=match effect {Some(firered_data::studio_items::Effect::Ball{art_source,..})=>art_source.as_str(),_=>firered_data::ItemDb::shared().behavior_name(name)};
         match name {
             "ULTRA_BALL" => BallKind::Ultra,
             "GREAT_BALL" => BallKind::Great,

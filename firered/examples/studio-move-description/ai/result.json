@@ -1,0 +1,117 @@
+{
+  "id": "f6108c8d6aa945d3b5eee819f78dd020",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792116373,
+  "error": null,
+  "usage": {
+    "input_tokens": 294768,
+    "cached_input_tokens": 216960,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 461,
+    "reasoning_output_tokens": 24
+  },
+  "plan": {
+    "summary": "创建 AI_DESC_STRIKE，并仅更新原生 TACKLE 的说明。",
+    "operations": [
+      {
+        "tool": "move.create",
+        "target": "AI_DESC_STRIKE",
+        "args_json": "{\"template\":\"TACKLE\",\"changes\":{\"power\":45,\"description\":\"A careful strike.\\nNo added effects.\"}}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "moves:TACKLE",
+        "args_json": "{\"path\":[\"description\"],\"value\":\"A plain tackle.\"}"
+      }
+    ],
+    "notes": [
+      "已读取工具说明及 TACKLE 模板；其余原生招式字段保持不变，未写入文件。"
+    ]
+  },
+  "proposal": {
+    "summary": "创建 AI_DESC_STRIKE，并仅更新原生 TACKLE 的说明。",
+    "drafts": [
+      {
+        "table": "moves",
+        "id": "AI_DESC_STRIKE",
+        "value": {
+          "name": "AI_DESC_STRIKE",
+          "power": 45,
+          "move_type": "TYPE_NORMAL",
+          "type_id": 0,
+          "accuracy": 95,
+          "pp": 35,
+          "effect": "EFFECT_HIT",
+          "secondary_effect_chance": 0,
+          "priority": 0,
+          "protect_affected": true,
+          "makes_contact": true,
+          "target_user": false,
+          "magic_coat": false,
+          "snatch": false,
+          "mirror_move": true,
+          "kings_rock": true,
+          "target": 0,
+          "description": "A careful strike.\nNo added effects.",
+          "animation": "TACKLE"
+        },
+        "revision": "new",
+        "before": null
+      },
+      {
+        "table": "moves",
+        "id": "TACKLE",
+        "value": {
+          "name": "TACKLE",
+          "power": 35,
+          "move_type": "TYPE_NORMAL",
+          "type_id": 0,
+          "accuracy": 95,
+          "pp": 35,
+          "effect": "EFFECT_HIT",
+          "secondary_effect_chance": 0,
+          "priority": 0,
+          "protect_affected": true,
+          "makes_contact": true,
+          "target_user": false,
+          "magic_coat": false,
+          "snatch": false,
+          "mirror_move": true,
+          "kings_rock": true,
+          "target": 0,
+          "description": "A plain tackle.",
+          "animation": "TACKLE"
+        },
+        "revision": "4919722257a5c65e6b911b30797f646bc255a6b1a3e752e2991178f939228d89",
+        "before": {
+          "name": "TACKLE",
+          "power": 35,
+          "move_type": "TYPE_NORMAL",
+          "type_id": 0,
+          "accuracy": 95,
+          "pp": 35,
+          "effect": "EFFECT_HIT",
+          "secondary_effect_chance": 0,
+          "priority": 0,
+          "protect_affected": true,
+          "makes_contact": true,
+          "target_user": false,
+          "magic_coat": false,
+          "snatch": false,
+          "mirror_move": true,
+          "kings_rock": true,
+          "target": 0,
+          "description": "A physical attack\nin which the user\ncharges, full body,\ninto the foe.",
+          "animation": "TACKLE"
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "已读取工具说明及 TACKLE 模板；其余原生招式字段保持不变，未写入文件。"
+    ]
+  }
+}

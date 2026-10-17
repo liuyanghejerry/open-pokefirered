@@ -129,5 +129,24 @@
  }
  // Seeded perfect maze: odd-cell corridors, with a continuous one-cell rim.
  function maze(width,height,seed=1){const cells=Array(width*height).fill(true);let rng=seed>>>0;const rand=n=>{rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng%n;};if(width<5||height<5)throw Error('迷宫区域至少 5×5 格');const stack=[[1,1]];cells[width+1]=false;while(stack.length){const [x,y]=stack.at(-1),options=[[2,0],[-2,0],[0,2],[0,-2]].filter(([dx,dy])=>x+dx>0&&y+dy>0&&x+dx<width-1&&y+dy<height-1&&cells[(y+dy)*width+x+dx]);if(!options.length){stack.pop();continue;}const [dx,dy]=options[rand(options.length)];cells[(y+dy/2)*width+x+dx/2]=false;cells[(y+dy)*width+x+dx]=false;stack.push([x+dx,y+dy]);}cells[width]=false;const exitY=height%2?height-2:height-3;cells[exitY*width+width-1]=false;if(width%2===0)cells[exitY*width+width-2]=false;return cells;}
- root.StudioTerrain={paint,resize,region,maze,buildMaze,normalize,reconnect};if(typeof module!=='undefined')module.exports=root.StudioTerrain;
+ function mazeRegion(d,map,rect,options,protectedCells=new Set(),mapTools){
+  const [left,top,right,bottom]=rect,width=right-left+1,height=bottom-top+1;
+  if(!rect.every(Number.isInteger)||left<0||top<0||right>=d.width||bottom>=d.height||width<1||height<1)throw Error('迷宫区域超出地图');
+  const forest=options.brush==='forest',brush=forest?(map.terrain||[]).find(b=>b.kind==='forest'):null;
+  if(forest&&!brush)throw Error('当前地图没有森林素材');
+  if(!forest&&(!options.pattern||options.pattern.width!==3||options.pattern.height!==3||options.pattern.cells.some(v=>v===null)))throw Error('墙体迷宫需要完整 3×3 图块');
+  const w=Math.floor(width/2),h=Math.floor((height-(forest?1:0))/2);
+  if(w<5||h<5)throw Error(forest?'森林迷宫至少 10×11 格（包含树根）':'墙体迷宫至少 10×10 格');
+  for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++)if(protectedCells.has(y*d.width+x))throw Error('迷宫区域包含事件，请先移动事件');
+  const mask=maze(w,h,options.seed),points=[];
+  let local={...structuredClone(d),width,height,blocks:Array(width*height).fill(options.floor)};
+  const localMap={...map,width,height};
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mask[y*w+x])points.push([x*2,y*2]);
+  if(forest)local=paint(local,localMap,brush,points,new Set(),true);
+  else mapTools.smart(local.blocks,localMap,{...options.pattern,cells:options.pattern.cells.map(v=>(v&1023)|0x3c00)},points,{layer:'tiles',copyAttributes:true});
+  const result=structuredClone(d);result.extra=local.extra;
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++)result.blocks[(top+y)*d.width+left+x]=local.blocks[y*width+x];
+  return result;
+ }
+ root.StudioTerrain={paint,resize,region,maze,mazeRegion,buildMaze,normalize,reconnect};if(typeof module!=='undefined')module.exports=root.StudioTerrain;
 })(globalThis);

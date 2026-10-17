@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "source_unchanged": true,
+  "scope": "Real browser changes PICHU egg pool to SPLASH, undo/save/reload, preserves other species. Compiled daycare make_egg creates PICHU inheriting SPLASH and no longer BIDE. Full overworld daycare interaction and hatch animation not exercised."
+}

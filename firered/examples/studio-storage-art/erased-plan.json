@@ -1,0 +1,118 @@
+{
+  "summary": "Manual erasure variant of actual Codex plan: all waveform frames transparent.",
+  "operations": [
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_bg",
+      "args_json": "{\"slot\":\"storage_bg\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_bg",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_bg",
+      "args_json": "{\"slot\":\"storage_bg\",\"prefabs\":[\"screen_layer_0\",\"screen_layer_1\",\"screen_layer_2\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_pattern",
+      "args_json": "{\"slot\":\"storage_pattern\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_pattern",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_pattern",
+      "args_json": "{\"slot\":\"storage_pattern\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_panel",
+      "args_json": "{\"slot\":\"storage_panel\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_panel",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_panel",
+      "args_json": "{\"slot\":\"storage_panel\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-ui-icons",
+      "target": "ai_storage_waveform",
+      "args_json": "{\"slot\":\"storage_waveform\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_waveform",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-ui-icons",
+      "target": "ai_storage_waveform",
+      "args_json": "{\"slot\":\"storage_waveform\",\"sprite\":\"storage_waveform\"}"
+    },
+    {
+      "tool": "assets.copy-ui-icons",
+      "target": "ai_storage_markings",
+      "args_json": "{\"slot\":\"storage_markings\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_markings",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-ui-icons",
+      "target": "ai_storage_markings",
+      "args_json": "{\"slot\":\"storage_markings\",\"sprite\":\"storage_markings\"}"
+    },
+    {
+      "tool": "assets.copy-ui-icons",
+      "target": "ai_storage_cursor",
+      "args_json": "{\"slot\":\"storage_cursor\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_cursor",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-ui-icons",
+      "target": "ai_storage_cursor",
+      "args_json": "{\"slot\":\"storage_cursor\",\"sprite\":\"storage_cursor\"}"
+    },
+    {
+      "tool": "assets.copy-ui-icons",
+      "target": "ai_storage_shadow",
+      "args_json": "{\"slot\":\"storage_shadow\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_shadow",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-ui-icons",
+      "target": "ai_storage_shadow",
+      "args_json": "{\"slot\":\"storage_shadow\",\"sprite\":\"storage_shadow\"}"
+    },
+    {
+      "tool": "assets.replace",
+      "target": "ai_storage_waveform",
+      "args_json": "{\"value\": {\"version\": 1, \"id\": \"ai_storage_waveform\", \"name\": \"\\u754c\\u9762\\u56fe\\u6807 \\u00b7 storage_waveform\", \"palette\": [\"#000000\", \"#2468ac\", \"#5284a5\", \"#5aa5ce\", \"#5abdef\", \"#ceffff\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\", \"#000000\"], \"tiles\": [], \"metatiles\": [], \"prefabs\": [], \"sprites\": [{\"id\": \"storage_waveform\", \"name\": \"storage_waveform\", \"width\": 16, \"height\": 8, \"frames\": [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], \"fps\": 6}], \"ui_icons\": {\"storage_waveform\": \"storage_waveform\"}}}"
+    }
+  ],
+  "notes": [
+    "仅修改主调色板的颜色索引1；保留其余颜色、像素索引、尺寸和帧序。未写入文件。"
+  ]
+}

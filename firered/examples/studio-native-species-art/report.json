@@ -1,0 +1,22 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Native and authored species image copy/refinement/binding and original restoration; manual and actual Codex workspace save and compiled runtime.",
+  "verification": {
+    "backend_tests": 28,
+    "backend": "backend-regression.log",
+    "native_form_tests": 4,
+    "native_forms": "native-icons.log",
+    "actual_codex": "browser-accepted/report.json",
+    "runtime": "runtime/report.json",
+    "final_controls": "final-controls-verified/report.json",
+    "exact_payload": "payload-equivalence.json",
+    "current_build": "current-build/report.json"
+  },
+  "test_content_not_added_to_source": true,
+  "limits": [
+    "Fixture solid colors prove binding and exact pixel selection, not finished artwork.",
+    "Explicit UNOWN bindings cover all letters; independent authored art per letter is not exposed.",
+    "This scope does not establish complete game authoring or exhaustive native parity."
+  ]
+}

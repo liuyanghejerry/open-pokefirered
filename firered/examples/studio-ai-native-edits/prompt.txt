@@ -1,0 +1,4 @@
+读取当前工具和已有训练师 YOUNGSTER_BEN、招式 TACKLE、EMBER，生成方案，不写文件。
+用 record.patch 将 YOUNGSTER_BEN 的显示名称 name 改为 ALEX，保留训练师 ID、立绘、队伍、奖励及其他字段。
+用 record.patch 将已有 TACKLE 的 animation 改为 EMBER，保留其标识、普通属性、威力、PP 和其他字段。
+两项放在同一方案中，不创建新记录或修改任何其他内容。

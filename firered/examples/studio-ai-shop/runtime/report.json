@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "shop": true,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Unmodified real Codex shop plan saved and compiled in isolation. Actual NPC interaction opens POTION/ANTIDOTE stock; purchasing one POTION deducts 300 and adds it to the bag; exit releases script lock and movement. Shop screenshot visually reviewed.",
+  "actual_codex_plan": true
+}

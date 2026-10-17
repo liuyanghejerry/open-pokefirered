@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_unchanged": true,
+  "custom_art": false,
+  "scope": "Create/save trainer and native trainer display-name patch, optional custom portrait battle lookup;  real TrainerDb loading and battle party construction, explicit and level-up moves; not a full battle playtest"
+}

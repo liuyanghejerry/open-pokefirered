@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "live_tool_registered": true,
+  "real_codex_generation": false,
+  "checks": [
+    "Three isolated backend tests: core/edge choices, collision/elevation preservation, save/reload, invalid input, pending event retile margin rejection",
+    "Existing shared map-tool behavioral tests passed"
+  ],
+  "limits": [
+    "No fresh Codex-generated proposal or actual game traversal in this check",
+    "Uses cardinal 3x3 outline; concave terrain requires map.paint"
+  ]
+}

@@ -15,7 +15,8 @@ impl Battle {
     /// Ordinary/FRLG legendary single is the first concrete host batch.
     /// Existing trainer/double/Safari/tutorial/roamer paths keep their current owners.
     pub(crate) fn enable_native_single_sendout(&mut self,raw_flags:u32) {
-        let graphics_supported=|mon:&Mon|!matches!(mon.species_data(),"DEOXYS"|"CASTFORM"|"UNOWN");
+        let icons=self.studio_icons.as_deref().unwrap_or_else(||firered_data::IconDb::shared());
+        let graphics_supported=|mon:&Mon|!matches!(icons.graphics_source(mon.species_data()),"DEOXYS"|"CASTFORM"|"UNOWN");
         self.native_sendout_enabled=!self.is_trainer&&!self.safari&&!self.old_man&&self.pokedude.is_none()
             &&self.loss_multistring==0&&raw_flags&(1|2|0x200|0x400|0x800|0x8000|0x10000)==0
             &&graphics_supported(&self.player)&&graphics_supported(&self.enemy);
@@ -26,6 +27,7 @@ impl Battle {
         // Unused flank indexes are native zero-initialized, not invented1.
         let mut owner=sendout::Opening::new(sendout::NativeFlags(self.native_sendout_flags),[0,1,2,3],[0;4],u8::from(self.player_female));
         owner.state.terrain=self.terrain;
+        owner.state.icons=self.studio_icons.clone();
         self.native_sendout=Some(NativeSendout{owner,stage:Stage::SeedPending,task_tail_pending:false,task_passes:0});
     }
     fn sendout_host<'a>(&'a mut self,tasks:&'a mut FieldTasks,sfx:&'a mut SfxBus,
@@ -103,8 +105,8 @@ impl Battle {
             self.sendout_host(tasks,sfx,growth,seen,caught).unwrap().seed_post_greeting_single();
             self.native_sendout.as_mut().unwrap().stage=Stage::PrintGo;
         }
-        let dex=firered_data::Pokedex::shared();
-        let transform=[if self.player_transformed{dex.native_species_id(self.player.species_data()).expect("native transform species")}else{0},if self.enemy_transformed{dex.native_species_id(self.enemy.species_data()).expect("native transform species")}else{0},0,0];
+        let state=&mut self.native_sendout.as_mut().unwrap().owner.state;
+        let transform=[if self.player_transformed{state.species_id(self.player.species_data())}else{0},if self.enemy_transformed{state.species_id(self.enemy.species_data())}else{0},0,0];
         let behind=[self.shown_substitute(true),self.shown_substitute(false),false,false];
         let native=&mut self.native_sendout.as_mut().unwrap().owner;
         native.state.transform_species=transform;native.state.behind_substitute=behind;native.state.battle_animation_active=self.move_anim.is_some();

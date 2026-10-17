@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "copy_native_resource": true,
+  "recolor": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Actual Codex copies a native portrait, recolors only palette indices 1 and 3, creates/binds a trainer and patches reward. Pixel indices, dimensions and frame order verified unchanged. Exact returned proposal saved in isolation. Before/after previews visually reviewed.",
+  "verification_note": "Original assertion included an unspecified display name. Corrected to compare sprite identity, dimensions, pixels, frames and fps, then revalidated the same worker result without another model call."
+}

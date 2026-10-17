@@ -1,0 +1,133 @@
+{
+  "page_frames": 77,
+  "copyright_frames": 90,
+  "scroll_speed": 2,
+  "scenes": [
+    {
+      "sprite": "none",
+      "ground": "none",
+      "halo": false,
+      "pages": 1,
+      "x": 60,
+      "y": 12,
+      "frame_ticks": 3
+    },
+    {
+      "sprite": "white_circle",
+      "ground": "city",
+      "halo": true,
+      "pages": 2,
+      "x": 0,
+      "y": 32,
+      "frame_ticks": 4
+    },
+    {
+      "sprite": "pokeball",
+      "ground": "dirt",
+      "halo": false,
+      "pages": 3,
+      "x": 180,
+      "y": 52,
+      "frame_ticks": 5
+    },
+    {
+      "sprite": "charizard_1",
+      "ground": "grass",
+      "halo": true,
+      "pages": 1,
+      "x": 60,
+      "y": 12,
+      "frame_ticks": 6
+    },
+    {
+      "sprite": "charizard_2",
+      "ground": "cycle",
+      "halo": false,
+      "pages": 2,
+      "x": 120,
+      "y": 32,
+      "frame_ticks": 3
+    },
+    {
+      "sprite": "blastoise_1",
+      "ground": "none",
+      "halo": true,
+      "pages": 3,
+      "x": 180,
+      "y": 52,
+      "frame_ticks": 4
+    },
+    {
+      "sprite": "blastoise_2",
+      "ground": "city",
+      "halo": false,
+      "pages": 1,
+      "x": 60,
+      "y": 12,
+      "frame_ticks": 5
+    },
+    {
+      "sprite": "venusaur_1",
+      "ground": "dirt",
+      "halo": true,
+      "pages": 2,
+      "x": 120,
+      "y": 32,
+      "frame_ticks": 6
+    },
+    {
+      "sprite": "venusaur_2",
+      "ground": "grass",
+      "halo": false,
+      "pages": 3,
+      "x": 180,
+      "y": 52,
+      "frame_ticks": 3
+    },
+    {
+      "sprite": "pikachu_1",
+      "ground": "cycle",
+      "halo": true,
+      "pages": 1,
+      "x": 60,
+      "y": 12,
+      "frame_ticks": 4
+    },
+    {
+      "sprite": "pikachu_2",
+      "ground": "none",
+      "halo": false,
+      "pages": 2,
+      "x": 120,
+      "y": 32,
+      "frame_ticks": 5
+    },
+    {
+      "sprite": "player_male",
+      "ground": "city",
+      "halo": true,
+      "pages": 3,
+      "x": 180,
+      "y": 52,
+      "frame_ticks": 6
+    },
+    {
+      "sprite": "player_female",
+      "ground": "dirt",
+      "halo": false,
+      "pages": 1,
+      "x": 60,
+      "y": 12,
+      "frame_ticks": 3
+    },
+    {
+      "sprite": "rival",
+      "ground": "grass",
+      "halo": true,
+      "pages": 2,
+      "x": 240,
+      "y": -20,
+      "frame_ticks": 4
+    }
+  ]
+}

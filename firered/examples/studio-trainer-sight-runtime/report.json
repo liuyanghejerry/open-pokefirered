@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": true,
+  "trainer_sight": true,
+  "scope": "Authored NPC sight radius and identity; off-ray exclusion, approach, automatic battle, intro/defeat text loading, victory, no repeated challenge, postbattle interaction and movement"
+}

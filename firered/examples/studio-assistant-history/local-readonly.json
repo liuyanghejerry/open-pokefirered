@@ -1,0 +1,16 @@
+{
+  "/studio/": {
+    "status": 200,
+    "bytes": 20689
+  },
+  "/studio/assistant-history.js": {
+    "status": 200,
+    "bytes": 2517,
+    "current_source": true
+  },
+  "/studio/assistant.js": {
+    "status": 200,
+    "bytes": 25121,
+    "current_source": true
+  }
+}

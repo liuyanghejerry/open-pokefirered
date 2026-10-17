@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Manual four recovery fields; heal-only filter preservation, disable clears orphan filter, undo restores both; backend-validated mocked save/reload. No source asset writes."
+}

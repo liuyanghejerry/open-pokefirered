@@ -1,0 +1,44 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "scope": "Doubles page-bound actor identity and maximum HP; switch/entry and outgoing party-state repairs, native level-up presentation.",
+  "evidence": {
+    "combined_acceptance": "final/report.json",
+    "runtime_log": "final/test.log",
+    "native_regressions": "regression.log",
+    "build": "build.log",
+    "smoke": "smoke/report.json",
+    "native_frames": "final-frames",
+    "input_plan": "integration-plan.json"
+  },
+  "provenance": {
+    "original_actual_codex_plan": "firered/examples/studio-trigger-healing/ai/result.json",
+    "original_sha256": "6684f25c71cef5aa35ea25610ccc776f7ca0cb771191f6f3f11c09d4574237ca",
+    "unchanged_model_operations": 5,
+    "additional_controlled_ability_operations": 1,
+    "new_model_generation": false
+  },
+  "checks": {
+    "combined_acceptance": 25,
+    "new_identity_cases": 6,
+    "native_regressions": 682,
+    "existing_ignored": 3,
+    "visible_native_frames": 19
+  },
+  "verified": [
+    "Left/right manual and Baton Pass replacement snapshots, including identical profiles with distinct party ownership.",
+    "New actor HP appears directly at its own send-out page, using its own maximum HP.",
+    "Forced entry runs authored ability after hazards.",
+    "Hazard victim remains fainted; later replacement receives neither its heal nor transferred stages.",
+    "Leaving player member preserves live HP/status/PP/held item on its party row.",
+    "Baton Pass transfers stages before entry stat changes.",
+    "Native experience growth updates level and maximum HP on the level-up page; old card remains during EXP page.",
+    "Actual static actor/card rendering and HP denominator snapshots; previous 19 checks preserved."
+  ],
+  "limitations": [
+    "No exhaustive claim for all volatile Baton Pass states, all forced-switch rules, held-item/recoil/drain/residual combinations or original frame parity.",
+    "Outgoing state verified in the battle party rows; this stage does not independently re-test a full save/load cycle.",
+    "Player selection API still expects left action before right, as used by actual UI."
+  ],
+  "source_game_assets_unchanged": true
+}

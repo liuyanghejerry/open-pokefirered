@@ -84,3 +84,16 @@ def preview_settings(root,name,state,headers=None):
                 allow_running=bool(resolve('allow_running',False)),allow_cycling=bool(resolve('allow_cycling',False)),
                 weather={'WEATHER_SUNNY':2,'WEATHER_RAIN':3,'WEATHER_SNOW':4,'WEATHER_FOG_HORIZONTAL':6,'WEATHER_SANDSTORM':8,'WEATHER_SHADE':11,'WEATHER_DROUGHT':12}.get(overrides.get('weather'),0),
                 battle_weather=overrides.get('battle_weather') or 'none')
+
+
+# Transaction authoring and record editors retain independent validated APIs.
+def __getattr__(name):
+    import studio_map_settings_records as records
+    return getattr(records,name)
+
+_transaction_validate = validate
+def validate(*args, **kwargs):
+    import studio_map_settings_records as records
+    if bool(args) and hasattr(args[0], 'ROOT'):
+        return records.validate(*args, **kwargs)
+    return _transaction_validate(*args, **kwargs)

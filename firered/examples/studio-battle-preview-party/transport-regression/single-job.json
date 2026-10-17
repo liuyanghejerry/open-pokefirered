@@ -1,0 +1,93 @@
+{
+  "id": "9e0575ffe8dc4839a2f6951f9720dcab",
+  "running": false,
+  "phase": "预览已就绪",
+  "error": null,
+  "result": {
+    "actors": [
+      {
+        "display": "CHARMANDER",
+        "level": 25,
+        "max_hp": 54,
+        "species": "CHARMANDER"
+      },
+      {
+        "display": "RATTATA",
+        "level": 25,
+        "max_hp": 50,
+        "species": "RATTATA"
+      }
+    ],
+    "fallbacks": [],
+    "frames": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      2,
+      3,
+      4,
+      4,
+      3,
+      2,
+      1,
+      0,
+      0,
+      0,
+      5,
+      5,
+      5,
+      6,
+      6,
+      5,
+      5,
+      6,
+      6,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "height": 160,
+    "images": [
+      "/api/studio/animation-preview-frame?id=9e0575ffe8dc4839a2f6951f9720dcab&image=0",
+      "/api/studio/animation-preview-frame?id=9e0575ffe8dc4839a2f6951f9720dcab&image=1",
+      "/api/studio/animation-preview-frame?id=9e0575ffe8dc4839a2f6951f9720dcab&image=2",
+      "/api/studio/animation-preview-frame?id=9e0575ffe8dc4839a2f6951f9720dcab&image=3",
+      "/api/studio/animation-preview-frame?id=9e0575ffe8dc4839a2f6951f9720dcab&image=4",
+      "/api/studio/animation-preview-frame?id=9e0575ffe8dc4839a2f6951f9720dcab&image=5",
+      "/api/studio/animation-preview-frame?id=9e0575ffe8dc4839a2f6951f9720dcab&image=6"
+    ],
+    "renderer": "firered-app Battle/DoubleBattle + MoveAnim",
+    "sfx": [
+      {
+        "frame": 17,
+        "pan": 63,
+        "song": 132,
+        "name": "SE_M_COMET_PUNCH",
+        "audio": "/api/studio/audio?kind=sfx&id=SE_M_COMET_PUNCH"
+      }
+    ],
+    "terminated": true,
+    "total_frames": 43,
+    "version": 1,
+    "width": 240
+  }
+}

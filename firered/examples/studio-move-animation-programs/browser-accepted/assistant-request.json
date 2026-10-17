@@ -1,0 +1,167 @@
+{
+  "prompt": "只修改当前 TACKLE 动画：保留当前未保存的9帧等待和已添加的1帧等待，以及所有其他指令与分支。在入口分支最后 end 之前再插入一条7帧 delay。用一次 animation.program，启用自定义动画，不修改其他记录或素材。",
+  "context": {
+    "table": "move-animations",
+    "id": "TACKLE",
+    "value": {
+      "enabled": true,
+      "entry": "Move_TACKLE",
+      "labels": {
+        "Move_TACKLE": [
+          [
+            "loadspritegfx",
+            10135
+          ],
+          [
+            "monbg",
+            1
+          ],
+          [
+            "setalpha",
+            12,
+            8
+          ],
+          [
+            "createsprite",
+            "gHorizontalLungeSpriteTemplate",
+            0,
+            2,
+            4,
+            4
+          ],
+          [
+            "delay",
+            9
+          ],
+          [
+            "createsprite",
+            "gBasicHitSplatSpriteTemplate",
+            0,
+            2,
+            0,
+            0,
+            1,
+            2
+          ],
+          [
+            "createvisualtask",
+            "AnimTask_ShakeMon",
+            2,
+            1,
+            3,
+            0,
+            6,
+            1
+          ],
+          [
+            "playsewithpan",
+            132,
+            63
+          ],
+          [
+            "waitforvisualfinish"
+          ],
+          [
+            "clearmonbg",
+            1
+          ],
+          [
+            "blendoff"
+          ],
+          [
+            "delay",
+            1
+          ],
+          [
+            "end"
+          ]
+        ]
+      }
+    },
+    "revision": "432e9405bf50c3b0f4393677a667300dc77bcebaec4d7b083c6148b18b6d93ef",
+    "selection": null,
+    "drafts": [
+      {
+        "table": "move-animations",
+        "id": "TACKLE",
+        "value": {
+          "enabled": true,
+          "entry": "Move_TACKLE",
+          "labels": {
+            "Move_TACKLE": [
+              [
+                "loadspritegfx",
+                10135
+              ],
+              [
+                "monbg",
+                1
+              ],
+              [
+                "setalpha",
+                12,
+                8
+              ],
+              [
+                "createsprite",
+                "gHorizontalLungeSpriteTemplate",
+                0,
+                2,
+                4,
+                4
+              ],
+              [
+                "delay",
+                9
+              ],
+              [
+                "createsprite",
+                "gBasicHitSplatSpriteTemplate",
+                0,
+                2,
+                0,
+                0,
+                1,
+                2
+              ],
+              [
+                "createvisualtask",
+                "AnimTask_ShakeMon",
+                2,
+                1,
+                3,
+                0,
+                6,
+                1
+              ],
+              [
+                "playsewithpan",
+                132,
+                63
+              ],
+              [
+                "waitforvisualfinish"
+              ],
+              [
+                "clearmonbg",
+                1
+              ],
+              [
+                "blendoff"
+              ],
+              [
+                "delay",
+                1
+              ],
+              [
+                "end"
+              ]
+            ]
+          }
+        },
+        "revision": "432e9405bf50c3b0f4393677a667300dc77bcebaec4d7b083c6148b18b6d93ef"
+      }
+    ]
+  },
+  "history": []
+}

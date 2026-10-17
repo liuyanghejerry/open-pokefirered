@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "source_unchanged": true,
+  "scope": "Real isolated HTTP service: manual cancel/delete/reference guard; assistant apply/undo/reload/save while pixel editor active. Only assistant generation mocked; preview and saves real",
+  "navigation": "Real HTTP/browser: saved item-icon usage opens POTION editor; returning to pixel editor preserves selection. Species, trainer, native/custom map and inline NPC destinations covered by backend test.",
+  "backend_tests": 7
+}

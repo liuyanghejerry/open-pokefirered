@@ -1,0 +1,8 @@
+{
+  "heal": 35,
+  "ineffective_use_preserves_inventory": true,
+  "native_inventory_unchanged": true,
+  "remaining_cure": 1,
+  "remaining_potion": 1,
+  "repel_steps": 200
+}

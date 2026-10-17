@@ -1,0 +1,14 @@
+{
+  "complete": true,
+  "scope": "图像提案的 PNG 回传与像素精修交接",
+  "verified": [
+    "真实隔离 HTTP 服务保存原始 PNG 字节及提案帧说明",
+    "损坏 PNG 被拒绝，草稿目录没有新增文件",
+    "浏览器导入后及重新读取草稿库后均能交接至精修回调"
+  ],
+  "test": "tools/test_studio_image_result_browser.cjs",
+  "limitations": [
+    "测试使用合成 PNG 和固定 AI 提案；未声称此次重新调用 ImageGen",
+    "像素编辑器自身裁帧与保存流程由既有专项测试覆盖"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-new-game/ai/result.json",
+  "mode": "native",
+  "scope": "Actual NEW GAME/CONTINUE menu dispatch, authored spawn/resources/identity, native naming or skip, isolated save-file preservation and explicit map preview isolation."
+}

@@ -1,0 +1,387 @@
+{
+  "summary": "New species and wild map encounter proof",
+  "drafts": [
+    {
+      "table": "species",
+      "id": "CUSTOM_WILD_SPARK",
+      "value": {
+        "name": "CUSTOM_WILD_SPARK",
+        "base_hp": 35,
+        "base_atk": 55,
+        "base_def": 30,
+        "base_speed": 90,
+        "base_spatk": 50,
+        "base_spdef": 40,
+        "types": [
+          "TYPE_ELECTRIC",
+          "TYPE_ELECTRIC"
+        ],
+        "catch_rate": 190,
+        "exp_yield": 82,
+        "flee_rate": 0,
+        "abilities": [
+          "STATIC",
+          "NONE"
+        ],
+        "gender_ratio": 127,
+        "base_friendship": 70,
+        "ev_yield": [
+          0,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        "egg_groups": [
+          "FIELD",
+          "FAIRY"
+        ],
+        "egg_cycles": 10,
+        "tmhm": [
+          3453190689,
+          14687746
+        ],
+        "template_species": "PIKACHU",
+        "display": "SPARK",
+        "cry": "PIKACHU",
+        "front_sprite": "",
+        "back_sprite": "",
+        "icon_sprite": ""
+      },
+      "revision": "new",
+      "before": null
+    },
+    {
+      "table": "maps",
+      "id": "Custom_Runtime_Grassland",
+      "value": {
+        "template_map": "PalletTown",
+        "width": 12,
+        "height": 10,
+        "blocks": [
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298,
+          12298
+        ],
+        "extra": [],
+        "custom_tilesets": [],
+        "metatiles": [],
+        "border_fill": 12298,
+        "tileset": "e9c58d33ab40311851ce32826957258799fd8fd8f6bf4c308ab2efe449f28040",
+        "events_json": "{\"objects\": [], \"warps\": [], \"coord_events\": [], \"bg_events\": [], \"connections\": []}"
+      },
+      "revision": "new",
+      "before": null,
+      "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAACgCAYAAABaKGNdAAAEhUlEQVR4nO3boVobWRzG4X94ELkFHEjqwDEO2zpkegnggkOjtji4A4is2q1s3aAAiQSHXRmXFWFmB0ovYJ7vPQpO5j1R58mcSX6T+d31ql7H/ctL7W9t1fD/5fOimoN5/ema4eD5sfmNbrKqPsTHR5fV3l708++v4fkx+81ucnjRdHtWVVXHR5dvF1ycVzU7Ve1TNfPLfjGeH6vfrKq6eWzr2+Diq+8n6z/2m3p4eaqqquXivI6//bOeP6q6Ov1S09lZ7W9t8fxo/UZV1dfdpk5/3vQLdDunw9U+1XR21v9/dfplvZNeB8+P1U+Gh+Cbx7a+7jb9Qu3tRU23Z7VcnNd0dlZVVcvnRVWtP2beH0Z4fmx+Mr+7Xt08tj3a+fe2qqqag/lv91XLxfmbN2zml/0b8/wY/eTgcm81PCw8vDz1sDmYV3txUtPZWb+LhruuvTipanaK58fqJ4d//7XqHhd190jdI6T1Veu57iOkG+8/Vnh+jH4yv7tedaB7fDS8qKreHDi6Bbu55mBePD9W3x+CP9o1fxyveHgQ4fkx+s0h7r4yvt8efGnQLdjs9Dvs/f0Uz4/VT+Z316v29uJ/PNhJnw/3qqrqx6+HGo7ho6XuWzieH6Pf7H5H0Z2oh6P5tPvhAt291fJ5Ufc14/nR+o2q199OvOJu13w0+teanTdvxvNj9ZvdfVT7vH7tx6+H+ny499uueT83/Ikpz4/VT/QAfLLXA/DRXg/AR3s9AB/t9QB8tNcD8NFeD8BHez0AH+31AHy01wPw0V4PwEd7PQAf7fUAfLTXA/DRXg/AR3s9AB/t9QB8tNcD8NFeD8BHez0AH+31AHy01wPw0V4PwEd7PQAf7fUAfLTXA/DRXg/AR3s9AB/t9QB8tNcD8NFeD8BHez0AH+31AHy01wPw0V4PwEd7PQAf7fUAfLTXA/DRXg/AR3s9AB/t9QB8tNcD8NFeD8BHez0AH+31AHy01wPw0V4PwEd7PQAf7fUAfLTXA/DRXg/AR3s9AB/t9QB8tNcD8NFeD8BHez0AH+31AHy01wPw0V4PwEd7PQAf7fUAfLTXA/DRXg/AR3s9AB/t9QB8tNcD8NFeD8BHez0AH+31AHy01wPw0V4PwEd7PQAf7fUAfLTXA/DRXg/AR3s9AB/t9QB8tNcD8NFeD8BHez0AH+31AHy01wPw0V4PwEd7PQAf7fUAfLTXA/DRXg/AR3s9AB/t9QB8tNcD8NFeD8BHez0AH+31AHy01wPw0V4PwEd7PQAf7fUAfLTXA/DRXg/AR3s9AB/t9QB8tNcD8NFeD8BHez0AH+31AHy01wPw0V4PwEd7PQAf7fUAfLTXA/DRXg/AR3s9AB/t9QB8tNcD8NFeD8BHez0AH+31AHy01wPw0V4PwEd7PQAf7fUAfLTXA/DRXg/AR3s9AB/t9QB8tNcD8NFeD8BHez0AH+31AHy01wPw0V4PwEd7PQAf7fUAfLTXA/DRXg/AR3s9AB/t9QB8tNcD8NFeD8BHez0AH+31AHy01wPw0V4PwEd7PQAf7f8DMEBemrtHXZcAAAAASUVORK5CYII="
+    },
+    {
+      "table": "encounters",
+      "id": "Custom_Runtime_Grassland",
+      "value": {
+        "rate": 100,
+        "mons": [
+          {
+            "species": "CUSTOM_WILD_SPARK",
+            "min_level": 3,
+            "max_level": 7
+          },
+          {
+            "species": "CUSTOM_WILD_SPARK",
+            "min_level": 3,
+            "max_level": 7
+          },
+          {
+            "species": "CUSTOM_WILD_SPARK",
+            "min_level": 3,
+            "max_level": 7
+          },
+          {
+            "species": "CUSTOM_WILD_SPARK",
+            "min_level": 3,
+            "max_level": 7
+          },
+          {
+            "species": "CUSTOM_WILD_SPARK",
+            "min_level": 3,
+            "max_level": 7
+          },
+          {
+            "species": "CUSTOM_WILD_SPARK",
+            "min_level": 3,
+            "max_level": 7
+          },
+          {
+            "species": "CUSTOM_WILD_SPARK",
+            "min_level": 3,
+            "max_level": 7
+          },
+          {
+            "species": "CUSTOM_WILD_SPARK",
+            "min_level": 3,
+            "max_level": 7
+          },
+          {
+            "species": "CUSTOM_WILD_SPARK",
+            "min_level": 3,
+            "max_level": 7
+          },
+          {
+            "species": "CUSTOM_WILD_SPARK",
+            "min_level": 3,
+            "max_level": 7
+          },
+          {
+            "species": "CUSTOM_WILD_SPARK",
+            "min_level": 3,
+            "max_level": 7
+          },
+          {
+            "species": "CUSTOM_WILD_SPARK",
+            "min_level": 3,
+            "max_level": 7
+          }
+        ],
+        "water": {
+          "rate": 100,
+          "mons": [
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            }
+          ]
+        },
+        "fishing": {
+          "rate": 100,
+          "mons": [
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            }
+          ]
+        },
+        "rock_smash": {
+          "rate": 100,
+          "mons": [
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            },
+            {
+              "species": "CUSTOM_WILD_SPARK",
+              "min_level": 3,
+              "max_level": 7
+            }
+          ]
+        }
+      },
+      "revision": "new",
+      "before": {
+        "rate": 0,
+        "mons": []
+      }
+    }
+  ],
+  "images": [],
+  "notes": []
+}

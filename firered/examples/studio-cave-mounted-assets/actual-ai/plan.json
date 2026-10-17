@@ -1,0 +1,19 @@
+{
+  "summary": "在洞穴源地图 (2,2) 放置自制动画预制件，保留语义岩层、水岸、NPC、出口及其他地形。",
+  "operations": [
+    {
+      "tool": "map.mount",
+      "target": "Johto_Azalea_SlowpokeWell_B1F",
+      "args_json": "{\"asset\":\"custom_tile_lights\"}"
+    },
+    {
+      "tool": "map.stamp",
+      "target": "Johto_Azalea_SlowpokeWell_B1F",
+      "args_json": "{\"prefab\":\"custom_tile_lights:three_lights\",\"x\":2,\"y\":2}"
+    }
+  ],
+  "notes": [
+    "放置按素材名称存储；保存并构建后播放动画。",
+    "仅提供可审阅方案，未写文件。当前文档注明洞穴语义源图不支持挂载此类自制图块，须以编辑器预览校验结果为准。"
+  ]
+}

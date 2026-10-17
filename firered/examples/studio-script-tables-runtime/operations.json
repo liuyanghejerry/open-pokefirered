@@ -1,0 +1,69 @@
+{
+  "operations": [
+    {
+      "tool": "map.create",
+      "target": "Custom_ScriptFlow",
+      "args_json": "{\"template\": \"PalletTown\", \"width\": 8, \"height\": 8, \"fill\": 12289}"
+    },
+    {
+      "tool": "text.create",
+      "target": "Studio_Flow_Text",
+      "args_json": "{\"value\": \"The new flow works.$\"}"
+    },
+    {
+      "tool": "text.create",
+      "target": "Studio_Flow_Wrong",
+      "args_json": "{\"value\": \"Wrong branch.$\"}"
+    },
+    {
+      "tool": "script.program",
+      "target": "Studio_Flow_Runtime",
+      "args_json": "{\"stmts\": {\"Studio_Flow_Runtime\": [[\"lock\", []], [\"faceplayer\", []], [\"setvar\", [\"VAR_STUDIO_FLOW\", \"2\"]], [\"call\", [\"Studio_Flow_Runtime_Add\"]], [\"goto_if_eq\", [\"VAR_STUDIO_FLOW\", \"5\", \"Studio_Flow_Runtime_Done\"]], [\"msgbox\", [\"Studio_Flow_Wrong\", \"MSGBOX_DEFAULT\"]], [\"release\", []], [\"end\", []]], \"Studio_Flow_Runtime_Add\": [[\"addvar\", [\"VAR_STUDIO_FLOW\", \"3\"]], [\"return\", []]], \"Studio_Flow_Runtime_Done\": [[\"msgbox\", [\"Studio_Flow_Text\", \"MSGBOX_DEFAULT\"]], [\"setflag\", [\"FLAG_STUDIO_FLOW\"]], [\"release\", []], [\"end\", []]]}}"
+    },
+    {
+      "tool": "script.rename-label",
+      "target": "Studio_Flow_Runtime",
+      "args_json": "{\"old\": \"Studio_Flow_Runtime_Add\", \"new\": \"Studio_Flow_Runtime_Increment\"}"
+    },
+    {
+      "tool": "script.rename-label",
+      "target": "Studio_Flow_Runtime",
+      "args_json": "{\"old\": \"Studio_Flow_Runtime_Done\", \"new\": \"Studio_Flow_Runtime_Finished\"}"
+    },
+    {
+      "tool": "script.program",
+      "target": "map-scripts:Studio_Flow_Load",
+      "args_json": "{\"stmts\": {\"Studio_Flow_Load\": [[\"setvar\", [\"VAR_STUDIO_LOAD\", \"11\"]], [\"end\", []]]}}"
+    },
+    {
+      "tool": "map.bind-script",
+      "target": "Custom_ScriptFlow",
+      "args_json": "{\"tag\": \"on_load\", \"script\": \"Studio_Flow_Load\"}"
+    },
+    {
+      "tool": "script.program",
+      "target": "trigger-scripts:Studio_Flow_Step",
+      "args_json": "{\"stmts\": {\"Studio_Flow_Step\": [[\"setvar\", [\"VAR_STUDIO_STEP\", \"55\"]], [\"end\", []]]}}"
+    },
+    {
+      "tool": "event.create",
+      "target": "Custom_ScriptFlow",
+      "args_json": "{\"kind\": \"trigger\", \"x\": 3, \"y\": 5, \"script\": \"Studio_Flow_Step\"}"
+    },
+    {
+      "tool": "script.program",
+      "target": "trigger-scripts:Studio_Flow_Sign",
+      "args_json": "{\"stmts\": {\"Studio_Flow_Sign\": [[\"setvar\", [\"VAR_STUDIO_SIGN\", \"77\"]], [\"end\", []]]}}"
+    },
+    {
+      "tool": "event.create",
+      "target": "Custom_ScriptFlow",
+      "args_json": "{\"kind\": \"sign\", \"x\": 6, \"y\": 5, \"script\": \"Studio_Flow_Sign\"}"
+    },
+    {
+      "tool": "npc.create",
+      "target": "Custom_ScriptFlow",
+      "args_json": "{\"local_id\": \"LOCALID_FLOW\", \"graphics_id\": \"OBJ_EVENT_GFX_BOY\", \"x\": 3, \"y\": 3, \"script\": \"Studio_Flow_Runtime\"}"
+    }
+  ]
+}

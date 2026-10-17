@@ -1,0 +1,1 @@
+请精修当前尚未保存的花朵地图动画 ai_flower_animation。只用两项工具操作：assets.paint-sprite，sprite=animation，frame=1，color=14，rect=[2,3,4,5]；随后 assets.bind-tileset-animation，slot=general/Flower，sprite=animation。target都是 ai_flower_animation。保留第0帧索引7已手改为13的像素、其余帧、全部配色及元数据。不写文件，只返回可审阅方案。notes说明游戏保留地图调色板和原生节奏，编辑器配色与FPS仅预览。

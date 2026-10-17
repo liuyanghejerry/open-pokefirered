@@ -1,0 +1,261 @@
+{
+  "summary": "复制十六种存储盒壁纸，仅将各自主调色板索引1改为#2468ac，并按指定层序绑定。",
+  "operations": [
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_wallpaper_forest",
+      "args_json": "{\"slot\":\"storage_wallpaper_forest\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_wallpaper_forest",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_wallpaper_forest",
+      "args_json": "{\"slot\":\"storage_wallpaper_forest\",\"prefabs\":[\"screen_layer_0\",\"screen_layer_1\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_wallpaper_city",
+      "args_json": "{\"slot\":\"storage_wallpaper_city\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_wallpaper_city",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_wallpaper_city",
+      "args_json": "{\"slot\":\"storage_wallpaper_city\",\"prefabs\":[\"screen_layer_0\",\"screen_layer_1\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_wallpaper_desert",
+      "args_json": "{\"slot\":\"storage_wallpaper_desert\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_wallpaper_desert",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_wallpaper_desert",
+      "args_json": "{\"slot\":\"storage_wallpaper_desert\",\"prefabs\":[\"screen_layer_0\",\"screen_layer_1\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_wallpaper_savanna",
+      "args_json": "{\"slot\":\"storage_wallpaper_savanna\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_wallpaper_savanna",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_wallpaper_savanna",
+      "args_json": "{\"slot\":\"storage_wallpaper_savanna\",\"prefabs\":[\"screen_layer_0\",\"screen_layer_1\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_wallpaper_crag",
+      "args_json": "{\"slot\":\"storage_wallpaper_crag\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_wallpaper_crag",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_wallpaper_crag",
+      "args_json": "{\"slot\":\"storage_wallpaper_crag\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_wallpaper_volcano",
+      "args_json": "{\"slot\":\"storage_wallpaper_volcano\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_wallpaper_volcano",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_wallpaper_volcano",
+      "args_json": "{\"slot\":\"storage_wallpaper_volcano\",\"prefabs\":[\"screen_layer_0\",\"screen_layer_1\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_wallpaper_snow",
+      "args_json": "{\"slot\":\"storage_wallpaper_snow\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_wallpaper_snow",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_wallpaper_snow",
+      "args_json": "{\"slot\":\"storage_wallpaper_snow\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_wallpaper_cave",
+      "args_json": "{\"slot\":\"storage_wallpaper_cave\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_wallpaper_cave",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_wallpaper_cave",
+      "args_json": "{\"slot\":\"storage_wallpaper_cave\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_wallpaper_beach",
+      "args_json": "{\"slot\":\"storage_wallpaper_beach\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_wallpaper_beach",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_wallpaper_beach",
+      "args_json": "{\"slot\":\"storage_wallpaper_beach\",\"prefabs\":[\"screen_layer_0\",\"screen_layer_1\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_wallpaper_seafloor",
+      "args_json": "{\"slot\":\"storage_wallpaper_seafloor\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_wallpaper_seafloor",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_wallpaper_seafloor",
+      "args_json": "{\"slot\":\"storage_wallpaper_seafloor\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_wallpaper_river",
+      "args_json": "{\"slot\":\"storage_wallpaper_river\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_wallpaper_river",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_wallpaper_river",
+      "args_json": "{\"slot\":\"storage_wallpaper_river\",\"prefabs\":[\"screen_layer_0\",\"screen_layer_1\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_wallpaper_sky",
+      "args_json": "{\"slot\":\"storage_wallpaper_sky\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_wallpaper_sky",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_wallpaper_sky",
+      "args_json": "{\"slot\":\"storage_wallpaper_sky\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_wallpaper_stars",
+      "args_json": "{\"slot\":\"storage_wallpaper_stars\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_wallpaper_stars",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_wallpaper_stars",
+      "args_json": "{\"slot\":\"storage_wallpaper_stars\",\"prefabs\":[\"screen_layer_0\",\"screen_layer_1\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_wallpaper_pokecenter",
+      "args_json": "{\"slot\":\"storage_wallpaper_pokecenter\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_wallpaper_pokecenter",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_wallpaper_pokecenter",
+      "args_json": "{\"slot\":\"storage_wallpaper_pokecenter\",\"prefabs\":[\"screen_layer_0\",\"screen_layer_1\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_wallpaper_tiles",
+      "args_json": "{\"slot\":\"storage_wallpaper_tiles\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_wallpaper_tiles",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_wallpaper_tiles",
+      "args_json": "{\"slot\":\"storage_wallpaper_tiles\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "ai_storage_wallpaper_simple",
+      "args_json": "{\"slot\":\"storage_wallpaper_simple\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "ai_storage_wallpaper_simple",
+      "args_json": "{\"palette_index\":0,\"colors\":{\"1\":\"#2468ac\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "ai_storage_wallpaper_simple",
+      "args_json": "{\"slot\":\"storage_wallpaper_simple\",\"prefabs\":[\"screen_layer_0\"]}"
+    },
+    {
+      "tool": "assets.copy-screen",
+      "target": "wallpaper_global_override",
+      "args_json": "{\"slot\": \"storage_bg\"}"
+    },
+    {
+      "tool": "assets.recolor",
+      "target": "wallpaper_global_override",
+      "args_json": "{\"colors\": {\"1\": \"#ac2468\"}}"
+    },
+    {
+      "tool": "assets.bind-screen",
+      "target": "wallpaper_global_override",
+      "args_json": "{\"slot\": \"storage_bg\", \"prefabs\": [\"screen_layer_0\", \"screen_layer_1\", \"screen_layer_2\"]}"
+    }
+  ],
+  "notes": []
+}

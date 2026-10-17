@@ -1,0 +1,155 @@
+{
+  "id": "2bff62c0d2f54b13ae1eefe1ea9f5383",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792099685,
+  "error": null,
+  "usage": {
+    "input_tokens": 193119,
+    "cached_input_tokens": 123008,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 405,
+    "reasoning_output_tokens": 0
+  },
+  "plan": {
+    "summary": "创建 AI_DAMAGE_GUARD，并将 RATTATA 的两个特性槽设为 AI_DAMAGE_GUARD 和 NONE。",
+    "operations": [
+      {
+        "tool": "ability.create",
+        "target": "AI_DAMAGE_GUARD",
+        "args_json": "{\"value\":{\"display\":\"GUARD\",\"description\":\"Boosts Normal and guards low HP.\",\"on_entry\":[],\"damage_rules\":[{\"direction\":\"outgoing\",\"move_type\":\"TYPE_NORMAL\",\"category\":\"physical\",\"hp_at_most_percent\":100,\"multiplier_percent\":150},{\"direction\":\"incoming\",\"move_type\":\"TYPE_NORMAL\",\"category\":\"physical\",\"hp_at_most_percent\":50,\"multiplier_percent\":50}]}}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "species:RATTATA",
+        "args_json": "{\"path\":[\"abilities\"],\"value\":[\"AI_DAMAGE_GUARD\",\"NONE\"]}"
+      }
+    ],
+    "notes": [
+      "仅提出两个操作，未写入文件；不设置能力等级变化或回血。"
+    ]
+  },
+  "proposal": {
+    "summary": "创建 AI_DAMAGE_GUARD，并将 RATTATA 的两个特性槽设为 AI_DAMAGE_GUARD 和 NONE。",
+    "drafts": [
+      {
+        "table": "abilities",
+        "id": "AI_DAMAGE_GUARD",
+        "value": {
+          "display": "GUARD",
+          "description": "Boosts Normal and guards low HP.",
+          "on_entry": [],
+          "damage_rules": [
+            {
+              "direction": "outgoing",
+              "move_type": "TYPE_NORMAL",
+              "category": "physical",
+              "hp_at_most_percent": 100,
+              "multiplier_percent": 150
+            },
+            {
+              "direction": "incoming",
+              "move_type": "TYPE_NORMAL",
+              "category": "physical",
+              "hp_at_most_percent": 50,
+              "multiplier_percent": 50
+            }
+          ]
+        },
+        "revision": "new",
+        "before": null
+      },
+      {
+        "table": "species",
+        "id": "RATTATA",
+        "value": {
+          "name": "RATTATA",
+          "base_hp": 30,
+          "base_atk": 56,
+          "base_def": 35,
+          "base_speed": 72,
+          "base_spatk": 25,
+          "base_spdef": 35,
+          "types": [
+            "TYPE_NORMAL",
+            "TYPE_NORMAL"
+          ],
+          "catch_rate": 255,
+          "exp_yield": 57,
+          "flee_rate": 0,
+          "abilities": [
+            "AI_DAMAGE_GUARD",
+            "NONE"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "FIELD",
+            "FIELD"
+          ],
+          "egg_cycles": 15,
+          "tmhm": [
+            2916302368,
+            8666626
+          ],
+          "cry": "RATTATA"
+        },
+        "revision": "4919722257a5c65e6b911b30797f646bc255a6b1a3e752e2991178f939228d89",
+        "before": {
+          "name": "RATTATA",
+          "base_hp": 30,
+          "base_atk": 56,
+          "base_def": 35,
+          "base_speed": 72,
+          "base_spatk": 25,
+          "base_spdef": 35,
+          "types": [
+            "TYPE_NORMAL",
+            "TYPE_NORMAL"
+          ],
+          "catch_rate": 255,
+          "exp_yield": 57,
+          "flee_rate": 0,
+          "abilities": [
+            "RUN_AWAY",
+            "GUTS"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "FIELD",
+            "FIELD"
+          ],
+          "egg_cycles": 15,
+          "tmhm": [
+            2916302368,
+            8666626
+          ],
+          "cry": "RATTATA"
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "仅提出两个操作，未写入文件；不设置能力等级变化或回血。"
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "complete": true,
+  "scope": "精修素材集保存后的原图对照",
+  "test": "tools/test_studio_image_refinement_browser.cjs",
+  "verified": [
+    "真实隔离服务：草稿转四帧、提取调色板、透明像素、撤销重做、手工编辑、保存和刷新",
+    "重新打开来源草稿，显示原始帧元数据，关闭网格后像素准确",
+    "下载 PNG 字节与原图相同，查看对照不改变已保存精修素材",
+    "截图检查后修正小尺寸原图显示，侧栏放大且保留像素边缘"
+  ],
+  "screenshot": "reference.png",
+  "limitations": [
+    "合成四色样板；此次未发起图像生成请求"
+  ]
+}

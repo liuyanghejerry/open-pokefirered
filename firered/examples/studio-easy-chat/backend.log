@@ -1,0 +1,41 @@
+.E..E.
+======================================================================
+ERROR: test_edit_append_hide_and_historical_aliases (test_studio_easy_chat.ChatTests.test_edit_append_hide_and_historical_aliases)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_easy_chat.py", line 20, in test_edit_append_hide_and_historical_aliases
+    original=(self.root/'assets/easy_chat/words.json').read_bytes();r=studio.read_record('easy-chat','GREETINGS');r['value']['words'][0]='HELLO THERE';r['value']['words'].append('NICE DAY');r['value']['hidden_words']=[1];studio.save_record('easy-chat','GREETINGS',r['value'],r['revision']);r=studio.read_record('easy-chat','GREETINGS');r['value']['words'][0]='WELCOME';studio.save_record('easy-chat','GREETINGS',r['value'],r['revision']);a=studio.studio_easy_chat.library(self.root)['aliases']['GREETINGS'];self.assertEqual(a['APOLOGIZE'],0);self.assertEqual(a['HELLO THERE'],0);self.assertEqual(original,(self.root/'assets/easy_chat/words.json').read_bytes())
+                                                                                                                                                                                                                                                                                                                                                                                 ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 417, in save_record
+    if table=='easy-chat':return studio_easy_chat.save(__import__(__name__),key,value,expected)
+                                 ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_easy_chat.py", line 41, in save
+    validate(studio,key,value,old);p=path(studio.ROOT);raw=p.read_bytes();doc=library(studio.ROOT);aliases=doc.setdefault('aliases',{}).setdefault(key,{})
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_easy_chat.py", line 27, in validate
+    if not isinstance(words,list) or not len(before)<=len(words)<=512 or any(not isinstance(w,str) for w in words) or len(set(words))!=len(words):raise ValueError('短语最多512项，不能重复或缩短；停用请使用隐藏编号')
+                                                                                                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 短语最多512项，不能重复或缩短；停用请使用隐藏编号
+
+======================================================================
+ERROR: test_prior_alias_cannot_be_reused_at_another_slot (test_studio_easy_chat.ChatTests.test_prior_alias_cannot_be_reused_at_another_slot)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_easy_chat.py", line 33, in test_prior_alias_cannot_be_reused_at_another_slot
+    r=studio.read_record('easy-chat','GREETINGS');r['value']['words'][0]='WELCOME';studio.save_record('easy-chat','GREETINGS',r['value'],r['revision']);r=studio.read_record('easy-chat','GREETINGS');r['value']['words'][1]='APOLOGIZE'
+                                                                                   ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 417, in save_record
+    if table=='easy-chat':return studio_easy_chat.save(__import__(__name__),key,value,expected)
+                                 ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_easy_chat.py", line 41, in save
+    validate(studio,key,value,old);p=path(studio.ROOT);raw=p.read_bytes();doc=library(studio.ROOT);aliases=doc.setdefault('aliases',{}).setdefault(key,{})
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_easy_chat.py", line 27, in validate
+    if not isinstance(words,list) or not len(before)<=len(words)<=512 or any(not isinstance(w,str) for w in words) or len(set(words))!=len(words):raise ValueError('短语最多512项，不能重复或缩短；停用请使用隐藏编号')
+                                                                                                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 短语最多512项，不能重复或缩短；停用请使用隐藏编号
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.187s
+
+FAILED (errors=2)

@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "change": "Cave water can close a southern edge against flat ground or void; adjacent raised rock retains its own cap. Only bank foreground is flipped; animated water retains orientation and hardware indices.",
+  "verification": [
+    "11 authoring tests passed, including preview/export agreement, upper support and water animation isolation",
+    "Actual browser on local 8081: paint water at (2,2), preview, undo/redo, corner samples, save payload; HTTP save intercepted to preserve project",
+    "Viewed current cave and rotated step/hole samples plus L-shaped flat-bank preview",
+    "Periodic outside border: 4 tests including flat/void southern banks and repeated-period pixel equality; real isolated HTTP/UI save with flat bank passed"
+  ],
+  "limits": [
+    "Browser proof validates edit and payload, not a newly saved game playthrough",
+    "Synthetic L-shaped pool is a material sample, not approved scene layout",
+    "ImageGen direct integration remains unconfigured"
+  ]
+}

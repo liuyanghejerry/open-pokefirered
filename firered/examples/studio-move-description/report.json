@@ -1,0 +1,20 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Native/custom move description field integrated into move form and actual Codex create/patch, width/glyph validation, saved summary/relearner consumers.",
+  "source_game_data_unchanged": true,
+  "verification": {
+    "backend_tests": 50,
+    "native_summary_data_tests": 1,
+    "compiled_runtime_tests": 3,
+    "actual_codex": "ai/report.json",
+    "browser": "browser-final/report.json",
+    "runtime": "runtime-render/report.json",
+    "current_build": "current-build/report.json"
+  },
+  "limits": [
+    "Only native font supported; up to four lines with 108-pixel maximum per line.",
+    "Relearner rendering path is verified; full relearning story and all background parity are not asserted.",
+    "Does not complete all game content authoring requirements."
+  ]
+}

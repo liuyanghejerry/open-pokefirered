@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "preview_validated": true,
+  "source_content_unchanged": true,
+  "draft_count": 6,
+  "scope": "Real Codex generates two maps, dialogue, NPC, sign, conditional trigger and reciprocal warps. Backend preview verifies the proposal. This check does not apply/save the plan or execute it in game."
+}

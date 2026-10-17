@@ -1,0 +1,30 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Studio native Codex ImageGen draft generation and manual pixel refinement",
+  "backend_tests": 22,
+  "live_ui": "final-ui/report.json",
+  "main_ui": "main-smoke.json",
+  "native_workspace": {
+    "pid": 2958801,
+    "workspace_outside_checkout": true,
+    "workspace_write_scope": "isolated task directory",
+    "sandbox": "workspace-write",
+    "ephemeral": true
+  },
+  "verification": [
+    "Actual new native managed PNG SHA-256 matched, alpha preserved",
+    "Nine-frame OW import and manual pixel edit / undo / redo",
+    "Original PNG unchanged, source game assets unchanged",
+    "Cancellation, timeout including ignored SIGTERM, previous draft retention, unavailable feature and failure without API fallback",
+    "Manual PNG import regression"
+  ],
+  "limits": [
+    "Feature availability alone does not prove login, network or remaining image quota",
+    "Generated visual quality and per-frame alignment still require manual review",
+    "Image-only proposal was deterministic; generation itself used the actual native Codex tool",
+    "No automatic pixel refinement, formal asset binding or game content save",
+    "Generation tests ran in owned disposable projects, main server smoke was read-only"
+  ],
+  "official_reference": "https://learn.chatgpt.com/docs/image-generation"
+}

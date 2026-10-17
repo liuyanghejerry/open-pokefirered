@@ -1,0 +1,362 @@
+{
+  "drafts": [
+    {
+      "table": "texts",
+      "id": "Studio_Mon_Received",
+      "value": "Your new friend is ready.$",
+      "revision": "new"
+    },
+    {
+      "table": "scripts",
+      "id": "Studio_Context_B",
+      "value": {
+        "gap": null,
+        "runnable": true,
+        "stmts": {
+          "Studio_Context_B": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "msgbox",
+              [
+                "Studio_Context_B_Text",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      },
+      "revision": "new"
+    },
+    {
+      "table": "texts",
+      "id": "Studio_Mon_Full",
+      "value": "Make room for a friend.$",
+      "revision": "new"
+    },
+    {
+      "table": "texts",
+      "id": "Studio_Mon_After",
+      "value": "We already met.$",
+      "revision": "new"
+    },
+    {
+      "table": "scripts",
+      "id": "Studio_Mon_Gift",
+      "value": {
+        "gap": null,
+        "runnable": true,
+        "studio_flow": true,
+        "stmts": {
+          "Studio_Mon_Gift": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "goto_if_set",
+              [
+                "FLAG_STUDIO_MON_GIFT_EF92936DD52CF4CC45AD569B",
+                "Studio_Mon_Gift_Already"
+              ]
+            ],
+            [
+              "givemon",
+              [
+                "SPECIES_EEVEE",
+                "25",
+                "ITEM_POTION"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "2",
+                "Studio_Mon_Gift_Full"
+              ]
+            ],
+            [
+              "setflag",
+              [
+                "FLAG_STUDIO_MON_GIFT_EF92936DD52CF4CC45AD569B"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "1",
+                "Studio_Mon_Gift_Boxed"
+              ]
+            ],
+            [
+              "msgbox",
+              [
+                "Studio_Mon_Received",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "Studio_Mon_Gift_Boxed": [
+            [
+              "msgbox",
+              [
+                "Studio_Mon_Boxed",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "Studio_Mon_Gift_Already": [
+            [
+              "msgbox",
+              [
+                "Studio_Mon_After",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "Studio_Mon_Gift_Full": [
+            [
+              "msgbox",
+              [
+                "Studio_Mon_Full",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      },
+      "revision": "new"
+    },
+    {
+      "table": "texts",
+      "id": "Studio_Mon_Boxed",
+      "value": "Your friend went to the PC.$",
+      "revision": "new"
+    },
+    {
+      "table": "texts",
+      "id": "Studio_Context_B_Text",
+      "value": "Edited beside the map.$",
+      "revision": "new"
+    },
+    {
+      "table": "maps",
+      "id": "Custom_Mon_Gift",
+      "value": {
+        "template_map": "PalletTown",
+        "width": 12,
+        "height": 10,
+        "blocks": [
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289
+        ],
+        "extra": [],
+        "custom_tilesets": [],
+        "metatiles": [],
+        "border_fill": 12289,
+        "tileset": "e9c58d33ab40311851ce32826957258799fd8fd8f6bf4c308ab2efe449f28040",
+        "events_json": "{\"objects\": [], \"warps\": [], \"coord_events\": [], \"bg_events\": [], \"connections\": []}"
+      },
+      "revision": "new"
+    },
+    {
+      "table": "events",
+      "id": "Custom_Mon_Gift",
+      "value": {
+        "objects": [
+          {
+            "local_id": "LOCALID_MON_GIFT",
+            "object_id": 1,
+            "type": "object",
+            "graphics_id": "OBJ_EVENT_GFX_BOY",
+            "x": 5,
+            "y": 4,
+            "elevation": 3,
+            "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+            "movement_range_x": 0,
+            "movement_range_y": 0,
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "trainer_sight_or_berry_tree_id": "0",
+            "script": "Studio_Context_B",
+            "flag": "0"
+          }
+        ],
+        "warps": [],
+        "coord_events": [],
+        "bg_events": [],
+        "connections": []
+      },
+      "revision": "new"
+    }
+  ]
+}

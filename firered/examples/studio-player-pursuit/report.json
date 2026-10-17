@@ -1,0 +1,39 @@
+{
+  "complete": true,
+  "scope": "Single battle player Pursuit against enemy trainer voluntary switch; move-lock selection, one attack, outgoing faint experience, planned incoming replacement and entry effects.",
+  "changes": [
+    "Separates enemy switch decision from replacement so player interception can resolve against the outgoing enemy.",
+    "Resolves selected player move locks before deciding interception; sleep/freeze/Truant counter gate retained.",
+    "Enemy switch consumes its action; does not also use an item or attack.",
+    "Enemy voluntary replacement uses the shared spikes/faint walk and switch-in ability processing.",
+    "Interception knockout defers automatic enemy replacement to the already selected switch."
+  ],
+  "verification": {
+    "targeted_log": "../../target/player-pursuit-tests-v2.log",
+    "targeted_passed": 4,
+    "battle_regression": {
+      "log": "../../target/player-pursuit-regression.log",
+      "passed": 589,
+      "failed": 0,
+      "ignored": 3
+    },
+    "actual_codex_ability_runtime": {
+      "report": "ability-runtime/report.json",
+      "test_log": "ability-runtime/test.log",
+      "passed": 8,
+      "includes": "player_pursuit_preserves_authored_enemy_entry_and_turn_end: saved actual-Codex ability, with outgoing enemy surviving or fainting."
+    },
+    "current_build": "current-build/report.json",
+    "screenshots_inspected": [
+      "current-build/johto-preview.png",
+      "current-build/firered-boot.png"
+    ]
+  },
+  "test_fixture_correction": "Initial forced-switch fixtures gave the bench only Splash, so AI correctly selected no suitable replacement. Updated to legal damaging bench moves and assertions proving actual switch/interception order.",
+  "limits": [
+    "Double-battle interception remains unverified.",
+    "Battle rendering of the entire switch choreography is not covered by these native state/step tests; browser smoke covers build/startup, movement and checkpoint refresh.",
+    "Existing Truant action/loaf alternation still needs the separate check recorded in capability-gaps.json."
+  ],
+  "completion_boundary": "Only the single-battle player interception and enemy replacement scope described here is complete; global editor/game capability audit remains open."
+}

@@ -1,0 +1,40 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Retire saved authored audio from manual editor or actual Codex, with effective-reference migration, reserved identities, sample file removal, conflicts and rollback.",
+  "evidence": [
+    "backend-delivery.log",
+    "edit-regression.log",
+    "ai/report.json",
+    "runtime-ai/report.json",
+    "browser-final/report.json",
+    "browser-ai/report.json",
+    "current-build/report.json",
+    "current-build-latest/report.json"
+  ],
+  "backend_tests": 11,
+  "audio_edit_regressions": 10,
+  "compiled_runtime_tests": 2,
+  "verified": [
+    "Unused WAV removed while name/number are permanently reserved; new imports never reuse deleted IDs.",
+    "Effective map settings, species cries, symbolic and numeric audio commands checked; same-batch final migration supported. Fade speed arguments are not audio references.",
+    "Save rejects changed samples and references added after preview. Direct catalog failure and later batch failure restore samples, catalog and map migration.",
+    "Actual Codex unchanged four-operation migration/removal plan saves atomically without changing remaining audio or original project assets.",
+    "Live manual deletion preview/save/refresh and live assistant apply/undo/reapply/save pass without API mocks.",
+    "Compiled game rejects playback of deleted IDs, retains surviving music ID and PCM, and consumes migrated map music and native cry."
+  ],
+  "visual_review": [
+    "browser-final/delete-preview.png",
+    "browser-ai/ai-deletion.png",
+    "current-build/firered-boot.png",
+    "current-build/johto-preview.png",
+    "current-build-latest/firered-boot.png",
+    "current-build-latest/johto-preview.png"
+  ],
+  "limits": [
+    "Only saved Studio-authored audio can be removed; native global audio replacement remains incomplete.",
+    "Static scanning recognizes symbolic audio names and numeric arguments of known song/effect commands. Dynamic arithmetic IDs and custom external engine references require manual review.",
+    "Legacy save data is not rewritten; deleted IDs are reserved rather than reassigned."
+  ],
+  "native_binding_followup": "../studio-audio-bindings/report.json"
+}

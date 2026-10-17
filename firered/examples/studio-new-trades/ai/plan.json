@@ -1,0 +1,14 @@
+{
+  "summary": "以 trades:8 为模板新增交换 9（INGAME_TRADE_STUDIO），收到 PIKACHU，请求 RATTATA，昵称 SPARK，原训练家 ALICE。",
+  "operations": [
+    {
+      "tool": "trade.create",
+      "target": "9",
+      "args_json": "{\"template\":\"8\",\"name\":\"INGAME_TRADE_STUDIO\",\"changes\":{\"species\":\"PIKACHU\",\"requested_species\":\"RATTATA\",\"nickname\":\"SPARK\",\"ot_name\":\"ALICE\"}}"
+    }
+  ],
+  "notes": [
+    "已读取交换表及模板；编号 9 和新标识均未占用。",
+    "其余资料继承模板，现有记录及编号保持不变；仅生成方案，未写入文件。"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Real worker reads and patches two type-chart rows; unchanged plan saves atomically, only FIRE\u2192GRASS and WATER\u2192FIRE differ; source untouched. Runtime evidence separate."
+}

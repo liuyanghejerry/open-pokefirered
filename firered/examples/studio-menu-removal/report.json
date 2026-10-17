@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "backend_tests": 8,
+  "browser": "browser/report.json",
+  "real_codex": "ai/report.json",
+  "scope": "Custom menu removal via manual UI and record.remove; native IDs protected, remaining IDs preserved, final-batch script references checked, failed writes roll back.",
+  "limits": "Script symbolic and literal numeric/hex menu parameters checked; engine symbolic references checked. Arbitrary engine numeric calls and dynamically computed IDs are not proven safe.",
+  "general_deletion_regression_tests": 6
+}

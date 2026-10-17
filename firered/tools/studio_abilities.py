@@ -114,3 +114,26 @@ def rename(root,state,old,new):
 
 def delete(root,state,id,replacement):
     return _migrate(root,state,id,replacement,remove=True)
+
+
+# Transaction authoring and record editors retain independent validated APIs.
+def __getattr__(name):
+    import studio_abilities_records as records
+    return getattr(records,name)
+
+_transaction_path = path
+def path(*args, **kwargs):
+    import studio_abilities_records as records
+    if bool(args) and hasattr(args[0], 'ROOT'):
+        return records.path(*args, **kwargs)
+    return _transaction_path(*args, **kwargs)
+
+_transaction_validate = validate
+def validate(*args, **kwargs):
+    import studio_abilities_records as records
+    if len(args)>=3 and isinstance(args[2],dict) and 'on_entry' in args[2] and not hasattr(args[0],'ROOT'):
+        from types import SimpleNamespace
+        return records.validate(SimpleNamespace(ROOT=args[0]),args[1],args[2],**kwargs)
+    if bool(args) and hasattr(args[0], 'ROOT'):
+        return records.validate(*args, **kwargs)
+    return _transaction_validate(*args, **kwargs)

@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Actual Codex browser-only new map/NPC/gift plus manual pending dialogue: map inspector resolves unsaved links, binds existing pending script, apply/undo/reapply updates linked texts, inline text edit, explicit workspace save from context and reload.",
+  "source_assets_unchanged": true
+}

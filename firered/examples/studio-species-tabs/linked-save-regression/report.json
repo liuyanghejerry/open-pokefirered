@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "errors": [],
+  "model_called": false,
+  "scope": "Real species/growth/dex grouped proposal; AI growth/dex links route to integrated species page; stats-first composite rebase, separate saves finish proposal; growth-first preserves dirty stats while merging machine bits; reload and save.",
+  "source_assets_unchanged": true
+}

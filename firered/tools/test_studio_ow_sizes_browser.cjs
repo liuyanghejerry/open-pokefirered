@@ -1,0 +1,7 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch(),page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));try{
+await page.goto((process.env.STUDIO_URL||'http://127.0.0.1:8081')+'/studio/');await page.getByRole('button',{name:'像素素材',exact:true}).click();await page.locator('#px-new-bundle').click();await page.locator('#px-kind').selectOption('sprites');await page.locator('#px-new').click();assert(await page.locator('#px-use').isEnabled());
+await page.locator('#px-height').fill('16');await page.locator('#px-resize').click();assert(await page.locator('#px-use').isEnabled());assert.match(await page.locator('#px-info').innerText(),/16 × 16|16×16/);
+await page.locator('#px-add-frame').click();assert(await page.locator('#px-use').isDisabled());await page.locator('#px-ow').click();assert(await page.locator('#px-use').isEnabled());
+await page.locator('#px-width').fill('32');await page.locator('#px-height').fill('48');await page.locator('#px-resize').click();assert(await page.locator('#px-use').isEnabled());assert.match(await page.locator('#px-info').innerText(),/32 × 48|32×48/);assert.deepEqual(errors,[]);console.log('OW UI: 16x32 and 16x16 static, 16x16 nine-frame enabled; 32x48 nine-frame enabled; two frames excluded. Local drafts only, no saves.');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1);});

@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "errors": [],
+  "blocked_write_attempts": [],
+  "source_record_unchanged": true,
+  "scope": "Primary8081 fresh-browser temporary cave snapshot; unused mount removal/undo/redo and empty list, no source save."
+}

@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Actual Codex region placement promotes full staged entry/gift/trainer/species/move/item scene; full Studio apply/undo/reapply/group save/reload preserves unrelated new item and dirty native potion drafts.",
+  "source_assets_unchanged": true,
+  "unrelated_native_item_unchanged": true
+}

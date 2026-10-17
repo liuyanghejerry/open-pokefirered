@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-move-display/ai/result.json",
+  "scope": "Actual Codex saved display names through native fallback, summary/relearner glyph pixels, single/double battle announcements with immutable move identities."
+}

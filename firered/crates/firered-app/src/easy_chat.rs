@@ -1584,6 +1584,19 @@ fn blit(
     }
 }
 
+// PrintECFields / ECInterfaceCmd_02 advance by glyph widths plus CLEAR 17 pixels.
+fn field_x(chat: &EasyChat, col: i32, row: i32) -> i32 {
+    let mut x=FRAME_LEFT*8+17;
+    for c in 0..col {
+        let width=match chat.field_text((row*COLUMNS+c) as usize) {
+            Some(text)=>text_width(text),
+            None=>7*firered_data::LatinFont::width(0x09) as i32,
+        };
+        x+=width+17;
+    }
+    x
+}
+
 /// The screen: chrome, windows, frame, menus and the bottom box.
 pub fn draw(fb: &mut FrameBuffer, chat: &EasyChat) {
     if let Some(graphics) = &chat.native_graphics {
@@ -1626,10 +1639,10 @@ fn draw_legacy(fb: &mut FrameBuffer, chat: &EasyChat) {
                     break;
                 }
                 let word = chat.field_text(index);
-                // `PrintECFields` prints a row at the window's (0, row * 16 + 2);
-                // `sText_Clear17` = {CLEAR 17} puts the second word at x 17*8.
-                let x = rect.0 + col * 17 * 8;
-                let y = rect.1 + row * 16 + 2;
+                // PrintECFields starts each row with a 17-pixel clear, then
+                // appends each word and another 17-pixel clear.
+                let x = field_x(chat,col,row);
+                let y = rect.1 + row * 16;
                 match word {
                     Some(word) => {
                         battle::draw_text_shadow_ls(fb, x, y, word, ink, shadow, 0);
@@ -1644,11 +1657,11 @@ fn draw_legacy(fb: &mut FrameBuffer, chat: &EasyChat) {
                 }
             }
         }
-        // The ▶ on the current field: `sSpriteTemplate_TriangleCursor` at
-        // (left * 8 + 13, (top + 1 + row) * 8 + 1), one row per field row.
+        // ECInterfaceCmd_02 puts the 8x8 cursor centre four pixels before
+        // the word, with a 16-pixel row pitch.
         if chat.stage == Stage::Field {
-            let (cx, cy) = (FRAME_LEFT * 8 + 13, (FRAME_TOP + 1 + chat.main_row) * 8 + 1);
-            blit(fb, ec::cursor_triangle(), 8, 8, 8, (0, 0), (cx, cy));
+            let (cx, cy) = (field_x(chat,chat.main_col,chat.main_row)-4, (FRAME_TOP + 1 + chat.main_row*2) * 8 + 1);
+            blit(fb, ec::cursor_triangle(), 8, 8, 8, (0, 0), (cx-4, cy-4));
         }
         // The footer window (4, 11) with "DEL. ALL / CANCEL / OK".
         fill(fb, FOOTER_RECT, white);
@@ -2176,7 +2189,7 @@ mod tests {
         draw(&mut fb, &chat);
         // The field window (24, 0) 192x80 is palette 11's white; the chrome
         // outside it is the pale grid (`window.png`'s own colours).
-        assert_eq!(at(&fb, 120, 40), [255, 255, 255], "the field box");
+        assert_eq!(at(&fb, 190, 40), [255, 255, 255], "the field box beyond the word slots");
         assert_ne!(at(&fb, 120, 100), [255, 255, 255], "the chrome below it");
         // The frame's ring: the left edge tile at x = (left - 1) * 8 = 16 is
         // the orange frame art, the middle tile (index 0) is transparent.

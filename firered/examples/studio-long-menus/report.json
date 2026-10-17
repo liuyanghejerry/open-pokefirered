@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "runtime": "runtime/report.json",
+  "browser": "browser/report.json",
+  "build": "build-report.json",
+  "short_menu_regression": "short-menu-regression.log",
+  "visual_review": "First and last selections: eight visible rows, full text and bottom border, 120px window. Browser Johto canvas renders normally.",
+  "scope": "Vertical menus longer than eight rows scroll with selection. All twelve saved script.menu outcomes and B cancellation tested via actual game input; branch result, text and lock release verified. Existing short menu geometry unchanged.",
+  "limits": "Grid menus and all native menu variants not exhaustively retested. Browser smoke uses normal Johto map; isolated native runtime exercises long menu."
+}

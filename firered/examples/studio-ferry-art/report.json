@@ -1,0 +1,103 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Editable native Seagallop boat, wake and directional sea artwork/layouts, actual AI authoring and runtime consumers.",
+  "sources": {
+    "ferry_boat": [
+      64,
+      40,
+      1
+    ],
+    "ferry_wake": [
+      32,
+      32,
+      4
+    ],
+    "ferry_water": {
+      "tiles": 48,
+      "palettes": 1,
+      "layouts": [
+        "wb_tilemap",
+        "eb_tilemap"
+      ],
+      "layout_dimensions": [
+        32,
+        32
+      ]
+    },
+    "catalog_total": 134
+  },
+  "implementation": [
+    "Whole-frame boat and wake editing preserves native indexed tile order and independent palettes.",
+    "Both sea layouts can be painted, picked, restored, saved and reloaded, including the final corner.",
+    "Native water palette bank 4 is normalized to editor bank 0 without changing visual colors; flips and native tile IDs remain.",
+    "Sea index zero is opaque and editable.",
+    "Runtime uses complete six-pixel scrolling and authored/native background flips.",
+    "Boat and wake mirror across the complete sprite width, rather than within individual tiles.",
+    "Native fallback, timing, routes and scene transitions retained.",
+    "Scripted crossing owns its fade clock before the overlay early return; arrival hands fade-in back to the field, clearing inherited black script fade."
+  ],
+  "verification": {
+    "ui_art_backend": 7,
+    "ui_tiles_backend": 9,
+    "catalog_backend": 5,
+    "native_seagallop_app": 2,
+    "native_harbor_script_app": 1,
+    "native_seagallop_data": 3,
+    "native_studio_decoders": 3,
+    "native_scope": "Separate filtered suites, not a unique aggregate count.",
+    "actual_codex": {
+      "operations": 11,
+      "report": "ai-v2/report.json",
+      "proposal_saved_unchanged": true,
+      "source_assets_unchanged": true
+    },
+    "saved_runtime": {
+      "passed": 5,
+      "report": "runtime-v3/report.json",
+      "frame_comparisons": 26,
+      "pixels_per_frame": 38400,
+      "coverage": [
+        "Saved native tiles and independent palettes, complete east/west layouts",
+        "Thirteen times each direction including six-pixel sub-tile scrolling, whole-sprite mirrors, wave spawn order, clipping and background flip bits",
+        "All four source wake frames rendered separately",
+        "Native Five Island sailor script, destination list, Three Island crossing, arrival and control release",
+        "Actual NPC dialogue/input/walking smoke",
+        "Full FireRedGame.draw during native scripted crossing equals independent saved frame; arrival has visible pixels and cleared fade state."
+      ]
+    },
+    "browser": "browser/report.json",
+    "browser_scope": "Real copy APIs, frame/pixel guards and erase/undo, both full layouts, far corner and undo, Python-validated mock saves, reload canvas pixel and selection verification.",
+    "catalog_browser": "../studio-art-sources/browser/report.json",
+    "current_build": "current-build-v3/report.json",
+    "visual_inspection": [
+      "browser/layout.png",
+      "browser/editor.png",
+      "runtime/crossing-0-40.png",
+      "runtime/crossing-1-40.png",
+      "runtime-v3/script-crossing.png",
+      "runtime-v3/arrived.png",
+      "current-build-v3/firered-boot.png",
+      "current-build-v3/johto-preview.png"
+    ]
+  },
+  "initial_failure": {
+    "result": "ai/result.json",
+    "reason": "Native maps use palette bank 4; copying to a one-bank editor representation initially omitted bank normalization. Corrected the source conversion and verified final actual Codex proposal unchanged."
+  },
+  "limits": [
+    "The native crossing uses wake source frames 0–2; source frame 3 is editable/render-tested but not newly added to playback.",
+    "Route IDs, destinations, speed and script behavior are not authored by these artwork bindings.",
+    "Remaining game content and original-game animation parity are not exhaustively verified.",
+    "No deployment, production artwork overwrite or user save edits."
+  ],
+  "visual_regression_found_and_fixed": {
+    "initial_images": [
+      "runtime/script-crossing.png",
+      "runtime/arrived.png"
+    ],
+    "finding": "Both black despite successful routing assertions; isolated scene render checks alone did not prove actual game draw.",
+    "first_handover_attempt": "runtime-v2/report.json; failed because field fade clock does not advance while the overlay early-returns.",
+    "final": "runtime-v3/report.json: actual midpoint equals independent edited art, destination is visibly rendered, fade cleared and controls released."
+  }
+}

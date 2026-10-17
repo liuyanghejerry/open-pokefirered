@@ -1,0 +1,9 @@
+test_invalid_party_no_jobs_or_writes (firered.tools.test_studio_battle_preview_party.BattlePartyPreviewTests.test_invalid_party_no_jobs_or_writes) ... ok
+test_pending_species_at_all_active_slots_and_both_sides (firered.tools.test_studio_battle_preview_party.BattlePartyPreviewTests.test_pending_species_at_all_active_slots_and_both_sides) ... ok
+test_same_species_four_distinct_levels_and_saved_resources (firered.tools.test_studio_battle_preview_party.BattlePartyPreviewTests.test_same_species_four_distinct_levels_and_saved_resources) ... ok
+test_visual_scene_contains_explicit_party_and_validates_it (firered.tools.test_studio_battle_preview_party.BattlePartyPreviewTests.test_visual_scene_contains_explicit_party_and_validates_it) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 8.673s
+
+OK

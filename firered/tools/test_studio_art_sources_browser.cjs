@@ -1,0 +1,28 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+(async()=>{const browser=await chromium.launch(),errors=[];try{
+ const page=await browser.newPage({viewport:{width:1500,height:1000}});page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/api/studio/assets',r=>r.fulfill({json:{tilesets:[]}}));
+ const storage=()=>page.evaluate(()=>JSON.stringify(Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith('firered.studio.pixel.')).sort())));
+ const draft=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('firered.studio.pixel.v1.'+document.querySelector('#px-bundles').value))?.value);
+ const ready=()=>page.waitForFunction(()=>!document.querySelector('#px-native-copy').disabled);
+ await page.goto((process.env.STUDIO_URL||'http://127.0.0.1:8081')+'/studio/');await page.getByRole('button',{name:'像素素材',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('#px-bundles option')&&localStorage.getItem('firered.studio.pixel.active'));
+ const before=await storage();await page.locator('#px-native-open').click();await ready();const sourceCount=await page.locator('#px-native-list option').count();assert(sourceCount>=181);assert.equal(await page.locator('#px-native-list option[value^="screen:mail_"]').count(),12);assert.equal(await page.locator('#px-native-list option[value^="screen:storage_wallpaper_"]').count(),16);
+ await page.getByRole('tab',{name:'窗口边框',exact:true}).click();await page.locator('#px-native-search').fill('user_10');await ready();assert.equal(await page.locator('#px-native-list option').count(),1);
+ assert.equal(await storage(),before,'browsing and previews must not create or alter drafts');
+ await page.locator('#px-native-copy').click();await page.waitForFunction(()=>!document.querySelector('#px-native-dialog').open);
+ let value=await draft();assert.equal(value.sprites[0].id,'user_10');assert.equal(value.sprites[0].width,24);assert.equal(await page.locator('#px-window-slot').inputValue(),'user_10');
+ const copied=await storage();await page.locator('#px-native-open').click();await page.locator('#px-native-search').fill('');
+ await page.getByRole('tab',{name:'界面图标',exact:true}).click();
+ await page.locator('#px-native-list').selectOption('icons:types');await ready();assert.equal(await page.locator('#px-native-label').innerText(),'属性');
+ assert.deepEqual(await page.locator('#px-native-preview').evaluate(i=>[i.naturalWidth,i.naturalHeight]),[128,60]);
+ assert.equal(await storage(),copied);
+ await page.locator('#px-native-search').fill('no_such_source');assert.equal(await page.locator('#px-native-copy').isDisabled(),true);assert.equal(await page.locator('#px-native-preview').isVisible(),false);
+ await page.locator('#px-native-search').fill('');await page.getByRole('tab',{name:'界面图块',exact:true}).click();await page.locator('#px-native-search').fill('摘要');await ready();
+ await page.locator('#px-native-copy').click();await page.waitForFunction(()=>!document.querySelector('#px-native-dialog').open);value=await draft();assert.equal(value.source_resource.ui_tiles,'summary');assert.equal(value.tiles.length,512);assert.equal(await page.locator('#px-ui-tiles-slot').inputValue(),'summary');
+ const rows=await page.locator('#px-bundles option').evaluateAll(o=>o.map(v=>v.value));assert.equal(rows.length>=2,true,'previous source copy remains available as a draft');
+ await page.locator('#px-native-open').click();await page.locator('#px-native-search').fill('');await page.getByRole('tab',{name:'界面图片',exact:true}).click();await page.locator('#px-native-list').selectOption('screen:item_pc_bg');await ready();
+ await page.locator('#px-native-search').fill('存储壁纸');assert.equal(await page.locator('#px-native-list option').count(),16);await page.locator('#px-native-list').selectOption('screen:storage_wallpaper_city');await ready();assert.equal(await page.locator('#px-native-label').innerText(),'存储壁纸 · 城市');assert.deepEqual(await page.locator('#px-native-preview').evaluate(i=>[i.naturalWidth,i.naturalHeight]),[160,144]);
+ const out=process.env.STUDIO_ART_SOURCE_OUTPUT||'firered/examples/studio-art-sources/browser';fs.mkdirSync(out,{recursive:true});await page.screenshot({path:out+'/catalog.png'});
+ await page.locator('#px-native-close').click();assert.deepEqual(errors,[]);fs.writeFileSync(out+'/report.json',JSON.stringify({passed:true,errors,scope:'Real catalog and preview APIs; categories/search, frame-sheet preview, no draft mutation while browsing, native window and summary copies, correct editor controls, previous draft preserved. No saves or game assets modified.'},null,2));console.log('Native art source browser passed.');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

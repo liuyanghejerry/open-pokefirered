@@ -1,0 +1,93 @@
+{
+  "complete": true,
+  "scope": "Seven storage artwork resources editable manually and through actual Codex; bounded feature, not whole-game completion.",
+  "resources": {
+    "screens": {
+      "storage_bg": [
+        240,
+        160
+      ],
+      "storage_pattern": [
+        32,
+        32
+      ],
+      "storage_panel": [
+        64,
+        16
+      ]
+    },
+    "sprites": {
+      "storage_waveform": [
+        16,
+        8,
+        7
+      ],
+      "storage_markings": [
+        32,
+        8,
+        16
+      ],
+      "storage_cursor": [
+        32,
+        32,
+        4
+      ],
+      "storage_shadow": [
+        16,
+        16,
+        1
+      ]
+    }
+  },
+  "evidence": [
+    "ai/report.json",
+    "browser/report.json",
+    "runtime/report.json",
+    "runtime-erased-v2/report.json",
+    "current-build/report.json"
+  ],
+  "native_regression": {
+    "passed": 16,
+    "log": "../../target/storage-native.log"
+  },
+  "backend": {
+    "screens": 6,
+    "icons": 3,
+    "catalog": 5,
+    "catalog_entries": 51,
+    "rust_icon_decoder": 1
+  },
+  "real_codex": {
+    "operations": 21,
+    "saved_original_proposal": true,
+    "source_assets_unchanged": true
+  },
+  "erasure_variant": "Hand-authored assets.replace appended to original AI operations; all seven waveform frames transparent. Runtime recomposition matches saved resources in idle/active states at times 0,1,2,8,16,30. This variant is not attributed to AI generation.",
+  "native_extraction": "Clean background omits waveform overlay indices 5 and 6. Re-adding them reproduces original screen.bin byte-for-byte; provenance in source-provenance.json.",
+  "visual_review": [
+    "browser/editor.png",
+    "runtime/storage-empty.png",
+    "runtime/storage-active.png",
+    "runtime-erased-v2/storage-empty.png",
+    "runtime-erased-v2/storage-active.png",
+    "current-build/firered-boot.png",
+    "current-build/johto-preview.png"
+  ],
+  "limits": [
+    "Marking artwork supports 16 combinations, but current Mon data has no editable marking field; UI uses combination 0.",
+    "Cursor artwork preserves four source frames; current interaction uses 0/1 bounce, grab/place behavior of frames 2/3 not verified.",
+    "Browser save route is mocked and Python-schema validated; actual atomic save and compiled rendering use isolated fixture assets.",
+    "Native box wallpaper/settings remain baked into shared background; no per-box wallpaper authoring claimed.",
+    "No deployment."
+  ],
+  "failed_attempts": [
+    {
+      "log": "../../target/storage-browser.log",
+      "finding": "Initial test clicked disabled single-frame deletion button; corrected to assert disabled. Log now records passing retry."
+    },
+    {
+      "log": "../../target/storage-runtime-erased.log",
+      "finding": "Initial manual derivative used args instead of args_json; corrected before runtime-erased-v2. No runtime executed by failed attempt."
+    }
+  ]
+}

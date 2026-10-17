@@ -1,0 +1,20 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Shared explicit script resource-symbol checks across AI preview, atomic and direct save; manual script suggestions include pending resources and stable trainer identities.",
+  "verification": {
+    "backend_tests": 14,
+    "compiled_actual_codex_scene_tests": 1,
+    "actual_codex": "ai/report.json",
+    "runtime": "runtime/report.json",
+    "browser": "browser-verified/report.json",
+    "current_build": "current-build/report.json",
+    "current_backend": "current-backend.json"
+  },
+  "test_content_not_added_to_source": true,
+  "limits": [
+    "Explicit supported ITEM_/SPECIES_/MOVE_/TRAINER_/MULTICHOICE_ operands and declared text positions only; dynamic variables, numeric IDs, map constants and arbitrary special semantics are not inferred.",
+    "Unmodified legacy native rows are preserved. Independent unrelated script drafts do not participate in another proposal validation.",
+    "Whole-game authoring and exhaustive original engine/story parity remain in progress."
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scenes": 14,
+  "scope": "All 13 supported scene images plus none; actual Codex preserves unsaved page timing and applies exact sequence, durations, grounds, halos, positions and pose intervals in isolated persistent save. Runtime separately verified."
+}

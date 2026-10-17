@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "monitored_source_unchanged": true,
+  "monitored_fixture_unchanged": true,
+  "monitored_directories": [
+    "assets/text",
+    "assets/scripts",
+    "assets/editor",
+    "assets/maps"
+  ],
+  "scope": "Actual Studio worker reads isolated authored content and proposes script.rename; shared backend expands and validates all three drafts. Runtime must consume the unchanged returned plan."
+}

@@ -1,0 +1,555 @@
+{
+  "summary": "Authored water, rod and rock encounters",
+  "drafts": [
+    {
+      "table": "encounters",
+      "id": "VermilionCity",
+      "value": {
+        "rate": 0,
+        "mons": [],
+        "water": {
+          "rate": 100,
+          "mons": [
+            {
+              "species": "HORSEA",
+              "min_level": 17,
+              "max_level": 17
+            },
+            {
+              "species": "HORSEA",
+              "min_level": 17,
+              "max_level": 17
+            },
+            {
+              "species": "HORSEA",
+              "min_level": 17,
+              "max_level": 17
+            },
+            {
+              "species": "HORSEA",
+              "min_level": 17,
+              "max_level": 17
+            },
+            {
+              "species": "HORSEA",
+              "min_level": 17,
+              "max_level": 17
+            }
+          ]
+        },
+        "fishing": {
+          "rate": 100,
+          "mons": [
+            {
+              "species": "MAGIKARP",
+              "min_level": 11,
+              "max_level": 11
+            },
+            {
+              "species": "MAGIKARP",
+              "min_level": 11,
+              "max_level": 11
+            },
+            {
+              "species": "GOLDEEN",
+              "min_level": 22,
+              "max_level": 22
+            },
+            {
+              "species": "GOLDEEN",
+              "min_level": 22,
+              "max_level": 22
+            },
+            {
+              "species": "GOLDEEN",
+              "min_level": 22,
+              "max_level": 22
+            },
+            {
+              "species": "SEAKING",
+              "min_level": 33,
+              "max_level": 33
+            },
+            {
+              "species": "SEAKING",
+              "min_level": 33,
+              "max_level": 33
+            },
+            {
+              "species": "SEAKING",
+              "min_level": 33,
+              "max_level": 33
+            },
+            {
+              "species": "SEAKING",
+              "min_level": 33,
+              "max_level": 33
+            },
+            {
+              "species": "SEAKING",
+              "min_level": 33,
+              "max_level": 33
+            }
+          ]
+        }
+      },
+      "revision": "b4c88d1ff93ae5c590bdb734b5fe0e36d23fb375d98c3f7711a23f03df8933a4",
+      "before": {
+        "rate": 0,
+        "mons": [],
+        "water": {
+          "rate": 1,
+          "mons": [
+            {
+              "species": "TENTACOOL",
+              "min_level": 5,
+              "max_level": 10
+            },
+            {
+              "species": "TENTACOOL",
+              "min_level": 10,
+              "max_level": 20
+            },
+            {
+              "species": "TENTACOOL",
+              "min_level": 20,
+              "max_level": 30
+            },
+            {
+              "species": "TENTACOOL",
+              "min_level": 30,
+              "max_level": 35
+            },
+            {
+              "species": "TENTACOOL",
+              "min_level": 35,
+              "max_level": 40
+            }
+          ]
+        },
+        "fishing": {
+          "rate": 10,
+          "mons": [
+            {
+              "species": "MAGIKARP",
+              "min_level": 5,
+              "max_level": 5
+            },
+            {
+              "species": "MAGIKARP",
+              "min_level": 5,
+              "max_level": 5
+            },
+            {
+              "species": "HORSEA",
+              "min_level": 5,
+              "max_level": 15
+            },
+            {
+              "species": "MAGIKARP",
+              "min_level": 5,
+              "max_level": 15
+            },
+            {
+              "species": "KRABBY",
+              "min_level": 5,
+              "max_level": 15
+            },
+            {
+              "species": "HORSEA",
+              "min_level": 15,
+              "max_level": 25
+            },
+            {
+              "species": "SHELLDER",
+              "min_level": 15,
+              "max_level": 25
+            },
+            {
+              "species": "GYARADOS",
+              "min_level": 15,
+              "max_level": 25
+            },
+            {
+              "species": "HORSEA",
+              "min_level": 25,
+              "max_level": 35
+            },
+            {
+              "species": "PSYDUCK",
+              "min_level": 25,
+              "max_level": 35
+            }
+          ]
+        }
+      }
+    },
+    {
+      "table": "encounters",
+      "id": "CeruleanCave_B1F",
+      "value": {
+        "rate": 7,
+        "mons": [
+          {
+            "species": "KADABRA",
+            "min_level": 58,
+            "max_level": 58
+          },
+          {
+            "species": "DITTO",
+            "min_level": 58,
+            "max_level": 58
+          },
+          {
+            "species": "MAGNETON",
+            "min_level": 55,
+            "max_level": 55
+          },
+          {
+            "species": "PARASECT",
+            "min_level": 55,
+            "max_level": 55
+          },
+          {
+            "species": "GOLBAT",
+            "min_level": 52,
+            "max_level": 52
+          },
+          {
+            "species": "MACHOKE",
+            "min_level": 52,
+            "max_level": 52
+          },
+          {
+            "species": "KADABRA",
+            "min_level": 67,
+            "max_level": 67
+          },
+          {
+            "species": "DITTO",
+            "min_level": 67,
+            "max_level": 67
+          },
+          {
+            "species": "ELECTRODE",
+            "min_level": 64,
+            "max_level": 64
+          },
+          {
+            "species": "PARASECT",
+            "min_level": 64,
+            "max_level": 64
+          },
+          {
+            "species": "GOLBAT",
+            "min_level": 61,
+            "max_level": 61
+          },
+          {
+            "species": "WOBBUFFET",
+            "min_level": 61,
+            "max_level": 61
+          }
+        ],
+        "water": {
+          "rate": 2,
+          "mons": [
+            {
+              "species": "PSYDUCK",
+              "min_level": 40,
+              "max_level": 50
+            },
+            {
+              "species": "GOLDUCK",
+              "min_level": 50,
+              "max_level": 60
+            },
+            {
+              "species": "GOLDUCK",
+              "min_level": 55,
+              "max_level": 65
+            },
+            {
+              "species": "PSYDUCK",
+              "min_level": 50,
+              "max_level": 60
+            },
+            {
+              "species": "PSYDUCK",
+              "min_level": 50,
+              "max_level": 60
+            }
+          ]
+        },
+        "rock_smash": {
+          "rate": 100,
+          "mons": [
+            {
+              "species": "GEODUDE",
+              "min_level": 19,
+              "max_level": 19
+            },
+            {
+              "species": "GEODUDE",
+              "min_level": 19,
+              "max_level": 19
+            },
+            {
+              "species": "GEODUDE",
+              "min_level": 19,
+              "max_level": 19
+            },
+            {
+              "species": "GEODUDE",
+              "min_level": 19,
+              "max_level": 19
+            },
+            {
+              "species": "GEODUDE",
+              "min_level": 19,
+              "max_level": 19
+            }
+          ]
+        },
+        "fishing": {
+          "rate": 20,
+          "mons": [
+            {
+              "species": "MAGIKARP",
+              "min_level": 5,
+              "max_level": 5
+            },
+            {
+              "species": "MAGIKARP",
+              "min_level": 5,
+              "max_level": 5
+            },
+            {
+              "species": "POLIWAG",
+              "min_level": 5,
+              "max_level": 15
+            },
+            {
+              "species": "MAGIKARP",
+              "min_level": 5,
+              "max_level": 15
+            },
+            {
+              "species": "GOLDEEN",
+              "min_level": 5,
+              "max_level": 15
+            },
+            {
+              "species": "POLIWAG",
+              "min_level": 15,
+              "max_level": 25
+            },
+            {
+              "species": "POLIWHIRL",
+              "min_level": 20,
+              "max_level": 30
+            },
+            {
+              "species": "GYARADOS",
+              "min_level": 15,
+              "max_level": 25
+            },
+            {
+              "species": "PSYDUCK",
+              "min_level": 15,
+              "max_level": 25
+            },
+            {
+              "species": "GYARADOS",
+              "min_level": 25,
+              "max_level": 35
+            }
+          ]
+        }
+      },
+      "revision": "b4c88d1ff93ae5c590bdb734b5fe0e36d23fb375d98c3f7711a23f03df8933a4",
+      "before": {
+        "rate": 7,
+        "mons": [
+          {
+            "species": "KADABRA",
+            "min_level": 58,
+            "max_level": 58
+          },
+          {
+            "species": "DITTO",
+            "min_level": 58,
+            "max_level": 58
+          },
+          {
+            "species": "MAGNETON",
+            "min_level": 55,
+            "max_level": 55
+          },
+          {
+            "species": "PARASECT",
+            "min_level": 55,
+            "max_level": 55
+          },
+          {
+            "species": "GOLBAT",
+            "min_level": 52,
+            "max_level": 52
+          },
+          {
+            "species": "MACHOKE",
+            "min_level": 52,
+            "max_level": 52
+          },
+          {
+            "species": "KADABRA",
+            "min_level": 67,
+            "max_level": 67
+          },
+          {
+            "species": "DITTO",
+            "min_level": 67,
+            "max_level": 67
+          },
+          {
+            "species": "ELECTRODE",
+            "min_level": 64,
+            "max_level": 64
+          },
+          {
+            "species": "PARASECT",
+            "min_level": 64,
+            "max_level": 64
+          },
+          {
+            "species": "GOLBAT",
+            "min_level": 61,
+            "max_level": 61
+          },
+          {
+            "species": "WOBBUFFET",
+            "min_level": 61,
+            "max_level": 61
+          }
+        ],
+        "water": {
+          "rate": 2,
+          "mons": [
+            {
+              "species": "PSYDUCK",
+              "min_level": 40,
+              "max_level": 50
+            },
+            {
+              "species": "GOLDUCK",
+              "min_level": 50,
+              "max_level": 60
+            },
+            {
+              "species": "GOLDUCK",
+              "min_level": 55,
+              "max_level": 65
+            },
+            {
+              "species": "PSYDUCK",
+              "min_level": 50,
+              "max_level": 60
+            },
+            {
+              "species": "PSYDUCK",
+              "min_level": 50,
+              "max_level": 60
+            }
+          ]
+        },
+        "rock_smash": {
+          "rate": 50,
+          "mons": [
+            {
+              "species": "GEODUDE",
+              "min_level": 40,
+              "max_level": 50
+            },
+            {
+              "species": "GRAVELER",
+              "min_level": 50,
+              "max_level": 60
+            },
+            {
+              "species": "GRAVELER",
+              "min_level": 55,
+              "max_level": 65
+            },
+            {
+              "species": "GEODUDE",
+              "min_level": 50,
+              "max_level": 60
+            },
+            {
+              "species": "GEODUDE",
+              "min_level": 50,
+              "max_level": 60
+            }
+          ]
+        },
+        "fishing": {
+          "rate": 20,
+          "mons": [
+            {
+              "species": "MAGIKARP",
+              "min_level": 5,
+              "max_level": 5
+            },
+            {
+              "species": "MAGIKARP",
+              "min_level": 5,
+              "max_level": 5
+            },
+            {
+              "species": "POLIWAG",
+              "min_level": 5,
+              "max_level": 15
+            },
+            {
+              "species": "MAGIKARP",
+              "min_level": 5,
+              "max_level": 15
+            },
+            {
+              "species": "GOLDEEN",
+              "min_level": 5,
+              "max_level": 15
+            },
+            {
+              "species": "POLIWAG",
+              "min_level": 15,
+              "max_level": 25
+            },
+            {
+              "species": "POLIWHIRL",
+              "min_level": 20,
+              "max_level": 30
+            },
+            {
+              "species": "GYARADOS",
+              "min_level": 15,
+              "max_level": 25
+            },
+            {
+              "species": "PSYDUCK",
+              "min_level": 15,
+              "max_level": 25
+            },
+            {
+              "species": "GYARADOS",
+              "min_level": 25,
+              "max_level": 35
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "images": [],
+  "notes": []
+}

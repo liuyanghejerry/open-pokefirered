@@ -1,0 +1,41 @@
+{
+  "complete": true,
+  "scope": "Single battle enemy Pursuit intercepting voluntary player switch, integrated with common strike damage/PP and pending replacement ownership.",
+  "changes": [
+    "Uses shared strike damage, crit, spread, PP/Pressure and held-item/ability damage handling.",
+    "Only intercepts a move action with remaining PP; sleep, freeze and the Truant counter veto interception. Enemy item/switch action cannot also intercept.",
+    "Preserves original switch-interception script semantics: no normal attack-canceller or accuracy check; damage multiplier two.",
+    "Defers outgoing knockout replacement to pending switch so it does not send out two backups."
+  ],
+  "verification": {
+    "targeted_log": "../../target/pursuit-tests.log",
+    "targeted_passed": 5,
+    "battle_regression": {
+      "log": "../../target/pursuit-battle-regression.log",
+      "passed": 585,
+      "failed": 0,
+      "ignored": 3
+    },
+    "current_build": "current-build/report.json",
+    "screenshots_inspected": [
+      "current-build/johto-preview.png",
+      "current-build/firered-boot.png"
+    ]
+  },
+  "primary_sources": [
+    {
+      "url": "https://github.com/pret/pokefirered/blob/master/src/battle_script_commands.c",
+      "symbol": "Cmd_jumpifnopursuitswitchdmg"
+    },
+    {
+      "url": "https://github.com/pret/pokefirered/blob/master/data/battle_scripts_1.s",
+      "symbol": "BattleScript_PursuitDmgOnSwitchOut"
+    }
+  ],
+  "limits": [
+    "Player Pursuit intercepting an enemy trainer switch and double-battle interception are not established by this single-battle player-switch test suite.",
+    "The existing Truant mobility implementation needs a separate check of alternating action semantics; its existing test only checks the flag after one turn.",
+    "This is not an exhaustive proof of all move/ability mechanics or entire editor completion."
+  ],
+  "completion_boundary": "Verified only for the explicit single-battle enemy interception scope; broader capability audit remains open."
+}

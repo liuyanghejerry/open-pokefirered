@@ -1,0 +1,11 @@
+准备中
+Codex 正在读取游戏内容并生成方案
+Codex 正在检查地图、素材或游戏记录
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_assistant_hit_ability.py", line 41, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_assistant_hit_ability.py", line 29, in main
+    assert not job.get('error'),job.get('error');assert initial==hashes(root)
+           ^^^^^^^^^^^^^^^^^^^^
+AssertionError: description 需要 1–32 个可显示字符

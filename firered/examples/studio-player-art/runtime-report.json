@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Saved player sheet bindings; every frame matches recolored fixture; game draw_player walk/facing and surf renderer, five field-move toss poses, normal walking verified. Surf entry and full field-move sequence not exercised.",
+  "player_art": true
+}

@@ -1,0 +1,1 @@
+请检查附上的真实秘传技动画预览拼图。这是未保存的室内 PIDGEY 出场，hold_frames 当前为9。请仅把停留时间改为17帧，保留其他参数和素材；用一个 record.patch，target=field-animation:overview，path=["hold_frames"]，value=17。不要写文件，只给可审阅方案。notes中确认你看到的预览场景和宝可梦。

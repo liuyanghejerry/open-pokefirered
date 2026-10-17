@@ -1,0 +1,43 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Read-only animation previews consume current unsaved pixel library and fixed actor art bindings; species resource galleries use draft assets.",
+  "verification": {
+    "backend": {
+      "passed": true,
+      "tests": 15,
+      "evidence": "backend-final.log"
+    },
+    "native_regression": {
+      "passed": true,
+      "icons": 4,
+      "art_related": 24,
+      "evidence": [
+        "native-icons.log",
+        "native-art.log"
+      ]
+    },
+    "draft_browser": "browser-verified/report.json",
+    "main_preview": "main-preview/report.json",
+    "current_build": "current-build/report.json"
+  },
+  "verified": [
+    "Pending front/back bindings produce actual native renderer pixels.",
+    "Unsaved palette edits change rendered pixels, including an existing saved binding.",
+    "Pending grass battle background renders without saving or rebuilding fixture content.",
+    "Clearing art bindings restores native sprite pixels.",
+    "Stale/deleted/missing bound assets and divergent species aliases reject.",
+    "Species resource gallery resolves pending assets with all four requests HTTP 200.",
+    "Main editor actual engine animation, sound, stale response handling and double battle preview pass.",
+    "Current WASM build boots; Johto keyboard movement and refresh checkpoint restoration pass."
+  ],
+  "source_assets_unchanged": true,
+  "content_writes": [],
+  "fixture_art": "Solid diagnostic colors are isolated fixtures, not finished game artwork.",
+  "limits": [
+    "Four fixed existing species; no new actor species or pending stats overlay.",
+    "Shared pixel library accessor covers art consumers, but only front/back/palette/background are visually exercised in this stage.",
+    "Audio cues remain browser elements rather than full battle mixer state.",
+    "No new live model request or autonomous visual feedback loop in this stage."
+  ]
+}

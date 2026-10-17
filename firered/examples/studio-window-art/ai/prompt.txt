@@ -1,0 +1,1 @@
+创建可编辑的普通对话窗口图副本并绑定：使用 assets.copy-window，target 为 ai_window_dialogue，slot 为 dialogue；然后 assets.bind-window 将同一素材集的 dialogue 精灵绑定到 dialogue。只生成这两个操作，不写文件。

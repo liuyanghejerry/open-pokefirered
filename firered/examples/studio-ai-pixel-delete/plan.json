@@ -1,0 +1,19 @@
+{
+  "summary": "删除 pixel_cleanup 的 unused_tile 图块和 animation 精灵的第 2 帧（索引 1）",
+  "operations": [
+    {
+      "tool": "assets.remove-item",
+      "target": "pixel_cleanup",
+      "args_json": "{\"kind\":\"tiles\",\"id\":\"unused_tile\"}"
+    },
+    {
+      "tool": "assets.remove-frame",
+      "target": "pixel_cleanup",
+      "args_json": "{\"sprite\":\"animation\",\"frame\":1}"
+    }
+  ],
+  "notes": [
+    "已通过只读预览校验，未写入文件。",
+    "保留其他素材和调色板；animation 保留原索引 0、2 的帧，顺序不变。"
+  ]
+}

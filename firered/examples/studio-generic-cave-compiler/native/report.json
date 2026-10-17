@@ -1,0 +1,8 @@
+{
+  "passed": false,
+  "source_assets_unchanged": true,
+  "scope": "Independent cave full base/extension packet decoded in native GameMap; exact full-map RGBA, collision, ladder behavior, periodic border and 80 custom animation steps. Existing Studio map data tests also run.",
+  "editor_creation_integrated": false,
+  "actual_codex_creation_verified": false,
+  "whole_game_complete": false
+}

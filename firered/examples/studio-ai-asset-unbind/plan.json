@@ -1,0 +1,18 @@
+{
+  "summary": "将 POTION 图标恢复为原生 potion，并删除素材集 remove_ai_unused。",
+  "operations": [
+    {
+      "tool": "record.patch",
+      "target": "items:POTION",
+      "args_json": "{\"path\":[\"icon\"],\"value\":\"potion\"}"
+    },
+    {
+      "tool": "record.remove",
+      "target": "assets:remove_ai_unused",
+      "args_json": "{}"
+    }
+  ],
+  "notes": [
+    "已读取当前工具定义及两项目标；素材集当前仅被 POTION 图标引用。仅提出上述两项操作，未写入文件。"
+  ]
+}

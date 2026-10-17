@@ -55,8 +55,8 @@ impl Host<'_> {
     pub fn set_shadow(&mut self,b:u8) {
         if self.side(b)==0{return;}let id=self.state.shadow_sprites[usize::from(b)];
         let transformed=self.state.transform_species[usize::from(b)];
-        let species=if transformed==0{self.mon(self.party_mon(b)).species_data()}else{firered_data::Pokedex::shared().native_species_name(transformed).expect("native shadow transformed species")};
-        let (_,elevation)=firered_data::battle_bg::mon_coords(species);
+        let species=if transformed==0{self.mon(self.party_mon(b)).species_data()}else{self.state.species_name(transformed)};
+        let (_,elevation)=firered_data::battle_bg::mon_coords(self.state.graphics_source(species));
         self.sprites.slot_mut(id).callback=if elevation!=0{SpriteFunction::EnemyShadow}else{SpriteFunction::SetInvisible};
     }
     pub fn shadow_sprite_callback(&mut self,id:u8) {
@@ -68,7 +68,7 @@ impl Host<'_> {
         let mon=self.sprites.slot(mon_id);let(x,x2,hidden)=(mon.x,mon.x2,mon.invisible);
         let mut invisible=self.state.battle_animation_active||hidden;
         let species=self.state.transform_species[usize::from(b)];
-        if species!=0&&firered_data::battle_bg::mon_coords(firered_data::Pokedex::shared().native_species_name(species).expect("native shadow transform")).1==0{invisible=true;}
+        if species!=0&&firered_data::battle_bg::mon_coords(self.state.graphics_source(self.state.species_name(species))).1==0{invisible=true;}
         if self.state.behind_substitute[usize::from(b)]{invisible=true;}
         let s=self.sprites.slot_mut(id);s.x=x;s.x2=x2;s.invisible=invisible;
     }

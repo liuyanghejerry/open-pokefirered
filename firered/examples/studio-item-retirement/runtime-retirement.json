@@ -1,0 +1,28 @@
+{
+  "summary": "",
+  "drafts": [
+    {
+      "table": "items",
+      "id": "CUSTOM_RUNTIME_POTION",
+      "value": {
+        "_studio_delete": true
+      },
+      "revision": "2d89b56412601dafbca2e5e23abd0f3022aafd04a5c797015761ee2a9127bf30",
+      "before": {
+        "name": "CUSTOM_RUNTIME_POTION",
+        "display": "Studio Potion",
+        "price": 300,
+        "battle_usage": 1,
+        "item_type": "PARTY_MENU",
+        "field_use_func": "FieldUseFunc_Medicine",
+        "pocket": "ITEMS",
+        "description": "A custom medicine.\nRestores 35 HP.",
+        "heal": 35,
+        "icon": "studio_72756e74696d655f6261675f617274_69636f6e",
+        "behavior": "POTION"
+      }
+    }
+  ],
+  "images": [],
+  "notes": []
+}

@@ -1,0 +1,232 @@
+{
+  "summary": "",
+  "drafts": [
+    {
+      "table": "maps",
+      "id": "Custom_ScriptFlow",
+      "value": {
+        "template_map": "PalletTown",
+        "width": 8,
+        "height": 8,
+        "blocks": [
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289
+        ],
+        "extra": [],
+        "custom_tilesets": [],
+        "metatiles": [],
+        "border_fill": 12289,
+        "tileset": "e9c58d33ab40311851ce32826957258799fd8fd8f6bf4c308ab2efe449f28040",
+        "events_json": "{\"objects\": [], \"warps\": [], \"coord_events\": [], \"bg_events\": [], \"connections\": []}"
+      },
+      "revision": "new",
+      "before": null,
+      "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAB/UlEQVR4nO3asU0DQQAF0TMdOPO1QWtuiXZwG+eMEiDDAnF4JSd3njeZJQYcjMTu6h/O72+fE7K8jP7g6Tg/9If42/T/DWBNGv0y/O37h3v/Ak7Hebp+LKufR74Ef7v+3QDw3AyfAfCcCCCOAOIIII4A4gggzp8BXJbxeyZ/3/53AGvS6C/j79P/8RB0WZbpdb49E/7+PPIl+PvyvQTGcQiMI4A49gBx3x4g7tsDxH23gDgOgXEEEEcAcQQQRwBxBBDHHiDu2wPEfXuAuO8lMI5DYBwBxLEHiPv2AHHfHiDuuwXEcQiMI4A4AogjgDgCiCOAOPYAcd8eIO7bA8R9L4FxHALjCCCOPUDctweI+/YAcd8tII5DYBwBxBFAHAHEEUAcAcSxB4j79gBx3x4g7nsJjOMQGEcAcewB4r49QNy3B4j7bgFxHALjCCCOAOIIII4A4gggjj1A3LcHiPv2AHHfS2Ach8A4AohjDxD37QHivj1A3HcLiOMQGEcAcQQQRwBxBBBHAHHsAeK+PUDctweI+14C4zgExhFAHHuAuG8PEPftAeK+W0Ach8A4AogjgDgCiCOAOAKIYw8Q9+0B4r49QNz3EhjHITCOAOLYA8R9e4C4bw8Q990C4jgExhFAHAHEEUAcAcQRQBx7gLhvDxD37QHivpfAOA6Bcb4AXvKG7jz7DWgAAAAASUVORK5CYII="
+    },
+    {
+      "table": "texts",
+      "id": "Studio_Flow_Text",
+      "value": "The new flow works.$",
+      "revision": "new",
+      "before": ""
+    },
+    {
+      "table": "texts",
+      "id": "Studio_Flow_Wrong",
+      "value": "Wrong branch.$",
+      "revision": "new",
+      "before": ""
+    },
+    {
+      "table": "scripts",
+      "id": "Studio_Flow_Runtime",
+      "value": {
+        "gap": null,
+        "runnable": true,
+        "studio_flow": true,
+        "stmts": {
+          "Studio_Flow_Runtime": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "setvar",
+              [
+                "VAR_STUDIO_FLOW",
+                "2"
+              ]
+            ],
+            [
+              "call",
+              [
+                "Studio_Flow_Runtime_Add"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_STUDIO_FLOW",
+                "5",
+                "Studio_Flow_Runtime_Done"
+              ]
+            ],
+            [
+              "msgbox",
+              [
+                "Studio_Flow_Wrong",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "Studio_Flow_Runtime_Add": [
+            [
+              "addvar",
+              [
+                "VAR_STUDIO_FLOW",
+                "3"
+              ]
+            ],
+            [
+              "return",
+              []
+            ]
+          ],
+          "Studio_Flow_Runtime_Done": [
+            [
+              "msgbox",
+              [
+                "Studio_Flow_Text",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "setflag",
+              [
+                "FLAG_STUDIO_FLOW"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      },
+      "revision": "new",
+      "before": null
+    },
+    {
+      "table": "events",
+      "id": "Custom_ScriptFlow",
+      "value": {
+        "objects": [
+          {
+            "local_id": "LOCALID_FLOW",
+            "object_id": 1,
+            "type": "object",
+            "graphics_id": "OBJ_EVENT_GFX_BOY",
+            "x": 3,
+            "y": 3,
+            "elevation": 3,
+            "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+            "movement_range_x": 0,
+            "movement_range_y": 0,
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "trainer_sight_or_berry_tree_id": "0",
+            "script": "Studio_Flow_Runtime",
+            "flag": "0"
+          }
+        ],
+        "warps": [],
+        "coord_events": [],
+        "bg_events": [],
+        "connections": []
+      },
+      "revision": "new",
+      "before": null,
+      "before_image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAB/UlEQVR4nO3asU0DQQAF0TMdOPO1QWtuiXZwG+eMEiDDAnF4JSd3njeZJQYcjMTu6h/O72+fE7K8jP7g6Tg/9If42/T/DWBNGv0y/O37h3v/Ak7Hebp+LKufR74Ef7v+3QDw3AyfAfCcCCCOAOIIII4A4gggzp8BXJbxeyZ/3/53AGvS6C/j79P/8RB0WZbpdb49E/7+PPIl+PvyvQTGcQiMI4A49gBx3x4g7tsDxH23gDgOgXEEEEcAcQQQRwBxBBDHHiDu2wPEfXuAuO8lMI5DYBwBxLEHiPv2AHHfHiDuuwXEcQiMI4A4AogjgDgCiCOAOPYAcd8eIO7bA8R9L4FxHALjCCCOPUDctweI+/YAcd8tII5DYBwBxBFAHAHEEUAcAcSxB4j79gBx3x4g7nsJjOMQGEcAcewB4r49QNy3B4j7bgFxHALjCCCOAOIIII4A4gggjj1A3LcHiPv2AHHfS2Ach8A4AohjDxD37QHivj1A3HcLiOMQGEcAcQQQRwBxBBBHAHHsAeK+PUDctweI+14C4zgExhFAHHuAuG8PEPftAeK+W0Ach8A4AogjgDgCiCOAOAKIYw8Q9+0B4r49QNz3EhjHITCOAOLYA8R9e4C4bw8Q990C4jgExhFAHAHEEUAcAcQRQBx7gLhvDxD37QHivpfAOA6Bcb4AXvKG7jz7DWgAAAAASUVORK5CYII=",
+      "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAEOElEQVR4nO2cMVAaQRiFH5kUptNOOrRNBVbQnekcq6MMHSV0YIVWhgrotCSVllyVoVM6qYTSLtAdnamULikuHFwUPdAJx773zTgeyz1ZZh+7/y5vjJVuL35D0PIh7I3bW/E3vZD00dS/aIB5orCdkT76+thrS8D2Vhyje3fu4zCdkD66+lcNIMwmdA0gzEQGIEcGIEcGIEcGIEcGIOdZA/Tc8PtM6ddb7xtgnijsH5N+PfWBg6Ce6yIVnx4T/vs4TCekXy+9TgLJURFIjgxAjvIA5HrlAcj1ygOQ67ULIEdFIDkyADkyADkyADkyADkyADnKA5DrlQcg1ysPQK7XSSA5KgLJkQHIUR6AXK88ALleeQByvXYB5KgIJEcGIEcGIEcGIEcGIEcGIEd5AHK9sXmAQfU48PO/X39d9MblAba+nwMA7KTX5vS9a6fvPd6pfIt0/5UHeAOD6rE/8MB08Gdx+i+bgA1jisBB9Rj1wk6gbfaTP6Fe2Am1JLDwcdUdeG8yGc8ENzcDANMZYNIughiRB5hM/ZNBn/x2+tMZYPY5O4mFZ4Eov/+36I3IAzjO0B/o8vl08O1kcBmYfc5xhu/2+uusNyIP0NjL4edZCeXrlt/WOj0L3JM9KfrX9f0sdosNlG4vItH/VeqN2QU09nKoWBby2RRu7lv4agcNcOkUkdnKotnqodrphBp8BozZBQBAPpsCANiZMmKfD/322OdD2Jly4B7hYYwBSrcXaLZ6AIDR3QAVy8LjaIjH0RAVy8Lozlv/m62ePv0zGLUEpGtA9wj+UjDLZOqf3CMTeBhxDrBRbuLh6gxfekWka8DdObBbbATusRMW0jXv+uHqDNVyE+N6fgW9jRZGGADwpv3LTyXst5pAoYM0ALe9CQCIH/yCiw7c9iaus3l/ORAGLQEb5SaqnQ4AIF0DDvaDXwK0r/voHnnXFcvSp/8vz84Ai34LFQX9uJ6HXfVO+Zwu0EbwS4B4N4GLU+8QaFx5efDX8f0vqzcqD+A4Q+ROhrCTQGGcgNvehNveRGGcgJ0EcifDuSeAUej/KvRG5QEaeznYdgKAd9Rr/aghFY8/aZ+3A1h1/5UHeAcaezkAT7d589rZMc4AYjGMOQkUy2FEHkD65fVG5AGkX15vRB5A+uX1KgLJURFIjgxAjgxAjgxAjgxAjgxAjv4/ALneqDyA9IvrjcoDSK88gFgQFYHkyADkKA9ArlcegFyvPAC5XrsAclQEkiMDkCMDkCMDkCMDkCMDkKM8ALleeQByvfIA5HqdBJKjIpAcGYAc5QHI9coDkOuVByDXaxdAjopAcmQAcmQAcmQAcmQAcmQAcpQHINcrD0CuVx6AXK+TQHJUBJIjA5CjPAC5XnkAcr3yAOR67QLIURFIjgxAjgxAjgxAjgxAjgxAjvIA5HrlAcj1ygOQ63USSI6KQHL+AJHCVslj5IcuAAAAAElFTkSuQmCC"
+    }
+  ],
+  "images": [],
+  "notes": []
+}

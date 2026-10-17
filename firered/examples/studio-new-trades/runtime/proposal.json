@@ -1,0 +1,42 @@
+{
+  "summary": "",
+  "drafts": [
+    {
+      "table": "trades",
+      "id": "9",
+      "value": {
+        "ability_num": 1,
+        "conditions": [
+          5,
+          5,
+          5,
+          5,
+          30
+        ],
+        "held_item": "ORAN_BERRY",
+        "ivs": [
+          31,
+          31,
+          31,
+          31,
+          31,
+          31
+        ],
+        "mail_num": 255,
+        "name": "INGAME_TRADE_STUDIO",
+        "nickname": "WHISK",
+        "ot_gender": "MALE",
+        "ot_id": 9853,
+        "ot_name": "ALICE",
+        "personality": 1210887305,
+        "requested_species": "PIKACHU",
+        "sheen": 10,
+        "species": "RATTATA"
+      },
+      "revision": "new",
+      "before": null
+    }
+  ],
+  "images": [],
+  "notes": []
+}

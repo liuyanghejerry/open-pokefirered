@@ -1,0 +1,30 @@
+test_credits_visual_contract (firered.tools.test_studio_credits_draft_preview.DraftCreditsTests.test_credits_visual_contract) ... ok
+test_map_and_staff_edits_refresh_and_new_template_fallback (firered.tools.test_studio_credits_draft_preview.DraftCreditsTests.test_map_and_staff_edits_refresh_and_new_template_fallback) ... ok
+test_new_map_staff_species_and_art_drafts_render_without_save (firered.tools.test_studio_credits_draft_preview.DraftCreditsTests.test_new_map_staff_species_and_art_drafts_render_without_save) ... ERROR
+test_stale_deleted_invalid_and_mismatched_context_reject_without_write (firered.tools.test_studio_credits_draft_preview.DraftCreditsTests.test_stale_deleted_invalid_and_mismatched_context_reject_without_write) ... ok
+
+======================================================================
+ERROR: test_new_map_staff_species_and_art_drafts_render_without_save (firered.tools.test_studio_credits_draft_preview.DraftCreditsTests.test_new_map_staff_species_and_art_drafts_render_without_save)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_credits_draft_preview.py", line 18, in test_new_map_staff_species_and_art_drafts_render_without_save
+    content.save_batch(proposal['drafts']);saved=[self.image(v,i,None) for i in range(3)];self.assertEqual([im.tobytes() for im in images],[im.tobytes() for im in saved])
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1280, in save_batch
+    studio.save_map(id,value['blocks'],expected,value['width'],value['height'],value.get('extra'),value.get('border_fill'),value.get('source_document'),value.get('custom_tilesets'),event_shift=shifts.get(id),border_pattern=value.get('border_pattern'),tileset_map=value.get('tileset_map'),tileset_revision=value.get('tileset_revision'),world_value=scope_overrides.get(('world-maps','overview')),timeline_value=scope_overrides.get(('credits-timeline','overview')),heal_values=scope_overrides)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 807, in save_map
+    studio_credits_timeline.validate_scopes(__import__(__name__),{('maps',name):value,**({('credits-timeline','overview'):timeline_value} if timeline_value is not None else {})})
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_credits_timeline.py", line 168, in validate_scopes
+    validate(studio,value,overrides)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_credits_timeline.py", line 103, in validate
+    if not isinstance(c['page'],str) or not c['page'] or check_refs and c['page'] not in ids:raise ValueError(f'片尾时间线第 {index+1} 条引用了不存在的职员页：{c["page"]}；先移除对应分镜，或在同组方案迁移引用')
+                                                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 片尾时间线第 2 条引用了不存在的职员页：draft_credits_card；先移除对应分镜，或在同组方案迁移引用
+
+----------------------------------------------------------------------
+Ran 4 tests in 31.937s
+
+FAILED (errors=1)

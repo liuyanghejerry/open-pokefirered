@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "source_editor_resources_unchanged": true,
+  "scope": "Unchanged real Codex map.create/world.location proposal saved and compiled into engine. Town Map item opens authored region, preserves manual name and snow cell, binds new location and draws player marker; new location has no implicit flight permission."
+}

@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Actual unchanged Codex named plan against numeric manual context; three unsaved manual fields preserved through AI apply/undo/save/reload; apply/undo/reapply/save/reload; no duplicate rows; legacy numeric drafts recover for species/moves/items. Real isolated backend."
+}

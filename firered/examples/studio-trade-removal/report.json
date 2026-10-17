@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "backend_tests": 10,
+  "browser": "browser/report.json",
+  "regression": "regression.log",
+  "limits": "Only authored trade IDs 9+ are deletable. Static checks cover symbolic IDs and literal assignments in trade-calling scripts; dynamically calculated IDs require separate inspection."
+}

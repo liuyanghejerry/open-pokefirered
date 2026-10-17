@@ -1,0 +1,15 @@
+
+running 10 tests
+test double_battle::tests545::an_unusable_item_is_refused ... ok
+test double_battle::tests545::an_item_spends_the_battlers_turn ... ok
+test double_battle::tests545::the_bag_slot_opens_the_item_list ... ok
+test double_battle::tests545::a_ball_is_blocked_in_a_trainer_battle ... ok
+test double_battle::tests545::a_revive_wakes_a_fainted_mon ... ok
+test double_battle::tests545::an_x_item_goes_to_the_acting_battler ... ok
+test double_battle::tests545::a_potion_heals_the_partner_off_the_item_screen ... ok
+test double_battle::tests545::a_potion_can_heal_a_bench_mon ... ok
+test double_battle::tests545::the_bag_and_item_screens_draw ... ok
+test double_battle::tests545::studio_authored_dialogue_runtime_custom_items_through_double_bag_ui ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 1702 filtered out; finished in 0.67s
+

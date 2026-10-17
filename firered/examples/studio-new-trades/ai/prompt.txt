@@ -1,0 +1,1 @@
+读取现有交换表，以 trades:8 为模板，用 trade.create 新建编号 9、标识 INGAME_TRADE_STUDIO 的交换，收到 PIKACHU、请求 RATTATA、昵称 SPARK、原训练家 ALICE。保留模板其余资料和旧编号，只生成方案，不写文件。

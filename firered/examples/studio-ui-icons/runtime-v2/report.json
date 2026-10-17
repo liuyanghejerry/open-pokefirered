@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Unmodified actual AI plan saved and compiled; all party/type/keypad icon frames drawn by actual UI functions and compared pixelwise; caught marker rendered in the actual numerical dex list. Dialogue smoke retained.",
+  "ui_art": true,
+  "real_codex_plan": "firered/examples/studio-ui-icons/ai/result.json"
+}

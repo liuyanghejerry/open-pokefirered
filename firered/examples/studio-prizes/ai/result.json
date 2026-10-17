@@ -1,0 +1,165 @@
+{
+  "id": "a97a300fb2a045b8ba8352c5e7e3e41e",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792114905,
+  "error": null,
+  "usage": {
+    "input_tokens": 213611,
+    "cached_input_tokens": 139008,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 531,
+    "reasoning_output_tokens": 0
+  },
+  "plan": {
+    "summary": "替换首项宝可梦奖品并调整三项价格，保留其余奖品及顺序。",
+    "operations": [
+      {
+        "tool": "prizes.replace",
+        "target": "CeladonCity_GameCorner_PrizeRoom",
+        "args_json": "{\"mons\":{\"RATTATA\":{\"coins\":123,\"level\":17},\"CLEFAIRY\":{\"coins\":500,\"level\":8},\"DRATINI\":{\"coins\":2800,\"level\":18},\"SCYTHER\":{\"coins\":5500,\"level\":25},\"PORYGON\":{\"coins\":9999,\"level\":26}},\"tms\":{\"TM13\":777,\"TM23\":3500,\"TM24\":4000,\"TM30\":4500,\"TM35\":4000},\"items\":{\"SMOKE_BALL\":321,\"MIRACLE_SEED\":1000,\"CHARCOAL\":1000,\"MYSTIC_WATER\":1000,\"YELLOW_FLUTE\":1600},\"order\":{\"mons\":[\"RATTATA\",\"CLEFAIRY\",\"DRATINI\",\"SCYTHER\",\"PORYGON\"],\"tms\":[\"TM13\",\"TM23\",\"TM24\",\"TM30\",\"TM35\"],\"items\":[\"SMOKE_BALL\",\"MIRACLE_SEED\",\"CHARCOAL\",\"MYSTIC_WATER\",\"YELLOW_FLUTE\"]}}"
+      }
+    ],
+    "notes": [
+      "已读取原配置；未写入文件。"
+    ]
+  },
+  "proposal": {
+    "summary": "替换首项宝可梦奖品并调整三项价格，保留其余奖品及顺序。",
+    "drafts": [
+      {
+        "table": "prizes",
+        "id": "CeladonCity_GameCorner_PrizeRoom",
+        "value": {
+          "mons": {
+            "RATTATA": {
+              "coins": 123,
+              "level": 17
+            },
+            "CLEFAIRY": {
+              "coins": 500,
+              "level": 8
+            },
+            "DRATINI": {
+              "coins": 2800,
+              "level": 18
+            },
+            "SCYTHER": {
+              "coins": 5500,
+              "level": 25
+            },
+            "PORYGON": {
+              "coins": 9999,
+              "level": 26
+            }
+          },
+          "tms": {
+            "TM13": 777,
+            "TM23": 3500,
+            "TM24": 4000,
+            "TM30": 4500,
+            "TM35": 4000
+          },
+          "items": {
+            "SMOKE_BALL": 321,
+            "MIRACLE_SEED": 1000,
+            "CHARCOAL": 1000,
+            "MYSTIC_WATER": 1000,
+            "YELLOW_FLUTE": 1600
+          },
+          "order": {
+            "mons": [
+              "RATTATA",
+              "CLEFAIRY",
+              "DRATINI",
+              "SCYTHER",
+              "PORYGON"
+            ],
+            "tms": [
+              "TM13",
+              "TM23",
+              "TM24",
+              "TM30",
+              "TM35"
+            ],
+            "items": [
+              "SMOKE_BALL",
+              "MIRACLE_SEED",
+              "CHARCOAL",
+              "MYSTIC_WATER",
+              "YELLOW_FLUTE"
+            ]
+          }
+        },
+        "revision": "a51169bf0c4684b2a33a899301f351cd637f61a6bafe79a57c137cda21f5f22f",
+        "before": {
+          "mons": {
+            "ABRA": {
+              "coins": 180,
+              "level": 9
+            },
+            "CLEFAIRY": {
+              "coins": 500,
+              "level": 8
+            },
+            "DRATINI": {
+              "coins": 2800,
+              "level": 18
+            },
+            "SCYTHER": {
+              "coins": 5500,
+              "level": 25
+            },
+            "PORYGON": {
+              "coins": 9999,
+              "level": 26
+            }
+          },
+          "tms": {
+            "TM13": 4000,
+            "TM23": 3500,
+            "TM24": 4000,
+            "TM30": 4500,
+            "TM35": 4000
+          },
+          "items": {
+            "SMOKE_BALL": 800,
+            "MIRACLE_SEED": 1000,
+            "CHARCOAL": 1000,
+            "MYSTIC_WATER": 1000,
+            "YELLOW_FLUTE": 1600
+          },
+          "order": {
+            "mons": [
+              "ABRA",
+              "CLEFAIRY",
+              "DRATINI",
+              "SCYTHER",
+              "PORYGON"
+            ],
+            "tms": [
+              "TM13",
+              "TM23",
+              "TM24",
+              "TM30",
+              "TM35"
+            ],
+            "items": [
+              "SMOKE_BALL",
+              "MIRACLE_SEED",
+              "CHARCOAL",
+              "MYSTIC_WATER",
+              "YELLOW_FLUTE"
+            ]
+          }
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "已读取原配置；未写入文件。"
+    ]
+  }
+}

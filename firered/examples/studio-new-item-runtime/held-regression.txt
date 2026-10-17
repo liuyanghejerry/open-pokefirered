@@ -1,0 +1,45 @@
+
+running 1 test
+test battle::tests::held_species_items ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1711 filtered out; finished in 0.12s
+
+
+running 1 test
+test battle::tests::battle_hold_items ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1711 filtered out; finished in 22.31s
+
+
+running 2 tests
+test battle::tests::sea_incense_and_metal_powder_hold_items ... ok
+test double_battle::tests1077::sea_incense_boosts_water_in_doubles ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 1710 filtered out; finished in 2.86s
+
+
+running 7 tests
+test battle::tests569::wish_pays_out_before_leftovers ... ok
+test battle::tests::leftovers_heal_each_turn ... ok
+test battle::tests569::rain_dish_heals_before_leftovers ... ok
+test battle::tests569::poison_and_leftovers_follow_the_strike_order ... ok
+test double_battle::tests569::a_battler_down_at_its_turn_gets_no_leftovers ... ok
+test double_battle::tests325::leftovers_and_berry_hold_effects ... ok
+test double_battle::tests569::poison_and_leftovers_follow_the_strike_order ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 1705 filtered out; finished in 0.18s
+
+
+running 3 tests
+test battle::tests::the_foes_choice_band_locks_its_ai_pick ... ok
+test battle::tests::choice_band_boosts_and_locks ... ok
+test double_battle::tests1076::choice_band_locks_the_doubles_move ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 1709 filtered out; finished in 0.11s
+
+
+running 1 test
+test double_battle::tests1076::quick_claw_moves_first_in_doubles ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1711 filtered out; finished in 9.00s
+

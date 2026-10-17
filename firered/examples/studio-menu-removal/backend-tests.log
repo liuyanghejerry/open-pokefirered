@@ -1,0 +1,13 @@
+test_batch_failure_rolls_back_all_menu_creations (test_studio_menus.MenuTests.test_batch_failure_rolls_back_all_menu_creations) ... ok
+test_create_and_conflicts (test_studio_menus.MenuTests.test_create_and_conflicts) ... ok
+test_invalid_create_and_pending_duplicate (test_studio_menus.MenuTests.test_invalid_create_and_pending_duplicate) ... ok
+test_menu_removal_final_script_references (test_studio_menus.MenuTests.test_menu_removal_final_script_references) ... ok
+test_menu_script_creates_all_branches_and_requires_complete_texts (test_studio_menus.MenuTests.test_menu_script_creates_all_branches_and_requires_complete_texts) ... ok
+test_native_edits_preserve_menu_identity_and_indices (test_studio_menus.MenuTests.test_native_edits_preserve_menu_identity_and_indices) ... ok
+test_removal_failure_rolls_back (test_studio_menus.MenuTests.test_removal_failure_rolls_back) ... ok
+test_remove_custom_preserves_native_and_other_ids (test_studio_menus.MenuTests.test_remove_custom_preserves_native_and_other_ids) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 17.917s
+
+OK

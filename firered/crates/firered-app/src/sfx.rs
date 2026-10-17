@@ -888,11 +888,10 @@ impl SfxBus {
         // A fanfare holds its player for `sFanfares`' own frame count
         // (src/sound.c:49-64); everything else for its sequence's length.
         let hold = if req.source == SfxSource::PlayFanfare {
-            sfx::fanfares()
-                .iter()
-                .find(|f| f.song_id == req.id)
-                .map(|f| f.frames as u32)
-                .unwrap_or(music.map(|m|(u64::from(m.frames)*60).div_ceil(u64::from(m.rate)) as u32).or_else(||preview.map(|s|s.ticks)).or_else(||song.map(|s|s.frames)).unwrap_or(0))
+            sfx::bound_audio_frames(req.id)
+                .or_else(|| sfx::fanfares().iter().find(|f| f.song_id == req.id).map(|f| f.frames as u32))
+                .unwrap_or_else(|| music.map(|m|(u64::from(m.frames)*60).div_ceil(u64::from(m.rate)) as u32)
+                    .or_else(||preview.map(|sound|sound.ticks)).or_else(||song.map(|song|song.frames)).unwrap_or(0))
         } else {
             music.map(|m|(u64::from(m.frames)*60).div_ceil(u64::from(m.rate)) as u32).or_else(||preview.map(|s|s.ticks)).or_else(||song.map(|s|s.frames)).unwrap_or(0)
         };
@@ -945,6 +944,10 @@ impl SfxBus {
     /// A cry's own path through the funnel: the species' id, the mode's
     /// parameters, and (with the backend) the sample.
     fn log_cry(&mut self, req: SfxRequest) -> SfxEvent {
+        self.log_cry_options(req,true,None)
+    }
+
+    fn log_cry_options(&mut self,req:SfxRequest,duck:bool,volume:Option<u8>)->SfxEvent{
         let mode = req.cry_mode.unwrap_or(firered_data::cries::CryMode::Normal);
         let params = req.cry_params();
         let pan = req.pan.unwrap_or(0);
@@ -985,8 +988,8 @@ impl SfxBus {
             .map(|c| (c.seconds() * 60.0).round() as u32)
             .unwrap_or(DEFAULT_CRY_FRAMES);
         self.cry_free_at = self.frame.saturating_add(cry_frames);
-        let primary_frames = firered_data::cries::cry_of_id(req.id)
-            .map_or(0, |cry| params.primary_link_frames(cry));
+        let primary_frames = self.preview_cries.clip_by_id(req.id)
+            .map_or(0, |cry| params.primary_link_view_frames(cry));
         self.cry_primary_end = self.frame.saturating_add(primary_frames);
         if req.cry_ducks_bgm() {
             // Script play precedes this frame's RunTasks, which already
@@ -1013,7 +1016,7 @@ impl SfxBus {
     pub(crate) fn native_cry_primary_active(&self) -> bool { self.frame < self.cry_primary_end }
     pub(crate) fn native_cry_release_double(&mut self, species: &str,
         mode: firered_data::cries::CryMode, pan: i8) -> SfxEvent {
-        let id = firered_data::cries::cry(species).map_or(NO_CRY, |cry| cry.cry_id);
+        let id = self.resolved_cry_id(species);
         self.request(SfxRequest { id, pan: Some(pan), source: SfxSource::CryReleaseDouble,
             cry_mode: Some(mode) })
     }
@@ -1033,24 +1036,26 @@ impl SfxBus {
     }
     pub fn set_cry_sources(&mut self,sources:std::sync::Arc<std::collections::BTreeMap<String,String>>){self.cry_sources=sources;}
 
+    fn resolved_cry_id(&self, species: &str) -> u16 {
+        let source=self.cry_sources.get(species).map(String::as_str).unwrap_or(species);
+        self.preview_cries.clip(source).map_or(NO_CRY, |clip| clip.cry_id)
+    }
+
     pub fn cry(&mut self, species: &str, mode: firered_data::cries::CryMode, pan: i8) -> SfxEvent {
-        let species=self.cry_sources.get(species).map(String::as_str).unwrap_or(species);
-        // A species outside the rendered table has no cry slot at all: the
-        // event still logs (the call happened) but with `NO_CRY` rather than
-        // a real id, so nothing plays and nothing is mislabelled.
-        let id = self.preview_cries.clip(species)
-            .map(|c| c.cry_id)
-            .unwrap_or(NO_CRY);
+        let id=self.resolved_cry_id(species);
         self.request(SfxRequest::cry(id, mode, pan))
     }
     /// Original credits.c's PlayCry_NormalNoDucking call, normal priority and
     /// CRY_VOLUME_RS125. It does not create/reset or cancel an existing duck task.
+    pub fn cry_no_duck(&mut self, species: &str, pan: i8) -> SfxEvent {
+        self.cry_no_ducking_rs(species, pan)
+    }
     pub fn cry_no_ducking_rs(&mut self, species: &str, pan: i8) -> SfxEvent {
-        let id = firered_data::cries::cry(species).map_or(NO_CRY, |cry| cry.cry_id);
+        let id = self.resolved_cry_id(species);
         self.request(SfxRequest::cry_no_ducking_rs(id, pan))
     }
     pub fn script_cry(&mut self, species: &str, mode: firered_data::cries::CryMode) -> SfxEvent {
-        let id = firered_data::cries::cry(species).map_or(NO_CRY, |cry| cry.cry_id);
+        let id = self.resolved_cry_id(species);
         self.request(SfxRequest::script_cry(id, mode))
     }
 

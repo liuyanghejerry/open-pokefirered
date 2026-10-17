@@ -1,0 +1,1 @@
+请使用一项 cave.stamp 对当前洞穴普通地面执行连通桶填，target=Johto_Azalea_SlowpokeWell_B1F，args={"prefab": "custom_tile_lights:three_lights", "mode": "fill", "start": [2, 2]}。使用已挂载但未保存的素材草稿，保留岩壁、水域、岩台、道具、NPC与出口，不修改源地形网格，不直接写文件，只给整组审阅方案。

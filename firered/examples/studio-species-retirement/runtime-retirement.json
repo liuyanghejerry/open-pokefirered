@@ -1,0 +1,60 @@
+{
+  "summary": "",
+  "drafts": [
+    {
+      "table": "species",
+      "id": "CUSTOM_LEGACY_MON",
+      "value": {
+        "_studio_delete": true
+      },
+      "revision": "25507f893a7771a13fdab57090b8caacb27dc75a5c4f10ade5da9150f62042de",
+      "before": {
+        "name": "CUSTOM_LEGACY_MON",
+        "base_hp": 35,
+        "base_atk": 55,
+        "base_def": 30,
+        "base_speed": 90,
+        "base_spatk": 50,
+        "base_spdef": 40,
+        "types": [
+          "TYPE_ELECTRIC",
+          "TYPE_ELECTRIC"
+        ],
+        "catch_rate": 190,
+        "exp_yield": 82,
+        "flee_rate": 0,
+        "abilities": [
+          "STATIC",
+          "NONE"
+        ],
+        "gender_ratio": 127,
+        "base_friendship": 70,
+        "ev_yield": [
+          0,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        "egg_groups": [
+          "FIELD",
+          "FAIRY"
+        ],
+        "egg_cycles": 10,
+        "tmhm": [
+          3453190689,
+          14687746
+        ],
+        "cry": "PIKACHU",
+        "template_species": "PIKACHU",
+        "display": "PIKACHU",
+        "front_sprite": "",
+        "back_sprite": "",
+        "icon_sprite": ""
+      }
+    }
+  ],
+  "images": [],
+  "notes": []
+}

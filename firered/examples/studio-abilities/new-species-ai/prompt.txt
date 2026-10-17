@@ -1,0 +1,1 @@
+创建特性 AI_FOCUS_GUARD，显示名称 FOCUS，说明 Raises special defense on entry.，登场时自身特防提升三级，每回合结束时自身速度提升两级。随后以 RATTATA 为模板新建 AI_FOCUS_MOUSE，直接在 species.create 的 changes.abilities 中将两个特性槽设置为 AI_FOCUS_GUARD 和 NONE。只生成 ability.create 和 species.create 两个操作，不写文件。

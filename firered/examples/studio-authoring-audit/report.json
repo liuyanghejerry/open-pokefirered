@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "server": "http://127.0.0.1:8081",
+  "checks": [
+    "Actual browser: metatile tabs and keyboard navigation; original tile identity preserved",
+    "Actual browser: navigation/list collapse, persisted preferences, map canvas near window top",
+    "Actual browser: map resize, event cropping rejection, undo/redo and refresh draft recovery",
+    "Actual browser: pond and forest strokes, path/grass, building stretch and forest maze",
+    "Actual browser: map event/dialogue panel, unified species/dex and trainer placeholder notice",
+    "Deterministic terrain tests: repeated paths converge, adjacent sea unchanged, concave bank, whole tree erase, connected maze, building door preservation"
+  ],
+  "visual_review": [
+    "terrain.png: L-shaped pond bank and full tree groups visible",
+    "maze.png: forest corridors and stretched house rendered; screenshot is tool exercise, not approved finished map"
+  ],
+  "scope_limits": [
+    "Browser run does not save the edited map or compile these particular strokes into a game",
+    "General cave corner combinations and earlier city/interior art feedback still need separate visual review",
+    "ImageGen API provider remains unconfigured; this report does not cover generation",
+    "This is a subset of original requirements, not whole-editor completion"
+  ]
+}

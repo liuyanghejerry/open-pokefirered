@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "live_model_call": true,
+  "proposal_revalidated_unchanged": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "operations": 1,
+  "scope": "Actual Codex adds two camera-keyframe tracks to a pending timeline while preserving manual ground_speed3 and all other commands; exact plan saved in owned files with source hashes unchanged."
+}

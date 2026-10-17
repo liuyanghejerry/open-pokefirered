@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "errors": [],
+  "readonly": true,
+  "scope": "Real HTTP native engine, unsaved timing draft, indoor/outdoor and selected mon, play/pause/step/scrub/speed, stale preview invalidation on edit/undo, attached native contact sheet to Codex panel. No save/model call in this browser test."
+}

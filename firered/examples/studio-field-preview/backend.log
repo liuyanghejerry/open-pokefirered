@@ -1,0 +1,88 @@
+test_actual_indoor_outdoor_draft_timings_and_truncation (firered.tools.test_studio_field_preview.FieldPreviewTests.test_actual_indoor_outdoor_draft_timings_and_truncation) ... ERROR
+test_field_visual_contract_and_stale_draft_rejection (firered.tools.test_studio_field_preview.FieldPreviewTests.test_field_visual_contract_and_stale_draft_rejection) ... ok
+test_invalid_requests_do_not_start_jobs_or_write (firered.tools.test_studio_field_preview.FieldPreviewTests.test_invalid_requests_do_not_start_jobs_or_write) ... 
+  test_invalid_requests_do_not_start_jobs_or_write (firered.tools.test_studio_field_preview.FieldPreviewTests.test_invalid_requests_do_not_start_jobs_or_write) (change={'id': 'other'}) ... ERROR
+  test_invalid_requests_do_not_start_jobs_or_write (firered.tools.test_studio_field_preview.FieldPreviewTests.test_invalid_requests_do_not_start_jobs_or_write) (change={'context': []}) ... FAIL
+  test_invalid_requests_do_not_start_jobs_or_write (firered.tools.test_studio_field_preview.FieldPreviewTests.test_invalid_requests_do_not_start_jobs_or_write) (change={'value': {'toss_frames': 24, 'hold_frames': 30, 'mon_speed': 0, 'scroll_speed': 16, 'mon_stop_x': 120, 'mon_y': 80, 'outdoor_top': 40, 'outdoor_bottom': 120, 'outdoor_center': 80, 'open_x_speed': 16, 'open_y_speed': 2, 'close_y_speed': 6, 'indoor_top': 40, 'indoor_bottom': 120, 'banner_speed': 2}}) ... ERROR
+  test_invalid_requests_do_not_start_jobs_or_write (firered.tools.test_studio_field_preview.FieldPreviewTests.test_invalid_requests_do_not_start_jobs_or_write) (change={'value': {'toss_frames': 24, 'hold_frames': 30, 'mon_speed': 20, 'scroll_speed': 16, 'mon_stop_x': 120, 'mon_y': 80, 'outdoor_top': 40, 'outdoor_bottom': 120, 'outdoor_center': 120, 'open_x_speed': 16, 'open_y_speed': 2, 'close_y_speed': 6, 'indoor_top': 40, 'indoor_bottom': 120, 'banner_speed': 2}}) ... ERROR
+test_invalid_requests_do_not_start_jobs_or_write (firered.tools.test_studio_field_preview.FieldPreviewTests.test_invalid_requests_do_not_start_jobs_or_write) ... FAIL
+test_unsaved_banner_bank_and_species_front_change_actual_pixels (firered.tools.test_studio_field_preview.FieldPreviewTests.test_unsaved_banner_bank_and_species_front_change_actual_pixels) ... ok
+test_invalid_config_and_program_do_not_start_jobs (firered.tools.test_studio_animation_preview.AnimationPreviewTests.test_invalid_config_and_program_do_not_start_jobs) ... ok
+test_prepare_native_and_enabled_draft_without_writing (firered.tools.test_studio_animation_preview.AnimationPreviewTests.test_prepare_native_and_enabled_draft_without_writing) ... ok
+test_real_job_images_timings_doubles_self_target_and_no_source_writes (firered.tools.test_studio_animation_preview.AnimationPreviewTests.test_real_job_images_timings_doubles_self_target_and_no_source_writes) ... ok
+test_truncation_is_explicit_and_invalid_frame_rejected (firered.tools.test_studio_animation_preview.AnimationPreviewTests.test_truncation_is_explicit_and_invalid_frame_rejected) ... ok
+test_invalid_frame_scene_or_image_never_starts_a_model_job (firered.tools.test_studio_assistant_visuals.VisualTests.test_invalid_frame_scene_or_image_never_starts_a_model_job) ... ok
+test_non_png_and_dimensions_rejected (firered.tools.test_studio_assistant_visuals.VisualTests.test_non_png_and_dimensions_rejected) ... ok
+test_normalized_pixels_and_metadata_no_base64_or_caller_path_in_model_context (firered.tools.test_studio_assistant_visuals.VisualTests.test_normalized_pixels_and_metadata_no_base64_or_caller_path_in_model_context) ... ok
+test_stale_program_and_cross_record_visual_rejected (firered.tools.test_studio_assistant_visuals.VisualTests.test_stale_program_and_cross_record_visual_rejected) ... ok
+
+======================================================================
+ERROR: test_actual_indoor_outdoor_draft_timings_and_truncation (firered.tools.test_studio_field_preview.FieldPreviewTests.test_actual_indoor_outdoor_draft_timings_and_truncation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_field_preview.py", line 37, in test_actual_indoor_outdoor_draft_timings_and_truncation
+    result=self.job(self.request(value=value,indoor=indoor,species='PIDGEY'))['result'];self.assertTrue(result['terminated']);self.assertEqual(result['total_frames'],self.ticks(value,indoor));self.assertEqual(len(result['frames']),result['total_frames']+1);self.assertGreater(len(result['images']),20);self.assertEqual(result['renderer'],'firered-app FireRedGame show-mon draw/tick');self.assertEqual(result['scene'],dict(indoor=indoor,species='PIDGEY'))
+                    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_field_preview.py", line 15, in request
+    def request(self,**changes):return dict(kind='field',id='overview',value=field.defaults(),**changes)
+                                       ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: dict() got multiple values for keyword argument 'value'
+
+======================================================================
+ERROR: test_invalid_requests_do_not_start_jobs_or_write (firered.tools.test_studio_field_preview.FieldPreviewTests.test_invalid_requests_do_not_start_jobs_or_write) (change={'id': 'other'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_field_preview.py", line 31, in test_invalid_requests_do_not_start_jobs_or_write
+    with self.subTest(change=change),self.assertRaises(ValueError):preview.start(studio,self.request(**change))
+                                                                                        ~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_field_preview.py", line 15, in request
+    def request(self,**changes):return dict(kind='field',id='overview',value=field.defaults(),**changes)
+                                       ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: dict() got multiple values for keyword argument 'id'
+
+======================================================================
+ERROR: test_invalid_requests_do_not_start_jobs_or_write (firered.tools.test_studio_field_preview.FieldPreviewTests.test_invalid_requests_do_not_start_jobs_or_write) (change={'value': {'toss_frames': 24, 'hold_frames': 30, 'mon_speed': 0, 'scroll_speed': 16, 'mon_stop_x': 120, 'mon_y': 80, 'outdoor_top': 40, 'outdoor_bottom': 120, 'outdoor_center': 80, 'open_x_speed': 16, 'open_y_speed': 2, 'close_y_speed': 6, 'indoor_top': 40, 'indoor_bottom': 120, 'banner_speed': 2}})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_field_preview.py", line 31, in test_invalid_requests_do_not_start_jobs_or_write
+    with self.subTest(change=change),self.assertRaises(ValueError):preview.start(studio,self.request(**change))
+                                                                                        ~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_field_preview.py", line 15, in request
+    def request(self,**changes):return dict(kind='field',id='overview',value=field.defaults(),**changes)
+                                       ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: dict() got multiple values for keyword argument 'value'
+
+======================================================================
+ERROR: test_invalid_requests_do_not_start_jobs_or_write (firered.tools.test_studio_field_preview.FieldPreviewTests.test_invalid_requests_do_not_start_jobs_or_write) (change={'value': {'toss_frames': 24, 'hold_frames': 30, 'mon_speed': 20, 'scroll_speed': 16, 'mon_stop_x': 120, 'mon_y': 80, 'outdoor_top': 40, 'outdoor_bottom': 120, 'outdoor_center': 120, 'open_x_speed': 16, 'open_y_speed': 2, 'close_y_speed': 6, 'indoor_top': 40, 'indoor_bottom': 120, 'banner_speed': 2}})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_field_preview.py", line 31, in test_invalid_requests_do_not_start_jobs_or_write
+    with self.subTest(change=change),self.assertRaises(ValueError):preview.start(studio,self.request(**change))
+                                                                                        ~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_field_preview.py", line 15, in request
+    def request(self,**changes):return dict(kind='field',id='overview',value=field.defaults(),**changes)
+                                       ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: dict() got multiple values for keyword argument 'value'
+
+======================================================================
+FAIL: test_invalid_requests_do_not_start_jobs_or_write (firered.tools.test_studio_field_preview.FieldPreviewTests.test_invalid_requests_do_not_start_jobs_or_write) (change={'context': []})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_field_preview.py", line 31, in test_invalid_requests_do_not_start_jobs_or_write
+    with self.subTest(change=change),self.assertRaises(ValueError):preview.start(studio,self.request(**change))
+                                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_invalid_requests_do_not_start_jobs_or_write (firered.tools.test_studio_field_preview.FieldPreviewTests.test_invalid_requests_do_not_start_jobs_or_write)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_field_preview.py", line 32, in test_invalid_requests_do_not_start_jobs_or_write
+    self.assertEqual(len(preview.JOBS),count);self.assertEqual(before,hashes(self.root))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 0
+
+----------------------------------------------------------------------
+Ran 12 tests in 5.001s
+
+FAILED (failures=2, errors=4)

@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "npc_yellow_pixels": {
+    "before_image": 512,
+    "image": 512
+  },
+  "content_writes": [],
+  "scope": "Current main service read-only proposal image generation preserves pending NPC in both images."
+}

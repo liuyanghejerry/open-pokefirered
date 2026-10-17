@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "actual_editor_build": {
+    "running": false,
+    "phase": "\u8bd5\u73a9\u5df2\u66f4\u65b0",
+    "error": null
+  },
+  "wasm_sha256": {
+    "firered_web_bg.wasm": "60f8d45f581176d8a7f0f0eeed66c30e5803f7de916930b84c0931612c8c09d8"
+  },
+  "screenshots_viewed": true,
+  "codex_available": true,
+  "imagegen_configured": false,
+  "image_model": "gpt-image-2.5-flare",
+  "image_api_spec": "https://developers.openai.com/api/reference/resources/images/methods/generate",
+  "scope": "Real editor export and debug WASM build succeeded; actual browser boot/movement/checkpoint smoke passed. The smoke test separately mocks only build-completion UI notification. No image-provider request made without credentials."
+}

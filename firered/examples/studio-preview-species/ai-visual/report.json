@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "operations": 1,
+  "scope": "Actual Codex sees native-engine new-species contact sheet and pending species/art, returns exact baseHP80->90 patch; final-reference promotion saves both new resources unchanged. Fresh native preview after save reads maxHP80 at level25. Owned project only."
+}

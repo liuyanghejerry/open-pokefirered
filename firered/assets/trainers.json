@@ -8538,13 +8538,15 @@
     "level": 37,
     "species": "HITMONLEE",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 37,
     "species": "HITMONCHAN",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -8564,19 +8566,22 @@
     "level": 31,
     "species": "MANKEY",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 31,
     "species": "MANKEY",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 31,
     "species": "PRIMEAPE",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -8596,13 +8601,15 @@
     "level": 32,
     "species": "MACHOP",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 32,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -8622,7 +8629,8 @@
     "level": 36,
     "species": "PRIMEAPE",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -8642,19 +8650,22 @@
     "level": 31,
     "species": "MACHOP",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 31,
     "species": "MANKEY",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 31,
     "species": "PRIMEAPE",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -8674,13 +8685,15 @@
     "level": 40,
     "species": "MACHOP",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 40,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -8700,7 +8713,8 @@
     "level": 43,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -8720,19 +8734,22 @@
     "level": 38,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 38,
     "species": "MACHOP",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 38,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -8752,19 +8769,22 @@
     "level": 43,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 43,
     "species": "MACHOP",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 43,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -12349,7 +12369,8 @@
      "SURF",
      "BODY_SLAM"
     ],
-    "iv": 250
+    "iv": 250,
+    "held_item": "SITRUS_BERRY"
    }
   ],
   "items": [
@@ -12421,7 +12442,8 @@
      "SCARY_FACE",
      "ROCK_TOMB"
     ],
-    "iv": 250
+    "iv": 250,
+    "held_item": "SITRUS_BERRY"
    }
   ],
   "items": [
@@ -12493,7 +12515,8 @@
      "HYPNOSIS",
      "NIGHTMARE"
     ],
-    "iv": 250
+    "iv": 250,
+    "held_item": "SITRUS_BERRY"
    }
   ],
   "items": [
@@ -12565,7 +12588,8 @@
      "OUTRAGE",
      "WING_ATTACK"
     ],
-    "iv": 250
+    "iv": 250,
+    "held_item": "SITRUS_BERRY"
    }
   ],
   "items": [
@@ -13741,7 +13765,8 @@
      "SKULL_BASH",
      "BITE"
     ],
-    "iv": 255
+    "iv": 255,
+    "held_item": "SITRUS_BERRY"
    }
   ],
   "items": [
@@ -13826,7 +13851,8 @@
      "SUNNY_DAY",
      "GROWTH"
     ],
-    "iv": 255
+    "iv": 255,
+    "held_item": "SITRUS_BERRY"
    }
   ],
   "items": [
@@ -13911,7 +13937,8 @@
      "SLASH",
      "FIRE_SPIN"
     ],
-    "iv": 255
+    "iv": 255,
+    "held_item": "SITRUS_BERRY"
    }
   ],
   "items": [
@@ -15153,13 +15180,15 @@
     "level": 29,
     "species": "HITMONCHAN",
     "moves": [],
-    "iv": 50
+    "iv": 50,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 29,
     "species": "HITMONLEE",
     "moves": [],
-    "iv": 50
+    "iv": 50,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -15906,13 +15935,15 @@
     "level": 37,
     "species": "MANKEY",
     "moves": [],
-    "iv": 50
+    "iv": 50,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 37,
     "species": "PRIMEAPE",
     "moves": [],
-    "iv": 50
+    "iv": 50,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -16130,13 +16161,15 @@
     "level": 48,
     "species": "HOPPIP",
     "moves": [],
-    "iv": 0
+    "iv": 0,
+    "held_item": "STARDUST"
    },
    {
     "level": 50,
     "species": "SKIPLOOM",
     "moves": [],
-    "iv": 0
+    "iv": 0,
+    "held_item": "STARDUST"
    }
   ],
   "items": [
@@ -17012,13 +17045,15 @@
     "level": 38,
     "species": "HITMONLEE",
     "moves": [],
-    "iv": 50
+    "iv": 50,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 38,
     "species": "HITMONCHAN",
     "moves": [],
-    "iv": 50
+    "iv": 50,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -17038,13 +17073,15 @@
     "level": 38,
     "species": "MACHOP",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 38,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -17064,13 +17101,15 @@
     "level": 37,
     "species": "MACHOP",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 37,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 100
+    "iv": 100,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -17160,13 +17199,15 @@
     "level": 39,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 50
+    "iv": 50,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 39,
     "species": "PRIMEAPE",
     "moves": [],
-    "iv": 50
+    "iv": 50,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -17352,19 +17393,22 @@
     "level": 47,
     "species": "MAREEP",
     "moves": [],
-    "iv": 0
+    "iv": 0,
+    "held_item": "STARDUST"
    },
    {
     "level": 48,
     "species": "MAREEP",
     "moves": [],
-    "iv": 0
+    "iv": 0,
+    "held_item": "STARDUST"
    },
    {
     "level": 49,
     "species": "FLAAFFY",
     "moves": [],
-    "iv": 0
+    "iv": 0,
+    "held_item": "NUGGET"
    }
   ],
   "items": [
@@ -18118,19 +18162,22 @@
     "level": 48,
     "species": "PRIMEAPE",
     "moves": [],
-    "iv": 50
+    "iv": 50,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 48,
     "species": "HITMONTOP",
     "moves": [],
-    "iv": 50
+    "iv": 50,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 48,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 50
+    "iv": 50,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -18150,13 +18197,15 @@
     "level": 38,
     "species": "HITMONCHAN",
     "moves": [],
-    "iv": 50
+    "iv": 50,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 38,
     "species": "HITMONCHAN",
     "moves": [],
-    "iv": 50
+    "iv": 50,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -18686,7 +18735,8 @@
      "TAUNT",
      "TORMENT"
     ],
-    "iv": 0
+    "iv": 0,
+    "held_item": "NUGGET"
    },
    {
     "level": 49,
@@ -18697,7 +18747,8 @@
      "TORMENT",
      "TAUNT"
     ],
-    "iv": 0
+    "iv": 0,
+    "held_item": "NUGGET"
    }
   ],
   "items": [
@@ -20619,13 +20670,15 @@
     "level": 33,
     "species": "HITMONCHAN",
     "moves": [],
-    "iv": 110
+    "iv": 110,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 33,
     "species": "HITMONLEE",
     "moves": [],
-    "iv": 110
+    "iv": 110,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -20645,13 +20698,15 @@
     "level": 51,
     "species": "HITMONCHAN",
     "moves": [],
-    "iv": 130
+    "iv": 130,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 51,
     "species": "HITMONLEE",
     "moves": [],
-    "iv": 130
+    "iv": 130,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -20671,13 +20726,15 @@
     "level": 56,
     "species": "HITMONCHAN",
     "moves": [],
-    "iv": 170
+    "iv": 170,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 56,
     "species": "HITMONLEE",
     "moves": [],
-    "iv": 170
+    "iv": 170,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -21167,13 +21224,15 @@
     "level": 50,
     "species": "MANKEY",
     "moves": [],
-    "iv": 130
+    "iv": 130,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 50,
     "species": "PRIMEAPE",
     "moves": [],
-    "iv": 130
+    "iv": 130,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -21193,13 +21252,15 @@
     "level": 55,
     "species": "PRIMEAPE",
     "moves": [],
-    "iv": 170
+    "iv": 170,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 55,
     "species": "PRIMEAPE",
     "moves": [],
-    "iv": 170
+    "iv": 170,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -21219,13 +21280,15 @@
     "level": 50,
     "species": "HITMONLEE",
     "moves": [],
-    "iv": 130
+    "iv": 130,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 50,
     "species": "HITMONCHAN",
     "moves": [],
-    "iv": 130
+    "iv": 130,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -21245,13 +21308,15 @@
     "level": 55,
     "species": "HITMONLEE",
     "moves": [],
-    "iv": 170
+    "iv": 170,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 55,
     "species": "HITMONCHAN",
     "moves": [],
-    "iv": 170
+    "iv": 170,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -21271,13 +21336,15 @@
     "level": 50,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 180
+    "iv": 180,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 50,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 180
+    "iv": 180,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -21297,13 +21364,15 @@
     "level": 55,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 220
+    "iv": 220,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 55,
     "species": "MACHAMP",
     "moves": [],
-    "iv": 220
+    "iv": 220,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -21323,13 +21392,15 @@
     "level": 50,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 180
+    "iv": 180,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 50,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 180
+    "iv": 180,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -21349,13 +21420,15 @@
     "level": 55,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 220
+    "iv": 220,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 55,
     "species": "MACHAMP",
     "moves": [],
-    "iv": 220
+    "iv": 220,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -21375,13 +21448,15 @@
     "level": 51,
     "species": "MACHOKE",
     "moves": [],
-    "iv": 130
+    "iv": 130,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 51,
     "species": "PRIMEAPE",
     "moves": [],
-    "iv": 130
+    "iv": 130,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -21401,13 +21476,15 @@
     "level": 56,
     "species": "MACHAMP",
     "moves": [],
-    "iv": 170
+    "iv": 170,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 56,
     "species": "PRIMEAPE",
     "moves": [],
-    "iv": 170
+    "iv": 170,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -22049,19 +22126,22 @@
     "level": 54,
     "species": "PRIMEAPE",
     "moves": [],
-    "iv": 170
+    "iv": 170,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 54,
     "species": "HITMONTOP",
     "moves": [],
-    "iv": 170
+    "iv": 170,
+    "held_item": "BLACK_BELT"
    },
    {
     "level": 54,
     "species": "MACHAMP",
     "moves": [],
-    "iv": 170
+    "iv": 170,
+    "held_item": "BLACK_BELT"
    }
   ],
   "items": [],
@@ -22593,7 +22673,8 @@
      "PSYCHIC",
      "THUNDER"
     ],
-    "iv": 255
+    "iv": 255,
+    "held_item": "CHERI_BERRY"
    }
   ],
   "items": [
@@ -22665,7 +22746,8 @@
      "BRICK_BREAK",
      "ROCK_SLIDE"
     ],
-    "iv": 255
+    "iv": 255,
+    "held_item": "PERSIM_BERRY"
    }
   ],
   "items": [
@@ -22737,7 +22819,8 @@
      "THUNDERBOLT",
      "SLUDGE_BOMB"
     ],
-    "iv": 255
+    "iv": 255,
+    "held_item": "CHESTO_BERRY"
    }
   ],
   "items": [
@@ -22809,7 +22892,8 @@
      "THUNDERBOLT",
      "ICE_BEAM"
     ],
-    "iv": 255
+    "iv": 255,
+    "held_item": "PERSIM_BERRY"
    }
   ],
   "items": [
@@ -22892,7 +22976,8 @@
      "EARTHQUAKE",
      "RAIN_DANCE"
     ],
-    "iv": 255
+    "iv": 255,
+    "held_item": "SITRUS_BERRY"
    }
   ],
   "items": [
@@ -22977,7 +23062,8 @@
      "EARTHQUAKE",
      "SUNNY_DAY"
     ],
-    "iv": 255
+    "iv": 255,
+    "held_item": "SITRUS_BERRY"
    }
   ],
   "items": [
@@ -23062,7 +23148,8 @@
      "AERIAL_ACE",
      "EARTHQUAKE"
     ],
-    "iv": 255
+    "iv": 255,
+    "held_item": "SITRUS_BERRY"
    }
   ],
   "items": [

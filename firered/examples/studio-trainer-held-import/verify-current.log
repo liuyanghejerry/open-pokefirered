@@ -1,0 +1,4 @@
+checked 742 trainers against src/data/trainers.h
+(party: 1754 mons, items: 60 rows, double battles: 33 rows)
+
+RESULT: 0 diffs — roster matches the decompilation

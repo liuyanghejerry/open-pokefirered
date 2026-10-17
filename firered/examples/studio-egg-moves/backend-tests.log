@@ -1,0 +1,16 @@
+test_ai_save_updates_all_progression_sources (test_studio_growth.GrowthTests.test_ai_save_updates_all_progression_sources) ... ok
+test_conflict_in_any_source_rejects_save (test_studio_growth.GrowthTests.test_conflict_in_any_source_rejects_save) ... ok
+test_egg_move_conflict_invalid_values_and_last_write_rollback (test_studio_growth.GrowthTests.test_egg_move_conflict_invalid_values_and_last_write_rollback) ... ok
+test_egg_moves_omit_preserves_and_empty_clears (test_studio_growth.GrowthTests.test_egg_moves_omit_preserves_and_empty_clears) ... ok
+test_failure_restores_all_three_files (test_studio_growth.GrowthTests.test_failure_restores_all_three_files) ... ok
+test_invalid_references_ranges_and_duplicate_lists (test_studio_growth.GrowthTests.test_invalid_references_ranges_and_duplicate_lists) ... ok
+test_legacy_ai_plan_preserves_eggs_in_preview (test_studio_growth.GrowthTests.test_legacy_ai_plan_preserves_eggs_in_preview) ... ok
+test_new_family_move_and_growth_share_atomic_proposal (test_studio_growth.GrowthTests.test_new_family_move_and_growth_share_atomic_proposal) ... ok
+test_new_growth_failure_rolls_back_species_and_move (test_studio_growth.GrowthTests.test_new_growth_failure_rolls_back_species_and_move) ... ok
+test_new_growth_uses_unsaved_species_and_move_context (test_studio_growth.GrowthTests.test_new_growth_uses_unsaved_species_and_move_context) ... ok
+test_new_species_inherits_template_egg_pool (test_studio_growth.GrowthTests.test_new_species_inherits_template_egg_pool) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 2.092s
+
+OK

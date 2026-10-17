@@ -1,0 +1,23 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "scope": "Read-only ordinary/new/source map material diagnostics through current draft UI, CLI and actual local editor Codex. Shared native animation reservation logic and exact mount compiler.",
+  "evidence": {
+    "backend": "backend.log",
+    "browser": "browser-report.json",
+    "actual_ai": "actual-ai/report.json",
+    "regressions": "regression.log"
+  },
+  "limits": [
+    "Safe native material trimming and arbitrary ID compaction remain unimplemented.",
+    "Visible usage does not include all script and engine dynamic references.",
+    "No game content, commits, pushes or deployments are performed by the diagnostic."
+  ],
+  "checks": {
+    "backend": 6,
+    "regression": 16,
+    "browser": true,
+    "live_editor_codex": true
+  },
+  "local_studio": "http://127.0.0.1:8081/studio/"
+}

@@ -1,0 +1,1 @@
+保留上下文中未保存的 MUS_OAK 绑定及全部其他内容，用 audio.bind 把 MUS_PALLET 和 MUS_HEAL 全局绑定到 MUS_STUDIO_RUNTIME，把 SE_SELECT 和 SE_LOW_HEALTH 全局绑定到 SE_STUDIO_RUNTIME。恰好四个操作，不改地图剧情或原生数据，不写文件。

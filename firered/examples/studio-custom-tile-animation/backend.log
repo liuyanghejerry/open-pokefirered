@@ -1,0 +1,24 @@
+test_initial_refinement_mount_snapshot_and_static_tile_isolation (test_studio_custom_tile_animation.CustomTileTests.test_initial_refinement_mount_snapshot_and_static_tile_isolation) ... ERROR
+test_retiming_disable_invalid_no_write_and_distinct_clocks (test_studio_custom_tile_animation.CustomTileTests.test_retiming_disable_invalid_no_write_and_distinct_clocks) ... ok
+
+======================================================================
+ERROR: test_initial_refinement_mount_snapshot_and_static_tile_isolation (test_studio_custom_tile_animation.CustomTileTests.test_initial_refinement_mount_snapshot_and_static_tile_isolation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_custom_tile_animation.py", line 13, in test_initial_refinement_mount_snapshot_and_static_tile_isolation
+    proposal=self.plan(*fixture.refinement(),*fixture.map_operations(),context=dict(drafts=initial['drafts']));self.assertEqual(before,hashes(self.root))
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_custom_tile_animation.py", line 10, in plan
+    def plan(self,*ops,context=None):return content.preview(dict(operations=list(ops)),context)
+                                            ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 505, in preview
+    data['value']=studio_region_tools.connect(value,target,args,{**local,**drafts})
+                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_region_tools.py", line 24, in connect
+    if source not in nodes or target not in nodes or source==target:raise ValueError('连接需要两张不同的已知地图')
+                                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 连接需要两张不同的已知地图
+
+----------------------------------------------------------------------
+Ran 2 tests in 12.616s
+
+FAILED (errors=1)

@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "errors": [],
+  "actor": {
+    "display": "AI MOUSE",
+    "level": 25,
+    "max_hp": 75,
+    "species": "PREVIEW_AI_MOUSE"
+  },
+  "pink": 58,
+  "replayed_actual_codex": true,
+  "scope": "Actual captured Codex species/art creation proposal, native and pending-new selector, unsaved actor stats/custom native-rendered pixels and contact sheet, group undo removes selection, save/reload renders identical actor/art without rebuilding preview binary. Owned saves only.",
+  "source_assets_unchanged": true
+}

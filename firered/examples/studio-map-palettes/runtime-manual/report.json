@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "actual_model_proposal_saved_unchanged": true,
+  "manual_followup": true,
+  "source_assets_unchanged": true,
+  "scope": "Actual two-op palette patch: full ordinary/source map RGBA after source export, untouched native material control map, 80 native animation ticks with stable local palette overrides and authored animation preserved. Owned assets/tools/crates only."
+}

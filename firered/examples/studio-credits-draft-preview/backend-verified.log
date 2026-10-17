@@ -1,0 +1,10 @@
+test_credits_visual_contract (firered.tools.test_studio_credits_draft_preview.DraftCreditsTests.test_credits_visual_contract) ... ok
+test_late_group_save_rolls_back_map_pages_species_and_art_then_retries (firered.tools.test_studio_credits_draft_preview.DraftCreditsTests.test_late_group_save_rolls_back_map_pages_species_and_art_then_retries) ... ok
+test_map_and_staff_edits_refresh_and_new_template_fallback (firered.tools.test_studio_credits_draft_preview.DraftCreditsTests.test_map_and_staff_edits_refresh_and_new_template_fallback) ... ok
+test_new_map_staff_species_and_art_drafts_render_without_save (firered.tools.test_studio_credits_draft_preview.DraftCreditsTests.test_new_map_staff_species_and_art_drafts_render_without_save) ... ok
+test_stale_deleted_invalid_and_mismatched_context_reject_without_write (firered.tools.test_studio_credits_draft_preview.DraftCreditsTests.test_stale_deleted_invalid_and_mismatched_context_reject_without_write) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 53.130s
+
+OK

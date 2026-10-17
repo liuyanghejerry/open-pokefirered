@@ -1,0 +1,6 @@
+{
+  "passed": false,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-trigger-healing/ai/result.json",
+  "scope": "Single-battle authored recovery damage/heal sequencing, both sides, multihits and turn-end bar gating; actual updates and rendered healthbox strips. Doubles presentation not covered."
+}

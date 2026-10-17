@@ -1,0 +1,24 @@
+{
+  "operations": [
+    {
+      "tool": "assets.copy-pattern",
+      "target": "copied_tree",
+      "args_json": "{\"map\": \"PalletTown\", \"width\": 5, \"height\": 5, \"blocks\": [12929, 12930, 12930, 12930, 12931, 1673, 1674, 1674, 1674, 1675, 1681, 1683, 1682, 1682, 1684, 1688, 1689, 1690, 1691, 1692, 1696, 1699, 1698, 1697, 1700]}"
+    },
+    {
+      "tool": "map.create",
+      "target": "Custom_Copied_Tile",
+      "args_json": "{\"template\": \"PalletTown\", \"width\": 20, \"height\": 18, \"fill\": 12289}"
+    },
+    {
+      "tool": "map.mount",
+      "target": "Custom_Copied_Tile",
+      "args_json": "{\"asset\": \"copied_tree\"}"
+    },
+    {
+      "tool": "map.stamp",
+      "target": "Custom_Copied_Tile",
+      "args_json": "{\"prefab\": \"copied_tree:selection\", \"x\": 2, \"y\": 2}"
+    }
+  ]
+}

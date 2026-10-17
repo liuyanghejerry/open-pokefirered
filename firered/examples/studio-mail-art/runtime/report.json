@@ -1,0 +1,14 @@
+{
+  "complete": true,
+  "unchanged_supplied_plan": true,
+  "source_assets_unchanged": true,
+  "templates": 12,
+  "full_frame_comparisons": 72,
+  "genders": 2,
+  "fades": [
+    0,
+    8,
+    16
+  ],
+  "message_sender_and_holder_overlays": true
+}

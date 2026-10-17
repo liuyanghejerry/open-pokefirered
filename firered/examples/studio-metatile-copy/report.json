@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "tests": [
+    "test_studio_metatile_copy.py: 3 passed",
+    "test_studio_metatile_copy_browser.cjs: passed"
+  ],
+  "scope": "Native PalletTown entries including flips: exact palette pixels, two-layer references, behavior, collision/elevation. Real HTTP preview → draft apply → pixel editor. No project writes.",
+  "limits": "Static native definitions; max 15 combined colors. Generated/mounted entries and animation sequences excluded.",
+  "mounted_foreground_fix": "Regression reproduced missing mounted foreground pixels. Fixed read_map, mount_asset, preview_mounts and immediate browser mount decoding. Composite and foreground images of copied native tree metatile match source byte-for-byte.",
+  "runtime_evidence": "runtime/report.json",
+  "pattern_copy": {
+    "tests": "4 backend tests + actual browser single-selection flow passed",
+    "scope": "2x3 native tree copied and mounted; all 6 rendered cells exactly match source; holes preserved; shared pixels deduplicated; different collision values retained separately",
+    "remaining": "Native houses exceed one 15-color palette. Multi-palette authoring remains incomplete."
+  }
+}

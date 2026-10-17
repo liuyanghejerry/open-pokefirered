@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Twelve saved battle/interface resources: getters, single/double/safari healthbox borders in full battle draws, floating enemy shadow, shared arrows/swap/tray drawers and evolution background/textbox scene.",
+  "battle_ui_art": true,
+  "supplied_plan": "firered/examples/studio-battle-ui-art/ai/result.json"
+}

@@ -1,0 +1,11 @@
+先读取实际工具及 script_commands，生成恰好五项操作，不写文件、不保存、不修改存档：
+1 map.create Custom_AI_Money，PalletTown模板，12x10，fill=12289。
+2 text.create AI_Money_Approved，value=Entry approved.$
+3 text.create AI_Money_Poor，value=Need 70000.$
+4 script.program AI_Money_Script，stmts以下完整结构，所有参数写字符串：
+AI_Money_Script: lock; faceplayer; goto_if_set FLAG_STUDIO_MONEY_DONE AI_Money_Repeat; goto_if_set FLAG_STUDIO_MONEY_REWARDED AI_Money_Check; addmoney 100000; setflag FLAG_STUDIO_MONEY_REWARDED; goto AI_Money_Check。
+AI_Money_Check: showmoneybox 0 0; checkmoney 70000 FALSE; goto_if_eq VAR_RESULT 0 AI_Money_PoorBranch; removemoney 0x11170 0; msgbox AI_Money_Approved MSGBOX_DEFAULT; setflag FLAG_STUDIO_MONEY_DONE; hidemoneybox; release; end。
+AI_Money_PoorBranch: msgbox AI_Money_Poor MSGBOX_DEFAULT; hidemoneybox; release; end。
+AI_Money_Repeat: msgbox AI_Money_Approved MSGBOX_DEFAULT; release; end。
+5 npc.create Custom_AI_Money，local_id=LOCALID_MONEY，graphics_id=OBJ_EVENT_GFX_BOY，x=5，y=4，script=AI_Money_Script。
+这是一次性100000奖励与70000费用的交互；不足时不扣款，完成后不重复发钱或扣款。保留其他内容。

@@ -1,0 +1,124 @@
+{
+  "id": "26a694b9876647c29cbe53698b62f44e",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792117097,
+  "error": null,
+  "usage": {
+    "input_tokens": 368072,
+    "cached_input_tokens": 289408,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 554,
+    "reasoning_output_tokens": 17
+  },
+  "plan": {
+    "summary": "新增 ZEN STRIKE，并将毒针的显示名称改为 VENOM PIN；恰好两个操作。",
+    "operations": [
+      {
+        "tool": "move.create",
+        "target": "AI_NAMED_STRIKE",
+        "args_json": "{\"template\":\"TACKLE\",\"changes\":{\"power\":45,\"display\":\"ZEN STRIKE\",\"description\":\"A focused strike.\"}}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "moves:POISON_STING",
+        "args_json": "{\"path\":[\"display\"],\"value\":\"VENOM PIN\"}"
+      }
+    ],
+    "notes": [
+      "已读取工具说明、TACKLE 模板和 POISON_STING 记录。",
+      "POISON_STING 仅修改 display，保留其他字段、内部标识、招式引用及动画模板；新招式沿用 TACKLE 动画。",
+      "仅返回提案，未写入文件。"
+    ]
+  },
+  "proposal": {
+    "summary": "新增 ZEN STRIKE，并将毒针的显示名称改为 VENOM PIN；恰好两个操作。",
+    "drafts": [
+      {
+        "table": "moves",
+        "id": "AI_NAMED_STRIKE",
+        "value": {
+          "name": "AI_NAMED_STRIKE",
+          "power": 45,
+          "move_type": "TYPE_NORMAL",
+          "type_id": 0,
+          "accuracy": 95,
+          "pp": 35,
+          "effect": "EFFECT_HIT",
+          "secondary_effect_chance": 0,
+          "priority": 0,
+          "protect_affected": true,
+          "makes_contact": true,
+          "target_user": false,
+          "magic_coat": false,
+          "snatch": false,
+          "mirror_move": true,
+          "kings_rock": true,
+          "target": 0,
+          "description": "A focused strike.",
+          "display": "ZEN STRIKE",
+          "animation": "TACKLE"
+        },
+        "revision": "new",
+        "before": null
+      },
+      {
+        "table": "moves",
+        "id": "POISON_STING",
+        "value": {
+          "name": "POISON_STING",
+          "power": 15,
+          "move_type": "TYPE_POISON",
+          "type_id": 3,
+          "accuracy": 100,
+          "pp": 35,
+          "effect": "EFFECT_POISON_HIT",
+          "secondary_effect_chance": 30,
+          "priority": 0,
+          "protect_affected": true,
+          "makes_contact": false,
+          "target_user": false,
+          "magic_coat": false,
+          "snatch": false,
+          "mirror_move": true,
+          "kings_rock": false,
+          "target": 0,
+          "description": "The foe is stabbed\nwith a toxic barb,\netc. It may poison\nthe foe.",
+          "display": "VENOM PIN",
+          "animation": "POISON_STING"
+        },
+        "revision": "4919722257a5c65e6b911b30797f646bc255a6b1a3e752e2991178f939228d89",
+        "before": {
+          "name": "POISON_STING",
+          "power": 15,
+          "move_type": "TYPE_POISON",
+          "type_id": 3,
+          "accuracy": 100,
+          "pp": 35,
+          "effect": "EFFECT_POISON_HIT",
+          "secondary_effect_chance": 30,
+          "priority": 0,
+          "protect_affected": true,
+          "makes_contact": false,
+          "target_user": false,
+          "magic_coat": false,
+          "snatch": false,
+          "mirror_move": true,
+          "kings_rock": false,
+          "target": 0,
+          "description": "The foe is stabbed\nwith a toxic barb,\netc. It may poison\nthe foe.",
+          "display": "",
+          "animation": "POISON_STING"
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "已读取工具说明、TACKLE 模板和 POISON_STING 记录。",
+      "POISON_STING 仅修改 display，保留其他字段、内部标识、招式引用及动画模板；新招式沿用 TACKLE 动画。",
+      "仅返回提案，未写入文件。"
+    ]
+  }
+}

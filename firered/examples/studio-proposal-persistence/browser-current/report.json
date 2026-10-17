@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "real_model_calls": 0,
+  "unapplied_proposal_recovers_without_job": true,
+  "no_automatic_apply": true,
+  "history_operations_survive_missing_job": true,
+  "no_duplicate_applied_snapshot": true,
+  "current_draft_conflict_guard": true,
+  "undo_returns_to_reviewable_plan": true,
+  "applied_manual_edit_reload_save": true,
+  "saved_plan_not_resurrected": true,
+  "owned_saved_price": 322,
+  "errors": [],
+  "source_assets_unchanged": true
+}

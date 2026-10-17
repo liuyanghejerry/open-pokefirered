@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "readonly": true,
+  "errors": [],
+  "scope": "Current main editor creates two camera keyframes, zoom edit and real preview from local draft; all game-content saves blocked and source record unchanged."
+}

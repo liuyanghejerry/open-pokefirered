@@ -1,0 +1,153 @@
+{
+  "drafts": [
+    {
+      "table": "texts",
+      "id": "Studio_UI_Mon_Gift_Received",
+      "value": "Your new friend is ready.",
+      "revision": "new"
+    },
+    {
+      "table": "texts",
+      "id": "Studio_UI_Mon_Gift_Boxed",
+      "value": "Your friend went to the PC.",
+      "revision": "new"
+    },
+    {
+      "table": "texts",
+      "id": "Studio_UI_Mon_Gift_After",
+      "value": "We already met.",
+      "revision": "new"
+    },
+    {
+      "table": "texts",
+      "id": "Studio_UI_Mon_Gift_Full",
+      "value": "Make room for a friend.",
+      "revision": "new"
+    },
+    {
+      "table": "scripts",
+      "id": "Studio_UI_Mon_Gift",
+      "value": {
+        "gap": null,
+        "runnable": true,
+        "studio_flow": true,
+        "stmts": {
+          "Studio_UI_Mon_Gift": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "goto_if_set",
+              [
+                "FLAG_STUDIO_MON_GIFT_E0896683D6466D5285A280D0",
+                "Studio_UI_Mon_Gift_Already"
+              ]
+            ],
+            [
+              "givemon",
+              [
+                "SPECIES_EEVEE",
+                "35",
+                "ITEM_POTION"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "2",
+                "Studio_UI_Mon_Gift_Full"
+              ]
+            ],
+            [
+              "setflag",
+              [
+                "FLAG_STUDIO_MON_GIFT_E0896683D6466D5285A280D0"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "1",
+                "Studio_UI_Mon_Gift_Boxed"
+              ]
+            ],
+            [
+              "msgbox",
+              [
+                "Studio_UI_Mon_Gift_Received",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "Studio_UI_Mon_Gift_Boxed": [
+            [
+              "msgbox",
+              [
+                "Studio_UI_Mon_Gift_Boxed",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "Studio_UI_Mon_Gift_Already": [
+            [
+              "msgbox",
+              [
+                "Studio_UI_Mon_Gift_After",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "Studio_UI_Mon_Gift_Full": [
+            [
+              "msgbox",
+              [
+                "Studio_UI_Mon_Gift_Full",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      },
+      "revision": "new"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "unit_tests": 30,
+  "browser": "test_studio_event_removal_browser.cjs",
+  "ui": "test_firered_studio_ui.cjs",
+  "scope": [
+    "sign removal",
+    "coordinate-trigger removal",
+    "draft undo",
+    "draft reload",
+    "shifted event context",
+    "version conflict"
+  ],
+  "not_covered": [
+    "NPC removal",
+    "warp removal",
+    "general record deletion"
+  ]
+}

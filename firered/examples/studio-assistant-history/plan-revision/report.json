@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "live_model_calls": 2,
+  "unapplied_plan_preserved_after_refresh": true,
+  "exact_operations_in_follow_up": true,
+  "current_values_remain_authoritative": true,
+  "complete_revised_plan": true,
+  "apply_undo_group_save": true,
+  "errors": [],
+  "source_assets_unchanged": true
+}

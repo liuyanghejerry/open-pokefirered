@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "created": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Real model appends trade 9 via trade.create; exact template fields retained except requested edits/name, all previous records and numbering preserved. Original plan saved unchanged; no pre-save writes and source unchanged."
+}

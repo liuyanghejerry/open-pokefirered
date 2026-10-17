@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "errors": [],
+  "actual_model_plan_replayed": true,
+  "scope": "Owned actual ten-op door scene apply/group undo/save; manual unbind/undo, frame rebind, undo/redo, frame prefab editing/save, immutable map snapshot, native map picker/copy-door UI and copied kit save/reload.",
+  "source_assets_unchanged": true
+}

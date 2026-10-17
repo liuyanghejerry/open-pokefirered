@@ -1,0 +1,10 @@
+{
+  "initial_tests": 378,
+  "initial_errors": 2,
+  "failure": "Both ability-text tests loaded the old unconditional retirement guards.",
+  "fix_evidence": "examples/studio-retirement-text-regression/report.json",
+  "clean_rerun": "target/studio-backend-integration-v2",
+  "status": "passed",
+  "note": "Full suite started before latest stat-move additions; latest stat-specific backend, browser, actual AI and runtime checks are separate.",
+  "second_run": "v2/report.json"
+}

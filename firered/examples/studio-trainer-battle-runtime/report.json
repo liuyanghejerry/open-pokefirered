@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": true,
+  "scope": "New trainer + text + battle script + NPC binding; actual talk, win, defeated state, postbattle dialogue, no repeat battle, player control and screenshots"
+}

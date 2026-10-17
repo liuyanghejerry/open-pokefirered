@@ -122,7 +122,7 @@ impl ActionContext {
         if !self.obeyed{return;}
         let actor=if self.player{&b.player}else{&b.enemy};
         let lock=if self.player{&mut b.player_choiced}else{&mut b.enemy_choiced};
-        if actor.held_item.as_deref()==Some("CHOICE_BAND")&&chosen!="STRUGGLE"
+        if actor.held_behavior()==Some("CHOICE_BAND")&&chosen!="STRUGGLE"
             &&(lock.is_none()||lock.as_deref().is_some_and(|n|matches!(n,"NONE"|"UNAVAILABLE")))&&chosen!="BATON_PASS" { *lock=Some(chosen.to_string()); }
         if lock.as_ref().is_some_and(|n|!actor.moves.iter().any(|(m,_)|m==n)){*lock=None;}
     }

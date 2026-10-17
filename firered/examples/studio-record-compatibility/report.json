@@ -1,0 +1,68 @@
+{
+  "passed": true,
+  "tables": {
+    "items": {
+      "records": 375,
+      "retired_skipped": 0,
+      "resource_cards": 375,
+      "errors": []
+    },
+    "moves": {
+      "records": 355,
+      "retired_skipped": 0,
+      "resource_cards": 553,
+      "errors": []
+    },
+    "species": {
+      "records": 387,
+      "retired_skipped": 0,
+      "resource_cards": 1540,
+      "errors": []
+    },
+    "trainers": {
+      "records": 742,
+      "retired_skipped": 0,
+      "resource_cards": 2451,
+      "errors": []
+    }
+  },
+  "seconds": 143.67,
+  "scope": "Read every active saved record through Studio, validate unchanged form data and generate available resource previews. No writes, not a runtime verification of every mechanic. Initial full scan retained separately; only seven failing records rechecked after focused fixes.",
+  "rechecked_after_fixes": [
+    {
+      "table": "species",
+      "index": 0,
+      "passed": true
+    },
+    {
+      "table": "trainers",
+      "index": 5,
+      "passed": true
+    },
+    {
+      "table": "trainers",
+      "index": 28,
+      "passed": true
+    },
+    {
+      "table": "trainers",
+      "index": 31,
+      "passed": true
+    },
+    {
+      "table": "trainers",
+      "index": 52,
+      "passed": true
+    },
+    {
+      "table": "trainers",
+      "index": 75,
+      "passed": true
+    },
+    {
+      "table": "trainers",
+      "index": 76,
+      "passed": true
+    }
+  ]
+}

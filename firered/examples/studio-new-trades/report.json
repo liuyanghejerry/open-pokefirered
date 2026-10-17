@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "backend_tests": 6,
+  "browser": "browser/report.json",
+  "real_codex": "ai/report.json",
+  "runtime": "runtime/report.json",
+  "build": "build-report.json",
+  "limits": "New records supported; dedicated NPC script binding UI still missing. OT gender, contest conditions, sheen and mail remain read-only. Runtime verification calls actual exchange handlers, not full NPC dialogue or animation."
+}

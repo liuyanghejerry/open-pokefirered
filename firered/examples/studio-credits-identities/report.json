@@ -1,0 +1,16 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Stable staff-page identities, independent of title/name changes and ordering; legacy migration and protected identity patches.",
+  "evidence": [
+    "studio-credits-identities/ai/report.json",
+    "studio-credits-identities/runtime/report.json",
+    "studio-credits-timeline/legacy-browser/report.json"
+  ],
+  "backend": "studio-credits-timeline/backend-all.log",
+  "native_lookup": "studio-credits-identities/native-data.log",
+  "limits": [
+    "Legacy imports that change text without an ID are new pages; ambiguous repeated text rejected.",
+    "This identity report does not prove original credits playback parity."
+  ]
+}

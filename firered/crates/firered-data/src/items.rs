@@ -25,16 +25,29 @@ const ITEMS_JSON: &str = include_str!("../../../assets/items.json");
 const ITEM_ICONS_BIN: &[u8] = include_bytes!("../../../assets/item_icons.bin");
 const ITEM_ICONS_JSON: &str = include_str!("../../../assets/item_icons.json");
 
+/// Studio machine compatibility is independent of its effect/consumption template.
+#[derive(Deserialize, Debug, Clone)]
+#[serde(rename_all="lowercase")]
+pub enum MachineCompatibilityMode { Template, List }
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct MachineCompatibility { pub mode: MachineCompatibilityMode, pub species: Vec<String> }
+
 #[derive(Deserialize, Debug, Clone)]
 pub struct ItemData {
     #[serde(default)]
     pub icon_source:Option<String>,
+    #[serde(default)]
+    pub icon:Option<String>,
     /// The runtime's own item name (the decomp's ITEM_* constant minus the
     /// prefix): what the bag, the map data and every lookup speaks.
     pub name: String,
     /// Deleted custom rows retain their numeric slot but cannot be acquired.
     #[serde(default)]
     pub studio_retired: bool,
+    /// Native effect template for Studio-authored items; identity stays independent.
+    #[serde(default)]
+    pub behavior: Option<String>,
     /// The ROM's own display string (`src/data/items.json`'s `english`), which
     /// differs from the constant's spelling for twenty items ("PARLYZ HEAL",
     /// "OAK'S PARCEL", "THUNDERSTONE", "{POKEBLOCK} CASE"): the screens print
@@ -71,6 +84,8 @@ pub struct ItemData {
     /// Move taught when used from the bag (HM/TM machines, e.g. "CUT").
     #[serde(default)]
     pub teach: Option<String>,
+    #[serde(default)]
+    pub machine_compatibility: Option<MachineCompatibility>,
     /// Bag pocket tab (ITEMS / POKE_BALLS / TM_CASE / BERRY_POUCH /
     /// KEY_ITEMS).
     #[serde(default)]
@@ -84,6 +99,16 @@ pub struct ItemData {
     /// real newlines — three lines at most.
     #[serde(default)]
     pub description: String,
+}
+
+impl ItemData {
+    /// None inherits the native machine bitmap; an explicit empty list permits none.
+    pub fn machine_species_override(&self, species: &str) -> Option<bool> {
+        self.machine_compatibility.as_ref().and_then(|c| match c.mode {
+            MachineCompatibilityMode::Template => None,
+            MachineCompatibilityMode::List => Some(c.species.iter().any(|s| s == species)),
+        })
+    }
 }
 
 #[derive(Clone)]
@@ -141,6 +166,10 @@ struct IconIndex {
 }
 
 impl ItemDb {
+    pub fn behavior_name<'a>(&'a self, name: &'a str) -> &'a str {
+        self.get(name).and_then(|item| item.behavior.as_deref()).unwrap_or(name)
+    }
+
     pub fn load() -> Self {
         let items: Vec<ItemData> = serde_json::from_str(ITEMS_JSON).expect("items parse");
         Self { items,preview_graphics:None }
@@ -245,7 +274,8 @@ impl ItemDb {
         if !self.preview_graphics.as_ref().is_some_and(|g|g.manages_item(name)) {
             if let Some(icon)=crate::studio_graphics::item_icon(name) {return Some(icon)}
         }
-        let name=self.get(name).and_then(|item|item.icon_source.as_deref()).or_else(||crate::studio_items::icon_source(name)).unwrap_or(name);
+        let name=self.get(name).and_then(|item|item.icon_source.as_deref().or(item.icon.as_deref())).or_else(||crate::studio_items::icon_source(name)).unwrap_or(name);
+        if let Some(icon)=crate::studio_item_art::icon(name){return Some(icon);}
         self.icon_named(self.lookup_icon_name(name)?)
     }
 
@@ -263,6 +293,7 @@ impl ItemDb {
     }
 
     fn icon_named(&self, icon_name: &str) -> Option<ItemIcon<'static>> {
+        if let Some(icon) = crate::studio_item_art::icon(icon_name) { return Some(icon); }
         let index = Self::icon_index();
         let entry = index.icons.get(icon_name)?;
         Some(ItemIcon {

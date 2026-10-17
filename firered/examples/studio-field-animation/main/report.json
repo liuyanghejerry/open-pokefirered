@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "errors": [],
+  "readonly": true,
+  "controls": 15,
+  "scope": "Current main Studio HTTP module import/catalog/default form; all writes blocked."
+}

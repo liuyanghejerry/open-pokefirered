@@ -1,0 +1,484 @@
+{
+  "summary": "",
+  "drafts": [
+    {
+      "table": "scripts",
+      "id": "Custom_Runtime_Choice",
+      "value": {
+        "gap": null,
+        "runnable": true,
+        "stmts": {
+          "Custom_Runtime_Choice": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "msgbox",
+              [
+                "Choice_Question",
+                "MSGBOX_YESNO"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "1",
+                "Custom_Runtime_Choice_Yes"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "Custom_Runtime_Choice_No"
+              ]
+            ]
+          ],
+          "Custom_Runtime_Choice_Yes": [
+            [
+              "msgbox",
+              [
+                "Choice_Yes",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "setvar",
+              [
+                "VAR_STUDIO_CHOICE",
+                "7"
+              ]
+            ],
+            [
+              "setflag",
+              [
+                "FLAG_STUDIO_CHOICE"
+              ]
+            ],
+            [
+              "setvar",
+              [
+                "VAR_STUDIO_REVISED",
+                "1"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "Custom_Runtime_Choice_No": [
+            [
+              "msgbox",
+              [
+                "Choice_No",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "setvar",
+              [
+                "VAR_STUDIO_CHOICE",
+                "2"
+              ]
+            ],
+            [
+              "clearflag",
+              [
+                "FLAG_STUDIO_CHOICE"
+              ]
+            ],
+            [
+              "setvar",
+              [
+                "VAR_STUDIO_REVISED",
+                "2"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      },
+      "revision": "ff549b9b571453a9ee45beefd0ff7eb12d918bf647556fb880f801a9164f41f4",
+      "before": {
+        "gap": null,
+        "runnable": true,
+        "stmts": {
+          "Custom_Runtime_Choice": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "msgbox",
+              [
+                "Choice_Question",
+                "MSGBOX_YESNO"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "1",
+                "Custom_Runtime_Choice_Yes"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "Custom_Runtime_Choice_No"
+              ]
+            ]
+          ],
+          "Custom_Runtime_Choice_Yes": [
+            [
+              "msgbox",
+              [
+                "Choice_Yes",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "setvar",
+              [
+                "VAR_STUDIO_CHOICE",
+                "7"
+              ]
+            ],
+            [
+              "setflag",
+              [
+                "FLAG_STUDIO_CHOICE"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "Custom_Runtime_Choice_No": [
+            [
+              "msgbox",
+              [
+                "Choice_No",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "setvar",
+              [
+                "VAR_STUDIO_CHOICE",
+                "2"
+              ]
+            ],
+            [
+              "clearflag",
+              [
+                "FLAG_STUDIO_CHOICE"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "table": "scripts",
+      "id": "Custom_Runtime_Condition",
+      "value": {
+        "gap": null,
+        "runnable": true,
+        "stmts": {
+          "Custom_Runtime_Condition": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "goto_if_set",
+              [
+                "FLAG_STUDIO_CHOICE",
+                "Custom_Runtime_Condition_Match"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "Custom_Runtime_Condition_Else"
+              ]
+            ]
+          ],
+          "Custom_Runtime_Condition_Match": [
+            [
+              "msgbox",
+              [
+                "Choice_Yes",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "Custom_Runtime_Condition_Else": [
+            [
+              "msgbox",
+              [
+                "Choice_No",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      },
+      "revision": "ff549b9b571453a9ee45beefd0ff7eb12d918bf647556fb880f801a9164f41f4",
+      "before": {
+        "gap": null,
+        "runnable": true,
+        "stmts": {
+          "Custom_Runtime_Condition": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_STUDIO_CHOICE",
+                "7",
+                "Custom_Runtime_Condition_Match"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "Custom_Runtime_Condition_Else"
+              ]
+            ]
+          ],
+          "Custom_Runtime_Condition_Match": [
+            [
+              "msgbox",
+              [
+                "Choice_Yes",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "Custom_Runtime_Condition_Else": [
+            [
+              "msgbox",
+              [
+                "Choice_No",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "table": "scripts",
+      "id": "Custom_Runtime_Flag",
+      "value": {
+        "gap": null,
+        "runnable": true,
+        "stmts": {
+          "Custom_Runtime_Flag": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_STUDIO_CHOICE",
+                "7",
+                "Custom_Runtime_Flag_Match"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "Custom_Runtime_Flag_Else"
+              ]
+            ]
+          ],
+          "Custom_Runtime_Flag_Match": [
+            [
+              "msgbox",
+              [
+                "Choice_Yes",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "Custom_Runtime_Flag_Else": [
+            [
+              "msgbox",
+              [
+                "Choice_No",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      },
+      "revision": "ff549b9b571453a9ee45beefd0ff7eb12d918bf647556fb880f801a9164f41f4",
+      "before": {
+        "gap": null,
+        "runnable": true,
+        "stmts": {
+          "Custom_Runtime_Flag": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "goto_if_set",
+              [
+                "FLAG_STUDIO_CHOICE",
+                "Custom_Runtime_Flag_Match"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "Custom_Runtime_Flag_Else"
+              ]
+            ]
+          ],
+          "Custom_Runtime_Flag_Match": [
+            [
+              "msgbox",
+              [
+                "Choice_Yes",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "Custom_Runtime_Flag_Else": [
+            [
+              "msgbox",
+              [
+                "Choice_No",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "images": [],
+  "notes": []
+}

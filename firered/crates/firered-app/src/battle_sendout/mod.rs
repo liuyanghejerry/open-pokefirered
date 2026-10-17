@@ -19,6 +19,8 @@ impl LiveParty<'_> {
 #[derive(Clone,Copy)]
 struct Sheet {tag:u16,start:u16,count:usize}
 pub struct State {
+    pub icons:Option<std::sync::Arc<firered_data::IconDb>>,
+    custom_species:std::collections::BTreeMap<u16,String>,
     pub flags:NativeFlags,pub battler_count:u8,pub active:u8,pub target:u8,pub backgrounds:backgrounds::Backgrounds,
     pub transform_species:[u16;4],pub behind_substitute:[bool;4],pub battle_animation_active:bool,
     pub positions:[u8;4],pub party_indexes:[u8;4],pub buffer_party_indexes:[u8;4],
@@ -40,7 +42,7 @@ pub struct State {
 }
 impl State {
     pub fn new(flags:NativeFlags,positions:[u8;4],party_indexes:[u8;4],gender:u8)->Self {
-        Self {flags,backgrounds:backgrounds::Backgrounds::default(),transform_species:[0;4],behind_substitute:[false;4],battle_animation_active:false,battler_count:if flags.double(){4}else{2},active:0,target:0,
+        Self {icons:None,custom_species:Default::default(),flags,backgrounds:backgrounds::Backgrounds::default(),transform_species:[0;4],behind_substitute:[false;4],battle_animation_active:false,battler_count:if flags.double(){4}else{2},active:0,target:0,
             positions,party_indexes,buffer_party_indexes:[0;4],health:[Healthbox::default();4],
             animation:AnimationData::default(),controllers:[Controller::RunCommand;4],
             kinds:[Kind::Player,Kind::Opponent,Kind::Player,Kind::Opponent],exec_mask:0,
@@ -49,6 +51,19 @@ impl State {
             pictures:std::array::from_fn(|_|None),healthbox_tiles:[None;4],healthbar_tiles:[None;4],
             healthbox_palette:4,healthbar_palette:5,palette_tags:[0xffff;16],
             sheet_tags:[None;64],pending_seen:Vec::new(),completed_mask:0}
+    }
+    pub fn species_id(&mut self,name:&str)->u16 {
+        if let Some(id)=firered_data::Pokedex::shared().native_species_id(name){return id;}
+        if let Some((&id,_))=self.custom_species.iter().find(|(_,value)|value.as_str()==name){return id;}
+        let id=0x8000+u16::try_from(self.custom_species.len()).expect("battle species catalog");
+        self.custom_species.insert(id,name.to_owned());id
+    }
+    pub fn species_name(&self,id:u16)->&str {
+        self.custom_species.get(&id).map(String::as_str)
+            .or_else(||firered_data::Pokedex::shared().native_species_name(id)).expect("battle picture species")
+    }
+    pub fn graphics_source<'a>(&'a self,name:&'a str)->&'a str {
+        self.icons.as_deref().unwrap_or_else(||firered_data::IconDb::shared()).graphics_source(name)
     }
 }
 pub struct Opening {pub state:State,pub sprites:sprites::Pool,pub palettes:palettes::Palettes}
@@ -177,13 +192,14 @@ impl Host<'_> {
         };
         let s=self.sprites.slot_mut(id);s.start_image(program);s.image_flips=if number==0 {vec![[false,false],[false,false],[false,false],[true,false],[false,false],[false,false],[false,false]]}else{Vec::new()};
     }
-    fn request_picture(&self,b:u8)->PictureRequest {
-        let mon=self.mon(self.party_mon(b));PictureRequest{species:firered_data::Pokedex::shared().native_species_id(mon.species_data()).expect("native species"),
-            species_name:mon.species_data().to_owned(),kind:if self.side(b)!=0&&self.state.flags.ghost(){PictureKind::Ghost}else{PictureKind::RealMon},
-            ot_id:mon.ot_id,personality:mon.personality,form:self.state.forms[usize::from(b)],side:self.side(b)}
+    fn request_picture(&mut self,b:u8)->PictureRequest {
+        let mon=self.mon(self.party_mon(b));let(name,ot_id,personality)=(mon.species_data().to_owned(),mon.ot_id,mon.personality);
+        PictureRequest{species:self.state.species_id(&name),
+            species_name:name,kind:if self.side(b)!=0&&self.state.flags.ghost(){PictureKind::Ghost}else{PictureKind::RealMon},
+            ot_id,personality,form:self.state.forms[usize::from(b)],side:self.side(b)}
     }
     pub fn load_mon_picture(&mut self,b:u8) {
-        let request=self.request_picture(b);let picture=assets::mon(&request);
+        let request=self.request_picture(b);let picture=assets::mon_with_icons(&request,self.state.icons.as_deref().unwrap_or_else(||firered_data::IconDb::shared()));
         self.sprites.image_banks[usize::from(b)]=picture.frames;
         self.palettes.load(256+usize::from(b)*16,&picture.palette);
         self.state.pictures[usize::from(b)]=Some(request);
@@ -191,7 +207,7 @@ impl Host<'_> {
     /// Type255 art change uses the existing battler sprite and live image bank.
     /// No stats/Mon mutation and no animation completion are synthesized here.
     pub fn replace_battler_picture(&mut self,b:u8,request:PictureRequest)->AppliedPicture {
-        let picture=assets::mon(&request);self.sprites.image_banks[usize::from(b)]=picture.frames;
+        let picture=assets::mon_with_icons(&request,self.state.icons.as_deref().unwrap_or_else(||firered_data::IconDb::shared()));self.sprites.image_banks[usize::from(b)]=picture.frames;
         self.palettes.load(256+usize::from(b)*16,&picture.palette);
         let form=request.form;self.state.forms[usize::from(b)]=form;
         self.state.pictures[usize::from(b)]=Some(request);
@@ -213,7 +229,7 @@ impl Host<'_> {
         match which {
             ball::Coord::X|ball::Coord::X2=>xy.0,ball::Coord::Y=>xy.1,
             ball::Coord::DefaultY|ball::Coord::YPictureOffset=>{
-                let mon=self.mon(self.party_mon(b));let(coords,elevation)=firered_data::battle_bg::mon_coords(mon.species_data());
+                let mon=self.mon(self.party_mon(b));let(coords,elevation)=firered_data::battle_bg::mon_coords(self.state.graphics_source(mon.species_data()));
                 let offset=if self.side(b)==0{coords.back_y}else{coords.front_y};
                 let mut y=(xy.1+offset as i16-if self.side(b)!=0{i16::from(elevation)}else{0})as u8;
                 if which==ball::Coord::YPictureOffset {if self.side(b)==0{y=y.wrapping_add(8);}if y>104{y=104;}}

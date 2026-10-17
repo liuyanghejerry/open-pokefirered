@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Real backend, unchanged actual five-operation Codex proposal: group apply/undo/save, two independent delayed move effects and animation resources persist, manual effect undo/redo/save and restore; no API mocks."
+}

@@ -145,12 +145,111 @@ struct WebGame {
     observation_enabled:bool,
 }
 
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    static POINTER_EVENTS: RefCell<Vec<(u32,u32,f32,f32)>> = const { RefCell::new(Vec::new()) };
+    static TOUCH_UI_MODEL: RefCell<String> = RefCell::new("null".into());
+    static TOUCH_UI_ACTION: RefCell<Option<(u32, String)>> = const { RefCell::new(None) };
+    static POINTER_REQUEST: RefCell<Option<Option<(f32, f32)>>> = const { RefCell::new(None) };
+}
+
+/// Queue a framebuffer-space click for the next game tick.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn click_to_move(x: f32, y: f32) {
+    if !cfg!(feature="click-navigation") { return; }
+    POINTER_REQUEST.with(|p| *p.borrow_mut() = Some(Some((x, y))));
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn cancel_navigation() {
+    POINTER_REQUEST.with(|p| *p.borrow_mut() = Some(None));
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn touch_ui_state() -> String {
+    TOUCH_UI_MODEL.with(|s| s.borrow().clone())
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn touch_ui_action(revision: u32, action: String) {
+    if !cfg!(feature="click-navigation") { return; }
+    TOUCH_UI_ACTION.with(|s| *s.borrow_mut() = Some((revision, action)));
+}
+
+/// Pointer events in the fixed 240×160 game frame. No host UI layout is used.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn pointer_event(phase: u32, id: u32, x: f32, y: f32) {
+    if !cfg!(feature="click-navigation") { return; }
+    if phase <= 3 {
+        POINTER_EVENTS.with(|q| q.borrow_mut().push((phase, id, x, y)));
+    }
+}
+
 impl GameLoop for WebGame {
     type Fb = FrameBuffer;
 
     fn update(&mut self, input: &InputState) {
         #[cfg(target_arch = "wasm32")]
         self.service_studio_debug();
+        #[cfg(all(target_arch="wasm32",feature="click-navigation"))]
+        {
+        for (phase, id, x, y) in POINTER_EVENTS.with(|q| std::mem::take(&mut *q.borrow_mut())) {
+            match &mut self.scene {
+                WebScene::Title(t) => match phase {
+                    0 => t.pointer_down(id as u64, x, y),
+                    1 => t.pointer_move(id as u64, x, y),
+                    2 => {
+                        t.pointer_up(id as u64, x, y);
+                    }
+                    _ => t.pointer_cancel(),
+                },
+                WebScene::Johto(t) => match phase {
+                    0 => t.demo.game.pointer_down(id as u64, x, y),
+                    1 => t.demo.game.pointer_move(id as u64, x, y),
+                    2 => {
+                        t.demo.game.pointer_up(id as u64, x, y);
+                    }
+                    _ => t.demo.game.pointer_cancel(),
+                },
+                WebScene::Boot(_) => {}
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some((revision, action)) = TOUCH_UI_ACTION.with(|s| s.borrow_mut().take()) {
+            match &mut self.scene {
+                WebScene::Title(t) => {
+                    t.touch_ui_action(revision, &action);
+                }
+                WebScene::Johto(t) => {
+                    t.demo.game.touch_ui_action(revision, &action);
+                }
+                WebScene::Boot(_) => {}
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(request) = POINTER_REQUEST.with(|p| p.borrow_mut().take()) {
+            match &mut self.scene {
+                WebScene::Johto(trial) => match request {
+                    Some((x, y)) => {
+                        trial.demo.click_to_move(x, y);
+                    }
+                    None => trial.demo.cancel_navigation(),
+                },
+                WebScene::Title(t) => match request {
+                    Some((x, y)) => {
+                        t.click_to_move(x, y);
+                    }
+                    None => t.cancel_navigation(),
+                },
+                WebScene::Boot(_) => {}
+            }
+        }
+        }
         match &mut self.scene {
             WebScene::Johto(trial) => trial.update(input),
             WebScene::Title(t) => {
@@ -176,6 +275,15 @@ impl GameLoop for WebGame {
             };
             if let Some(audio) = &mut self.audio { audio.update(bus); }
             else { bus.take_audio_commands(); }
+            #[cfg(feature="click-navigation")]
+            {
+            let model = match &mut self.scene {
+                WebScene::Title(t) => t.touch_ui_snapshot(),
+                WebScene::Johto(t) => t.demo.game.touch_ui_snapshot(),
+                WebScene::Boot(_) => serde_json::Value::Null,
+            };
+            TOUCH_UI_MODEL.with(|s| *s.borrow_mut() = model.to_string());
+            }
         }
     }
 
@@ -357,3 +465,7 @@ pub fn studio_scene_frame_with_audio(config:&str,frame:u32,audible:bool)->Result
         result.map_err(|e:String|{firered_app::web_audio::set_audible(false);JsValue::from_str(&e)})
     })
 }
+
+#[cfg(target_arch="wasm32")]
+#[wasm_bindgen]
+pub fn click_navigation_enabled() -> bool { cfg!(feature="click-navigation") }

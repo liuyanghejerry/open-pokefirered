@@ -1,0 +1,87 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Editable native hatch egg/shards and shared hatch/trade background, with manual and actual AI workflows and runtime consumers.",
+  "sources": {
+    "hatch_egg": [
+      32,
+      32,
+      4
+    ],
+    "hatch_shards": [
+      8,
+      8,
+      4
+    ],
+    "hatch_trade": {
+      "tiles": 160,
+      "palettes": 4,
+      "layout": [
+        64,
+        32
+      ],
+      "pixels": [
+        512,
+        256
+      ]
+    },
+    "catalog_total": 131
+  },
+  "implementation": [
+    "Whole-frame egg copying preserves native 8x8 tile ordering and index roles; runtime converts frames back to native format.",
+    "Egg and shards bind independent palettes, retaining transparent index zero and native fallback.",
+    "Trade background preserves native tile numbering; two raw screen blocks become a row-major 64-column editable layout.",
+    "Full layout picking, painting, undo, restore and far-corner saves use actual canvas dimensions.",
+    "Both hatch and trade scene renderers now honor horizontal/vertical tilemap flips.",
+    "Background palette 0 is copied from native textbox colors and then independently authored; actual message window remains separately editable.",
+    "Loading saved pixel bundles selects the associated native tile group or bound icon, so refresh restores meaningful controls."
+  ],
+  "verification": {
+    "ui_art_backend": 6,
+    "ui_tile_backend": 8,
+    "source_catalog_backend": 5,
+    "native_hatch_app": 3,
+    "native_hatch_data": 5,
+    "native_studio_decoders": 3,
+    "native_trade_app": 8,
+    "native_scope": "Separate filtered suites, not a unique aggregate test total.",
+    "actual_codex": {
+      "report": "ai/report.json",
+      "operations": 11,
+      "proposal_saved_unchanged": true,
+      "scope": "Three copy/recolor/bind groups; two layout edits cover X/Y/both flips and final (63,31) entry."
+    },
+    "saved_runtime": {
+      "report": "runtime/report.json",
+      "passed": 5,
+      "coverage": [
+        "Saved native indices, palettes, 160 tiles and all 2048 layout entries",
+        "Independent full background composition compared with both actual scene renderers, including flip axes",
+        "All four egg and shard frames and independent edited palettes",
+        "Egg steps start hatching, nickname prompt, B decline, return and party state",
+        "Actual NPC dialogue input and movement smoke"
+      ]
+    },
+    "browser": "browser/report.json",
+    "browser_scope": "Real source-copy APIs; erase/undo and frame guards; full layout and rightmost-bottom tile painting; Python-validated mock saves; reload checks actual corner canvas pixel and selectors.",
+    "catalog_browser": "../studio-art-sources/browser/report.json",
+    "current_build": "current-build/report.json",
+    "visual_inspection": [
+      "runtime/egg-1.png",
+      "runtime/shard-3.png",
+      "runtime/trade-background.png",
+      "runtime/hatch-prompt.png",
+      "browser/layout.png",
+      "browser/editor.png",
+      "current-build/johto-preview.png",
+      "current-build/firered-boot.png"
+    ]
+  },
+  "limits": [
+    "Background renderer tests seed scene state; an input-driven complete exchange using edited artwork is not claimed.",
+    "Game currently displays the upper-left 240x160 background viewport; far-corner authoring is checked through full map getter and editor pixels.",
+    "Animation timing, egg generation rules and exchange conditions remain engine/data mechanisms, not changed by these artwork slots.",
+    "Other native art/mechanism coverage remains incomplete.",
+    "No deployment, source-art overwrite or user save edits."
+  ]
+}

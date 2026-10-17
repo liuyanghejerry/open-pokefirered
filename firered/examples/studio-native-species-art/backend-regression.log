@@ -1,0 +1,11 @@
+......../home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_resource_copy.py:18: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  pixels=list(image.getdata());colors=sorted({p[:3] for p in pixels if p[3]})
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_trainer_art.py:64: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  for x,y in zip(a.getdata(),b.getdata()):
+......./home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_item_art.py:40: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  for x,y in zip(a.getdata(),b.getdata()):
+.............
+----------------------------------------------------------------------
+Ran 28 tests in 64.755s
+
+OK

@@ -142,6 +142,7 @@ pub(crate) fn hp_heal(name: &str) -> Option<HealSpec> {
 pub(crate) fn hp_heal_with_effect(name: &str, effect:Option<&AuthoredEffect>) -> Option<HealSpec> {
     if let Some(rule)=effect {return match rule { AuthoredEffect::Heal{amount,full,..}=>Some(if *full {HealSpec::Full} else {HealSpec::Fixed(*amount)}), _=>None };}
 
+    let name = ItemDb::shared().behavior_name(name);
     match name {
         "POTION" => Some(HealSpec::Fixed(20)),
         "SUPER_POTION" => Some(HealSpec::Fixed(50)),
@@ -170,6 +171,7 @@ pub(crate) fn x_stat_kind_with_effect(name: &str, effect:Option<&AuthoredEffect>
     if let Some(rule)=effect {return match rule {AuthoredEffect::XStat{stat}=>match stat.as_str(){"attack"=>Some(firered_data::battle::StatKind::Attack),"defense"=>Some(firered_data::battle::StatKind::Defense),"speed"=>Some(firered_data::battle::StatKind::Speed),"sp_atk"=>Some(firered_data::battle::StatKind::SpAtk),"accuracy"=>Some(firered_data::battle::StatKind::Accuracy),_=>None},_=>None};}
 
     use firered_data::battle::StatKind;
+    let name = ItemDb::shared().behavior_name(name);
     match name {
         "X_ATTACK" => Some(StatKind::Attack),
         // `ITEM_X_DEFEND` (items.json, `include/constants/items.h:76`): the
@@ -216,6 +218,7 @@ pub(crate) fn cure_spec(name: &str) -> Option<CureSpec> {
 pub(crate) fn cure_spec_with_effect(name: &str, effect:Option<&AuthoredEffect>) -> Option<CureSpec> {
     if let Some(rule)=effect {return match rule {AuthoredEffect::Heal{cure_all:true,..}=>Some(CureSpec::All),AuthoredEffect::Cure{status}=> match status.as_str() {"ALL"=>Some(CureSpec::All),"POISON"=>Some(CureSpec::Single("POISON")),"BURN"=>Some(CureSpec::Single("BURN")),"FREEZE"=>Some(CureSpec::Single("FREEZE")),"SLEEP"=>Some(CureSpec::Single("SLEEP")),"PARALYSIS"=>Some(CureSpec::Single("PARALYSIS")),_=>None},_=>None};}
 
+    let name = ItemDb::shared().behavior_name(name);
     match name {
         "ANTIDOTE" => Some(CureSpec::Single("POISON")),
         "BURN_HEAL" => Some(CureSpec::Single("BURN")),
@@ -247,6 +250,7 @@ pub(crate) fn revive_spec(name: &str) -> Option<bool> {
 pub(crate) fn revive_spec_with_effect(name: &str, effect:Option<&AuthoredEffect>) -> Option<bool> {
     if let Some(rule)=effect {return match rule {AuthoredEffect::Revive{full}=>Some(*full),_=>None};}
 
+    let name = ItemDb::shared().behavior_name(name);
     match name {
         "REVIVE" => Some(false),
         "MAX_REVIVE" => Some(true),
@@ -262,6 +266,7 @@ pub(crate) fn vitamin_stat(name: &str) -> Option<usize> {
 pub(crate) fn vitamin_stat_with_effect(name: &str, effect:Option<&AuthoredEffect>) -> Option<usize> {
     if let Some(rule)=effect {return match rule {AuthoredEffect::Vitamin{stat}=>Some(*stat),_=>None};}
 
+    let name = ItemDb::shared().behavior_name(name);
     match name {
         "HP_UP" => Some(0),
         "PROTEIN" => Some(1),
@@ -282,6 +287,7 @@ pub(crate) fn pp_restore(name: &str) -> Option<PpRestoreSpec> {
 pub(crate) fn pp_restore_with_effect(name: &str, effect:Option<&AuthoredEffect>) -> Option<PpRestoreSpec> {
     if let Some(rule)=effect {return match rule {AuthoredEffect::Pp{amount,full,all}=>Some(match (*full,*all) {(true,true)=>PpRestoreSpec::AllFull,(true,false)=>PpRestoreSpec::OneFull,(false,true)=>PpRestoreSpec::All(*amount),(false,false)=>PpRestoreSpec::One(*amount)}),_=>None};}
 
+    let name = ItemDb::shared().behavior_name(name);
     match name {
         "ETHER" | "LEPPA_BERRY" => Some(PpRestoreSpec::One(10)),
         "MAX_ETHER" => Some(PpRestoreSpec::OneFull),
@@ -312,6 +318,7 @@ pub(crate) fn pp_up_kind(name: &str) -> Option<bool> {
 pub(crate) fn pp_up_kind_with_effect(name: &str, effect:Option<&AuthoredEffect>) -> Option<bool> {
     if let Some(rule)=effect {return match rule {AuthoredEffect::PpUp{max}=>Some(*max),_=>None};}
 
+    let name = ItemDb::shared().behavior_name(name);
     match name {
         "PP_UP" => Some(false),
         "PP_MAX" => Some(true),
@@ -329,6 +336,7 @@ pub fn max_pp_with_bonus(base: u8, ups: u8) -> u8 {
 /// TM/HM machine number of an item name: TM01..TM50 = 1..50,
 /// HM01..HM08 = 51..58. None for non-machines.
 pub fn machine_no(name: &str) -> Option<u8> {
+    let name = ItemDb::shared().behavior_name(name);
     if let Some(rest) = name.strip_prefix("TM") {
         rest.parse::<u8>().ok().filter(|n| (1..=50).contains(n))
     } else if let Some(rest) = name.strip_prefix("HM") {
@@ -336,6 +344,12 @@ pub fn machine_no(name: &str) -> Option<u8> {
     } else {
         None
     }
+}
+
+/// The actual item owns an optional list; its template still controls TM/HM use rules.
+fn can_learn_machine_item(item_name: &str, species: &str, machine: u8, growth: &Growth) -> bool {
+    ItemDb::shared().get(item_name).and_then(|i| i.machine_species_override(species))
+        .unwrap_or_else(|| growth.can_learn_machine(species, machine))
 }
 
 /// Whether a move name is one of the eight HM moves (CUT / FLY / SURF /
@@ -383,9 +397,13 @@ fn status_matches(cure: &str, status: &Option<StatusCondition>) -> bool {
 /// ("ITEM_THUNDER_STONE") — they disagree exactly where the ROM name
 /// Thunderstone has no space.
 pub(crate) fn evo_item_ids(item_name: &str) -> Vec<String> {
-    let mut ids = vec![format!("ITEM_{}", item_name)];
+    let original = item_name.strip_prefix("ITEM_").unwrap_or(item_name);
+    let item_name = ItemDb::shared().behavior_name(original);
+    let mut ids = vec![format!("ITEM_{}", original)];
+    let template = format!("ITEM_{}", item_name);
+    if template != ids[0] { ids.push(template); }
     let alt = format!("ITEM_{}", item_name.replace("THUNDERSTONE", "THUNDER_STONE"));
-    if alt != ids[0] {
+    if !ids.contains(&alt) {
         ids.push(alt);
     }
     ids
@@ -397,7 +415,7 @@ fn teaching_item(name: &str, dex:&Pokedex) -> bool {
 fn teaching_compatible(name:&str,mon:&Mon,growth:&Growth,dex:&Pokedex)->bool {
     match dex.item_effect(name) {
         Some(AuthoredEffect::Teach{all_species,species,..})=>*all_species || species.contains(&mon.species),
-        _=>machine_no(name).is_some_and(|n|growth.can_learn_machine(&mon.species,n)),
+        _=>machine_no(name).is_some_and(|n|dex.items().get(name).and_then(|item| item.machine_species_override(&mon.species)).unwrap_or_else(||growth.can_learn_machine(&mon.species,n))),
     }
 }
 fn teaching_consumed(name:&str,dex:&Pokedex)->bool {
@@ -456,6 +474,7 @@ pub fn apply_item_to_pokemon(
     growth: &Growth,
     dex: &Pokedex,
 ) -> ItemApplyOutcome {
+    let effect_name = dex.items().behavior_name(item_name);
     if matches!(dex.item_effect(item_name),Some(AuthoredEffect::None)) {return no_effect();}
     // Confusion/infatuation are volatile battle flags, never party ailments.
     if dex.item_effect(item_name).is_none() && matches!(item_name, "YELLOW_FLUTE" | "RED_FLUTE") { return no_effect(); }
@@ -525,7 +544,7 @@ pub fn apply_item_to_pokemon(
     // SACRED_ASH (ITEM0_SACRED_ASH): revives EVERY fainted party member to
     // full HP (FieldUseFunc_SacredAsh). Handled by the caller over the
     // whole party — see `apply_sacred_ash`.
-    if item_name == "SACRED_ASH" && dex.item_effect(item_name).is_none() {
+    if effect_name == "SACRED_ASH" && dex.item_effect(item_name).is_none() {
         return ItemApplyOutcome::NoEffect { message: String::new() };
     }
     // EV vitamins (ITEM4/5_EV_*): +10, capped at 100, stats recompute.
@@ -589,7 +608,7 @@ pub fn apply_item_to_pokemon(
         return ItemApplyOutcome::OpenMoveChoice { item: item_name.to_string() };
     }
     // Rare Candy (FieldUseFunc_RareCandy → ITEM_EFFECT_RAISE_LEVEL).
-    if matches!(dex.item_effect(item_name),Some(AuthoredEffect::LevelUp{..})) || (item_name == "RARE_CANDY" && dex.item_effect(item_name).is_none()) {
+    if matches!(dex.item_effect(item_name),Some(AuthoredEffect::LevelUp{..})) || (effect_name == "RARE_CANDY" && dex.item_effect(item_name).is_none()) {
         let consume=match dex.item_effect(item_name) {Some(AuthoredEffect::LevelUp{consume})=>*consume,_=>true};
         if mon.level >= 100 {
             return no_effect();
@@ -614,7 +633,7 @@ pub fn apply_item_to_pokemon(
     }
     // Evolution stones (FieldUseFunc_EvoItem → ItemUseEvoStone): forced
     // cutscene (wForceEvolution — B cannot cancel).
-    if matches!(dex.item_effect(item_name),Some(AuthoredEffect::Evolution{..})) || (dex.item_effect(item_name).is_none() && (item_name.ends_with("_STONE") || item_name == "THUNDERSTONE")) {
+    if matches!(dex.item_effect(item_name),Some(AuthoredEffect::Evolution{..})) || (dex.item_effect(item_name).is_none() && (effect_name.ends_with("_STONE") || effect_name == "THUNDERSTONE")) {
         let mut to = None;
         for id in evo_item_ids(item_name) {
             if let Some(t) = growth.evolve_at_item(&mon.species, &id) {

@@ -68,22 +68,11 @@ impl TradeDb {
     }
 }
 
-/// The `INGAME_TRADE_*` id a script's `setvar` wrote (`include/constants/
-/// trade.h:13-21`) — 9 trades, the id is the table index.
+/// Resolve a script's `INGAME_TRADE_*` name from the saved table, including
+/// Studio-authored records, while preserving the original numeric IDs.
 pub fn id_of(name: &str) -> Option<u16> {
-    let name = name.strip_prefix("INGAME_TRADE_")?;
-    const NAMES: [&str; 9] = [
-        "MR_MIME",
-        "JYNX",
-        "NIDORAN",
-        "FARFETCHD",
-        "NIDORINOA",
-        "LICKITUNG",
-        "ELECTRODE",
-        "TANGELA",
-        "SEEL",
-    ];
-    NAMES.iter().position(|n| *n == name).map(|i| i as u16)
+    if !name.starts_with("INGAME_TRADE_") { return None; }
+    TradeDb::load().trades.iter().find_map(|(id,trade)| (trade.name==name).then_some(*id))
 }
 
 #[cfg(test)]
@@ -109,4 +98,12 @@ mod tests {
         assert_eq!(db.get(5).expect("LICKITUNG").requested_species, "GOLDUCK");
         assert_eq!(db.get(8).expect("SEEL").requested_species, "PONYTA");
     }
+}
+
+
+/// Authored mail templates indexed by the trade's mail_num (255 means none).
+pub fn mail_words(id: u8) -> Option<Vec<String>> {
+    #[derive(serde::Deserialize)] struct Message { words: Vec<String> }
+    let rows: std::collections::BTreeMap<String, Message> = serde_json::from_str(include_str!("../../../assets/ingame_trade_mail.json")).expect("trade mail templates");
+    rows.get(&id.to_string()).map(|m| m.words.clone())
 }

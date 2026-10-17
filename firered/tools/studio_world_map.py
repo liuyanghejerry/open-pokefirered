@@ -15,11 +15,17 @@ def fly_ids():
     source=studio.ROOT/'crates/firered-data/src/region_map.rs'
     return re.findall(r'sec!\("([A-Z0-9_]+)"[^\n]+Some\(',source.read_text())
 
-def validate(value,registry=None,state=None):
+def validate(value,registry=None,state=None,*,extra_maps=()):
     if not isinstance(value,dict) or value.get('version')!=1:raise ValueError('地区大地图版本无效')
     worlds=value.get('regions')
     if not isinstance(worlds,list) or not 1<=len(worlds)<=64:raise ValueError('地区数量需要 1–64')
-    registry=studio.map_registry() if registry is None else registry;ids=set();sections=set();bindings=set()
+    # The record editor's second positional argument is a pending layout map;
+    # transaction callers pass registry metadata followed by projected state.
+    if state is None and isinstance(registry,dict) and all(isinstance(v,dict) and 'blocks' in v for v in registry.values()):
+        extra_maps={**registry,**(extra_maps if isinstance(extra_maps,dict) else {})};registry=None
+    registry=studio.map_registry() if registry is None else registry
+    additional=extra_maps if isinstance(extra_maps,dict) else {name:studio.map_info(name)for name in extra_maps}
+    registry={**additional,**registry};ids=set();sections=set();bindings=set()
     for world in worlds:
         if not isinstance(world,dict):raise ValueError('地区需要对象')
         id=world.get('id');name=world.get('name')
@@ -46,16 +52,16 @@ def validate(value,registry=None,state=None):
                 bindings.add(m)
             fly=loc.get('fly')
             if fly is not None:
-                if not isinstance(fly,dict) or set(fly)!={'enabled','map','x','y','flag'} or type(fly['enabled']) is not bool:raise ValueError('飞行设置需要 enabled/map/x/y/flag')
-                name=fly['map'];flag=fly['flag']
+                if not isinstance(fly,dict) or set(fly) not in ({'enabled','map','x','y','flag'},{'map','x','y'}) or type(fly.get('enabled',True)) is not bool:raise ValueError('飞行设置需要 enabled/map/x/y/flag')
+                name=fly['map'];flag=fly.get('flag')
                 if not isinstance(name,str) or name not in registry:raise ValueError('飞行落点地图不存在')
                 if flag is not None and (not isinstance(flag,str) or not re.fullmatch(r'FLAG_[A-Z0-9_]+',flag)):raise ValueError('飞行解锁条件需要 FLAG_ 标识或 null')
-                layout=state['overlays']['maps'].get(name,{}) if state else {}
+                layout=state['overlays']['maps'].get(name,{}) if state else extra_maps.get(name,{}) if isinstance(extra_maps,dict) else {}
                 if 'blocks' not in layout:layout=studio_layouts.effective(studio.ROOT,name,registry[name])
                 x,y=fly['x'],fly['y']
-                if type(x) is not int or type(y) is not int or not 0<=x<layout['width'] or not 0<=y<layout['height']:raise ValueError('飞行落点超出地图')
-                if fly['enabled']:
-                    if (layout['blocks'][y*layout['width']+x]>>10)&3:raise ValueError('飞行落点不可通行')
+                if type(x) is not int or type(y) is not int or not 0<=x<layout['width'] or not 0<=y<layout['height']:raise ValueError('飞行落点超出地图范围')
+                if fly.get('enabled',True):
+                    if (layout['blocks'][y*layout['width']+x]>>10)&3:raise ValueError('飞行落点位于阻挡图块，不可通行')
                     events=state['events'][name] if state else json.loads(layout.get('events_json') or registry[name]['events'].read_text())
                     if any(e.get('x')==x and e.get('y')==y for group in ('objects','warps') for e in events.get(group,[])):raise ValueError('飞行落点与 NPC 或出入口重叠')
 
@@ -68,3 +74,36 @@ def save(value,expected):
     validate(value)
     tmp=path().with_suffix('.tmp');tmp.write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n');tmp.replace(path())
     return read()
+
+
+def validate_landing(fly,layout):
+    x,y=fly.get('x'),fly.get('y')
+    if type(x) is not int or type(y) is not int or not (0<=x<layout['width'] and 0<=y<layout['height']):raise ValueError('飞行落点超出地图范围')
+    if layout['blocks'][y*layout['width']+x]&0xC00:raise ValueError('飞行落点不能位于阻挡图块上')
+
+
+def landing_layout(layout):
+    if layout.get('source_document'):
+        import johto_editor_model as model
+        model.validate(layout['source_document'])
+        return model.source_layout(layout,layout['source_document'])
+    return layout
+
+
+def validate_map_landings(name,layout,world_value=None):
+    if world_value is None:
+        if not path().exists():return
+        world_value=read()['value']
+    layout=landing_layout(layout)
+    for region in world_value['regions']:
+        for location in region['locations']:
+            fly=location.get('fly')
+            if fly and fly['map']==name:validate_landing(fly,layout)
+
+
+def validate_scopes(overrides):
+    maps={id:landing_layout(value) for (table,id),value in overrides.items() if table=='maps' and isinstance(value,dict) and not studio.studio_record_removal.pending(value)}
+    world=overrides.get(('world-maps','overview'))
+    if world is not None:validate(world,extra_maps=maps)
+    else:
+        for name,layout in maps.items():validate_map_landings(name,layout)

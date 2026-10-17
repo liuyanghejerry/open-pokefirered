@@ -1,0 +1,17 @@
+......F...............
+======================================================================
+FAIL: test_animation_alias_is_flattened (test_studio_moves.MoveTests.test_animation_alias_is_flattened)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_moves.py", line 145, in test_animation_alias_is_flattened
+    self.assertEqual(second['animation'],'TACKLE')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'CUSTOM_FIRST' != 'TACKLE'
+- CUSTOM_FIRST
++ TACKLE
+
+
+----------------------------------------------------------------------
+Ran 22 tests in 33.882s
+
+FAILED (failures=1)

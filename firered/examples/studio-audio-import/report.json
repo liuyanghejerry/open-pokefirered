@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "scope": "Actual saved imports compiled into engine: map music and sound bus identity; native mixer PCM channel samples, sample rate, one-shot completion and music intro loop. Browser game audio output is not covered."
+}

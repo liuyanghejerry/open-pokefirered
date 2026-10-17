@@ -1,0 +1,8 @@
+{
+  "passed": false,
+  "source_assets_unchanged": false,
+  "supplied_plan": "firered/examples/studio-prize-bindings/ai/result.json",
+  "scope": "Actual saved AI custom map and three bound NPCs: A-button interactions, menu kind, coin payment and mon/item/TM reward, case gate/cancel/reentry and scene render.",
+  "compiled_tests_passed": true,
+  "verification_invalidated": "Initial fixture symlinked script/text assets; two test records escaped to source. Precisely recovered and fixture fixed. Use runtime-final and runtime-unbound reports; see source-recovery.json."
+}

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
-(async()=>{const {movementGroup,choreographySequence,readChoreography,choreographyTimeline,choreographyPose,choreographySoundTiming}=await import('data:text/javascript;base64,'+fs.readFileSync('firered/crates/firered-web/web/studio/script-flow.js').toString('base64'));
+(async()=>{const {movementGroup,choreographySequence,readChoreography,choreographyTimeline,choreographyPose,choreographySoundTiming}=await import(require('node:url').pathToFileURL(require('node:path').resolve('firered/crates/firered-web/web/studio/script-flow.js')).href);
 const tracks=[{target:'VAR_LAST_TALKED',movement:'NPC_Move'},{target:'LOCALID_PLAYER',movement:'Player_Move'},{target:'LOCALID_CAMERA',movement:'Camera_Move'}],before=JSON.stringify(tracks);
 assert.deepEqual(movementGroup(tracks),[['lockall',[]],['special',['SpawnCameraObject']],['applymovement',['VAR_LAST_TALKED','NPC_Move']],['applymovement',['LOCALID_PLAYER','Player_Move']],['applymovement',['LOCALID_CAMERA','Camera_Move']],['waitmovement',['0']],['special',['RemoveCameraObject']],['releaseall',[]]]);
 assert.equal(JSON.stringify(tracks),before);assert.deepEqual(movementGroup(tracks.slice(0,1),{lock:false}),[['applymovement',['VAR_LAST_TALKED','NPC_Move']],['waitmovement',['0']]]);

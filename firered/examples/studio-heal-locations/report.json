@@ -1,0 +1,64 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Manual and actual Codex authoring of heal/whiteout destinations, guarded entry activation, reference migration and compiled recovery lifecycle.",
+  "verified": [
+    "Edit original destination fields without renaming original identities; create/delete STUDIO_ destinations.",
+    "Manual form provides map/coordinates/NPC selection, map navigation, activation proposal and undo/redo/save/reload.",
+    "heal.location and heal.activate consume unsaved context and promote map/NPC dependencies into one reviewable save group.",
+    "Map-entry activation preserves existing hooks and rejects script-label collisions.",
+    "Final-state checks reject invalid/blocked/occupied/out-of-bounds destinations, missing healers and duplicate centers.",
+    "Map shrinking, map/NPC retirement, script references and same-batch destination migration are guarded; late save failure rolls back.",
+    "Actual unchanged five-operation Codex plan creates two maps, nurse, destination and entry activation.",
+    "Compiled saved plan arms authored coordinates on entry; save roundtrip, real whiteout, party healing, correct healer and recovery script release pass."
+  ],
+  "evidence": {
+    "backend": {
+      "file": "backend-final.log",
+      "passed": 10
+    },
+    "editor_regression": {
+      "file": "studio-regression-complete.log",
+      "passed": 7
+    },
+    "map_removal_regression": {
+      "file": "map-removal-regression.log",
+      "passed": 4
+    },
+    "native_whiteout_regression": {
+      "file": "whiteout-regression.log",
+      "passed": 8
+    },
+    "native_destination_table": {
+      "file": "native-table.log",
+      "passed": 1
+    },
+    "real_codex": "ai/report.json",
+    "compiled_saved_codex_plan": "runtime-ai/report.json",
+    "browser": "browser-final/report.json",
+    "local_build": "current-build/report.json"
+  },
+  "visual_review": {
+    "reviewed": true,
+    "files": [
+      "browser-final/editor.png",
+      "browser-final/manual-new.png",
+      "current-build/firered-boot.png",
+      "current-build/johto-preview.png"
+    ],
+    "finding": "Saved/manual point forms show persisted healer options and coordinates. Current local FireRed title and Johto preview render; keyboard movement and checkpoint restoration verified by browser."
+  },
+  "limits": [
+    "Outdoor association and coordinates do not automatically configure region-map flight destinations; use world.location.fly independently.",
+    "One heal destination per center reflects current runtime lookup identity. Existing original destination IDs cannot be removed.",
+    "NPC presence validation checks declared events and initial positions, not every dynamic hide/movement script state.",
+    "No user save was migrated or edited. Runtime save-roundtrip uses an isolated test save.",
+    "Whole-game editing, arbitrary battle mechanisms and complete native scene parity remain incomplete."
+  ],
+  "delivery": {
+    "local_only": true,
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "page_frames": 150,
+  "copyright_frames": 224,
+  "scroll_speed": 1,
+  "scenes": [
+    {
+      "sprite": "charizard_1",
+      "ground": "none",
+      "halo": true,
+      "pages": 4,
+      "x": 120,
+      "y": 24,
+      "frame_ticks": 8
+    },
+    {
+      "sprite": "blastoise_1",
+      "ground": "none",
+      "halo": true,
+      "pages": 4,
+      "x": 120,
+      "y": 24,
+      "frame_ticks": 8
+    },
+    {
+      "sprite": "venusaur_1",
+      "ground": "none",
+      "halo": true,
+      "pages": 4,
+      "x": 120,
+      "y": 24,
+      "frame_ticks": 8
+    },
+    {
+      "sprite": "pikachu_1",
+      "ground": "none",
+      "halo": true,
+      "pages": 4,
+      "x": 120,
+      "y": 24,
+      "frame_ticks": 8
+    },
+    {
+      "sprite": "player_male",
+      "ground": "cycle",
+      "halo": false,
+      "pages": 4,
+      "x": 120,
+      "y": 24,
+      "frame_ticks": 8
+    },
+    {
+      "sprite": "player_female",
+      "ground": "cycle",
+      "halo": false,
+      "pages": 4,
+      "x": 120,
+      "y": 24,
+      "frame_ticks": 8
+    },
+    {
+      "sprite": "rival",
+      "ground": "cycle",
+      "halo": false,
+      "pages": 4,
+      "x": 120,
+      "y": 24,
+      "frame_ticks": 8
+    },
+    {
+      "sprite": "pokeball",
+      "ground": "none",
+      "halo": false,
+      "pages": 4,
+      "x": 120,
+      "y": 24,
+      "frame_ticks": 8
+    }
+  ]
+}

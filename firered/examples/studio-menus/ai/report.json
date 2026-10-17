@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Real Codex creates menu 65 via menu.create; exact ordered option text saved, all 65 native records unchanged. No writes before save."
+}

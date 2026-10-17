@@ -1,0 +1,17 @@
+locator.elementHandle: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('#form [aria-label="成员 1 携带道具"]')[22m
+
+    at open (/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_native_held_browser.cjs:4:216)
+    at async /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_native_held_browser.cjs:6:35 {
+  log: [ `  - waiting for locator('#form [aria-label="成员 1 携带道具"]')` ],
+  name: 'TimeoutError'
+}
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_native_held_browser.py", line 23, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_native_held_browser.py", line 20, in main
+    port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools/test_studio_native_held_browser.cjs')],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_FERRY_OUTPUT':str(out),'STUDIO_FERRY_PROPOSAL':str(a.proposal.resolve())});assert result.returncode==0
+                                                                                                                                                                                                                                                                                            ^^^^^^^^^^^^^^^^^^^^
+AssertionError

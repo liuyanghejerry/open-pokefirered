@@ -1,0 +1,19 @@
+test_johto_wooden_double_copy_and_reference_guards (test_studio_door_art.DoorArtTests.test_johto_wooden_double_copy_and_reference_guards) ... ok
+test_native_single_double_and_multi_palette_copy_are_lossless (test_studio_door_art.DoorArtTests.test_native_single_double_and_multi_palette_copy_are_lossless) ... ERROR
+test_tools_mount_save_snapshot_removal_and_unbind (test_studio_door_art.DoorAuthoringTests.test_tools_mount_save_snapshot_removal_and_unbind) ... ok
+
+======================================================================
+ERROR: test_native_single_double_and_multi_palette_copy_are_lossless (test_studio_door_art.DoorArtTests.test_native_single_double_and_multi_palette_copy_are_lossless)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_door_art.py", line 28, in test_native_single_double_and_multi_palette_copy_are_lossless
+    compiled=studio_assets.compile_mounts(info,[],[b]);d=compiled['graphics']['doors'][0];self.assertEqual(d['frame_h'],spec['height']);self.assertEqual(d['sliding'],spec['sliding'])
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_assets.py", line 141, in compile_mounts
+    if custom_start<minimum:raise ValueError('地图 metatile 已满（1024），请减少自动接边或素材种类')
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 地图 metatile 已满（1024），请减少自动接边或素材种类
+
+----------------------------------------------------------------------
+Ran 3 tests in 29.663s
+
+FAILED (errors=1)
