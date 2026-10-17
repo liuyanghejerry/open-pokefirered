@@ -1,5 +1,5 @@
 # Rust build output
-firered/target/
+firered/target
 
 # ROM 与截图对比产物（版权资产衍生物，不入库）
 /assets/
