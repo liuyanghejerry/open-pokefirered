@@ -1,0 +1,1 @@
+读取菜单 menus:16，用 script.menu 新建 Studio_AI_Menu。menu=16，responses 按顺序为 Trade_Text_Thanks、Trade_Text_WellIfYouDontWantTo、Trade_Text_HasTradedMonGrownStronger；cancel=Trade_Text_ThisIsntMon。只生成一个脚本操作，不修改菜单，不绑定 NPC，不写文件。

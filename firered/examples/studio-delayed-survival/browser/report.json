@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Real backend, unchanged actual seven-operation Codex proposal: group apply/undo/save, two independent delayed move effects and animation resources persist, manual effect and trainer-held item undo/redo/save/reload/restore, custom item art and description preview; no API mocks."
+}

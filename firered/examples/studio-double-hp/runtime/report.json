@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-trigger-healing/ai/result.json",
+  "scope": "Doubles page-bound HP: fixed damage and recovery for left/right/ally targets, multi-hit, turn-end cap/burn, substitute exclusion; input gating and actual four-box rendering. Not full combat presentation parity."
+}

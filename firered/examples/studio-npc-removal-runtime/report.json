@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Actual content tools delete first and last NPCs and create a replacement; engine keeps survivor ID 2, replacement ID 4, retired IDs 1/3 absent, dialogue and save/reload verified.",
+  "npc_removal": true
+}

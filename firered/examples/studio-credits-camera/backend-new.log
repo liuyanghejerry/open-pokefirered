@@ -1,0 +1,57 @@
+test_exact_sampling_against_independent_infinite_pattern (firered.tools.test_studio_credits_camera.CameraTests.test_exact_sampling_against_independent_infinite_pattern) ... ERROR
+test_invalid_keyframes_rejected_without_writes (firered.tools.test_studio_credits_camera.CameraTests.test_invalid_keyframes_rejected_without_writes) ... ERROR
+test_manual_ai_preview_save_and_legacy_camera_omission (firered.tools.test_studio_credits_camera.CameraTests.test_manual_ai_preview_save_and_legacy_camera_omission) ... ERROR
+test_segment_positions_zoom_endpoints_negative_truncation_and_hold (firered.tools.test_studio_credits_camera.CameraTests.test_segment_positions_zoom_endpoints_negative_truncation_and_hold) ... ERROR
+
+======================================================================
+ERROR: test_exact_sampling_against_independent_infinite_pattern (firered.tools.test_studio_credits_camera.CameraTests.test_exact_sampling_against_independent_infinite_pattern)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_credits_timeline.py", line 9, in setUp
+    fixtures.RecordRemovalTests.setUp(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_record_removal.py", line 15, in setUp
+    content.save_batch(content.preview({'operations':[self.op('text.create','Studio_Delete_Text',value='Unused dialogue.$'),self.op('script.dialogue','Studio_Delete_Script',text='Studio_Delete_Text')]})['drafts'])
+                                                      ^^^^^^^
+AttributeError: 'CameraTests' object has no attribute 'op'
+
+======================================================================
+ERROR: test_invalid_keyframes_rejected_without_writes (firered.tools.test_studio_credits_camera.CameraTests.test_invalid_keyframes_rejected_without_writes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_credits_timeline.py", line 9, in setUp
+    fixtures.RecordRemovalTests.setUp(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_record_removal.py", line 15, in setUp
+    content.save_batch(content.preview({'operations':[self.op('text.create','Studio_Delete_Text',value='Unused dialogue.$'),self.op('script.dialogue','Studio_Delete_Script',text='Studio_Delete_Text')]})['drafts'])
+                                                      ^^^^^^^
+AttributeError: 'CameraTests' object has no attribute 'op'
+
+======================================================================
+ERROR: test_manual_ai_preview_save_and_legacy_camera_omission (firered.tools.test_studio_credits_camera.CameraTests.test_manual_ai_preview_save_and_legacy_camera_omission)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_credits_timeline.py", line 9, in setUp
+    fixtures.RecordRemovalTests.setUp(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_record_removal.py", line 15, in setUp
+    content.save_batch(content.preview({'operations':[self.op('text.create','Studio_Delete_Text',value='Unused dialogue.$'),self.op('script.dialogue','Studio_Delete_Script',text='Studio_Delete_Text')]})['drafts'])
+                                                      ^^^^^^^
+AttributeError: 'CameraTests' object has no attribute 'op'
+
+======================================================================
+ERROR: test_segment_positions_zoom_endpoints_negative_truncation_and_hold (firered.tools.test_studio_credits_camera.CameraTests.test_segment_positions_zoom_endpoints_negative_truncation_and_hold)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_credits_timeline.py", line 9, in setUp
+    fixtures.RecordRemovalTests.setUp(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_record_removal.py", line 15, in setUp
+    content.save_batch(content.preview({'operations':[self.op('text.create','Studio_Delete_Text',value='Unused dialogue.$'),self.op('script.dialogue','Studio_Delete_Script',text='Studio_Delete_Text')]})['drafts'])
+                                                      ^^^^^^^
+AttributeError: 'CameraTests' object has no attribute 'op'
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.036s
+
+FAILED (errors=4)

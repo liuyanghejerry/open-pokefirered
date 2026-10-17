@@ -1,0 +1,227 @@
+{
+  "complete": false,
+  "scope": "Targeted native artwork family inventory; generated map/species resources excluded; not exhaustive.",
+  "families": [
+    {
+      "family": "battle_ball_art",
+      "status": "implemented and verified: examples/studio-ball-art/report.json",
+      "references": [
+        {
+          "file": "crates/firered-data/src/battle_balls.rs",
+          "line": 20,
+          "source": "include_bytes!(concat!(\"../../../assets/battle_balls/\", $name, \".bin\"))"
+        },
+        {
+          "file": "crates/firered-data/src/battle_balls.rs",
+          "line": 66,
+          "source": ".unwrap_or(include_bytes!(\"../../../assets/battle_balls/particles.bin\"))"
+        }
+      ]
+    },
+    {
+      "family": "field_effects",
+      "status": "Eight native art groups and both complete field-move banner layouts implemented and verified; see examples/studio-field-layout/report.json.",
+      "references": [
+        {
+          "file": "crates/firered-data/src/emotes.rs",
+          "line": 75,
+          "source": "const SHEET: &[u8] = include_bytes!(\"../../../assets/field_effects/emoticons.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/field_effects_gen.rs",
+          "line": 5,
+          "source": "pub const POKECENTER_GFX: &[u8] = include_bytes!(\"../../../assets/field_effects/pokecenter.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/field_effects_gen.rs",
+          "line": 31,
+          "source": "pub const HOF_MONITOR_GFX: &[u8] = include_bytes!(\"../../../assets/field_effects/hof_monitor.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/field_effects_gen.rs",
+          "line": 58,
+          "source": "pub const DUST_GFX: &[u8] = include_bytes!(\"../../../assets/field_effects/dust.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/field_effects_gen.rs",
+          "line": 85,
+          "source": "pub const TALL_GRASS_GFX: &[u8] = include_bytes!(\"../../../assets/field_effects/tall_grass.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/field_effects_gen.rs",
+          "line": 110,
+          "source": "pub const STREAKS_GFX: &[u8] = include_bytes!(\"../../../assets/field_effects/field_move_streaks.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/field_effects_gen.rs",
+          "line": 115,
+          "source": "pub const STREAKS_MAP: &[u8] = include_bytes!(\"../../../assets/field_effects/field_move_streaks_map.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/field_effects_gen.rs",
+          "line": 140,
+          "source": "pub const STREAKS_INDOORS_GFX: &[u8] = include_bytes!(\"../../../assets/field_effects/field_move_streaks_indoors.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/field_effects_gen.rs",
+          "line": 143,
+          "source": "pub const STREAKS_INDOORS_MAP: &[u8] = include_bytes!(\"../../../assets/field_effects/field_move_streaks_indoors_map.bin\");"
+        }
+      ],
+      "scope": "Existing eight artwork groups plus16/4 native banner tiles, palettes and complete32x10 layouts, per-cell flips and game scroll rendering. Window/timing/choreography and other native families not claimed.",
+      "animation_followup": "examples/studio-field-animation/report.json",
+      "preview_followup": "examples/studio-field-preview/report.json",
+      "actor_preview_followup": "examples/studio-preview-species/report.json"
+    },
+    {
+      "family": "egg_hatch_trade",
+      "status": "Implemented and verified: examples/studio-hatch-art/report.json. Three native source groups, whole-frame/palette preservation and full background layout.",
+      "references": [
+        {
+          "file": "crates/firered-data/src/hatch.rs",
+          "line": 49,
+          "source": "let sheet: &'static [u8] = include_bytes!(\"../../../assets/hatch/egg.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/hatch.rs",
+          "line": 57,
+          "source": "let p: &'static [u8] = include_bytes!(\"../../../assets/hatch/egg_pal.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/hatch.rs",
+          "line": 66,
+          "source": "let sheet: &'static [u8] = include_bytes!(\"../../../assets/hatch/shard.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/hatch.rs",
+          "line": 74,
+          "source": "let sheet: &'static [u8] = include_bytes!(\"../../../assets/hatch/trade_tiles.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/hatch.rs",
+          "line": 86,
+          "source": "let p: &'static [u8] = include_bytes!(\"../../../assets/hatch/trade_pal.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/hatch.rs",
+          "line": 101,
+          "source": "let m: &'static [u8] = include_bytes!(\"../../../assets/hatch/trade_map.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/hatch.rs",
+          "line": 177,
+          "source": "let raw: &'static [u8] = include_bytes!(\"../../../assets/hatch/trade_map.bin\");"
+        }
+      ]
+    },
+    {
+      "family": "ferry",
+      "status": "Implemented and verified: examples/studio-ferry-art/report.json. Three artwork groups and both layouts; route data authoring not included.",
+      "references": [
+        {
+          "file": "crates/firered-data/src/seagallop.rs",
+          "line": 12,
+          "source": "const WATER: &[u8] = include_bytes!(\"../../../assets/seagallop/water.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/seagallop.rs",
+          "line": 13,
+          "source": "const WATER_PAL: &[u8] = include_bytes!(\"../../../assets/seagallop/water_pal.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/seagallop.rs",
+          "line": 14,
+          "source": "const WB_MAP: &[u8] = include_bytes!(\"../../../assets/seagallop/wb_tilemap.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/seagallop.rs",
+          "line": 15,
+          "source": "const EB_MAP: &[u8] = include_bytes!(\"../../../assets/seagallop/eb_tilemap.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/seagallop.rs",
+          "line": 16,
+          "source": "const FERRY: &[u8] = include_bytes!(\"../../../assets/seagallop/ferry.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/seagallop.rs",
+          "line": 17,
+          "source": "const WAKE: &[u8] = include_bytes!(\"../../../assets/seagallop/wake.bin\");"
+        },
+        {
+          "file": "crates/firered-data/src/seagallop.rs",
+          "line": 18,
+          "source": "const FERRY_PAL: &[u8] = include_bytes!(\"../../../assets/seagallop/ferry_pal.bin\");"
+        }
+      ]
+    },
+    {
+      "family": "credits",
+      "status": "19 artwork sources (including logical circle), staff text/page lifecycle and configurable presentation verified. Native ground frames/anchoring and affine-circle composition fixed: examples/studio-credits-layouts/report.json. General camera keyframe movement/zoom authoring now verified separately; complete original timeline/task/transition parity remains incomplete.",
+      "references": [
+        {
+          "file": "crates/firered-data/src/credits.rs",
+          "line": 43,
+          "source": "pixels: include_bytes!(\"../../../assets/credits_the_end.bin\"),"
+        },
+        {
+          "file": "crates/firered-data/src/credits.rs",
+          "line": 49,
+          "source": "pixels: include_bytes!(\"../../../assets/credits_copyright.bin\"),"
+        },
+        {
+          "file": "crates/firered-data/src/credits.rs",
+          "line": 71,
+          "source": "CreditsGround { name: \"ground_city\", w: 64, h: 256, pixels: include_bytes!(\"../../../assets/credits_ground_city.bin\") },"
+        },
+        {
+          "file": "crates/firered-data/src/credits.rs",
+          "line": 72,
+          "source": "CreditsGround { name: \"ground_dirt\", w: 64, h: 256, pixels: include_bytes!(\"../../../assets/credits_ground_dirt.bin\") },"
+        },
+        {
+          "file": "crates/firered-data/src/credits.rs",
+          "line": 73,
+          "source": "CreditsGround { name: \"ground_grass\", w: 64, h: 256, pixels: include_bytes!(\"../../../assets/credits_ground_grass.bin\") },"
+        },
+        {
+          "file": "crates/firered-data/src/credits.rs",
+          "line": 78,
+          "source": "const SCENES_BIN: &[u8] = include_bytes!(\"../../../assets/credits_scenes.bin\");"
+        }
+      ],
+      "camera_authoring_followup": "examples/studio-credits-camera/report.json"
+    },
+    {
+      "family": "door_animations",
+      "status": "Implemented and verified: examples/studio-door-art/report.json",
+      "scope": "Editable local three-frame doors integrated with map selection/copy, pixel-prefab editing and bindings, actual Codex scene creation, immutable map snapshots, ordinary/source cave warps and native rendering/traversal.",
+      "references": [
+        {
+          "file": "crates/firered-data/src/doors_gen.rs",
+          "source": "Native 1x1/1x2 door sheets and palette quarters"
+        },
+        {
+          "file": "crates/firered-data/src/maps.rs",
+          "source": "StudioGraphics.doors and scoped native/authored lookup"
+        },
+        {
+          "file": "tools/studio_door_art.py",
+          "source": "Lossless native frame copy, local bindings and map snapshot compilation"
+        }
+      ],
+      "limits": [
+        "Door sheet width16, height16 or32, exactly three increasingly open frames and existing native opening/closing cadence.",
+        "Door frame prefab quarters use one flat bottom layer and fixed palette assignment per quadrant across frames; paint the movement in the frames.",
+        "Copies verified for native single, tall sliding, multi-palette elevator and generated wooden doors; no exhaustive original door/transition parity claim.",
+        "Warp events are explicit; entry/arrival needs suitable terrain and front space. Other cave event protections remain.",
+        "Hardware tile/metatile/palette budgets still apply; full native tilesets may need a different source or reclaimed capacity before mounting."
+      ]
+    }
+  ],
+  "listed_families_complete": true,
+  "remaining": "Other native artwork not exhaustively inventoried; whole-game completeness remains unproven.",
+  "material_capacity_diagnostics_evidence": "examples/studio-material-capacity/report.json",
+  "material_tail_trim_authoring_evidence": "examples/studio-material-trim/report.json",
+  "assistant_conversation_evidence": "examples/studio-assistant-history/report.json"
+}

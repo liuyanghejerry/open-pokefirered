@@ -1,0 +1,11 @@
+test_active_text_snapshot_is_used_and_stale_relevant_snapshot_rejects (test_studio_draft_context.DraftContextTests.test_active_text_snapshot_is_used_and_stale_relevant_snapshot_rejects) ... ok
+test_new_map_pending_npc_script_text_and_hooks_resolve_without_writes (test_studio_draft_context.DraftContextTests.test_new_map_pending_npc_script_text_and_hooks_resolve_without_writes) ... ok
+test_new_map_property_and_binding_revisions_match_saving_api (test_studio_draft_context.DraftContextTests.test_new_map_property_and_binding_revisions_match_saving_api) ... ok
+test_pending_hook_choices_include_new_scripts_and_exclude_removed_or_condition_tables (test_studio_draft_context.DraftContextTests.test_pending_hook_choices_include_new_scripts_and_exclude_removed_or_condition_tables) ... ok
+test_pending_settings_keep_template_previews_without_copying_bindings (test_studio_draft_context.DraftContextTests.test_pending_settings_keep_template_previews_without_copying_bindings) ... ok
+test_source_undo_restores_old_relationships_and_deleted_choices_disappear (test_studio_draft_context.DraftContextTests.test_source_undo_restores_old_relationships_and_deleted_choices_disappear) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 54.949s
+
+OK

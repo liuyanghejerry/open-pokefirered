@@ -1,0 +1,22 @@
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
++ actual - expected
+
++ 'A careful strike.\nNo added effects.\nMade in Studio.\nReady for battle.'
+- 'A careful strike.\nNo added effects.'
+
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_move_description_browser.cjs:7:152 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 'A careful strike.\nNo added effects.\nMade in Studio.\nReady for battle.',
+  expected: 'A careful strike.\nNo added effects.',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_move_description_browser.py", line 23, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_move_description_browser.py", line 20, in main
+    port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools/test_studio_move_description_browser.cjs')],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_FERRY_OUTPUT':str(out),'STUDIO_FERRY_PROPOSAL':str(a.proposal.resolve())});assert result.returncode==0
+                                                                                                                                                                                                                                                                                                 ^^^^^^^^^^^^^^^^^^^^
+AssertionError

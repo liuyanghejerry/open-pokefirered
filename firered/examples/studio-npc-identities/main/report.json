@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "actual_codex": false,
+  "replayed_actual_codex": true,
+  "extra_npc_requests_without_drafts": 0,
+  "errors": [],
+  "content_writes": [],
+  "scope": "Current main editor manual identity apply/undo, captured real AI group apply/undo with pending art, no formal writes; native map loading avoids redundant NPC preview requests."
+}

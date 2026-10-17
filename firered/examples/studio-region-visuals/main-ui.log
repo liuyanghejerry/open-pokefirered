@@ -1,0 +1,7 @@
+page.evaluate: TypeError: Cannot read properties of null (reading 'value')
+    at eval (eval at evaluate (:370:30), <anonymous>:1:82)
+    at UtilityScript.evaluate (<anonymous>:372:16)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_region_visuals_browser.cjs:39:29 {
+  log: []
+}

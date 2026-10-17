@@ -1,0 +1,23 @@
+E............................
+======================================================================
+ERROR: test_editing_owner_promotes_new_program_and_owner_from_context (test_studio_new_move_animation.NewMoveAnimationTests.test_editing_owner_promotes_new_program_and_owner_from_context)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_new_move_animation.py", line 26, in test_editing_owner_promotes_new_program_and_owner_from_context
+    pending=content.preview(plan())['drafts'];proposal=content.preview(dict(operations=[op('record.patch','moves:'+NAME,path=['power'],value=55)]),dict(drafts=pending));self.assertEqual({d['table'] for d in proposal['drafts']},{'moves',animations.TABLE});content.save_batch(proposal['drafts']);self.assertEqual(content.read_target('moves',NAME)['value']['power'],55)
+                                                       ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 813, in preview
+    studio.validate_record_value(table,baseline,value,extra_moves,extra_species,extra_assets,extra_mail,extra_abilities,extra_items)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 369, in validate_record_value
+    studio_moves.validate(__import__(__name__),value)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_moves.py", line 85, in validate
+    if value['animation'] not in animations and value['animation'] not in extra_animations:raise ValueError('招式动画不存在')
+                                                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 招式动画不存在
+
+----------------------------------------------------------------------
+Ran 29 tests in 22.770s
+
+FAILED (errors=1)

@@ -1,0 +1,14 @@
+.F...
+======================================================================
+FAIL: test_final_map_resize_or_collision_cannot_invalidate_birth_tile (test_studio_new_game.NewGameTests.test_final_map_resize_or_collision_cannot_invalidate_birth_tile)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_new_game.py", line 40, in test_final_map_resize_or_collision_cannot_invalidate_birth_tile
+    with self.assertRaises(ValueError):studio.save_map('Custom_Start',changed,m['revision'],m['width'],m['height'],m['extra'],m['border_fill'])
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 5 tests in 30.570s
+
+FAILED (failures=1)

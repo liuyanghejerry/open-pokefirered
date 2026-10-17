@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-ferry-removal/ai/result.json",
+  "scope": "Unchanged actual Codex11-operation migration compiled into isolated game after seeded network: retired11 has no dock or routes, preserved12 and new13 complete actual NPC roundtrip, old dynamic11 and unregistered12-to0 cancel with no scene/fade/music changes or retained lock. Native0 unchanged."
+}

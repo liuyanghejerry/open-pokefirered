@@ -20,7 +20,7 @@ CRATE = Path(__file__).resolve().parent
 REPO = "liuyanghejerry/open-pokefirered"
 SITE = "https://liuyanghejerry.github.io/open-pokefirered/"
 BRANCH = "gh-pages"
-FILES = ("index.html", "firered_web.js", "firered_web_bg.wasm.gz")
+FILES = ("index.html", "firered_web.js", "firered_web_bg.wasm.gz", "navigation-pointer.js", "game-audio.js")
 LEGACY_WASM = "firered_web_bg.wasm"
 # wasm-bindgen emits static ES-module imports, including crate-local snippets.
 LOCAL_IMPORT = re.compile(

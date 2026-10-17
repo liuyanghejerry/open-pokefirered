@@ -1,0 +1,63 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Manual and actual Codex authoring of bounded ordinary-damage ability rules, saved species assignment and compiled single/double turn consumption.",
+  "backend_tests": 7,
+  "ability_batch_regressions": 6,
+  "native_data_tests": 4,
+  "compiled_saved_battle_tests": 7,
+  "battle_regressions": {
+    "passed": 599,
+    "ignored": 3
+  },
+  "evidence": [
+    "backend-v2.log",
+    "batch-regression.log",
+    "native-final.log",
+    "battle-regression-v2.log",
+    "ai/report.json",
+    "runtime-delivery/report.json",
+    "browser-final-layout/report.json",
+    "current-build/report.json"
+  ],
+  "schema": {
+    "max_rules": 8,
+    "directions": [
+      "outgoing",
+      "incoming"
+    ],
+    "move_type": "ANY or one of eighteen Gen III types",
+    "categories": [
+      "any",
+      "physical",
+      "special"
+    ],
+    "hp_at_most_percent": [
+      1,
+      100
+    ],
+    "multiplier_percent": "integer1..400 excluding100"
+  },
+  "verified": [
+    "Damage-only and combined definitions save with version conflicts, strict field/range validation and native identity protection. Existing ability batch lifecycle regressions pass.",
+    "Actual Codex unchanged two-operation proposal creates ordered outgoing Normal-physical150% and incoming Normal-physical50% at bearer HP<=50%, then binds RATTATA species.",
+    "Compiled saved plan consumes actual single/double turns, including PP, ordinary boost, HP conditional reduction, other-type and fixed-damage exclusion, Protect, immunity, substitute, spread targets and ally isolation.",
+    "Testing exposed missing double fixed-value dispatch: SonicBoom20, DragonRage40, level, half-targetHP and Psywave now bypass normal custom multipliers, screens, crits and spread; seven saved runtime tests and 599 battle regressions pass.",
+    "Live browser creates a damage-only definition, edits filters/thresholds/percent, reorders and undoes/redoes rules, rejects100%, saves/reloads and verifies a narrower viewport.",
+    "Actual assistant proposal apply/open/undo/reapply/save passes with real backend and species assignment; stale new-record entries after undo now clear instead of loading null.",
+    "Current local build verifies title/FPS, Johto movement and refresh checkpoint."
+  ],
+  "visual_review": [
+    "browser-final-layout/manual.png",
+    "browser-final-layout/narrow.png",
+    "browser-final-layout/assistant.png",
+    "current-build/firered-boot.png",
+    "current-build/johto-preview.png"
+  ],
+  "limits": [
+    "Typed ordinary formula-damage multipliers only; arbitrary ability callbacks, contact/status triggers and new engine mechanics remain incomplete.",
+    "No new immunity or zero-damage rule; positive damage clamps at least1 and at most65535 at each rule. Native immunity remains authoritative.",
+    "Gen III type-based category; no physical/special split per individual move.",
+    "Future delayed damage and separately resolved counter/percentage/fixed-damage effects are outside this multiplier stage. This scoped work does not establish complete original battle parity."
+  ]
+}

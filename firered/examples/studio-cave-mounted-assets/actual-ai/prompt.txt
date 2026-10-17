@@ -1,0 +1,1 @@
+请保留当前洞穴的语义岩层、水岸、NPC和出口，使用两项操作把尚未保存的自制动画预制件放进源地图：map.mount，target=Johto_Azalea_SlowpokeWell_B1F，args={"asset":"custom_tile_lights"}；map.stamp，target=Johto_Azalea_SlowpokeWell_B1F，args={"prefab":"custom_tile_lights:three_lights","x":2,"y":2}。不要改其它地形，不写文件，只给可审阅方案。notes说明放置按素材名称存储，保存并构建后播放。

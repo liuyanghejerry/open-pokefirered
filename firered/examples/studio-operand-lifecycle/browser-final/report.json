@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Real Codex base scene plus explicit typed-tool retirement refinement: pending item/trainer deletion masks symbols, numeric trainer alias preserves native display-name collision and dirty display edit, undo restores options, group save/reload retires resources and preserves unrelated draft.",
+  "source_assets_unchanged": true,
+  "unrelated_native_trainer_edit_not_saved": true
+}

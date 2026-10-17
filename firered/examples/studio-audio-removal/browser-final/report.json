@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Live isolated backend. Referenced audio deletion preview rejected; after map music migration, manual preview leaves source unchanged, explicit save removes resource, refresh no longer lists it. No API mocks."
+}

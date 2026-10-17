@@ -4,3 +4,5 @@ export const close: () => void;
 export const touchConfigure: (values: number[]) => void;
 export const touchEvent: (kind: number, id: number, x: number, y: number) => number;
 export const touchLayout: () => number[];
+
+export const pointer: (phase: number, id: number, x: number, y: number) => void;

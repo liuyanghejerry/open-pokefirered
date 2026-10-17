@@ -1,0 +1,1 @@
+{"passed": false, "source_assets_unchanged": true, "supplied_plan": "firered/examples/studio-move-description/ai/result.json", "scope": "Actual Codex saved move description through native fallback/overrides, normal summary input and real relearner rendering; text glyph pixels checked."}

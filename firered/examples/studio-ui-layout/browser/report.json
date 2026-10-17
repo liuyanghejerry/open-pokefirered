@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Real native copy backend for both indexed UI banks; manual click and interpolated drag layout painting with one-stroke undo/redo and flip/palette bits, changed composite preview, undo/redo, restore-native, validated mocked save and reload. User assets unchanged."
+}

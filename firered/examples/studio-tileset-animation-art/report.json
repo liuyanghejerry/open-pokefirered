@@ -1,0 +1,35 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "native_slots": 8,
+  "backend_tests": 3,
+  "native_data_tests": 3,
+  "native_field_tests": 2,
+  "actual_codex": "actual-ai/report.json",
+  "browser": "browser/report.json",
+  "runtime": "runtime/report.json",
+  "main": "main-readonly.json",
+  "scope": "Native terrain-animation source-frame editing in pixel Studio and actual Codex; eight lossless copies, bound shape/owner/removal guards, indexed sprite painting, exact proposal persistence, real field and connected-map update cadence. Build and current game smoke passed.",
+  "evidence": [
+    "backend.log",
+    "native-data.log",
+    "actual-ai/result.json",
+    "browser/report.json",
+    "browser/water-editor.png",
+    "runtime/report.json",
+    "runtime/field-2.png",
+    "runtime/field-18.png",
+    "build.log",
+    "current-build-smoke.log",
+    "main-readonly.json",
+    "main-editor.png",
+    "restart.json"
+  ],
+  "limits": [
+    "Only8 existing native animation slots; arbitrary new custom tileset animation slots and timing changes remain unsupported.",
+    "Map palette banks are retained. Bundle palette and sprite FPS are preview-only for these bindings; no map palette edit is claimed.",
+    "Runtime saved actual-Codex fixture verifies Flower for640 counters and40 writes, current and connected maps, native unbound water, world/actor/story preservation. All8 slots have lossless source-copy and synthetic dispatcher checks, not full visual story playthrough.",
+    "Diagnostic flower-filled map was created deterministically via tool, not by the model.",
+    "Test saves were isolated; primary browser smoke did not save game content."
+  ]
+}

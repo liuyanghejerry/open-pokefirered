@@ -1,0 +1,10 @@
+test_batch_failure_rolls_back_all_menu_creations (test_studio_menus.MenuTests.test_batch_failure_rolls_back_all_menu_creations) ... ok
+test_create_and_conflicts (test_studio_menus.MenuTests.test_create_and_conflicts) ... ok
+test_invalid_create_and_pending_duplicate (test_studio_menus.MenuTests.test_invalid_create_and_pending_duplicate) ... ok
+test_menu_script_creates_all_branches_and_requires_complete_texts (test_studio_menus.MenuTests.test_menu_script_creates_all_branches_and_requires_complete_texts) ... ok
+test_native_edits_preserve_menu_identity_and_indices (test_studio_menus.MenuTests.test_native_edits_preserve_menu_identity_and_indices) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 2.788s
+
+OK

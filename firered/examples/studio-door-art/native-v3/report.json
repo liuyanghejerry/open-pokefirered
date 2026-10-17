@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "actual_model_proposal_saved_unchanged": true,
+  "source_assets_unchanged": true,
+  "scope": "Actual saved ten-op scene: all three authored door overlay RGBA frames, original door isolation, complete entry/exit reciprocal trips and all frames on both maps; legacy multi-palette elevator rendering avoids high-index palette overflow. Owned assets and crates only."
+}

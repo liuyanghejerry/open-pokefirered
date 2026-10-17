@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "actual_codex": true,
+  "scope": "Exact browser workspace with actual selected-NPC Codex text patch: preserved assets and trainer execute refined dialogue and battle."
+}

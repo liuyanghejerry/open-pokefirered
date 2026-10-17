@@ -358,7 +358,31 @@ fn grey_color(gray: u8) -> u16 {
 /// which is why the ROM's zero-coefficient blends are its way of *restoring* a
 /// slot — so both are kept.
 #[derive(Clone, Copy)]
+struct BoxArtTransform { grayscale: bool, coeff: i32, color: u16 }
+impl BoxArtTransform {
+    fn black() -> Self { Self { grayscale: false, coeff: 16, color: RGB_BLACK } }
+    fn apply(self, mut color: u16) -> u16 {
+        if self.grayscale {
+            let gray=((color&31) as u32*76+((color>>5)&31) as u32*151+((color>>10)&31) as u32*29)>>8;
+            color=grey_color(GRAYSCALE_MAP[gray.min(31) as usize]);
+        }
+        blend_entry(color,self.color,self.coeff)
+    }
+}
+
+/// Custom layers use transparent RGBA; native layers keep their indexed path.
+fn title_pixel(custom: Option<&[u8]>, position: usize, native: u8, color: u16) -> Option<u16> {
+    if let Some(pixels)=custom {
+        let p=&pixels[position*4..position*4+4];
+        return (p[3]!=0).then(||rgb5(Rgba::new(p[0],p[1],p[2],255)));
+    }
+    (native!=0).then_some(color)
+}
+
+#[derive(Clone, Copy)]
 struct BoxPalette {
+    grayscale: bool,
+    transform: BoxArtTransform,
     unfaded: [u16; 16],
     faded: [u16; 16],
 }
@@ -367,7 +391,7 @@ impl BoxPalette {
     /// `DmaFill16(3, 0, PLTT, PLTT_SIZE)`: what the screen's palette holds
     /// before the startup loads anything into it.
     fn black() -> Self {
-        Self { unfaded: [0; 16], faded: [0; 16] }
+        Self { unfaded: [0; 16], faded: [0; 16], grayscale: false, transform: BoxArtTransform::black() }
     }
 
     /// `LoadPalette(gGraphics_TitleScreen_BoxArtMonPals, BG_PLTT_ID(13), …)`
@@ -375,6 +399,7 @@ impl BoxPalette {
     /// (and with it `TransferPlttBuffer`) is not registered until case 2, so
     /// what the screen shows stays the cleared black until then.
     fn load(&mut self) {
+        self.grayscale=false;
         for i in 0..16 {
             self.unfaded[i] = pal5(BOX_ART_PAL, i);
         }
@@ -382,6 +407,7 @@ impl BoxPalette {
 
     /// `BlendPalettes(selected, coeff, color)` for this slot.
     fn blend(&mut self, coeff: i32, color: u16) {
+        self.transform=BoxArtTransform { grayscale:self.grayscale, coeff, color };
         for i in 0..16 {
             self.faded[i] = blend_entry(self.unfaded[i], color, coeff);
         }
@@ -390,6 +416,7 @@ impl BoxPalette {
     /// `TintPalette_GrayScale2` (src/palette.c:813-830): the palette is left
     /// greys (`Q_8_8` weights, `sRoundedDownGrayscaleMap` and all).
     fn tint_gray_scale2(&mut self) {
+        self.grayscale=true;
         for c in self.unfaded.iter_mut() {
             let r = (*c & 31) as u32;
             let g = ((*c >> 5) & 31) as u32;
@@ -731,6 +758,7 @@ struct Visible {
     scanlines: [u8; 160],
     lighten_bg1: bool,
     box_art: [u16; 16],
+    box_transform: BoxArtTransform,
     /// `ShowBg(0)`: `SetTitleScreenScene_Init` hides BG0, so the logo's layer
     /// is not drawn at all until the intro's eighth state turns it back on.
     logo_shown: bool,
@@ -849,6 +877,7 @@ impl Startup {
                 scanlines: [0; 160],
                 lighten_bg1: false,
                 box_art: [0; 16],
+                box_transform: BoxArtTransform::black(),
                 logo_shown: false,
                 logo_fade: None,
                 field_lit: false,
@@ -870,6 +899,7 @@ impl Startup {
             scanlines: self.scanlines,
             lighten_bg1: self.lighten_bg1,
             box_art: self.bgs.box_art.faded,
+            box_transform: self.bgs.box_art.transform,
             logo_shown: self.bgs.logo_shown,
             logo_fade: self.bgs.logo_y,
             field_lit: self.bgs.field_lit,
@@ -1148,7 +1178,7 @@ impl Startup {
         self.win = None;
         self.fade = PaletteFade::new();
         self.bgs.box_art.load();
-        self.bgs.box_art.faded = self.bgs.box_art.unfaded;
+        self.bgs.box_art.blend(0, RGB_BLACK);
         self.bgs.logo_shown = true;
         self.bgs.logo_y = Some(0);
         self.run = true;
@@ -1169,6 +1199,10 @@ impl Startup {
     /// through the gaps between them.
     fn draw(&self, fb: &mut FrameBuffer, embers: &[Option<Rgba>], slash: &Slash) {
         let v = &self.visible;
+        let custom_box=firered_data::studio_title_art::layer("box");
+        let custom_logo=firered_data::studio_title_art::layer("logo");
+        let custom_field=firered_data::studio_title_art::layer("field");
+        let custom_copy=firered_data::studio_title_art::layer("copyright");
         // 场景级的那两种整屏混合：`SetTitleScreenScene_Cry` 往**白**（:720-727）、
         // `SetTitleScreenScene_Restart` 往**黑**（:679）。两者都是 `PALETTES_ALL`、
         // 落在每一槽（BG 与 OBJ 都在内）、在 5bit 域里算（`BlendPalette`）。
@@ -1190,8 +1224,8 @@ impl Startup {
                 let mut color = expand_5bit(cry(0));
                 if v.win.shows(3, x) && v.field_lit {
                     let i = FIELD_ART[row + x] as usize;
-                    if i != 0 {
-                        color = expand_5bit(cry(pal5(BG_PAL, i)));
+                    if let Some(c)=title_pixel(custom_field,row+x,i as u8,pal5(BG_PAL,i)) {
+                        color = expand_5bit(cry(c));
                     }
                 }
                 if let Some(c) = embers[screen + x] {
@@ -1206,12 +1240,13 @@ impl Startup {
                 }
                 if v.win.shows(2, x) && v.copy_lit {
                     let i = COPY_ART[row + (x + v.win.bg2_offset()) % LAYER_W] as usize;
-                    if i != 0 {
-                        color = expand_5bit(cry(v.copy_pal[i]));
+                    if let Some(mut c)=title_pixel(custom_copy,row+(x+v.win.bg2_offset())%LAYER_W,i as u8,v.copy_pal[i]) {
+                        if custom_copy.is_some() && (1..=5).contains(&i) && v.copy_pal[i]==pal5(BG_PAL,6) { c=pal5(BG_PAL,6); }
+                        color = expand_5bit(cry(c));
                     }
                 }
                 let i = BOX_ART[row + x] as usize;
-                if i != 0 {
+                if let Some(c)=title_pixel(custom_box,row+x,i as u8,v.box_art[i]) {
                     color = if v.lighten_bg1 {
                         // `BLDCNT_TGT1_BG1 | BLDCNT_EFFECT_LIGHTEN`: the
                         // layer's palette is black, so the scanline's own
@@ -1219,16 +1254,16 @@ impl Startup {
                         let value = ((255 * evy) >> 4) as u8;
                         Rgba::new(value, value, value, 255)
                     } else {
-                        expand_5bit(cry(v.box_art[i]))
+                        expand_5bit(cry(if custom_box.is_some(){v.box_transform.apply(c)}else{c}))
                     };
                 }
                 let i = LOGO_ART[row + x] as usize;
-                if i != 0 && v.logo_shown {
+                if let Some(c)=title_pixel(custom_logo,row+x,i as u8,pal5(LOGO_ART_PAL,i)).filter(|_|v.logo_shown) {
                     // The logo's own run of slots: black until `ShowBg(0)`,
                     // then the sweep's colour blended back to the logo's
                     // palette.
                     let src = match v.logo_fade {
-                        Some(y) => blend_entry(pal5(LOGO_ART_PAL, i), RGB_SWEEP, y),
+                        Some(y) => blend_entry(c, RGB_SWEEP, y),
                         None => 0,
                     };
                     color = expand_5bit(cry(src));
@@ -1731,7 +1766,29 @@ impl TitleScreen {
     /// Advance one GB frame: the startup's own scenes until they hand over,
     /// then ember particles + menu flow until a menu entry starts the game,
     /// then the overworld takes over.
+    pub fn click_to_move(&mut self, x: f32, y: f32) -> bool {
+        self.started && self.frame > self.menu_draw_until && self.game.click_to_move(x, y)
+    }
+
+    pub fn cancel_navigation(&mut self) { self.game.cancel_navigation(); }
+
+    pub fn enable_touch_ui(&mut self, enabled: bool) { self.game.enable_touch_ui(enabled); }
+    pub fn pointer_down(&mut self, id: u64, x: f32, y: f32) { if self.started { self.game.pointer_down(id,x,y); } }
+    pub fn pointer_move(&mut self, id: u64, x: f32, y: f32) { if self.started { self.game.pointer_move(id,x,y); } }
+    pub fn pointer_up(&mut self, id: u64, x: f32, y: f32) -> bool { self.started && self.game.pointer_up(id,x,y) }
+    pub fn pointer_cancel(&mut self) { self.game.pointer_cancel(); }
+
+    pub fn touch_ui_snapshot(&mut self) -> serde_json::Value {
+        if self.started { self.game.touch_ui_snapshot() } else { serde_json::Value::Null }
+    }
+
+    pub fn touch_ui_action(&mut self, revision: u32, action: &str) -> bool {
+        self.started && self.game.touch_ui_action(revision, action)
+    }
+
     pub fn update(&mut self, input: &InputState) {
+        let pointer_input=if self.started {self.game.prepare_pointer_input(input)} else {None};
+        let input=pointer_input.as_ref().unwrap_or(input);
         crate::game::set_input_button_mode(self.game.button_mode);
         let processed = crate::game::read_keys(input);
         self.update_processed(&processed);
@@ -1752,6 +1809,7 @@ impl TitleScreen {
         if self.game.process_help_callback_with_play_time(input, self.started) { return; }
         let was_running = self.startup.run;
         self.update_title_callback(input);
+        self.game.finish_pointer_frame();
         if !was_running && self.startup.run {
             self.game.help.set_context(1);
             self.game.enable_help_for_current_playback();
@@ -1891,6 +1949,7 @@ impl TitleScreen {
                     // 只有走到 `Task_WaitDma3AndFadeIn` 才装上 —— 无存档那条路
                     // 走不到，PAL RAM 里还是 CRY 那一拍留下的陈旧白。
                     let stale = !self.menu.as_ref().map(|m| m.palette_live()).unwrap_or(false);
+                    if firered_data::new_game::settings().enabled { self.game=FireRedGame::new_for_intro().expect("native title map"); }
                     self.game.start_intro_with_backdrop(if stale { RGB_WHITE } else { RGB_BLACK });
                     if let Some(menu) = &mut self.menu {
                         menu.start_new_game_backdrop_black();
@@ -2615,6 +2674,11 @@ mod tests {
     #[test]
     fn b_from_the_menu_restarts_the_title_startup() {
         let g = FireRedGame::new("PalletTown").unwrap();
+        // The original empty-slot branch starts NEW GAME without a menu.
+        // Exercise B from a real save-backed menu in a private fixed slot.
+        let directory=std::env::temp_dir().join(format!("firered-title-return-{}-{}",std::process::id(),std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        crate::storage::set_save_directory(&directory).unwrap();
+        crate::storage::write_save(&g.to_save().to_json()).unwrap();
         let mut t = TitleScreen::new(g);
         t.startup.run = true;
         // A 进 CRY 那一拍，一路跑到主菜单能收输入为止。
@@ -2662,6 +2726,7 @@ mod tests {
             t.update(&idle);
         }
         assert!(t.startup.init > 0, "the fresh startup ticks");
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     /// M854：`Task_TitleScreenTimer` 数 VBlank，到 **2700** 就把 id 清掉、自毁；

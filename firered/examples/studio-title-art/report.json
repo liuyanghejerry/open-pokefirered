@@ -1,0 +1,47 @@
+{
+  "complete": true,
+  "copy_tests": 9,
+  "layers": {
+    "box": {
+      "tiles": 135,
+      "metatiles": 42,
+      "prefabs": 1,
+      "extra_palettes": 0
+    },
+    "logo": {
+      "tiles": 971,
+      "metatiles": 377,
+      "prefabs": 13,
+      "extra_palettes": 12
+    },
+    "field": {
+      "tiles": 3,
+      "metatiles": 3,
+      "prefabs": 1,
+      "extra_palettes": 0
+    },
+    "copyright": {
+      "tiles": 51,
+      "metatiles": 23,
+      "prefabs": 1,
+      "extra_palettes": 0
+    }
+  },
+  "scope": "Native layers decoded and copied through tool preview; every composited pixel equals native data. Existing battle-background roundtrip regression passes.",
+  "remaining": [],
+  "binding_tests": 16,
+  "native_title_tests": 14,
+  "decoder_tests": 1,
+  "runtime_status": "Unmodified actual AI copy/recolor/bind proposal compiled: all four decoded layers equal saved pixels; normal startup grayscale and settled render checked pixel-for-pixel.",
+  "browser": "browser/report.json",
+  "browser_visual_reviewed": true,
+  "real_codex": "ai/report.json",
+  "runtime": "runtime/report.json",
+  "runtime_tests": 2,
+  "runtime_screenshots_visually_reviewed": true,
+  "limits": [
+    "Native animation layout retained, including the start-prompt blink region; no animation timeline authoring.",
+    "Browser save uses validation with mocked persistence; atomic real persistence tested separately."
+  ],
+  "current_build": "current-build/report.json"
+}

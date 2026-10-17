@@ -1,0 +1,18 @@
+locator.waitFor: Timeout 90000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('textbox', { name: 'Studio_Operand_Gift 指令 1 参数 1', exact: true }) to be visible[22m
+
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_operands_browser.cjs:5:184 {
+  log: [
+    "  - waiting for getByRole('textbox', { name: 'Studio_Operand_Gift 指令 1 参数 1', exact: true }) to be visible"
+  ],
+  name: 'TimeoutError'
+}
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_operands_browser.py", line 21, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_operands_browser.py", line 18, in main
+    port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools/test_studio_operands_browser.cjs')],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_LIFECYCLE_OUTPUT':str(out)});assert result.returncode==0
+                                                                                                                                                                                                                                           ^^^^^^^^^^^^^^^^^^^^
+AssertionError

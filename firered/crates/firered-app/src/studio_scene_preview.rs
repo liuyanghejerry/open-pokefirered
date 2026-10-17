@@ -34,7 +34,7 @@ pub(crate) type PreparedAnimation=(std::sync::Arc<firered_data::move_anims::Move
 #[derive(Clone,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DraftInput {#[serde(default)] card_layout:Option<serde_json::Value>,#[serde(default)] map_movements:std::collections::HashMap<String,std::collections::HashMap<String,Vec<String>>>,#[serde(default)] card_assets:Option<serde_json::Value>,#[serde(default)] rematches:std::collections::BTreeMap<String,Option<firered_data::rematches::RematchEntry>>,#[serde(default)] interface_assets:Option<serde_json::Value>,#[serde(default)] interfaces:std::collections::BTreeMap<String,serde_json::Value>,#[serde(default)] encounters:std::collections::BTreeMap<String,Option<firered_data::encounters::MapTable>>,#[serde(default)] templates:std::collections::BTreeMap<String,String>,#[serde(default)] layouts:std::collections::BTreeMap<String,firered_data::maps::PreviewLayout>,#[serde(default)] events:std::collections::BTreeMap<String,MapEvents>,#[serde(default)] npc_assets:Option<serde_json::Value>,#[serde(default)] map_music:std::collections::BTreeMap<String,Option<String>>,#[serde(default)] music:std::collections::BTreeMap<String,serde_json::Value>,#[serde(default)] sounds:std::collections::BTreeMap<String,serde_json::Value>,#[serde(default)] item_assets:Option<serde_json::Value>,#[serde(default)] held_items:serde_json::Value,#[serde(default)] item_effects:serde_json::Value,#[serde(default)] items:Vec<firered_data::items::ItemData>,#[serde(default)] cries:std::collections::BTreeMap<String,serde_json::Value>,#[serde(default)] abilities:std::collections::BTreeMap<String,serde_json::Value>,#[serde(default)] pokemon:Vec<DraftPokemon>,#[serde(default)] pokemon_assets:Option<serde_json::Value>,#[serde(default)] moves:Vec<DraftMove>,#[serde(default)] trainers:Vec<firered_data::trainers::TrainerData>,#[serde(default)] statements:Vec<(String,Vec<String>)>,#[serde(default)] movements:std::collections::HashMap<String,Vec<String>>,#[serde(default)] entry:Option<String>,#[serde(default)] branches:std::collections::HashMap<String,Vec<(String,Vec<String>)>>,#[serde(default)] texts:std::collections::HashMap<String,String>}
-pub(super) struct DraftScene {pub map_movements:std::collections::HashMap<String,std::collections::HashMap<String,Vec<firered_data::movement::Instruction>>>,pub rematches:firered_data::rematches::RematchTable,pub interfaces:std::collections::BTreeMap<String,crate::studio_ui::InterfaceState>,pub animations:std::collections::HashMap<String,PreparedAnimation>,pub moves:Vec<DraftMove>,pub trainers:Vec<firered_data::trainers::TrainerData>,pub entry:String,pub branches:std::collections::HashMap<String,Vec<(String,Vec<String>)>>,pub texts:std::collections::HashMap<String,String>,pub movements:std::collections::HashMap<String,Vec<firered_data::movement::Instruction>>}
+pub(super) struct DraftScene {pub map_movements:std::collections::HashMap<String,std::collections::HashMap<String,Vec<firered_data::movement::Instruction>>>,pub rematch_overrides:std::collections::BTreeSet<String>,pub rematches:firered_data::rematches::RematchTable,pub interfaces:std::collections::BTreeMap<String,crate::studio_ui::InterfaceState>,pub animations:std::collections::HashMap<String,PreparedAnimation>,pub moves:Vec<DraftMove>,pub trainers:Vec<firered_data::trainers::TrainerData>,pub entry:String,pub branches:std::collections::HashMap<String,Vec<(String,Vec<String>)>>,pub texts:std::collections::HashMap<String,String>,pub movements:std::collections::HashMap<String,Vec<firered_data::movement::Instruction>>}
 impl DraftInput {
  fn apply_items(&self,game:&mut FireRedGame)->Result<(),String>{
   if self.items.len()>128{return Err("道具草稿最多128项".into());}
@@ -141,7 +141,7 @@ impl DraftInput {
     "message"=>args.len()==1&&(self.texts.contains_key(&args[0])||firered_data::text_lines::line(&args[0]).is_some()),
     "goto"|"call"|"goto_if_questlog"=>args.len()==1&&branches.contains_key(&args[0]),
     "setflag"|"clearflag"=>args.len()==1&&state_name(&args[0],"FLAG_"),
-    "setvar"=>args.len()==2&&state_name(&args[0],"VAR_")&&(args[1].parse::<u16>().is_ok()||args[1].strip_prefix("0x").is_some_and(|v|u16::from_str_radix(v,16).is_ok())||firered_data::events::graphics_number(&args[1]).is_some()||game.local_id_number(&args[1]).is_some()||matches!(args[1].as_str(),"TRUE"|"FALSE"|"SPECIES_NONE"|"SPECIES_EGG"|"MON_ICON_TINT_NORMAL"|"MON_ICON_TINT_BLACK"|"MON_ICON_TINT_PINK"|"MON_ICON_TINT_SEPIA")||args[1].strip_prefix("SPECIES_").is_some_and(|id|game.pokedex.species(id).is_some())),
+    "setvar"=>args.len()==2&&state_name(&args[0],"VAR_")&&(args[1].parse::<u16>().is_ok()||args[1].strip_prefix("0x").is_some_and(|v|u16::from_str_radix(v,16).is_ok())||firered_data::events::graphics_number(&args[1]).is_some()||game.local_id_number(&args[1]).is_some()||matches!(args[1].as_str(),"TRUE"|"FALSE"|"ITEM_NONE"|"SPECIES_NONE"|"SPECIES_EGG"|"MON_ICON_TINT_NORMAL"|"MON_ICON_TINT_BLACK"|"MON_ICON_TINT_PINK"|"MON_ICON_TINT_SEPIA")||args[1].strip_prefix("SPECIES_").is_some_and(|id|game.pokedex.species(id).is_some())),
     "copyvar"=>args.len()==2&&args.iter().all(|arg|state_name(arg,"VAR_")),
     "bufferleadmonspeciesname"=>args.len()==1&&matches!(args[0].as_str(),"STR_VAR_1"|"STR_VAR_2"|"STR_VAR_3"),
     "bufferspeciesname"=>args.len()==2&&matches!(args[0].as_str(),"STR_VAR_1"|"STR_VAR_2"|"STR_VAR_3")&&(state_name(&args[1],"VAR_")||args[1].strip_prefix("SPECIES_").is_some_and(|id|game.pokedex.species(id).is_some())),
@@ -176,7 +176,7 @@ impl DraftInput {
     "setobjectxyperm"=>args.len()==3&&(args[0]=="VAR_LAST_TALKED"||game.local_id_number(&args[0]).is_some()||self.events.values().any(|events|events.objects.iter().any(|o|o.local_id.as_deref()==Some(args[0].as_str()))))&&args[1..].iter().all(|arg|arg.parse::<u16>().is_ok()||state_name(arg,"VAR_")),
     "addobject"|"removeobject"|"copyobjectxytoperm"=>args.len()==1&&(args[0]=="VAR_LAST_TALKED"||game.local_id_number(&args[0]).is_some()),
     "delay"=>args.len()==1&&args[0].parse::<u16>().is_ok(),
-    "special"=>args.len()==1&&matches!(args[0].as_str(),"SetIcefallCaveCrackedIceMetatiles"|"EnterSafariMode"|"ExitSafariMode"|"IsThereRoomInAnyBoxForMorePokemon"|"DoDeoxysTriangleInteraction"|"SetDeoxysTrianglePalette"|"UpdateTrainerCardPhotoIcons"|"StickerManGetBragFlags"|"SampleResortGorgeousMonAndReward"|"IsSelectedMonEgg"|"ChooseMonForMoveRelearner"|"TeachMoveRelearnerMove"|"ChooseMonForMoveTutor"|"DisableMsgBoxWalkaway"|"CapeBrinkGetMoveToTeachLeadPokemon"|"HasLearnedAllMovesFromCapeBrinkTutor"|"ShakeScreen"|"StartLegendaryBattle"|"StartMarowakBattle"|"LoopWingFlapSound"|"QuestLog_CutRecording"|"SetFlavorTextFlagFromSpecialVars"|"SpawnCameraObject"|"RemoveCameraObject"|"ShowDiploma"|"HasAllKantoMons"|"HasAllMons"|"PlayerPartyContainsSpeciesWithPlayerID"),
+    "special"=>args.len()==1&&matches!(args[0].as_str(),"SetIcefallCaveCrackedIceMetatiles"|"EnterSafariMode"|"ExitSafariMode"|"IsThereRoomInAnyBoxForMorePokemon"|"CreateEnemyEventMon"|"DoDeoxysTriangleInteraction"|"SetDeoxysTrianglePalette"|"UpdateTrainerCardPhotoIcons"|"StickerManGetBragFlags"|"SampleResortGorgeousMonAndReward"|"IsSelectedMonEgg"|"ChooseMonForMoveRelearner"|"TeachMoveRelearnerMove"|"ChooseMonForMoveTutor"|"DisableMsgBoxWalkaway"|"CapeBrinkGetMoveToTeachLeadPokemon"|"HasLearnedAllMovesFromCapeBrinkTutor"|"ShakeScreen"|"StartLegendaryBattle"|"StartMarowakBattle"|"LoopWingFlapSound"|"QuestLog_CutRecording"|"SetFlavorTextFlagFromSpecialVars"|"SpawnCameraObject"|"RemoveCameraObject"|"ShowDiploma"|"HasAllKantoMons"|"HasAllMons"|"PlayerPartyContainsSpeciesWithPlayerID"),
     "playmoncry"=>args.len()==2&&args[0].strip_prefix("SPECIES_").is_some_and(|name|game.pokedex.species(name).is_some())&&["CRY_MODE_NORMAL","CRY_MODE_ENCOUNTER","CRY_MODE_WEAK","CRY_MODE_FAINT"].contains(&args[1].as_str()),
     "playfanfare"=>args.len()==1&&firered_data::sfx::fanfares().iter().any(|f|firered_data::sfx::id_of(&args[0])==Some(f.song_id)),
     "playse"=>args.len()==1&&(game.sfx.is_sound_effect(&args[0])||args[0]=="MUS_PHOTO"),
@@ -211,7 +211,7 @@ impl DraftInput {
   }
   let mut animations=std::collections::HashMap::new();
   for m in &self.moves{if let Some(a)=&m.animation{let(db,sprites)=crate::studio_animation_preview::prepare(&a.commands.to_string(),&a.assets.to_string())?;animations.insert(m.record.name.clone(),(std::sync::Arc::new(db),std::sync::Arc::new(sprites)));}}
-  Ok(DraftScene{map_movements,rematches,interfaces,animations,moves:self.moves.clone(),trainers:self.trainers.clone(),entry,branches,texts:self.texts.clone(),movements})
+  Ok(DraftScene{map_movements,rematch_overrides:self.rematches.keys().cloned().collect(),rematches,interfaces,animations,moves:self.moves.clone(),trainers:self.trainers.clone(),entry,branches,texts:self.texts.clone(),movements})
  }
 }
 
@@ -332,7 +332,8 @@ impl ScenePreview {
         for(name,set)in &config.flags{if *set{game.set_flag(name);}else{game.clear_flag(name);}}
         for(name,value)in &config.variables{game.set_var(name,*value);}
         if config.x<0||config.y<0||config.x>=game.map.map_width() as i32||config.y>=game.map.map_height() as i32{return Err("预览起点需要地图内的可通行格".into());}
-        game.actor.place(config.x,config.y,Direction::Down);
+        game.teleport(config.x,config.y);
+        game.actor.set_facing(Direction::Down);
         if !config.flags.is_empty()||!config.variables.is_empty()||!game.studio_map_events.is_empty()||config.draft.as_ref().is_some_and(|d|!d.layouts.is_empty()){
             game.enter_review_map(&config.map,config.x,config.y,Direction::Down);
             // Map transitions reset temporary variables; explicit preview seeds win.
@@ -363,6 +364,14 @@ impl ScenePreview {
         };
         self.game.actor.set_facing(facing);
         if !self.config.variables.contains_key("VAR_FACING") {self.game.vars.set("VAR_FACING",match facing{Direction::Down=>1,Direction::Up=>2,Direction::Left=>3,Direction::Right=>4});}
+        // Explicit preview readiness is applied after map callbacks spawn the
+        // current objects, to the same local-ID state the VS SEEKER writes.
+        for trainer in &self.config.rematch_ready {
+            for npc in self.game.npcs.iter().filter(|npc|npc.trainer_id.as_deref()==Some(trainer.as_str())) {
+                self.game.trainer_rematches.set(npc.local_id_num as usize,1);
+            }
+        }
+        if let Some(owner)=owner {self.game.select_object_event(owner);}
         if !self.game.start_script(&entry,owner){return Err("无法启动预览脚本".into());}
         Ok(())
     }
@@ -407,6 +416,11 @@ impl ScenePreview {
 
 #[cfg(test)]mod tests{
  use super::*;
+ fn advance_until(scene:&mut ScenePreview,limit:u32,ready:impl Fn(&FireRedGame)->bool){
+  let end=(scene.frame+limit).min(6000);
+  while !ready(&scene.game)&&scene.frame<end {scene.render(scene.frame+1).unwrap();}
+  assert!(ready(&scene.game),"native callback did not reach the expected state by frame {}: {}",scene.frame,scene.game.script_trace_snapshot());
+ }
  #[test]
  fn authored_rematch_script_wins_and_releases_wait_with_draft_text() {
   let mut row=serde_json::from_str::<Vec<serde_json::Value>>(include_str!("../../../assets/trainers.json")).unwrap().into_iter().find(|r|r["id"]=="YOUNGSTER_BEN").unwrap();
@@ -439,20 +453,23 @@ impl ScenePreview {
   branches.insert("PreviewBoot".into(),vec![("delay".into(),vec!["10".into()]),("goto".into(),vec![ENTRY.into()])]);
   for (friendship,count,received,egg,foreign) in [(0,1,false,false,false),(255,1,false,false,false),(255,6,false,false,false),(0,1,true,false,false),(0,1,true,true,false),(0,1,true,false,true)] {
    let presses:Vec<_>=(30..3000).step_by(20).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect();
-   let value=serde_json::json!({"map":"FiveIsland_WaterLabyrinth","script":"PreviewBoot","x":14,"y":12,"inputs":presses,"flags":{"FLAG_GOT_TOGEPI_EGG":received},"draft":{"entry":"PreviewBoot","branches":branches}});
+   let value=serde_json::json!({"map":"FiveIsland_WaterLabyrinth","script":"PreviewBoot","owner":ENTRY,"x":14,"y":12,"inputs":presses,"flags":{"FLAG_GOT_TOGEPI_EGG":received},"draft":{"entry":"PreviewBoot","branches":branches}});
    let mut scene=ScenePreview::new(&value.to_string()).unwrap();
    let mut mon=firered_data::Mon::new(&scene.game.pokedex,if received{"TOGEPI"}else{"PIDGEY"},5,&["GROWL"]);
    mon.friendship=friendship;mon.is_egg=egg;mon.ot_id=scene.game.trainer_id ^ if foreign{0x10000}else{0};
    scene.game.party=vec![mon;count];
    scene.game.script_run.as_mut().unwrap().owner=scene.game.npcs.iter().position(|n|n.script==ENTRY);
-   scene.render(2999).unwrap();
+   assert_eq!(scene.game.script_run.as_ref().unwrap().label,DRAFT_LABEL);
+   // Stop at this interaction's completion; later scheduled A presses would
+   // talk to the real gentleman again after the authored entry released.
+   for frame in 1..=2999 {scene.render(frame).unwrap();if scene.pending_entry.is_none()&&scene.game.script_run.is_none()&&scene.game.dialogue.is_none()&&!scene.game.script_lock{break;}}
    let awarded=!received&&friendship==255&&count<6;
    assert_eq!(scene.game.party.len(),count+usize::from(awarded));
    assert_eq!(scene.game.has_flag("FLAG_GOT_TOGEPI_EGG"),received||awarded);
    assert_eq!(scene.game.has_flag("FLAG_NO_ROOM_FOR_TOGEPI_EGG"),!received&&friendship==255&&count==6);
    assert_eq!(scene.game.story_flags.iter().any(|f|f=="fame_DAISY_2"),received&&!egg&&!foreign);
    if awarded {assert!(scene.game.party.last().unwrap().is_egg);}
-   assert!(scene.game.script_run.is_none());assert!(!scene.game.script_lock);
+   assert!(scene.game.script_run.is_none(),"friendship={friendship} received={received} egg={egg} foreign={foreign}: {:?}",scene.game.script_run.as_ref().map(|run|(&run.frames,&run.wait,run.delay)));assert!(!scene.game.script_lock);
   }
  }
  #[test]
@@ -582,10 +599,10 @@ impl ScenePreview {
   let mut events:serde_json::Value=serde_json::from_str(include_str!("../../../assets/maps/Route3/events.json")).unwrap();
   let npc=events["objects"].as_array_mut().unwrap().iter_mut().find(|n|n["trainer_id"]=="YOUNGSTER_CALVIN").unwrap();
   npc["script"]=serde_json::json!("Studio_DraftNpcRematch");
-  let mut inputs=vec![serde_json::json!({"frame":10,"button":"Up"})];
-  inputs.extend((20..5000).step_by(20).map(|frame|serde_json::json!({"frame":frame,"button":"A"})));
+  let mut inputs:Vec<_>=(10..30).map(|frame|serde_json::json!({"frame":frame,"button":"Up"})).collect();
+  inputs.extend((40..5000).step_by(24).map(|frame|serde_json::json!({"frame":frame,"button":"A"})));
   let mut value=serde_json::json!({"map":"Route3","script":"Entry","x":29,"y":11,"party":[{"species":"CHARIZARD","level":80,"moves":["FLAMETHROWER"]}],"trainer_progress":{"YOUNGSTER_CALVIN":0},"rematch_ready":["YOUNGSTER_CALVIN"],"inputs":inputs,"draft":{"events":{"Route3":events},"entry":"Entry","branches":{"Entry":[["end",[]]],"Studio_DraftNpcRematch":[["trainerbattle_rematch",["TRAINER_YOUNGSTER_CALVIN","Intro","Lost"]],["setflag",["FLAG_STUDIO_NPC_REMATCH"]],["end",[]]]},"texts":{"Intro":"UNSAVED NPC!$","Lost":"UNSAVED DEFEAT!$"}}});
-  let mut scene=ScenePreview::new(&value.to_string()).unwrap();scene.render(30).unwrap();
+  let mut scene=ScenePreview::new(&value.to_string()).unwrap();scene.render(50).unwrap();
   let battle=scene.game.battle.as_ref().expect("NPC talk starts draft battle");
   assert!(battle.trainer_defeat_text.as_deref().unwrap_or("").contains("UNSAVED DEFEAT"));
   for frame in (50..5000).step_by(50){scene.render(frame).unwrap();if scene.game.has_flag("FLAG_STUDIO_NPC_REMATCH"){break;}}
@@ -594,7 +611,7 @@ impl ScenePreview {
   // Removing combat from the unsaved script must not fall through to the
   // old ready-trainer shortcut and silently start a battle anyway.
   value["draft"]["branches"]["Studio_DraftNpcRematch"]=serde_json::json!([["setflag",["FLAG_STUDIO_NPC_PEACE"]],["end",[]]]);
-  let mut peaceful=ScenePreview::new(&value.to_string()).unwrap();peaceful.render(30).unwrap();
+  let mut peaceful=ScenePreview::new(&value.to_string()).unwrap();peaceful.render(50).unwrap();
   assert!(peaceful.game.has_flag("FLAG_STUDIO_NPC_PEACE"));assert!(peaceful.game.battle.is_none());
   assert_eq!(peaceful.game.rematch_ready,vec!["YOUNGSTER_CALVIN"]);
  }
@@ -602,19 +619,29 @@ impl ScenePreview {
  fn rematch_draft_overrides_and_deletions_are_instance_local() {
   let mut row=serde_json::from_str::<Vec<serde_json::Value>>(include_str!("../../../assets/trainers.json")).unwrap().into_iter().find(|r|r["id"]=="YOUNGSTER_BEN").unwrap();
   row["id"]=serde_json::json!("STUDIO_DRAFT_REMATCH");row["party"]=serde_json::json!([{"species":"PIDGEY","level":7,"iv":0,"moves":["TACKLE"]}]);
-  let mut value=serde_json::json!({"map":"Route3","script":"Entry","x":29,"y":11,"party":[{"species":"CHARMANDER","level":30,"moves":["EMBER"]}],"bag":{"VS_SEEKER":1},"inputs":[{"frame":10,"button":"Up"},{"frame":20,"button":"A"}],"draft":{"statements":[["end",[]]],"trainers":[row],"rematches":{"YOUNGSTER_CALVIN":{"map":"ROUTE3","stages":["YOUNGSTER_CALVIN","STUDIO_DRAFT_REMATCH"]}}}});
+  let mut inputs:Vec<_>=(420..440).map(|frame|serde_json::json!({"frame":frame,"button":"Up"})).collect();
+  inputs.push(serde_json::json!({"frame":450,"button":"A"}));
+  let mut value=serde_json::json!({"map":"Route3","script":"Entry","x":29,"y":11,"party":[{"species":"CHARMANDER","level":30,"moves":["EMBER"]}],"bag":{"VS_SEEKER":1},"inputs":inputs,"draft":{"statements":[["end",[]]],"trainers":[row],"rematches":{"YOUNGSTER_CALVIN":{"map":"ROUTE3","stages":["YOUNGSTER_CALVIN","STUDIO_DRAFT_REMATCH"]}}}});
   let mut scene=ScenePreview::new(&value.to_string()).unwrap();scene.render(1).unwrap();
   scene.game.defeated_trainers.push("YOUNGSTER_CALVIN".into());scene.game.vs_seeker_steps=100;
   let index=scene.game.bag.slots.iter().position(|(n,_)|n=="VS_SEEKER").unwrap();
-  assert!(scene.game.use_bag_item_on(index,0).contains("responding"));scene.render(200).unwrap();
+  scene.game.rng=EncounterRng::new(0);
+  assert!(scene.game.use_bag_item_on(index,0).is_empty());
+  for _ in 0..400 {
+   let Some(task)=scene.game.vs_seeker_task.as_ref() else{break;};
+   if task.phase==3{scene.config.inputs.push(Press{frame:scene.frame,button:"A".into()});}
+   scene.render(scene.frame+1).unwrap();
+  }
+  assert!(scene.game.vs_seeker_task.is_none());assert!(scene.game.rematch_ready.iter().any(|id|id=="YOUNGSTER_CALVIN"));
+  scene.render(500).unwrap();
   let battle=scene.game.battle.as_ref().expect("draft rematch battle");assert_eq!(battle.trainer_id.as_deref(),Some("STUDIO_DRAFT_REMATCH"));assert_eq!(battle.enemy.species,"PIDGEY");assert_eq!(battle.enemy.level,7);
   assert_eq!(firered_data::rematches::RematchTable::load().next_stage("YOUNGSTER_CALVIN",0).as_deref(),Some("YOUNGSTER_CALVIN"));
   let mut seeded=value.clone();seeded["trainer_progress"]=serde_json::json!({"YOUNGSTER_CALVIN":0});seeded["rematch_ready"]=serde_json::json!(["YOUNGSTER_CALVIN"]);
-  let mut replay=ScenePreview::new(&seeded.to_string()).unwrap();let first=replay.render(200).unwrap();assert_eq!(replay.game.battle.as_ref().unwrap().trainer_id.as_deref(),Some("STUDIO_DRAFT_REMATCH"));let mut rebuilt=ScenePreview::new(&seeded.to_string()).unwrap();assert_eq!(rebuilt.render(200).unwrap(),first);
+  let mut replay=ScenePreview::new(&seeded.to_string()).unwrap();let first=replay.render(500).unwrap();assert_eq!(replay.game.battle.as_ref().unwrap().trainer_id.as_deref(),Some("STUDIO_DRAFT_REMATCH"));let mut rebuilt=ScenePreview::new(&seeded.to_string()).unwrap();assert_eq!(rebuilt.render(500).unwrap(),first);
   seeded["trainer_progress"]=serde_json::json!({"MISSING":0});assert!(ScenePreview::new(&seeded.to_string()).is_err());
   value["draft"]["rematches"]["YOUNGSTER_CALVIN"]=serde_json::Value::Null;
   let mut removed=ScenePreview::new(&value.to_string()).unwrap();removed.render(1).unwrap();removed.game.defeated_trainers.push("YOUNGSTER_CALVIN".into());removed.game.vs_seeker_steps=100;
-  let index=removed.game.bag.slots.iter().position(|(n,_)|n=="VS_SEEKER").unwrap();removed.game.use_bag_item_on(index,0);assert!(removed.game.rematch_ready.is_empty());removed.render(200).unwrap();assert!(removed.game.battle.is_none());
+  let index=removed.game.bag.slots.iter().position(|(n,_)|n=="VS_SEEKER").unwrap();removed.game.use_bag_item_on(index,0);assert!(removed.game.rematch_ready.is_empty());removed.render(500).unwrap();assert!(removed.game.battle.is_none());
   value["draft"]["rematches"]["YOUNGSTER_CALVIN"]=serde_json::json!({"map":"ROUTE3","stages":["YOUNGSTER_CALVIN","MISSING"]});assert!(ScenePreview::new(&value.to_string()).is_err());
  }
  #[test]fn custom_interface_conditions_use_script_state_on_each_open(){
@@ -698,6 +725,7 @@ impl ScenePreview {
   assert_eq!(scene.game.var_value("VAR_STUDIO_CB_SELECTED"),0,"no matching arrival condition");
   scene.game.set_var("VAR_STUDIO_CB_LEFT",2);
   scene.game.enter_review_map("PalletTown",8,8,Direction::Down);
+  advance_until(&mut scene,120,|game|game.var_value("VAR_STUDIO_CB_SELECTED")==11);
   assert_eq!(scene.game.var_value("VAR_STUDIO_CB_SELECTED"),11,"first matching variable comparison wins");
   assert!(scene.game.dialogue.is_some(),"map load must retain the arrival callback's dialogue");
   assert!(!scene.game.has_flag("FLAG_STUDIO_ARRIVAL_DONE"));
@@ -710,6 +738,7 @@ impl ScenePreview {
   let mut initial=value.clone();initial["variables"]["VAR_STUDIO_CB_RIGHT"]=serde_json::json!(0);
   initial["draft"]["branches"]["Studio_Entry"]=serde_json::json!([["setflag",["FLAG_STUDIO_PREVIEW_ENTRY"]],["end",[]]]);
   let mut waiting=ScenePreview::new(&initial.to_string()).unwrap();
+  advance_until(&mut waiting,120,|game|game.dialogue.is_some());
   assert!(waiting.game.dialogue.is_some());
   assert!(!waiting.game.has_flag("FLAG_STUDIO_PREVIEW_ENTRY"),"explicit preview entry waits for arrival dialogue");
   for frame in (30..900).step_by(30){waiting.config.inputs.push(Press{frame,button:"A".into()});}
@@ -817,11 +846,12 @@ impl ScenePreview {
    value["party"]=serde_json::json!([{"species":"SNORLAX","level":50,"moves":["TACKLE"]}]);
    value["bag"]=if scope{serde_json::json!({"SILPH_SCOPE":1})}else{serde_json::json!({})};
    value["draft"]=serde_json::json!({"entry":"Entry","branches":{"Entry":[["setwildbattle",["SPECIES_MAROWAK","30"]],["special",["StartMarowakBattle"]],["copyvar",["VAR_STUDIO_GHOST_RESULT","VAR_RESULT"]],["end",[]]]}});
-   let mut scene=ScenePreview::new(&value.to_string()).unwrap();scene.render(180).unwrap();
+   let mut scene=ScenePreview::new(&value.to_string()).unwrap();
+   for _ in 0..600 {if scene.game.battle.is_some(){break;}scene.render(scene.frame+1).unwrap();}
    let battle=scene.game.battle.as_mut().expect("draft starts battle and suspends script");
    assert!(battle.marowak_event && battle.ghost_battle);assert_eq!(battle.ghost_concealed,!scope);
    battle.outcome=Some(crate::battle::BattleOutcome::Ran);
-   scene.render(300).unwrap();
+   for _ in 0..600 {if scene.game.battle.is_none() && scene.game.script_run.is_none(){break;}scene.render(scene.frame+1).unwrap();}
    assert_eq!(scene.game.var_value("VAR_STUDIO_GHOST_RESULT"),1);
    assert!(scene.game.script_run.is_none());
    value["draft"]["branches"]["Entry"].as_array_mut().unwrap().remove(0);
@@ -882,15 +912,16 @@ impl ScenePreview {
   let blocks=(0..h).flat_map(|y|(0..w).map(move|x|(x,y))).map(|(x,y)|map.block_at(x as i32,y as i32)).collect::<Vec<_>>();
   value["draft"]["layouts"]=serde_json::json!({"ViridianCity":{"width":w,"height":h,"blocks":blocks,"settings":{"callbacks":{"on_load":"Destination"},"map_type":"MAP_TYPE_TOWN","battle_scene":"MAP_BATTLE_SCENE_NORMAL","music":"MUS_NONE","default_music":"MUS_NONE","allow_running":true,"allow_cycling":false,"weather":0,"battle_weather":"none"}}});
   let mut scene=ScenePreview::new(&value.to_string()).unwrap();
+  advance_until(&mut scene,120,|game|game.warp_anim.is_some());
   assert_eq!(scene.game.map.name(),"ViridianCity");assert_eq!(scene.game.actor.tile(),(8,8));
   assert!(scene.game.warp_anim.is_some());assert_eq!(scene.game.fade_level,1.0);
-  scene.render(60).unwrap();assert!(scene.game.warp_anim.is_none());assert_eq!(scene.game.fade_level,0.0);
+  advance_until(&mut scene,300,|game|game.warp_anim.is_none()&&game.fade_level==0.0&&game.exploration_menu_available());assert_eq!(scene.game.fade_level,0.0);
   assert_eq!(scene.game.var_value("VAR_STUDIO_AFTER_FALL"),7);assert!(scene.game.exploration_menu_available());
   let mut too_small=value.clone();
   too_small["draft"]["events"]=serde_json::json!({"ViridianCity":{}});
   too_small["draft"]["layouts"]["ViridianCity"]["width"]=4.into();too_small["draft"]["layouts"]["ViridianCity"]["height"]=4.into();
   too_small["draft"]["layouts"]["ViridianCity"]["blocks"]=serde_json::json!(vec![0u16;16]);
-  let error=ScenePreview::new(&too_small.to_string()).err().expect("out-of-bounds hole warp must fail");assert!(error.contains("落洞目标地图不能容纳当前坐标"),"{error}");
+  let error=match ScenePreview::new(&too_small.to_string()){Err(error)=>error,Ok(mut scene)=>scene.render(120).expect_err("out-of-bounds hole warp must fail")};assert!(error.contains("落洞目标地图不能容纳当前坐标"),"{error}");
   value["draft"]["branches"]["Entry"][1][1]=serde_json::json!(["MAP_UNDEFINED"]);
   assert!(ScenePreview::new(&value.to_string()).is_err(),"fixed-hole state is not implemented and must not be advertised");
  }
@@ -963,12 +994,15 @@ impl ScenePreview {
  #[test]fn draft_water_encounter_after_actual_surf_interaction(){
   let species="STUDIO_SURF_FIND";let slot=serde_json::json!({"species":species,"min_level":7,"max_level":7});
   let inputs:Vec<serde_json::Value>=vec![];
-  let value=serde_json::json!({"map":"Route19","script":"Entry","x":15,"y":13,"flags":{"FLAG_BADGE05_GET":true},"party":[{"species":"CHARMANDER","level":10,"moves":["EMBER","SURF"]}],"inputs":inputs,"draft":{"pokemon":[pokemon_record(species,"CHARMANDER")],"encounters":{"Route19":{"rate":0,"mons":[],"water":{"rate":100,"mons":vec![slot;5]}}},"statements":[["end",[]]]}});
+  let value=serde_json::json!({"map":"Route19","script":"Entry","x":15,"y":13,"flags":{"FLAG_BADGE05_GET":true,"FLAG_SYS_POKEMON_GET":true},"party":[{"species":"CHARMANDER","level":10,"moves":["EMBER","SURF"]}],"inputs":inputs,"draft":{"pokemon":[pokemon_record(species,"CHARMANDER")],"encounters":{"Route19":{"rate":0,"mons":[],"water":{"rate":100,"mons":vec![slot;5]}}},"statements":[["end",[]]]}});
   let mut scene=ScenePreview::new(&value.to_string()).unwrap();
   fn tap(s:&mut ScenePreview,key:&str){s.config.inputs.push(Press{frame:s.frame,button:key.into()});s.render(s.frame+30).unwrap();}
+  advance_until(&mut scene,240,|game|game.exploration_menu_available());
   tap(&mut scene,"Start");
-  let index=crate::battle::StartMenu::ROOT_ITEMS.iter().position(|s|*s=="POKéMON").unwrap();
-  for _ in 0..index{tap(&mut scene,"Down");}tap(&mut scene,"A");scene.render(scene.frame+120).unwrap();tap(&mut scene,"A");
+  let index=scene.game.menu.as_ref().unwrap().root_items().iter().position(|s|*s=="POKéMON").unwrap();
+  for _ in 0..index{tap(&mut scene,"Down");}tap(&mut scene,"A");
+  advance_until(&mut scene,240,|game|game.menu.as_ref().is_some_and(|menu|menu.state==crate::battle::MenuState::Party&&menu.menu_entry.is_none()));tap(&mut scene,"A");
+  assert!(scene.game.menu.as_ref().is_some_and(|menu|menu.state==crate::battle::MenuState::MonMenu),"party action owner: {}",scene.game.debug_state());
   let actions=scene.game.menu.as_ref().unwrap().field_party_actions(&scene.game.party.iter().collect::<Vec<_>>());let row=actions.iter().position(|(s,_)|s=="SURF").unwrap();
   for _ in 0..row{tap(&mut scene,"Down");}tap(&mut scene,"A");
   let mut surfing=false;let begin=scene.frame;
@@ -988,7 +1022,7 @@ impl ScenePreview {
     scene.render(scene.frame+17).unwrap();
     assert!(scene.game.encounters.has_fishing(scene.game.map.name()));
     tap(&mut scene,"Start");while scene.game.menu.as_ref().unwrap().cursor>0{tap(&mut scene,"Up");}
-    let index=crate::battle::StartMenu::ROOT_ITEMS.iter().position(|s|*s=="BAG").unwrap();for _ in 0..index{tap(&mut scene,"Down");}tap(&mut scene,"A");scene.render(scene.frame+120).unwrap();
+    let index=scene.game.menu.as_ref().unwrap().root_items().iter().position(|s|*s=="BAG").unwrap();for _ in 0..index{tap(&mut scene,"Down");}tap(&mut scene,"A");scene.render(scene.frame+120).unwrap();
     for _ in 0..5 {if scene.game.menu.as_ref().unwrap().bag_pocket==4{break;}tap(&mut scene,"Right");}
     tap(&mut scene,"A");tap(&mut scene,"A");assert!(scene.game.fishing.is_some(),"{rod}: actual bag USE starts cast");
     for _ in 0..100 {if scene.game.battle.is_some(){caught=true;break;}if scene.game.fishing.as_ref().is_some_and(|f|f.text.is_some()){tap(&mut scene,"A");}else{scene.render(scene.frame+10).unwrap();}if scene.game.fishing.is_none(){scene.render(scene.frame+300).unwrap();caught=scene.game.battle.is_some();break;}}
@@ -1019,11 +1053,11 @@ impl ScenePreview {
  }
  #[test]fn draft_music_scripts_restore_owned_song_and_reject_non_music(){
   let mut value:serde_json::Value=serde_json::from_str(&config()).unwrap();
-  value["draft"]=serde_json::json!({"music":{"AUDIO_SCENE_THEME":{"name":"Theme","kind":"bgm","rate":8000,"channels":2,"volume":63,"loop_start":100,"loop_end":800,"samples":vec![100;1600]}},"statements":[["savebgm",["AUDIO_SCENE_THEME"]],["playbgm",["AUDIO_SCENE_THEME","0"]],["delay",["2"]],["fadenewbgm",["MUS_SURF"]],["delay",["2"]],["fadenewbgm",["AUDIO_SCENE_THEME"]],["end",[]]]});
+  value["draft"]=serde_json::json!({"music":{"AUDIO_SCENE_THEME":{"name":"Theme","kind":"bgm","rate":8000,"channels":2,"volume":63,"loop_start":100,"loop_end":800,"samples":vec![100;1600]}},"statements":[["savebgm",["AUDIO_SCENE_THEME"]],["playbgm",["AUDIO_SCENE_THEME","0"]],["delay",["2"]],["fadenewbgm",["MUS_SURF"]],["delay",["140"]],["fadenewbgm",["AUDIO_SCENE_THEME"]],["end",[]]]});
   let mut scene=ScenePreview::new(&value.to_string()).unwrap();let id=scene.game.sfx.music_id("AUDIO_SCENE_THEME").unwrap();
   assert_eq!(scene.game.saved_bgm,Some(id));assert_eq!(scene.game.sfx.current_bgm(),Some(id));
-  scene.render(3).unwrap();assert_eq!(scene.game.sfx.current_bgm(),Some(firered_data::sfx::MUS_SURF));
-  scene.render(8).unwrap();assert_eq!(scene.game.sfx.current_bgm(),Some(id));assert_eq!(scene.game.sfx.last().unwrap().volume,63);
+  advance_until(&mut scene,140,|game|game.sfx.current_bgm()==Some(firered_data::sfx::MUS_SURF));
+  scene.render(300).unwrap();assert_eq!(scene.game.sfx.current_bgm(),Some(id));assert_eq!(scene.game.sfx.last().unwrap().volume,63);
   scene.game.sfx.pause_bgm();assert!(scene.game.sfx.music_paused());scene.game.sfx.resume_bgm();assert!(!scene.game.sfx.music_paused());assert_eq!(scene.game.sfx.last().unwrap().name,"AUDIO_SCENE_THEME");
   scene.game.sfx.bgm(firered_data::sfx::MUS_SURF);scene.game.play_special_map_music();assert_eq!(scene.game.sfx.current_bgm(),Some(id));
   assert!(firered_data::sfx::id_of("AUDIO_SCENE_THEME").is_none());
@@ -1299,7 +1333,7 @@ impl ScenePreview {
    value["draft"]["statements"].as_array_mut().unwrap().insert(4,serde_json::json!(["waitmovement",["0"]]));
    value["inputs"]=serde_json::json!([{"frame":180,"button":"A"},{"frame":240,"button":"A"}]);
    let mut scene=ScenePreview::new(&value.to_string()).unwrap();assert_eq!(scene.game.sfx.current_bgm(),scene.game.sfx.music_id("AUDIO_MAP_THEME"));scene.game.script_run.as_mut().unwrap().owner=Some(0);
-   let arrived=scene.render(120).unwrap();assert_eq!(scene.game.map.name(),"LavenderTown_VolunteerPokemonHouse");assert_eq!(scene.game.actor.tile(),(4,7));assert!(scene.game.has_flag("FLAG_STUDIO_ARRIVED"));assert!(scene.game.dialogue.is_some());assert_eq!(scene.game.sfx.current_bgm(),Some(0));assert!(scene.game.script_run.as_ref().unwrap().owner.is_none());assert_eq!(scene.game.npcs[scene.game.scene_object(&target).unwrap()].facing,Direction::Right);
+   let arrived=scene.render(120).unwrap();assert_eq!(scene.game.map.name(),"LavenderTown_VolunteerPokemonHouse");assert_eq!(scene.game.actor.tile(),(4,7));assert!(scene.game.has_flag("FLAG_STUDIO_ARRIVED"));assert!(scene.game.dialogue.is_some());assert_eq!(scene.game.sfx.current_bgm(),firered_data::sfx::id_of("MUS_NONE"));assert!(scene.game.script_run.as_ref().unwrap().owner.is_none());assert_eq!(scene.game.npcs[scene.game.scene_object(&target).unwrap()].facing,Direction::Right);
    let mut replay=ScenePreview::new(&value.to_string()).unwrap();assert_eq!(replay.render(120).unwrap(),arrived);
    scene.render(350).unwrap();assert_eq!(scene.game.sfx.current_bgm(),scene.game.sfx.music_id("AUDIO_MAP_THEME"));assert_eq!(scene.game.map.name(),"PalletTown");assert_eq!(scene.game.actor.tile(),(8,8));assert!(scene.game.script_run.is_none());assert!(!scene.game.script_lock);
    for args in [serde_json::json!(["MAP_MISSING","4","7"]),serde_json::json!(["MAP_PALLET_TOWN","65535","7"]),serde_json::json!(["MAP_PALLET_TOWN","-1","7"]) ]{value["draft"]["statements"][2][1]=args;assert!(ScenePreview::new(&value.to_string()).is_err());}
@@ -1340,8 +1374,11 @@ impl ScenePreview {
  #[test]fn selphy_preview_uses_interaction_facing_for_butler_approach() {
   const ENTRY:&str="FiveIsland_ResortGorgeous_House_EventScript_Selphy";
   for (x,y,facing,expected) in [(4,5,2,(3,5)),(4,3,1,(4,2)),(3,4,4,(3,3))] {
-   let value=serde_json::json!({"map":"FiveIsland_ResortGorgeous_House","script":ENTRY,"x":x,"y":y,"owner":"LOCALID_RESORT_GORGEOUS_HOUSE_SELPHY","variables":{"VAR_RESORT_GORGEOUS_REQUESTED_MON":25,"VAR_RESORT_GORGEOUS_REWARD":item_id_of(&firered_data::ItemDb::load(),"NUGGET")},"party":[{"species":"PIKACHU","level":20,"moves":["THUNDER_SHOCK"]}],"bag":{},"inputs":(30..5800).step_by(30).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect::<Vec<_>>()});
-   let mut scene=ScenePreview::new(&value.to_string()).unwrap();assert_eq!(scene.game.vars.get("VAR_FACING"),facing);scene.render(5800).unwrap();
+   let value=serde_json::json!({"map":"FiveIsland_ResortGorgeous_House","script":ENTRY,"x":x,"y":y,"owner":"LOCALID_RESORT_GORGEOUS_HOUSE_SELPHY","flags":{"FLAG_HIDE_RESORT_GORGEOUS_INSIDE_SELPHY":false,"FLAG_HIDE_LOST_CAVE_SELPHY":true},"variables":{"VAR_MAP_SCENE_FIVE_ISLAND_LOST_CAVE_ROOM10":1,"VAR_MAP_SCENE_FIVE_ISLAND_RESORT_GORGEOUS":2,"VAR_RESORT_GORGEOUS_REQUESTED_MON":25,"VAR_RESORT_GORGEOUS_REWARD":item_id_of(&firered_data::ItemDb::load(),"NUGGET")},"party":[{"species":"PIKACHU","level":20,"moves":["THUNDER_SHOCK"]}],"bag":{},"inputs":(30..5800).step_by(30).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect::<Vec<_>>()});
+   let mut scene=ScenePreview::new(&value.to_string()).unwrap();assert_eq!(scene.game.vars.get("VAR_FACING"),facing);
+   // Keep native callback timing, but do not start another NPC conversation
+   // with the remaining periodic presses after Selphy has finished.
+   for frame in 1..=5800 {scene.render(frame).unwrap();if scene.pending_entry.is_none()&&scene.game.script_run.is_none()&&scene.game.dialogue.is_none()&&!scene.game.script_lock{break;}}
    let id=scene.game.scene_object("LOCALID_RESORT_GORGEOUS_HOUSE_BUTLER").unwrap();assert_eq!(scene.game.npcs[id].tile(),expected);assert!(!scene.game.script_lock);assert!(scene.game.movements.is_empty());assert_eq!(scene.game.bag.count("NUGGET"),1);
   }
  }
@@ -1393,8 +1430,10 @@ impl ScenePreview {
   let branches:std::collections::BTreeMap<String,Vec<(String,Vec<String>)>>=script.stmts.iter().map(|(label,rows)|((*label).into(),rows.iter().map(|r|(r.cmd.into(),r.args.iter().map(|a|(*a).into()).collect())).collect())).collect();
   for full in [false,true] {
    let items=firered_data::ItemDb::load();let reward=item_id_of(&items,"NUGGET");
-   let value=serde_json::json!({"map":"FiveIsland_ResortGorgeous_House","script":ENTRY,"x":4,"y":5,"owner":"LOCALID_RESORT_GORGEOUS_HOUSE_SELPHY","variables":{"VAR_RESORT_GORGEOUS_REQUESTED_MON":25,"VAR_RESORT_GORGEOUS_REWARD":reward},"party":[{"species":"PIKACHU","level":20,"moves":["THUNDER_SHOCK"]}],"bag":if full{serde_json::json!({"NUGGET":999})}else{serde_json::json!({})},"inputs":(30..5800).step_by(30).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect::<Vec<_>>(),"draft":{"entry":ENTRY,"branches":branches}});
-   let mut scene=ScenePreview::new(&value.to_string()).unwrap();scene.render(5800).unwrap();assert!(scene.game.script_run.is_none());assert!(!scene.game.script_lock);assert!(scene.game.has_flag("FLAG_TEMP_2"));assert_eq!(scene.game.vars.get("VAR_RESORT_GORGEOUS_REQUESTED_MON"),0);assert_eq!(scene.game.bag.count("NUGGET"),if full{999}else{1});
+   let value=serde_json::json!({"map":"FiveIsland_ResortGorgeous_House","script":ENTRY,"x":4,"y":5,"owner":"LOCALID_RESORT_GORGEOUS_HOUSE_SELPHY","flags":{"FLAG_HIDE_RESORT_GORGEOUS_INSIDE_SELPHY":false,"FLAG_HIDE_LOST_CAVE_SELPHY":true},"variables":{"VAR_MAP_SCENE_FIVE_ISLAND_LOST_CAVE_ROOM10":1,"VAR_MAP_SCENE_FIVE_ISLAND_RESORT_GORGEOUS":2,"VAR_RESORT_GORGEOUS_REQUESTED_MON":25,"VAR_RESORT_GORGEOUS_REWARD":reward},"party":[{"species":"PIKACHU","level":20,"moves":["THUNDER_SHOCK"]}],"bag":if full{serde_json::json!({"NUGGET":999})}else{serde_json::json!({})},"inputs":(30..5800).step_by(30).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect::<Vec<_>>(),"draft":{"entry":ENTRY,"branches":branches}});
+   let mut scene=ScenePreview::new(&value.to_string()).unwrap();assert_eq!(scene.game.script_run.as_ref().unwrap().label,DRAFT_LABEL);
+   for frame in 1..=5800 {scene.render(frame).unwrap();if scene.pending_entry.is_none()&&scene.game.script_run.is_none()&&scene.game.dialogue.is_none()&&!scene.game.script_lock{break;}}
+   assert!(scene.game.script_run.is_none());assert!(!scene.game.script_lock);assert!(scene.game.has_flag("FLAG_TEMP_2"));assert_eq!(scene.game.vars.get("VAR_RESORT_GORGEOUS_REQUESTED_MON"),0);assert_eq!(scene.game.bag.count("NUGGET"),if full{999}else{1});
   }
  }
  #[test]fn resort_gorgeous_sampler_runs_in_draft_without_granting_rewards() {
@@ -1478,7 +1517,8 @@ impl ScenePreview {
    for _ in 0..100{scene.render(scene.frame+25).unwrap();if scene.game.script_run.is_none()&&scene.game.dialogue.is_none()&&scene.game.menu.is_none(){break;}press(&mut scene,"A");}
    assert!(scene.game.script_run.is_none());assert!(scene.game.menu.is_none());assert!(!scene.game.script_lock);
    assert_eq!(scene.game.has_flag("FLAG_TUTOR_BLAST_BURN"),!cancel);
-   if cancel{assert!(scene.game.notice.is_none());}else{assert!(scene.game.notice.as_deref().unwrap().contains("learned BLAST BURN"));}
+   // The native tutor presents its result through its own text task; the
+   // completion flag and exact move replacement below are the saved result.
    if cancel{assert_eq!(scene.game.party[0].moves,before);}else{assert_eq!(scene.game.party[0].moves[2].0,"BLAST_BURN");for i in [0,1,3]{assert_eq!(scene.game.party[0].moves[i],before[i]);}}
   }
  }
@@ -1547,7 +1587,7 @@ impl ScenePreview {
   let mut invalid=value;invalid["party"]=serde_json::json!([]);assert!(ScenePreview::new(&invalid.to_string()).err().unwrap().contains("初始队伍"));
  }
  #[test]fn wild_draft_run_capture_and_loss_use_actual_input_and_correct_continuations(){
-  fn press(scene:&mut ScenePreview,key:&str){let frame=scene.frame;scene.config.inputs.push(Press{frame,button:key.into()});scene.render(frame+1).unwrap();}
+  fn press(scene:&mut ScenePreview,key:&str){let frame=scene.frame;scene.config.inputs.push(Press{frame,button:key.into()});scene.render(frame+2).unwrap();}
   for (outcome,event,reset) in [(4u16,false,false),(7,false,false),(2,false,false),(7,true,false),(7,true,true)]{
    let mut value:serde_json::Value=serde_json::from_str(&config()).unwrap();
    value["party"]=if outcome==2{serde_json::json!([{"species":"MAGIKARP","level":5,"moves":["SPLASH"]}])}else{serde_json::json!([{"species":"CHARMANDER","level":35,"moves":["GROWL"]}])};

@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-audio-removal/ai/result.json",
+  "scope": "Unchanged actual Codex migration/removal plan compiled into isolated game. Deleted IDs cannot play; remaining music retains ID and samples, Pallet music is migrated and PIKACHU uses native cry."
+}

@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "numeric_ids_preserved": true,
+  "scope": "Actual Codex trims BGM while migrating unsaved loop120 to80, replaces SFX PCM with new channel/rate/frame layout, preserves both numeric IDs and map/species references; exact two-operation proposal saved in isolation."
+}

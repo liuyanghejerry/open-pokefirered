@@ -1,0 +1,58 @@
+.E..............F..E...........
+======================================================================
+ERROR: test_custom_cry_import_native_binding_and_new_species_are_atomic (test_studio_species_removal.SpeciesRemovalTests.test_custom_cry_import_native_binding_and_new_species_are_atomic)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_species.py", line 150, in test_custom_cry_import_native_binding_and_new_species_are_atomic
+    plan=content.preview(dict(operations=[
+        op('audio.import','SE_STUDIO_MOUSE_CRY',**args('sfx')),
+        op('record.patch','species:PIKACHU',path=['cry'],value='SE_STUDIO_MOUSE_CRY'),
+        op('species.create','CUSTOM_CRY_MOUSE',template='PIKACHU',changes={'cry':'SE_STUDIO_MOUSE_CRY'})]))
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 892, in preview
+    studio.studio_credits_timeline.validate_scopes(studio,final_values)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_credits_timeline.py", line 101, in validate_scopes
+    validate(studio,value,overrides)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_credits_timeline.py", line 82, in validate
+    if check_refs and cry!='none' and not has_cry(studio,cry,species[cry]):raise ValueError('此宝可梦缺少已保存的叫声：'+cry)
+                                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 此宝可梦缺少已保存的叫声：PIKACHU
+
+======================================================================
+ERROR: test_custom_cry_import_native_binding_and_new_species_are_atomic (test_studio_species.SpeciesTests.test_custom_cry_import_native_binding_and_new_species_are_atomic)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_species.py", line 150, in test_custom_cry_import_native_binding_and_new_species_are_atomic
+    plan=content.preview(dict(operations=[
+        op('audio.import','SE_STUDIO_MOUSE_CRY',**args('sfx')),
+        op('record.patch','species:PIKACHU',path=['cry'],value='SE_STUDIO_MOUSE_CRY'),
+        op('species.create','CUSTOM_CRY_MOUSE',template='PIKACHU',changes={'cry':'SE_STUDIO_MOUSE_CRY'})]))
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 892, in preview
+    studio.studio_credits_timeline.validate_scopes(studio,final_values)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_credits_timeline.py", line 101, in validate_scopes
+    validate(studio,value,overrides)
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_credits_timeline.py", line 82, in validate
+    if check_refs and cry!='none' and not has_cry(studio,cry,species[cry]):raise ValueError('此宝可梦缺少已保存的叫声：'+cry)
+                                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 此宝可梦缺少已保存的叫声：PIKACHU
+
+======================================================================
+FAIL: test_timeline_species_image_and_cry_references_migrate_atomically (test_studio_species_removal.SpeciesRemovalTests.test_timeline_species_image_and_cry_references_migrate_atomically)
+----------------------------------------------------------------------
+ValueError: 未知的宝可梦画面或底图
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_species_removal.py", line 26, in test_timeline_species_image_and_cry_references_migrate_atomically
+    with self.assertRaisesRegex(ValueError,'引用'):content.preview(dict(operations=[op('record.remove','species:'+name)]))
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+AssertionError: "引用" does not match "未知的宝可梦画面或底图"
+
+----------------------------------------------------------------------
+Ran 31 tests in 41.590s
+
+FAILED (failures=1, errors=2)

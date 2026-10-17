@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "actual_codex": false,
+  "replayed_actual_codex": true,
+  "usage": {
+    "input_tokens": 353986,
+    "cached_input_tokens": 228480,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 575,
+    "reasoning_output_tokens": 32
+  },
+  "errors": [],
+  "scope": "Manual identify/apply/undo; Captured real Codex proposal replay identifies legacy Johto NPCs, moves and binds pending art; current map previews draft objects, owned save/reload preserves identities/scripts/text/warps; stale draft blocked from map image.",
+  "source_assets_unchanged": true
+}

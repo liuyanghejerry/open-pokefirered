@@ -1,7 +1,7 @@
 //! Read-only particle preview using the game interpreter and sprite renderer.
 use dotzuki_engine::{render::{FrameBuffer,Rgba},render_config::RenderConfig};
 use firered_data::move_anims::MoveAnimsDb;
-use crate::move_anim::{MoveAnim,AnimBand};
+use crate::move_anim::MoveAnim;
 
 pub const PIXELS:usize=240*160*4;
 pub(crate) fn prepare(commands:&str,assets:&str)->Result<(MoveAnimsDb,firered_data::studio_graphics::PreviewSprites),String>{
@@ -83,9 +83,18 @@ pub fn frame_in_scene(commands:&str, requested:u32, player:bool,assets:&str,doub
         fb.set_pixel(x,y,Rgba::new(darken(c.r),darken(c.g),darken(c.b),255));
     }}}}
     let icons=firered_data::IconDb::shared();
-    draw_particles(&mut fb,&anim,AnimBand::BehindBoth,&library)?;
-    let positions:&[usize]=if double_roles.is_some(){&[1,3,0,2]}else{&[1,0]};
+    // Doubles has four picture ranks. Merge the particles into the same
+    // back-to-front order instead of splitting at the two singles ranks.
+    let positions:&[usize]=if double_roles.is_some(){&[3,1,0,2]}else{&[1,0]};
+    let ranks = if double_roles.is_some() {[30,40,20,50]} else {[30,40,30,40]};
+    let mut sprites:Vec<_> = anim.sprites().iter().collect();
+    sprites.sort_by_key(|sprite|std::cmp::Reverse(sprite.rank()));
+    let mut particle = 0;
     for &position in positions {
+        let picture_rank = ranks[position] | (crate::move_anim::ANIM_OAM_PRIORITY << 8);
+        while particle < sprites.len() && sprites[particle].rank() > picture_rank {
+            draw_particle(&mut fb,&anim,sprites[particle],&library)?;particle += 1;
+        }
         let name=species[position];let own=position%2==0;
         let art=if own{icons.back(name)}else{icons.front(name)};
         let (x,y)=if double_roles.is_some(){
@@ -96,22 +105,19 @@ pub fn frame_in_scene(commands:&str, requested:u32, player:bool,assets:&str,doub
             if art[i+3]!=0 && (0..240).contains(&px) && (0..160).contains(&py){let c=Rgba::new(art[i],art[i+1],art[i+2],art[i+3]);
                 fb.set_pixel(px as u32,py as u32,palette.map_or(c,|f|crate::fade::blend_rgb_target(c,f.target5(),f.battler_coeff(position))));}
         }}}
-        if position==if double_roles.is_some(){3}else{1}{draw_particles(&mut fb,&anim,AnimBand::Between,&library)?;}
     }
-    draw_particles(&mut fb,&anim,AnimBand::InFront,&library)?;
+    for sprite in &sprites[particle..] {draw_particle(&mut fb,&anim,sprite,&library)?;}
     let mut bytes=fb.data;bytes.extend_from_slice(&anim.frame.to_le_bytes());bytes.push(u8::from(anim.is_done()));Ok(bytes)
 }
-fn draw_particles(fb:&mut FrameBuffer,anim:&MoveAnim<'_>,band:AnimBand,library:&firered_data::studio_graphics::PreviewSprites)->Result<(),String>{
+fn draw_particle(fb:&mut FrameBuffer,anim:&MoveAnim<'_>,sprite:&crate::move_anim::AnimSprite,library:&firered_data::studio_graphics::PreviewSprites)->Result<(),String>{
     let gfx=firered_data::move_anim_gfx::MoveAnimGfx::shared();
-    for sprite in anim.sprites_in_band(band){
         // This native callback owns palette timing, not an image sprite.
-        if sprite.template=="gSimplePaletteBlendSpriteTemplate" {continue;}
-        if MoveAnim::sprite_hidden(sprite){continue;}
+        if sprite.template=="gSimplePaletteBlendSpriteTemplate" {return Ok(());}
+        if MoveAnim::sprite_hidden(sprite){return Ok(());}
         let side=sprite.anchor_override.unwrap_or(sprite.side);let (ox,oy)=MoveAnim::offset(sprite);
         let x=anim.anchor(side).coord_x()+sprite.x as i32+ox;
         let y=anim.pic_offset_y_side(side)+sprite.y as i32+oy;
         if !(if sprite.template.starts_with("StudioSprite:"){crate::battle::draw_studio_particle(fb,sprite,x,y,Some(library))}else{crate::battle::draw_anim_sprite(fb,gfx,sprite,x,y)}){return Err("粒子缺少实际图像".into());}
-    }
     Ok(())
 }
 

@@ -1,0 +1,20 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Selected map-event Codex invocation with fresh draft relationship context and stable NPC selection.",
+  "verification": {
+    "backend_tests": 3,
+    "assistant_regressions": 3,
+    "actual_codex": "actual-codex-report.json",
+    "browser": "browser-complete/report.json",
+    "runtime": "runtime/report.json",
+    "payload_equivalence": "payload-equivalence.json",
+    "current_build": "current-build/report.json"
+  },
+  "limits": [
+    "Full accepted browser run replays the unchanged actual Codex result; real model generation is independently captured in the initial browser run.",
+    "Static event/relationship context does not evaluate arbitrary gameplay visibility conditions.",
+    "Only NPC selections have local_id tracking across event reordering; other groups retain native indices."
+  ],
+  "test_content_not_added_to_source": true
+}

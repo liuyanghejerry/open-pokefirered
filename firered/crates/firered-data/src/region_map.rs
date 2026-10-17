@@ -121,14 +121,17 @@ pub struct WorldLocation {
     pub kind: String, pub maps: Vec<String>,
     #[serde(default)] pub fly: Option<StudioFly>,
 }
+fn default_fly_enabled() -> bool { true }
 #[derive(serde::Deserialize)]
-pub struct StudioFly { pub enabled: bool, pub map: String, pub x: i32, pub y: i32, pub flag: Option<String> }
+pub struct StudioFly { #[serde(default="default_fly_enabled")] pub enabled: bool, pub map: String, pub x: i32, pub y: i32, pub flag: Option<String> }
 pub fn authored_fly(id: &str) -> Option<&'static StudioFly> {
     worlds().iter().flat_map(|w| &w.locations).find(|l| l.id==id).and_then(|l| l.fly.as_ref())
 }
 pub fn fly_unlocked(id: &str, has_flag: impl Fn(&str)->bool) -> bool {
     authored_fly(id).map(|f| f.enabled && f.flag.as_deref().map(has_flag).unwrap_or(true)).unwrap_or(true)
 }
+#[derive(serde::Deserialize)]
+pub struct WorldFly { pub map: String, pub x: i32, pub y: i32 }
 #[derive(serde::Deserialize)]
 pub struct WorldMap {
     pub id: String, pub name: String,

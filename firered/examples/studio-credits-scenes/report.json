@@ -1,0 +1,44 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Editable credits presentation sequence and timing through manual UI and actual Codex, consumed by the real game; native mon transparency repair.",
+  "capabilities": [
+    "Ordered 0–64 scene segments with insert/copy/delete/reorder",
+    "All 13 existing scene image names plus none; global pixel-art bindings retained",
+    "Per-segment staff-page count, sprite center/top position, independent halo and walk-pose interval",
+    "Global staff/copyright hold durations and ground scroll speed including zero",
+    "Cross-repeat automatic ground cycling and empty black-background sequence",
+    "240x160 composed scene preview at a chosen clock with saved art bindings",
+    "Versioned drafts, undo/redo, refresh recovery, variable-length import/export and atomic save"
+  ],
+  "evidence": {
+    "backend": "backend-final.log (10 staff/scene tests)",
+    "screen_copies": "screen-art.log (6 tests)",
+    "art_catalog": "art-source-regression.log (5 tests)",
+    "native": "native-final.log (7 executions; existing duplicate test annotation)",
+    "actual_codex_sequence": "ai/report.json (14 segments, unsaved hold preserved)",
+    "actual_codex_art": "ai-art/report.json (54 fresh operations over 18 corrected-alpha sources)",
+    "browser": "browser/report.json",
+    "runtime": "runtime-v2/report.json (88 scene frames across 42 staff pages; all supported images, six player poses, sequence repeat and clock wrap)",
+    "saved_art_combination": "runtime-bound-art-v3/report.json",
+    "default_art_regression": "art-regression-v2/report.json",
+    "empty_sequence": "runtime-empty/report.json",
+    "still_ground": "runtime-still/report.json",
+    "native_alpha": "native-alpha.json and native-alpha-check.json",
+    "current_build": "current-build/report.json"
+  },
+  "found_and_fixed": [
+    "Eight native mon images had opaque source palette-zero backgrounds. Extractor checks original indexed PNG geometry/RGB, then changes only alpha; 30,756 background pixels corrected.",
+    "Old art proposal layer IDs became stale after alpha correction reduced opaque palette layers. Kept that failure in runtime-bound-art-v2; generated a fresh real Codex art proposal and verified the new unchanged operations in v3."
+  ],
+  "limits": [
+    "This config uses existing image slots; custom artwork is edited through their existing global bindings. New arbitrary image slot identities are not created here.",
+    "Preview uses saved artwork and omits staff text; it does not consume unrelated unsaved pixel drafts.",
+    "Historic ground-strip and white-circle atlas/layout composition remains simplified and visibly needs correction; matching preview and game pixels does not prove original-art fidelity.",
+    "Original map camera sequences, transitions and full cutscene scripting are not reproduced by this editor.",
+    "Browser persistence uses Python-validated mocks; actual disk/version/rollback and compiled runtime are separately isolated.",
+    "Existing saved user artwork is not rewritten by the native transparency fix. No deployment or user-save modifications."
+  ],
+  "native_layout_followup": "examples/studio-credits-layouts/report.json",
+  "native_layout_note": "Grounds now render as eight local sprite frames; the circle is composed from its affine map with a new 160x160 editable canvas. This follow-up provides current source-copy/runtime evidence; older ground/circle composition notes are historical."
+}

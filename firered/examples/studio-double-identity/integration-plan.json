@@ -1,0 +1,45 @@
+{
+  "plan": {
+    "summary": "\u521b\u5efa\u56db\u4e2a\u56de\u590d\u578b\u81ea\u5b9a\u4e49\u7279\u6027\uff0c\u5e76\u5c06 RATTATA \u7684\u7279\u6027\u69fd\u8bbe\u4e3a AI_HEAL_ALL \u548c NONE\uff0c\u5171 5 \u4e2a\u64cd\u4f5c\u3002",
+    "operations": [
+      {
+        "tool": "ability.create",
+        "target": "AI_HEAL_ALL",
+        "args_json": "{\"value\":{\"display\":\"RECOVERY\",\"description\":\"Restores HP at each trigger.\",\"on_entry\":[],\"entry_heal_percent\":15,\"turn_end_heal_percent\":5,\"damage_taken_heal_percent\":25,\"damage_dealt_heal_percent\":10,\"damage_taken_filter\":{\"chance_percent\":100,\"contact\":\"any\",\"move_type\":\"ANY\",\"category\":\"any\",\"hp_at_most_percent\":50}}}"
+      },
+      {
+        "tool": "ability.create",
+        "target": "AI_HEAL_TAKEN",
+        "args_json": "{\"value\":{\"display\":\"RECOVERY\",\"description\":\"Restores HP at chosen trigger.\",\"on_entry\":[],\"damage_taken_heal_percent\":25}}"
+      },
+      {
+        "tool": "ability.create",
+        "target": "AI_HEAL_DEALT",
+        "args_json": "{\"value\":{\"display\":\"RECOVERY\",\"description\":\"Restores HP at chosen trigger.\",\"on_entry\":[],\"damage_dealt_heal_percent\":10}}"
+      },
+      {
+        "tool": "ability.create",
+        "target": "AI_HEAL_ENTRY",
+        "args_json": "{\"value\":{\"display\":\"RECOVERY\",\"description\":\"Restores HP at chosen trigger.\",\"on_entry\":[],\"entry_heal_percent\":15}}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "species:RATTATA",
+        "args_json": "{\"path\":[\"abilities\"],\"value\":[\"AI_HEAL_ALL\",\"NONE\"]}"
+      },
+      {
+        "tool": "ability.create",
+        "target": "AI_OWNER_FOCUS",
+        "args_json": "{\"value\": {\"display\": \"OWNER FOCUS\", \"description\": \"Entry stats and HP recovery.\", \"on_entry\": [{\"stat\": \"sp_def\", \"stages\": 3}], \"entry_heal_percent\": 15}}"
+      }
+    ],
+    "notes": [
+      "\u4ec5\u63d0\u51fa\u65b9\u6848\uff0c\u672a\u5199\u5165\u6587\u4ef6\uff1b\u672a\u6dfb\u52a0\u80fd\u529b\u53d8\u5316\u3001\u4f24\u5bb3\u500d\u7387\u6216\u989d\u5916\u6761\u4ef6\u3002"
+    ]
+  },
+  "provenance": {
+    "actual_codex_source": "firered/examples/studio-trigger-healing/ai/result.json",
+    "extra_controlled_fixture_operations": 1,
+    "unchanged_codex_operations": 5
+  }
+}

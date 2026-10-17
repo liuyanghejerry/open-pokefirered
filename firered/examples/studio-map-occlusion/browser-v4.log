@@ -1,0 +1,19 @@
+locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: '应用整组到草稿', exact: true })[22m
+
+    at apply (/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_map_occlusion_browser.cjs:4:80)
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_map_occlusion_browser.cjs:8:57 {
+  log: [
+    "  - waiting for getByRole('button', { name: '应用整组到草稿', exact: true })"
+  ],
+  name: 'TimeoutError'
+}
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_assistant_focus_browser.py", line 28, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_assistant_focus_browser.py", line 25, in main
+    port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools'/a.browser_script)],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_FOCUS_OUTPUT':str(out),**({'STUDIO_FOCUS_REPLAY':str(a.replay.resolve())} if a.replay else {})});assert result.returncode==0
+                                                                                                                                                                                                                                                                                               ^^^^^^^^^^^^^^^^^^^^
+AssertionError

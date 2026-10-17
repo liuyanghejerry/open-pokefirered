@@ -84,7 +84,7 @@ pub fn self_hit_damage(mon: &Mon, stages: crate::StatStages, status: crate::Stat
     badges: crate::BadgeBoosts, current_move: &str) -> u16 {
     use crate::{StatKind, StatusCondition};
     let ability = mon.ability.as_deref();
-    let item = mon.held_item.as_deref();
+    let item = mon.held_behavior();
     let mut atk = mon.attack;
     let mut def = mon.defense;
     if matches!(ability, Some("HUGE_POWER" | "PURE_POWER")) { atk = atk.wrapping_mul(2); }

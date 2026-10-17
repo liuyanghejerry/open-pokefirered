@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "errors": [],
+  "saves": 1,
+  "scope": "Manual scene selectors/positions/timing/halo; live composed image preview; add/duplicate/delete/reorder, undo/redo and refresh; variable-length import via live backend validation; Python-validated mocked persistence/reload; shared proposal apply/group undo. Persistent save and actual game runtime separately verified."
+}

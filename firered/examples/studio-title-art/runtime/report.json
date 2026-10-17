@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Unchanged supplied title plan saved and compiled; all four bound layers equal saved RGBA, actual startup grayscale and settled composite pixel checks; dialogue smoke retained.",
+  "title_art": true,
+  "real_codex_plan": "firered/examples/studio-title-art/ai/result.json"
+}

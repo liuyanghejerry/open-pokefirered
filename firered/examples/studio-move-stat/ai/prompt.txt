@@ -1,0 +1,1 @@
+创建一个新招式 AI_FOCUS_GUARD，以 SWORDS_DANCE 为模板，使用可配置的能力变化机制，让自身特防提升三级。只生成一个 move.create 操作，不写文件。

@@ -1,0 +1,20 @@
+{
+  "complete": true,
+  "scope": "Native Codex generation through Studio UI into original draft library and manual pixel refinement",
+  "proposal_source": "Deterministic image-only proposal, not a text-model call",
+  "actual_native_generation": true,
+  "receipt": {
+    "provider": "codex-imagegen",
+    "transport": "codex-cli-native",
+    "sha256": "7afe3e11b781a11be3110e2dbac830ab92bc34cf988074735a2f138f64fb55bd",
+    "width": 887,
+    "height": 1774,
+    "transparent": true,
+    "new_managed_png_verified": true
+  },
+  "nine_frames": true,
+  "manual_edit_undo_redo": true,
+  "original_png_unchanged": true,
+  "formal_assets_saved": false,
+  "source_assets_unchanged": true
+}

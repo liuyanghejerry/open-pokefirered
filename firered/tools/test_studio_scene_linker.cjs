@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 (async()=>{
- const {linkSceneScripts}=await import('data:text/javascript;base64,'+fs.readFileSync('firered/crates/firered-web/web/studio/script-flow.js').toString('base64'));
+ const {linkSceneScripts}=await import(require('node:url').pathToFileURL(require('node:path').resolve('firered/crates/firered-web/web/studio/script-flow.js')).href);
  const root={stmts:{Root:[['call',['Shared']],['call',['Local']],['end',[]]],Local:[['setvar',['VAR_ROOT','1']],['return',[]]]}};
  const dependency={stmts:{Shared:[['call',['Local']],['call_if_set',['FLAG_RECURSE','Root']],['return',[]]],Local:[['setvar',['VAR_CHILD','2']],['return',[]]]}};
  const before=JSON.stringify([root,dependency]),loads=[];

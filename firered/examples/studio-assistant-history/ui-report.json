@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "simulated_job": true,
+  "no_real_model_calls": true,
+  "in_flight_clear_disabled": true,
+  "rejected_proposal_label_and_reload_deduplicated": true,
+  "clear_survives_failed_job_recovery": true,
+  "errors": []
+}

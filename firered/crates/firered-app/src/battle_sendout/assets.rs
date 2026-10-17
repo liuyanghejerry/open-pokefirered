@@ -36,6 +36,27 @@ fn unown_name(pid:u32)->String {
     format!("unown/{}",if letter<26 {((b'a'+letter as u8)as char).to_string()}else if letter==26{"exclamation_mark".into()}else{"question_mark".into()})
 }
 pub struct Picture {pub frames:Vec<Vec<u8>>,pub palette:Vec<u16>}
+/// Authored pixels enter the same OBJ VRAM and RGB555 palette owners as the
+/// original sheets. Unedited native pictures retain their exact source bytes.
+pub fn mon_with_icons(request:&PictureRequest,icons:&firered_data::IconDb)->Picture {
+    if request.kind!=PictureKind::Ghost {
+        if let Some(image)=icons.battle_override(&request.species_name,request.side==0){return indexed_picture(image);}
+    }
+    let mut source=request.clone();source.species_name=icons.graphics_source(&request.species_name).to_owned();mon(&source)
+}
+fn indexed_picture(rgba:&[u8])->Picture {
+    assert_eq!(rgba.len(),64*64*4,"battle replacement dimensions");
+    let mut palette=vec![0u16];let mut tiles=vec![0u8;2048];
+    for (pixel,color) in rgba.chunks_exact(4).enumerate(){
+        let index=if color[3]==0 {0} else {
+            let word=u16::from(color[0]>>3)|(u16::from(color[1]>>3)<<5)|(u16::from(color[2]>>3)<<10);
+            match palette[1..].iter().position(|&value|value==word){Some(i)=>i+1,None=>{assert!(palette.len()<16,"battle replacement palette");palette.push(word);palette.len()-1}}
+        };
+        let(x,y)=(pixel%64,pixel/64);let at=(y/8*8+x/8)*32+(y%8)*4+(x%8)/2;
+        tiles[at]|=(index as u8)<<((x%2)*4);
+    }
+    palette.resize(16,0);Picture{frames:vec![tiles],palette}
+}
 pub fn mon(request:&PictureRequest)->Picture {
     if request.kind==PictureKind::Ghost {return Picture{frames:vec![art("ghost").to_vec()],palette:palette("ghost")};}
     let species=request.species_name.to_ascii_lowercase();
@@ -69,3 +90,20 @@ pub fn mon(request:&PictureRequest)->Picture {
     Picture{frames,palette}
 }
 pub const BALL_NAMES:[&str;12]=["poke","great","safari","ultra","master","net","dive","nest","repeat","timer","luxury","premier"];
+
+#[cfg(test)]mod owned_picture_tests {
+    use super::*;
+    fn request(name:&str,side:u8)->PictureRequest{PictureRequest{species:25,species_name:name.into(),kind:PictureKind::RealMon,ot_id:100,personality:50,form:0,side}}
+    #[test]fn original_indexed_sheets_and_palettes_are_unchanged(){
+        for side in [0,1]{let request=request("PIKACHU",side);let native=mon(&request);let owned=mon_with_icons(&request,firered_data::IconDb::shared());assert_eq!(native.frames,owned.frames);assert_eq!(native.palette,owned.palette);}
+    }
+    #[test]fn owned_front_and_back_use_native_obj_tiles_and_palette_without_global_registration(){
+        let dex=firered_data::Pokedex::load();
+        let sprites=std::sync::Arc::new(firered_data::studio_graphics::PreviewSprites::from_json(&serde_json::json!({"tilesets":[{"id":"sendout-owned","palette":["#000000","#FF0000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000"],"sprites":[{"id":"front","width":64,"height":64,"resource":{"kind":"battle_front","target":"STUDIO_SENDOUT"},"frames":[vec![1;4096]]},{"id":"back","width":64,"height":64,"resource":{"kind":"battle_back","target":"STUDIO_SENDOUT"},"frames":[vec![1;4096]]}]}]}).to_string()).unwrap());
+        let icons=firered_data::IconDb::with_preview(&dex,[("STUDIO_SENDOUT".into(),"PIKACHU".into())].into_iter().collect(),sprites);
+        for side in [0,1]{let mut request=request("STUDIO_SENDOUT",side);request.species=0x8000;let picture=mon_with_icons(&request,&icons);assert_eq!(picture.frames,vec![vec![0x11;2048]]);assert_eq!(picture.palette[1],31);}
+        assert!(firered_data::studio_graphics::image("battle_front","STUDIO_SENDOUT",0).is_none());
+        let alias=mon_with_icons(&request("STUDIO_ALIAS",1),&firered_data::IconDb::with_preview(&dex,[("STUDIO_ALIAS".into(),"PIKACHU".into())].into_iter().collect(),std::sync::Arc::new(firered_data::studio_graphics::PreviewSprites::from_json("{\"tilesets\":[]}").unwrap())));
+        assert_eq!(alias.frames,mon(&request("PIKACHU",1)).frames);
+    }
+}

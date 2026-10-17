@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Real egg/shard copies and both 32x32 ferry sea layout painting, rightmost-bottom corner and undo, sprite frame bindings, per-pixel erase/undo, bound deletion/frame protection, Python-validated mocked saves and reload. Source assets unchanged."
+}

@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "live_model_calls": 2,
+  "refresh_preserves_user_requirement": true,
+  "follow_up_uses_history_and_current_draft": true,
+  "completed_job_recovery_deduplicated": true,
+  "clear_survives_reload_without_removing_drafts_or_proposal": true,
+  "owned_group_saved_price": 654,
+  "errors": [],
+  "source_assets_unchanged": true
+}

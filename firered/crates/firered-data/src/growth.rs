@@ -508,7 +508,7 @@ impl Growth {
     /// RTC), so Espeon/Umbreon are unobtainable — and EVO_LEVEL_SHEDINJA has
     /// no case at all (the shell is granted separately by CreateShedinja).
     pub fn evolve_normal_target(&self, mon: &Mon) -> Option<String> {
-        if mon.held_item.as_deref() == Some("EVERSTONE") {
+        if mon.held_behavior() == Some("EVERSTONE") {
             return None;
         }
         let entries = self.evolutions.get(&mon.species)?;
@@ -547,7 +547,7 @@ impl Growth {
     /// site exists yet (FRLG needs a link partner): exposed for the cable
     /// club system and exercised by unit tests.
     pub fn evolve_trade(&self, mon: &mut Mon, national_dex: bool) -> Option<String> {
-        if mon.held_item.as_deref() == Some("EVERSTONE") {
+        if mon.held_behavior() == Some("EVERSTONE") {
             return None;
         }
         let entries = self.evolutions.get(&mon.species)?;
@@ -561,7 +561,12 @@ impl Growth {
                     // EVO_TRADE_ITEM target in the FRLG table is
                     // cross-generation, so the item path needs it enabled;
                     // the catalyst item is consumed only when it fires.
-                    if national_dex && e.param == mon.held_item.as_deref().unwrap_or("") {
+                    let held = mon.held_item.as_deref().unwrap_or("");
+                    let held = held.strip_prefix("ITEM_").unwrap_or(held);
+                    let required = e.param.strip_prefix("ITEM_").unwrap_or(&e.param);
+                    let behavior=mon.held_behavior().unwrap_or(held);
+                    let behavior=behavior.strip_prefix("ITEM_").unwrap_or(behavior);
+                    if national_dex && (required == held || required == behavior) {
                         target = Some(e.to.clone());
                         consume_item = true;
                     }

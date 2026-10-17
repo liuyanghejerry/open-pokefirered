@@ -1,0 +1,1 @@
+创建特性 AI_FOCUS_GUARD，显示名称 FOCUS，说明 Raises special defense on entry.，登场时自身特防提升三级，每回合结束时回复自身最大 HP 的 25%，不配置回合结束能力等级变化。随后将 RATTATA 的两个特性槽设置为 AI_FOCUS_GUARD 和 NONE。只生成 ability.create 和 record.patch 两个操作，不写文件。

@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Real Codex generates script.menu referencing saved menu and texts; exact generated script saved unchanged. Menu table and existing scripts preserved. NPC binding tested separately in browser."
+}

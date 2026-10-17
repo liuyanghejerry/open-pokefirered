@@ -1,0 +1,24 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Native and saved authored move-animation program editing through visual command/branch UI and actual Codex; isolated native closure compilation, source/binding lifecycle and runtime command/SFX/particle execution.",
+  "verification": {
+    "native_programs": 356,
+    "initial_backend_regression": "backend-regression.log",
+    "final_animation_move_regression": "source-lifecycle-final.log",
+    "sibling_revisions": "sibling-revision.log",
+    "actual_codex": "browser-accepted/report.json",
+    "runtime": "runtime-final/report.json",
+    "exact_payload": "payload-equivalence.json",
+    "main_editor": "current-editor/report.json",
+    "current_build": "current-build-final/report.json"
+  },
+  "test_content_not_added_to_source": true,
+  "limits": [
+    "Existing engine command/template/task catalog only; no arbitrary new Rust callbacks.",
+    "Animation branches must terminate; cycles/recursion rejected.",
+    "Saved authored moves can edit their animation records; unsaved new move/animation creation in one batch not yet supported.",
+    "No in-editor frame-by-frame animation preview canvas yet.",
+    "Runtime proof covers interpreter contexts, not every battle interaction or all callback parameter combinations."
+  ]
+}

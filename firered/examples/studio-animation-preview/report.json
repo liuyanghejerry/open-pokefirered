@@ -1,0 +1,23 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "In-editor native Battle/DoubleBattle frame preview of current animation programs, play/pause/seek/speed and sound cue playback, stale result suppression and pending actual-Codex plan replay.",
+  "verification": {
+    "backend_tests": 10,
+    "backend": "backend-regression.log",
+    "browser": "browser-verified/report.json",
+    "audio": "browser-audio/report.json",
+    "actual_main_server": "main-browser/report.json",
+    "automatic_engine_build": "main-engine-build.log",
+    "previous_real_codex_draft": "ai-draft/report.json",
+    "current_build": "current-build/report.json"
+  },
+  "test_content_not_added_to_source": true,
+  "limits": [
+    "Preview actors and images use the compiled saved resource set, not unsaved pixel-art overrides.",
+    "Sample scene has four fixed native species; frame cap defaults to1200 and accepts at most2000, with explicit truncation status.",
+    "Audio cues use browser audio elements, not the complete battle mixer, panning/cry/BGM state or seek-tail reconstruction.",
+    "AI draft verification replays a previously captured real Codex plan; no new model request or autonomous model visual-feedback loop is claimed.",
+    "Current interpreter callbacks apply; full original-ROM animation parity remains unverified."
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "actual_codex": true,
+  "errors": [],
+  "scope": "Manual pending move plus independent animation review/apply/undo/refine/reload; actual Codex creates a separate move+animation atomically, unrelated drafts retained, remaining workspace save and final reload.",
+  "source_assets_unchanged": true
+}

@@ -1,0 +1,6 @@
+{
+  "passed": false,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-ferry-conditions/ai/result.json",
+  "scope": "Actual Codex saved availability conditions compiled into real game: every missing requirement hides destination and cancels direct crossing; saved flags/progress/ticket unlock actual NPC roundtrip without consumption, unrestricted reverse survives lost conditions, menu rechecks dropped ticket."
+}

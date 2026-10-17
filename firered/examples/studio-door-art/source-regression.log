@@ -1,0 +1,10 @@
+test_bounds_references_anchors_and_cropped_placements_reject_without_writes (test_studio_cave_mounts.CaveMountTests.test_bounds_references_anchors_and_cropped_placements_reject_without_writes) ... ok
+test_clear_rollback_retry_and_library_reference_protection (test_studio_cave_mounts.CaveMountTests.test_clear_rollback_retry_and_library_reference_protection) ... ok
+test_source_preview_save_named_cells_and_preserved_semantic_brushes (test_studio_cave_mounts.CaveMountTests.test_source_preview_save_named_cells_and_preserved_semantic_brushes) ... ok
+test_ai_save_reload_region_preview_and_export_dimensions (test_johto_cave_resize.CaveResizeTests.test_ai_save_reload_region_preview_and_export_dimensions) ... ok
+test_preserves_layers_and_anchors_and_rejects_cropped_events (test_johto_cave_resize.CaveResizeTests.test_preserves_layers_and_anchors_and_rejects_cropped_events) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 145.628s
+
+OK

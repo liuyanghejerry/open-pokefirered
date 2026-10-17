@@ -1,0 +1,31 @@
+{
+  "passed": true,
+  "scope": "Independent semantic caves through Studio manual creation and actual Codex, persistent source plus complete compiled materials, map/event/region preview, atomic lifecycle, exported native gameplay.",
+  "actual_ai": "actual-ai-v2/report.json",
+  "browser": "browser-v2/report.json",
+  "native": "native/report.json",
+  "primary_readonly": "main-readonly.json",
+  "current_build_smoke": "current-smoke/report.json",
+  "backend": {
+    "lifecycle": "lifecycle-final.log",
+    "guards_and_compiler": "guards-final.log",
+    "border_restore": "border-restore-final.log",
+    "rollback_retry": "backend-v2.log",
+    "rollback_result": "The rollback/retry test passed; that run also exposed a region draft preview saved-event fallback bug, fixed and verified in lifecycle-final.log.",
+    "fixed_source_and_palette_regression": "regression.log"
+  },
+  "local_server": {
+    "port": 8081,
+    "pid": 2347113
+  },
+  "limits": [
+    "New caves use the supported native MtMoon cave art family; no arbitrary cave-family migration claim.",
+    "A ladder brush places the visible/behavior tile; warp events must still be authored and linked.",
+    "No full original-game story, transition or field-effect parity claim."
+  ],
+  "whole_game_complete": false,
+  "build": {
+    "passed": true,
+    "log": "build.log"
+  }
+}

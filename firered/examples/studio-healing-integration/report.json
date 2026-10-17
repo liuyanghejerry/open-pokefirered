@@ -1,0 +1,30 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "scope": "Restore single-battle entry abilities after surviving Spikes; verify saved authored healing during real switches and delayed landings in single and double battles.",
+  "evidence": {
+    "native_source": "native-source.json",
+    "saved_actual_codex_plan": "input-provenance.json",
+    "before": "before/report.json",
+    "final": "final/report.json",
+    "regressions": "regression.log",
+    "local_build": "build.log",
+    "smoke": "smoke/report.json"
+  },
+  "checks": {
+    "saved_scenarios": 5,
+    "native_battle_regressions": 682,
+    "existing_ignored": 3
+  },
+  "before_findings": [
+    "Two single battle checks reproduced missing entry recovery after Spikes.",
+    "The initial doubles hazard-KO assertion inspected the replacement; corrected to check the fainted original party member and slot identity. No doubles runtime change.",
+    "Both original native tests expecting Spikes to suppress Intimidate contradicted source return flow; updated assertions and added two survival/billing regressions."
+  ],
+  "limitations": [
+    "HP-bar phased animation timing remains unverified.",
+    "All forced-switch, delayed aliases, held-item interactions and probability combinations are not exhaustively covered.",
+    "No arbitrary callbacks or field healing added."
+  ],
+  "source_assets_unchanged": true
+}

@@ -54,18 +54,12 @@ impl TutorDb {
     }
 
     /// `CanLearnTutorMove(species, tutor)`: the species' bitmask, with the
-    /// three starter tutors (15-17) hard-coded to VENUSAUR / CHARIZARD /
-    /// BLASTOISE (`src/party_menu.c:1907-1930`).
+    /// three starter tutor bits resolved by the extractor. Studio may edit
+    /// these bits just like regular tutor compatibility.
     pub fn can_learn(&self, species: &str, tutor: u8) -> bool {
-        match tutor {
-            15 => return species == "VENUSAUR",
-            16 => return species == "CHARIZARD",
-            17 => return species == "BLASTOISE",
-            _ => {}
-        }
-        if tutor >= self.regular {
-            return false;
-        }
+        // The extracted table includes the three starter tutor bits too.
+        // Read all compatibility from the table so authored species work.
+        if tutor >= 32 || self.move_for(tutor).is_none() { return false; }
         self.learnsets
             .get(species)
             .map(|mask| mask & (1 << tutor) != 0)

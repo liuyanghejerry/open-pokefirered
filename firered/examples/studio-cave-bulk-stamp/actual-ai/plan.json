@@ -1,0 +1,14 @@
+{
+  "summary": "从 (2,2) 起对当前洞穴普通地面执行连通桶填，使用已挂载的未保存素材草稿。",
+  "operations": [
+    {
+      "tool": "cave.stamp",
+      "target": "Johto_Azalea_SlowpokeWell_B1F",
+      "args_json": "{\"prefab\":\"custom_tile_lights:three_lights\",\"mode\":\"fill\",\"start\":[2,2]}"
+    }
+  ],
+  "notes": [
+    "仅填充起点所在的四邻接连通区域；保留岩壁、水域、岩台、道具、NPC 与出口，不修改源地形网格。",
+    "沿用当前素材草稿并由编辑器纳入整组审阅；未写文件，应用前检查预览。"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "preview_validated": true,
+  "monitored_source_unchanged": true,
+  "monitored_directories": [
+    "assets/editor",
+    "assets/text",
+    "assets/scripts"
+  ],
+  "scope": "Actual Codex authored a map, texts, choice and conditional scripts and two linked NPCs; runtime behavior is checked separately using the unmodified returned plan."
+}

@@ -1094,7 +1094,8 @@ mod tests {
                     && px(&fb, iox + x, ioy + y) == [poison[i], poison[i + 1], poison[i + 2]]
             })
             .count();
-        assert!(status_px > 15, "the poison icon drew ({status_px} px)");
+        let opaque = poison.chunks_exact(4).filter(|p| p[3] != 0).count();
+        assert_eq!(status_px, opaque, "every poison icon pixel must use the sequential native frame");
         // The gender symbol prints in the gender rect with its own colour.
         let (g_ink, _) = pm::gender_colours(false);
         let (gx, gy) = (

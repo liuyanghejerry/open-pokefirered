@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "errors": [],
+  "saves": 1,
+  "scope": "Manual staff text/create/duplicate/delete/reorder/undo/redo, browser draft refresh, variable-length JSON import through live backend preview, Python-validated mocked save/reload, shared proposal apply and group undo. Actual persistent save and runtime verified separately."
+}

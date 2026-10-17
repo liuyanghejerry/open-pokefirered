@@ -1,0 +1,93 @@
+{
+  "complete": true,
+  "actual_codex": false,
+  "replayed_actual_codex": true,
+  "results": [
+    {
+      "kind": "region",
+      "actual_codex": false,
+      "replayed_actual_codex": true,
+      "usage": {
+        "input_tokens": 139912,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 274,
+        "reasoning_output_tokens": 57
+      },
+      "visuals": [
+        {
+          "kind": "region",
+          "id": "overview",
+          "region_id": "kanto",
+          "selected": "Custom_Linked_Art",
+          "viewport": {
+            "x": -31564,
+            "y": -31667.5,
+            "z": 16,
+            "width": 1064,
+            "height": 825
+          },
+          "maps": [
+            {
+              "id": "Custom_Linked_Art",
+              "x": 2000,
+              "y": 2000,
+              "width": 12,
+              "height": 10
+            }
+          ],
+          "scope": "Current region overview viewport, including pending map/event/pixel drafts and map labels; selected map connections/warps are editor overlays. Positions and map sizes use native map tile coordinates. Screen position = tile position * viewport.z + viewport x/y. Not runtime travel or collision proof.",
+          "width": 1064,
+          "height": 825,
+          "sha256": "df85e6446328456e231f34d7082d307c8a8298fdfa111cec4ed157dfa94e2596"
+        }
+      ],
+      "notes": [
+        "附图中地图呈横向矩形，地面为浅青绿色，铺有重复的细小草纹，外围是淡黄色选中边框。人物显示为亮黄色的竖直实心长方形，位于地图中央偏左上；当前静态预览无法辨认人物五官或服饰。",
+        "保留手工区域名 Manual Region、所有其他地图位置、连接、出口、NPC、素材及关联草稿。此操作仅调整总览位置，不创建游戏通路。",
+        "本方案尚未应用；未保存、未构建，也未验证移动后的预览。"
+      ]
+    },
+    {
+      "kind": "world",
+      "actual_codex": false,
+      "replayed_actual_codex": true,
+      "usage": {
+        "input_tokens": 138877,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 245,
+        "reasoning_output_tokens": 25
+      },
+      "visuals": [
+        {
+          "kind": "world",
+          "id": "overview",
+          "region_id": "kanto",
+          "selected": null,
+          "viewport": {
+            "x": 132,
+            "y": 112.5,
+            "z": 40,
+            "width": 1064,
+            "height": 825
+          },
+          "scope": "Current player Town Map draft; 20x15 cells. Viewport includes location markers, editor grid and selected location outline. Not a runtime screenshot.",
+          "width": 1064,
+          "height": 825,
+          "sha256": "1c869f72fd2243a98f102fc830264129028dce345c2d1194ee94770d79e53b82"
+        }
+      ],
+      "notes": [
+        "附图底图为20×15方格：蓝色水面主要分布在北侧、西侧边缘及南侧局部，浅绿色陆地覆盖中部和东部；中央偏右有一小块蓝色内陆水域。",
+        "地点标记为格内较小的方块：黄色路线沿横向、纵向串联，橙红色城市标记散布在路线节点。截图未显示地点名称，具体身份以当前记录为准。",
+        "保留手工名称 Manual World、全部地点、地图绑定、飞行落点、其他格子及所有其他草稿。本方案尚未应用，未保存或构建。"
+      ]
+    }
+  ],
+  "manual_region_and_world_edits_preserved": true,
+  "unrelated_drafts_preserved": true,
+  "apply_and_undo": true,
+  "content_writes": [],
+  "errors": []
+}

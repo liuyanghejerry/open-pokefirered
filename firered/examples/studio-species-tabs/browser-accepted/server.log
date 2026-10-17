@@ -1,0 +1,106 @@
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/ HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/studio.css HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/terrain-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/cave-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/map-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/pixel-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/studio.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/new-game-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/easy-chat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/record-identity.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/ability-hit-filter.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/machine-compatibility-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/prize-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/ferry-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/heal-location-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/credits-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/credits-timeline-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/credits-scenes-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/ability-damage-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/move-stat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/battle-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/starter-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/trade-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/shop-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/menu-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/tileset-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/audio-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/script-flow.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/choice-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/border-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/mon-gift-dialog.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/growth-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/trainer-party.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/region-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/related.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:53] "GET /studio/assistant.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:54] "GET /api/studio/catalog HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:54] "GET /api/studio/records?table=species HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:54] "GET /api/studio/record?table=species&id=19 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:54] "POST /api/studio/species-preview HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:54] "POST /api/studio/species-preview HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/ HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/studio.css HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/cave-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/map-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/pixel-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/terrain-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/studio.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/new-game-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/prize-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/machine-compatibility-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/easy-chat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/record-identity.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/ability-hit-filter.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/ferry-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/heal-location-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/credits-timeline-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/ability-damage-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/credits-scenes-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/credits-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/menu-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/move-stat-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/starter-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/battle-preview.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/trade-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/shop-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/tileset-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/audio-tools.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/mon-gift-dialog.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/script-flow.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/border-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/choice-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/growth-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/region-editor.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/trainer-party.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/assistant.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:55] "GET /studio/related.js HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:56] "GET /api/studio/catalog HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:56] "GET /api/studio/records?table=species HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:56] "GET /api/studio/record?table=species&id=19 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:56] "POST /api/studio/species-preview HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:57] "POST /api/studio/content-save HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:57] "GET /api/studio/records?table=species HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:57] "GET /api/studio/record?table=species&id=19 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:57] "POST /api/studio/content-preview HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:57] "GET /api/studio/record?table=species&id=CUSTOM_TAB_MON HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:57] "GET /api/studio/record?table=species&id=RATTATA HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:58] "POST /api/studio/species-preview HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:58] "POST /api/studio/content-save HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:58] "GET /api/studio/record?table=species&id=CUSTOM_TAB_MON HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:58] "GET /api/studio/record?table=species&id=CUSTOM_TAB_MON HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 15:09:59] "POST /api/studio/species-preview HTTP/1.1" 200 -
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-linked-resources-zpxvv158/firered/tools/johto_map_editor.py", line 213, in do_POST
+    return self.reply(studio.studio_resources.record_resources(studio.ROOT,'species',data['id'],data['value']))
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/test-tmp/studio-linked-resources-zpxvv158/firered/tools/johto_map_editor.py", line 84, in reply
+    self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
+                                                                        ~~~~~~~~~~~~~~~~^^^^^
+  File "/usr/lib/python3.14/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+    ~~~~~~~~~~~~~~~~~~^^^
+BrokenPipeError: [Errno 32] Broken pipe
+127.0.0.1 - - [16/Oct/2026 15:09:59] "POST /api/studio/species-preview HTTP/1.1" 500 -
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 40978)

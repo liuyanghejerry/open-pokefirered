@@ -1,0 +1,30 @@
+{
+  "passed": true,
+  "base": "http://127.0.0.1:8081",
+  "before": {
+    "facing": "down",
+    "map": "Johto_NewBarkTown",
+    "night": false,
+    "version": 1,
+    "x": 8,
+    "y": 10
+  },
+  "moved": {
+    "facing": "right",
+    "map": "Johto_NewBarkTown",
+    "night": false,
+    "version": 1,
+    "x": 10,
+    "y": 10
+  },
+  "restored": {
+    "facing": "right",
+    "map": "Johto_NewBarkTown",
+    "night": false,
+    "version": 1,
+    "x": 10,
+    "y": 10
+  },
+  "errors": [],
+  "scope": "fresh-context editor iframe boot, keyboard movement, refresh checkpoint, FireRed title boot/start; build-completion notification mocked to verify iframe refresh; screenshot review required"
+}

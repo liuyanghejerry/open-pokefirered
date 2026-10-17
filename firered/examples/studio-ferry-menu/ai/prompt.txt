@@ -1,0 +1,1 @@
+请读取 ferry-menu:overview，将 other 文案改为 MORE PORTS，exit 文案改为 STAY HERE。只改这两个显示字符串，保留其他字段和所有港口、航线与剧情；不直接写文件，返回可审阅的整组工具方案。

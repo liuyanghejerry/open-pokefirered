@@ -1,0 +1,28 @@
+{
+  "feature": "Authored single-stat moves",
+  "manual": "browser.json",
+  "ai": "ai/report.json",
+  "runtime": "runtime/report.json",
+  "backend": "../../target/authored-stat-backend.log",
+  "verified_scope": [
+    "manual configuration and undo/redo",
+    "actual Codex proposal saved unchanged",
+    "typed configuration and atomic preview/save",
+    "single/double turn targets, cap, PP, substitute and mist"
+  ],
+  "remaining": [
+    "broader move behavior composition",
+    "new ability identities and behavior authoring"
+  ],
+  "current_local_build": "current-build/report.json",
+  "guard_regression": {
+    "before": "guards-before/report.json",
+    "after": "guards-after/report.json",
+    "native_stat_tests": 58,
+    "log": "stat-guards-regression.log",
+    "fixes": [
+      "Per-target Protect and accuracy in doubles stat-lowering path",
+      "Positive changes above two stages no longer described as falling"
+    ]
+  }
+}

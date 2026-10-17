@@ -1,0 +1,22 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),{execFileSync}=require('node:child_process');
+(async()=>{const browser=await chromium.launch();let saved=null;const errors=[];try{const page=await browser.newPage({viewport:{width:1500,height:1000}});page.on('pageerror',e=>errors.push(e.message));
+await page.route('**/api/studio/assets',r=>r.fulfill({json:{tilesets:saved?[{id:saved.id,name:saved.name}]:[]}}));
+await page.route('**/api/studio/asset?*',r=>saved?r.fulfill({json:{value:saved,revision:'fixture'}}):r.fulfill({status:404,json:{error:'not saved'}}));
+await page.route('**/api/studio/save-asset',r=>{saved=r.request().postDataJSON().value;execFileSync('python3',['-c',"import sys,json;sys.path.insert(0,'firered/tools');import studio_assets;studio_assets.validate(json.load(sys.stdin))"],{input:JSON.stringify(saved)});return r.fulfill({json:{revision:'fixture'}});});
+await page.goto((process.env.STUDIO_URL||'http://127.0.0.1:8081')+'/studio/');await page.getByRole('button',{name:'像素素材',exact:true}).click();
+await page.locator('#px-copy-window').click();await page.waitForFunction(()=>document.querySelector('#px-name').value==='dialogue');
+const draft=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('firered.studio.pixel.v1.'+document.querySelector('#px-bundles').value))?.value);
+await page.locator('#px-bind-window').click();assert.deepEqual((await draft()).window_frames,{dialogue:'dialogue'});
+await page.locator('#px-window-preview').waitFor({state:'visible'});const previewBefore=await page.locator('#px-window-preview').evaluate(c=>c.toDataURL());
+const before=(await draft()).sprites[0].frames[0][0];await page.locator('#px-palette button').nth(before===1?2:1).click();await page.locator('#px-canvas').click({position:{x:8,y:8}});assert.notEqual((await draft()).sprites[0].frames[0][0],before);assert.notEqual(await page.locator('#px-window-preview').evaluate(c=>c.toDataURL()),previewBefore);await page.locator('#px-undo').click();assert.equal((await draft()).sprites[0].frames[0][0],before);assert.equal(await page.locator('#px-window-preview').evaluate(c=>c.toDataURL()),previewBefore);
+await page.locator('#px-remove-item').click();assert.equal((await draft()).sprites.length,1);
+await page.locator('#px-add-frame').click();assert.equal((await draft()).sprites[0].frames.length,1);
+await page.locator('#px-width').fill('17');await page.locator('#px-resize').click();assert.equal((await draft()).sprites[0].width,48);
+await page.locator('#px-undo').click();assert.equal((await draft()).window_frames,undefined);await page.locator('#px-redo').click();
+await page.locator('#px-save').click();await page.waitForFunction(()=>document.querySelector('#px-dirty').textContent==='已保存');assert.deepEqual(saved.window_frames,{dialogue:'dialogue'});
+await page.reload();await page.getByRole('button',{name:'像素素材',exact:true}).click();await page.locator('#px-kind').selectOption('sprites');await page.waitForFunction(()=>document.querySelector('#px-frame').options.length===1);
+fs.mkdirSync('firered/examples/studio-window-art',{recursive:true});await page.screenshot({path:'firered/examples/studio-window-art/editor.png'});
+await page.locator('#px-unbind-window').click();assert.deepEqual((await draft()).window_frames,{});
+for(const [slot,w,h] of [['standard',24,24],['signpost',40,32],['user_1',24,24],['user_10',24,24]]){await page.locator('#px-window-slot').selectOption(slot);await page.locator('#px-copy-window').click();await page.waitForFunction(slot=>document.querySelector('#px-name').value===slot,slot);assert.equal((await draft()).sprites[0].width,w);assert.equal((await draft()).sprites[0].height,h);await page.locator('#px-bind-window').click();assert.deepEqual((await draft()).window_frames,{[slot]:slot});}
+assert.deepEqual(errors,[]);console.log('Real copy preview; browser binding, protection, undo/redo, validated mocked save, reload and unbind passed. User assets unchanged.');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

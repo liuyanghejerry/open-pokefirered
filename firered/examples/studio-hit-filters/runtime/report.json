@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-hit-filters/ai/result.json",
+  "scope": "Actual saved Codex filtered ability: single/double actual move turns, contact/type/category and post-hit HP gates, per-hit chance, exact one-draw and no-draw RNG oracles."
+}

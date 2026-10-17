@@ -678,4 +678,79 @@ def main():
     else:
         result=preview(json.loads(a.input.read_text() if a.input else sys.stdin.read()),context)
     print(json.dumps(result,ensure_ascii=False))
+
+
+
+# Both content protocols share validated source resources while retaining their
+# own projection, dependency validation and atomic write/rollback boundaries.
+_transaction_tools = TOOLS.copy()
+_transaction_read_target = read_target
+_transaction_preview = preview
+_transaction_save_batch = save_batch
+_transaction_main = main
+_transaction_map_preview = map_preview
+
+def _record_tools():
+    import studio_content_tools_records
+    return studio_content_tools_records
+
+# Catalog strings describe the selected protocol; no available tool is hidden.
+TOOLS = {**_transaction_tools, **_record_tools().TOOLS}
+TOOLS['world.paint'] = (_transaction_tools['world.paint'] + ' Alternatively, target=region ID; args={material:0..4,points:[[x,y],...] or rect:[left,top,right,bottom]} uses the record editor canvas.')
+SCHEMA["properties"]["operations"]["items"]["properties"]["tool"]["enum"] = list(TOOLS)
+
+def map_preview(id,value,state=None,bundles=(),*,events=None):
+    if events is not None:return _record_tools().map_preview(id,value,events,bundles)
+    if state is None or isinstance(state,dict) and 'events' in state and 'assets' in state:
+        return _transaction_map_preview(id,value,state)
+    return _record_tools().map_preview(id,value,state,bundles)
+
+def read_target(table,id):
+    # Native transaction identities retain their revision domain; form records
+    # retain their resource cards, references, choices and extended map fields.
+    if (table=='audio' and id.startswith('AUDIO_')) or table in ('project','pokemon','map_settings','ui_scenes','world_maps','states','heal_locations','starts') or (table=='regions' and id=='layout'):
+        return _transaction_read_target(table,id)
+    return _record_tools().read_target(table,id)
+
+def preview(plan,context=None):
+    operations=plan.get('operations',[]) if isinstance(plan,dict) else []
+    names={op.get('tool') for op in operations if isinstance(op,dict)}
+    records=_record_tools()
+    legacy_only=set(_transaction_tools)-set(records.TOOLS)
+    transaction=bool(names & legacy_only or 'content.batch' in names)
+    # Both editors expose world.paint with different complete request shapes.
+    # The atlas/cells form must retain the native project revision and drafts.
+    transaction |= any(isinstance(op,dict) and op.get('tool')=='world.paint' and op.get('target')=='atlas' for op in operations)
+    if names<=set(_transaction_tools):
+        for op in operations:
+            if not isinstance(op,dict) or not str(op.get('tool','')).startswith('cave.'):continue
+            layer=studio.studio_layouts.entry(studio.ROOT,op.get('target')) or {}
+            document=layer.get('source_document')
+            if document and not __import__('studio_cave_source').independent(document) and not studio.source_project(op.get('target')):
+                transaction=True
+    context=context or {}
+    snapshots=[context,*context.get('drafts',[])]
+    transaction |= any(isinstance(d,dict) and d.get('table')=='project' and isinstance(d.get('value'),dict) and isinstance(d['value'].get('operations'),list) for d in snapshots)
+    result=(_transaction_preview if transaction else records.preview)(plan,context)
+    for draft in result.get('drafts',[]):draft['_content_workflow']='transaction' if transaction else 'records'
+    return result
+
+def save_batch(drafts):
+    if not isinstance(drafts,list):return _transaction_save_batch(drafts)
+    flows={d.get('_content_workflow')for d in drafts if isinstance(d,dict)}- {None}
+    projected_maps=any(d.get('table')=='project' for d in drafts if isinstance(d,dict)) and all(isinstance(d,dict) and d.get('table') in ('project','maps') for d in drafts)
+    if len(flows)>1 and not projected_maps:raise ValueError('请将跨内容事务的修改放入同一个 content.batch 后保存')
+    clean=[{k:v for k,v in d.items()if k!='_content_workflow'}if isinstance(d,dict)else d for d in drafts]
+    if projected_maps:return _transaction_save_batch(clean)
+    native_tables={'project','pokemon','map_settings','ui_scenes','world_maps','states','heal_locations','starts'}
+    native=any(d.get('table') in native_tables or (d.get('table')=='regions' and d.get('id')=='layout') or (d.get('table')=='abilities' and isinstance(d.get('value'),dict) and 'rules' in d['value']) for d in clean if isinstance(d,dict))
+    if flows=={'records'} or (not flows and not native):return _record_tools().save_batch(clean)
+    return _transaction_save_batch(clean)
+
+def main():
+    import sys
+    if len(sys.argv)>1 and sys.argv[1] in ('context','audio','audio-draft','art-sources','map-capacity'):
+        return _record_tools().main()
+    return _transaction_main()
+
 if __name__=='__main__':main()

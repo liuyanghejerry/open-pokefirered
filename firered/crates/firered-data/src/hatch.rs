@@ -7,6 +7,22 @@
 //! scene resolves colours through `egg_colour` / `trade_colour` rather than
 //! having them baked in.
 
+fn studio_sheet(slot:&str)->Option<&'static [u8]>{
+    static SHEETS:std::sync::OnceLock<std::collections::HashMap<&'static str,Vec<u8>>>=std::sync::OnceLock::new();
+    SHEETS.get_or_init(||{
+        let mut result=std::collections::HashMap::new();
+        for (slot,w,h,n) in [("hatch_egg",32,32,4),("hatch_shards",8,8,4)]{
+            if let Some((packed,_))=crate::studio_ui_art::indexed(slot){
+                let pixels:Vec<u8>=packed.iter().flat_map(|b|[b>>4,b&15]).collect();
+                let mut tiles=Vec::with_capacity(w*h*n);
+                for f in 0..n{for ty in 0..h/8{for tx in 0..w/8{for y in 0..8{for x in 0..8{
+                    tiles.push(pixels[f*w*h+(ty*8+y)*w+tx*8+x]);
+                }}}}}result.insert(slot,tiles);
+            }
+        }result
+    }).get(slot).map(Vec::as_slice)
+}
+
 /// Frames the cracking egg's sheet holds, 32x32 each and stacked: the sprite
 /// shows one per tile offset 0/16/32/48.
 pub const EGG_FRAMES: usize = 4;
@@ -23,6 +39,15 @@ pub const SHARD_TILES: usize = 4;
 /// Tiles `gTradeGba_Gfx` contributes: `LoadBgTiles(1, gTradeGba_Gfx, 0x1420, 0)`
 /// copies 0x1420 bytes, the sheet's first 160 of 161 tiles.
 pub const TRADE_TILES: usize = 160;
+
+/// Background palette 0 belongs to the copied backdrop when authored; native scenes use textbox colors.
+pub fn backdrop_colour(bank:usize,index:usize)->[u8;3]{
+    if bank==0 {
+        if let Some(p)=crate::studio_ui_tiles::palette("hatch_trade"){let o=(index%16)*4;return [p[o],p[o+1],p[o+2]]}
+        return crate::battle_bg::textbox_color(index);
+    }
+    trade_colour(bank,index).unwrap_or([0,0,0])
+}
 
 /// `gTradeOrHatchMonShadowTilemap`'s picture size, in tiles. The dump is the
 /// raw screen-block memory of a 512x256 BG (`BGCNT` size 1 — the hatch scene's
@@ -46,7 +71,7 @@ const TILE_BYTES: usize = 64;
 /// (1024 bytes). Panics past `EGG_FRAMES` — a caller draws frame 0..3 only.
 pub fn egg_frame(frame: usize) -> &'static [u8] {
     assert!(frame < EGG_FRAMES, "egg frame {frame} out of range");
-    let sheet: &'static [u8] = include_bytes!("../../../assets/hatch/egg.bin");
+    let sheet = studio_sheet("hatch_egg").unwrap_or(include_bytes!("../../../assets/hatch/egg.bin"));
     let o = frame * EGG_FRAME_BYTES;
     &sheet[o..o + EGG_FRAME_BYTES]
 }
@@ -54,6 +79,7 @@ pub fn egg_frame(frame: usize) -> &'static [u8] {
 /// `normal.pal` — the egg's 16 colours as RGBA. Indices outside 0..15 wrap
 /// into the bank; index 0 is the sheet's transparent backdrop.
 pub fn egg_colour(index: usize) -> [u8; 3] {
+    if let Some((_,palette))=crate::studio_ui_art::indexed("hatch_egg"){return palette[index%16]}
     let p: &'static [u8] = include_bytes!("../../../assets/hatch/egg_pal.bin");
     let o = (index % 16) * 4;
     [p[o], p[o + 1], p[o + 2]]
@@ -63,15 +89,21 @@ pub fn egg_colour(index: usize) -> [u8; 3] {
 /// `SHARD_TILES`.
 pub fn shard_tile(tile: usize) -> &'static [u8] {
     assert!(tile < SHARD_TILES, "shard tile {tile} out of range");
-    let sheet: &'static [u8] = include_bytes!("../../../assets/hatch/shard.bin");
+    let sheet = studio_sheet("hatch_shards").unwrap_or(include_bytes!("../../../assets/hatch/shard.bin"));
     let o = tile * TILE_BYTES;
     &sheet[o..o + TILE_BYTES]
+}
+
+/// The shard sprite's separately authored palette, with the native egg palette fallback.
+pub fn shard_colour(index:usize)->[u8;3]{
+    if let Some((_,palette))=crate::studio_ui_art::indexed("hatch_shards"){return palette[index%16]}
+    let p=include_bytes!("../../../assets/hatch/egg_pal.bin");let o=(index%16)*4;[p[o],p[o+1],p[o+2]]
 }
 
 /// The `tile`-th 8x8 tile of `gTradeGba_Gfx` (64 palette indices), or None
 /// past the 160 tiles the scene loads.
 pub fn trade_tile(tile: usize) -> Option<&'static [u8]> {
-    let sheet: &'static [u8] = include_bytes!("../../../assets/hatch/trade_tiles.bin");
+    let sheet = crate::studio_ui_tiles::tiles("hatch_trade").unwrap_or(include_bytes!("../../../assets/hatch/trade_tiles.bin"));
     let o = tile.checked_mul(TILE_BYTES)?;
     sheet.get(o..o + TILE_BYTES)
 }
@@ -83,8 +115,9 @@ pub fn trade_colour(bank: usize, nibble: usize) -> Option<[u8; 3]> {
     if bank == 0 || bank > TRADE_PAL_BANKS || nibble >= 16 {
         return None;
     }
-    let p: &'static [u8] = include_bytes!("../../../assets/hatch/trade_pal.bin");
-    let o = ((bank - 1) * 16 + nibble) * 4;
+    let authored=crate::studio_ui_tiles::palette("hatch_trade");
+    let p = authored.unwrap_or(include_bytes!("../../../assets/hatch/trade_pal.bin"));
+    let o = ((if authored.is_some(){bank}else{bank-1}) * 16 + nibble) * 4;
     Some([p[o], p[o + 1], p[o + 2]])
 }
 
@@ -98,6 +131,9 @@ pub fn trade_map_entry(tx: usize, ty: usize) -> u16 {
         tx < TRADE_MAP_W && ty < TRADE_MAP_H,
         "({tx}, {ty}) is off the map"
     );
+    if let Some(map)=crate::studio_ui_tiles::layout("hatch_trade","shadow"){
+        let k=(ty*TRADE_MAP_W+tx)*2;return u16::from_le_bytes([map[k],map[k+1]]);
+    }
     let m: &'static [u8] = include_bytes!("../../../assets/hatch/trade_map.bin");
     let k = (tx / TRADE_MAP_BLOCK) * TRADE_MAP_BLOCK * TRADE_MAP_BLOCK
         + ty * TRADE_MAP_BLOCK

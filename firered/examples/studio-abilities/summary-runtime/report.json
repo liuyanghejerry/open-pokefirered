@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Unmodified supplied ability/species proposal saved and compiled: single/double entry, turn non-repetition, switch out/in, party serialization and description. Dialogue smoke also retained.",
+  "ability_plan": "firered/examples/studio-abilities/ai/result.json",
+  "summary_visual_reviewed": true,
+  "summary_scope": "Actual START → party → summary → skills menu input; display name FOCUS and authored description pixels matched; screenshot reviewed with no text clipping."
+}

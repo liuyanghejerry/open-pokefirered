@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "source_unchanged": true,
+  "errors": [],
+  "writes": [],
+  "scope": "Primary 8081 previews latest real bulk proposal, source clear/undo and unchanged saved source. Bulk drawing exercised in owned browser suite."
+}

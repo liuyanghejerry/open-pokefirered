@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "replayed_exact_model_operations": true,
+  "errors": [],
+  "scope": "Owned diagnostic seed and real three-op proposal apply/undo/save; canvas normal/Covered/Split pixel checks on ordinary/source maps, labelled manual property edit/undo/redo/save, mounted snapshot unchanged by library-only edit, reload.",
+  "source_assets_unchanged": true
+}

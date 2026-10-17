@@ -1,0 +1,44 @@
+{
+  "passed": true,
+  "scope": "Editable local three-frame doors integrated with map selection/copy, pixel-prefab editing and bindings, actual Codex scene creation, immutable map snapshots, ordinary/source cave warps and native rendering/traversal.",
+  "actual_ai": "actual-ai/report.json",
+  "browser": "browser-final/report.json",
+  "native": "native-source-final/report.json",
+  "backend": {
+    "tests": 3,
+    "log": "backend-source-final.log",
+    "source_regression_tests": 5,
+    "source_regression_log": "source-regression.log",
+    "native_data_tests": 7,
+    "native_data_log": "native-data-final.log",
+    "native_game_door_regression_tests": 26,
+    "native_game_door_log": "native-door-final.log",
+    "cave_clear_event_guard": "cave-brush.log"
+  },
+  "build": {
+    "passed": true,
+    "log": "build-current.log"
+  },
+  "primary_readonly": "main-readonly.json",
+  "current_build_smoke": "current-smoke/report.json",
+  "local_server": {
+    "pid": 3186640,
+    "port": 8081
+  },
+  "visuals": {
+    "pixel_editor": "browser-final/door-editor.png",
+    "inspected": true
+  },
+  "source_reference": {
+    "format": "4bpp PNG conversion reduces indices modulo16; legacy elevator bytes retain preview palette pages. Both copy and draw normalize, and future imports emit4bit indices.",
+    "url": "https://github.com/pret/pokefirered/blob/master/tools/gbagfx/convert_png.c"
+  },
+  "limits": [
+    "Door sheet width16, height16 or32, exactly three increasingly open frames and existing native opening/closing cadence.",
+    "Door frame prefab quarters use one flat bottom layer and fixed palette assignment per quadrant across frames; paint the movement in the frames.",
+    "Copies verified for native single, tall sliding, multi-palette elevator and generated wooden doors; no exhaustive original door/transition parity claim.",
+    "Warp events are explicit; entry/arrival needs suitable terrain and front space. Other cave event protections remain.",
+    "Hardware tile/metatile/palette budgets still apply; full native tilesets may need a different source or reclaimed capacity before mounting."
+  ],
+  "whole_game_complete": false
+}

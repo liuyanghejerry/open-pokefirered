@@ -1,0 +1,74 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Manual and actual Codex editing/binding of eighteen native credit artwork groups with saved runtime consumers; not full original credits parity or staff-text authoring.",
+  "sources": {
+    "closing_screens": 2,
+    "grounds": 3,
+    "scene_images": 13,
+    "catalog_total": 152
+  },
+  "implementation": [
+    "Lossless layered screen copies, including sources using more than fifteen opaque colors.",
+    "Original nonaligned images padded to metatile size in editor and cropped at runtime.",
+    "Closing atlas graphics reconstructed through original 32x32 tilemaps at the 240x160 viewport; new reproducible map extractor and source provenance.",
+    "Copyright page precedes THE END, with native reference blank copyright layout retained.",
+    "Six 64x64 walk poses selected from each 64x384 player/rival sheet instead of drawing stacked figures.",
+    "Manual original-stack binding/restore, pixel editing, delete guards, save and reload use existing Studio and AI operations."
+  ],
+  "verification": {
+    "screen_backend": 6,
+    "catalog_backend": 5,
+    "native_credits_app": 7,
+    "native_credits_data": 1,
+    "actual_codex": {
+      "operations": 54,
+      "report": "ai-v2/report.json",
+      "proposal_saved_unchanged": true,
+      "source_unchanged": true
+    },
+    "saved_runtime": {
+      "passed": 5,
+      "report": "runtime-v2/report.json",
+      "coverage": [
+        "All eighteen original-size cropped image getters",
+        "Eight scheduled scene groups at eight scroll positions, including all six player/rival poses and wrap boundaries",
+        "Independent scene RGBA composition compared against every pixel not covered by staff glyphs (>30000 pixels per frame)",
+        "Separate full copyright/THE END pages match saved pixels",
+        "Full game page skipping, both ending stages, close and restored walking",
+        "Actual NPC dialogue/control-release smoke"
+      ]
+    },
+    "manual_browser": "browser/report.json",
+    "catalog_browser": "../studio-art-sources/browser/report.json",
+    "current_build": "current-build-v2/report.json",
+    "visual_inspection": [
+      "runtime-v2/ending.png",
+      "runtime-v2/copyright.png",
+      "runtime-v2/page-16-0.png",
+      "runtime-v2/page-16-8.png",
+      "runtime-v2/page-20-16.png",
+      "runtime-v2/game-return.png",
+      "browser/editor.png",
+      "current-build-v2/johto-preview.png",
+      "current-build-v2/firered-boot.png"
+    ]
+  },
+  "source_provenance": "source-provenance.json",
+  "visual_findings": [
+    "Initial source-matching tests exposed that raw closing PNGs were tile atlases, not complete pictures; original tilemaps now compose readable THE END.",
+    "Native reference copyright map selects only blank tiles; preserved rather than inventing a text layout.",
+    "Previous renderer painted complete 384-pixel walk sheets; it now selects one pose."
+  ],
+  "limits": [
+    "Four alternative second-pose mon images are editable and getter-verified but are not newly scheduled into the existing eight-group scene cycle.",
+    "Staff roles/names/page lifecycle still lack a Studio content table; tracked as a separate active gap.",
+    "Existing simplified scene cycle and tiled/scrolling ground composition do not establish original-game credit cutscene parity.",
+    "The authored renderer test skips staff glyph pixels when checking artwork.",
+    "No deployment or user save edits. Existing source RGBA unchanged; two native reference tilemap assets added."
+  ],
+  "current_source_followup": "examples/studio-credits-scenes/report.json",
+  "current_source_note": "Eight native mon images now use original palette-zero transparency. This changes copied layer counts; the fresh actual AI art proposal ai-art and art-regression-v2 in the follow-up are current evidence. Older recorded plans describe the previous source format.",
+  "native_layout_followup": "examples/studio-credits-layouts/report.json",
+  "native_layout_note": "Grounds now render as eight local sprite frames; the circle is composed from its affine map with a new 160x160 editable canvas. This follow-up provides current source-copy/runtime evidence; older ground/circle composition notes are historical."
+}

@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "actual_codex_proposal_saved_unchanged": true,
+  "source_assets_unchanged": true,
+  "scope": "Already-exported real-model mounted scene cleaned with exact real-model clear/unmount proposal; second full export removes derived overlays/metatiles/animation clocks; native full-map RGBA and grid match restored source, pixel library preserved. Owned files only."
+}

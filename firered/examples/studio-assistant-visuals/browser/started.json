@@ -1,0 +1,34 @@
+{
+  "id": "f9fd2b373c524e8d9033dd74505a6791",
+  "kind": "codex",
+  "running": true,
+  "cancelled": false,
+  "phase": "准备中",
+  "created": 1792141632,
+  "error": null,
+  "visuals": [
+    {
+      "kind": "animation",
+      "id": "TACKLE",
+      "frames": [
+        0,
+        14,
+        17,
+        28,
+        43
+      ],
+      "selected": 0,
+      "total_frames": 43,
+      "terminated": true,
+      "scene": {
+        "doubles": false,
+        "attacker": 0,
+        "target": 1,
+        "turn": 0
+      },
+      "width": 720,
+      "height": 360,
+      "sha256": "8367da63a87e651e3d6b440d0465b0c75aa82d19d09ab2135297649423c84735"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+test_bounds_references_anchors_and_cropped_placements_reject_without_writes (test_studio_cave_mounts.CaveMountTests.test_bounds_references_anchors_and_cropped_placements_reject_without_writes) ... ok
+test_clear_rollback_retry_and_library_reference_protection (test_studio_cave_mounts.CaveMountTests.test_clear_rollback_retry_and_library_reference_protection) ... ok
+test_source_preview_save_named_cells_and_preserved_semantic_brushes (test_studio_cave_mounts.CaveMountTests.test_source_preview_save_named_cells_and_preserved_semantic_brushes) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 109.553s
+
+OK

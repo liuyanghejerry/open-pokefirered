@@ -1123,6 +1123,11 @@ def slowpoke_well(ts,town):
     npc(m.e,'SLOWPOKE',6,2,'SLOWPOKE: ...Yawn?')
     npc(m.e,'OLD_MAN_1',16,14,'These SLOWPOKE are safe.\\nThe lower pool is beyond those rocks.')
     save_authored_room(m,art,'well')
+    from johto_cave_border import compile_pattern
+    border=compile_pattern(ts,document.get('border'))
+    if border:
+        BORDER_SIZES[m.name]=(len(border[0]),len(border))
+        write(OUT/m.name/'border.bin',b''.join(struct.pack('<H',v) for row in border for v in row))
 
 
 def build():

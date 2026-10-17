@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Six native copy requests use real backend; binding/frame/size/delete guards, unbind and undo, validated mocked saves and reload. User assets unchanged."
+}

@@ -1,0 +1,17 @@
+{
+  "passed": false,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Unchanged AI plan compiled; all card tiles, palettes and maps compared; actual-render upper eight rows compared with independent decoding for both genders and five star variants. Full card screenshots captured, not full-frame pixel comparisons.",
+  "trainer_card": true,
+  "real_codex_plan": "firered/examples/studio-trainer-card-art/ai-v2/result.json"
+}

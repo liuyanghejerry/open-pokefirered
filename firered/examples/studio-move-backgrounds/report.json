@@ -1,0 +1,243 @@
+{
+  "complete": true,
+  "scope": "27 native move-animation background sources editable and AI-bindable; saved single-battle animation consumers verified. Whole-game and double-battle playback remain incomplete.",
+  "sources": [
+    {
+      "id": 0,
+      "name": "BG_NONE",
+      "offset": 0,
+      "len": 107520
+    },
+    {
+      "id": 1,
+      "name": "BG_DARK",
+      "offset": 107520,
+      "len": 107520
+    },
+    {
+      "id": 2,
+      "name": "BG_GHOST",
+      "offset": 215040,
+      "len": 107520
+    },
+    {
+      "id": 3,
+      "name": "BG_PSYCHIC",
+      "offset": 322560,
+      "len": 107520
+    },
+    {
+      "id": 4,
+      "name": "BG_IMPACT_OPPONENT",
+      "offset": 430080,
+      "len": 107520
+    },
+    {
+      "id": 5,
+      "name": "BG_IMPACT_PLAYER",
+      "offset": 537600,
+      "len": 107520
+    },
+    {
+      "id": 6,
+      "name": "BG_IMPACT_CONTESTS",
+      "offset": 645120,
+      "len": 107520
+    },
+    {
+      "id": 7,
+      "name": "BG_DRILL",
+      "offset": 752640,
+      "len": 107520
+    },
+    {
+      "id": 8,
+      "name": "BG_DRILL_CONTESTS",
+      "offset": 860160,
+      "len": 107520
+    },
+    {
+      "id": 9,
+      "name": "BG_HIGHSPEED_OPPONENT",
+      "offset": 967680,
+      "len": 107520
+    },
+    {
+      "id": 10,
+      "name": "BG_HIGHSPEED_PLAYER",
+      "offset": 1075200,
+      "len": 107520
+    },
+    {
+      "id": 11,
+      "name": "BG_THUNDER",
+      "offset": 1182720,
+      "len": 107520
+    },
+    {
+      "id": 12,
+      "name": "BG_GUILLOTINE_OPPONENT",
+      "offset": 1290240,
+      "len": 107520
+    },
+    {
+      "id": 13,
+      "name": "BG_GUILLOTINE_PLAYER",
+      "offset": 1397760,
+      "len": 107520
+    },
+    {
+      "id": 14,
+      "name": "BG_GUILLOTINE_CONTESTS",
+      "offset": 1505280,
+      "len": 107520
+    },
+    {
+      "id": 15,
+      "name": "BG_ICE",
+      "offset": 1612800,
+      "len": 107520
+    },
+    {
+      "id": 16,
+      "name": "BG_COSMIC",
+      "offset": 1720320,
+      "len": 107520
+    },
+    {
+      "id": 17,
+      "name": "BG_IN_AIR",
+      "offset": 1827840,
+      "len": 107520
+    },
+    {
+      "id": 18,
+      "name": "BG_SKY",
+      "offset": 1935360,
+      "len": 107520
+    },
+    {
+      "id": 19,
+      "name": "BG_SKY_CONTESTS",
+      "offset": 2042880,
+      "len": 107520
+    },
+    {
+      "id": 20,
+      "name": "BG_AURORA",
+      "offset": 2150400,
+      "len": 107520
+    },
+    {
+      "id": 21,
+      "name": "BG_FISSURE",
+      "offset": 2257920,
+      "len": 107520
+    },
+    {
+      "id": 22,
+      "name": "BG_BUG_OPPONENT",
+      "offset": 2365440,
+      "len": 107520
+    },
+    {
+      "id": 23,
+      "name": "BG_BUG_PLAYER",
+      "offset": 2472960,
+      "len": 107520
+    },
+    {
+      "id": 24,
+      "name": "BG_SOLAR_BEAM_OPPONENT",
+      "offset": 2580480,
+      "len": 107520
+    },
+    {
+      "id": 25,
+      "name": "BG_SOLAR_BEAM_PLAYER",
+      "offset": 2688000,
+      "len": 107520
+    },
+    {
+      "id": 26,
+      "name": "BG_SOLAR_BEAM_CONTESTS",
+      "offset": 2795520,
+      "len": 107520
+    }
+  ],
+  "dimensions": [
+    240,
+    112
+  ],
+  "prefab_dimensions": [
+    15,
+    7
+  ],
+  "evidence": [
+    "ai/report.json",
+    "browser/report.json",
+    "runtime-v2/report.json",
+    "current-build/report.json"
+  ],
+  "real_codex": {
+    "operations": 81,
+    "original_proposal_saved": true,
+    "source_assets_unchanged": true
+  },
+  "backend": {
+    "screen_art_tests": 6,
+    "catalog_tests": 5,
+    "catalog_entries": 107,
+    "native_background_test": 1
+  },
+  "native_battle_regression": {
+    "passed": 595,
+    "ignored": 3,
+    "log": "../../target/move-bg-native.log"
+  },
+  "saved_art_runtime": {
+    "passed": 5,
+    "scope": [
+      "All 27 saved native getters match independently composed RGBA.",
+      "All 26 active backgrounds rendered via controlled native animation commands, 11,440 unobscured pixels compared for each.",
+      "Restore commands return exact full baseline frame; BG_NONE retains no-effect behavior.",
+      "Fade levels compare actual battle pixels to saved source colors.",
+      "Actual native Psychic script reaches and draws saved BG_PSYCHIC.",
+      "Dialogue smoke retained."
+    ]
+  },
+  "manual_browser": "27 native copies, 240x112 previews, full-layer bind, bound removal guard, restore/undo and mocked schema-validated save/reload; pixel erase/undo on psychic source; full prefab view at 2x.",
+  "visual_review": [
+    "browser/editor.png",
+    "runtime-v2/background-0.png",
+    "runtime-v2/background-1.png",
+    "runtime-v2/background-3.png",
+    "runtime-v2/background-11.png",
+    "runtime-v2/background-15.png",
+    "runtime-v2/background-20.png",
+    "runtime-v2/background-26.png",
+    "runtime-v2/native-psychic.png",
+    "current-build/firered-boot.png",
+    "current-build/johto-preview.png"
+  ],
+  "failed_attempts": [
+    {
+      "file": "../../target/move-bg-browser.log",
+      "finding": "2x full-image view was absent. Added 1x/2x editor options; subsequent full browser flow passes."
+    },
+    {
+      "file": "runtime/report.json",
+      "finding": "All sampled pixels matched, but fixture overestimated visible count as >12000. Occlusion masks cover 11440 actual field pixels; corrected to exact count. No production renderer change was needed."
+    }
+  ],
+  "limits": [
+    "ID 0 is BG_NONE sentinel in animation player, not an active effect background.",
+    "Existing script durations, effect selection and whole-image view geometry retained.",
+    "Variants named CONTESTS are editable source art; no contest game mode is implied.",
+    "DoubleBattle lacks MoveAnim playback and still requires separate integration; tracked in delivery audit.",
+    "Frame comparisons cover controlled single-battle states and native Psychic, not an exhaustive playthrough of every move.",
+    "Native copy/edit of existing IDs only; new background identities beyond the native table are not supported.",
+    "Source game assets unchanged by AI/browser fixtures; browser save route mocked, actual atomic save and compiled rendering isolated.",
+    "No deployment."
+  ]
+}

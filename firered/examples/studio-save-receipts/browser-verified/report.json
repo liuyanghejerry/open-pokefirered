@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "errors": [],
+  "replayed_actual_codex": true,
+  "scope": "Real content API: rejection preserves receipt; complete save clears drafts/review/job before delayed catalog refresh; immediate reload does not restore old plan; in-flight manual edit rebased and saved after reload.",
+  "source_assets_unchanged": true
+}

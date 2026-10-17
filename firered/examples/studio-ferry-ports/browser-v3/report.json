@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Real isolated backend: unchanged actual Codex map/port proposal apply/open/undo/reapply/save; manual port fields undo/redo/save/reload, direct map navigation and special-port field protection. No API mocks."
+}

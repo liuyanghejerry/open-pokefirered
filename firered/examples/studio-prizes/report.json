@@ -1,0 +1,20 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Existing native Game Corner prize room: editable roster/order/prices/levels, resources, actual Codex, runtime menus and transactions.",
+  "source_game_data_unchanged": true,
+  "verification": {
+    "backend_tests": 54,
+    "data_tests": 2,
+    "compiled_runtime_tests": 5,
+    "native_game_corner_interaction_tests": 1,
+    "real_codex": "ai/report.json",
+    "browser": "browser-final/report.json",
+    "runtime": "runtime/report.json",
+    "current_build": "current-build/report.json"
+  },
+  "remaining": [
+    "New map/NPC prize counter binding is not implemented.",
+    "Other original systems still require content surface coverage."
+  ]
+}

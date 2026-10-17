@@ -1,0 +1,1 @@
+删除已保存的两段自制音频 MUS_STUDIO_RUNTIME 和 SE_STUDIO_RUNTIME。先将 PalletTown 的 music 改为 MUS_NONE，并将 PIKACHU 的 cry 改回 PIKACHU，然后用 record.remove 删除 audio:两段标识。保留 MUS_STUDIO_KEEP 及其他内容，恰好四个操作，整组预览，不写文件。

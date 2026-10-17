@@ -1,0 +1,12 @@
+test_export_and_preview_agree_for_new_ground_and_blocking_props (test_johto_editor.AuthoringTests.test_export_and_preview_agree_for_new_ground_and_blocking_props) ... /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/johto_azalea_art.py:262: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  grays=sorted(set(crop.getdata()));inks=[1,2,4,6]
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/johto_azalea_art.py:264: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  prop=Image.new('P',crop.size);prop.putdata([lookup[p] for p in crop.getdata()])
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 1.377s
+
+OK
+35 maps; outdoor: 815 tiles / 361 metatiles; rooms: 640 tiles / 266 metatiles
+Azalea rooms: 640 tiles / 104 metatiles

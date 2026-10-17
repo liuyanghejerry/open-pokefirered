@@ -1,0 +1,9 @@
+{"passed": false, "actual_model_proposal_saved_unchanged": true, "source_assets_unchanged": true, "scope": "AI plan saved/exported; named native map loads, exact complete terrain RGBA, stable native tile indices, custom art in freed tail, original native animation identity and 80 ticks, actual NPC interaction. Owned files only."}
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_material_trim_runtime.py", line 51, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_material_trim_runtime.py", line 50, in main
+    (out/'report.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report));assert report['passed']
+                                                                                                      ~~~~~~^^^^^^^^^^
+AssertionError

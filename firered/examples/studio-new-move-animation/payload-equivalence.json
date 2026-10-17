@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "records": 4,
+  "save_order": [
+    "CUSTOM_AI_ANIM",
+    "CUSTOM_MANUAL_ANIM"
+  ],
+  "scope": "All four browser final values exactly match compiled inputs; moves append in actual AI-then-manual save order."
+}

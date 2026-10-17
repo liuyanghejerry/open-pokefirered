@@ -1,0 +1,70 @@
+{
+  "ports": {
+    "0": {
+      "name": "VERMILION",
+      "map": "VermilionCity",
+      "x": 23,
+      "y": 32
+    },
+    "1": {
+      "name": "ONE ISLAND",
+      "map": "OneIsland_Harbor",
+      "x": 8,
+      "y": 5
+    },
+    "2": {
+      "name": "TWO ISLAND",
+      "map": "TwoIsland_Harbor",
+      "x": 8,
+      "y": 5
+    },
+    "3": {
+      "name": "THREE ISLAND",
+      "map": "ThreeIsland_Harbor",
+      "x": 8,
+      "y": 5
+    },
+    "4": {
+      "name": "FOUR ISLAND",
+      "map": "FourIsland_Harbor",
+      "x": 8,
+      "y": 5
+    },
+    "5": {
+      "name": "FIVE ISLAND",
+      "map": "FiveIsland_Harbor",
+      "x": 8,
+      "y": 5
+    },
+    "6": {
+      "name": "SIX ISLAND",
+      "map": "SixIsland_Harbor",
+      "x": 8,
+      "y": 5
+    },
+    "7": {
+      "name": "SEVEN ISLAND",
+      "map": "SevenIsland_Harbor",
+      "x": 8,
+      "y": 5
+    },
+    "8": {
+      "name": null,
+      "map": "CinnabarIsland",
+      "x": 21,
+      "y": 7
+    },
+    "9": {
+      "name": null,
+      "map": "NavelRock_Harbor",
+      "x": 8,
+      "y": 5
+    },
+    "10": {
+      "name": null,
+      "map": "BirthIsland_Harbor",
+      "x": 8,
+      "y": 5
+    }
+  }
+}

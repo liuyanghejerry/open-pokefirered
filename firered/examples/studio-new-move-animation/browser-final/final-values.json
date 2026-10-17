@@ -1,0 +1,194 @@
+{
+  "moves": {
+    "CUSTOM_MANUAL_ANIM": {
+      "name": "CUSTOM_MANUAL_ANIM",
+      "power": 51,
+      "move_type": "TYPE_NORMAL",
+      "type_id": 0,
+      "accuracy": 95,
+      "pp": 35,
+      "effect": "EFFECT_HIT",
+      "secondary_effect_chance": 0,
+      "priority": 0,
+      "protect_affected": true,
+      "makes_contact": true,
+      "target_user": false,
+      "magic_coat": false,
+      "snatch": false,
+      "mirror_move": true,
+      "kings_rock": true,
+      "target": 0,
+      "description": "A physical attack\nin which the user\ncharges, full body,\ninto the foe.",
+      "display": "",
+      "animation": "CUSTOM_MANUAL_ANIM"
+    },
+    "CUSTOM_AI_ANIM": {
+      "name": "CUSTOM_AI_ANIM",
+      "power": 61,
+      "move_type": "TYPE_NORMAL",
+      "type_id": 0,
+      "accuracy": 95,
+      "pp": 35,
+      "effect": "EFFECT_HIT",
+      "secondary_effect_chance": 0,
+      "priority": 0,
+      "protect_affected": true,
+      "makes_contact": true,
+      "target_user": false,
+      "magic_coat": false,
+      "snatch": false,
+      "mirror_move": true,
+      "kings_rock": true,
+      "target": 0,
+      "description": "A physical attack\nin which the user\ncharges, full body,\ninto the foe.",
+      "display": "",
+      "animation": "CUSTOM_AI_ANIM"
+    }
+  },
+  "move-animations": {
+    "CUSTOM_MANUAL_ANIM": {
+      "enabled": true,
+      "entry": "Move_TACKLE",
+      "labels": {
+        "Move_TACKLE": [
+          [
+            "loadspritegfx",
+            10135
+          ],
+          [
+            "monbg",
+            1
+          ],
+          [
+            "setalpha",
+            12,
+            8
+          ],
+          [
+            "createsprite",
+            "gHorizontalLungeSpriteTemplate",
+            0,
+            2,
+            4,
+            4
+          ],
+          [
+            "delay",
+            11
+          ],
+          [
+            "createsprite",
+            "gBasicHitSplatSpriteTemplate",
+            0,
+            2,
+            0,
+            0,
+            1,
+            2
+          ],
+          [
+            "createvisualtask",
+            "AnimTask_ShakeMon",
+            2,
+            1,
+            3,
+            0,
+            6,
+            1
+          ],
+          [
+            "playsewithpan",
+            132,
+            63
+          ],
+          [
+            "waitforvisualfinish"
+          ],
+          [
+            "clearmonbg",
+            1
+          ],
+          [
+            "blendoff"
+          ],
+          [
+            "end"
+          ]
+        ]
+      },
+      "template": "TACKLE"
+    },
+    "CUSTOM_AI_ANIM": {
+      "enabled": true,
+      "entry": "Move_TACKLE",
+      "labels": {
+        "Move_TACKLE": [
+          [
+            "loadspritegfx",
+            10135
+          ],
+          [
+            "monbg",
+            1
+          ],
+          [
+            "setalpha",
+            12,
+            8
+          ],
+          [
+            "createsprite",
+            "gHorizontalLungeSpriteTemplate",
+            0,
+            2,
+            4,
+            4
+          ],
+          [
+            "delay",
+            9
+          ],
+          [
+            "createsprite",
+            "gBasicHitSplatSpriteTemplate",
+            0,
+            2,
+            0,
+            0,
+            1,
+            2
+          ],
+          [
+            "createvisualtask",
+            "AnimTask_ShakeMon",
+            2,
+            1,
+            3,
+            0,
+            6,
+            1
+          ],
+          [
+            "playsewithpan",
+            132,
+            63
+          ],
+          [
+            "waitforvisualfinish"
+          ],
+          [
+            "clearmonbg",
+            1
+          ],
+          [
+            "blendoff"
+          ],
+          [
+            "end"
+          ]
+        ]
+      },
+      "template": "TACKLE"
+    }
+  }
+}

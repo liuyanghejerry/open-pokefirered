@@ -4,13 +4,13 @@
 
 /// The screen's tile sheet: 16x32 tiles of 4bpp nibbles, row-major.
 pub fn bg_tiles() -> &'static [u8] {
-    include_bytes!("../../../assets/summary/bg_tiles.bin")
+    crate::studio_ui_tiles::tiles("summary").unwrap_or(include_bytes!("../../../assets/summary/bg_tiles.bin"))
 }
 
 /// The sheet's palette as RGBA: the page's tilemap names its bank in the
 /// entry's top bits (7 banks of 16 colours).
 pub fn bg_pal() -> &'static [u8] {
-    include_bytes!("../../../assets/summary/bg_pal.bin")
+    crate::studio_ui_tiles::palette("summary").unwrap_or(include_bytes!("../../../assets/summary/bg_pal.bin"))
 }
 
 /// Summary's own eight32x8 OBJ frames, in source PSN/PRZ/SLP/FRZ/BRN/PKRS/FNT/blank order.
@@ -42,7 +42,7 @@ pub fn pokerus_cured_icon() -> &'static [u8] {
 
 /// The INFO page's 32x20 u16 tilemap (`gSummaryScreen_PageInfo_Tilemap`).
 pub fn page_info_map() -> &'static [u8] {
-    include_bytes!("../../../assets/summary/page_info_map.bin")
+    crate::studio_ui_tiles::layout("summary","page_info_map").unwrap_or(include_bytes!("../../../assets/summary/page_info_map.bin"))
 }
 
 /// An egg's INFO page, with its own field labels.
@@ -52,17 +52,17 @@ pub fn page_egg_map() -> &'static [u8] {
 
 /// The SKILLS page's 32x20 u16 tilemap (`gSummaryScreen_PageSkills_Tilemap`).
 pub fn page_skills_map() -> &'static [u8] {
-    include_bytes!("../../../assets/summary/page_skills_map.bin")
+    crate::studio_ui_tiles::layout("summary","page_skills_map").unwrap_or(include_bytes!("../../../assets/summary/page_skills_map.bin"))
 }
 
 /// The KNOWN MOVES page's 32x32 u16 tilemap (`gSummaryScreen_PageMoves_Tilemap`).
 pub fn page_moves_map() -> &'static [u8] {
-    include_bytes!("../../../assets/summary/page_moves_map.bin")
+    crate::studio_ui_tiles::layout("summary","page_moves_map").unwrap_or(include_bytes!("../../../assets/summary/page_moves_map.bin"))
 }
 
 /// The same page with one move picked (`gSummaryScreen_PageMovesInfo_Tilemap`).
 pub fn page_moves_info_map() -> &'static [u8] {
-    include_bytes!("../../../assets/summary/page_moves_info_map.bin")
+    crate::studio_ui_tiles::layout("summary","page_moves_info_map").unwrap_or(include_bytes!("../../../assets/summary/page_moves_info_map.bin"))
 }
 
 /// BG3's fixed pane: the short icon pane while viewing details and the large
@@ -96,6 +96,7 @@ pub fn move_cursor_frame(left: bool, blue: bool) -> &'static [u8] {
 /// A move's own description (`gMoveDescriptionPointers`, keyed by the MOVE_*
 /// name the move tables use). The text keeps the game's `\n` line breaks.
 pub fn move_text(name: &str) -> Option<&'static str> {
+    if let Some(text)=crate::Pokedex::shared().move_(name).and_then(|m|m.description.as_deref()){return Some(text);}
     static TABLE: std::sync::OnceLock<std::collections::HashMap<String, String>> =
         std::sync::OnceLock::new();
     let table = TABLE.get_or_init(|| {
@@ -110,6 +111,7 @@ pub fn move_text(name: &str) -> Option<&'static str> {
 /// ("BLAZE" -> "Ups FIRE moves in a pinch.").
 pub fn ability_text(name: &str) -> Option<&'static str> {
     if let Some(a) = crate::studio_abilities::get(name) { return Some(&a.description); }
+    if let Some(custom)=crate::authored_abilities::get(name) { return Some(&custom.description); }
     static TABLE: std::sync::OnceLock<std::collections::HashMap<String, String>> =
         std::sync::OnceLock::new();
     let table = TABLE.get_or_init(|| {
@@ -143,7 +145,7 @@ pub fn bar_shades() -> &'static [u8] {
 /// The type chips (`BlitMenuInfoIcon` over `gMenuInfoElements_Gfx` and its
 /// `pokemon_types.pal`): one 32x12 icon per TYPE_* id, NORMAL first.
 pub fn type_icon(index: usize) -> &'static [u8] {
-    let art = include_bytes!("../../../assets/summary/type_icons.bin");
+    let art = crate::studio_ui_art::sheet("types").unwrap_or(include_bytes!("../../../assets/summary/type_icons.bin"));
     let n = art.len() / (TYPE_ICON_W * TYPE_ICON_H * 4);
     let start = index.min(n - 1) * TYPE_ICON_W * TYPE_ICON_H * 4;
     &art[start..start + TYPE_ICON_W * TYPE_ICON_H * 4]
@@ -157,7 +159,7 @@ pub const TYPE_ICON_H: usize = 12;
 /// `sMenuInfoIcons[MENU_INFO_ICON_CAUGHT] = {12, 12, 0x00}` (list_menu.c:54) —
 /// the same sheet the type chips come from, its top-left 12x12, RGBA.
 pub fn caught_icon() -> &'static [u8] {
-    include_bytes!("../../../assets/summary/caught_icon.bin")
+    crate::studio_ui_art::sheet("caught").unwrap_or(include_bytes!("../../../assets/summary/caught_icon.bin"))
 }
 
 pub const CAUGHT_ICON_W: usize = 12;
@@ -167,7 +169,7 @@ pub const CAUGHT_ICON_H: usize = 12;
 /// `sKeypadIcons`): 8x12 per button, in the order the extractor wrote them —
 /// A, B, LEFT, RIGHT, UPDOWN, LEFTRIGHT.
 pub fn keypad_icon(index: usize) -> &'static [u8] {
-    let art = include_bytes!("../../../assets/summary/keypad_icons.bin");
+    let art = crate::studio_ui_art::sheet("keypad").unwrap_or(include_bytes!("../../../assets/summary/keypad_icons.bin"));
     let stride = KEYPAD_ICON_W * KEYPAD_ICON_H * 4;
     let n = art.len() / stride;
     let start = index.min(n - 1) * stride;

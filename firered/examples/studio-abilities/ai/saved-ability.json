@@ -1,0 +1,1 @@
+{"display": "FOCUS", "description": "Raises special defense on entry.", "on_entry": [{"stat": "sp_def", "stages": 3}]}

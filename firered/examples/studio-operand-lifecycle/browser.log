@@ -1,0 +1,21 @@
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_operand_lifecycle_browser.py", line 33, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_operand_lifecycle_browser.py", line 21, in main
+    plan=dict(operations=[op('record.patch','scripts:Studio_Operand_Gift',path=['stmts','Studio_Operand_Gift',0,1,0],value='ITEM_POTION'),op('record.remove','items:STUDIO_OPERAND_TOKEN'),op('record.remove','trainers:'+str(custom_index))]);proposal=content.preview(plan,dict(drafts=[native]));(out/'input.json').write_text(json.dumps(dict(context=dict(drafts=[native]),proposal=proposal,plan=plan,trainer_fixture=trainer_plan(),native_index=native_index,custom_index=custom_index)));(out/'base.json').write_text(json.dumps(job))
+                                                                                                                                                                                                                                                        ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1069, in preview
+    if studio.studio_record_removal.pending(d['value']):studio.studio_record_removal.validate(studio,table,id,d['value'],final_values)
+                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_record_removal.py", line 158, in validate
+    if refs:raise ValueError('不能删除仍被引用的记录：\n'+'\n'.join(refs[:30]))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 不能删除仍被引用的记录：
+assets/trainer_tower.json/floors/Knockout_6/trainers[0]/name → BEN
+assets/trainer_tower_speech.json/floors/Knockout_6[0]/name → BEN
+crates/firered-app/src/game.rs:73294（引擎引用）
+crates/firered-data/src/rematches.rs:102（引擎引用）
+trainers.json/YOUNGSTER_BEN_2/name → BEN
+trainers.json/YOUNGSTER_BEN_3/name → BEN
+trainers.json/YOUNGSTER_BEN_4/name → BEN

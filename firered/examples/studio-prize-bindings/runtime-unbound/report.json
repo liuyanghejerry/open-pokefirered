@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-prize-bindings/ai/result.json",
+  "unbind_saved": true,
+  "scope": "Explicit npc.bind-prize kind:null saved after original AI plan; compiled runtime restores original fallback dialogue and retains other counter bindings."
+}

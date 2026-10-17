@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "actual_codex": true,
+  "request": "browser-verified/assistant-request.json",
+  "result": "browser-verified/actual-codex.json",
+  "scope": "Real CLI selected-NPC request resolves unsaved linked intro and produces exactly one text patch.",
+  "full_browser_run_completed": false
+}

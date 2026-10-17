@@ -1,0 +1,1583 @@
+{
+  "enabled": false,
+  "commands": [
+    {
+      "kind": "map",
+      "map": "Route23",
+      "x": 11,
+      "y": 107,
+      "dx": 0,
+      "dy": 1,
+      "pan_frames": 1280,
+      "avatar": "player",
+      "ground": "city",
+      "ground_speed": 1,
+      "avatar_x": 208,
+      "avatar_y": 80,
+      "avatar_motion": "enter_right",
+      "duration": 16,
+      "fade_in": 16,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_000",
+      "duration": 300,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_001",
+      "duration": 300,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_002",
+      "duration": 300,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "wait",
+      "duration": 60,
+      "button": false,
+      "clear_text": true
+    },
+    {
+      "kind": "map",
+      "map": "ViridianCity",
+      "x": 30,
+      "y": 34,
+      "dx": 0,
+      "dy": -1,
+      "pan_frames": 1280,
+      "avatar": "player",
+      "ground": "city",
+      "ground_speed": 1,
+      "avatar_x": 208,
+      "avatar_y": 80,
+      "avatar_motion": "none",
+      "duration": 1,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_003",
+      "duration": 211,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_004",
+      "duration": 211,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_005",
+      "duration": 211,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "map",
+      "map": "PewterCity",
+      "x": 20,
+      "y": 26,
+      "dx": 0,
+      "dy": -1,
+      "pan_frames": 1280,
+      "avatar": "player",
+      "ground": "city",
+      "ground_speed": 1,
+      "avatar_x": 208,
+      "avatar_y": 80,
+      "avatar_motion": "none",
+      "duration": 1,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_006",
+      "duration": 211,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_007",
+      "duration": 210,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_008",
+      "duration": 210,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:CHARIZARD",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [],
+      "ring_mode": "affine",
+      "ring_affine_from": 0,
+      "ring_affine_to": 0,
+      "duration": 40,
+      "fade_in": 16,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:CHARIZARD",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [],
+      "ring_mode": "affine",
+      "ring_affine_from": 0,
+      "ring_affine_to": 0,
+      "duration": 8,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:CHARIZARD",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "charizard_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "affine",
+      "ring_affine_from": 0,
+      "ring_affine_to": 0,
+      "duration": 4,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:CHARIZARD",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "charizard_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "charizard_2",
+          "x": 120,
+          "y": 24,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "affine",
+      "ring_affine_from": 0,
+      "ring_affine_to": 0,
+      "duration": 4,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:CHARIZARD",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "charizard_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "charizard_2",
+          "x": 120,
+          "y": 24,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "affine",
+      "ring_affine_from": 16,
+      "ring_affine_to": 256,
+      "duration": 16,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:CHARIZARD",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "charizard_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "charizard_2",
+          "x": 120,
+          "y": 24,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "scale",
+      "ring_affine_from": 256,
+      "ring_affine_to": 256,
+      "duration": 32,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:CHARIZARD",
+      "backdrop": "ball",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "CHARIZARD",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "charizard_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "charizard_2",
+          "x": 120,
+          "y": 24,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "scale",
+      "ring_affine_from": 256,
+      "ring_affine_to": 256,
+      "duration": 128,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:CHARIZARD",
+      "backdrop": "ball",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "charizard_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "charizard_2",
+          "x": 120,
+          "y": 24,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "scale",
+      "ring_affine_from": 256,
+      "ring_affine_to": 256,
+      "duration": 16,
+      "fade_in": 0,
+      "fade_out": 16
+    },
+    {
+      "kind": "map",
+      "map": "CeruleanCity",
+      "x": 8,
+      "y": 6,
+      "dx": 1,
+      "dy": 1,
+      "pan_frames": 1280,
+      "avatar": "player",
+      "ground": "dirt",
+      "ground_speed": 1,
+      "avatar_x": 208,
+      "avatar_y": 80,
+      "avatar_motion": "none",
+      "duration": 16,
+      "fade_in": 16,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_009",
+      "duration": 211,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_010",
+      "duration": 210,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_011",
+      "duration": 210,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "map",
+      "map": "Route25",
+      "x": 25,
+      "y": 6,
+      "dx": 1,
+      "dy": 0,
+      "pan_frames": 1280,
+      "avatar": "player",
+      "ground": "dirt",
+      "ground_speed": 1,
+      "avatar_x": 208,
+      "avatar_y": 80,
+      "avatar_motion": "none",
+      "duration": 16,
+      "fade_in": 16,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_012",
+      "duration": 211,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_013",
+      "duration": 210,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_014",
+      "duration": 210,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "map",
+      "map": "VermilionCity",
+      "x": 9,
+      "y": 7,
+      "dx": 1,
+      "dy": 1,
+      "pan_frames": 1280,
+      "avatar": "player",
+      "ground": "dirt",
+      "ground_speed": 1,
+      "avatar_x": 208,
+      "avatar_y": 80,
+      "avatar_motion": "none",
+      "duration": 16,
+      "fade_in": 16,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_015",
+      "duration": 211,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_016",
+      "duration": 210,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_017",
+      "duration": 210,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:VENUSAUR",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [],
+      "ring_mode": "affine",
+      "ring_affine_from": 0,
+      "ring_affine_to": 0,
+      "duration": 40,
+      "fade_in": 16,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:VENUSAUR",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [],
+      "ring_mode": "affine",
+      "ring_affine_from": 0,
+      "ring_affine_to": 0,
+      "duration": 8,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:VENUSAUR",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "venusaur_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "affine",
+      "ring_affine_from": 0,
+      "ring_affine_to": 0,
+      "duration": 4,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:VENUSAUR",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "venusaur_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "venusaur_2",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "affine",
+      "ring_affine_from": 0,
+      "ring_affine_to": 0,
+      "duration": 4,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:VENUSAUR",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "venusaur_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "venusaur_2",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "affine",
+      "ring_affine_from": 16,
+      "ring_affine_to": 256,
+      "duration": 16,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:VENUSAUR",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "venusaur_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "venusaur_2",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "scale",
+      "ring_affine_from": 256,
+      "ring_affine_to": 256,
+      "duration": 32,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:VENUSAUR",
+      "backdrop": "ball",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "VENUSAUR",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "venusaur_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "venusaur_2",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "scale",
+      "ring_affine_from": 256,
+      "ring_affine_to": 256,
+      "duration": 128,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:VENUSAUR",
+      "backdrop": "ball",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "venusaur_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "venusaur_2",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "scale",
+      "ring_affine_from": 256,
+      "ring_affine_to": 256,
+      "duration": 16,
+      "fade_in": 0,
+      "fade_out": 16
+    },
+    {
+      "kind": "map",
+      "map": "Route10",
+      "x": 11,
+      "y": 68,
+      "dx": 0,
+      "dy": 1,
+      "pan_frames": 1280,
+      "avatar": "player",
+      "ground": "city",
+      "ground_speed": 1,
+      "avatar_x": 208,
+      "avatar_y": 80,
+      "avatar_motion": "none",
+      "duration": 16,
+      "fade_in": 16,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_018",
+      "duration": 211,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_019",
+      "duration": 210,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_020",
+      "duration": 210,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "map",
+      "map": "CeladonCity",
+      "x": 48,
+      "y": 16,
+      "dx": -1,
+      "dy": 0,
+      "pan_frames": 1280,
+      "avatar": "player",
+      "ground": "city",
+      "ground_speed": 1,
+      "avatar_x": 208,
+      "avatar_y": 80,
+      "avatar_motion": "none",
+      "duration": 16,
+      "fade_in": 16,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_021",
+      "duration": 221,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_022",
+      "duration": 221,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_023",
+      "duration": 221,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_024",
+      "duration": 221,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "wait",
+      "duration": 51,
+      "button": false,
+      "clear_text": true
+    },
+    {
+      "kind": "map",
+      "map": "SaffronCity",
+      "x": 39,
+      "y": 5,
+      "dx": 0,
+      "dy": 1,
+      "pan_frames": 1280,
+      "avatar": "player",
+      "ground": "city",
+      "ground_speed": 1,
+      "avatar_x": 208,
+      "avatar_y": 80,
+      "avatar_motion": "none",
+      "duration": 16,
+      "fade_in": 16,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_025",
+      "duration": 211,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_026",
+      "duration": 210,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_027",
+      "duration": 210,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:BLASTOISE",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [],
+      "ring_mode": "affine",
+      "ring_affine_from": 0,
+      "ring_affine_to": 0,
+      "duration": 40,
+      "fade_in": 16,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:BLASTOISE",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [],
+      "ring_mode": "affine",
+      "ring_affine_from": 0,
+      "ring_affine_to": 0,
+      "duration": 8,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:BLASTOISE",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "blastoise_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "affine",
+      "ring_affine_from": 0,
+      "ring_affine_to": 0,
+      "duration": 4,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:BLASTOISE",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "blastoise_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "blastoise_2",
+          "x": 120,
+          "y": 32,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "affine",
+      "ring_affine_from": 0,
+      "ring_affine_to": 0,
+      "duration": 4,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:BLASTOISE",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "blastoise_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "blastoise_2",
+          "x": 120,
+          "y": 32,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "affine",
+      "ring_affine_from": 16,
+      "ring_affine_to": 256,
+      "duration": 16,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:BLASTOISE",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "blastoise_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "blastoise_2",
+          "x": 120,
+          "y": 32,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "scale",
+      "ring_affine_from": 256,
+      "ring_affine_to": 256,
+      "duration": 32,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:BLASTOISE",
+      "backdrop": "ball",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "BLASTOISE",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "blastoise_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "blastoise_2",
+          "x": 120,
+          "y": 32,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "scale",
+      "ring_affine_from": 256,
+      "ring_affine_to": 256,
+      "duration": 128,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:BLASTOISE",
+      "backdrop": "ball",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "blastoise_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "blastoise_2",
+          "x": 120,
+          "y": 32,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "scale",
+      "ring_affine_from": 256,
+      "ring_affine_to": 256,
+      "duration": 16,
+      "fade_in": 0,
+      "fade_out": 16
+    },
+    {
+      "kind": "map",
+      "map": "Route17",
+      "x": 7,
+      "y": 43,
+      "dx": 0,
+      "dy": 1,
+      "pan_frames": 1280,
+      "avatar": "rival",
+      "ground": "grass",
+      "ground_speed": 0,
+      "avatar_x": 208,
+      "avatar_y": 80,
+      "avatar_motion": "enter_bottom",
+      "duration": 16,
+      "fade_in": 16,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_028",
+      "duration": 331,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_029",
+      "duration": 331,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_030",
+      "duration": 331,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "map",
+      "map": "FuchsiaCity",
+      "x": 28,
+      "y": 5,
+      "dx": 0,
+      "dy": 1,
+      "pan_frames": 1280,
+      "avatar": "rival",
+      "ground": "grass",
+      "ground_speed": 0,
+      "avatar_x": 208,
+      "avatar_y": 80,
+      "avatar_motion": "none",
+      "duration": 16,
+      "fade_in": 16,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_031",
+      "duration": 221,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_032",
+      "duration": 221,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_033",
+      "duration": 221,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_034",
+      "duration": 221,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "wait",
+      "duration": 52,
+      "button": false,
+      "clear_text": true
+    },
+    {
+      "kind": "map",
+      "map": "CinnabarIsland",
+      "x": 13,
+      "y": 17,
+      "dx": 0,
+      "dy": -1,
+      "pan_frames": 1280,
+      "avatar": "rival",
+      "ground": "grass",
+      "ground_speed": 0,
+      "avatar_x": 208,
+      "avatar_y": 80,
+      "avatar_motion": "none",
+      "duration": 16,
+      "fade_in": 16,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_041",
+      "duration": 210,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_035",
+      "duration": 210,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_036",
+      "duration": 211,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:PIKACHU",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [],
+      "ring_mode": "affine",
+      "ring_affine_from": 0,
+      "ring_affine_to": 0,
+      "duration": 40,
+      "fade_in": 16,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:PIKACHU",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [],
+      "ring_mode": "affine",
+      "ring_affine_from": 0,
+      "ring_affine_to": 0,
+      "duration": 8,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:PIKACHU",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "pikachu_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "affine",
+      "ring_affine_from": 0,
+      "ring_affine_to": 0,
+      "duration": 4,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:PIKACHU",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "pikachu_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "pikachu_2",
+          "x": 120,
+          "y": 32,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "affine",
+      "ring_affine_from": 0,
+      "ring_affine_to": 0,
+      "duration": 4,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:PIKACHU",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "pikachu_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "pikachu_2",
+          "x": 120,
+          "y": 32,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "affine",
+      "ring_affine_from": 16,
+      "ring_affine_to": 256,
+      "duration": 16,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:PIKACHU",
+      "backdrop": "ring",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "pikachu_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "pikachu_2",
+          "x": 120,
+          "y": 32,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "scale",
+      "ring_affine_from": 256,
+      "ring_affine_to": 256,
+      "duration": 32,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:PIKACHU",
+      "backdrop": "ball",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "PIKACHU",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "pikachu_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "pikachu_2",
+          "x": 120,
+          "y": 32,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "scale",
+      "ring_affine_from": 256,
+      "ring_affine_to": 256,
+      "duration": 128,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "mon",
+      "sprite": "species:PIKACHU",
+      "backdrop": "ball",
+      "x": 120,
+      "y": 48,
+      "scale_from": 100,
+      "scale_to": 100,
+      "ring_from": 100,
+      "ring_to": 100,
+      "ring_y": 80,
+      "cry_species": "none",
+      "cry_frame": 0,
+      "layers": [
+        {
+          "sprite": "pikachu_1",
+          "x": 120,
+          "y": 40,
+          "scale": 100,
+          "replace": true
+        },
+        {
+          "sprite": "pikachu_2",
+          "x": 120,
+          "y": 32,
+          "scale": 100,
+          "replace": true
+        }
+      ],
+      "ring_mode": "scale",
+      "ring_affine_from": 256,
+      "ring_affine_to": 256,
+      "duration": 16,
+      "fade_in": 0,
+      "fade_out": 16
+    },
+    {
+      "kind": "map",
+      "map": "Route21_North",
+      "x": 8,
+      "y": 20,
+      "dx": 0,
+      "dy": -1,
+      "pan_frames": 1280,
+      "avatar": "player",
+      "ground": "grass",
+      "ground_speed": 1,
+      "avatar_x": 208,
+      "avatar_y": 80,
+      "avatar_motion": "exit_left",
+      "duration": 16,
+      "fade_in": 16,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_037",
+      "duration": 221,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_040",
+      "duration": 221,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_038",
+      "duration": 221,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "staff",
+      "page": "native_039",
+      "duration": 221,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "wait",
+      "duration": 52,
+      "button": false,
+      "clear_text": true
+    },
+    {
+      "kind": "closing",
+      "screen": "copyright",
+      "wait": false,
+      "duration": 224,
+      "fade_in": 16,
+      "fade_out": 0
+    },
+    {
+      "kind": "closing",
+      "screen": "the_end",
+      "wait": false,
+      "duration": 240,
+      "fade_in": 0,
+      "fade_out": 0
+    },
+    {
+      "kind": "wait",
+      "duration": 600,
+      "button": true,
+      "clear_text": false
+    }
+  ]
+}

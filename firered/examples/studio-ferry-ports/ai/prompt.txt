@@ -1,0 +1,1 @@
+把既有渡轮目的地3改成新港口场景，沿用原作编号和船票剧情。恰好两个操作：map.create 创建 Studio_AI_FerryHarbor，template=PalletTown、width=12、height=10、fill=12289；ferry.port 的 target="3"，changes={name:"AI HARBOR",map:"Studio_AI_FerryHarbor",x:4,y:6}。不改其他港口、脚本或素材，不写文件。

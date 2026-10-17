@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "preview_validated": true,
+  "isolated_save_verified": true,
+  "source_species_files_unchanged": true,
+  "scope": "Actual Studio worker creates two species, a move and growth in one proposal; exact requested values and references checked, proposal saved unchanged to isolated fixture. Runtime mechanics covered separately by studio-growth-creation-batch."
+}

@@ -1,0 +1,51 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "scope": "Authored credits-map camera keyframes, linear world-space movement and nearest-neighbor zoom; manual/actual Codex editing, isolated persistence and native playback.",
+  "features": [
+    "Optional up to32 ordered frame/cx/cy/zoom keys",
+    "Legacy fixed-speed map shots preserved with missing/empty track",
+    "25..400 percent camera zoom and negative world-center sampling",
+    "Shot clock continues across staff/wait and holds last key",
+    "Manual add/edit/delete/clear and undo/save/reload",
+    "Actual Codex complete timeline proposal preserving pending manual parameters",
+    "Native map drawing, staff/avatar overlays, skip and field return"
+  ],
+  "verification": {
+    "backend_tests": 15,
+    "compiled_runtime_tests": 9,
+    "compared_frames": 309,
+    "legacy_frames": 39,
+    "ai_frames": 135,
+    "manual_frames": 135,
+    "checked_pixels_per_frame": 38400,
+    "actual_codex_operations": 1
+  },
+  "evidence": [
+    "firered/examples/studio-credits-camera/ai/report.json",
+    "firered/examples/studio-credits-camera/browser/report.json",
+    "firered/examples/studio-credits-camera/runtime-legacy/report.json",
+    "firered/examples/studio-credits-camera/runtime-ai/report.json",
+    "firered/examples/studio-credits-camera/runtime-manual/report.json",
+    "firered/examples/studio-credits-camera/main/report.json",
+    "firered/examples/studio-credits-camera/smoke/report.json",
+    "firered/examples/studio-credits-camera/backend-verified.log",
+    "firered/examples/studio-credits-camera/timeline-regression.log",
+    "firered/examples/studio-credits-camera/build.log"
+  ],
+  "limits": [
+    "Piecewise linear camera authoring, not complete original-ROM loader/camera/fade-task parity.",
+    "Actor/ground/text overlays remain screen-space; no camera-space NPC animation or general scene graph.",
+    "Editor timeline preview still reads saved map/text/art resources; no current unsaved map/art composition or Codex image attachment added in this stage.",
+    "World center may sample repeating map borders; keyframe centers intentionally are not limited to walkable map cells.",
+    "Actual AI and manual diagnostic timelines were saved only in owned disposable projects. Main test blocks all game-content saves."
+  ],
+  "source_sha256": {
+    "firered/tools/studio_credits_timeline.py": "accaf07229f119c06b155faaf9a67a760fac975e91364ec7dd6808f8c3a4848e",
+    "firered/tools/studio_credits_timeline_preview.py": "cb76a6c7d332ccc204be582dc0847d683169e3b395f30d09c87e492bfeb26733",
+    "firered/crates/firered-app/src/credits_timeline.rs": "25f4ab93f02e642185419df9f4c05bd1071dd3772f86688357acb693b5eec8b2",
+    "firered/crates/firered-web/web/studio/credits-timeline-editor.js": "f0baa0115bf81b44f3d0b708f24540cb50dbb12187fc188c4b644add5a7a2d0c"
+  },
+  "local_url": "http://127.0.0.1:8081/studio/",
+  "deployed": false
+}

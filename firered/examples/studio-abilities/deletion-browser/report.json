@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "scope": "Isolated real HTTP preview/apply/undo/reload/save retirement, retained definition and hidden catalog",
+  "errors": []
+}

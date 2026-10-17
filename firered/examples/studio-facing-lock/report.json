@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "native_tests": 4,
+  "movement_regression_tests": 3,
+  "editor_tests": 1,
+  "web_debug_build": true,
+  "reference": "https://raw.githubusercontent.com/pret/pokefirered/master/src/event_object_movement.c",
+  "scope": "Native IndigoPlateau push sequence parsed and executed for player and NPC; locked facing during displacement, cross-task retention, unlock and map-entry reset, manual walking while locked, all extracted action names recognized. No full campaign or visual screenshot comparison."
+}

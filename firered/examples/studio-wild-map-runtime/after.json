@@ -1,0 +1,81 @@
+{
+  "anim": true,
+  "bag": [],
+  "bike": false,
+  "boxed": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "coins": 200,
+  "dex": [
+    1,
+    0
+  ],
+  "dir": "right",
+  "evo": null,
+  "flags": [],
+  "flash": false,
+  "hof": 0,
+  "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+  "ledges": 0,
+  "locked": false,
+  "locked_all": false,
+  "map": "Custom_Runtime_Grassland",
+  "mid": null,
+  "mode": "overworld",
+  "money": 3000,
+  "moving": false,
+  "npcs": [],
+  "party": [
+    {
+      "hp": 261,
+      "id": 6,
+      "item": null,
+      "lv": 100,
+      "max": 266,
+      "moves": [
+        "SCRATCH"
+      ],
+      "sp": "CHARIZARD"
+    }
+  ],
+  "pc": [
+    14,
+    0,
+    0
+  ],
+  "picked": 0,
+  "px": 64.0,
+  "py": 48.0,
+  "rematches": 0,
+  "repel": 0,
+  "riding": false,
+  "rng": 2008032379,
+  "rng_calls": 14,
+  "safari": [
+    0,
+    0
+  ],
+  "script": null,
+  "script_pos": null,
+  "shoes": false,
+  "steps": 1,
+  "tid": 3932295394,
+  "trainers": 0,
+  "tspeed": 1,
+  "vss": 0,
+  "x": 4,
+  "y": 3
+}
