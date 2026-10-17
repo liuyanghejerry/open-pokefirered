@@ -1,0 +1,10 @@
+test_atomic_rollback_with_staff_pages (test_studio_credits_scenes.ScenesTests.test_atomic_rollback_with_staff_pages) ... ok
+test_empty_and_bad_parameters (test_studio_credits_scenes.ScenesTests.test_empty_and_bad_parameters) ... ok
+test_native_defaults_and_repeated_cycle (test_studio_credits_scenes.ScenesTests.test_native_defaults_and_repeated_cycle) ... ok
+test_preview_poses_clipping_and_input_bounds (test_studio_credits_scenes.ScenesTests.test_preview_poses_clipping_and_input_bounds) ... ok
+test_replace_patch_context_save_and_conflict (test_studio_credits_scenes.ScenesTests.test_replace_patch_context_save_and_conflict) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.050s
+
+OK

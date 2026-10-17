@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "preview_only": true,
+  "operations": 8,
+  "drafts": 5,
+  "material_trim": {
+    "version": 1,
+    "source": "9c6c3b35b5578cea84828fddb936e23a62cefa31383aba4096ffeb4a6a9d965b",
+    "secondary_count": 0,
+    "tile_count": 984
+  }
+}

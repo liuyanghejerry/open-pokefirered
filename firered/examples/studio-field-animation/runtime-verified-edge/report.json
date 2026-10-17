@@ -1,0 +1,24 @@
+{
+  "passed": true,
+  "mode": "edge",
+  "supplied_plan_unchanged": false,
+  "source_assets_unchanged": true,
+  "config": {
+    "toss_frames": 180,
+    "hold_frames": 0,
+    "mon_speed": 64,
+    "scroll_speed": 0,
+    "mon_stop_x": 120,
+    "mon_y": 80,
+    "outdoor_top": 79,
+    "outdoor_bottom": 80,
+    "outdoor_center": 79,
+    "open_x_speed": 64,
+    "open_y_speed": 32,
+    "close_y_speed": 32,
+    "indoor_top": 0,
+    "indoor_bottom": 1,
+    "banner_speed": 32
+  },
+  "scope": "Actual saved config: exact derived stage durations, selected party member, five-pose toss drawing, overlay completion, full window/streak pixels, Teleport/Dig handoff. Edge mode deliberately changes saved config for zero/large timing guards."
+}

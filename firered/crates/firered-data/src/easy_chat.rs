@@ -55,6 +55,21 @@ pub struct Group {
     pub alphabetical_order: Vec<u16>,
     pub enabled: Vec<bool>,
     pub species_keys: Vec<Option<String>>,
+    #[serde(default)]
+    pub availability: Option<String>,
+    #[serde(default)]
+    pub hidden_words: Vec<usize>,
+    #[serde(skip)]
+    pub native_words: Vec<String>,
+    #[serde(skip)]
+    aliases: std::collections::BTreeMap<String, usize>,
+}
+
+impl Group {
+    pub fn visible(&self, seen: bool, league: bool, national: bool) -> bool {
+        let default = match self.id.as_str() { "POKEMON"=>"seen", "POKEMON2"|"POKEMON_2"=>"national", "EVENTS"|"MOVE_1"|"MOVE_2"=>"league", "TRENDY_SAYING"=>"hidden", _=>"always" };
+        match self.availability.as_deref().unwrap_or(default) { "always"=>true, "seen"=>seen, "league"=>league, "national"=>national, _=>false }
+    }
 }
 
 /// Full1813-ID vocabulary, independent of the current writer unlock state.
@@ -82,10 +97,48 @@ pub fn alphabet_keyboard() -> &'static AlphabetKeyboard {
     KEY.get_or_init(|| serde_json::from_str(KEYBOARD).expect("native Easy Chat keyboard"))
 }
 
+fn apply_authored_groups(groups: &mut Vec<Group>,raw:&str) {
+    #[derive(serde::Deserialize)]
+    struct Edit { name:String, words:Vec<String>, availability:String, hidden_words:Vec<usize> }
+    #[derive(serde::Deserialize)]
+    struct Edits { #[serde(default)] group_ids:std::collections::BTreeMap<String,u8>, groups:std::collections::BTreeMap<String,Edit>, aliases:std::collections::BTreeMap<String,std::collections::BTreeMap<String,usize>> }
+    for group in groups.iter_mut() { group.native_words=group.words.clone(); }
+    let edits:Edits=serde_json::from_str(raw).expect("Studio Easy Chat edits");
+    let mut authored:Vec<_>=edits.groups.into_iter().collect();
+    authored.sort_by_key(|(id,_)|groups.iter().position(|g|g.id==*id||id=="POKEMON2"&&g.id=="POKEMON_2").map(|i|i as u8).or_else(||edits.group_ids.get(id).copied()).unwrap_or(255));
+    for (id,edit) in authored {
+        let id=if id=="POKEMON2" {"POKEMON_2".to_owned()}else{id};
+        let index=if let Some(i)=groups.iter().position(|g|g.id==id){i}else{
+            let native_id=edits.group_ids.get(&id).copied().unwrap_or_else(||u8::try_from(groups.len()).expect("Studio Easy Chat group count"));
+            assert_eq!(native_id as usize,groups.len(),"Authored Easy Chat groups must preserve their assigned slots");
+            assert!(native_id<128,"Easy Chat group ID exceeds native seven-bit field");
+            groups.push(Group{native_id,id,name:String::new(),num_words:0,enabled_words:0,words:vec![],word_ids:vec![],alphabetical_order:vec![],enabled:vec![],species_keys:vec![],availability:None,hidden_words:vec![],native_words:vec![],aliases:Default::default()});groups.len()-1
+        };
+        let g=&mut groups[index];let edited_len=edit.words.len();assert!(edited_len<=512,"Easy Chat word limit");
+        g.name=edit.name;g.availability=Some(edit.availability);g.hidden_words=edit.hidden_words;
+        // Native mail IDs remain readable even when an authored writer hides
+        // its trailing entries. Never truncate their identity table.
+        let mut words=edit.words;
+        if words.len()<g.native_words.len(){words.extend_from_slice(&g.native_words[words.len()..]);}
+        let original_len=g.word_ids.len();
+        let next=g.word_ids.iter().map(|id|id&0x1ff).max().map_or(0,|v|v+1);
+        for at in g.word_ids.len()..words.len(){let value=next+u16::try_from(at-original_len).unwrap();assert!(value<512);let id=(u16::from(g.native_id)<<9)|value;assert_ne!(id,0xffff,"Easy Chat empty-word sentinel is reserved");g.word_ids.push(id);}
+        g.words=words;g.num_words=g.words.len();g.species_keys.resize(g.num_words,None);
+        g.enabled=(0..g.num_words).map(|i|i<edited_len&&!g.hidden_words.contains(&i)).collect();
+        g.enabled_words=g.enabled.iter().filter(|v|**v).count();
+        g.alphabetical_order=g.word_ids.clone();g.alphabetical_order.sort_by(|a,b|{
+            let ai=g.word_ids.iter().position(|v|v==a).unwrap();let bi=g.word_ids.iter().position(|v|v==b).unwrap();g.words[ai].cmp(&g.words[bi])
+        });
+    }
+    for g in groups {g.aliases=edits.aliases.get(&g.id).or_else(||if g.id=="POKEMON_2"{edits.aliases.get("POKEMON2")}else{None}).cloned().unwrap_or_default();}
+}
+
 impl WordDb {
     pub fn load() -> Self {
-        let groups: Vec<Group> =
+        let mut groups: Vec<Group> =
             serde_json::from_str(WORDS).expect("native easy_chat groups parse");
+        assert_eq!(groups.iter().map(|g|g.word_ids.len()).sum::<usize>(),1813,"native vocabulary IDs");
+        apply_authored_groups(&mut groups,include_str!("../../../assets/editor/easy-chat.json"));
         let mut locations = std::collections::HashMap::new();
         let mut species = std::collections::HashMap::new();
         for (gi, group) in groups.iter().enumerate() {
@@ -98,7 +151,7 @@ impl WordDb {
                 }
             }
         }
-        assert_eq!(locations.len(), 1813);
+        assert!(locations.len() >= 1813);
         Self {
             groups,
             locations,
@@ -111,6 +164,13 @@ impl WordDb {
         static SHARED: std::sync::OnceLock<WordDb> = std::sync::OnceLock::new();
         SHARED.get_or_init(WordDb::load)
     }
+
+    /// Old mail stores printed strings, so changed labels retain their original slot.
+    pub fn find_word(&self, word: &str) -> Option<(usize, usize)> {
+        self.groups.iter().enumerate().find_map(|(gi,g)| g.words.iter().position(|w| w==word).map(|wi|(gi,wi)))
+            .or_else(|| self.groups.iter().enumerate().find_map(|(gi,g)| g.aliases.get(word).copied().filter(|wi| *wi<g.words.len()).map(|wi|(gi,wi))))
+    }
+
     pub fn groups(&self) -> &[Group] {
         &self.groups
     }
@@ -141,6 +201,10 @@ impl WordDb {
         if national {
             groups.push(0);
         }
+        groups.retain(|&i| self.groups[i].availability.is_none() || self.groups[i].visible(seen_any,game_clear,national));
+        for (i,g) in self.groups.iter().enumerate(){
+            if g.availability.is_some() && g.visible(seen_any,game_clear,national) && !groups.contains(&i){groups.push(i);}
+        }
         groups
     }
     /// Native GetUnlockedWordsInECGroup. `seen` takes a native species number;
@@ -153,6 +217,9 @@ impl WordDb {
             .iter()
             .copied()
             .filter(|&id| {
+                let Some(&(gi,wi))=self.locations.get(&id) else{return false;};
+                if self.groups[gi].hidden_words.contains(&wi) || !self.groups[gi].enabled[wi] && self.groups[gi].availability.is_some(){return false;}
+                if info.availability.as_deref()==Some("always"){return info.enabled[wi];}
                 let index = id & 0x1ff;
                 match group {
                     21 => seen(index),
@@ -210,6 +277,20 @@ impl WordDb {
             }
             at += count;
         }
+        // Original raw ordering/duplicate clusters remain byte-for-byte for
+        // untouched groups. Explicit edits and new groups supply their own
+        // labels and IDs to the matching letter instead of stale raw slots.
+        let authored:Vec<_>=selectable_groups.iter().copied().filter(|&g|self.groups.get(g).is_some_and(|g|g.availability.is_some())).collect();
+        if !authored.is_empty(){
+            words.retain(|id|!authored.contains(&usize::from(id>>9)));
+            for group in authored{
+                words.extend(self.unlocked_words(group,&seen).into_iter().filter(|&id|{
+                    let first=self.word(id).and_then(|word|word.chars().next()).unwrap_or(' ');
+                    let bucket=if first.is_ascii_alphabetic(){(first.to_ascii_uppercase()as u8-b'A')as usize}else{26};bucket==letter
+                }));
+            }
+            words.sort_by(|a,b|self.word(*a).cmp(&self.word(*b)).then(a.cmp(b)));
+        }
         words
     }
 }
@@ -228,16 +309,19 @@ pub fn window() -> &'static [u8] {
 /// The port has the table's contents in the easy-chat MOVE groups
 /// (`sEasyChatGroup_Move_1/_2` are generated from the same names), so the
 /// lookup strips the separators from both sides and hands back the ROM's own
-/// spelling; an unknown identifier comes back unchanged.
+/// spelling; an unknown identifier comes back unchanged. A nonempty authored
+/// display override is checked first, without renaming identifiers or the word bank.
 pub fn move_display_name(identifier: &str) -> &str {
     if let Some(label)=crate::Pokedex::shared().move_(identifier).and_then(|m|m.display_name.as_deref()).filter(|s|!s.is_empty()) {return label;}
+    if let Some(display)=crate::Pokedex::shared().move_(identifier).and_then(|m|m.display.as_deref()).filter(|s|!s.is_empty()){return display;}
     static MAP: std::sync::OnceLock<std::collections::HashMap<String, String>> =
         std::sync::OnceLock::new();
     let map = MAP.get_or_init(|| {
-        let db = WordDb::load();
+        // Printed phrase edits must not change native move identifier lookup.
+        let native_groups:Vec<Group>=serde_json::from_str(WORDS).expect("native move names");
         let mut map = std::collections::HashMap::new();
         for group in ["MOVE_1", "MOVE_2"] {
-            for word in db.group(group).map(|g| g.words.as_slice()).unwrap_or(&[]) {
+            for word in native_groups.iter().find(|g|g.id==group).map(|g|g.words.as_slice()).unwrap_or(&[]) {
                 map.insert(move_key(word), word.clone());
             }
         }
@@ -414,5 +498,28 @@ mod tests {
             }
         }
         assert_eq!(counts, [44, 8]);
+    }
+}
+
+
+#[cfg(test)]mod authored_identity_tests{
+    use super::*;
+    fn native()->Vec<Group>{serde_json::from_str(WORDS).unwrap()}
+    #[test]fn relabel_and_append_preserve_original_word_ids_and_native_spellings(){
+        let mut groups=native();let slot=groups.iter().position(|g|g.id=="STATUS").unwrap();
+        let ids=groups[slot].word_ids.clone();let original=groups[slot].words.clone();let mut words=original.clone();words[7]="DRAFT WORD".into();words.push("APPENDED WORD".into());
+        let raw=serde_json::json!({"groups":{"STATUS":{"name":"STATUS","words":words,"availability":"always","hidden_words":[8]}},"aliases":{}});
+        apply_authored_groups(&mut groups,&raw.to_string());let g=&groups[slot];
+        assert_eq!(&g.word_ids[..ids.len()],ids.as_slice());assert_eq!(g.native_words,original);assert_eq!(g.words[7],"DRAFT WORD");assert!(!g.enabled[8]);
+        assert_eq!(g.word_ids.len(),ids.len()+1);assert!(!ids.contains(g.word_ids.last().unwrap()));
+    }
+    #[test]fn new_alphabetically_earlier_group_does_not_renumber_saved_custom_ids(){
+        let mut groups=native();let raw=serde_json::json!({"group_ids":{"ZZ_OLD":22,"AA_NEW":23},"groups":{"AA_NEW":{"name":"NEW","words":["NEW"],"availability":"always","hidden_words":[]},"ZZ_OLD":{"name":"OLD","words":["OLD"],"availability":"always","hidden_words":[]}},"aliases":{}});
+        apply_authored_groups(&mut groups,&raw.to_string());assert_eq!(groups[22].id,"ZZ_OLD");assert_eq!(groups[22].word_ids,[22<<9]);assert_eq!(groups[23].id,"AA_NEW");assert_eq!(groups[23].word_ids,[23<<9]);
+        let mut db=WordDb::load();db.groups=groups;
+        for gi in [22,23]{for (wi,&id)in db.groups[gi].word_ids.iter().enumerate(){db.locations.insert(id,(gi,wi));}}
+        assert_eq!(db.alphabetical_words(14,&[22,23],|_|false),[22<<9]);
+        assert_eq!(db.alphabetical_words(13,&[22,23],|_|false),[23<<9]);
+
     }
 }

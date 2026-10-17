@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "operations": 8,
+  "scope": "Actual Codex copies/recolors/paints/binds both full field-move tile banks and 32x10 layouts; exact proposal saved in isolation. Runtime checked separately."
+}

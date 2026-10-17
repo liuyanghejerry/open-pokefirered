@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": true,
+  "scope": "Saved text + dialogue template + NPC creation/binding, actual game input, facing, lock/release and screenshots"
+}

@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Real native copy backend for both indexed UI banks; manual binding, palette preview selection, tile deletion guard, undo, validated mocked save and reload. User assets unchanged."
+}

@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "schema": "palette remains bank 0; extra_palettes holds up to 12 additional banks; tiles.palette_index selects a bank; sprites keep bank 0",
+  "evidence": [
+    "5 native metatile backend tests pass including whole-house exact mounted pixels",
+    "10 content regression tests pass",
+    "Actual browser house canvas matches all native pixels; palette selection/edit/undo passes; house screenshot reviewed"
+  ],
+  "remaining": "",
+  "runtime_evidence": "runtime/report.json",
+  "ai_evidence": "../studio-ai-house/report.json"
+}

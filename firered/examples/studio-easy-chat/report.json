@@ -1,0 +1,21 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Native/new Easy Chat group/phrase authoring, visibility/hidden words, legacy aliases and final-batch collision guards, manual/actual Codex workflows and saved game mail composition/rendering.",
+  "source_game_data_unchanged": true,
+  "verification": {
+    "backend_tests": 18,
+    "native_data_tests": 3,
+    "native_ui_tests": 4,
+    "isolated_runtime_tests": 6,
+    "actual_codex": "ai/report.json",
+    "browser": "browser-verified/report.json",
+    "runtime": "runtime-render/report.json",
+    "current_build": "current-build/report.json"
+  },
+  "limits": [
+    "Old received mail keeps its saved literal text; reopening composition resolves historical text aliases to the current slot label.",
+    "Mon serialization tested; not all historic save-file versions or all word combinations.",
+    "Whole-game authoring goal remains incomplete."
+  ]
+}

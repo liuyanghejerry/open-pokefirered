@@ -1,0 +1,63 @@
+test_create_edit_group_save_reload_events_region_and_delete (test_studio_independent_cave.IndependentCaveTests.test_create_edit_group_save_reload_events_region_and_delete) ... ERROR
+test_direct_create_and_stale_revision_and_identity_guards (test_studio_independent_cave.IndependentCaveTests.test_direct_create_and_stale_revision_and_identity_guards) ... ok
+test_late_failure_rolls_back_source_derived_tiles_and_related_records (test_studio_independent_cave.IndependentCaveTests.test_late_failure_rolls_back_source_derived_tiles_and_related_records) ... ERROR
+
+======================================================================
+ERROR: test_create_edit_group_save_reload_events_region_and_delete (test_studio_independent_cave.IndependentCaveTests.test_create_edit_group_save_reload_events_region_and_delete)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_independent_cave.py", line 34, in test_create_edit_group_save_reload_events_region_and_delete
+    before=hashes(self.root);proposal=self.proposal()
+                                      ~~~~~~~~~~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_independent_cave.py", line 23, in proposal
+    return content.preview(dict(operations=[*art.initial_plan()['operations'],
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.op('map.create',MAP,kind='cave',width=20,height=18),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+        self.op('cave.resize',MAP,width=22,height=20),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.op('cave.border',MAP,width=2,height=1,terrain=['H#'])]))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1280, in preview
+    data['before_image']=map_preview(source,layout,data['before'] or {},before_bundles);data['image']=map_preview(source,layout,data['value'],after_bundles)
+                         ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 241, in map_preview
+    return studio_regions.draft_thumbnail(id,value,events,bundles)['image']
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_regions.py", line 184, in draft_thumbnail
+    if not isinstance(source_doc,dict) or source_doc.get('id')!=(studio.source_project(name) or 'cave:'+name):raise ValueError('洞穴源图层与地图不匹配')
+                                                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 洞穴源图层与地图不匹配
+
+======================================================================
+ERROR: test_late_failure_rolls_back_source_derived_tiles_and_related_records (test_studio_independent_cave.IndependentCaveTests.test_late_failure_rolls_back_source_derived_tiles_and_related_records)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_independent_cave.py", line 63, in test_late_failure_rolls_back_source_derived_tiles_and_related_records
+    proposal=self.proposal();before=hashes(self.root);put=studio.studio_layouts.put
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_independent_cave.py", line 23, in proposal
+    return content.preview(dict(operations=[*art.initial_plan()['operations'],
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.op('map.create',MAP,kind='cave',width=20,height=18),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+        self.op('cave.resize',MAP,width=22,height=20),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.op('cave.border',MAP,width=2,height=1,terrain=['H#'])]))
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 1280, in preview
+    data['before_image']=map_preview(source,layout,data['before'] or {},before_bundles);data['image']=map_preview(source,layout,data['value'],after_bundles)
+                         ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 241, in map_preview
+    return studio_regions.draft_thumbnail(id,value,events,bundles)['image']
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_regions.py", line 184, in draft_thumbnail
+    if not isinstance(source_doc,dict) or source_doc.get('id')!=(studio.source_project(name) or 'cave:'+name):raise ValueError('洞穴源图层与地图不匹配')
+                                                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 洞穴源图层与地图不匹配
+
+----------------------------------------------------------------------
+Ran 3 tests in 40.781s
+
+FAILED (errors=2)

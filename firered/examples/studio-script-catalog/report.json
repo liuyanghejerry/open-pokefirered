@@ -1,0 +1,18 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Expose nine exported supported script commands missing native invocation samples; common manual/AI catalog, guarded arities/labels and correct setorcopyvar immediate-versus-variable execution.",
+  "verification": {
+    "backend_tests": 9,
+    "compiled_runtime_tests": 2,
+    "actual_codex": "ai/report.json",
+    "browser": "browser/report.json",
+    "runtime": "runtime/report.json",
+    "current_build": "current-build/report.json"
+  },
+  "test_content_not_added_to_source": true,
+  "limits": [
+    "All 151 declared commands exposed; this scoped runtime verifies nine omitted commands, not every command or native story.",
+    "Currency script operands above 65535 still need a wider numeric parser and runtime verification."
+  ]
+}

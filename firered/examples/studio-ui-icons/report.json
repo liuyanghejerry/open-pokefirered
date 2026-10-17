@@ -1,0 +1,20 @@
+{
+  "complete": true,
+  "backend_tests": 3,
+  "scope": "Six native icon families editable through manual and AI bindings. Actual AI plan saved unchanged and compiled; party/type/keypad frame renderers and caught marker in numerical dex list checked. Native full-party status overlap regression and current browser smoke pass.",
+  "remaining": [],
+  "browser": "browser/report.json",
+  "actual_ai": "ai/report.json",
+  "native_decoder_tests": 1,
+  "runtime": "runtime-v2/report.json",
+  "party_scene_regression": {
+    "passed": 7,
+    "ignored": 1,
+    "log": "../../target/ui-art-party-tests-v2.log",
+    "fixes": [
+      "Native status sheet uses sequential frames, not eight columns",
+      "Status OBJ rendered above slot text"
+    ]
+  },
+  "current_build": "current-build/report.json"
+}

@@ -1,0 +1,18 @@
+locator.click: Timeout 90000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Custom_Mon_Gift', exact: true })[22m
+
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_draft_context_browser.cjs:8:143 {
+  log: [
+    "  - waiting for getByRole('button', { name: 'Custom_Mon_Gift', exact: true })"
+  ],
+  name: 'TimeoutError'
+}
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_draft_context_browser.py", line 29, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_draft_context_browser.py", line 22, in main
+    port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools/test_studio_draft_context_browser.cjs')],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_DRAFT_CONTEXT_OUTPUT':str(out)});assert result.returncode==0
+                                                                                                                                                                                                                                                    ^^^^^^^^^^^^^^^^^^^^
+AssertionError

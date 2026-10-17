@@ -1,0 +1,5 @@
+读取当前工具和训练师模板 YOUNGSTER_BEN，生成方案，不写文件。
+创建训练师 Custom_AI_Portrait，显示名 ALEX，队伍只有一只等级 12、IV 0 的 PIKACHU，招式为 THUNDER_SHOCK。
+先用 assets.copy-resource 将 YOUNGSTER_BEN 的训练师立绘（读取 resources.cards 确认）复制到新素材集 battle_portrait，精灵标识 hiker；再用 trainer.bind-art 绑定这张副本。
+绑定后再用 record.patch 将 money_mult 改为 9。四项放在同一方案中。
+不要创建地图、NPC 或生成新图片，不要修改原素材，不要改动任何其他训练师。

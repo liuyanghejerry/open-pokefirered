@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Real worker patches native trainer display name and native move animation, unchanged plan saves atomically in isolation; identities and all other record fields preserved, native animation restoration source retained. Runtime evidence separate."
+}

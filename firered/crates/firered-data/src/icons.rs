@@ -102,6 +102,8 @@ impl IconDb {
         for (dir, off) in &backs {
             offsets.insert(format!("BACK:{}", dir), *off);
         }
+        #[cfg(feature="studio-preview")]
+        crate::studio_preview_resources::apply_icon_templates(&mut offsets);
         Self { offsets,preview:None,sources:BTreeMap::new() }
     }
 
@@ -118,6 +120,15 @@ impl IconDb {
             if image.is_some()||preview.owns_species(species){return image;}
         }
         crate::studio_graphics::image(kind,species,frame)
+    }
+    /// Authored art only; native callers can retain their original indexed
+    /// sheets and palettes when no replacement is bound.
+    pub fn battle_override(&self,species:&str,back:bool)->Option<&[u8]>{
+        let kind=if back {"battle_back"} else {"battle_front"};
+        if let Some(image)=self.bound_image(kind,species,0){return Some(image);}
+        let data=Pokedex::shared().species(species)?;
+        let key=if back {data.back_sprite.as_deref()} else {data.front_sprite.as_deref()}?;
+        crate::studio_species_art::frame(key,64,0)
     }
 
     /// Process-wide default instance (dex-keyed sheets), so render paths
@@ -137,6 +148,9 @@ impl IconDb {
     /// Sheets without a second frame repeat frame 0.
     pub fn icon_frame(&self, species: &str, frame: usize) -> Option<&[u8]> {
         if let Some(image)=self.bound_image("species_icon",species,frame) {return Some(image)}
+        if let Some(key) = Pokedex::shared().species(species).and_then(|s| s.icon_sprite.as_deref()) {
+            if let Some(pixels) = crate::studio_species_art::frame(key,32,frame.min(1)) { return Some(pixels); }
+        }
         let species=self.graphics_source(species);
         let frame = frame.min(1);
         if species == "EGG" {
@@ -157,6 +171,9 @@ impl IconDb {
     /// forms live in unown_front(); castform has no front sheet.
     pub fn front(&self, species: &str) -> Option<&[u8]> {
         if let Some(image)=self.bound_image("battle_front",species,0) {return Some(image)}
+        if let Some(key) = Pokedex::shared().species(species).and_then(|s| s.front_sprite.as_deref()) {
+            if let Some(pixels) = crate::studio_species_art::frame(key,64,0) { return Some(pixels); }
+        }
         let species=self.graphics_source(species);
         if species == "UNOWN" {
             return None;
@@ -176,6 +193,9 @@ impl IconDb {
     /// graphics/pokemon/<species>/back.png top frame).
     pub fn back(&self, species: &str) -> Option<&[u8]> {
         if let Some(image)=self.bound_image("battle_back",species,0) {return Some(image)}
+        if let Some(key) = Pokedex::shared().species(species).and_then(|s| s.back_sprite.as_deref()) {
+            if let Some(pixels) = crate::studio_species_art::frame(key,64,0) { return Some(pixels); }
+        }
         let species=self.graphics_source(species);
         if species == "UNOWN" {
             return None;
@@ -196,7 +216,7 @@ impl IconDb {
         if let Some(image)=self.bound_image("battle_front",species,0){return Some(std::borrow::Cow::Borrowed(image))}
         let species=self.graphics_source(species);
         if species == "UNOWN" {
-            Self::unown_front(crate::unown::unown_letter(personality)).map(std::borrow::Cow::Borrowed)
+            self.front(species).or_else(||Self::unown_front(crate::unown::unown_letter(personality))).map(std::borrow::Cow::Borrowed)
         } else if species == "SPINDA" {
             Some(std::borrow::Cow::Owned(spinda_front(personality)))
         } else {
@@ -210,7 +230,7 @@ impl IconDb {
         if let Some(image)=self.bound_image("battle_back",species,0){return Some(image)}
         let species=self.graphics_source(species);
         if species == "UNOWN" {
-            Self::unown_back(crate::unown::unown_letter(personality))
+            self.back(species).or_else(||Self::unown_back(crate::unown::unown_letter(personality)))
         } else {
             self.back(species)
         }
@@ -243,6 +263,9 @@ impl IconDb {
         if let Some(image)=self.bound_image("species_icon",species,0){return Some(image)}
         let species=self.graphics_source(species);
         if species == "UNOWN" {
+            if let Some(key)=Pokedex::shared().species(species).and_then(|s|s.icon_sprite.as_deref()) {
+                if let Some(pixels)=crate::studio_species_art::frame(key,32,0){return Some(pixels);}
+            }
             Self::unown_icon(crate::unown::unown_letter(personality))
         } else {
             self.icon(species)

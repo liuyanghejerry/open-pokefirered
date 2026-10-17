@@ -1,0 +1,17 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "AI named selectors preserve unsaved numeric-selector manual drafts across four record families; contradictory context snapshots reject.",
+  "verification": {
+    "backend_tests": 31,
+    "real_codex": "ai/report.json",
+    "browser": "browser/report.json",
+    "current_build": "current-build/report.json"
+  },
+  "source_game_data_unchanged": true,
+  "limits": [
+    "Without existing context, mixed alias operations must still use consistent selectors.",
+    "Duplicate physical save targets still reject.",
+    "Not an exhaustive whole-game authoring completion claim."
+  ]
+}

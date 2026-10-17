@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "real_model_calls": 0,
+  "record_and_module_focus": true,
+  "species_tabs": true,
+  "npc_focus_and_close": true,
+  "region_modes": true,
+  "pixel_focus": true,
+  "loading_blocks_stale_context": true,
+  "sent_context_matches_focus": true,
+  "errors": []
+}

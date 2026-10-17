@@ -58,14 +58,22 @@ pub fn cries() -> &'static [Cry] {
     unsafe { std::mem::transmute::<&'static [crate::cries_gen::CryFile], &'static [Cry]>(CRY_FILES) }
 }
 
+fn authored_cries()->&'static [Cry]{
+    static CRIES:std::sync::OnceLock<Vec<Cry>>=std::sync::OnceLock::new();
+    CRIES.get_or_init(||crate::sfx::authored_effects().iter().filter_map(|sound|{
+        Some(Cry{species:sound.name.as_str(),cry_id:sound.id,rate:sound.rate,frames:sound.samples,bytes:sound.bytes,wav:crate::sfx::wav(&sound.label)?})
+    }).collect())
+}
+
 /// One species' cry by name (the dex name, e.g. `"CHARMANDER"`).
 pub fn cry(species: &str) -> Option<&'static Cry> {
     let species=crate::studio_species::cry_source(species);
-    crate::studio_audio::cries().iter().chain(cries()).find(|c| c.species == species)
+    let species=crate::Pokedex::shared().species(species).and_then(|s|s.cry.as_deref()).unwrap_or(species);
+    crate::studio_audio::cries().iter().chain(cries()).chain(authored_cries()).find(|c| c.species == species)
 }
 
 pub fn cry_of_id(id: u16) -> Option<&'static Cry> {
-    crate::studio_audio::cries().iter().chain(cries()).find(|c| c.cry_id == id)
+    crate::studio_audio::cries().iter().chain(cries()).chain(authored_cries()).find(|c| c.cry_id == id)
 }
 
 /// The species' name for a `gCryTable` index, for the event log's `name`
@@ -315,6 +323,11 @@ impl CryParams {
     /// FINE also unlinks at held-note end even when a release tail survives.
     /// Retail ROM probes cover all 13 modes and the static encounter roster.
     pub fn primary_link_frames(&self, cry: &Cry) -> u32 {
+        self.primary_link_view_frames(cry.view())
+    }
+
+    /// The same native channel endpoint for an instance-owned cry sample.
+    pub fn primary_link_view_frames(&self, cry: CryView<'_>) -> u32 {
         let step = u64::from(self.native_frequency(cry.rate)) * 627 * 224;
         let samples = u64::from(cry.frames.saturating_sub(1)) * (1 << 23);
         let natural = samples.div_ceil(step) as u32;

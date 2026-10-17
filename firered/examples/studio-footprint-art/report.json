@@ -1,0 +1,20 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Native/custom 16x16 monochrome footprint copy, pixel refinement, binding and original restore, manual/actual Codex authoring and caught Pokédex rendering.",
+  "verification": {
+    "backend_tests": 18,
+    "backend": "backend-verified.log",
+    "native_defaults": "native-defaults.log",
+    "actual_codex": "browser-verified/report.json",
+    "runtime": "runtime/report.json",
+    "exact_payload": "payload-equivalence.json",
+    "current_build": "current-build/report.json"
+  },
+  "test_content_not_added_to_source": true,
+  "limits": [
+    "Footprints intentionally use native monochrome opacity rather than palette color.",
+    "Real Codex test binds native species; same-batch custom species binding covered by backend save validation.",
+    "Does not establish whole-game authoring completion or arbitrary battle/animation parity."
+  ]
+}

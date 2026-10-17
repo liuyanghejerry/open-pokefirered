@@ -46,16 +46,25 @@ echo "✓ Rust compiled"
 echo ""
 
 echo "Step 2/3 — Generating JS bindings with wasm-bindgen..."
-rm -rf "$PKG_DIR"
-mkdir -p "$PKG_DIR"
+# Leave the working preview intact until all bindings and shell files exist.
+STAGING_DIR="$(mktemp -d "$WEB_DIR/.pkg-build.XXXXXX")"
+BACKUP_DIR=""
+cleanup() {
+  if [ -n "$BACKUP_DIR" ] && [ -d "$BACKUP_DIR/pkg" ] && [ ! -e "$PKG_DIR" ]; then
+    mv "$BACKUP_DIR/pkg" "$PKG_DIR"
+  fi
+  rm -rf "$STAGING_DIR"
+  if [ -n "$BACKUP_DIR" ]; then rm -rf "$BACKUP_DIR"; fi
+}
+trap cleanup EXIT
 wasm-bindgen \
   --target web \
   --no-typescript \
-  --out-dir "$PKG_DIR" \
+  --out-dir "$STAGING_DIR" \
   "$WASM_BIN"
 # Keep raw WASM for Studio's direct init(), and publish lossless gzip for Pages.
 # An empty filename and zero mtime make the gzip header reproducible.
-python3 - "$PKG_DIR/${CRATE_LIB}_bg.wasm" <<'PY'
+python3 - "$STAGING_DIR/${CRATE_LIB}_bg.wasm" <<'PY'
 import gzip
 from pathlib import Path
 import shutil
@@ -66,7 +75,15 @@ with source.open("rb") as raw, source.with_suffix(".wasm.gz").open("wb") as outp
     with gzip.GzipFile(filename="", mode="wb", fileobj=output, compresslevel=9, mtime=0) as compressed:
         shutil.copyfileobj(raw, compressed)
 PY
-cp "$WEB_DIR/index.html" "$PKG_DIR/"
+cp "$WEB_DIR/index.html" "$WEB_DIR/navigation-pointer.js" "$WEB_DIR/game-audio.js" "$STAGING_DIR/"
+for artifact in "${CRATE_LIB}.js" "${CRATE_LIB}_bg.wasm" "${CRATE_LIB}_bg.wasm.gz" index.html navigation-pointer.js game-audio.js; do
+  test -s "$STAGING_DIR/$artifact"
+done
+if [ -e "$PKG_DIR" ]; then
+  BACKUP_DIR="$(mktemp -d "$WEB_DIR/.pkg-backup.XXXXXX")"
+  mv "$PKG_DIR" "$BACKUP_DIR/pkg"
+fi
+mv "$STAGING_DIR" "$PKG_DIR"
 echo "✓ wasm-bindgen done → web/pkg/"
 echo ""
 

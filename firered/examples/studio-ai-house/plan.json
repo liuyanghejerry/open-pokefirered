@@ -1,0 +1,29 @@
+{
+  "summary": "复制完整的 5×5 真新镇住宅到 ai_house，创建 20×18 地图并在 (2,2) 放置住宅。",
+  "operations": [
+    {
+      "tool": "assets.copy-pattern",
+      "target": "ai_house",
+      "args_json": "{\"map\":\"PalletTown\",\"width\":5,\"height\":5,\"blocks\":[12929,12930,12930,12930,12931,1673,1674,1674,1674,1675,1681,1683,1682,1682,1684,1688,1689,1690,1691,1692,1696,1699,1698,1697,1700],\"name\":\"真新镇住宅\"}"
+    },
+    {
+      "tool": "map.create",
+      "target": "Custom_AI_House",
+      "args_json": "{\"template\":\"PalletTown\",\"width\":20,\"height\":18,\"fill\":12289}"
+    },
+    {
+      "tool": "map.mount",
+      "target": "Custom_AI_House",
+      "args_json": "{\"asset\":\"ai_house\"}"
+    },
+    {
+      "tool": "map.stamp",
+      "target": "Custom_AI_House",
+      "args_json": "{\"prefab\":\"ai_house:selection\",\"x\":2,\"y\":2}"
+    }
+  ],
+  "notes": [
+    "已读取当前工具及住宅预制件，使用原始 block 保留属性、颜色和尺寸；12289 即 0x3001。",
+    "四项操作已通过只读预览，未写入文件。"
+  ]
+}

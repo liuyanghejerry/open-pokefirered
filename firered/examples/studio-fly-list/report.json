@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "scope": "Fly destination list scrolls with cursor; first and last screenshots visually reviewed, selected full name/footer do not overlap; actual input selects final destination and lands at its configured map/tile.",
+  "runtime": "test.log",
+  "screenshots": [
+    "first.png",
+    "last.png"
+  ],
+  "build": "build-report.json"
+}

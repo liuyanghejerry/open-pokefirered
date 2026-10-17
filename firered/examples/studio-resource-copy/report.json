@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "test": "tools/test_studio_resource_copy_browser.cjs",
+  "scope": "Real native Bulbasaur preview copied to independent 64x64 indexed sprite draft. Every opaque RGB and transparent pixel matched; source provenance and reload verified; no project writes.",
+  "fixes": [
+    "Open a populated category for sprite-only libraries",
+    "Remember active bundle across reload with multiple local drafts"
+  ],
+  "limits": "Copies displayed image only, not undisplayed animation frames; binding remains explicit after saving."
+}

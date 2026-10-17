@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Saved branching dialogue executes YES, NO and cancel responses, applies branch-specific variables and flags, verifies their save/load persistence, reads them through authored variable/flag conditional interactions after reload and restores player control.",
+  "choice_npc": true
+}

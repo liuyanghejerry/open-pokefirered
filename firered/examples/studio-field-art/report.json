@@ -1,0 +1,86 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Eight native field-effect artwork sources exposed to manual pixel editing and actual Codex batch tools, with saved renderer consumers.",
+  "sources": [
+    "field_grass",
+    "field_dust",
+    "field_heal_ball",
+    "field_heal_monitor",
+    "field_hof_monitor",
+    "field_emotes",
+    "field_streaks_outdoors",
+    "field_streaks_indoors"
+  ],
+  "catalog_total": 128,
+  "implementation": [
+    "Lossless native copy, per-frame pixel/palette edits, bind/restore, existing frame/deletion/owner guards.",
+    "Seven packed 4bpp sources retain native palette indices and all sixteen entries, including duplicate RGB roles.",
+    "Healing ball and two monitors use independently editable palettes; index-based glow remains in the native engine.",
+    "Emote RGBA override and native frame timing preserved.",
+    "Field-move pattern tiles preserve tile order and native scrolling layout.",
+    "UI describes indexed color roles and distinguishes pattern tile IDs from temporal animation frames.",
+    "Read-only preview normalizes invisible RGB without changing indexed source data."
+  ],
+  "verification": {
+    "backend_ui_art": {
+      "passed": 5,
+      "scope": "All native icon roundtrips and binding guards plus byte-exact field indices/palettes"
+    },
+    "catalog_backend": {
+      "passed": 5,
+      "log": "../../target/field-art-catalog-v2.log",
+      "scope": "All 128 source copies and previews"
+    },
+    "native_regressions": {
+      "grass": 11,
+      "heal": 49,
+      "dust": 1,
+      "show_mon": 1,
+      "emotes": 3,
+      "ui_art_decoder": 2,
+      "scope": "Separate filtered suites; counts may overlap, not a combined unique test total."
+    },
+    "actual_codex": "ai-v2/report.json",
+    "actual_codex_operations": 24,
+    "proposal_saved_unchanged": true,
+    "visible_ink_recolored": true,
+    "saved_runtime": {
+      "passed": 6,
+      "report": "runtime-v2/report.json",
+      "coverage": [
+        "Saved index/palette and all frame getters",
+        "All five grass frames and three dust frames, including transparency",
+        "Four pictures in both healing monitors and indexed glow phases",
+        "Indoor/outdoor tile order with scroll 0 and 16",
+        "All fifteen emote frames in actual game draw",
+        "Actual NPC dialogue input, lock/release and restored walking smoke"
+      ]
+    },
+    "manual_browser": "browser/report.json",
+    "catalog_browser": "../studio-art-sources/browser/report.json",
+    "current_build": "current-build/report.json",
+    "visual_inspection": [
+      "browser/editor.png",
+      "runtime-v2/field_heal_monitor-0.png",
+      "runtime-v2/field_hof_monitor-3.png",
+      "runtime-v2/grass-1.png",
+      "runtime-v2/dust-0.png",
+      "runtime-v2/field_streaks_outdoors-16.png",
+      "runtime/emote-0.png",
+      "current-build/johto-preview.png",
+      "current-build/firered-boot.png"
+    ]
+  },
+  "fixture_corrections": [
+    "Canonicalize transparent RGB in visual comparisons while separately preserving exact indexed palette data.",
+    "Select a nonempty frame when checking erase/undo; native pattern banks include blank tiles.",
+    "Choose each source actual visible ink for the final Codex recolor proposal."
+  ],
+  "limits": [
+    "Effects are seeded in the custom-art renderer fixtures; input-driven completion of every modified effect is not claimed.",
+    "Native field-move tilemap layouts remain unchanged and do not gain an authoring control in this feature.",
+    "Other field-effect families and remaining game artwork still require audit.",
+    "No deployment, production artwork changes or user save edits."
+  ]
+}

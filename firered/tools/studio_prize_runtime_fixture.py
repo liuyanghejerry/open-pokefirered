@@ -1,0 +1,14 @@
+"""Saved actual Codex prize configuration in real menus and transactions."""
+GAME=r'''
+#[cfg(test)]mod studio_prize_runtime {
+ use super::*;
+ const ROOM:&str="CeladonCity_GameCorner_PrizeRoom";
+ fn game()->FireRedGame{let mut g=FireRedGame::new(ROOM).unwrap();g.enter_map(ROOM,2,3);g.coins=2000;g.bag.add("COIN_CASE",1);g}
+ fn menu(g:&FireRedGame,kind:PrizeKind)->PrizeMenu{PrizeMenu::new(kind,g.prizes.get(ROOM).unwrap())}
+ #[test]fn saved_roster_order_display_price_and_real_mon_reward_match(){let mut g=game();let mut p=menu(&g,PrizeKind::Mons);assert_eq!(p.rows[0],("RATTATA".into(),123));assert_eq!(p.menu.rows[0].label,"RATTATA");assert_eq!(p.menu.rows[0].tail.trim(),"123 COINS");assert!(!p.rows.iter().any(|r|r.0=="ABRA"));let size=g.party.len();p.answer_confirm(true,&mut g);assert_eq!(g.coins,1877);assert_eq!(g.party.len(),size+1);assert_eq!((g.party.last().unwrap().species.as_str(),g.party.last().unwrap().level),("RATTATA",17));}
+ #[test]fn item_and_tm_display_costs_match_actual_payment(){for(kind,key,cost)in[(PrizeKind::Items,"SMOKE_BALL",321),(PrizeKind::Tms,"TM13",777)]{let mut g=game();let mut p=menu(&g,kind);assert_eq!(p.rows[0],(key.into(),cost));assert!(p.menu.rows[0].tail.contains(&cost.to_string()));let count=g.bag.count(key);p.answer_confirm(true,&mut g);assert_eq!(g.coins,2000-cost);assert_eq!(g.bag.count(key),count+1);}}
+ #[test]fn insufficient_coins_cancel_full_party_and_full_bag_never_charge(){let mut g=game();g.coins=122;let size=g.party.len();menu(&g,PrizeKind::Mons).answer_confirm(true,&mut g);assert_eq!(g.coins,122);assert_eq!(g.party.len(),size);g.coins=2000;menu(&g,PrizeKind::Mons).answer_confirm(false,&mut g);assert_eq!(g.coins,2000);while g.party.len()<6{g.party.push(firered_data::Mon::new(&g.pokedex,"RATTATA",5,&["TACKLE"]));}menu(&g,PrizeKind::Mons).answer_confirm(true,&mut g);assert_eq!(g.coins,2000);g.bag.add("SMOKE_BALL",999);assert!(!g.bag.can_add("SMOKE_BALL",1));menu(&g,PrizeKind::Items).answer_confirm(true,&mut g);assert_eq!(g.coins,2000);assert_eq!(g.bag.count("SMOKE_BALL"),999);}
+ #[test]fn empty_and_changed_counter_rows_have_only_their_actual_prizes(){let p:firered_data::PrizeEntry=serde_json::from_value(serde_json::json!({"items":{"POTION":44},"order":{"items":["POTION"]}})).unwrap();let items=PrizeMenu::new(PrizeKind::Items,&p);assert_eq!(items.rows,vec![("POTION".into(),44)]);assert_eq!(items.menu.rows.len(),2);let empty=PrizeMenu::new(PrizeKind::Mons,&p);assert_eq!(empty.menu.rows.len(),1);assert_eq!(empty.menu.rows[0].label,"NO THANKS");}
+ #[test]fn saved_prize_menu_renders(){let g=game();let mut p=menu(&g,PrizeKind::Mons);p.stage=CounterStage::Choose;let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::rgb(0,0,0));p.draw(&mut fb,g.coins);let out=std::env::var("STUDIO_RUNTIME_OUT").unwrap();std::fs::write(std::path::Path::new(&out).join("prize-menu.rgba"),&fb.data).unwrap();}
+}
+'''

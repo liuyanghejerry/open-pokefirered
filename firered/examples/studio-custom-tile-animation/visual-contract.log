@@ -1,0 +1,6 @@
+test_visual_contract_uses_selected_tile_frame_and_rejects_static_extra_frames (test_studio_custom_tile_animation.CustomTileTests.test_visual_contract_uses_selected_tile_frame_and_rejects_static_extra_frames) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 2.470s
+
+OK

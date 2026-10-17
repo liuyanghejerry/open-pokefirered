@@ -1,0 +1,19 @@
+test_bound_pending_species_pixels_and_background_reach_native_renderer (firered.tools.test_studio_preview_pixel_drafts.PreviewPixelDraftTests.test_bound_pending_species_pixels_and_background_reach_native_renderer) ... /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_image_prefab.py:9: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  pixels=list(image.crop((x,y,x+8,y+8)).getdata())
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_preview_pixel_drafts.py:27: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  image,_=render(config);pixels=list(image.getdata());self.assertGreater(pixels.count((255,0,255,255)),100);self.assertGreater(pixels.count((0,255,255,255)),100);self.assertGreater(pixels.count((18,52,86,255)),1000)
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_preview_pixel_drafts.py:28: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  changed=copy.deepcopy(drafts);next(d for d in changed if d['id']=='preview_pending_art')['value']['palette'][1]='#f010e0';image,_=render(self.config(changed));self.assertGreater(list(image.getdata()).count((240,16,224,255)),100)
+ok
+test_restore_native_bindings_in_draft_removes_test_pixels (firered.tools.test_studio_preview_pixel_drafts.PreviewPixelDraftTests.test_restore_native_bindings_in_draft_removes_test_pixels) ... /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_preview_pixel_drafts.py:38: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  image,_=render(self.config(drafts));pixels=list(image.getdata());self.assertEqual(pixels.count((255,0,255,255)),0);self.assertEqual(pixels.count((0,255,255,255)),0)
+ok
+test_saved_binding_uses_only_pending_palette_without_rebuilding_embedded_assets (firered.tools.test_studio_preview_pixel_drafts.PreviewPixelDraftTests.test_saved_binding_uses_only_pending_palette_without_rebuilding_embedded_assets) ... /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_preview_pixel_drafts.py:33: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  image,_=render(self.config([asset]));pixels=list(image.getdata());self.assertGreater(pixels.count((64,160,32,255)),100);self.assertGreater(pixels.count((0,255,255,255)),100);self.assertGreater(pixels.count((18,52,86,255)),1000);self.assertEqual(before,hashes(self.root))
+ok
+test_stale_deleted_missing_and_divergent_aliases_reject_without_jobs (firered.tools.test_studio_preview_pixel_drafts.PreviewPixelDraftTests.test_stale_deleted_missing_and_divergent_aliases_reject_without_jobs) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 6.291s
+
+OK

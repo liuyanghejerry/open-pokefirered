@@ -1,0 +1,37 @@
+{
+  "complete": true,
+  "scope": "Read-only discovery and pre-copy previews for 44 supported native sources in seven UI/player/window art families, with direct copy into existing pixel editor.",
+  "changes": [
+    "One catalog is generated from supported copy-module specifications, including exact source IDs, dimensions, frame counts and copy tool/arguments.",
+    "art-sources CLI gives AI read-only source discovery; HTTP catalog/preview endpoints power the editor.",
+    "Native art library provides family tabs, search, original previews and explicit copy; browsing alone leaves drafts untouched.",
+    "Copy opens the corresponding editor controls and preserves previous unsaved drafts.",
+    "Late preview responses cannot replace the current selection; narrow view uses one column. Player walk preview retains a 3x3 nine-frame grid.",
+    "Repository/installed content skill reference and tool guide updated; both validators pass."
+  ],
+  "verification": {
+    "backend": {
+      "log": "../../target/art-sources-backend-v2.log",
+      "passed": 5,
+      "scope": "Every one of the 44 advertised copies validates as a read-only proposal; all previews decode; native screen pixels/icon frame order/tile-zero semantics and invalid IDs verified."
+    },
+    "browser": "browser/report.json",
+    "browser_race_and_narrow": "browser/race-report.json",
+    "actual_codex": "ai-v2/report.json",
+    "live_server": "Fresh Studio process 1934600; live player:walk endpoint confirms 9 frames in 48x96 preview."
+  },
+  "screenshots_inspected": [
+    "browser/catalog.png",
+    "browser/narrow.png"
+  ],
+  "test_corrections": [
+    "Native select list initially had no selection, leaving first preview blank; default first match now selected.",
+    "Browser fixture now waits for initial pixel-editor draft before measuring read-only browsing, avoiding an asynchronous initialization false positive.",
+    "AI initially generated independent copies before recoloring; verifier now checks per-target copy-before-recolor and exact final values rather than requiring irrelevant interleaving. Actual model proposal reused unchanged."
+  ],
+  "limits": [
+    "Catalog covers the seven supported UI/player/window copy families; per-species/NPC/item artwork and map tiles still have their existing record/map source flows.",
+    "Actual assistant test proves correct tool/source selection and unchanged isolated save; it does not establish command trace or skill selection.",
+    "No Rust or game asset changes in this feature; existing compiled engine is unchanged. Overall game/editor authoring goal remains incomplete."
+  ]
+}

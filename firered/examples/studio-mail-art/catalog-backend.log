@@ -1,0 +1,15 @@
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_art_sources.py:24: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  self.assertEqual(png.size,(preview['preview_width'],preview['preview_height']));self.assertTrue(any(p[3] for p in png.getdata()))
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_image_prefab.py:39: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  colors=sorted({p[:3] for p in image.getdata() if p[3]})
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_image_prefab.py:42: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  source=list(image.getdata());result=None
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_image_prefab.py:9: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  pixels=list(image.crop((x,y,x+8,y+8)).getdata())
+./home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_title_art.py:23: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  rgba=list(image.getdata());groups=[];seen=set()
+....
+----------------------------------------------------------------------
+Ran 5 tests in 50.796s
+
+OK

@@ -1,0 +1,45 @@
+{
+  "passed": true,
+  "scope": "Independent semantic cave compiler and native GameMap full-base/extension packet foundation; editor feature remains incomplete.",
+  "backend": {
+    "new_tests": 5,
+    "log": "backend-final.log",
+    "prior_suite": "backend.log",
+    "prior_suite_result": "26 passed; one legacy export fixture lacked attributes after foreground rendering was introduced; fixture now loads both attribute arrays, and the previously failing exact-export test passes in export-regression.log.",
+    "fixed_export_test": "export-regression.log",
+    "palette_tests": 4,
+    "palette_log": "palette-regression.log"
+  },
+  "native": {
+    "tests": 27,
+    "report": "native-v3/report.json",
+    "full_map_rgba_match": true,
+    "collision_ladder_periodic_border_custom_animation_verified": true,
+    "all_original_assets_hashes_unchanged": true
+  },
+  "build": {
+    "passed": true,
+    "log": "build.log"
+  },
+  "browser": {
+    "passed": true,
+    "report": "current-smoke/report.json",
+    "scope": "Fresh browser context. Current local build; editor iframe keyboard movement and checkpoint refresh, FireRed boot and active FPS. No deployment or user saves."
+  },
+  "visuals": {
+    "preview": "preview.png",
+    "source": "source.json",
+    "compiled_packet": "compiled.json",
+    "manually_inspected": true,
+    "scope": "Diagnostic fixture with layered concave rocks, stepped water edge, ladder, prop, and red/animated test tiles; no final-art claim."
+  },
+  "editor_creation_integrated": false,
+  "actual_codex_creation_verified": false,
+  "whole_game_complete": false,
+  "remaining": [
+    "Register and persist independent cave source documents in atomic map creation/save/delete.",
+    "Connect source-generated atlas/geometry to editor, region and AI draft previews.",
+    "Remove fixed Well anchor assumptions from independent cave UI and Codex brushes.",
+    "Verify actual Codex creation, apply/undo/save/reload and playable named map."
+  ]
+}

@@ -180,3 +180,25 @@ def prepare(context,folder):
     paths+=map_paths;meta+=map_meta
     for i,entry in enumerate(meta):entry['image_index']=i+1
     return paths,meta
+
+
+def prepare_editor(context, directory=None):
+    """Validate the typed editor picture packet and return text, paths, receipts."""
+    from studio_assistant_editor_visuals import prepare
+    return prepare(context,directory)
+
+
+prepare_observations = prepare
+
+def prepare(context,folder=None):
+    # Original observation packets return (paths, receipts); the typed editor
+    # packet returns (sanitized context, paths, receipts). Its explicit visuals
+    # field and optional validation-only call distinguish the established APIs.
+    if folder is None or isinstance(context,dict) and 'visuals' in context:
+        return prepare_editor(context,folder)
+    return prepare_observations(context,folder)
+
+
+def __getattr__(name):
+    import studio_assistant_editor_visuals as editor
+    return getattr(editor,name)

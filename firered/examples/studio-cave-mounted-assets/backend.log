@@ -1,0 +1,7 @@
+test_bounds_references_anchors_and_cropped_placements_reject_without_writes (test_studio_cave_mounts.CaveMountTests.test_bounds_references_anchors_and_cropped_placements_reject_without_writes) ... ok
+test_source_preview_save_named_cells_and_preserved_semantic_brushes (test_studio_cave_mounts.CaveMountTests.test_source_preview_save_named_cells_and_preserved_semantic_brushes) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 62.375s
+
+OK

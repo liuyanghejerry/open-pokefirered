@@ -14,7 +14,7 @@ impl ball::Services for Host<'_> {
     fn position(&self,b:u8)->u8 {Host::position(self,b)}
     fn side(&self,b:u8)->u8 {Host::side(self,b)}
     fn party_mon(&self,b:u8)->MonHandle {Host::party_mon(self,b)}
-    fn species(&mut self,mon:MonHandle)->u16 {firered_data::Pokedex::shared().native_species_id(self.mon(mon).species_data()).expect("live native species")}
+    fn species(&mut self,mon:MonHandle)->u16 {let name=self.mon(mon).species_data().to_owned();self.state.species_id(&name)}
     fn mon_ball(&mut self,mon:MonHandle)->u16 {u16::from(self.mon(mon).pokeball)}
     fn ball_id(&mut self,item:u16)->u8 {match item {1=>4,2=>3,3=>1,5=>2,6=>5,7=>6,8=>7,9=>8,10=>9,11=>10,12=>11,_=>0}}
     fn battler_ball_item(&mut self,b:u8)->u16 {u16::from(self.mon(self.party_mon(b)).pokeball)}
@@ -104,12 +104,12 @@ impl ball::Services for Host<'_> {
     fn set_bgm_volume(&mut self,volume:u16) {self.sfx.set_bgm_volume(volume);}
     fn should_play_normal_cry(&mut self,id:MonHandle)->bool {let mon=self.mon(id);ball::should_play_normal_cry(self.raw_status(id),mon.hp,mon.max_hp)}
     fn play_cry(&mut self,species:u16,pan:i8,mode:ball::Cry,release_double:bool) {
-        let name=firered_data::Pokedex::shared().native_species_name(species).expect("native cry species");
+        let name=self.state.species_name(species).to_owned();
         let mode=firered_data::cries::CryMode::from_id(mode as u8);
         if release_double {
             if mode!=firered_data::cries::CryMode::Doubles&&!self.state.flags.multi(){self.sfx.set_bgm_volume(85);}
-            self.sfx.native_cry_release_double(name,mode,pan);
-        }else{self.sfx.cry(name,mode,pan);}
+            self.sfx.native_cry_release_double(&name,mode,pan);
+        }else{self.sfx.cry(&name,mode,pan);}
     }
     fn stop_cry_and_clear_songs(&mut self) {self.sfx.request(crate::sfx::SfxRequest::stop_cry_and_clear(false));}
     fn is_cry_playing_or_clear_songs(&mut self)->bool {self.sfx.native_cry_playing_or_clear_songs()}

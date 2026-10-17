@@ -1,0 +1,53 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Repair native TRUANT timing exposed by the whole-game editing capability audit. No new custom ability schema or new AI tool is claimed.",
+  "problem": "Single and double combat incorrectly loafed before the first action. The prior single test only asserted a counter; the prior doubles test expected the incorrect first loaf.",
+  "change": [
+    "Consume the current counter during mobility checks and advance it in the end-turn ability phase.",
+    "Keep the clock advancing through sleep and consumed bag turns.",
+    "Reset outgoing counter state and ready mid-turn arrivals; distinguish doubles replacements before/after end-turn."
+  ],
+  "evidence": {
+    "before": "before.log",
+    "targeted": {
+      "file": "targeted.log",
+      "passed": 6
+    },
+    "battle_regression": {
+      "file": "battle-regression.log",
+      "passed": 603,
+      "ignored": 3
+    },
+    "current_build": "current-build/report.json"
+  },
+  "coverage": [
+    "Player and enemy actual damage, PP and loaf output across act/loaf/act in singles and doubles.",
+    "Singles sleep and consumed bag turns; doubles sleep turn.",
+    "Single voluntary switch and counter discard; double voluntary switch and faint replacement before/after end-turn."
+  ],
+  "sources": [
+    "https://github.com/pret/pokefirered/blob/master/src/battle_util.c",
+    "https://github.com/pret/pokefirered/blob/master/src/battle_script_commands.c"
+  ],
+  "visual_review": {
+    "reviewed": true,
+    "files": [
+      "current-build/firered-boot.png",
+      "current-build/johto-preview.png"
+    ],
+    "scope": "Current local title and editor-hosted Johto preview only. Combat cadence is verified by compiled native tests, not these screenshots."
+  },
+  "ai_integration": "Existing species ability field and record.patch continue to use the native TRUANT identity. This repair affects that selected native ability without adding a parallel mechanism. No new real-model Truant proposal was run in this focused repair.",
+  "limits": [
+    "Not an exhaustive original move-cancellation priority, Skill Swap, Pursuit or doubles animation parity audit.",
+    "No user save or authored species record changed.",
+    "Full-game editing remains incomplete."
+  ],
+  "delivery": {
+    "local_only": true,
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  }
+}

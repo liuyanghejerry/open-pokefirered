@@ -1,0 +1,2 @@
+{"actual_codex": false, "replayed_captured_plan": true, "context_sha256": "dccfb2ec39db276eee203e083ea98028b23aaa72a2d784ff09399f3214bcb57e", "image_sha256": "564ef8f904ca49ea7df2545bd7b28b533eba1a6545fc6421e20568ad26c2ca7b"}
+{"actual_codex": true, "replayed_captured_plan": false, "context_sha256": "dccfb2ec39db276eee203e083ea98028b23aaa72a2d784ff09399f3214bcb57e", "image_sha256": "564ef8f904ca49ea7df2545bd7b28b533eba1a6545fc6421e20568ad26c2ca7b"}

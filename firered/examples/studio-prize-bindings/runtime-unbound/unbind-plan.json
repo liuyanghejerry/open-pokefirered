@@ -1,0 +1,9 @@
+{
+  "operations": [
+    {
+      "tool": "npc.bind-prize",
+      "target": "Custom_AI_PrizeHall",
+      "args_json": "{\"local_id\": \"LOCALID_PRIZE_MONS\", \"kind\": null}"
+    }
+  ]
+}

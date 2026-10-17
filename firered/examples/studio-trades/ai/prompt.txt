@@ -1,0 +1,1 @@
+读取 trades:8（INGAME_TRADE_SEEL），用 record.patch 将收到的 species 改为 PIKACHU、requested_species 改为 RATTATA、nickname 改为 SPARK、ot_name 改为 ALICE，四项放同一方案。保留其他交换资料和其他记录，不写文件。

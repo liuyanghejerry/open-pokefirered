@@ -1,0 +1,8 @@
+test_context_preserved_and_invalid_requests_rejected (test_studio_starters.StarterTests.test_context_preserved_and_invalid_requests_rejected) ... ok
+test_late_save_failure_rolls_back_script_and_prompt (test_studio_starters.StarterTests.test_late_save_failure_rolls_back_script_and_prompt) ... ok
+test_three_slots_update_script_and_text_only (test_studio_starters.StarterTests.test_three_slots_update_script_and_text_only) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 9.617s
+
+OK

@@ -1,0 +1,3 @@
+请读取当前游戏内容和最新工具说明，生成可审阅的修改提案，不直接写文件或保存。
+把已保存脚本 Custom_Studio_Runtime_Script 重命名为 Custom_Studio_Renamed_Script。
+使用 script.rename，保留对话内容和所有 NPC 行为，同步 NPC 及关联引用。不要修改其他内容或创建图片。

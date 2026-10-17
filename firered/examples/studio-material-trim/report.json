@@ -1,0 +1,37 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "scope": "Stable native-ID secondary/tile tail cleanup for authored ordinary maps, undoable Studio preview and Codex batch authoring. Source bytes unchanged. Native animation identity and source drift guards retained.",
+  "evidence": {
+    "backend": "backend-final.log",
+    "native_data": "native-data.log",
+    "actual_ai": "actual-ai/report.json",
+    "browser": "browser-current/report.json",
+    "native_runtime": "native-runtime-final/report.json",
+    "regression": "regression-final.log",
+    "build": "build-current.log",
+    "smoke": "current-smoke/report.json"
+  },
+  "limits": [
+    "Native maps and semantic caves use their original material pipelines.",
+    "All primary metatile definitions and intermediate secondary definitions are retained; free space depends on their highest tile reference and animation destinations. No arbitrary ID compaction.",
+    "Opaque specials, dynamic metatile indices, native condition tables and unaudited commands require restoration or further implementation; safe whitelist is not exhaustive engine script support.",
+    "Static references to shifted synthetic terrain IDs must be migrated before cleanup."
+  ],
+  "checks": {
+    "backend": 11,
+    "regression": 18,
+    "native_data": 9,
+    "native_runtime": 1,
+    "live_editor_codex": true,
+    "browser": true,
+    "wasm_build": true,
+    "current_smoke": true
+  },
+  "local_studio": "http://127.0.0.1:8081/studio/",
+  "example_reclaimed": {
+    "template": "CeladonCity_DepartmentStore_Elevator",
+    "secondary_metatiles": 378,
+    "hardware_tiles": 40
+  }
+}

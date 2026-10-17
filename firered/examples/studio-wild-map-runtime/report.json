@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "One saved proposal creates species, grass map and encounter tables. Actual walking triggers a wild battle with the configured species and level range; battle reaches the move menu, finishes and returns to the authored map. Water, fishing and rock-smash triggering are outside this fixture.",
+  "wild_map": true
+}

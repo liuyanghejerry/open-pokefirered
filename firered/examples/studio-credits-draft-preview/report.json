@@ -1,0 +1,43 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "backend_tests": 10,
+  "actual_codex": "actual-ai-linked-workspace/report.json",
+  "browser": "browser-linked-workspace-v2/report.json",
+  "scope": "Draft-aware static credits preview and real Codex image feedback; map, species, pixel art and changed referenced staff promoted into atomic save; browser apply/undo/save/reload, late-response and changed-art guards.",
+  "fixes": [
+    "Map save retains all group overrides during credits-reference validation.",
+    "Timeline proposals retain referenced pending maps, species, front art and changed staff; unchanged/unreferenced staff excluded.",
+    "Browser test wrapper owns mutable credits source files."
+  ],
+  "evidence": [
+    "backend-linked-workspace.log",
+    "actual-ai-linked-workspace/result.json",
+    "actual-ai-linked-workspace/before.png",
+    "actual-ai-linked-workspace/after-2.png",
+    "browser-linked-workspace-v2/pending-preview.png",
+    "browser-linked-workspace-v2/saved-preview.png",
+    "restart.json",
+    "main-readonly.json",
+    "main-readonly.png",
+    "runtime-linked-workspace/report.json",
+    "runtime-native-art-source-cave/report.json",
+    "runtime-native-art-source-cave/command-0-0-0.png",
+    "runtime-native-art-source-cave/command-3-0-0.png",
+    "runtime-native-art-source-cave/command-4-0-0.png",
+    "runtime-linked-workspace-v2/report.json"
+  ],
+  "limits": [
+    "Synthetic magenta square deliberately verifies pending-art pixels, not final character art quality.",
+    "Static map preview does not execute NPCs or scripts.",
+    "Mounted tileset snapshots remain map-owned; pending new audio has no pre-save audition.",
+    "First browser run failed because the test tried to click a collapsed command after undo; v2 opens the target command and passed.",
+    "Saved native parity covers two diagnostic timelines and66 sampled frames, not every original transition, dynamic NPC or audible playback. Cry-cue dispatch is verified, not audio output."
+  ],
+  "primary_studio": "main-readonly.json",
+  "native_runtime": "runtime-linked-workspace-v2/report.json",
+  "native_art_and_cave_runtime": "runtime-native-art-source-cave/report.json",
+  "native_tests": 6,
+  "native_samples": 66,
+  "runtime_isolation": "Both current runtime checks own all170MB assets, copied tools and app/data crates; source-cave export runs only in owned project. Exact actual Codex proposal revalidated and saved unchanged."
+}

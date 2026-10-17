@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Unmodified supplied ability/species proposal saved and compiled: single/double entry, turn non-repetition, switch out/in, party serialization and description. Dialogue smoke also retained.",
+  "ability_plan": "firered/examples/studio-ability-heal/fixture-plan.json",
+  "ability_heal": true,
+  "healing_scope": "Supplied fixture plan: real single/double turns heal once, clamp at max HP, no allied splash healing, single switch turn and faint guard; not evidence of actual Codex generation."
+}

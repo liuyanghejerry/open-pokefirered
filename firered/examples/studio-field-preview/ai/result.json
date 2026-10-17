@@ -1,0 +1,117 @@
+{
+  "id": "d560679424fa480e92439df3edbc7319",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792153566,
+  "error": null,
+  "visuals": [
+    {
+      "kind": "field-animation",
+      "id": "overview",
+      "frames": [
+        0,
+        29,
+        59,
+        89
+      ],
+      "selected": 59,
+      "total_frames": 89,
+      "terminated": true,
+      "scene": {
+        "indoor": true,
+        "species": "PIDGEY"
+      },
+      "scope": "Native show-mon render/tick with draft settings and pixel bindings in a fixed outdoor/indoor scene; not arbitrary story or destination playback. No cry/audio preview.",
+      "width": 720,
+      "height": 360,
+      "sha256": "36388c25d8ef62227d14c8d1e075d5c7bce13e4fbfd541a8127c4737973b4dee"
+    }
+  ],
+  "attempts": [
+    {
+      "number": 1,
+      "status": "accepted",
+      "usage": {
+        "input_tokens": 85861,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 137,
+        "reasoning_output_tokens": 0
+      },
+      "summary": "仅将秘传技出场停留时间从9帧改为17帧。",
+      "operation_count": 1
+    }
+  ],
+  "usage": {
+    "input_tokens": 85861,
+    "cached_input_tokens": 0,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 137,
+    "reasoning_output_tokens": 0
+  },
+  "plan": {
+    "summary": "仅将秘传技出场停留时间从9帧改为17帧。",
+    "operations": [
+      {
+        "tool": "record.patch",
+        "target": "field-animation:overview",
+        "args_json": "{\"path\":[\"hold_frames\"],\"value\":17}"
+      }
+    ],
+    "notes": [
+      "已查看室内 PIDGEY 出场预览拼图，包含第0、29、59、89帧，选中第59帧。采样静帧不能证明完整动作或音效。",
+      "保留其他参数与素材；此方案尚未应用，未写入文件。"
+    ]
+  },
+  "proposal": {
+    "summary": "仅将秘传技出场停留时间从9帧改为17帧。",
+    "drafts": [
+      {
+        "table": "field-animation",
+        "id": "overview",
+        "value": {
+          "toss_frames": 24,
+          "hold_frames": 17,
+          "mon_speed": 20,
+          "scroll_speed": 16,
+          "mon_stop_x": 120,
+          "mon_y": 80,
+          "outdoor_top": 40,
+          "outdoor_bottom": 120,
+          "outdoor_center": 80,
+          "open_x_speed": 16,
+          "open_y_speed": 2,
+          "close_y_speed": 6,
+          "indoor_top": 40,
+          "indoor_bottom": 120,
+          "banner_speed": 2
+        },
+        "revision": "86cec67a3decd8b6e5958e24478f114e32e0ac5efb14010334cd7efc68938879",
+        "before": {
+          "toss_frames": 24,
+          "hold_frames": 9,
+          "mon_speed": 20,
+          "scroll_speed": 16,
+          "mon_stop_x": 120,
+          "mon_y": 80,
+          "outdoor_top": 40,
+          "outdoor_bottom": 120,
+          "outdoor_center": 80,
+          "open_x_speed": 16,
+          "open_y_speed": 2,
+          "close_y_speed": 6,
+          "indoor_top": 40,
+          "indoor_bottom": 120,
+          "banner_speed": 2
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "已查看室内 PIDGEY 出场预览拼图，包含第0、29、59、89帧，选中第59帧。采样静帧不能证明完整动作或音效。",
+      "保留其他参数与素材；此方案尚未应用，未写入文件。"
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": true,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Single proposal creates pixel assets, species and trainer/NPC battle. Runtime front/back/two icon frames equal saved indexed sprite pixels; actual battle shows custom front and back, completes victory and postbattle dialogue. Imported audio and broader game editing remain outside this fixture.",
+  "custom_species": true,
+  "species_art": true
+}

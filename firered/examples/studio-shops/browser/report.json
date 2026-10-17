@@ -1,0 +1,4 @@
+{
+  "passed": true,
+  "scope": "Isolated actual HTTP/browser inventory creation, item add/remove/reorder, undo, NPC script proposal apply/save and reload; no provider or save mocks"
+}

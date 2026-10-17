@@ -51,11 +51,11 @@ def symbol(value):
 
 def snapshot():
     docs={};tables={};digest=hashlib.sha256()
-    for table in studio.TABLES:
+    for table in studio.TRANSACTION_TABLES:
         path,raw,doc,_=studio.table_root(table)
         if path not in docs:docs[path]=doc;digest.update(str(path).encode()+raw)
         rows=docs[path]
-        for part in studio.TABLES[table][2]:rows=rows[part]
+        for part in studio.TRANSACTION_TABLES[table][2]:rows=rows[part]
         tables[table]=rows
     registry=studio.map_registry();events={}
     overlay_path=studio_layouts.path(studio.ROOT)

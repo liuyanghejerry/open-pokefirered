@@ -1,0 +1,7 @@
+test_johto_wooden_double_copy_and_reference_guards (test_studio_door_art.DoorArtTests.test_johto_wooden_double_copy_and_reference_guards) ... ok
+test_native_single_double_and_multi_palette_copy_are_lossless (test_studio_door_art.DoorArtTests.test_native_single_double_and_multi_palette_copy_are_lossless) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 3.644s
+
+OK

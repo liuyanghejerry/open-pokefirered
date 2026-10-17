@@ -32,7 +32,7 @@ def prepare(name,value,original,info,events,root):
 LEGACY={'Johto_Azalea_SlowpokeWell_B1F':'slowpoke-well'}
 
 def legacy_path(root,name):
-    return root/'assets/johto/editor'/f'{LEGACY[name]}.json'
+    return model.project_path(LEGACY[name]) if root==model.ROOT else root/'assets/johto/editor'/f'{LEGACY[name]}.json'
 
 
 def legacy_document(root,name):

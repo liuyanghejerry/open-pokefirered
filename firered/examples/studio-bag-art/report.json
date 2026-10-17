@@ -1,0 +1,44 @@
+{
+  "complete": true,
+  "scope": "Editable shared bag background/sprite and item-PC background added to the existing berry-pouch screen-art pipeline.",
+  "verification": {
+    "backend": {
+      "log": "../../target/bag-art-backend.log",
+      "passed": 6,
+      "includes": "Lossless roundtrip of all five screen slots, invalid inputs, binding guards, duplicate ownership, migration/rollback."
+    },
+    "actual_codex": "ai/report.json",
+    "browser": "browser/report.json",
+    "runtime": {
+      "report": "runtime/report.json",
+      "scope": "Actual Codex 15-operation plan saved unchanged in isolated assets; all five resources and actual berry/bag/item-PC rendering checked.",
+      "passed": 4
+    },
+    "native_bag": {
+      "log": "../../target/bag-art-native.log",
+      "passed": 37
+    },
+    "native_item_pc": {
+      "log": "../../target/bag-art-item-pc-native.log",
+      "passed": 4
+    },
+    "current_build": "current-build/report.json"
+  },
+  "limits": [
+    "bag_sprite replaces the engine current shared 64x64 male bag image; it does not provide a full gender or pocket animation sheet.",
+    "This replaces artwork; menu geometry, text layout and interactions remain native.",
+    "Browser saves are validated mocks; actual atomic saves and compiled rendering use the isolated actual-Codex proposal.",
+    "TM case currently lacks a separately extracted bitmap slot and remains outside these new bindings.",
+    "Observed pre-existing item-PC deposit plaque text overlaps the item list; artwork editing does not resolve that layout bug. Recorded for follow-up."
+  ],
+  "screenshots_inspected": [
+    "browser/editor.png",
+    "runtime/bag-page.png",
+    "runtime/item-pc-3.png",
+    "runtime/item-pc-4.png",
+    "current-build/johto-preview.png",
+    "current-build/firered-boot.png"
+  ],
+  "completion_boundary": "Only the three new art slots and listed authoring/runtime checks are complete. The game/editor goal and newly observed deposit label layout bug remain open.",
+  "followup": "../studio-pc-plaque/report.json fixes the observed deposit title overlap; other listed limitations remain."
+}

@@ -120,12 +120,13 @@ fn whole_source_admission_rejects_unowned_encoded_buffers_keypad_and_producers_b
 }
 #[test]
 fn explicitly_native_runtime_failure_never_retries_legacy_dialogue_or_marks_completion() {
-    let mut g=script_fixture("gText_BButtonCancel",false);
-    // Deliberately invalid native caller contract, fixed before first update.
-    // Automatic production admission above rejects this exact source.
+    let mut g=script_fixture("MissingOriginalFieldText",false);
+    // Deliberately unresolved native source, fixed before first update.
+    // Keypad F8 now has a renderer; a missing text source remains an actual
+    // runtime failure when this test bypasses automatic admission.
     assert!(g.start_native_script("NativeAdmissionFixture",None));
-    for _ in 0..12 {if g.native_script.error.is_some(){break;}idle(&mut g);}
+    for _ in 0..240 {if g.native_script.error.is_some(){break;}idle(&mut g);}
     assert!(g.native_script.error.is_some());assert!(g.script_run.is_none());
     assert!(g.dialogue.is_none());assert!(g.pending_choice.is_none());
-    assert_eq!(g.native_field_message.debug()["registrations"],1);
+    assert_eq!(g.native_field_message.debug()["registrations"],0,"unresolved source must fail before installing a printer");
 }

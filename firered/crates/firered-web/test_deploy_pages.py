@@ -25,6 +25,8 @@ class PackageTests(unittest.TestCase):
         self.write("index.html", b'<script type="module" src="./firered_web.js"></script>\n'
                    b'<script>fetch("./firered_web_bg.wasm.gz")</script>')
         self.write("firered_web_bg.wasm.gz", gzip.compress(b"\x00asm\x01\x00\x00\x00", mtime=0))
+        self.write("navigation-pointer.js", b"export function installNavigationPointer() {}\n")
+        self.write("game-audio.js", b"export function installGameAudio() {}\n")
         self.write("firered_web.js", b"""import { play } from './snippets/app-hash/src/web_audio.js';
 import * as debug from './snippets/web-hash/inline0.js';
 const wasm = new URL('firered_web_bg.wasm', import.meta.url);
@@ -59,7 +61,7 @@ export function play() {}
     def test_collects_nested_modules_and_all_snippet_payloads(self):
         self.write("snippets/app-hash/data/payload.bin", b"opaque generated payload")
         blobs = deploy.collect_package(self.package)
-        self.assertEqual(len(blobs), 7)
+        self.assertEqual(len(blobs), 9)
         self.assertEqual(blobs["snippets/app-hash/src/dsp/mix.js"], b"export function mix() {}\n")
         self.assertEqual(blobs["snippets/app-hash/data/payload.bin"], b"opaque generated payload")
 

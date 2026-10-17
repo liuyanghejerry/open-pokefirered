@@ -1,0 +1,95 @@
+{
+  "id": "0fd92ba60275408eb601f9b9290b5288",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792105929,
+  "error": null,
+  "usage": {
+    "input_tokens": 198834,
+    "cached_input_tokens": 129408,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 489,
+    "reasoning_output_tokens": 32
+  },
+  "plan": {
+    "summary": "仅调整自制渡轮航线条件，保留船号42及原航向。",
+    "operations": [
+      {
+        "tool": "ferry.route",
+        "target": "11:12",
+        "args_json": "{\"eastbound\":false,\"number\":42,\"requirements\":[{\"kind\":\"flag\",\"flag\":\"FLAG_STUDIO_FERRY_OPEN\",\"value\":true},{\"kind\":\"flag\",\"flag\":\"FLAG_STUDIO_FERRY_CLOSED\",\"value\":false},{\"kind\":\"var\",\"var\":\"VAR_STUDIO_FERRY_PROGRESS\",\"op\":\"ge\",\"value\":3},{\"kind\":\"item\",\"item\":\"ITEM_TRI_PASS\",\"count\":1}]}"
+      },
+      {
+        "tool": "ferry.route",
+        "target": "12:11",
+        "args_json": "{\"eastbound\":true,\"number\":42,\"requirements\":[]}"
+      }
+    ],
+    "notes": [
+      "去程须同时满足四项条件；船票仅检查持有，不消耗。",
+      "返程始终开放。船员脚本及其他内容保持不变；未直接写入文件。"
+    ]
+  },
+  "proposal": {
+    "summary": "仅调整自制渡轮航线条件，保留船号42及原航向。",
+    "drafts": [
+      {
+        "table": "ferry-routes",
+        "id": "11:12",
+        "value": {
+          "eastbound": false,
+          "number": 42,
+          "requirements": [
+            {
+              "kind": "flag",
+              "flag": "FLAG_STUDIO_FERRY_OPEN",
+              "value": true
+            },
+            {
+              "kind": "flag",
+              "flag": "FLAG_STUDIO_FERRY_CLOSED",
+              "value": false
+            },
+            {
+              "kind": "var",
+              "var": "VAR_STUDIO_FERRY_PROGRESS",
+              "op": "ge",
+              "value": 3
+            },
+            {
+              "kind": "item",
+              "item": "ITEM_TRI_PASS",
+              "count": 1
+            }
+          ]
+        },
+        "revision": "4eb53955e764b89f9103d5d326ad90ee8c83c86415373f218893c1a325c544dc",
+        "before": {
+          "eastbound": false,
+          "number": 42
+        }
+      },
+      {
+        "table": "ferry-routes",
+        "id": "12:11",
+        "value": {
+          "eastbound": true,
+          "number": 42,
+          "requirements": []
+        },
+        "revision": "4eb53955e764b89f9103d5d326ad90ee8c83c86415373f218893c1a325c544dc",
+        "before": {
+          "eastbound": true,
+          "number": 42
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "去程须同时满足四项条件；船票仅检查持有，不消耗。",
+      "返程始终开放。船员脚本及其他内容保持不变；未直接写入文件。"
+    ]
+  }
+}

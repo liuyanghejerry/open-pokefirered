@@ -1,0 +1,1 @@
+{"passed": false, "source_assets_unchanged": true, "actual_codex_proposal_saved_unchanged": true, "additional_fixtures": "extra-fixtures.json", "scope": "Entry native giveitem, once-only NPC gift/save restore, linked trainer battle, cross-record call/conditional/goto and native finditem."}

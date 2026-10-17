@@ -1,0 +1,17 @@
+{
+  "id": "8bee395c50b64fa4a56180f653910b8e",
+  "name": "植物研究员 OW · AI 草稿",
+  "prompt": "Original botanist, teal jacket, 3x3 sheet. Rows down/up/left; columns standing/step-left/step-right. Draft for manual refinement.",
+  "kind": "ow",
+  "columns": 3,
+  "rows": 3,
+  "frame_width": 16,
+  "frame_height": 32,
+  "provider": "codex-imagegen",
+  "model": null,
+  "created": 1792004756,
+  "status": "draft",
+  "width": 1225,
+  "height": 1284,
+  "sha256": "368ab4be92628bf1463237c71324626dd3c6fc6615c574c974fbc31b1b0398a9"
+}

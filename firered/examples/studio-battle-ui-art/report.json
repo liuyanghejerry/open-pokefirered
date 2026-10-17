@@ -1,0 +1,61 @@
+{
+  "complete": true,
+  "scope": "Twelve battle/interface artwork sources editable through manual pixel UI and actual Codex, with saved-art runtime verification. Not whole-game completion.",
+  "resources": {
+    "icons": [
+      "healthbox_opponent",
+      "healthbox_player",
+      "healthbox_doubles_player",
+      "healthbox_doubles_opponent",
+      "healthbox_safari",
+      "party_summary_bar",
+      "bag_swap",
+      "red_arrow",
+      "scroll_arrow",
+      "enemy_mon_shadow"
+    ],
+    "screens": [
+      "battle_textbox",
+      "evolution_bg"
+    ]
+  },
+  "evidence": [
+    "ai/report.json",
+    "browser/report.json",
+    "runtime/report.json",
+    "current-build/report.json"
+  ],
+  "backend": {
+    "icons": 3,
+    "screens": 6,
+    "catalog": 5,
+    "catalog_sources": 63,
+    "rust_decoder": 1
+  },
+  "native_battle_regression": {
+    "passed": 594,
+    "ignored": 3,
+    "log": "../../target/battle-ui-native.log"
+  },
+  "runtime": {
+    "passed": 7,
+    "scope": "All twelve getters; single/double/safari healthbox top borders at actual battle positions, floating Magneton ground shadow, message-box border, all scroll/swap frames with swap mirroring, actual party tray drawer, complete evolution background outside mon and message frame. Dialogue smoke retained."
+  },
+  "visual_review": [
+    "browser/editor.png",
+    "runtime/single.png",
+    "runtime/double.png",
+    "runtime/safari.png",
+    "runtime/evolution.png",
+    "runtime/party-tray.png",
+    "current-build/firered-boot.png",
+    "current-build/johto-preview.png"
+  ],
+  "limits": [
+    "Healthbox text colors, HP/EXP fill and remaining battle interface elements are independent resources; editing these images does not edit them.",
+    "Frame timing, panel coordinates and logic retain original behavior.",
+    "Browser saves mocked with real Python schema validation; actual Codex proposal atomic save/compiled checks run in isolated project.",
+    "Battle-art runtime cases use controlled game state; not a complete interactive playthrough of all battle flows.",
+    "No deployment."
+  ]
+}

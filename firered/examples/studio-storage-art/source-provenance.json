@@ -1,0 +1,22 @@
+{
+  "provider": "https://raw.githubusercontent.com/pret/pokefirered/master/",
+  "input_sha256": {
+    "graphics/pokemon_storage/box_scroll_arrow.png": "fbda21b367c907f68c9cd265bb73239e0c5d4d7e2706be1eac304668d93348eb",
+    "graphics/pokemon_storage/party_menu.bin": "d6910bb0579bdeac73a1c7f616e658bfcc04f1629491fd7af8abe0f38032350f",
+    "graphics/pokemon_storage/interface.pal": "35c2f642b6bcf2fad90306b9ce570aa4e4cdbaca9723a274917d59aa9985c784",
+    "graphics/pokemon_storage/scrolling_bg.bin": "8959c967af45af8813e74491b5e83532f024f47f0d04ebc1a3cfedff179b132c",
+    "graphics/pokemon_storage/party_menu.pal": "0f894bd385ac14fe40b4c033d6ffdf65dca6d6de9f34353b45ae9789a9f7e9ff",
+    "graphics/pokemon_storage/close_box_button.bin": "0ecc579ea1229696ffe25f06e4e0832882d9012f4cc9cfda9be6be86a06680af",
+    "graphics/pokemon_storage/scrolling_bg.png": "75b198a6bbbc6bef8e650901427772194d5269aae94da36666faf25ed4e579a9",
+    "graphics/pokemon_storage/misc2.pal": "de5576a28d1c381712a8b4a73eb76bde7613d41940bed323b4a5f528739061a6",
+    "graphics/pokemon_storage/pkmn_data.bin": "0031fced5ba14dc80d2b070d4cc84105b5d42b7b17ee887fb3f665bd69a4bad2",
+    "graphics/pokemon_storage/menu.bin": "74378d25bcfdebb01f2ab622944a358282fbe783f4ac96c8fe55591241822d84",
+    "graphics/pokemon_storage/waveform.png": "93d8d9af4657d7da6c5e31433794abd0da59354e5d9f44ae2f5b0578baf3e4da",
+    "graphics/pokemon_storage/interface_no_display_mon.pal": "51b9efa71965a110cb8c76a5e81bc67fbf2920426b0f0b6f44f5aa2af6c4d2ec",
+    "graphics/pokemon_storage/menu.png": "71a2bf3bed4f9906de59b439335141775e098538f19055921069ebc6dcfb7a72",
+    "graphics/pokemon_storage/wallpapers/forest/tiles.png": "fc8f20243a1dd2fbcbd86647e77395c84a428689c2c25918152d6c9525969aed",
+    "graphics/pokemon_storage/wallpapers/forest/tilemap.bin": "88683558e797ea721978fba2b7c528ad33b2b44e0b53f2dcaec4307fc7f91616"
+  },
+  "native_composition_matches_original": true,
+  "clean_background_sha256": "db1ea8cc3cd50d5960d2b8fcf4a532e159c1b961814cada39d8c408f3623b9ca"
+}

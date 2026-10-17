@@ -1,0 +1,9 @@
+{
+  "build": {
+    "running": false,
+    "phase": "\u8bd5\u73a9\u5df2\u66f4\u65b0",
+    "error": null
+  },
+  "service_pid": 2858645,
+  "new_tools_registered": true
+}

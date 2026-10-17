@@ -9,8 +9,17 @@ name = "firered-app"
 path = "src/main.rs"
 required-features = ["desktop"]
 
+[[bin]]
+name = "studio-animation-preview"
+path = "src/bin/studio_animation_preview.rs"
+required-features = ["studio-preview"]
+
 [features]
 default = ["desktop"]
+# Optional pointer navigation, dialogue taps and touch cards. Traditional controls are the default.
+click-navigation = []
+# Isolated authoring preview APIs; kept out of ordinary game builds.
+studio-preview = ["firered-data/studio-preview"]
 # Mobile shells own presentation and must not link Winit/NativeActivity.
 desktop = ["dep:dotzuki-app", "dotzuki-renderer/gpu", "dep:winit"]
 # TCP debug server (M356): closed-loop out-of-process driving for the

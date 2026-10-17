@@ -1,8 +1,9 @@
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const base=process.env.STUDIO_URL||'http://127.0.0.1:8080';
 const assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 (async()=>{const browser=await chromium.launch();const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));let saved=null;
  try{
- await page.route('**/api/studio/save-asset',async route=>{saved=route.request().postDataJSON().value;const res=await page.request.post('http://127.0.0.1:8080/api/studio/validate-asset',{data:{value:saved}});assert(res.ok(),await res.text());await route.fulfill({json:{revision:'test-revision'}});});
+ await page.route('**/api/studio/save-asset',async route=>{saved=route.request().postDataJSON().value;const res=await page.request.post(base+'/api/studio/validate-asset',{data:{value:saved}});assert(res.ok(),await res.text());await route.fulfill({json:{revision:'test-revision'}});});
  await page.route('**/api/studio/assets',route=>route.fulfill({json:{tilesets:saved?[{id:saved.id,name:saved.name}]:[]}}));
  await page.route('**/api/studio/asset?*',route=>saved?route.fulfill({json:{value:saved,revision:'test-revision'}}):route.fulfill({status:400,json:{error:'未知素材集'}}));
  await page.route('**/api/studio/mount-asset',route=>{const d=route.request().postDataJSON();const out=execFileSync('python3',['-c',"import sys,json;sys.path.insert(0,'firered/tools');import firered_studio as s;d=json.load(sys.stdin);s.studio_assets.read=lambda root,id:dict(value=d['bundle']);print(json.dumps(s.mount_asset(d['id'],d['value'],d['bundle']['id'])))"],{input:JSON.stringify({...d,bundle:saved}),maxBuffer:8*1024*1024}).toString();return route.fulfill({contentType:'application/json',body:out});});

@@ -1,0 +1,1 @@
+只修改两段现有自制音频，保留标识、编号与全部引用。基于上下文未保存循环点120，使用 audio.edit 将 MUS_STUDIO_RUNTIME 裁切为原帧[40,400)，省略 loop_start_frame 迁移未保存循环；gain_percent=200、fade_in_frames=81、fade_out_frames=81。另用 audio.edit 修改 SE_STUDIO_RUNTIME：gain_percent=50、fade_out_frames=201，不裁切。恰好两个 audio.edit 操作，所有淡入淡出帧数相对于裁切后的音频，不写文件。

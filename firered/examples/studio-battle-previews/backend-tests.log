@@ -1,0 +1,7 @@
+test_every_terrain_uses_runtime_scroll_zero_crop (test_studio_battle_previews.BattlePreviewTests.test_every_terrain_uses_runtime_scroll_zero_crop) ... ok
+test_map_settings_supplies_terrain_resources (test_studio_battle_previews.BattlePreviewTests.test_map_settings_supplies_terrain_resources) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.873s
+
+OK

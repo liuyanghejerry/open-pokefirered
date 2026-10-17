@@ -1,0 +1,8 @@
+test_johto_wooden_double_copy_and_reference_guards (test_studio_door_art.DoorArtTests.test_johto_wooden_double_copy_and_reference_guards) ... ok
+test_native_single_double_and_multi_palette_copy_are_lossless (test_studio_door_art.DoorArtTests.test_native_single_double_and_multi_palette_copy_are_lossless) ... ok
+test_tools_mount_save_snapshot_removal_and_unbind (test_studio_door_art.DoorAuthoringTests.test_tools_mount_save_snapshot_removal_and_unbind) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 31.935s
+
+OK

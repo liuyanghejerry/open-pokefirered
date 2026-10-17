@@ -1,0 +1,48 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Trainer party held-item authoring and runtime binding plus Endure/Focus Band for native/authored delayed attacks.",
+  "actual_codex": "ai-final/report.json",
+  "initial_ai_gap_evidence": "ai/result.json",
+  "backend": {
+    "log": "backend-final.log",
+    "tests": 26
+  },
+  "data_related": {
+    "log": "data-regression.log",
+    "tests": 72
+  },
+  "trainer_data": {
+    "log": "trainer-data.log",
+    "tests": 10,
+    "note": "Filtered suites can overlap; do not sum as unique tests."
+  },
+  "compiled_unchanged_plan": {
+    "report": "runtime/report.json",
+    "tests": 8,
+    "source_assets_unchanged": true
+  },
+  "native_regression": {
+    "log": "battle-final.log",
+    "passed": 680,
+    "failed": 0,
+    "ignored": 3
+  },
+  "browser": "browser/report.json",
+  "party_widget": "party-widget.log",
+  "local_build": "current-build/report.json",
+  "visual_review": [
+    "browser/saved-trainer-held.png: custom held selection visible with trainer/party resources.",
+    "browser/saved-custom-band.png: independent item identity, native icon, effect template and description visible.",
+    "current-build/johto-preview.png: map, character, FPS.",
+    "current-build/firered-boot.png: title and FPS."
+  ],
+  "remaining": [
+    "Original imported trainer held values are not claimed fully restored.",
+    "Enigma Berry, absent-position and all cross-action/native item interactions not exhaustive.",
+    "Full battle animation/healthbox timing and other HP paths/arbitrary callbacks remain incomplete."
+  ],
+  "test_content_isolated": true,
+  "no_user_saves_modified": true,
+  "no_deployment": true
+}

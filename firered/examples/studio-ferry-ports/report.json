@@ -1,0 +1,61 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Edit all11 existing native ferry dock maps/tiles and8 ordinary menu names through Studio and actual Codex; preserve native port identities.",
+  "implementation": [
+    "assets/seagallop/ports.json replaces hardcoded arrival triples and ordinary menu labels in native getters.",
+    "ferry-ports form supports undo/redo/save/reload and direct map navigation; map toolbar links back to associated ports, including pending port drafts.",
+    "ferry.port uses final same-batch maps, promotes unsaved arrival map dependencies and retains stable IDs.",
+    "Coordinates, passability, font width and fixed ID/special menu-row shape validated. Map shrink/collision/removal references and same-batch migration protected; late saves roll back."
+  ],
+  "evidence": {
+    "backend": {
+      "file": "backend.log",
+      "passed": 7
+    },
+    "studio_and_map_removal": {
+      "file": "regression-final.log",
+      "passed": 11
+    },
+    "native_data_regression": {
+      "file": "native-data.log",
+      "passed": 3
+    },
+    "native_default_config": "native-defaults.json",
+    "actual_codex": "ai/report.json",
+    "compiled_saved_plan": {
+      "file": "runtime-ai/report.json",
+      "tests": 2
+    },
+    "live_browser": "browser-v3/report.json",
+    "current_local_build": "current-build/report.json"
+  },
+  "visual_review": {
+    "reviewed": true,
+    "files": [
+      "browser-v3/editor.png",
+      "browser-v3/map.png",
+      "runtime-ai/menu.png",
+      "runtime-ai/crossing.png",
+      "runtime-ai/arrived.png",
+      "current-build/firered-boot.png",
+      "current-build/johto-preview.png"
+    ],
+    "finding": "Port form and linked map render. Actual native menu displays edited name, crossing is visible, arrival at authored tile returns visible control. The plain grass test map proves routing only and is not a finished harbor art asset."
+  },
+  "limits": [
+    "This stage edits existing0..10 port roles; creation/removal of independent port identities is not implemented.",
+    "Native ticket/story logic, direction matrix, ferry number and OTHER/EXIT labels remain separate; one native story branch was replayed, not every original ticket state.",
+    "No automatic return captain/script/exit generation. A new arrival map needs its own return travel logic.",
+    "Only declared map bounds and tile collision checked; dynamic event/script displacement is not exhaustively proven.",
+    "Whole-game editing and unrestricted mechanisms remain incomplete."
+  ],
+  "delivery": {
+    "user_saves_changed": false,
+    "test_content_applied_to_original_game": false,
+    "local_only": true,
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  }
+}

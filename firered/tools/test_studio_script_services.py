@@ -39,7 +39,8 @@ class ScriptServiceTests(unittest.TestCase):
         record=self.state['tables']['scripts'][name]
         self.assertTrue(record['runnable']);self.assertIsNone(record['gap'])
         authoring.validate_script(name,record,self.state)
-        self.assertIn(['seteventmon',['SPECIES_LUGIA','70']],record['stmts'][name])
+        commands=record['stmts'][name];event=commands.index(['special',['CreateEnemyEventMon']])
+        self.assertEqual(commands[event-3:event],[['setvar',['VAR_0x8004','SPECIES_LUGIA']],['setvar',['VAR_0x8005','70']],['setvar',['VAR_0x8006','ITEM_NONE']]])
 
     def test_cape_brink_services_and_native_script(self):
         for name in ['CapeBrinkGetMoveToTeachLeadPokemon','HasLearnedAllMovesFromCapeBrinkTutor']:

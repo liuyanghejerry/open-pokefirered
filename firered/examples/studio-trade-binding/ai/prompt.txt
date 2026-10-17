@@ -1,0 +1,1 @@
+用 script.trade 新建 Studio_AI_Trade，使用交换编号 8。question=Trade_Text_DoYouHaveMonWouldYouTradeForMon，thanks=Trade_Text_Thanks，after=Trade_Text_HasTradedMonGrownStronger，declined=Trade_Text_WellIfYouDontWantTo，wrong=Trade_Text_ThisIsntMon。先读取记录确认引用，只生成这一个交换脚本操作，不改 NPC 或交换数据，不写文件。

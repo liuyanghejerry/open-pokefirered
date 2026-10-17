@@ -141,6 +141,7 @@ fn page_text(header: &[&str], row: &[&str]) -> PageText<'static> {
         types: "FIRE".into(),
         type_ids: vec![10],
         ot_name: "RED".into(),
+        ot_female: None,
         nature: "HARDY".into(),
         met_place: "PALLET TOWN".into(),
         met_level: 5,

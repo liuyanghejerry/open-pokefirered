@@ -1,0 +1,60 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Direct pixel-editor sprite sources and fixed/animated frames for manual/Codex cutaway and overlay authoring, independent of native image slots and species records.",
+  "source_format": "asset:BUNDLE/SPRITE",
+  "constraints": {
+    "width": [
+      8,
+      128
+    ],
+    "height": [
+      8,
+      128
+    ],
+    "frames": [
+      1,
+      64
+    ],
+    "fps": [
+      1,
+      30
+    ],
+    "max_pixels_per_sheet": 262144,
+    "colors": 16
+  },
+  "evidence": [
+    "ai/report.json",
+    "runtime-ai/report.json",
+    "browser-live-final/report.json",
+    "current-build-latest/report.json"
+  ],
+  "compiled_pixel_cases": 72,
+  "native_data_tests": 1,
+  "native_app_tests": 8,
+  "backend_logs": {
+    "backend-final.log": 18,
+    "pixel-delete-regression.log": 3,
+    "asset-removal-regression.log": 6,
+    "asset-batch-regression.log": 6,
+    "reference-link-final.log": 1,
+    "frame-index-guard.log": 1
+  },
+  "verified": [
+    "Arbitrary non-square 17x9 three-frame sprite created by actual Codex; exact unchanged two-operation plan saved in isolation.",
+    "Main frame=-1 follows sprite FPS using command-local clock; fixed overlay frame remains stable across animation boundaries and wraps.",
+    "Compiled native player and Python editor agree on every pixel across 60 consecutive animation ticks plus map/closing states.",
+    "Actual browser backend persists timeline, follows the latest unsaved layer frame into pixel editor, edits/saves that frame, follows the exact reverse command reference, and previews saved pixel changes. No API mocks.",
+    "Missing sources and invalid frames blocked; bundle/sprite deletion and fixed-frame index shifts guarded. Explicit same-batch source/frame migration and rollback supported.",
+    "Unrelated pixel deletion and asset retirement/batch regression suites pass."
+  ],
+  "visual_review": [
+    "browser-live-final/editor.png",
+    "current-build-latest/contact.png"
+  ],
+  "limits": [
+    "Only existing pixel-editor sprite constraints supported; direct prefab/full-screen composition sources are not part of this sprite feature.",
+    "Preview uses saved artwork; unsaved pixel drafts must be saved before cutaway preview.",
+    "Original credits task scheduling, BG1 ball palette/layout parity and dynamic map cameras remain incomplete."
+  ]
+}

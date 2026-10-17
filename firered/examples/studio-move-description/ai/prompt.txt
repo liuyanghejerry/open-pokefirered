@@ -1,0 +1,2 @@
+恰好两个操作：1 move.create AI_DESC_STRIKE，用TACKLE模板，power=45、description为两行 A careful strike.
+No added effects.；2 record.patch moves:TACKLE 的 description 字段为 A plain tackle.。保留其余原生招式字段，不写文件。读取模板和工具说明后返回方案。

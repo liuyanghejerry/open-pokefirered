@@ -1,0 +1,24 @@
+{
+  "summary": "将现有店员迁移至 AI_Shop_Items 库存，并在同一方案中删除 AI_Shop_Old。",
+  "operations": [
+    {
+      "tool": "shop.stock",
+      "target": "PalletTown",
+      "args_json": "{\"label\":\"AI_Shop_Items\",\"items\":[\"POTION\",\"ANTIDOTE\"]}"
+    },
+    {
+      "tool": "script.program",
+      "target": "AI_Shop_Clerk",
+      "args_json": "{\"replace\":true,\"stmts\":{\"AI_Shop_Clerk\":[[\"lock\",[]],[\"faceplayer\",[]],[\"pokemart\",[\"AI_Shop_Items\"]],[\"release\",[]],[\"end\",[]]]}}"
+    },
+    {
+      "tool": "shop.remove",
+      "target": "PalletTown",
+      "args_json": "{\"label\":\"AI_Shop_Old\"}"
+    }
+  ],
+  "notes": [
+    "已读取 PalletTown 事件及 AI_Shop_Clerk，并通过整组只读预览；未保存或写文件。",
+    "保留原脚本名、lock/faceplayer/release/end、全部 NPC 及其绑定、出口和默认库存。"
+  ]
+}

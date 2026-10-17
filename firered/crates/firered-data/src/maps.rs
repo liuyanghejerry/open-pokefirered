@@ -151,6 +151,9 @@ pub struct GameMap {
     border_h: usize,
     /// Raw events JSON (warps/objects/connections) from the converter.
     events_json: &'static str,
+    custom_animations: &'static [StudioTileAnimation],
+    custom_doors: &'static [StudioDoorAnimation],
+    native_secondary_count: usize,
 }
 
 /// Owned grid and optional complete resource replacement for a preview.
@@ -220,14 +223,46 @@ fn escape_settings(name:&str)->Option<&'static EscapeSettings> {
 // Saved Studio layouts are authoring source, independent of generated assets.
 #[derive(serde::Deserialize)]
 struct StudioMetatile { entries: [u16; 8], attributes: u32 }
+impl StudioMetatile {
+    fn decode(&self) -> Metatile {
+        let a = self.attributes;
+        Metatile { entries: self.entries, attributes: a, layer: match (a >> 29) & 3 {1 => LayerType::Covered, 2 => LayerType::Split, _ => LayerType::Normal}, behavior: (a & 0x1ff) as u16, encounter: ((a >> 24) & 7) as u8 }
+    }
+}
+// A new semantic cave owns its base definitions as well as its grid. Generated
+// metatile IDs cannot address the fixed Well's independently compiled tileset.
+#[derive(serde::Deserialize)]
+struct StudioSourceTileset {
+    #[serde(default)]
+    native_map: Option<String>,
+    tiles: Vec<Vec<u8>>,
+    palettes: Vec<Vec<[u8; 4]>>,
+    primary: Vec<StudioMetatile>,
+    secondary: Vec<StudioMetatile>,
+}
 #[derive(serde::Deserialize)]
 struct StudioPalette { bank: usize, colors: Vec<[u8; 4]> }
 #[derive(serde::Deserialize)]
-struct StudioGraphics { tiles: Vec<Vec<u8>>, palettes: Vec<StudioPalette> }
+struct StudioGraphics { tiles: Vec<Vec<u8>>, palettes: Vec<StudioPalette>, #[serde(default)] animations: Vec<StudioTileAnimation>, #[serde(default)] doors: Vec<StudioDoorAnimation> }
+#[derive(serde::Deserialize)]
+struct StudioDoorAnimation {metatile_id:u16,sliding:bool,double:bool,frame_h:usize,palettes:[u8;8],pixels:Vec<u8>,#[serde(skip)] sheet:std::sync::OnceLock<crate::doors_gen::DoorAnim>}
+impl StudioDoorAnimation {
+    fn sheet(&'static self)->&'static crate::doors_gen::DoorAnim {
+        self.sheet.get_or_init(||crate::doors_gen::DoorAnim{metatile_id:self.metatile_id,sliding:self.sliding,double:self.double,frame_h:self.frame_h,palettes:self.palettes,pixels:&self.pixels})
+    }
+}
+#[derive(serde::Deserialize)]
+struct StudioTileAnimation {key:String,tile:usize,period:u16,phase:u16,frames:Vec<Vec<u8>>}
 #[derive(serde::Deserialize)]
 struct StudioLayout {
     #[serde(default)]
     cave_assets: Option<std::collections::HashMap<String, Vec<u8>>>,
+    #[serde(default)]
+    source_tileset: Option<StudioSourceTileset>,
+    #[serde(default)]
+    source_overlays: Vec<StudioSourceCell>,
+    #[serde(default)]
+    tileset_map: Option<String>,
     #[serde(default)]
     template_map: Option<String>,
     #[serde(default)]
@@ -246,7 +281,13 @@ struct StudioLayout {
     metatiles: Vec<StudioMetatile>,
     #[serde(default)]
     border_fill: Option<u16>,
+    #[serde(default)]
+    border_pattern: Option<StudioBorder>,
 }
+#[derive(serde::Deserialize)]
+struct StudioSourceCell{x:usize,y:usize,block:u16}
+#[derive(serde::Deserialize)]
+struct StudioBorder { width: usize, height: usize, blocks: Vec<u16> }
 fn studio_layouts() -> &'static std::collections::HashMap<String, StudioLayout> {
     static CACHE: std::sync::OnceLock<std::collections::HashMap<String, StudioLayout>> = std::sync::OnceLock::new();
     CACHE.get_or_init(|| {
@@ -280,6 +321,23 @@ pub fn retired_maps() -> &'static HashMap<String, RetiredMap> {
 }
 pub fn canonical_map_name(name: &str) -> &str {
     map_aliases().get(name).map(String::as_str).unwrap_or(name)
+}
+#[derive(serde::Deserialize)]
+struct StudioMapSettings {
+    map_type: String,
+    battle_scene: String,
+    music: String,
+    allow_running: bool,
+    allow_cycling: bool,
+}
+fn studio_map_settings() -> &'static std::collections::HashMap<String, StudioMapSettings> {
+    static CACHE: std::sync::OnceLock<std::collections::HashMap<String, StudioMapSettings>> = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| {
+        #[derive(serde::Deserialize)]
+        struct Document { maps: std::collections::HashMap<String, StudioMapSettings> }
+        serde_json::from_str::<Document>(include_str!("../../../assets/editor/map-settings.json"))
+            .expect("Studio map settings parse").maps
+    })
 }
 
 // ── parsing helpers ──────────────────────────────────────────────────────────
@@ -377,13 +435,50 @@ impl GameMap {
     }
 
     fn apply_studio_layout(&mut self, layout: &'static StudioLayout) {
-        if layout.source_project.is_some() && layout.cave_assets.is_none() {
-            if let Some(events) = &layout.events_json { self.events_json = events; }
-            return;
-        }
+        let source=layout.source_project.is_some() && layout.source_tileset.is_none() && layout.cave_assets.is_none();
+        if !source {
         assert!((1..=255).contains(&layout.width) && (1..=255).contains(&layout.height));
         assert!(layout.width * layout.height <= 16384);
         assert_eq!(layout.blocks.len(), layout.width * layout.height);
+        if let Some(source) = &layout.tileset_map {
+            let f = all_map_files().find(|f| f.name == source).expect("Studio tileset source must exist");
+            self.tiles = parse_tiles(f.tiles);
+            self.palettes = parse_palettes(f.palettes);
+            self.primary_metatiles = parse_metatiles(f.metatiles_primary, f.attributes_primary);
+            self.secondary_metatiles = parse_metatiles(f.metatiles_secondary, f.attributes_secondary);
+            self.native_secondary_count = self.secondary_metatiles.len();
+            self.primary_tileset = f.primary_tileset;
+            self.secondary_tileset = f.secondary_tileset;
+        }
+        }
+        if let Some(base) = &layout.source_tileset {
+            assert!(layout.tileset_map.is_none() || base.native_map.as_ref()==layout.tileset_map.as_ref(), "source base must match native material identity");
+            assert!((640..=1024).contains(&base.tiles.len()));
+            assert!(base.tiles.iter().all(|t| t.len()==64 && t.iter().all(|v| *v<16)));
+            assert_eq!(base.palettes.len(), NUM_PALETTES);
+            assert!(base.palettes.iter().all(|p| p.len()==16));
+            assert_eq!(base.primary.len(), 640);
+            assert!(base.secondary.len()<=384);
+            assert!(base.primary.iter().chain(&base.secondary).all(|m| m.entries.iter().all(|e| ((e&1023)as usize)<base.tiles.len() && ((e>>12)as usize)<NUM_PALETTES)));
+            self.tiles = base.tiles.iter().map(|t| t.as_slice().try_into().unwrap()).collect();
+            for (bank, colors) in base.palettes.iter().enumerate() {
+                for (i, c) in colors.iter().enumerate() { self.palettes[bank][i]=Rgba::new(c[0],c[1],c[2],c[3]); }
+            }
+            self.primary_metatiles = base.primary.iter().map(StudioMetatile::decode).collect();
+            self.secondary_metatiles = base.secondary.iter().map(StudioMetatile::decode).collect();
+            self.native_secondary_count = self.secondary_metatiles.len();
+            if let Some(name)=&base.native_map {
+                let f=all_map_files().find(|f|f.name==name).expect("Studio native base source must exist");
+                self.primary_tileset=f.primary_tileset;
+                self.secondary_tileset=f.secondary_tileset;
+            } else {
+                // Existing semantic cave packets predate explicit native identity.
+                self.primary_tileset = "gTileset_General";
+                self.secondary_tileset = "gTileset_JohtoRooms";
+            }
+            self.custom_animations = &[];
+            self.custom_doors = &[];
+        }
         if let Some(assets) = &layout.cave_assets {
             self.tiles = parse_tiles(&assets["tiles.bin"]);
             self.palettes = parse_palettes(&assets["palettes.bin"]);
@@ -391,27 +486,62 @@ impl GameMap {
             self.secondary_metatiles = parse_metatiles(&assets["metatiles_secondary.bin"], &assets["attributes_secondary.bin"]);
             self.primary_tileset = "gTileset_General";
             self.secondary_tileset = "gTileset_StudioCave";
+            self.native_secondary_count = self.secondary_metatiles.len();
+            self.custom_animations = &[];
+            self.custom_doors = &[];
         }
         if let Some(graphics) = &layout.graphics {
+            let native_tiles=self.tiles.len();
             for tile in &graphics.tiles {
                 assert_eq!(tile.len(),64);assert!(tile.iter().all(|v| *v < 16));
                 self.tiles.push(tile.as_slice().try_into().unwrap());
             }
             assert!(self.tiles.len() <= 1024);
+            let mut targets=std::collections::HashSet::new();
+            for a in &graphics.animations {
+                assert!(a.key.starts_with("studio:") && a.tile>=native_tiles && a.tile<self.tiles.len() && targets.insert(a.tile));
+                assert!((2..=64).contains(&a.frames.len()) && (1..=3600).contains(&a.period) && a.phase<a.period && a.frames.len()*a.period as usize<=65535);
+                assert!(a.frames.iter().all(|f|f.len()==64 && f.iter().all(|i|*i<16)));
+            }
+            self.custom_animations=&graphics.animations;
+            let mut doors=std::collections::HashSet::new();
+            for d in &graphics.doors {
+                assert!(d.metatile_id as usize>=640+self.native_secondary_count && d.metatile_id<1024 && doors.insert(d.metatile_id));
+                assert_eq!(d.frame_h,if d.double{32}else{16});
+                assert_eq!(d.pixels.len(),16*d.frame_h*3);
+                assert!(d.pixels.iter().all(|i|*i<16) && d.palettes.iter().all(|i|(*i as usize)<NUM_PALETTES));
+            }
+            self.custom_doors=&graphics.doors;
             for pal in &graphics.palettes {
                 assert!(pal.bank < NUM_PALETTES);assert_eq!(pal.colors.len(),16);
                 for (i,c) in pal.colors.iter().enumerate() { self.palettes[pal.bank][i]=Rgba::new(c[0],c[1],c[2],c[3]); }
             }
         }
+        if !source {
         self.width = layout.width;
         self.height = layout.height;
         self.map = layout.blocks.clone();
         if let Some(fill) = layout.border_fill { self.border = vec![fill]; self.border_w = 1; self.border_h = 1; }
+        if let Some(pattern) = &layout.border_pattern {
+            assert!((1..=255).contains(&pattern.width) && (1..=255).contains(&pattern.height) && pattern.width * pattern.height <= 16384);
+            assert_eq!(pattern.blocks.len(), pattern.width * pattern.height);
+            self.border = pattern.blocks.clone();
+            self.border_w = pattern.width;
+            self.border_h = pattern.height;
+        }
+        }
         for tile in &layout.metatiles {
-            let a = tile.attributes;
-            self.secondary_metatiles.push(Metatile {entries: tile.entries, attributes: a, layer: match (a >> 29) & 3 {1 => LayerType::Covered, 2 => LayerType::Split, _ => LayerType::Normal}, behavior: (a & 0x1ff) as u16, encounter: ((a >> 24) & 7) as u8});
+            self.secondary_metatiles.push(tile.decode());
         }
         assert!(self.secondary_metatiles.len() <= 384);
+        assert!(self.custom_doors.iter().all(|d|self.metatile(d.metatile_id).is_some_and(|m|m.behavior==0x69)));
+        if layout.source_tileset.is_some() {
+            assert!(self.map.iter().chain(&self.border).all(|b| self.metatile(b&1023).is_some()));
+        }
+        for cell in &layout.source_overlays {
+            assert!(source && cell.x<self.width && cell.y<self.height && self.metatile(cell.block&1023).is_some());
+            self.map[cell.y*self.width+cell.x]=cell.block;
+        }
         if let Some(events) = &layout.events_json { self.events_json = events; }
     }
 
@@ -446,15 +576,30 @@ impl GameMap {
         PreviewMapSettings{callbacks:saved_callbacks(self.name()).cloned().unwrap_or_default(),allow_escaping:self.instance_allow_escaping(),escape_target:self.instance_escape_target().cloned(),requires_flash:Some(Self::map_requires_flash(self.name())),display_name:Self::display_name(self.name()).map(str::to_owned),map_type:Self::map_type(self.name()).into(),battle_scene:Self::battle_scene(self.name()).into(),music:Self::music(self.name()).into(),default_music:Self::default_music(self.name()).into(),allow_running:Self::allow_running(self.name()),allow_cycling:Self::allow_cycling(self.name()),weather:Self::weather(self.name()),battle_weather:battle_weather.into()}
     }
 
-    /// Door ids belong to their tileset; Johto's generated ids overlap ROM ids.
-    pub fn door_anim(&self, metatile_id: u16) -> Option<&'static crate::doors_gen::DoorAnim> {
-        if self.secondary_tileset == "gTileset_Johto" {
-            crate::johto_doors_gen::JOHTO_DOOR_ANIMS
-                .iter()
-                .find(|d| d.metatile_id == metatile_id)
-        } else {
-            door_anim(metatile_id)
+    /// Content-addressed clocks keep mounted snapshots synchronized across
+    /// connected maps while distinct edited snapshots retain independent clocks.
+    pub fn custom_animation_clocks(&self) -> impl Iterator<Item=(&str,u16)> {
+        self.custom_animations.iter().map(|a|(a.key.as_str(),(a.period as usize*a.frames.len())as u16))
+    }
+    pub fn custom_animation_cycle(&self,key:&str)->Option<u16>{self.custom_animation_clocks().find(|(k,_)|*k==key).map(|(_,cycle)|cycle)}
+    pub fn apply_custom_animation(&self,key:&str,counter:u16,write:&mut dyn FnMut(usize,&[u8;64])){
+        for a in self.custom_animations.iter().filter(|a|a.key==key){
+            if counter%a.period==a.phase{let frame=counter as usize/a.period as usize%a.frames.len();write(a.tile,a.frames[frame].as_slice().try_into().unwrap());}
         }
+    }
+
+    /// Door ids belong to their tileset; Johto's generated ids overlap ROM ids.
+    pub fn is_authored_door(&self, metatile_id:u16)->bool {
+        self.custom_doors.iter().any(|d|d.metatile_id==metatile_id)
+    }
+
+    pub fn door_anim(&self, metatile_id: u16) -> Option<&'static crate::doors_gen::DoorAnim> {
+        let authored:&'static [StudioDoorAnimation]=self.custom_doors;
+        if let Some(d)=authored.iter().find(|d|d.metatile_id==metatile_id) {return Some(d.sheet());}
+        if metatile_id>=640 && (metatile_id as usize>=640+self.native_secondary_count || self.secondary_tileset=="gTileset_JohtoRooms"){return None;}
+        if self.secondary_tileset == "gTileset_Johto" {
+            crate::johto_doors_gen::JOHTO_DOOR_ANIMS.iter().find(|d|d.metatile_id==metatile_id)
+        } else {door_anim(metatile_id)}
     }
 
     /// Decode one map from the embedded asset table (None if the name is unknown).
@@ -562,6 +707,15 @@ impl GameMap {
 
     /// (map_type, battle_scene, music, allow_running, allow_cycling, allow_escaping) for a map,
     /// from the one parsed index.
+    // The Studio settings test surface covers the five editable header fields;
+    // original escape/floor/weather bytes remain in native_map_header.
+    fn map_header_with_settings(name:&str,settings:&'static std::collections::HashMap<String,StudioMapSettings>)->(&'static str,&'static str,&'static str,Option<bool>,Option<bool>){
+        if let Some(row)=settings.get(name){return (&row.map_type,&row.battle_scene,&row.music,Some(row.allow_running),Some(row.allow_cycling));}
+        Self::map_header_base(name)
+    }
+    fn map_header_base(name:&str)->(&'static str,&'static str,&'static str,Option<bool>,Option<bool>){
+        let row=Self::native_map_header(name);(row.0,row.1,row.2,row.3,row.4)
+    }
     fn map_header(
         name: &str,
     ) -> (&'static str, &'static str, &'static str, Option<bool>, Option<bool>, Option<bool>, i8, &'static str) {
@@ -751,6 +905,9 @@ impl GameMap {
             border_w: f.border_width,
             border_h: f.border_height,
             events_json: f.events,
+            custom_animations: &[],
+            custom_doors: &[],
+            native_secondary_count: f.metatiles_secondary.len()/16,
         };
         if let Some(layout) = layout {
             result.apply_studio_layout(layout);
@@ -1004,9 +1161,12 @@ pub struct SpriteSheet {
 
 impl SpriteSheet {
     /// The bundled red-player walking sheet (`assets/sprites/player.bin`).
-    pub fn player() -> Self {
-        const RAW: &[u8] = include_bytes!("../../../assets/sprites/player.bin");
-        Self::from_rgba(RAW, PLAYER_SHEET_W, PLAYER_SHEET_H, PLAYER_FRAME_W, PLAYER_FRAME_H)
+    pub fn player() -> Self { Self::player_for_gender(false) }
+    pub fn player_for_gender(female: bool) -> Self {
+        const MALE: &[u8] = include_bytes!("../../../assets/sprites/player.bin");
+        const FEMALE: &[u8] = include_bytes!("../../../assets/sprites/player_female.bin");
+        let raw=if female { crate::studio_player_art::sheet("walk_female").or_else(||crate::studio_player_art::sheet("walk")).unwrap_or(FEMALE) } else { crate::studio_player_art::sheet("walk").unwrap_or(MALE) };
+        Self::from_rgba(raw,PLAYER_SHEET_W,PLAYER_SHEET_H,PLAYER_FRAME_W,PLAYER_FRAME_H)
     }
 
     /// A sheet that draws nothing (M821): the ROM's objects whose
@@ -1020,9 +1180,12 @@ impl SpriteSheet {
 
     /// The player's field-move poses (`assets/sprites/player_field_move.bin`,
     /// M814): five 16x32 pictures, `sAnim_FieldMove`'s 4+4+4+4+8 frames.
-    pub fn player_field_move() -> Self {
-        const RAW: &[u8] = include_bytes!("../../../assets/sprites/player_field_move.bin");
-        Self::from_rgba(RAW, 80, PLAYER_FRAME_H, PLAYER_FRAME_W, PLAYER_FRAME_H)
+    pub fn player_field_move() -> Self { Self::player_field_move_for_gender(false) }
+    pub fn player_field_move_for_gender(female: bool) -> Self {
+        const MALE: &[u8]=include_bytes!("../../../assets/sprites/player_field_move.bin");
+        const FEMALE: &[u8]=include_bytes!("../../../assets/sprites/player_female_field_move.bin");
+        let raw=if female { crate::studio_player_art::sheet("field_move_female").or_else(||crate::studio_player_art::sheet("field_move")).unwrap_or(FEMALE) } else { crate::studio_player_art::sheet("field_move").unwrap_or(MALE) };
+        Self::from_rgba(raw,80,PLAYER_FRAME_H,PLAYER_FRAME_W,PLAYER_FRAME_H)
     }
 
     /// The riding avatar's own pictures (`assets/sprites/player_surf.bin`,
@@ -1033,9 +1196,12 @@ impl SpriteSheet {
     /// (east is 2 flipped) *and* 9/10/11 for the `ANIM_GET_ON_OFF_POKEMON_*`
     /// hop, which that table maps to the same three
     /// (src/data/object_events/object_event_anims.h:1173-1198).
-    pub fn player_surf() -> Self {
-        const RAW: &[u8] = include_bytes!("../../../assets/sprites/player_surf.bin");
-        Self::from_rgba(RAW, 3 * PLAYER_FRAME_W, PLAYER_FRAME_H, PLAYER_FRAME_W, PLAYER_FRAME_H)
+    pub fn player_surf() -> Self { Self::player_surf_for_gender(false) }
+    pub fn player_surf_for_gender(female: bool) -> Self {
+        const MALE: &[u8]=include_bytes!("../../../assets/sprites/player_surf.bin");
+        const FEMALE: &[u8]=include_bytes!("../../../assets/sprites/player_female_surf.bin");
+        let raw=if female { crate::studio_player_art::sheet("surf_female").or_else(||crate::studio_player_art::sheet("surf")).unwrap_or(FEMALE) } else { crate::studio_player_art::sheet("surf").unwrap_or(MALE) };
+        Self::from_rgba(raw,48,PLAYER_FRAME_H,PLAYER_FRAME_W,PLAYER_FRAME_H)
     }
 
     /// The water blob (`assets/sprites/surf_blob.bin`, M849): `gObjectEvent
@@ -1096,6 +1262,7 @@ impl SpriteSheet {
     /// a 16px frame so the renderer bottom-aligns them onto their tile.
     pub fn npc(name: &str) -> Option<Self> {
         if let Some(custom) = crate::studio_graphics::npc(name) { return Some(custom); }
+        if let Some((raw,width,height,frame_width))=crate::studio_ow::sprite(name) { return Some(Self::from_rgba(&raw,width,height,frame_width,height)); }
         Self::native_npc(name)
     }
 
@@ -1277,14 +1444,118 @@ mod tests {
     }
 
     #[test]
+    fn studio_border_pattern_repeats_across_negative_and_positive_coordinates() {
+        let mut map = super::GameMap::load("PalletTown").unwrap();
+        let layout = Box::leak(Box::new(serde_json::from_str(r#"{
+          "width":2,"height":2,"blocks":[1,1,1,1],"border_fill":9,
+          "border_pattern":{"width":2,"height":2,"blocks":[12289,15362,24579,27652]}
+        }"#).unwrap()));
+        map.apply_studio_layout(layout);
+        assert_eq!(map.block_at(0,0),1);
+        assert_eq!(map.block_at(-2,-2),12289);
+        assert_eq!(map.block_at(-1,-2),15362);
+        assert_eq!(map.block_at(-2,-1),24579);
+        assert_eq!(map.block_at(-1,-1),27652);
+        assert_eq!(map.block_at(2,2),12289);
+        assert_eq!(map.block_at(3,3),27652);
+    }
+
+    #[test]
+    fn studio_map_settings_override_every_header_field_without_affecting_other_maps() {
+        let settings = Box::leak(Box::new(serde_json::from_value(serde_json::json!({
+            "PalletTown":{"map_type":"MAP_TYPE_INDOOR", "battle_scene":"MAP_BATTLE_SCENE_GYM", "music":"MUS_ROUTE1", "allow_running":false, "allow_cycling":true},
+            "Custom_Settings":{"map_type":"MAP_TYPE_ROUTE", "battle_scene":"MAP_BATTLE_SCENE_NORMAL", "music":"MUS_PALLET", "allow_running":true, "allow_cycling":false}
+        })).unwrap()));
+        assert_eq!(GameMap::map_header_with_settings("PalletTown",settings), ("MAP_TYPE_INDOOR","MAP_BATTLE_SCENE_GYM","MUS_ROUTE1",Some(false),Some(true)));
+        assert_eq!(GameMap::map_header_with_settings("Custom_Settings",settings), ("MAP_TYPE_ROUTE","MAP_BATTLE_SCENE_NORMAL","MUS_PALLET",Some(true),Some(false)));
+        assert_eq!(GameMap::map_header_with_settings("ViridianCity",settings),GameMap::map_header_base("ViridianCity"));
+        assert_eq!(GameMap::map_header_with_settings("Johto_NewBarkTown",settings),GameMap::map_header_base("Johto_NewBarkTown"));
+    }
+
+    #[test]
+    fn studio_tileset_switch_changes_graphics_and_animation_keys_only() {
+        let original = GameMap::load("PalletTown").unwrap();
+        let target = GameMap::load("ViridianCity").unwrap();
+        let f = all_map_files().find(|f| f.name == "PalletTown").unwrap();
+        let layout: &'static StudioLayout = Box::leak(Box::new(serde_json::from_value(serde_json::json!({
+            "tileset_map":"ViridianCity", "width":2,"height":1,"blocks":[12289,27649],
+            "border_fill":15361
+        })).unwrap()));
+        let map = GameMap::from_files_with_layout(f,"PalletTown",Some(layout));
+        assert_eq!(map.name,original.name);
+        assert_eq!(map.events_json(),original.events_json());
+        assert_eq!(map.show_map_name(),original.show_map_name());
+        assert_eq!(map.tiles,target.tiles);
+        assert_eq!(map.palettes,target.palettes);
+        assert_eq!(map.tileset_keys(),target.tileset_keys());
+        assert_eq!(map.secondary_metatiles.len(),target.secondary_metatiles.len());
+        for (a,b) in map.secondary_metatiles.iter().zip(&target.secondary_metatiles) {
+            assert_eq!(a.entries,b.entries);assert_eq!(a.behavior,b.behavior);
+        }
+        assert_eq!(map.block_at(0,0),12289);assert_eq!(map.block_at(1,0),27649);
+        assert_eq!(map.block_at(-1,0),15361);
+    }
+
+    #[test]
+    fn studio_door_sheets_use_local_frames_and_keep_native_fallback_scoped() {
+        let mut map=GameMap::load("PalletTown").unwrap();let id=640+map.secondary_metatiles.len();
+        let layout:StudioLayout=serde_json::from_value(serde_json::json!({"width":1,"height":1,"blocks":[id],"metatiles":[{"entries":vec![0u16;8],"attributes":105}],"graphics":{"tiles":[],"palettes":[],"doors":[{"metatile_id":id,"sliding":true,"double":true,"frame_h":32,"palettes":[7,7,8,8,7,7,8,8],"pixels":vec![3u8;1536]}]}})).unwrap();
+        map.apply_studio_layout(Box::leak(Box::new(layout)));let sheet=map.door_anim(id as u16).unwrap();
+        assert_eq!(sheet.pixels,&[3u8;1536]);assert_eq!(sheet.palettes,[7,7,8,8,7,7,8,8]);assert!(sheet.sliding&&sheet.double);assert_eq!(sheet.frame_h,32);
+        assert!(std::ptr::eq(sheet,map.door_anim(id as u16).unwrap()));
+        let unbound:StudioLayout=serde_json::from_value(serde_json::json!({"width":1,"height":1,"blocks":[id],"metatiles":[{"entries":vec![0u16;8],"attributes":105}],"graphics":{"tiles":[],"palettes":[]}})).unwrap();
+        let mut other=GameMap::load("PalletTown").unwrap();other.apply_studio_layout(Box::leak(Box::new(unbound)));assert!(other.door_anim(id as u16).is_none());
+        assert!(super::door_anim(675).is_some());assert!(GameMap::load("Johto_Azalea_SlowpokeWell_B1F").unwrap().door_anim(675).is_none(),"generated cave metatile numbers never borrow unrelated native door art");
+    }
+
+    #[test]
+    fn studio_native_base_retains_tileset_animation_and_door_identity() {
+        let mut map=GameMap::load("PalletTown").unwrap();
+        let primary=vec![serde_json::json!({"entries":vec![1u16;8],"attributes":0});640];
+        let secondary=vec![serde_json::json!({"entries":vec![1u16;8],"attributes":105});36];
+        let layout:StudioLayout=serde_json::from_value(serde_json::json!({
+            "tileset_map":"PalletTown","width":1,"height":1,"blocks":[675],"border_fill":0,
+            "source_tileset":{"native_map":"PalletTown","tiles":vec![vec![2u8;64];640],"palettes":vec![vec![[30u8,40,50,255];16];13],"primary":primary,"secondary":secondary},
+            "metatiles":[]
+        })).unwrap();
+        map.apply_studio_layout(Box::leak(Box::new(layout)));
+        assert_eq!((map.primary_tileset,map.secondary_tileset),("gTileset_General","gTileset_PalletTown"));
+        assert_eq!(map.tileset_keys(),("general".into(),"pallettown".into()));
+        assert_eq!(map.tiles.len(),640);assert_eq!(map.native_secondary_count,36);
+        assert!(map.door_anim(675).is_some());
+    }
+
+    #[test]
+    fn studio_semantic_cave_replaces_base_art_before_custom_extensions() {
+        let mut map=GameMap::load("PalletTown").unwrap();
+        let mut primary=vec![serde_json::json!({"entries":vec![1u16;8],"attributes":1u32<<29});640];
+        primary[0]=serde_json::json!({"entries":vec![1u16;8],"attributes":(1u32<<29)|0x61});
+        let layout:StudioLayout=serde_json::from_value(serde_json::json!({
+            "source_project":"cave:Custom_Runtime", "width":2,"height":2,"blocks":[0,3712,0,641],"border_fill":3712,
+            "source_tileset":{"tiles":vec![vec![2u8;64];640],"palettes":vec![vec![[30u8,40,50,255];16];13],"primary":primary,"secondary":[{"entries":vec![1u16;8],"attributes":1u32<<29}]},
+            "graphics":{"tiles":[vec![3u8;64]],"palettes":[{"bank":12,"colors":vec![[80u8,90,100,255];16]}],"animations":[{"key":"studio:cave:test","tile":640,"period":4,"phase":1,"frames":[vec![3u8;64],vec![4u8;64]]}]},
+            "metatiles":[{"entries":vec![49792u16;8],"attributes":1u32<<29}]
+        })).unwrap();
+        map.apply_studio_layout(Box::leak(Box::new(layout)));
+        assert_eq!((map.map_width(),map.map_height()),(2,2));
+        assert_eq!(map.tiles.len(),641);assert_eq!(map.tiles[1],[2;64]);assert_eq!(map.tiles[640],[3;64]);
+        assert_eq!(map.behavior_at(0,0),0x61);assert!(map.is_blocked(1,0));assert!(!map.is_blocked(1,1));
+        assert_eq!(map.palettes[8][1],Rgba::new(30,40,50,255));assert_eq!(map.palettes[12][1],Rgba::new(80,90,100,255));
+        assert_eq!(map.metatile(641).unwrap().entries,[49792;8]);
+        assert_eq!(map.custom_animation_cycle("studio:cave:test"),Some(8));
+        assert_eq!((map.primary_tileset,map.secondary_tileset),("gTileset_General","gTileset_JohtoRooms"));
+    }
+
+    #[test]
     fn studio_layout_updates_runtime_grid_border_events_and_metatiles() {
         let mut map = super::GameMap::load("PalletTown").unwrap();
         let extra_id = 640 + map.secondary_metatiles.len();
         let entries = map.primary_metatiles[299].entries;
         let layout = Box::leak(Box::new(super::StudioLayout {
             cave_assets: None,
+            tileset_map: None, source_tileset: None, source_overlays: vec![],
             template_map: None, source_project: None, graphics: None, width: 3, height: 2, blocks: vec![1, 1, 1, 1, 1, extra_id as u16],
-            border_fill: Some(0x3001), events_json: Some("{\"objects\":[],\"warps\":[]}".into()),
+            border_pattern: None, border_fill: Some(0x3001), events_json: Some("{\"objects\":[],\"warps\":[]}".into()),
             metatiles: vec![super::StudioMetatile { entries, attributes: 0x10 }],
         }));
         map.apply_studio_layout(layout);
@@ -1297,18 +1568,28 @@ mod tests {
     }
 
     #[test]
+    fn studio_custom_animation_clock_phase_and_static_twin_are_independent() {
+        let mut map=GameMap::load("PalletTown").unwrap();let native=map.tiles.len();let old=map.tiles[0];
+        let layout:StudioLayout=serde_json::from_value(serde_json::json!({"width":1,"height":1,"blocks":[1],"graphics":{"tiles":[vec![2u8;64],vec![2u8;64]],"palettes":[],"animations":[{"key":"studio:fixture:lamp:abc","tile":native,"period":4,"phase":1,"frames":[vec![2u8;64],vec![3u8;64],vec![4u8;64]]}]}})).unwrap();
+        map.apply_studio_layout(Box::leak(Box::new(layout)));assert_eq!(map.custom_animation_cycle("studio:fixture:lamp:abc"),Some(12));let mut frame=0;
+        for counter in 1..36 {let counter=counter%12;let mut writes=Vec::new();map.apply_custom_animation("studio:fixture:lamp:abc",counter,&mut|tile,pixels|writes.push((tile,*pixels)));if counter%4==1 {frame=counter/4;assert_eq!(writes.len(),1);}else{assert!(writes.is_empty());}for (tile,pixels) in writes{map.set_tile(tile,&pixels);}assert_eq!(map.tiles[native],[2+frame as u8;64]);assert_eq!(map.tiles[native+1],[2;64]);assert_eq!(map.tiles[0],old);}
+        let mut writes=0;map.apply_custom_animation("studio:unknown",0,&mut|_,_|writes+=1);assert_eq!(writes,0);
+    }
+
+    #[test]
     fn studio_custom_graphics_append_and_source_overlay_preserves_terrain() {
         let mut map = super::GameMap::load("PalletTown").unwrap();
         let old_tiles = map.tiles.len();
         let first_tile = map.tiles[0];
         let layout = Box::leak(Box::new(super::StudioLayout {
             cave_assets: None,
+            tileset_map: None, source_tileset: None, source_overlays: vec![],
             template_map: None, source_project: None,
             graphics: Some(super::StudioGraphics {
-                tiles: vec![vec![7;64]],
+                tiles: vec![vec![7;64]], animations: vec![], doors: vec![],
                 palettes: vec![super::StudioPalette {bank:12,colors:vec![[80,120,160,255];16]}],
             }),
-            width:1,height:1,blocks:vec![1],border_fill:None,events_json:None,metatiles:vec![],
+            width:1,height:1,blocks:vec![1],border_pattern:None,border_fill:None,events_json:None,metatiles:vec![],
         }));
         map.apply_studio_layout(layout);
         assert_eq!(map.tiles.len(),old_tiles+1);
@@ -1317,8 +1598,9 @@ mod tests {
         assert_eq!(map.palettes[12][1],Rgba::new(80,120,160,255));
         let overlay = Box::leak(Box::new(super::StudioLayout {
             cave_assets: None,
+            tileset_map: None, source_tileset: None, source_overlays: vec![],
             template_map: None, source_project:Some("slowpoke-well".into()),graphics:None,
-            width:0,height:0,blocks:vec![],metatiles:vec![],border_fill:None,
+            width:0,height:0,blocks:vec![],metatiles:vec![],border_pattern:None,border_fill:None,
             events_json:Some("{\"objects\":[]}".into()),
         }));
         map.apply_studio_layout(overlay);

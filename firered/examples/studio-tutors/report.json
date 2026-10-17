@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "backend_tests": 13,
+  "browser": "browser-runtime/report.json",
+  "real_codex": "ai/report.json",
+  "real_codex_runtime": "ai-runtime/report.json",
+  "game_handler": "game/report.json",
+  "limits": "Edits compatibility for the existing 18 tutor slots. Tutor NPC conversation, global move assignments and teacher-specific quest conditions are outside this verification.",
+  "build": "build-report.json",
+  "new_species_browser": "new-species-browser.log"
+}

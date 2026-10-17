@@ -1,0 +1,37 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "backend_tests": 2,
+  "native_cleanup_tests": 1,
+  "actual_codex": "actual-ai/report.json",
+  "browser": "browser/report.json",
+  "runtime": "runtime/report.json",
+  "main": "main-readonly.json",
+  "scope": "Guarded manual/AI removal of unused ordinary-map and semantic-cave mounted snapshots. Live grid/border/named-placement references block removal; remaining references, including border fill/pattern flags, remap safely. Pixel-library original survives. Re-exported cave contains no stale derived overlays/metatiles/custom animation clocks.",
+  "evidence": [
+    "backend.log",
+    "actual-ai/result.json",
+    "actual-ai/report.json",
+    "browser/report.json",
+    "browser/unmounted-editor.png",
+    "runtime/report.json",
+    "runtime/preview.png",
+    "runtime/restored-field.png",
+    "runtime/exported-layer.json",
+    "main-readonly.json",
+    "main-unmount.png",
+    "build.log",
+    "restart.json",
+    "current-build-smoke.log"
+  ],
+  "fixes": [
+    "Mounted metatile numeric remapping covers border fill and border patterns for mount updates as well as removal.",
+    "Semantic cave unmount resets to native base geometry before applying remaining named snapshots."
+  ],
+  "limits": [
+    "Runtime cleanup proves semantic cave source restoration. Ordinary grid/border remapping is validated through guarded source save/read, not an additional native border screenshot.",
+    "No automatic deletion/clearing of used map content; user or AI explicitly removes placements first.",
+    "No library deletion is implied by unmount; explicit removal remains a separate guarded action.",
+    "No formal game content save, player-save change, commit, push or deploy."
+  ]
+}

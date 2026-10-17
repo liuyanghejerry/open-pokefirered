@@ -1,0 +1,21 @@
+{
+  "complete": true,
+  "implemented": "Selected sprite frame converts losslessly to editable map tiles/metatiles/prefab, through UI or AI content tool. Source frame preserved; transparent cells skip map writes.",
+  "verified": [
+    "4 backend tests: exact pixels, padding, transparency, frame choice, deduplication, invalid input, draft operation and combined map mount/stamp",
+    "Browser: real Python preview, selected frame conversion, undo/redo, mocked save and reload",
+    "Live Studio restarted and returns HTTP 200",
+    "Actual Codex three-operation proposal saved unchanged and executed in isolated runtime",
+    "512 exact map-preview pixel matches; blocked authored cells; transparent whole cells remain walkable; source assets unchanged",
+    "prefab.png visually reviewed: synthetic rectangular fixture, not final tree artwork",
+    "Optional opaque ground underlay supports different palettes and flipped parts; 5 backend tests passed",
+    "Ground browser fixture checks exact underlay canvas pixel, undo/redo and reload",
+    "ground/ai-result.json: real Codex explicitly supplies ground, proposal saved unchanged",
+    "ground/runtime-report.json: 512 composited pixels match preview in actual game, collision and transparent whole cells preserved; screenshot reviewed"
+  ],
+  "remaining": [],
+  "limitations": [
+    "Ground selected explicitly from same bundle, not automatically sampled from destination map",
+    "Ground requires opaque four bottom tiles and empty upper layer; cells without sprite pixels remain skipped"
+  ]
+}

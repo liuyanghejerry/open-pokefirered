@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "backend_tests": 4,
+  "browser": "browser/report.json",
+  "real_codex": "ai/report.json",
+  "runtime": "runtime/report.json",
+  "build": "build-report.json",
+  "limits": "Existing 9 records only; OT gender, contest conditions, sheen and mail number read-only until runtime support. Runtime proof directly calls trade handlers, not full NPC dialogue/animation."
+}

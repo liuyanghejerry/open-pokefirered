@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "source_recovered": [
+    {
+      "file": "firered/assets/text/lines.json",
+      "removed_test_key": "AI_Prize_Closed",
+      "all_other_semantic_data_matches_original": true,
+      "restored_sha256": "3bb35e4a7c350409d57cf553a3918b2199af33109e85636b9497c6c200ac5708"
+    },
+    {
+      "file": "firered/assets/scripts/objects.json",
+      "removed_test_key": "AI_Prize_Fallback",
+      "all_other_semantic_data_matches_original": true,
+      "restored_sha256": "d947473c676764cff6ea045029afecb7d71a4b7cee7538761b8dc2d933c6d523"
+    }
+  ]
+}

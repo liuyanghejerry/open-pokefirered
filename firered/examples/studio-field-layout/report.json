@@ -1,0 +1,72 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "scope": "Both native field-move banner tile banks and complete 32x10 layouts editable manually and through existing Codex content tools.",
+  "slots": {
+    "field_streaks_outdoors": {
+      "tiles": 16,
+      "palettes": 1,
+      "layout": "banner",
+      "size": [
+        32,
+        10
+      ]
+    },
+    "field_streaks_indoors": {
+      "tiles": 4,
+      "palettes": 1,
+      "layout": "banner",
+      "size": [
+        32,
+        10
+      ]
+    }
+  },
+  "evidence": {
+    "ai": "ai/report.json",
+    "browser-final": "browser-final/report.json",
+    "runtime-bound": "runtime-bound/report.json",
+    "runtime-restored": "runtime-restored/report.json",
+    "runtime-manual": "runtime-manual/report.json",
+    "runtime-native": "runtime-native/report.json",
+    "main": "main/report.json",
+    "smoke": "smoke/report.json"
+  },
+  "validation": {
+    "backend_and_catalog_tests": 15,
+    "real_codex_operations": 8,
+    "compiled_runtime_checks": 8,
+    "rendered_samples": 48,
+    "pixels_per_frame": 38400,
+    "native_regression_checks": 2,
+    "catalog_sources": 186
+  },
+  "runtime_modes": [
+    "Native unbound resources",
+    "Real Codex full-bank plan over controlled legacy icon bindings",
+    "Unbind full bank after save and retain legacy icon art/native layout",
+    "Actual browser-refined tiles/layouts over controlled legacy bindings"
+  ],
+  "binding_precedence": "Full UI tile bank controls art/palette/layout; unbind restores existing icon-only art and native layout. Layout override alone is inactive.",
+  "native_fix": "Renderer now respects horizontal/vertical map bits; original indoor map contains32 vertically flipped cells, previously ignored.",
+  "source_game_assets_unchanged": true,
+  "native_source_hashes": {
+    "field_move_streaks.bin": "beb270acea4cea5874a3834d81309746a7ed9f091bfe4dafceaec71644fb21c3",
+    "field_move_streaks.pal": "742181c278f876308cd624fcfbb7ce12d98dab80d3b53ec853a8b8711dc77629",
+    "field_move_streaks_map.bin": "d6b6bc4334b3d32a4937b708237e6f7bcf229328ac503b08d1da0ce9e3020a7f",
+    "field_move_streaks_indoors.bin": "75290975c7c8692a146d646e4908ccc5c54ef4c70dff2f8b5a9ba12574f2c23a",
+    "field_move_streaks_indoors.pal": "d0f0cd5763bafbd331359636607585cf548b53c46cd1586730590d83c1008b39",
+    "field_move_streaks_indoors_map.bin": "fcae5b76d621ca4094bfd1048192cc0bb4397ffd670e632a25318c6eefd1eb42"
+  },
+  "main_server_port": 8081,
+  "limitations": [
+    "No authoring of the field-move window, scroll clock, mon choreography or trigger logic added.",
+    "Game render tests set the show-mon draw state directly; full HM gameplay/story branch coverage is not claimed.",
+    "Controlled legacy bindings exercise precedence; they are test fixtures, not extra model output."
+  ],
+  "verification_notes": [
+    "UI owner/rollback fixture now includes real readonly assets/source dependencies; late-failure assertion verifies its intended error.",
+    "Data crate regression uses default std features; an initial bare no-default-features invocation was invalid for the current serde-based data modules.",
+    "Main UI read-only check waits for initial asset loading before triggering copy."
+  ]
+}

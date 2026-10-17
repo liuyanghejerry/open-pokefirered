@@ -1,0 +1,1 @@
+创建可编辑的主角行走图副本并绑定：使用 assets.copy-player，target 为 ai_player_walk，slot 为 walk；然后 assets.bind-player 将同一素材集的 walk 精灵绑定到 walk。只生成这两个操作，不写文件。

@@ -1,0 +1,19 @@
+{
+  "operations": [
+    {
+      "tool": "shop.stock",
+      "target": "PalletTown",
+      "args_json": "{\"label\": \"AI_Shop_Old\", \"items\": [\"ANTIDOTE\"]}"
+    },
+    {
+      "tool": "script.program",
+      "target": "AI_Shop_Clerk",
+      "args_json": "{\"stmts\": {\"AI_Shop_Clerk\": [[\"lock\", []], [\"faceplayer\", []], [\"pokemart\", [\"AI_Shop_Old\"]], [\"release\", []], [\"end\", []]]}}"
+    },
+    {
+      "tool": "npc.bind-script",
+      "target": "PalletTown",
+      "args_json": "{\"local_id\": \"LOCALID_PALLET_SIGN_LADY\", \"script\": \"AI_Shop_Clerk\"}"
+    }
+  ]
+}

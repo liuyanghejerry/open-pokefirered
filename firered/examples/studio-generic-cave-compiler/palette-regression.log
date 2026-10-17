@@ -1,0 +1,9 @@
+test_copy_selection_uses_effective_pending_map_colors (test_studio_map_palettes.MapPaletteTests.test_copy_selection_uses_effective_pending_map_colors) ... ok
+test_invalid_colors_and_reserved_bank_do_not_mutate_original (test_studio_map_palettes.MapPaletteTests.test_invalid_colors_and_reserved_bank_do_not_mutate_original) ... ok
+test_new_map_palette_saves_in_same_group (test_studio_map_palettes.MapPaletteTests.test_new_map_palette_saves_in_same_group) ... ok
+test_normal_and_cave_preview_save_restore_and_material_signatures (test_studio_map_palettes.MapPaletteTests.test_normal_and_cave_preview_save_restore_and_material_signatures) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 95.614s
+
+OK

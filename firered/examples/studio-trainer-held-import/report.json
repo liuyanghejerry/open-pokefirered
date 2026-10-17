@@ -1,0 +1,31 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Restore missing native trainer held-item import and verify manual/actual Codex editing through native encounter party runtime.",
+  "native_reference_commit": "037335f4c725d7c9aecdac87066f2002b4bd7e14",
+  "trainers": 742,
+  "members": 1754,
+  "restored_nonempty_fields": 87,
+  "source_data_changed": "Only 87 previously absent held_item fields restored; other trainer data preserved. AI/browser/runtime edits are isolated.",
+  "verification": {
+    "backend_tests": 31,
+    "trainer_data_tests": 10,
+    "battle_regression_passed": 680,
+    "battle_regression_existing_ignored": 3,
+    "isolated_runtime_tests": 4,
+    "evidence": [
+      "parser-agreement.json",
+      "source-delta.json",
+      "restore/report.json",
+      "ai/report.json",
+      "runtime/report.json",
+      "browser-release/report.json"
+    ],
+    "current_build": "current-build-final/report.json"
+  },
+  "identity_fix": "Numeric list entries and named trainer AI drafts share canonical trainer identity; old numeric drafts migrate without loss.",
+  "limitations": [
+    "Pinned native held-item audit, not all C fields or all mechanics.",
+    "Full game authoring goal remains active."
+  ]
+}

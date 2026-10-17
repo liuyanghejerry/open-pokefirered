@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-ferry-ports/ai/result.json",
+  "scope": "Unchanged actual Codex port/map plan compiled into isolated game: saved label visible in actual native menu, original sailor script crosses, arrives at exact authored map/tile, and returns visible field control. Native fallback port and invalid IDs retained."
+}

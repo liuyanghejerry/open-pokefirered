@@ -1,0 +1,1 @@
+读取当前多选菜单列表，用 menu.create 新建编号 65、标识 MULTICHOICE_AI_STUDIO，选项依次为 Talk、Shop、Leave。只生成这一个操作，不改原有菜单，不写文件。

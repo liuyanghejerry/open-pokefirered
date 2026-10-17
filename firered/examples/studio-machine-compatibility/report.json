@@ -1,0 +1,23 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Independent TM/HM compatibility authoring with template fallback, explicit species lists/none, actual Codex linked creation, dependency promotion/reference guards and saved visible TM use.",
+  "source_game_data_unchanged": true,
+  "verification": {
+    "backend_tests": 21,
+    "native_bag_runtime_tests": 24,
+    "isolated_runtime_tests": 9,
+    "actual_codex": "ai/report.json",
+    "browser": "browser-release/report.json",
+    "runtime": [
+      "runtime-list/report.json",
+      "runtime-template/report.json",
+      "runtime-empty/report.json"
+    ],
+    "current_build": "current-build/report.json"
+  },
+  "limits": [
+    "Independent compatibility visible-bag scenarios use a TM27 template; this is not exhaustive HM field-action verification.",
+    "Does not complete all game content authoring requirements."
+  ]
+}

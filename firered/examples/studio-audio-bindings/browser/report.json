@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Live native music selector: explicit original/replacement audition, no mutation during preview, real binding save, current-source display and restore original; reload retains restore. No API mocks."
+}

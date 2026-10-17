@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "errors": [],
+  "replayed_actual_codex": true,
+  "before": 89,
+  "after": 97,
+  "delta": 8,
+  "scope": "Exact real visual-input Codex proposal with pending hold9 baseline, UI apply->native preview adds8 frames, undo->native preview restores9, reapply/save/reload->native preview retains17. All saves owned.",
+  "source_assets_unchanged": true
+}

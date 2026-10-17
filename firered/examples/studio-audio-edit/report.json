@@ -1,0 +1,39 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Edit saved authored music and effects through manual UI and actual Codex: replace WAV, trim PCM sample frames and change intro/loop markers while preserving numeric identity and existing references.",
+  "evidence": [
+    "backend-delivery.log",
+    "catalog-regression.log",
+    "ai-v2/report.json",
+    "runtime-ai-v2/report.json",
+    "browser-final/report.json",
+    "current-build/report.json"
+  ],
+  "backend_tests": 10,
+  "catalog_regression_tests": 3,
+  "compiled_runtime_tests": 3,
+  "large_replacement_save_bytes": 4267506,
+  "verified": [
+    "Stereo ramp crop compares exact source frame offsets; channels, sample rate, sample width and migrated loop are preserved.",
+    "Replacement normalizes preview and saved WAV identically; stable numeric IDs retain map music and species cry bindings.",
+    "Actual Codex unchanged two-operation proposal honors unsaved loop context; isolated compiled mixer consumes cropped music and replacement effect/cry PCM.",
+    "Live browser with real backend verifies explicit audition, trim/replacement save, concurrent-save rejection, actual AI proposal audition, applied draft editing and grouped undo/apply/save.",
+    "A legitimate 800000-frame replacement saves a 4267506-byte before/after review request through HTTP.",
+    "Injected catalog and later-batch failures restore original catalog, audio bytes and unrelated files.",
+    "Current local build starts FireRed title and Johto preview; keyboard movement and refresh checkpoint are preserved."
+  ],
+  "visual_review": [
+    "browser-final/editor.png",
+    "current-build/firered-boot.png",
+    "current-build/johto-preview.png"
+  ],
+  "limits": [
+    "Editing applies to Studio-authored audio; native global replacements and authored-audio deletion are not implemented by this feature.",
+    "PCM WAV only, at most 2 MiB per file and 32 MiB per authored library. Trim uses sample frames and exclusive end; loop marker is relative to the resulting clip.",
+    "No waveform editing, gain/fade processing or multitrack composition.",
+    "Browser decoding and compiled mixer sample output verified; physical speaker output not asserted."
+  ],
+  "followup": "../studio-audio-removal/report.json",
+  "native_binding_followup": "../studio-audio-bindings/report.json"
+}

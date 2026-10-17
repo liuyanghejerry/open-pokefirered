@@ -1,0 +1,4 @@
+{
+  "passed": true,
+  "scope": "Isolated real HTTP trade editor: requested/received species, nickname/OT, live resource previews, undo/save/reload; no save mocks"
+}

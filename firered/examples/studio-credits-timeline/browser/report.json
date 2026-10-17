@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "saves": 1,
+  "errors": [],
+  "preview_requests": 2,
+  "scope": "Actual Studio UI: enable, typed camera/avatar/zoom edits, six command creation, duplicate/reorder/delete, undo/redo, local draft refresh, variable-length import using live backend, Python-validated mock save/reload, common AI proposal apply/group undo, library-to-stage links and live 240x160 preview. Persistent atomic save and game playback covered separately."
+}

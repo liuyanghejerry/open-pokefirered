@@ -1,0 +1,1 @@
+恰好两个操作：1 move.create AI_NAMED_STRIKE，用TACKLE模板，power=45，display=ZEN STRIKE，description=A focused strike.；2 record.patch moves:POISON_STING 的 display 字段为 VENOM PIN。保留原作POISON_STING其他字段，内部标识、招式引用与动画模板都不重命名。不写文件。读取模板和工具说明后返回方案。

@@ -1,0 +1,27 @@
+{
+  "passed": true,
+  "whole_editor_complete": false,
+  "scope": "Dependency-scoped cross-content validation for prizes, ferry ports, heal locations, audio bindings and move animations. Text-only edits do not load unrelated native catalogs.",
+  "evidence": {
+    "dependency_and_minimal_text_tests": {
+      "count": 11,
+      "file": "dependency-tests.log"
+    },
+    "native_and_authored_move_animation_checks": {
+      "count": 6,
+      "file": "move-animation-recheck.log"
+    },
+    "asset_runtime_binding_protection": "runtime-binding-recheck.log",
+    "battle_background_migration_and_rollback": "battle-binding-recheck.log",
+    "local_preview": "local-readonly-preview.json"
+  },
+  "related_initial_group": {
+    "passed_cases": 32,
+    "pre_fix_error_cases": 1,
+    "file": "scope-fix.log",
+    "resolved_error": "ability-text-fixed.log"
+  },
+  "limits": [
+    "The frozen 799-case baseline suite is still running and predates these repairs. It is not marked passed."
+  ]
+}

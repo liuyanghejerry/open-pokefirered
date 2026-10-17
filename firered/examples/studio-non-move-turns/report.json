@@ -1,0 +1,34 @@
+{
+  "complete": true,
+  "scope": "Single battle: completed bag actions, failed capture and enemy actions now run shared turn start/end processing; forced enemy move selection shared with ordinary and switch turns.",
+  "changes": [
+    "Clears turn-scoped Protect, flinch and action flags before the enemy action.",
+    "Runs enemy trainer item/switch decisions, respects spent action, records turn order and completes residual/timer phase.",
+    "Applies Encore, rampage/Bide/Uproar and Choice Band locks through one enemy selection helper, including switch and bag turns."
+  ],
+  "verification": {
+    "native_targeted": "../../target/non-move-targeted-v2.log",
+    "native_battle_regression": {
+      "log": "../../target/non-move-battle-tests-v2.log",
+      "passed": 581,
+      "failed": 0,
+      "ignored": 3
+    },
+    "saved_actual_codex_healing_ability": {
+      "report": "ability-runtime-v2/report.json",
+      "test_log": "ability-runtime-v2/test.log",
+      "passed": 7,
+      "includes": "bag_turn_heals_once_and_advances_the_turn: full medicine party flow, direct non-move enemy turn and failed ball-throw callback, exactly one heal and one counter advance each."
+    },
+    "browser_current_build": "current-build/report.json"
+  },
+  "limits": [
+    "Pursuit interception still has a separate switch branch requiring its own accuracy/PP/gate review.",
+    "This does not prove all authored move/ability mechanics or all game content are editable."
+  ],
+  "test_fixture_correction": "Initial medicine test stopped at party selection. Corrected fixture selects the lead, completes HP crawl and acknowledges the medicine result before checking the enemy turn; production medicine flow was not changed.",
+  "screenshots_inspected": [
+    "current-build/johto-preview.png",
+    "current-build/firered-boot.png"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Saved timeline consumed by authored game entry: full pixel comparisons with editor for map shots and both player genders, stable staff IDs, mon cutaways, scales/fades, closing/wait states. Field map/actor/flags remain unchanged during playback, then input and field return work. Source-default native mon state expansion is approximate, not original-ROM parity.",
+  "credits_timeline": true,
+  "supplied_plan": "firered/examples/studio-credits-composition/reference-plan.json",
+  "credits_cry_cues": [
+    {
+      "index": 19,
+      "species": "CHARIZARD",
+      "frame": 0
+    },
+    {
+      "index": 39,
+      "species": "VENUSAUR",
+      "frame": 0
+    },
+    {
+      "index": 61,
+      "species": "BLASTOISE",
+      "frame": 0
+    },
+    {
+      "index": 83,
+      "species": "PIKACHU",
+      "frame": 0
+    }
+  ]
+}

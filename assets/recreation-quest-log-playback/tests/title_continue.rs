@@ -84,7 +84,7 @@ fn quest_log_natural_title_continue_linux_private_fixed_slot_roundtrips() {
     let mut base:serde_json::Value=serde_json::from_str(&std::fs::read_to_string(seed).unwrap()).unwrap();
     let bytes=include_bytes!("../../../firered/docs/regression-quest-log-rom/pallet_scene.bin");
     let stage=root.join("assets/recreation-quest-log-playback/runtime");
-    let directory=stage.join(format!("native-title-{}",std::process::id()));std::fs::create_dir(&directory).unwrap();
+    let directory=stage.join(format!("native-title-{}",std::process::id()));std::fs::create_dir_all(&directory).unwrap();
     for case in ["zero","natural","skip","scene"] {
         let path=directory.join(case);std::fs::create_dir(&path).unwrap();
         let mut scenes=vec![0u8;4*firered_data::quest_log::SCENE_BYTES];

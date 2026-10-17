@@ -1,0 +1,1 @@
+只修改现有自制音频，保留标识、编号及全部游戏引用。基于上下文的未保存 BGM 循环点120，把 MUS_STUDIO_RUNTIME 裁切为原采样帧[40,400)，迁移现有循环点；用 audio.edit，省略 loop_start_frame，保留未保存循环修改。把 SE_STUDIO_RUNTIME 的WAV替换为 replacement.json 内 wav_base64 数据（单声道12000Hz、600帧），用 audio.replace，loop_start_frame=0。恰好两个操作，不新建音频、不改地图与宝可梦，不写文件。

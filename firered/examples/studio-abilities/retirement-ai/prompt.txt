@@ -1,0 +1,1 @@
+把 RATTATA 的两个特性槽改回 RUN_AWAY 和 GUTS，然后删除自定义特性 AI_FOCUS_GUARD。生成 record.patch 和 record.remove 两个操作，不写文件。

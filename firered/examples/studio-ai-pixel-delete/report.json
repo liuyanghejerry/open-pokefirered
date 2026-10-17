@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Real worker uses typed item/frame deletion, preserves every unrelated field and remaining frame order, no pre-save writes, unchanged proposal saved in isolation."
+}

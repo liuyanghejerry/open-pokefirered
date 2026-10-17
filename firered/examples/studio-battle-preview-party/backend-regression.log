@@ -1,0 +1,39 @@
+test_invalid_config_and_program_do_not_start_jobs (firered.tools.test_studio_animation_preview.AnimationPreviewTests.test_invalid_config_and_program_do_not_start_jobs) ... ok
+test_prepare_native_and_enabled_draft_without_writing (firered.tools.test_studio_animation_preview.AnimationPreviewTests.test_prepare_native_and_enabled_draft_without_writing) ... ok
+test_real_job_images_timings_doubles_self_target_and_no_source_writes (firered.tools.test_studio_animation_preview.AnimationPreviewTests.test_real_job_images_timings_doubles_self_target_and_no_source_writes) ... ok
+test_truncation_is_explicit_and_invalid_frame_rejected (firered.tools.test_studio_animation_preview.AnimationPreviewTests.test_truncation_is_explicit_and_invalid_frame_rejected) ... ok
+test_bound_pending_species_pixels_and_background_reach_native_renderer (firered.tools.test_studio_preview_pixel_drafts.PreviewPixelDraftTests.test_bound_pending_species_pixels_and_background_reach_native_renderer) ... /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_image_prefab.py:9: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  pixels=list(image.crop((x,y,x+8,y+8)).getdata())
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_preview_pixel_drafts.py:27: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  image,_=render(config);pixels=list(image.getdata());self.assertGreater(pixels.count((255,0,255,255)),100);self.assertGreater(pixels.count((0,255,255,255)),100);self.assertGreater(pixels.count((18,52,86,255)),1000)
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_preview_pixel_drafts.py:28: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  changed=copy.deepcopy(drafts);next(d for d in changed if d['id']=='preview_pending_art')['value']['palette'][1]='#f010e0';image,_=render(self.config(changed));self.assertGreater(list(image.getdata()).count((240,16,224,255)),100)
+ok
+test_restore_native_bindings_in_draft_removes_test_pixels (firered.tools.test_studio_preview_pixel_drafts.PreviewPixelDraftTests.test_restore_native_bindings_in_draft_removes_test_pixels) ... /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_preview_pixel_drafts.py:38: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  image,_=render(self.config(drafts));pixels=list(image.getdata());self.assertEqual(pixels.count((255,0,255,255)),0);self.assertEqual(pixels.count((0,255,255,255)),0)
+ok
+test_saved_binding_uses_only_pending_palette_without_rebuilding_embedded_assets (firered.tools.test_studio_preview_pixel_drafts.PreviewPixelDraftTests.test_saved_binding_uses_only_pending_palette_without_rebuilding_embedded_assets) ... /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_preview_pixel_drafts.py:33: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  image,_=render(self.config([asset]));pixels=list(image.getdata());self.assertGreater(pixels.count((64,160,32,255)),100);self.assertGreater(pixels.count((0,255,255,255)),100);self.assertGreater(pixels.count((18,52,86,255)),1000);self.assertEqual(before,hashes(self.root))
+ok
+test_stale_deleted_missing_and_divergent_aliases_reject_without_jobs (firered.tools.test_studio_preview_pixel_drafts.PreviewPixelDraftTests.test_stale_deleted_missing_and_divergent_aliases_reject_without_jobs) ... ok
+test_actual_indoor_outdoor_draft_timings_and_truncation (firered.tools.test_studio_field_preview.FieldPreviewTests.test_actual_indoor_outdoor_draft_timings_and_truncation) ... ok
+test_field_visual_contract_and_stale_draft_rejection (firered.tools.test_studio_field_preview.FieldPreviewTests.test_field_visual_contract_and_stale_draft_rejection) ... ok
+test_invalid_requests_do_not_start_jobs_or_write (firered.tools.test_studio_field_preview.FieldPreviewTests.test_invalid_requests_do_not_start_jobs_or_write) ... ok
+test_unsaved_banner_bank_changes_actual_pixels (firered.tools.test_studio_field_preview.FieldPreviewTests.test_unsaved_banner_bank_changes_actual_pixels) ... ok
+test_invalid_frame_scene_or_image_never_starts_a_model_job (firered.tools.test_studio_assistant_visuals.VisualTests.test_invalid_frame_scene_or_image_never_starts_a_model_job) ... ok
+test_non_png_and_dimensions_rejected (firered.tools.test_studio_assistant_visuals.VisualTests.test_non_png_and_dimensions_rejected) ... ok
+test_normalized_pixels_and_metadata_no_base64_or_caller_path_in_model_context (firered.tools.test_studio_assistant_visuals.VisualTests.test_normalized_pixels_and_metadata_no_base64_or_caller_path_in_model_context) ... ok
+test_stale_program_and_cross_record_visual_rejected (firered.tools.test_studio_assistant_visuals.VisualTests.test_stale_program_and_cross_record_visual_rejected) ... ok
+test_copy_card_then_recolor_keeps_string_provenance_and_transparent_zero (firered.tools.test_studio_preview_species.PreviewSpeciesTests.test_copy_card_then_recolor_keeps_string_provenance_and_transparent_zero) ... /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_resource_copy.py:18: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  pixels=list(image.getdata());colors=sorted({p[:3] for p in pixels if p[3]})
+ok
+test_invalid_stale_retired_and_divergent_records_do_not_start (firered.tools.test_studio_preview_species.PreviewSpeciesTests.test_invalid_stale_retired_and_divergent_records_do_not_start) ... ok
+test_missing_native_front_requires_binding_and_bound_castform_previews (firered.tools.test_studio_preview_species.PreviewSpeciesTests.test_missing_native_front_requires_binding_and_bound_castform_previews) ... ok
+test_native_outside_reference_four_and_pending_stats (firered.tools.test_studio_preview_species.PreviewSpeciesTests.test_native_outside_reference_four_and_pending_stats) ... ok
+test_pending_own_front_image_and_saved_new_species_no_engine_rebuild (firered.tools.test_studio_preview_species.PreviewSpeciesTests.test_pending_own_front_image_and_saved_new_species_no_engine_rebuild) ... ok
+test_unsaved_new_species_uses_native_template_and_stats (firered.tools.test_studio_preview_species.PreviewSpeciesTests.test_unsaved_new_species_uses_native_template_and_stats) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 35.760s
+
+OK

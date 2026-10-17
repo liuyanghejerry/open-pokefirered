@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "preview_validated": true,
+  "monitored_source_unchanged": true,
+  "scope": "Actual in-editor Codex worker generated three script tables, label rename operations and linked map/NPC/coordinate/sign events. Runtime verification is separate and must consume the unmodified plan."
+}

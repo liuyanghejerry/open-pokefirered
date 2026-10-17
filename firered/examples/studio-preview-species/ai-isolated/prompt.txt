@@ -1,0 +1,1 @@
+请先读取 species:RATTATA 的图片资源。整组创建 PREVIEW_AI_MOUSE，原生模板 RATTATA，display=AI MOUSE，base_hp=80；创建独立正面图片素材 preview_ai_mouse_art。严格用4个操作：assets.copy-resource（table=species,id=RATTATA,card=0,sprite=art），assets.recolor（palette_index=0，colors={"1":"#e521bc"}），species.create，species.bind-art（slot=front,asset=preview_ai_mouse_art,sprite=art）。不修改原角色或原素材。只返回可审阅工具方案，不写文件。

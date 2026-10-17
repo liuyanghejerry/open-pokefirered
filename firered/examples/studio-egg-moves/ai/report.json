@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Real worker changes only PICHU egg_moves through growth.replace; unchanged proposal saves, other species and progression preserved, no pre-save writes and source untouched. Runtime proof separate."
+}

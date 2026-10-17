@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "backend_tests": 13,
+  "browser": "browser/report.json",
+  "runtime": "runtime/report.json",
+  "real_codex": "ai/report.json",
+  "scope": "Mail creation, refresh recovery, saving and removal in real browser. Actual Codex creates template+binds trade as one unchanged proposal. Backend final-reference migration and late-save rollback checked. Newly created template read in actual game, persists through save/evolution.",
+  "limits": "Direct runtime trade handlers and mail reader used; full NPC animation not re-exercised. Engine code using hardcoded custom template IDs is outside data reference scan."
+}

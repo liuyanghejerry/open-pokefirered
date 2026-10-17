@@ -30,18 +30,19 @@ class ContentTransactionTests(unittest.TestCase):
     def setUp(self):
         self.real=studio.ROOT;self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name)
         (self.root/'crates').symlink_to(self.real/'crates',target_is_directory=True)
-        for _,file,_ in studio.TABLES.values():
+        for table,(_,file,_) in studio.TABLES.items():
+            if table=='map-settings':continue  # Optional native overrides are created only by an explicit save.
             dest=self.root/'assets'/file;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes((self.real/'assets'/file).read_bytes())
         for name in ('growth.json','tmhm_learnsets.json','move_anims.json','heal_locations.json'):(self.root/'assets'/name).write_bytes((self.real/'assets'/name).read_bytes())
         (self.root/'assets/bgm').mkdir();(self.root/'assets/bgm/index.json').write_bytes((self.real/'assets/bgm/index.json').read_bytes())
-        shutil.copytree(self.real/'assets/summary',self.root/'assets/summary')
+        shutil.copytree(self.real/'assets/summary',self.root/'assets/summary',dirs_exist_ok=True)
         shutil.copytree(self.real/'assets/pokemon_storage',self.root/'assets/pokemon_storage')
         shutil.copytree(self.real/'assets/font',self.root/'assets/font')
         shutil.copytree(self.real/'assets/text_window',self.root/'assets/text_window')
         shutil.copytree(self.real/'assets/trainer_card',self.root/'assets/trainer_card')
         shutil.copytree(self.real/'assets/party_menu',self.root/'assets/party_menu')
         shutil.copytree(self.real/'assets/battle_interface',self.root/'assets/battle_interface')
-        (self.root/'assets/editor').mkdir();(self.root/'assets/editor/map-layouts.json').write_text('{"version":1,"maps":{}}')
+        (self.root/'assets/editor').mkdir(exist_ok=True);(self.root/'assets/editor/map-layouts.json').write_text('{"version":1,"maps":{}}')
         (self.root/'assets/editor/world-maps.json').write_bytes((self.real/'assets/editor/world-maps.json').read_bytes())
         (self.root/'assets/maps').mkdir(exist_ok=True);(self.root/'assets/maps/index.json').write_bytes((self.real/'assets/maps/index.json').read_bytes())
         self.patch=patch.object(studio,'ROOT',self.root);self.patch.start()

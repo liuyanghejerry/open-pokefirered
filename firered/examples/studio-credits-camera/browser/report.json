@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "errors": [],
+  "replayed_actual_codex": true,
+  "scope": "Actual camera-track model proposal apply/undo/save, UI keyframe zoom/time edits with undo/redo, add/delete/clear/undo and first-frame bounds, real PIL preview, guarded save/reload with manual ground speed preserved. Owned saves only.",
+  "source_assets_unchanged": true
+}

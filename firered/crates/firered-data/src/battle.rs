@@ -242,6 +242,38 @@ pub fn roll_sleep_duration(roll4: u32) -> u8 {
 
 // ── move effect resolution ───────────────────────────────────────────────────
 
+/// Native multi-hit scripts share one PP charge; Triple Kick checks accuracy
+/// per strike and increases its dynamic power by ten each time.
+#[derive(Clone,Copy,Debug)]
+pub struct MultiHitSpec { pub min:u8, pub max:u8, pub power_step:u8 }
+impl MultiHitSpec {
+    pub fn from_move(mv:&MoveData)->Option<Self> {
+        match move_effect(mv) {
+            MoveEffect::MultiHit{min_hits,max_hits,..}=>Some(Self{min:min_hits as u8,max:max_hits as u8,power_step:if mv.effect=="EFFECT_TRIPLE_KICK"{10}else{0}}),
+            MoveEffect::MultiHitStatus{min_hits,max_hits,..}=>Some(Self{min:min_hits as u8,max:max_hits as u8,power_step:0}),
+            _=>None,
+        }
+    }
+    /// Cmd_setmultihitcounter: the conditional second draw makes 2/3 hits
+    /// each 3/8 and 4/5 hits each 1/8, rather than a uniform 2..5 draw.
+    pub fn count(self,mut random:impl FnMut()->u32)->u8 {
+        if self.min==self.max{return self.min}
+        let n=random()&3;
+        if n>1{((random()&3)+2) as u8}else{n as u8+2}
+    }
+}
+
+#[cfg(test)] mod multi_hit_specs {
+    use super::*;
+    #[test] fn native_weighted_counts_and_fixed_counts_have_independent_oracles(){
+        let d=crate::Pokedex::load();let spec=MultiHitSpec::from_move(d.move_("FURY_ATTACK").unwrap()).unwrap();let mut counts=[0;6];
+        for first in 0..4 {for second in 0..4 {let mut input=[first,second].into_iter();counts[spec.count(||input.next().unwrap()) as usize]+=1;}}
+        assert_eq!(counts,[0,0,6,6,2,2]);
+        for (name,n,step) in [("DOUBLE_KICK",2,0),("TWINEEDLE",2,0),("TRIPLE_KICK",3,10)] {let spec=MultiHitSpec::from_move(d.move_(name).unwrap()).unwrap();assert_eq!(spec.count(||panic!("fixed count consumes no random draw")),n);assert_eq!(spec.power_step,step);}
+        assert!(MultiHitSpec::from_move(d.move_("TACKLE").unwrap()).is_none());
+    }
+}
+
 /// What a move does beyond (or instead of) damage, resolved from its
 /// `EFFECT_*` id and secondary-effect chance.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -525,6 +557,12 @@ pub enum MoveEffect {
 /// Parse a move's effect id into a [`MoveEffect`]. Covers the early-game set;
 /// unknown effects fall back to plain `Hit`.
 pub fn move_effect(mv: &MoveData) -> MoveEffect {
+    if mv.effect == "EFFECT_STUDIO_STAT" {
+        if let Some(change) = &mv.stat_change {
+            let (stat, stages) = change.change();
+            return MoveEffect::StatStage { stat, stages };
+        }
+    }
     let chance = mv.secondary_effect_chance;
     match mv.effect.as_str() {
         "EFFECT_POISON_HIT" => MoveEffect::StatusHit {
@@ -1071,6 +1109,21 @@ fn calc_base_damage_with_power(
         return (0, 0);
     }
 
+    (calc_base_damage_untyped_with_power(attacker,attacker_stages,attacker_status,defender,defender_stages,mv,power),eff_x10)
+}
+
+/// Native base arithmetic without matchup or STAB, for delayed attack storage.
+pub fn calc_base_damage_untyped_ctx(
+    attacker:&Mon, attacker_stages:&StatStages, attacker_status:StatusCondition,
+    defender:&Mon, defender_stages:&StatStages, mv:&MoveData,
+)->u32 {
+    calc_base_damage_untyped_with_power(attacker,attacker_stages,attacker_status,defender,defender_stages,mv,mv.power as u16)
+}
+
+fn calc_base_damage_untyped_with_power(
+    attacker:&Mon, attacker_stages:&StatStages, attacker_status:StatusCondition,
+    defender:&Mon, defender_stages:&StatStages, mv:&MoveData, power:u16,
+)->u32 {
     let mut power = power;
     // CalculateBaseDamage modifies gBattleMovePower before the formula.
     if attacker.hp <= attacker.max_hp / 3 {
@@ -1105,7 +1158,7 @@ fn calc_base_damage_with_power(
         // stage modifier (`CalculateBaseDamage`, src/pokemon.c:2463-2464:
         // `attack = (150 * attack) / 100` — the special branch reads spAttack,
         // so only physical moves are boosted).
-        let mut raw_attack = if attacker.held_item.as_deref() == Some("CHOICE_BAND") {
+        let mut raw_attack = if attacker.held_behavior() == Some("CHOICE_BAND") {
             (attacker.attack as u32 * 150 / 100) as u16
         } else {
             attacker.attack
@@ -1147,7 +1200,17 @@ fn calc_base_damage_with_power(
         dmg = 1;
     }
     dmg += 2; // the trailing +2 of CalculateBaseDamage
-    (dmg, eff_x10)
+    dmg
+}
+
+/// Ordered authored formula multipliers: attacker first, then defender,
+/// each checking its own HP and using the same per-rule integer rounding.
+pub fn apply_authored_damage_rules(mut dmg:u32,attacker:&crate::Mon,defender:&crate::Mon,mv:&MoveData)->u32 {
+    let physical=matches!(mv.move_type.as_str(),"TYPE_NORMAL"|"TYPE_FIGHTING"|"TYPE_FLYING"|"TYPE_POISON"|"TYPE_GROUND"|"TYPE_ROCK"|"TYPE_BUG"|"TYPE_GHOST"|"TYPE_STEEL");
+    use crate::authored_abilities::{get_for,DamageDirection};
+    if let Some(ability)=get_for(attacker){dmg=ability.damage_amount(dmg,DamageDirection::Outgoing,mv,physical,attacker.hp,attacker.max_hp);}
+    if let Some(ability)=get_for(defender){dmg=ability.damage_amount(dmg,DamageDirection::Incoming,mv,physical,defender.hp,defender.max_hp);}
+    dmg
 }
 
 /// One damage calculation: [`calc_base_damage_ctx`] followed by the move
@@ -1196,6 +1259,8 @@ pub fn calc_damage_ctx_with_power(
         dmg = dmg * 15 / 10;
     }
     dmg = chart.modulate_damage(dex, mv.type_id, defender, dmg);
+    // Studio formula multipliers apply once after native type/STAB arithmetic.
+    dmg=apply_authored_damage_rules(dmg,attacker,defender,mv);
     (dmg.min(u16::MAX as u32) as u16, eff_x10)
 }
 
@@ -1440,7 +1505,7 @@ pub fn exp_awards(
     let share_holders = alive
         .iter()
         .copied()
-        .filter(|&i| party[i].held_item.as_deref() == Some("EXP_SHARE"))
+        .filter(|&i| party[i].held_behavior() == Some("EXP_SHARE"))
         .collect::<Vec<_>>();
     let (part_exp, share_exp) = if !share_holders.is_empty() {
         (
@@ -1453,13 +1518,13 @@ pub fn exp_awards(
     let mut out = Vec::new();
     for (i, mon) in party.iter().enumerate() {
         let participant = participants.contains(&i);
-        let shares = mon.held_item.as_deref() == Some("EXP_SHARE");
+        let shares = mon.held_behavior() == Some("EXP_SHARE");
         if (!participant && !shares) || mon.hp == 0 || mon.level >= 100 {
             continue;
         }
         let mut value =
             if participant { part_exp } else { 0 } + if shares { share_exp } else { 0 };
-        if mon.held_item.as_deref() == Some("LUCKY_EGG") {
+        if mon.held_behavior() == Some("LUCKY_EGG") {
             value = value * 150 / 100;
         }
         if is_trainer {
@@ -1490,7 +1555,7 @@ pub fn status_accuracy(actor:&Mon,acc:i8,target:&Mon,evasion:i8,foresight:bool,w
     if actor.ability.as_deref()==Some("COMPOUND_EYES") {calc=calc*130/100;}
     if target.ability.as_deref()==Some("SAND_VEIL") && weather==3 {calc=calc*80/100;}
     if physical && actor.ability.as_deref()==Some("HUSTLE") {calc=calc*80/100;}
-    match target.held_item.as_deref() {
+    match target.held_behavior() {
         Some("BRIGHT_POWDER")=>calc*90/100,
         Some("LAX_INCENSE")=>calc*95/100,
         _=>calc,
@@ -1507,7 +1572,7 @@ pub fn trick_item_check(actor:&Mon,target:&Mon)->TrickItemCheck {
     let forbidden=|item:Option<&str>| item.is_some_and(|name|
         name=="ENIGMA_BERRY" || crate::mail::index_of(name).is_some());
     if (actor.held_item.is_none() && target.held_item.is_none())
-        || forbidden(actor.held_item.as_deref()) || forbidden(target.held_item.as_deref()) {
+        || forbidden(actor.held_behavior()) || forbidden(target.held_behavior()) {
         TrickItemCheck::Failed
     } else if target.ability.as_deref()==Some("STICKY_HOLD") {
         TrickItemCheck::StickyHold
@@ -2570,4 +2635,57 @@ mod tests {
         assert_eq!(hp_bar_level(0, 0), HpBarLevel::Full);
         assert_eq!(hp_bar_level(0, 100), HpBarLevel::Empty);
     }
+}
+
+#[cfg(test)] mod studio_untyped_damage {
+ use super::*;
+ #[test]fn untyped_base_does_not_cancel_on_dark_but_normal_psychic_damage_still_does(){
+  let d=crate::Pokedex::load();let c=TypeChart::load();let mut atk=crate::Mon::new(&d,"RATTATA",30,&["PSYBEAM"]);atk.sp_atk=50;atk.ability=None;let mut def=crate::Mon::new(&d,"UMBREON",30,&["SPLASH"]);def.sp_def=50;def.ability=None;let mut mv=d.move_("PSYBEAM").unwrap().clone();mv.power=25;let st=StatStages::default();
+  assert_eq!(calc_base_damage_untyped_ctx(&atk,&st,StatusCondition::None,&def,&st,&mv),9);
+  assert_eq!(calc_base_damage_ctx(&d,&c,&atk,&st,StatusCondition::None,&def,&st,&mv),(0,0));
+  assert_eq!(calc_damage_ctx(&d,&c,&atk,&st,StatusCondition::None,&def,&st,&mv),(0,0));
+  let mut neutral=crate::Mon::new(&d,"MAGIKARP",30,&["SPLASH"]);neutral.sp_def=50;
+  assert_eq!(calc_base_damage_ctx(&d,&c,&atk,&st,StatusCondition::None,&neutral,&st,&mv),(9,10));
+ }
+ #[test]fn physical_choice_band_burn_guts_integer_order_is_unchanged(){
+  let d=crate::Pokedex::load();let c=TypeChart::load();let mut atk=crate::Mon::new(&d,"RATTATA",30,&["TACKLE"]);atk.attack=55;atk.held_item=Some("CHOICE_BAND".into());atk.ability=Some("GUTS".into());let mut def=crate::Mon::new(&d,"MAGIKARP",30,&["SPLASH"]);def.defense=47;let mv=d.move_("TACKLE").unwrap();let st=StatStages::default();let expected=(55u32*150/100*150/100)*mv.power as u32*14/47/50+2;
+  // Native GUTS boosts raw Attack after Choice Band and exempts burn;
+  // the obsolete helper halved it for burn before applying GUTS.
+  assert_eq!(expected,27);
+  assert_eq!(calc_base_damage_untyped_ctx(&atk,&st,StatusCondition::Burn,&def,&st,mv),expected);
+  assert_eq!(calc_base_damage_ctx(&d,&c,&atk,&st,StatusCondition::Burn,&def,&st,mv),(expected,10));
+ }
+}
+
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum DelayedSurvival { None, Endure, FocusBand }
+
+/// Cmd_adjustnormaldamage2's survival stage, after the damage-spread roll.
+/// Focus Band draws even on nonlethal/substitute hits; Endure wins the message.
+/// The caller excludes empty targets and only invokes this on a landed hit.
+pub fn delayed_survival_damage(mut damage:u16,hp:u16,substitute:bool,endured:bool,focus_band:bool,mut roll:impl FnMut()->u32)->(u16,DelayedSurvival) {
+    let band=focus_band&&roll()%100<10;
+    let mut reason=DelayedSurvival::None;
+    if !substitute&&hp>0&&damage>=hp {
+        if endured {damage=hp-1;reason=DelayedSurvival::Endure;}
+        else if band {damage=hp-1;reason=DelayedSurvival::FocusBand;}
+    }
+    (damage,reason)
+}
+
+#[cfg(test)] mod studio_delayed_survival {
+ use super::*;
+ #[test]fn focus_band_uses_exact_ten_percent_and_never_changes_other_damage(){
+  let mut saves=0;let mut calls=0;
+  for roll in 0..100{let (d,r)=delayed_survival_damage(100,10,false,false,true,||{calls+=1;roll});if roll<10{assert_eq!((d,r),(9,DelayedSurvival::FocusBand));saves+=1;}else{assert_eq!((d,r),(100,DelayedSurvival::None));}}
+  assert_eq!((saves,calls),(10,100));
+  for (sub,damage)in[(true,100),(false,2)]{let mut draws=0;assert_eq!(delayed_survival_damage(damage,10,sub,false,true,||{draws+=1;0}),(damage,DelayedSurvival::None));assert_eq!(draws,1);}
+ }
+ #[test]fn endure_priority_and_one_hp_zero_loss_keep_item_roll_contract(){
+  assert_eq!(delayed_survival_damage(100,10,false,true,false,||panic!("no item must not draw")),(9,DelayedSurvival::Endure));
+  let mut draws=0;assert_eq!(delayed_survival_damage(100,10,false,true,true,||{draws+=1;0}),(9,DelayedSurvival::Endure));assert_eq!(draws,1);
+  assert_eq!(delayed_survival_damage(100,1,false,true,false,||panic!()),(0,DelayedSurvival::Endure));
+  assert_eq!(delayed_survival_damage(100,1,false,false,true,||0),(0,DelayedSurvival::FocusBand));
+  assert_eq!(delayed_survival_damage(100,1,true,true,false,||panic!()),(100,DelayedSurvival::None));
+ }
 }

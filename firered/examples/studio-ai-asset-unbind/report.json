@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Real worker restores a native item icon and removes its old custom asset in one unchanged batch; no pre-save writes and unrelated assets preserved."
+}

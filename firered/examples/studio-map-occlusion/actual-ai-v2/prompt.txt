@@ -1,0 +1,1 @@
+修复测试场景的上层遮挡。严格三项操作：assets.metatile-properties，target=occlusion_probe，args={"metatiles":["normal"],"changes":{"layer":0}}；map.mount，target=Custom_Occlusion，args={"asset":"occlusion_probe"}；map.mount，target=Johto_Azalea_SlowpokeWell_B1F，args={"asset":"occlusion_probe"}。保留所有像素、翻转、碰撞、其他元瓦片属性及NPC和源岩层；读取当前资源再给整组审阅方案，不写文件。

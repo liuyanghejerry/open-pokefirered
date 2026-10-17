@@ -1,0 +1,13 @@
+{
+  "summary": "删除未使用的测试素材集 remove_ai_unused",
+  "operations": [
+    {
+      "tool": "record.remove",
+      "target": "assets:remove_ai_unused",
+      "args_json": "{}"
+    }
+  ],
+  "notes": [
+    "已读取目标并通过只读预览校验；未写入文件，未修改其他素材。"
+  ]
+}

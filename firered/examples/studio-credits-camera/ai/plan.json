@@ -1,0 +1,13 @@
+{
+  "summary": "仅为当前未保存时间线第1条和第4条地图指令设置指定分段镜头，其余数据保持不变。",
+  "operations": [
+    {
+      "tool": "credits.timeline",
+      "target": "overview",
+      "args_json": "{\"enabled\":true,\"commands\":[{\"kind\":\"map\",\"map\":\"PalletTown\",\"x\":6,\"y\":8,\"dx\":0,\"dy\":0,\"pan_frames\":40,\"avatar\":\"player\",\"ground\":\"city\",\"ground_speed\":3,\"avatar_x\":208,\"avatar_y\":80,\"avatar_motion\":\"none\",\"camera\":[{\"frame\":0,\"cx\":104,\"cy\":136,\"zoom\":100},{\"frame\":10,\"cx\":136,\"cy\":120,\"zoom\":200},{\"frame\":30,\"cx\":72,\"cy\":168,\"zoom\":50}],\"duration\":20,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_000\",\"duration\":12,\"fade_in\":2,\"fade_out\":2},{\"kind\":\"wait\",\"duration\":12,\"button\":false,\"clear_text\":true},{\"kind\":\"map\",\"map\":\"CeruleanCity\",\"x\":20,\"y\":20,\"dx\":0,\"dy\":0,\"pan_frames\":17,\"avatar\":\"none\",\"ground\":\"none\",\"ground_speed\":1,\"avatar_x\":208,\"avatar_y\":80,\"avatar_motion\":\"none\",\"camera\":[{\"frame\":0,\"cx\":0,\"cy\":0,\"zoom\":25},{\"frame\":7,\"cx\":-24,\"cy\":-16,\"zoom\":75},{\"frame\":17,\"cx\":64,\"cy\":48,\"zoom\":150}],\"duration\":18,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"map\",\"map\":\"PalletTown\",\"x\":6,\"y\":8,\"dx\":-2,\"dy\":1,\"pan_frames\":10,\"avatar\":\"player_female\",\"ground\":\"grass\",\"ground_speed\":1,\"avatar_x\":208,\"avatar_y\":80,\"avatar_motion\":\"none\",\"camera\":[],\"duration\":12,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"closing\",\"screen\":\"the_end\",\"wait\":true,\"duration\":3,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"wait\",\"duration\":0,\"button\":true,\"clear_text\":true}]}"
+    }
+  ],
+  "notes": [
+    "以当前未保存草稿为基础；第1条 ground_speed 保持为3。仅提供审阅方案，未写入文件。"
+  ]
+}

@@ -1,0 +1,13 @@
+[
+  {
+    "package": "firered-app",
+    "selection": "show_mon",
+    "passed": true
+  },
+  {
+    "package": "firered-data",
+    "selection": "studio_ui_tiles",
+    "passed": true,
+    "features": "default std"
+  }
+]

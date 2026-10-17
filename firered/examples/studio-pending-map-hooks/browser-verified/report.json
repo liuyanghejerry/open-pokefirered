@@ -1,0 +1,28 @@
+{
+  "passed": true,
+  "real_model_calls": 0,
+  "scenes": [
+    {
+      "kind": "tiles",
+      "template_previews": true,
+      "pending_script_choice": true,
+      "manual_hook_and_condition": true,
+      "undo": true,
+      "refresh": true,
+      "ai_focus_and_dependency_preview": true,
+      "inspector_workspace_save": true
+    },
+    {
+      "kind": "cave",
+      "template_previews": true,
+      "pending_script_choice": true,
+      "manual_hook_and_condition": true,
+      "undo": true,
+      "refresh": true,
+      "ai_focus_and_dependency_preview": true,
+      "inspector_workspace_save": true
+    }
+  ],
+  "errors": [],
+  "source_assets_unchanged": true
+}

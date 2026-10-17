@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "One saved proposal creates a map, NPC, text, script and reciprocal region connection. Real game walks from PalletTown across the new boundary, opens authored NPC dialogue, releases control and walks back. Teleports only position the player inside each map; both transitions use movement input.",
+  "connected_map": true
+}

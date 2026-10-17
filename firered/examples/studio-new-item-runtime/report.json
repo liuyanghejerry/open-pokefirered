@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Saved item.create batch in real engine; field/single handlers and doubles bag menu flow; independent consumption/refusals; custom Charcoal/Light Ball damage, Leftovers in singles/doubles, custom Oran consumption/threshold and last-consumed identity, custom Chesto sleep/nightmare cure. Other special templates and full field/single menu flows remain unverified.",
+  "custom_item": true
+}

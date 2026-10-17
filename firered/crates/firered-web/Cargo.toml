@@ -11,6 +11,7 @@ crate-type = ["cdylib", "rlib"]
 # Trim logging at release (warn+), mirroring pokered-web's `optimize`.
 optimize = ["log/release_max_level_warn"]
 default = ["optimize"]
+click-navigation = ["firered-app/click-navigation"]
 
 [dependencies]
 firered-app = { path = "../firered-app", features = ["web-audio", "audio-mixer"] }

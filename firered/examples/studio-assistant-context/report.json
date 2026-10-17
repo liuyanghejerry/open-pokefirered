@@ -1,0 +1,35 @@
+{
+  "passed": true,
+  "whole_editor_complete": false,
+  "scope": "Progressive loading of current tool guide, keeping complete tool catalog, current repository skill and untruncated editor context.",
+  "evidence": {
+    "unit": "unit.log",
+    "prompt_size": "prompt-size.json",
+    "actual_pixel_ui_and_view_preservation": "pixel-browser/report.json",
+    "actual_cross_content_8_ops": "cross-content/report.json"
+  },
+  "observed_usage": {
+    "previous_pixel_request": {
+      "input_tokens": 102576,
+      "cached_input_tokens": 0,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 124,
+      "reasoning_output_tokens": 0
+    },
+    "indexed_guide_pixel_request": {
+      "input_tokens": 169029,
+      "cached_input_tokens": 122496,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 497,
+      "reasoning_output_tokens": 0
+    },
+    "previous_uncached_input_tokens": 102576,
+    "indexed_uncached_input_tokens": 46533,
+    "observed_uncached_reduction_percent": 54.6
+  },
+  "limits": [
+    "Examples are separate live requests, not a controlled latency or cost benchmark.",
+    "Total input tokens can rise across retrieval turns; character reduction is not a total-token reduction claim.",
+    "All 125 tools remain available; relevant guide sections are still required and may be read for cross-content work."
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_unchanged": true,
+  "actual_codex_plan": false,
+  "scope": "Saved BULBASAUR tutor compatibility [0,15]; runtime TutorDb permits MEGA_PUNCH and FRENZY_PLANT, rejects removed regular choices and invalid IDs, preserves other species. Full tutor NPC conversation not exercised. Browser edit/undo/save/reload performed unless ai-plan supplied."
+}

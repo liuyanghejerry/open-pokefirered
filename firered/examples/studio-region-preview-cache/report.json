@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "scope": "Late thumbnail responses from an earlier region reload cannot overwrite current cache. Reproduced red stale image before fix; current green image retained after fix. Route16/17 native 16px tile dimensions and exact top-left tile bytes verified. Live Route17 preview loaded and screenshot reviewed.",
+  "before": "before.log",
+  "after": "after.log",
+  "native_pixels": "native-pixels.log",
+  "live": "live.json",
+  "screenshot": "route17.png",
+  "limits": "Delayed-response regression uses controlled thumbnail images in a real browser. Live screenshot covers Route17, not every map. Original native-resolution fix already existed; this change fixes cache invalidation."
+}

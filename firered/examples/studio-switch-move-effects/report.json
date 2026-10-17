@@ -1,0 +1,41 @@
+{
+  "complete": true,
+  "scope": "Single battle shared move-effect execution for ordinary voluntary switches and enemy actions after player non-move actions.",
+  "changes": [
+    "Ordinary attacks resolve against the incoming player mon after switch-in effects; Pursuit retains its separate outgoing-target branch.",
+    "Extracted common strike execution rather than maintaining a damage-only free-action shortcut.",
+    "Moved PP billing ahead of early effect returns, keeping existing last-move bookkeeping semantics."
+  ],
+  "verification": {
+    "battle_regression": {
+      "log": "../../target/shared-strike-tests-v3.log",
+      "passed": 579,
+      "failed": 0,
+      "ignored": 3
+    },
+    "authored_stat_moves": "runtime-v2/report.json",
+    "current_build": "current-build-v2/report.json",
+    "actual_codex_healing_ability": "ability-runtime-v2/report.json",
+    "screenshots_inspected": [
+      "current-build-v2/johto-preview.png",
+      "current-build-v2/firered-boot.png"
+    ]
+  },
+  "remaining": [
+    "Pursuit still uses a separate switch branch and needs PP/accuracy/gate audit.",
+    "Non-move enemy-action wrapper does not yet share complete turn-end processing.",
+    "Forced/Encore/Choice Band selection during switch and non-move actions needs separate review."
+  ],
+  "prior_failures": [
+    {
+      "log": "../../target/shared-strike-targeted.log",
+      "finding": "New recovery test exposed no PP billed on early-return effects; corrected."
+    },
+    {
+      "log": "../../target/shared-strike-tests-v2.log",
+      "finding": "Moving last-move bookkeeping changed existing Snatch/Magic Coat behavior; kept bookkeeping timing separate from earlier PP billing."
+    }
+  ],
+  "completion_boundary": "Only the ordinary switch/shared strike changes listed here are complete. Remaining findings are outside this bounded verification; overall delivery remains incomplete.",
+  "followup": "../studio-non-move-turns/report.json: shared non-move turn-end and enemy lock selection now verified; Pursuit interception still pending."
+}

@@ -1,0 +1,37 @@
+{
+  "passed": true,
+  "tests": [
+    {
+      "test": "test_studio_assistant_history.cjs",
+      "passed": true
+    },
+    {
+      "test": "test_studio_cave_bulk.cjs",
+      "passed": true
+    },
+    {
+      "test": "test_studio_content_equality.cjs",
+      "passed": true
+    },
+    {
+      "test": "test_studio_operand_choices.cjs",
+      "passed": true
+    },
+    {
+      "test": "test_studio_palette.cjs",
+      "passed": true
+    },
+    {
+      "test": "test_studio_pixel_selection.cjs",
+      "passed": true
+    },
+    {
+      "test": "test_studio_terrain.cjs",
+      "passed": true
+    },
+    {
+      "test": "test_studio_window_preview.cjs",
+      "passed": true
+    }
+  ]
+}

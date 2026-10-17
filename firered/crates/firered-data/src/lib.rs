@@ -9,6 +9,14 @@
 pub mod map_music;
 pub mod abilities;
 pub mod studio_abilities;
+pub mod studio_preview_resources;
+mod studio_ow;
+mod studio_species_art;
+mod studio_item_art;
+mod studio_battle_art;
+mod studio_player_art;
+pub mod studio_window_art;
+pub mod authored_moves;
 pub mod battle;
 pub mod battle_seen;
 pub mod battle_bg;
@@ -25,6 +33,8 @@ pub mod daycare;
 pub mod deoxys;
 pub mod obedience;
 pub mod emotes;
+pub mod field_art;
+pub mod field_animation;
 pub mod dex_area;
 pub mod pokedex_orders;
 pub mod pokedex_screen;
@@ -36,7 +46,6 @@ pub mod object_visibility;
 pub mod object_ground;
 pub mod field_objects;
 pub mod field_camera;
-pub mod field_animation;
 pub mod jump_landing;
 pub mod field_shadows;
 pub mod map_view;
@@ -52,6 +61,7 @@ pub mod trainer_tower_layouts;
 pub mod encounters;
 pub mod fan_club;
 pub mod easy_chat;
+pub mod new_game;
 pub mod events;
 pub mod fame_checker;
 pub mod font;
@@ -84,6 +94,7 @@ pub mod party_menu;
 pub mod pokedex;
 pub mod pokedex_entries;
 pub mod footprints;
+pub mod studio_pixel_art;
 pub mod icons;
 pub mod prizes;
 pub mod region_map;
@@ -346,3 +357,14 @@ pub mod field_text_native;
 #[cfg(test)]
 #[path="../../../../assets/recreation-navel-rock/drafts/raw-slow-run-entry-next-001/data_raw_slow_run_entry_original_001.rs"]
 mod data_raw_slow_run_entry_original_001;
+pub mod authored_abilities;
+
+pub mod studio_title_art;
+pub mod studio_screen_art;
+
+pub mod studio_intro_art;
+
+mod studio_ui_art;
+
+mod studio_ui_tiles;
+pub mod trainer_card;

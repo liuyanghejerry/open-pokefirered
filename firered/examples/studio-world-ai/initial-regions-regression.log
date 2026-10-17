@@ -1,0 +1,40 @@
+..E...E..........
+======================================================================
+ERROR: test_ai_map_dialogue_npc_batch_and_late_rollback (test_studio_regions.RegionTests.test_ai_map_dialogue_npc_batch_and_late_rollback)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_regions.py", line 93, in test_ai_map_dialogue_npc_batch_and_late_rollback
+    with self.assertRaises(OSError):content.save_batch(plan['drafts'])
+                                    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 637, in save_batch
+    else:studio.save_record(table,id,value,expected,scope_overrides=scope_overrides)
+         ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/unittest/mock.py", line 1176, in __call__
+    return self._mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/unittest/mock.py", line 1180, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/unittest/mock.py", line 1247, in _execute_mock_call
+    result = effect(*args, **kwargs)
+TypeError: RegionTests.test_ai_map_dialogue_npc_batch_and_late_rollback.<locals>.fail() got an unexpected keyword argument 'scope_overrides'
+
+======================================================================
+ERROR: test_condition_binding_order_roundtrip_and_validation (test_studio_regions.RegionTests.test_condition_binding_order_roundtrip_and_validation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_regions.py", line 238, in test_condition_binding_order_roundtrip_and_validation
+    with self.assertRaises(ValueError):studio.save_record('map-bindings',name,dict(on_frame=bad),record['revision'])
+                                       ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 317, in save_record
+    studio_movements.validate_scopes(__import__(__name__),{**(scope_overrides or {}),(table,key):value})
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_movements.py", line 74, in validate_scopes
+    queue=[] if root in chains else [root];seen=set(chains.get(root,()))
+                ^^^^^^^^^^^^^^
+TypeError: cannot use 'list' as a dict key (unhashable type: 'list')
+
+----------------------------------------------------------------------
+Ran 17 tests in 227.445s
+
+FAILED (errors=2)

@@ -1,0 +1,9 @@
+{
+  "source": "https://github.com/pret/pokefirered/blob/master/src/credits.c",
+  "source_sha256": "96690b500af63cc588b2ca8060f4af5b1a69a99797870099831d77a32027af25",
+  "native_macro_commands": 66,
+  "expanded_commands": 86,
+  "staff_pages": 42,
+  "mon_state_expansion": "Approximation with exposed _1/_2 art; species front stage and no-duck cry exposed; exact window composition and BG affine transition timing not proven.",
+  "zero_map_hold": "A zero macro hold becomes one presentation frame for loading."
+}

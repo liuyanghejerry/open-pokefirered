@@ -13,6 +13,20 @@ pub struct SpeciesData {
     pub name: String,
     #[serde(default)]
     pub studio_retired: bool,
+    /// Authored display label, independent of the stable species identifier.
+    #[serde(default)]
+    pub display: Option<String>,
+    /// Native cry sample selected for an authored species.
+    #[serde(default)]
+    pub cry: Option<String>,
+    #[serde(default)]
+    pub front_sprite: Option<String>,
+    #[serde(default)]
+    pub back_sprite: Option<String>,
+    #[serde(default)]
+    pub icon_sprite: Option<String>,
+    #[serde(default)]
+    pub footprint_sprite: Option<String>,
     pub base_hp: u16,
     pub base_atk: u16,
     pub base_def: u16,
@@ -92,6 +106,9 @@ pub struct MoveData {
     /// Reserved numeric slot for a deleted custom move.
     #[serde(default)]
     pub studio_retired: bool,
+    /// Alternate Studio display spelling.
+    #[serde(default)]
+    pub display: Option<String>,
     pub power: u8,
     /// `TYPE_*` constant name.
     pub move_type: String,
@@ -103,6 +120,9 @@ pub struct MoveData {
     /// `EFFECT_BURN_HIT`, `EFFECT_PARALYZE`).
     #[serde(default)]
     pub effect: String,
+    /// Parameterized, non-damaging stat effect authored in Studio.
+    #[serde(default)]
+    pub stat_change: Option<crate::authored_moves::StatChanges>,
     /// Secondary effect chance (%; 0 = none).
     #[serde(default)]
     pub secondary_effect_chance: u8,
@@ -171,6 +191,7 @@ pub struct Pokedex {
     preview_item_effects:std::sync::Arc<crate::studio_items::PreviewEffects>,
     preview_cries:std::sync::Arc<crate::studio_audio::PreviewCries>,
     preview_abilities:Option<std::sync::Arc<std::collections::BTreeMap<String,crate::studio_abilities::Ability>>>,
+    preview_authored_abilities:Option<std::sync::Arc<std::collections::BTreeMap<String,crate::authored_abilities::Ability>>>,
     habitats:std::sync::Arc<crate::dex_habitats::DexHabitats>,
     preview_entries:Option<std::sync::Arc<crate::DexEntries>>,
     preview_icons:Option<std::sync::Arc<crate::IconDb>>,
@@ -193,11 +214,14 @@ impl Pokedex {
 
     pub fn load() -> Self {
         let raw: PokedexJson = serde_json::from_str(POKEDEX_JSON).expect("embedded pokedex parses");
+        #[cfg(feature="studio-preview")]
+        let raw = {let mut raw=raw;crate::studio_preview_resources::apply_species_art(&mut raw.species);raw};
         Self {
             habitats:crate::dex_habitats::DexHabitats::shared(),
             preview_entries:None,
             preview_cries:Default::default(),
             preview_abilities:None,
+            preview_authored_abilities:None,
             preview_item_effects:Default::default(),
             preview_held_items:Default::default(),
             preview_items:None,
@@ -229,6 +253,9 @@ impl Pokedex {
     pub fn preview_item_effects(&self)->std::sync::Arc<crate::studio_items::PreviewEffects>{self.preview_item_effects.clone()}
     pub fn set_preview_items(&mut self, items:crate::ItemDb){self.preview_items=Some(std::sync::Arc::new(items));}
     pub fn items(&self)->&crate::ItemDb{self.preview_items.as_deref().unwrap_or_else(||crate::ItemDb::shared())}
+    fn held_behavior_overrides(&self)->std::sync::Arc<std::collections::BTreeMap<String,String>> {
+        std::sync::Arc::new(self.preview_items.as_ref().map(|items|items.iter().filter_map(|item|item.behavior.as_ref().filter(|name|*name!=&item.name).map(|name|(item.name.clone(),name.clone()))).collect()).unwrap_or_default())
+    }
     pub fn set_preview_held_items(&mut self,raw:&str)->Result<(),String>{
         self.preview_held_items=std::sync::Arc::new(crate::studio_items::parse_preview_held(raw,self)?);Ok(())
     }
@@ -239,10 +266,24 @@ impl Pokedex {
         match self.preview_item_effects.get(name){Some(rule)=>rule.as_ref(),None=>crate::studio_items::effect(name)}
     }
     pub fn set_preview_abilities(&mut self,raw:&str)->Result<(),String>{
-        let catalog=crate::studio_abilities::parse_overrides(raw,self)?;
-        self.preview_abilities=Some(std::sync::Arc::new(catalog));Ok(())
+        let values:std::collections::BTreeMap<String,serde_json::Value>=serde_json::from_str(raw).map_err(|e|e.to_string())?;
+        if values.len()>128{return Err("特性草稿最多128项".into());}
+        let mut rules=std::collections::BTreeMap::new();let mut triggers=std::collections::BTreeMap::new();
+        for (id,value) in values {
+            match (value.get("rules").is_some(),value.get("on_entry").is_some()) {
+                (true,false)=>{rules.insert(id,value);},
+                (false,true)=>{triggers.insert(id,value);},
+                _=>return Err(format!("特性草稿需要唯一 rules 或 on_entry 格式：{id}")),
+            }
+        }
+        let rules=crate::studio_abilities::parse_overrides(&serde_json::to_string(&rules).map_err(|e|e.to_string())?,self)?;
+        let triggers=crate::authored_abilities::parse_overrides(&serde_json::to_string(&triggers).map_err(|e|e.to_string())?)?;
+        self.preview_abilities=Some(std::sync::Arc::new(rules));
+        self.preview_authored_abilities=Some(std::sync::Arc::new(triggers));Ok(())
     }
-    pub fn has_preview_ability(&self,id:&str)->bool{self.preview_abilities.as_ref().is_some_and(|a|a.contains_key(id))}
+    pub fn has_preview_ability(&self,id:&str)->bool{
+        self.preview_abilities.as_ref().is_some_and(|a|a.contains_key(id))||self.preview_authored_abilities.as_ref().is_some_and(|a|a.contains_key(id))
+    }
     pub fn preview_species_names(&self)->Vec<String>{self.presentations.keys().cloned().collect()}
     pub fn species_label<'a>(&'a self,name:&'a str)->&'a str{self.presentations.get(name).and_then(|p|p.display_name.as_deref()).unwrap_or_else(||species_display_name(name))}
 
@@ -406,6 +447,9 @@ impl Pokedex {
 /// the punctuation in FARFETCH'D, MR. MIME and HO-OH instead of their keys.
 pub fn species_display_name(species: &str) -> &str {
     if let Some(label)=crate::studio_species::display_name(species) { return label; }
+    if let Some(display) = Pokedex::shared().species(species).and_then(|s| s.display.as_deref()).filter(|s| !s.is_empty()) {
+        return display;
+    }
     match species {
         "NIDORAN_M" => "NIDORAN♂",
         "NIDORAN_F" => "NIDORAN♀",
@@ -489,9 +533,13 @@ pub struct Mon {
     #[serde(skip)]
     pub preview_held_items:std::sync::Arc<crate::studio_items::PreviewHeldItems>,
     #[serde(skip)]
+    pub preview_held_behaviors:std::sync::Arc<std::collections::BTreeMap<String,String>>,
+    #[serde(skip)]
     pub preview_item_effects:std::sync::Arc<crate::studio_items::PreviewEffects>,
     #[serde(skip)]
     pub preview_abilities:Option<std::sync::Arc<std::collections::BTreeMap<String,crate::studio_abilities::Ability>>>,
+    #[serde(skip)]
+    pub preview_authored_abilities:Option<std::sync::Arc<std::collections::BTreeMap<String,crate::authored_abilities::Ability>>>,
     #[serde(skip)]
     pub presentation:Option<std::sync::Arc<SpeciesPresentation>>,
     pub species: String,
@@ -582,6 +630,9 @@ pub struct Mon {
     /// (docs/regression-m453).
     #[serde(default)]
     pub ot_name: String,
+    /// Known original trainer gender; absent in older saves.
+    #[serde(default)]
+    pub ot_female: Option<bool>,
     /// Nickname (decomp MON_DATA_NICKNAME): the game prints it instead of the
     /// species name everywhere a mon is named (`GetMonNickname`). Empty means
     /// "call it by its species name" — old saves load as empty, and the
@@ -618,6 +669,16 @@ pub struct Mon {
     /// table completeness (GetEvolutionTargetSpecies EVO_BEAUTY).
     #[serde(default)]
     pub beauty: u8,
+    #[serde(default)]
+    pub cool: u8,
+    #[serde(default)]
+    pub cute: u8,
+    #[serde(default)]
+    pub smart: u8,
+    #[serde(default)]
+    pub tough: u8,
+    #[serde(default)]
+    pub sheen: u8,
     /// The mon is a Day-Care egg (MON_DATA_IS_EGG): hatches after the
     /// species' eggCycles counter ticks down. Old saves load as false.
     #[serde(default)]
@@ -667,6 +728,8 @@ pub struct MonMail {
     /// from text because native Easy Chat includes duplicate spellings.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub native_word_hints: Option<[Option<u16>; 9]>,
+    #[serde(default)]
+    pub author: Option<String>,
 }
 
 impl MonMail {
@@ -677,7 +740,7 @@ impl MonMail {
     /// Retain unresolved legacy content verbatim. The native writer validates
     /// its own nine-ID shape; this constructor must not discard legacy extras.
     pub fn new(words: Vec<String>) -> Self {
-        Self { words, native_word_hints: None }
+        Self { words, native_word_hints: None, author: None }
     }
 }
 
@@ -763,6 +826,12 @@ impl Mon {
         }
     }
 
+    /// Resolve an item's authored behavior without changing its saved identity.
+    pub fn held_behavior(&self)->Option<&str> {
+        let name=self.held_item.as_deref()?;
+        Some(self.preview_held_behaviors.get(name).map(String::as_str).unwrap_or_else(||crate::ItemDb::shared().behavior_name(name)))
+    }
+
     /// Build a wild-style mon (EV 0, IV 0 unless `ivs` given) with moves.
     pub fn new(dex: &Pokedex, species: &str, level: u8, moves: &[&str]) -> Self {
         Self::new_with_ivs(dex, species, level, moves, [0; 6])
@@ -807,9 +876,12 @@ impl Mon {
         Self {
             presentation:dex.presentations.get(species).cloned(),
             preview_abilities:dex.preview_abilities.clone(),
+            preview_authored_abilities:dex.preview_authored_abilities.clone(),
             preview_item_effects:dex.preview_item_effects.clone(),
             preview_held_items:dex.preview_held_items.clone(),
+            preview_held_behaviors:dex.held_behavior_overrides(),
             ot_name: String::new(),
+            ot_female: None,
             nickname: String::new(),
             language: 2,
             modern_fateful_encounter: false,
@@ -858,6 +930,7 @@ impl Mon {
             is_egg: false,
             egg_steps: 0,
             beauty: 0,
+            cool: 0, cute: 0, smart: 0, tough: 0, sheen: 0,
             evs: [0; 6],
             nature,
             mail: None,
@@ -887,8 +960,10 @@ impl Mon {
     pub fn apply_personality(&mut self, personality: u32, dex: &Pokedex) {
         self.presentation=dex.presentations.get(&self.species).cloned();
         self.preview_abilities=dex.preview_abilities.clone();
+        self.preview_authored_abilities=dex.preview_authored_abilities.clone();
         self.preview_item_effects=dex.preview_item_effects.clone();
         self.preview_held_items=dex.preview_held_items.clone();
+        self.preview_held_behaviors=dex.held_behavior_overrides();
         self.personality = personality;
         self.nature = (personality % 25) as u8;
         if let Some(s) = dex.species(&self.species) {
@@ -1350,5 +1425,29 @@ mod raw_summary_indicator_tests {
                 assert!(serde_json::from_value::<Mon>(bad).is_err(), "{field}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod held_behavior_snapshot_tests {
+    use super::{Mon,Pokedex};
+    #[test]
+    fn preview_aliases_retain_item_identity_and_are_isolated_from_native_saves() {
+        let mut dex=Pokedex::load();
+        let native=Mon::new(&dex,"CHARMANDER",5,&["SCRATCH"]);
+        assert!(native.preview_held_behaviors.is_empty());
+        assert_eq!(serde_json::from_str::<Mon>(&serde_json::to_string(&native).unwrap()).unwrap(),native);
+        let mut item=crate::ItemDb::shared().get("LEFTOVERS").unwrap().clone();
+        item.name="CUSTOM_RECOVERY".into();item.behavior=Some("LEFTOVERS".into());
+        dex.set_preview_items(crate::ItemDb::with_overrides([item]));
+        let mut owned=Mon::new(&dex,"CHARMANDER",5,&["SCRATCH"]);
+        owned.held_item=Some("CUSTOM_RECOVERY".into());
+        assert_eq!(owned.held_behavior(),Some("LEFTOVERS"));
+        assert_eq!(owned.held_item.as_deref(),Some("CUSTOM_RECOVERY"));
+        assert_eq!(owned.clone().held_behavior(),Some("LEFTOVERS"));
+        assert!(native.preview_held_behaviors.is_empty());
+        let saved=serde_json::to_value(&owned).unwrap();
+        assert_eq!(saved["held_item"],"CUSTOM_RECOVERY");
+        assert!(saved.get("preview_held_behaviors").is_none());
     }
 }

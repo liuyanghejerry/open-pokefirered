@@ -1,0 +1,14 @@
+test_create_save_stale_revision_and_update (test_studio_abilities.AbilityTests.test_create_save_stale_revision_and_update) ... ok
+test_invalid_and_native_identity_never_writes (test_studio_abilities.AbilityTests.test_invalid_and_native_identity_never_writes) ... ok
+test_create_assign_atomic_reversed_save_and_reload (test_studio_ability_batch.AbilityBatchTests.test_create_assign_atomic_reversed_save_and_reload) ... ok
+test_late_species_failure_restores_ability_library (test_studio_ability_batch.AbilityBatchTests.test_late_species_failure_restores_ability_library) ... ok
+test_unknown_ability_reference_rejected (test_studio_ability_batch.AbilityBatchTests.test_unknown_ability_reference_rejected) ... ok
+test_late_retirement_failure_rolls_back_migration (test_studio_ability_removal.AbilityRemovalTests.test_late_retirement_failure_rolls_back_migration) ... ok
+test_native_removal_rejected (test_studio_ability_removal.AbilityRemovalTests.test_native_removal_rejected) ... ok
+test_reference_added_after_preview_blocks_save (test_studio_ability_removal.AbilityRemovalTests.test_reference_added_after_preview_blocks_save) ... ok
+test_references_and_atomic_migration_keep_runtime_definition (test_studio_ability_removal.AbilityRemovalTests.test_references_and_atomic_migration_keep_runtime_definition) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 3.070s
+
+OK

@@ -1,0 +1,1 @@
+{"display": "GUARD", "description": "Boosts Normal and guards low HP.", "on_entry": [], "damage_rules": [{"direction": "outgoing", "move_type": "TYPE_NORMAL", "category": "physical", "hp_at_most_percent": 100, "multiplier_percent": 150}, {"direction": "incoming", "move_type": "TYPE_NORMAL", "category": "physical", "hp_at_most_percent": 50, "multiplier_percent": 50}]}

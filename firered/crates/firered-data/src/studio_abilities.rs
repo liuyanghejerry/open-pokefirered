@@ -40,15 +40,21 @@ fn full_hp_percent() -> u32 { 100 }
 #[derive(Deserialize)]
 struct Document { abilities: BTreeMap<String, Ability> }
 
+pub(crate) fn parse_catalog(source:&str)->Result<BTreeMap<String,Ability>,serde_json::Error> {
+    #[derive(Deserialize)] struct Raw {abilities:BTreeMap<String,serde_json::Value>}
+    let raw:Raw=serde_json::from_str(source)?;
+    raw.abilities.into_iter().filter(|(_,v)|v.get("rules").is_some()).map(|(id,v)|serde_json::from_value(v).map(|ability|(id,ability))).collect()
+}
+
 pub fn get(id: &str) -> Option<&'static Ability> {
     static DOC: OnceLock<Document> = OnceLock::new();
-    DOC.get_or_init(|| serde_json::from_str(include_str!("../../../assets/editor/abilities.json"))
-        .expect("Studio ability document")).abilities.get(id)
+    DOC.get_or_init(||Document{abilities:parse_catalog(include_str!("../../../assets/editor/abilities.json")).expect("Studio rule ability document")}).abilities.get(id)
 }
 
 /// Resolve rules through the current preview catalog, preserving native defaults.
 pub fn get_for(mon:&crate::Mon)->Option<&Ability>{
     let id=mon.ability.as_deref()?;
+    if mon.preview_authored_abilities.as_ref().is_some_and(|catalog|catalog.contains_key(id)){return None;}
     mon.preview_abilities.as_ref().and_then(|catalog|catalog.get(id)).or_else(||get(id))
 }
 

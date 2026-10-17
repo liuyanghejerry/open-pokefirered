@@ -1,0 +1,12 @@
+test_atomic_rollback_after_both_files_written (test_studio_credits_timeline.TimelineTests.test_atomic_rollback_after_both_files_written) ... ok
+test_bad_shapes_ranges_and_references (test_studio_credits_timeline.TimelineTests.test_bad_shapes_ranges_and_references) ... ok
+test_map_resize_and_removal_require_camera_migration (test_studio_credits_timeline.TimelineTests.test_map_resize_and_removal_require_camera_migration) ... ok
+test_new_page_and_timeline_can_save_in_either_order (test_studio_credits_timeline.TimelineTests.test_new_page_and_timeline_can_save_in_either_order) ... ok
+test_page_delete_blocked_until_stable_reference_migrated (test_studio_credits_timeline.TimelineTests.test_page_delete_blocked_until_stable_reference_migrated) ... ok
+test_preview_snapshot_reuses_atlas_and_refreshes_after_saved_page_change (test_studio_credits_timeline.TimelineTests.test_preview_snapshot_reuses_atlas_and_refreshes_after_saved_page_change) ... ok
+test_roundtrip_typed_commands_and_stale_revisions (test_studio_credits_timeline.TimelineTests.test_roundtrip_typed_commands_and_stale_revisions) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 36.263s
+
+OK

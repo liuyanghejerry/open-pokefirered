@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "actual_codex": true,
+  "manual_refinement": true,
+  "scope": "Exact browser-created moves and animations compiled: stable IDs, powers, original TACKLE preserved, actual Battle startup and single/double interpreter waits, particles and sound timing for both new moves."
+}

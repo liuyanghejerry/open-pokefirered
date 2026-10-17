@@ -1,0 +1,224 @@
+{
+  "id": "bbed82f9eb6c42e29a9847e07454e121",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792148566,
+  "error": null,
+  "attempts": [
+    {
+      "number": 1,
+      "status": "accepted",
+      "usage": {
+        "input_tokens": 254898,
+        "cached_input_tokens": 165760,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 611,
+        "reasoning_output_tokens": 19
+      },
+      "summary": "创建四个回复型自定义特性，并将 RATTATA 的特性槽设为 AI_HEAL_ALL 和 NONE，共 5 个操作。",
+      "operation_count": 5
+    }
+  ],
+  "usage": {
+    "input_tokens": 254898,
+    "cached_input_tokens": 165760,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 611,
+    "reasoning_output_tokens": 19
+  },
+  "plan": {
+    "summary": "创建四个回复型自定义特性，并将 RATTATA 的特性槽设为 AI_HEAL_ALL 和 NONE，共 5 个操作。",
+    "operations": [
+      {
+        "tool": "ability.create",
+        "target": "AI_HEAL_ALL",
+        "args_json": "{\"value\":{\"display\":\"RECOVERY\",\"description\":\"Restores HP at each trigger.\",\"on_entry\":[],\"entry_heal_percent\":15,\"turn_end_heal_percent\":5,\"damage_taken_heal_percent\":25,\"damage_dealt_heal_percent\":10,\"damage_taken_filter\":{\"chance_percent\":100,\"contact\":\"any\",\"move_type\":\"ANY\",\"category\":\"any\",\"hp_at_most_percent\":50}}}"
+      },
+      {
+        "tool": "ability.create",
+        "target": "AI_HEAL_TAKEN",
+        "args_json": "{\"value\":{\"display\":\"RECOVERY\",\"description\":\"Restores HP at chosen trigger.\",\"on_entry\":[],\"damage_taken_heal_percent\":25}}"
+      },
+      {
+        "tool": "ability.create",
+        "target": "AI_HEAL_DEALT",
+        "args_json": "{\"value\":{\"display\":\"RECOVERY\",\"description\":\"Restores HP at chosen trigger.\",\"on_entry\":[],\"damage_dealt_heal_percent\":10}}"
+      },
+      {
+        "tool": "ability.create",
+        "target": "AI_HEAL_ENTRY",
+        "args_json": "{\"value\":{\"display\":\"RECOVERY\",\"description\":\"Restores HP at chosen trigger.\",\"on_entry\":[],\"entry_heal_percent\":15}}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "species:RATTATA",
+        "args_json": "{\"path\":[\"abilities\"],\"value\":[\"AI_HEAL_ALL\",\"NONE\"]}"
+      }
+    ],
+    "notes": [
+      "仅提出方案，未写入文件；未添加能力变化、伤害倍率或额外条件。"
+    ]
+  },
+  "proposal": {
+    "summary": "创建四个回复型自定义特性，并将 RATTATA 的特性槽设为 AI_HEAL_ALL 和 NONE，共 5 个操作。",
+    "drafts": [
+      {
+        "table": "abilities",
+        "id": "AI_HEAL_ALL",
+        "value": {
+          "display": "RECOVERY",
+          "description": "Restores HP at each trigger.",
+          "on_entry": [],
+          "entry_heal_percent": 15,
+          "turn_end_heal_percent": 5,
+          "damage_taken_heal_percent": 25,
+          "damage_dealt_heal_percent": 10,
+          "damage_taken_filter": {
+            "chance_percent": 100,
+            "contact": "any",
+            "move_type": "ANY",
+            "category": "any",
+            "hp_at_most_percent": 50
+          }
+        },
+        "revision": "new",
+        "before": null
+      },
+      {
+        "table": "abilities",
+        "id": "AI_HEAL_TAKEN",
+        "value": {
+          "display": "RECOVERY",
+          "description": "Restores HP at chosen trigger.",
+          "on_entry": [],
+          "damage_taken_heal_percent": 25
+        },
+        "revision": "new",
+        "before": null
+      },
+      {
+        "table": "abilities",
+        "id": "AI_HEAL_DEALT",
+        "value": {
+          "display": "RECOVERY",
+          "description": "Restores HP at chosen trigger.",
+          "on_entry": [],
+          "damage_dealt_heal_percent": 10
+        },
+        "revision": "new",
+        "before": null
+      },
+      {
+        "table": "abilities",
+        "id": "AI_HEAL_ENTRY",
+        "value": {
+          "display": "RECOVERY",
+          "description": "Restores HP at chosen trigger.",
+          "on_entry": [],
+          "entry_heal_percent": 15
+        },
+        "revision": "new",
+        "before": null
+      },
+      {
+        "table": "species",
+        "id": "RATTATA",
+        "value": {
+          "name": "RATTATA",
+          "base_hp": 30,
+          "base_atk": 56,
+          "base_def": 35,
+          "base_speed": 72,
+          "base_spatk": 25,
+          "base_spdef": 35,
+          "types": [
+            "TYPE_NORMAL",
+            "TYPE_NORMAL"
+          ],
+          "catch_rate": 255,
+          "exp_yield": 57,
+          "flee_rate": 0,
+          "abilities": [
+            "AI_HEAL_ALL",
+            "NONE"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "FIELD",
+            "FIELD"
+          ],
+          "egg_cycles": 15,
+          "tmhm": [
+            2916302368,
+            8666626
+          ],
+          "cry": "RATTATA",
+          "front_sprite": "",
+          "back_sprite": "",
+          "icon_sprite": "",
+          "footprint_sprite": ""
+        },
+        "revision": "4919722257a5c65e6b911b30797f646bc255a6b1a3e752e2991178f939228d89",
+        "before": {
+          "name": "RATTATA",
+          "base_hp": 30,
+          "base_atk": 56,
+          "base_def": 35,
+          "base_speed": 72,
+          "base_spatk": 25,
+          "base_spdef": 35,
+          "types": [
+            "TYPE_NORMAL",
+            "TYPE_NORMAL"
+          ],
+          "catch_rate": 255,
+          "exp_yield": 57,
+          "flee_rate": 0,
+          "abilities": [
+            "RUN_AWAY",
+            "GUTS"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "FIELD",
+            "FIELD"
+          ],
+          "egg_cycles": 15,
+          "tmhm": [
+            2916302368,
+            8666626
+          ],
+          "cry": "RATTATA",
+          "front_sprite": "",
+          "back_sprite": "",
+          "icon_sprite": "",
+          "footprint_sprite": ""
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "仅提出方案，未写入文件；未添加能力变化、伤害倍率或额外条件。"
+    ]
+  }
+}

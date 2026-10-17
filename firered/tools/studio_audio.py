@@ -13,7 +13,8 @@ def path(root):return root/'assets/editor/audio.json'
 
 def attach(root,state,digest):
     p=path(root);raw=p.read_bytes() if p.exists() else b''
-    doc=json.loads(raw) if raw else dict(version=1,audio={})
+    doc=json.loads(raw) if raw else dict(version=1,audio={},sounds=[])
+    doc.setdefault('audio',{});doc.setdefault('sounds',[])
     if doc.get('version')!=1 or not isinstance(doc.get('audio'),dict):raise ValueError('音频目录格式无效')
     state['docs'][p]=doc;state['tables']['audio']=doc['audio'];digest.update(str(p).encode()+raw)
 
@@ -64,3 +65,9 @@ def sfx_timing(root,state):
     for name,value in state['tables']['audio'].items():
         if value['kind']=='sfx':out[name]=dict(frames=max(1,(len(value['samples'])*60+value['rate']-1)//value['rate']),player=1,priority=5,gate=bool(players[1]['gate']) if len(players)>1 else True)
     return out
+
+
+# Transaction authoring and record editors retain independent validated APIs.
+def __getattr__(name):
+    import studio_audio_records as records
+    return getattr(records,name)

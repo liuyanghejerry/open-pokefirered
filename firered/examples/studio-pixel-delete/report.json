@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "browser": "tools/test_studio_pixel_delete_browser.cjs",
+  "backend": "tools/test_studio_pixel_delete.py",
+  "backend_tests": 3,
+  "scope": "Browser local-draft deletion of tile/metatile/prefab/sprite and frame, dependencies, undo/redo, refresh and last-frame guard. Typed AI operations preview/save tested against isolated assets; bound item sprite deletion rejects and restores library. Real model separately verified; see linked evidence.",
+  "real_model_evidence": "../studio-ai-pixel-delete/report.json"
+}

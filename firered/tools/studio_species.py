@@ -4,11 +4,13 @@ import copy
 import json
 import re
 
-FILES=('growth.json','tmhm_learnsets.json','editor/species.json')
+TRANSACTION_FILES=('growth.json','tmhm_learnsets.json','editor/species.json')
+# Public dependency closure covers both transaction metadata and appended art.
+FILES=tuple(dict.fromkeys((*TRANSACTION_FILES,*__import__('studio_species_records').FILES)))
 DEFAULT={'version':1,'species':{}}
 
 def attach(root,state,digest):
-    for name in FILES:
+    for name in TRANSACTION_FILES:
         path=root/'assets'/name
         raw=path.read_bytes() if path.exists() else json.dumps(DEFAULT).encode()
         state['docs'][path]=json.loads(raw);digest.update(name.encode()+raw)
@@ -101,7 +103,7 @@ def validate(root,state,id):
             continue
         if source not in native_names or metadata.get(source,{}).get('custom'):raise ValueError('素材来源请选择已有原生物种；自制图像通过像素素材绑定')
 
-def paths(root):return [root/'assets'/p for p in ('pokedex.json','pokedex_entries.json',*FILES)]
+def paths(root):return [root/'assets'/p for p in ('pokedex.json','pokedex_entries.json',*TRANSACTION_FILES)]
 
 
 def validate_aliases(root,state):
@@ -130,3 +132,16 @@ def validate_aliases(root,state):
             raise ValueError('物种别名必须直接指向现有物种，旧标识不可复用')
         if not doc['species'].get(new,{}).get('custom'):
             raise ValueError('物种改名别名仅支持自制物种')
+
+
+# Transaction authoring and record editors retain independent validated APIs.
+def __getattr__(name):
+    import studio_species_records as records
+    return getattr(records,name)
+
+_transaction_validate = validate
+def validate(*args, **kwargs):
+    import studio_species_records as records
+    if bool(args) and hasattr(args[0], 'ROOT'):
+        return records.validate(*args, **kwargs)
+    return _transaction_validate(*args, **kwargs)

@@ -1,0 +1,18 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Main manual save endpoints, persisted partial proposal progress and concurrent pixel editing.",
+  "verification": {
+    "component": "component-final/report.json",
+    "browser": "browser-complete/report.json",
+    "cached_region": "browser-cache/report.json",
+    "ack_regression": "ack-regression/report.json",
+    "identity_regression": "identity-regression/report.json",
+    "current_build": "current-build/report.json"
+  },
+  "limits": [
+    "Typed-tool proposal and AI transport fixture; no new model call.",
+    "Not every import/removal endpoint, shared-source sibling drafts or cross-tab/lost acknowledgements."
+  ],
+  "test_content_not_added_to_source": true
+}

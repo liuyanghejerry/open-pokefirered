@@ -1,0 +1,30 @@
+E127.0.0.1 - - [15/Oct/2026 03:09:03] "GET /api/studio/record?table=species&id=1 HTTP/1.1" 200 -
+127.0.0.1 - - [15/Oct/2026 03:09:03] "POST /api/studio/save-record HTTP/1.1" 403 -
+127.0.0.1 - - [15/Oct/2026 03:09:03] "POST /api/studio/save-record HTTP/1.1" 200 -
+127.0.0.1 - - [15/Oct/2026 03:09:03] "POST /api/studio/save-record HTTP/1.1" 409 -
+127.0.0.1 - - [15/Oct/2026 03:09:03] "GET /studio/ HTTP/1.1" 200 -
+.......................................................................................
+======================================================================
+ERROR: test_event_positions_must_remain_inside_map (test_firered_studio.StudioTests.test_event_positions_must_remain_inside_map)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_firered_studio.py", line 94, in test_event_positions_must_remain_inside_map
+    with self.assertRaises(ValueError):studio.save_record('events','PalletTown',value,studio.revision(raw))
+                                       ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 334, in save_record
+    shape=studio_events.validate_updated(shape,value,layout,table_root('scripts')[3])
+                                                            ~~~~~~~~~~^^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/firered_studio.py", line 62, in table_root
+    raw = path.read_bytes()
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 778, in read_bytes
+    with self.open(mode='rb', buffering=0) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 772, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/target/studio-browser-tmp/tmps0fdc25k/assets/scripts/objects.json'
+
+----------------------------------------------------------------------
+Ran 88 tests in 237.863s
+
+FAILED (errors=1)

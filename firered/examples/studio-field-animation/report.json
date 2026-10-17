@@ -1,0 +1,48 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "scope": "Editable shared show-mon presentation, not arbitrary field-effect choreography.",
+  "features": [
+    "15 typed timing/window/position controls",
+    "manual/AI review, grouped undo and persistence",
+    "native restoration",
+    "scaled five-pose toss duration",
+    "native-default and authored saved runtime lifecycle",
+    "Teleport/Dig completion callback retained"
+  ],
+  "verification": {
+    "backend_tests": 11,
+    "compiled_runtime_cases": 20,
+    "native_cut_and_indoor_smash_scenes": 2,
+    "real_codex_operations": 15,
+    "browser": "firered/examples/studio-field-animation/browser-verified/report.json",
+    "main": "firered/examples/studio-field-animation/main/report.json",
+    "smoke": "firered/examples/studio-field-animation/smoke/report.json",
+    "build": "firered/examples/studio-field-animation/build.log"
+  },
+  "evidence": [
+    "firered/examples/studio-field-animation/ai/report.json",
+    "firered/examples/studio-field-animation/browser-verified/report.json",
+    "firered/examples/studio-field-animation/runtime-verified-native/report.json",
+    "firered/examples/studio-field-animation/runtime-verified-authored/report.json",
+    "firered/examples/studio-field-animation/runtime-verified-edge/report.json",
+    "firered/examples/studio-field-animation/runtime-manual/report.json",
+    "firered/examples/studio-field-animation/runtime-minimal/report.json",
+    "firered/examples/studio-field-animation/main/report.json",
+    "firered/examples/studio-field-animation/smoke/report.json"
+  ],
+  "limits": [
+    "Global shared presentation only; separate Surf/Waterfall task preambles retain native logic.",
+    "No new field action, callback, party-selection or destination authoring.",
+    "Selected-member/overlay/callback lifecycle and native Cut/Smash scenes verified; not every complete field-move story combination.",
+    "Diagnostic AI/manual configurations were saved only in owned disposable projects; main game retains default parameters.",
+    "No live animation scrubbing added to this settings form."
+  ],
+  "source_sha256": {
+    "firered/assets/editor/field-animation.json": "86cec67a3decd8b6e5958e24478f114e32e0ac5efb14010334cd7efc68938879",
+    "firered/crates/firered-data/src/field_animation.rs": "a196972aa29cd72ce6eacf9b4b1e6d0654f2bed98c7e9a85cb254ef3838e3f6e",
+    "firered/tools/studio_field_animation.py": "90a334dc329af1e1a411b05927a5e9c9d453fd1b319fbce5f5654f5d51590625"
+  },
+  "local_url": "http://127.0.0.1:8081/studio/",
+  "deployed": false
+}

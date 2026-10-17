@@ -1,0 +1,51 @@
+test_complete_art_geometry_palette_mounts_and_animation_contract (test_studio_cave_source.CaveSourceTests.test_complete_art_geometry_palette_mounts_and_animation_contract) ... ok
+test_fixed_well_policy_remains_protected (test_studio_cave_source.CaveSourceTests.test_fixed_well_policy_remains_protected) ... ok
+test_floating_upper_and_invalid_placements_reject (test_studio_cave_source.CaveSourceTests.test_floating_upper_and_invalid_placements_reject) ... ok
+test_independent_sizes_identity_and_ladders (test_studio_cave_source.CaveSourceTests.test_independent_sizes_identity_and_ladders) ... ok
+test_resize_preserves_source_and_rejects_lost_events_or_custom_cells (test_studio_cave_source.CaveSourceTests.test_resize_preserves_source_and_rejects_lost_events_or_custom_cells) ... ok
+test_ai_save_reload_region_preview_and_export_dimensions (test_johto_cave_resize.CaveResizeTests.test_ai_save_reload_region_preview_and_export_dimensions) ... ok
+test_preserves_layers_and_anchors_and_rejects_cropped_events (test_johto_cave_resize.CaveResizeTests.test_preserves_layers_and_anchors_and_rejects_cropped_events) ... ok
+test_bounds_references_anchors_and_cropped_placements_reject_without_writes (test_studio_cave_mounts.CaveMountTests.test_bounds_references_anchors_and_cropped_placements_reject_without_writes) ... ok
+test_clear_rollback_retry_and_library_reference_protection (test_studio_cave_mounts.CaveMountTests.test_clear_rollback_retry_and_library_reference_protection) ... ok
+test_source_preview_save_named_cells_and_preserved_semantic_brushes (test_studio_cave_mounts.CaveMountTests.test_source_preview_save_named_cells_and_preserved_semantic_brushes) ... ok
+test_atomic_rollback_on_second_delete_failure (test_studio_record_removal.RecordRemovalTests.test_atomic_rollback_on_second_delete_failure) ... ok
+test_npc_and_engine_references_block_direct_save (test_studio_record_removal.RecordRemovalTests.test_npc_and_engine_references_block_direct_save) ... ok
+test_reference_created_after_preview_blocks_save (test_studio_record_removal.RecordRemovalTests.test_reference_created_after_preview_blocks_save) ... ok
+test_references_and_whole_group_delete (test_studio_record_removal.RecordRemovalTests.test_references_and_whole_group_delete) ... ok
+test_removing_map_hook_and_script_together (test_studio_record_removal.RecordRemovalTests.test_removing_map_hook_and_script_together) ... ok
+test_trigger_script_deletion_updates_counts (test_studio_record_removal.RecordRemovalTests.test_trigger_script_deletion_updates_counts) ... ok
+test_all_boundary_fixtures_render_both_layers (test_johto_editor.AuthoringTests.test_all_boundary_fixtures_render_both_layers) ... ok
+test_animated_water_never_changes_rock_pixels (test_johto_editor.AuthoringTests.test_animated_water_never_changes_rock_pixels) ... ok
+test_export_and_preview_agree_for_new_ground_and_blocking_props (test_johto_editor.AuthoringTests.test_export_and_preview_agree_for_new_ground_and_blocking_props) ... /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/johto_azalea_art.py:262: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  grays=sorted(set(crop.getdata()));inks=[1,2,4,6]
+/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/johto_azalea_art.py:264: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  prop=Image.new('P',crop.size);prop.putdata([lookup[p] for p in crop.getdata()])
+ERROR
+test_flat_bank_keeps_animated_water_under_static_foreground (test_johto_editor.AuthoringTests.test_flat_bank_keeps_animated_water_under_static_foreground) ... /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_johto_editor.py:148: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  a=list(before.crop(box).getdata());b=list(after.crop(box).getdata())
+ok
+test_half_tile_staircase_resolves_into_whole_corner_components (test_johto_editor.AuthoringTests.test_half_tile_staircase_resolves_into_whole_corner_components) ... ok
+test_http_editor_and_invalid_import (test_johto_editor.AuthoringTests.test_http_editor_and_invalid_import) ... ok
+test_painting_water_supports_flat_southern_bank (test_johto_editor.AuthoringTests.test_painting_water_supports_flat_southern_bank) ... ok
+test_preview_does_not_write_game_or_editable_assets (test_johto_editor.AuthoringTests.test_preview_does_not_write_game_or_editable_assets) ... ok
+test_roundtrip_and_conflict_preserve_other_editors_work (test_johto_editor.AuthoringTests.test_roundtrip_and_conflict_preserve_other_editors_work) ... ok
+test_sealed_exit_or_floating_rock_cannot_be_saved (test_johto_editor.AuthoringTests.test_sealed_exit_or_floating_rock_cannot_be_saved) ... ok
+test_upper_repairs_preserve_valid_mass_and_remove_narrow_spurs (test_johto_editor.AuthoringTests.test_upper_repairs_preserve_valid_mass_and_remove_narrow_spurs) ... ok
+
+======================================================================
+ERROR: test_export_and_preview_agree_for_new_ground_and_blocking_props (test_johto_editor.AuthoringTests.test_export_and_preview_agree_for_new_ground_and_blocking_props)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_johto_editor.py", line 103, in test_export_and_preview_agree_for_new_ground_and_blocking_props
+    actual=model.render_metatiles(ts,[ids[y*20:(y+1)*20] for y in range(18)])
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/johto_editor_model.py", line 182, in render_metatiles
+    attr=ts.attrs[mt-640] if mt>=640 else struct.unpack_from('<I',ts.attributes,mt*4)[0]
+         ~~~~~~~~^^^^^^^^
+IndexError: list index out of range
+
+----------------------------------------------------------------------
+Ran 27 tests in 208.090s
+
+FAILED (errors=1)
+35 maps; outdoor: 815 tiles / 361 metatiles; rooms: 640 tiles / 266 metatiles
+Azalea rooms: 640 tiles / 104 metatiles

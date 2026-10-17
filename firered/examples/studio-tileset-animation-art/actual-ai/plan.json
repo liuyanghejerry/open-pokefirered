@@ -1,0 +1,20 @@
+{
+  "summary": "精修未保存的花朵地图动画，并绑定 general/Flower。",
+  "operations": [
+    {
+      "tool": "assets.paint-sprite",
+      "target": "ai_flower_animation",
+      "args_json": "{\"sprite\":\"animation\",\"frame\":1,\"color\":14,\"rect\":[2,3,4,5]}"
+    },
+    {
+      "tool": "assets.bind-tileset-animation",
+      "target": "ai_flower_animation",
+      "args_json": "{\"slot\":\"general/Flower\",\"sprite\":\"animation\"}"
+    }
+  ],
+  "notes": [
+    "以当前未保存草稿为基础，保留第0帧索引7已改为13的像素、其余帧、全部配色及元数据。",
+    "游戏保留地图调色板和原生动画节奏；编辑器配色与FPS仅用于预览。",
+    "仅提供可审阅方案，不写文件。"
+  ]
+}

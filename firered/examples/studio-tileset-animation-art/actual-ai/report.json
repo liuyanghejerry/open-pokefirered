@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "live_model_call": true,
+  "proposal_revalidated_unchanged": true,
+  "proposal_saved_unchanged": true,
+  "manual_pixel_preserved": true,
+  "source_assets_unchanged": true,
+  "scope": "Actual Codex indexed frame paint and global Flower binding; exact pending edit group saved only in owned fixture. Runtime and browser verified separately."
+}

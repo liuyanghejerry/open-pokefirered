@@ -1,0 +1,37 @@
+{
+  "summary": "",
+  "drafts": [
+    {
+      "table": "trainers",
+      "id": "STUDIO_RETIRE_RUNTIME",
+      "value": {
+        "_studio_delete": true
+      },
+      "revision": "c97094f74358f94570d1dd65d83f7ff75d69988260be2641f8d12a3e264dcc21",
+      "before": {
+        "id": "STUDIO_RETIRE_RUNTIME",
+        "name": "STUDIO_RETIRE_RUNTIME",
+        "class": "TRAINER_CLASS_YOUNGSTER",
+        "class_display": "YOUNGSTER",
+        "pic": "TRAINER_PIC_YOUNGSTER",
+        "money_mult": 4,
+        "party": [
+          {
+            "species": "RATTATA",
+            "level": 2,
+            "iv": 0,
+            "moves": [
+              "TAIL_WHIP"
+            ]
+          }
+        ],
+        "items": [],
+        "ai_flags": 1,
+        "double_battle": false,
+        "female": false
+      }
+    }
+  ],
+  "images": [],
+  "notes": []
+}

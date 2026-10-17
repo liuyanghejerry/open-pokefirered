@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "pages": 43,
+  "scope": "Actual Codex preserves unsaved user text, edits title/name, inserts two pages, deletes one and reorders two. Unchanged single credits.replace proposal saved in isolation; runtime tested separately."
+}

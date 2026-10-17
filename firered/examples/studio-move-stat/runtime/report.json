@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Saved authored stat moves; actual single/double turn execution, own versus opponent targets, spread, substitute, mist, stage cap and PP. Also retains dialogue control smoke.",
+  "stat_moves": true
+}

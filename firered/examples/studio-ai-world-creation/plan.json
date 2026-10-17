@@ -1,0 +1,20 @@
+{
+  "summary": "创建 Custom_AI_Haven，并在当前未保存的 kanto 大地图中仅追加 AI Haven 地点。",
+  "operations": [
+    {
+      "tool": "map.create",
+      "target": "Custom_AI_Haven",
+      "args_json": "{\"template\":\"PalletTown\",\"width\":12,\"height\":10,\"fill\":12289}"
+    },
+    {
+      "tool": "world.location",
+      "target": "kanto",
+      "args_json": "{\"value\":{\"id\":\"MAPSEC_STUDIO_AI_HAVEN\",\"name\":\"AI Haven\",\"x\":2,\"y\":3,\"width\":1,\"height\":1,\"kind\":\"city\",\"maps\":[\"Custom_AI_Haven\"]}}"
+    }
+  ],
+  "notes": [
+    "12289 即原始 block 0x3001。",
+    "保留当前大地图全部既有地区、地点、底图及未保存改动，包括 Manual Kanto 名称与 (0,0) 雪地。",
+    "不修改地图拼接总览；未写文件或保存，未调用图像生成。"
+  ]
+}

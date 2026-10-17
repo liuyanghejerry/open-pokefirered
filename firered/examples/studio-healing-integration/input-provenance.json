@@ -1,0 +1,7 @@
+{
+  "source": "firered/examples/studio-trigger-healing/ai/result.json",
+  "sha256": "6684f25c71cef5aa35ea25610ccc776f7ca0cb771191f6f3f11c09d4574237ca",
+  "actual_codex": true,
+  "altered_plan": false,
+  "fixture": "tools/studio_healing_integration_runtime_fixture.py"
+}

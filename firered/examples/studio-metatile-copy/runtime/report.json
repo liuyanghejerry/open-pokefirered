@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "source_unchanged": true,
+  "scope": "Copied native tree metatile saved with new map; mounted composite/foreground pixels exact after reload; actual game blocks copied tile and allows adjacent movement. Screenshots require visual review.",
+  "screenshots_reviewed": [
+    "blocked.png",
+    "walked.png"
+  ],
+  "visual_scope": "Single native tree-component metatile and copied counterpart rendered on grass; this fixture is not a complete tree prefab."
+}

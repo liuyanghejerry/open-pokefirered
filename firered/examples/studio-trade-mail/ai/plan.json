@@ -1,0 +1,13 @@
+{
+  "summary": "将 trade-mail:0 的 words 第0项改为 HELLO",
+  "operations": [
+    {
+      "tool": "record.patch",
+      "target": "trade-mail:0",
+      "args_json": "{\"path\":[\"words\",0],\"value\":\"HELLO\"}"
+    }
+  ],
+  "notes": [
+    "保留其余八项正文；未写入文件。"
+  ]
+}

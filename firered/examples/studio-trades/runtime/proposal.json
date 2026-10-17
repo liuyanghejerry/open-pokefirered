@@ -1,0 +1,70 @@
+{
+  "summary": "",
+  "drafts": [
+    {
+      "table": "trades",
+      "id": "8",
+      "value": {
+        "ability_num": 1,
+        "conditions": [
+          5,
+          5,
+          5,
+          5,
+          30
+        ],
+        "held_item": "ORAN_BERRY",
+        "ivs": [
+          31,
+          31,
+          31,
+          31,
+          31,
+          31
+        ],
+        "mail_num": 255,
+        "name": "INGAME_TRADE_SEEL",
+        "nickname": "WHISK",
+        "ot_gender": "MALE",
+        "ot_id": 9853,
+        "ot_name": "ALICE",
+        "personality": 1210887305,
+        "requested_species": "PIKACHU",
+        "sheen": 10,
+        "species": "RATTATA"
+      },
+      "revision": "3eaa71a648cce5b1aa3a4382c8a931706baf6e6c5f14fdb30ee363bd5a368ebf",
+      "before": {
+        "ability_num": 0,
+        "conditions": [
+          5,
+          5,
+          5,
+          5,
+          30
+        ],
+        "held_item": "NONE",
+        "ivs": [
+          24,
+          15,
+          22,
+          16,
+          23,
+          22
+        ],
+        "mail_num": 255,
+        "name": "INGAME_TRADE_SEEL",
+        "nickname": "SEELOR",
+        "ot_gender": "MALE",
+        "ot_id": 9853,
+        "ot_name": "GARETT",
+        "personality": 1210887305,
+        "requested_species": "PONYTA",
+        "sheen": 10,
+        "species": "SEEL"
+      }
+    }
+  ],
+  "images": [],
+  "notes": []
+}

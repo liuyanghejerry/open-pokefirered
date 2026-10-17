@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "backend_tests": 13,
+  "compatibility_tests": 30,
+  "runtime_tests": 15,
+  "real_browser": "tools/test_studio_item_removal_browser.cjs: real isolated HTTP preview, group undo, refreshed deletion draft, save, hidden retired record and unchanged next record.",
+  "real_codex": "ai-report.json",
+  "runtime": "runtime-report.json",
+  "scope": "Authored item retirement with stable indices, protected natives, final-batch growth/event reference migration, decimal/hex item operands, engine references, rollback, retired ID reuse/rebinding rejection, legacy inventory deserialization/use/reserialization.",
+  "limits": [
+    "Dynamic computed numeric references do not have whole-program dataflow analysis.",
+    "Retired definitions and art remain for legacy saves; this is retirement, not byte removal."
+  ]
+}

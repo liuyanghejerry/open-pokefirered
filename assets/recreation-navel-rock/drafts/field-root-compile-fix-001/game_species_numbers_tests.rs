@@ -26,12 +26,12 @@ fn species_numbers_script_tokens_and_buffers_use_all_native_constants() {
         assert_eq!(g.species_token(&id.to_string()), name);
         g.vars.set("VAR_0x8004", id);
         assert_eq!(g.species_token("VAR_0x8004"), name);
-        // The raw helper returns constant labels, not gSpeciesNames display
-        // strings. Only playable names exercise this host buffer path; source
-        // old Unown display is "?", while Egg/forms exceed gSpeciesNames.
+        // Tokens retain constant labels; BufferSpeciesName copies the native
+        // display spelling (including NIDORAN's gender glyph). Only playable
+        // names exercise this buffer path; Egg/forms exceed gSpeciesNames.
         if id != 0 && g.pokedex.species(name).is_some() {
             g.run_buffer_command("bufferspeciesname", &["STR_VAR_1", "VAR_0x8004"]);
-            assert_eq!(g.script_strings[0], name);
+            assert_eq!(g.script_strings[0], firered_data::pokedex::species_display_name(name));
         }
     }
     assert_eq!(g.token_value("SPECIES_EGG"), 412);

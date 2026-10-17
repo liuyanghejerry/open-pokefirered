@@ -4599,6 +4599,16 @@ impl<'a> MoveAnim<'a> {
 
     /// Whether ANIM_ATTACKER (as opposed to ANIM_TARGET) is the player's side —
     /// what a `cry_log` cue's `side` resolves against.
+    /// Configure all four physical anchors before the first interpreter tick.
+    pub fn set_doubles(&mut self, attacker:usize, target:usize, species:[String;4]) {
+        self.configure_doubles(attacker,target,species).expect("valid doubles participants before playback");
+    }
+
+    pub fn battler_draw_state(&self,id:usize)->(i32,i32,bool,Option<i32>) {
+        let (x,y)=self.drawn_battler_offset(id);
+        (x,y,self.battler_hidden(id),self.drawn_battler_rotation(id))
+    }
+
     pub fn attacker_is_player(&self) -> bool {
         self.attacker_is_player
     }
@@ -6274,7 +6284,7 @@ impl<'a> MoveAnim<'a> {
             // side, args[2] again when args[3] is set) and args[4] the calls.
             "gSlideMonToOffsetSpriteTemplate" => {
                 let side = if arg(0) == ANIM_ATTACKER { ANIM_ATTACKER } else { ANIM_TARGET };
-                let foe_battler = (side == ANIM_TARGET) == self.attacker_is_player;
+                let foe_battler = self.battler_slot_of(side)%2==1;
                 let (mut dx, mut dy) = (arg(1), arg(2));
                 if foe_battler {
                     dx = -dx;
@@ -6425,7 +6435,7 @@ impl<'a> MoveAnim<'a> {
                 let y = if h >= 4 { self.random() % (h / 4) } else { 0 };
                 let x = if self.random() & 1 != 0 { -x } else { x };
                 let y = if self.random() & 1 != 0 { -y } else { y };
-                let is_player = (side == ANIM_TARGET) == self.attacker_is_player;
+                let is_player = self.battler_slot_of(side)%2==0;
                 let jitter = (
                     x as i16,
                     (if is_player { y - 16 } else { y }) as i16,
@@ -6506,7 +6516,7 @@ impl<'a> MoveAnim<'a> {
             // the port carries as its anchor's x2/y2 (`Lunge`'s channel).
             "gSlideMonToOffsetAndBackSpriteTemplate" => {
                 let side = if arg(0) == ANIM_ATTACKER { ANIM_ATTACKER } else { ANIM_TARGET };
-                let foe_battler = (side == ANIM_TARGET) == self.attacker_is_player;
+                let foe_battler = self.battler_slot_of(side)%2==1;
                 let (mut dx, mut dy) = (arg(1), arg(2));
                 if foe_battler {
                     dx = -dx;
@@ -9304,7 +9314,7 @@ mod tests {
         let d = db(r#"{"E":[["createsprite","gStringWrapSpriteTemplate",1,2,6,10],
                               ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
-        a.species = ["CHARMANDER".to_string(), "SQUIRTLE".to_string()];
+        a.species[0] = "CHARMANDER".into(); a.species[1] = "SQUIRTLE".into();
         // The expected placement, through the same helpers the machine uses:
         // `SetAverageBattlerPositions(target, 0, …)` is the target's *centre*,
         // and the sprite renders from its picture-offset origin.
@@ -11601,7 +11611,7 @@ mod tests {
         // The scene's own battle: a Lv5 CHARMANDER against the rival's
         // SQUIRTLE, whose picture offsets place the anchors at (72, 98) and
         // (176, 52) — the two coordinates the ROM's own needle dump carries.
-        a.species = ["CHARMANDER".to_string(), "SQUIRTLE".to_string()];
+        a.species[0] = "CHARMANDER".into(); a.species[1] = "SQUIRTLE".into();
         let mut path = Vec::new();
         for _ in 0..25 {
             a.tick();
@@ -12420,7 +12430,7 @@ mod tests {
             r#"{{"E":[{s},["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}"#
         ));
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
-        a.species = ["CHARMANDER".to_string(), "SQUIRTLE".to_string()];
+        a.species[0] = "CHARMANDER".into(); a.species[1] = "SQUIRTLE".into();
         let mut path = Vec::new();
         let mut up = None;
         for _ in 0..44 {
@@ -12535,7 +12545,7 @@ mod tests {
             r#"{{"E":[{s},["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}"#
         ));
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
-        a.species = ["CHARMANDER".to_string(), "SQUIRTLE".to_string()];
+        a.species[0] = "CHARMANDER".into(); a.species[1] = "SQUIRTLE".into();
         let target = (
             a.anchor(ANIM_TARGET).coord_x(),
             a.pic_offset_y_side(ANIM_TARGET),
@@ -13146,5 +13156,41 @@ mod constrict_binding_original_tests {
                 if let Some(sp)=a.sprites.first() {let aff=sp.affine.as_ref().unwrap();assert_eq!(aff.paused,v[8]>0);assert_eq!(aff.anim_num as i32,v[10]);let SpriteMachine::ConstrictBinding {repeats,..}=&sp.machine else {panic!("ported binding callback");};assert_eq!(*repeats,v[9]);}
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod doubles_layout_tests {
+    use super::*;
+    fn script(commands:serde_json::Value)->MoveAnimsDb {
+        serde_json::from_value(serde_json::json!({"moves":{"TEST":{"id":1,"entry":"E"}},"labels":{"E":commands}})).unwrap()
+    }
+    #[test]
+    fn all_sixteen_actor_target_pairs_have_independent_anchors() {
+        let db=script(serde_json::json!([["invisible",1],["delay",2],["end"]]));
+        let centers=[(32,80),(200,40),(90,88),(152,32)];
+        for attacker in 0..4 {for target in 0..4 {
+            let mut anim=MoveAnim::new(&db,"TEST",attacker%2==0,target%2==0,0).unwrap();
+            anim.set_doubles(attacker,target,std::array::from_fn(|_|"CHARMANDER".into()));
+            for (side,id) in [(0,attacker),(1,target),(2,attacker^2),(3,target^2)] {
+                assert_eq!((anim.anchor(side).x,anim.anchor(side).y),centers[id]);
+            }
+            anim.tick();
+            for id in 0..4 {assert_eq!(anim.battler_draw_state(id).2,id==target,"attacker {attacker},target {target},id {id}");}
+        }}
+    }
+    #[test]
+    fn right_partner_shake_and_palette_selection_use_actual_ids() {
+        let db=script(serde_json::json!([["createvisualtask","AnimTask_ShakeMon",2,2,3,0,3,1],["waitforvisualfinish"],["end"]]));
+        let mut anim=MoveAnim::new(&db,"TEST",true,false,0).unwrap();
+        anim.set_doubles(0,3,std::array::from_fn(|_|"CHARMANDER".into()));
+        let mut moved=false;
+        for _ in 0..25 {anim.tick();let state=anim.battler_draw_state(2);moved|=state.0!=0;assert_eq!(anim.battler_draw_state(0).0,0);}
+        assert!(moved);assert_eq!(anim.battler_draw_state(2).0,0);
+        anim.palette_fade=Some(ScriptFade::begin(F_PAL_ATTACKER|F_PAL_DEF_PARTNER,0,8,8,0,false,0,3,true));
+        let fade=anim.script_fade().unwrap();
+        assert_eq!(fade.mask,(1<<16)|(1<<17));
+        assert_eq!(anim.shake_slot(ShakeKind::Mon2,5),Some(2));
+        assert_eq!(anim.shake_slot(ShakeKind::Mon2,7),Some(3));
     }
 }

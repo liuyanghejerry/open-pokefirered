@@ -1,0 +1,9 @@
+test_invalid_stale_retired_and_divergent_records_do_not_start (firered.tools.test_studio_preview_species.PreviewSpeciesTests.test_invalid_stale_retired_and_divergent_records_do_not_start) ... ok
+test_native_outside_reference_four_and_pending_stats (firered.tools.test_studio_preview_species.PreviewSpeciesTests.test_native_outside_reference_four_and_pending_stats) ... ok
+test_pending_own_front_image_and_saved_new_species_no_engine_rebuild (firered.tools.test_studio_preview_species.PreviewSpeciesTests.test_pending_own_front_image_and_saved_new_species_no_engine_rebuild) ... ok
+test_unsaved_new_species_uses_native_template_and_stats (firered.tools.test_studio_preview_species.PreviewSpeciesTests.test_unsaved_new_species_uses_native_template_and_stats) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 13.929s
+
+OK

@@ -1,0 +1,492 @@
+{
+  "id": "d9fd7f8ced7a44c2a951a6b2bf814e8f",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792002108,
+  "error": null,
+  "usage": {
+    "input_tokens": 88558,
+    "cached_input_tokens": 52352,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 755,
+    "reasoning_output_tokens": 9
+  },
+  "plan": {
+    "summary": "创建两张 12×10 草地地图，新增欢迎对话、庭院向导、告示牌、条件踩格事件及双向出口。",
+    "operations": [
+      {
+        "tool": "map.create",
+        "target": "Custom_AI_Courtyard",
+        "args_json": "{\"template\":\"PalletTown\",\"width\":12,\"height\":10,\"fill\":12289}"
+      },
+      {
+        "tool": "map.create",
+        "target": "Custom_AI_House",
+        "args_json": "{\"template\":\"PalletTown\",\"width\":12,\"height\":10,\"fill\":12289}"
+      },
+      {
+        "tool": "text.create",
+        "target": "Custom_AI_Welcome_Text",
+        "args_json": "{\"value\":\"Welcome to our village.$\"}"
+      },
+      {
+        "tool": "script.dialogue",
+        "target": "Custom_AI_Welcome",
+        "args_json": "{\"text\":\"Custom_AI_Welcome_Text\"}"
+      },
+      {
+        "tool": "npc.create",
+        "target": "Custom_AI_Courtyard",
+        "args_json": "{\"local_id\":\"LOCALID_AI_GUIDE\",\"graphics_id\":\"OBJ_EVENT_GFX_BOY\",\"x\":3,\"y\":4,\"movement_type\":\"MOVEMENT_TYPE_FACE_DOWN\",\"elevation\":3,\"script\":\"Custom_AI_Welcome\"}"
+      },
+      {
+        "tool": "event.create",
+        "target": "Custom_AI_Courtyard",
+        "args_json": "{\"kind\":\"sign\",\"x\":7,\"y\":4,\"elevation\":3,\"script\":\"Custom_AI_Welcome\"}"
+      },
+      {
+        "tool": "event.create",
+        "target": "Custom_AI_Courtyard",
+        "args_json": "{\"kind\":\"trigger\",\"x\":8,\"y\":7,\"elevation\":3,\"var\":\"VAR_STUDIO_AI_EVENT\",\"var_value\":\"1\",\"script\":\"Custom_AI_Welcome\"}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "maps:Custom_AI_Courtyard",
+        "args_json": "{\"path\":[\"blocks\",32],\"value\":12457}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "maps:Custom_AI_House",
+        "args_json": "{\"path\":[\"blocks\",26],\"value\":12457}"
+      },
+      {
+        "tool": "warp.connect",
+        "target": "Custom_AI_Courtyard",
+        "args_json": "{\"destination\":\"Custom_AI_House\",\"x\":8,\"y\":2,\"dest_x\":2,\"dest_y\":2,\"elevation\":3,\"dest_elevation\":3}"
+      }
+    ],
+    "notes": [
+      "已按内容编辑技能读取工具说明、describe 和 PalletTown 地图数据；blocks 为行优先一维数组，两端索引分别为 32 和 26。",
+      "填充值 12289 即 0x3001；出口值 12457 使用原生元瓦片 169、高度 3、可通行。",
+      "全部操作交由编辑器整组预览和校验；未写文件、调用保存接口、修改现有地图或生成图片。"
+    ]
+  },
+  "proposal": {
+    "summary": "创建两张 12×10 草地地图，新增欢迎对话、庭院向导、告示牌、条件踩格事件及双向出口。",
+    "drafts": [
+      {
+        "table": "maps",
+        "id": "Custom_AI_Courtyard",
+        "value": {
+          "template_map": "PalletTown",
+          "width": 12,
+          "height": 10,
+          "blocks": [
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12457,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289
+          ],
+          "extra": [],
+          "custom_tilesets": [],
+          "metatiles": [],
+          "border_fill": 12289,
+          "tileset": "e9c58d33ab40311851ce32826957258799fd8fd8f6bf4c308ab2efe449f28040",
+          "events_json": "{\"objects\": [], \"warps\": [], \"coord_events\": [], \"bg_events\": [], \"connections\": []}"
+        },
+        "revision": "new",
+        "before": null,
+        "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAACgCAYAAABaKGNdAAAEB0lEQVR4nO3dv1ITYRiF8RfHIqV0pEtK6KQznZZegpa2dF6CLaUtndyClwCV2EG5261dStJp4ST4D9mIkITzeyqY2Sf5MrMHeL9vz7D19tOHrwWE8qjvhTvbw1u9EZ+/jv5fA3Cd1HcxfP66+1s3/Qm0sz2sL9Pu2u/7LILPX1f/xgAAD5neMwDwEBEARCMAiEYAEI0AIBoBQDR/DMBZ13+flc/fZH8RgOukvi/G52+i/9NB2FnX1f7w6pj41+/7LILP3yTfSTCiMQQjGgFANPoA/GhfH4Af7esD8KN9u0CIxhCMaAQA0QgAohEARCMAiEYAEI0+AD/a1wfgR/v6APxo30kwojEEI5rHq14AVsvL0+9/I1+cN1VV1bVtHXfTP177erhdw9GodvfGdXHe1O7euD4+u91jyqtGH4BfF+dNdW1bh6efr735q6qOu2l1bbu4fh6a277/Kn19AH5VVTXTy16v2Uwvq2vbevHyeXVt+9/ef1X+XwPwZdotLp4/Q73M89j89ffnP82X5eK8uTE0m/D57QKFMz46qaqqw9PPva6fDAY1ebq7CM3s3au7Wtq9YBconPmNPBkMVruQFSEAqKqqk9nsv163KQgAqspvAIQyHI2WGoIng0F1bVvD0ejO1nSfCEA4/3IzLxuadUYAsPTNPL++79nBOqMPEO7fxU28SZ9fH4C/dAiOu+lvzqZ+fn2AcL87OFp83WeLczIY1Mlsttg1Gr5/s9L139Z3EhxOd3B0dUOP9/tJzdnC+TEAm4jHobG4+cfjJ72ub2q/Js3Z3S7qnvAbANHoA/CjfX0AfrTv/wPwo30zAKLxKASiEQBEIwCIRgAQjQAgGgFANPoA/GhfH4Af7esD8KN9J8GIxhCMaAQA0egD8KN9fQB+tK8PwI/27QIhGkMwohEARCMAiEYAEI0AIBoBQDT6APxoXx+AH+3rA/CjfSfBiMYQjGgEANHoA/CjfX0AfrSvD8CP9u0CIRpDMKIRAEQjAIhGABCNACAaAUA0+gD8aF8fgB/t6wPwo30nwYjGEIxoBADR6APwo319AH60rw/Aj/btAiEaQzCiEQBEIwCIRgAQjQAgGgFANPoA/GhfH4Af7esD8KN9J8GIxhCMaAQA0egD8KN9fQB+tK8PwI/27QIhGkMwohEARCMAiEYAEI0AIBoBQDT6APxoXx+AH+3rA/CjfSfBiMYQjGgEANHoA/CjfX0AfrSvD8CP9u0CIRpDMKIRAEQjAIhGABCNACAaAUA0+gD8aF8fgB/t6wPwo30nwYjGEIxoBADR6APwo319AH60rw/Aj/btAiEaQzCiEQBEIwCIRgAQjQAgGgFANPoA/GhfH4Af7esD8KN9J8GIxhCMaL4B6TuuXHS9npAAAAAASUVORK5CYII="
+      },
+      {
+        "table": "maps",
+        "id": "Custom_AI_House",
+        "value": {
+          "template_map": "PalletTown",
+          "width": 12,
+          "height": 10,
+          "blocks": [
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12457,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289,
+            12289
+          ],
+          "extra": [],
+          "custom_tilesets": [],
+          "metatiles": [],
+          "border_fill": 12289,
+          "tileset": "e9c58d33ab40311851ce32826957258799fd8fd8f6bf4c308ab2efe449f28040",
+          "events_json": "{\"objects\": [], \"warps\": [], \"coord_events\": [], \"bg_events\": [], \"connections\": []}"
+        },
+        "revision": "new",
+        "before": null,
+        "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAACgCAYAAABaKGNdAAAEJklEQVR4nO3drXYbVxiF4S9dAYI1i5gEHVazijUwl9DC0rBeQmlgqVl9C7kEG9VhNpxhEyYYsRZ0SelPFI+quGeU/bzIXmte6YDZlr5zZi8/+em3X38vIJSvxl747Gx+1Bvx+VP0PxmAfdLYxfD5U/efPPQV6NnZvN6th72/j1kEnz9V/8EAAF8yo2cA4EtEABCNACAaAUA0AoBoBADRfDQAt8P4fVY+/5T9XQD2SWNfjM8/Rf9vB2G3w1AX8w/HxP/8fcwi+PxT8p0EIxpDMKIRAESjD8CP9vUB+NG+PgA/2rcLhGgMwYhGABCNACAaAUA0AoBoBADR6APwo319AH60rw/Aj/adBCMaQzCiedp6AS9v/vyOdn/XVVXV0Pd1Naw/eu0P87OaLxZ1/nxZ93ddnT9f1ptvj3tMFtlMog9wf9fV0Pf1+ubt3pu/qupqWNfQ97vrt6E59v35uf5k+gDd+v2o1+zW72vo+3rx8rsa+v6zvT8/0/9kAN6th93F22eoD3kee4y//Wt+KPd33YOh+T/Wzz9tv/ku0PLyuqqqXt+8HXX9ajar1Tfnu9Bsfv7+sZaGAJrvAm1v5NVs1nYhiKR5ALZcbzaf9TpgDJMJgE8AtKB5AOaLxUFD8Go2q6Hva75YPNqakEPzAPyXm/nQ0AD7aB6Aqjr4Zt5eP/bsANhH8z7AY9zEp/Q8Or+tP4k+wKEhuBrW/3JO9Xl0flu/eR9geHW5+3nMFudqNqvrzWa3azT/5cej3v/Y9fNP229+Ejy8uvxwQy8vxknd7c75awCAQ2n+OHRV7W7+5fLrUdd3dVGr7vZxF4UImn8CAC2ZRB+Az2/lT6YPwOe38P1/AH60bwZANJN4FAJohQAgGgFANAKAaAQA0QgAomneB+DzW/qT6APw+bF9AD6/pe8kGNEYghGNACAafQB+tK8PwI/29QH40b5dIERjCEY0AoBoBADRCACiEQBEIwCIRh+AH+3rA/CjfX0AfrTvJBjRGIIRjQAgGn0AfrSvD8CP9vUB+NG+XSBEYwhGNAKAaAQA0QgAohEARCMAiEYfgB/t6wPwo319AH607yQY0RiCEY0AIBp9AH60rw/Aj/b1AfjRvl0gRGMIRjQCgGgEANEIAKIRAEQjAIhGH4Af7esD8KN9fQB+tO8kGNEYghGNACAafQB+tK8PwI/29QH40b5dIERjCEY0AoBoBADRCACiEQBEIwCIRh+AH+3rA/CjfX0AfrTvJBjRGIIRjQAgGn0AfrSvD8CP9vUB+NG+XSBEYwhGNAKAaAQA0QgAohEARCMAiEYfgB/t6wPwo319AH607yQY0RiCEY0AIBp9AH60rw/Aj/b1AfjRvl0gRGMIRjQCgGgEANEIAKIRAEQjAIhGH4Af7esD8KN9fQB+tO8kGNEYghHNH8VXrlzd6TJiAAAAAElFTkSuQmCC"
+      },
+      {
+        "table": "texts",
+        "id": "Custom_AI_Welcome_Text",
+        "value": "Welcome to our village.$",
+        "revision": "new",
+        "before": ""
+      },
+      {
+        "table": "scripts",
+        "id": "Custom_AI_Welcome",
+        "value": {
+          "gap": null,
+          "runnable": true,
+          "stmts": {
+            "Custom_AI_Welcome": [
+              [
+                "lock",
+                []
+              ],
+              [
+                "faceplayer",
+                []
+              ],
+              [
+                "msgbox",
+                [
+                  "Custom_AI_Welcome_Text",
+                  "MSGBOX_DEFAULT"
+                ]
+              ],
+              [
+                "release",
+                []
+              ],
+              [
+                "end",
+                []
+              ]
+            ]
+          }
+        },
+        "revision": "new",
+        "before": null
+      },
+      {
+        "table": "events",
+        "id": "Custom_AI_Courtyard",
+        "value": {
+          "objects": [
+            {
+              "local_id": "LOCALID_AI_GUIDE",
+              "type": "object",
+              "graphics_id": "OBJ_EVENT_GFX_BOY",
+              "x": 3,
+              "y": 4,
+              "elevation": 3,
+              "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+              "movement_range_x": 0,
+              "movement_range_y": 0,
+              "trainer_type": "TRAINER_TYPE_NONE",
+              "trainer_sight_or_berry_tree_id": "0",
+              "script": "Custom_AI_Welcome",
+              "flag": "0"
+            }
+          ],
+          "warps": [
+            {
+              "x": 8,
+              "y": 2,
+              "elevation": 3,
+              "dest_map_name": "Custom_AI_House",
+              "dest_warp_id": 0
+            }
+          ],
+          "coord_events": [
+            {
+              "type": "studio_trigger",
+              "x": 8,
+              "y": 7,
+              "elevation": 3,
+              "var": "VAR_STUDIO_AI_EVENT",
+              "var_value": "1",
+              "script": "Custom_AI_Welcome"
+            }
+          ],
+          "bg_events": [
+            {
+              "type": "studio_sign",
+              "x": 7,
+              "y": 4,
+              "script": "Custom_AI_Welcome",
+              "text": ""
+            }
+          ],
+          "connections": []
+        },
+        "revision": "new",
+        "before": null,
+        "before_image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAACgCAYAAABaKGNdAAAEB0lEQVR4nO3dv1ITYRiF8RfHIqV0pEtK6KQznZZegpa2dF6CLaUtndyClwCV2EG5261dStJp4ST4D9mIkITzeyqY2Sf5MrMHeL9vz7D19tOHrwWE8qjvhTvbw1u9EZ+/jv5fA3Cd1HcxfP66+1s3/Qm0sz2sL9Pu2u/7LILPX1f/xgAAD5neMwDwEBEARCMAiEYAEI0AIBoBQDR/DMBZ13+flc/fZH8RgOukvi/G52+i/9NB2FnX1f7w6pj41+/7LILP3yTfSTCiMQQjGgFANPoA/GhfH4Af7esD8KN9u0CIxhCMaAQA0QgAohEARCMAiEYAEI0+AD/a1wfgR/v6APxo30kwojEEI5rHq14AVsvL0+9/I1+cN1VV1bVtHXfTP177erhdw9GodvfGdXHe1O7euD4+u91jyqtGH4BfF+dNdW1bh6efr735q6qOu2l1bbu4fh6a277/Kn19AH5VVTXTy16v2Uwvq2vbevHyeXVt+9/ef1X+XwPwZdotLp4/Q73M89j89ffnP82X5eK8uTE0m/D57QKFMz46qaqqw9PPva6fDAY1ebq7CM3s3au7Wtq9YBconPmNPBkMVruQFSEAqKqqk9nsv163KQgAqspvAIQyHI2WGoIng0F1bVvD0ejO1nSfCEA4/3IzLxuadUYAsPTNPL++79nBOqMPEO7fxU28SZ9fH4C/dAiOu+lvzqZ+fn2AcL87OFp83WeLczIY1Mlsttg1Gr5/s9L139Z3EhxOd3B0dUOP9/tJzdnC+TEAm4jHobG4+cfjJ72ub2q/Js3Z3S7qnvAbANHoA/CjfX0AfrTv/wPwo30zAKLxKASiEQBEIwCIRgAQjQAgGgFANPoA/GhfH4Af7esD8KN9J8GIxhCMaAQA0egD8KN9fQB+tK8PwI/27QIhGkMwohEARCMAiEYAEI0AIBoBQDT6APxoXx+AH+3rA/CjfSfBiMYQjGgEANHoA/CjfX0AfrSvD8CP9u0CIRpDMKIRAEQjAIhGABCNACAaAUA0+gD8aF8fgB/t6wPwo30nwYjGEIxoBADR6APwo319AH60rw/Aj/btAiEaQzCiEQBEIwCIRgAQjQAgGgFANPoA/GhfH4Af7esD8KN9J8GIxhCMaAQA0egD8KN9fQB+tK8PwI/27QIhGkMwohEARCMAiEYAEI0AIBoBQDT6APxoXx+AH+3rA/CjfSfBiMYQjGgEANHoA/CjfX0AfrSvD8CP9u0CIRpDMKIRAEQjAIhGABCNACAaAUA0+gD8aF8fgB/t6wPwo30nwYjGEIxoBADR6APwo319AH60rw/Aj/btAiEaQzCiEQBEIwCIRgAQjQAgGgFANPoA/GhfH4Af7esD8KN9J8GIxhCMaL4B6TuuXHS9npAAAAAASUVORK5CYII=",
+        "image": "data:image/png;base64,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"
+      },
+      {
+        "table": "events",
+        "id": "Custom_AI_House",
+        "value": {
+          "objects": [],
+          "warps": [
+            {
+              "x": 2,
+              "y": 2,
+              "elevation": 3,
+              "dest_map_name": "Custom_AI_Courtyard",
+              "dest_warp_id": 0
+            }
+          ],
+          "coord_events": [],
+          "bg_events": [],
+          "connections": []
+        },
+        "revision": "new",
+        "before": null,
+        "before_image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAACgCAYAAABaKGNdAAAEJklEQVR4nO3drXYbVxiF4S9dAYI1i5gEHVazijUwl9DC0rBeQmlgqVl9C7kEG9VhNpxhEyYYsRZ0SelPFI+quGeU/bzIXmte6YDZlr5zZi8/+em3X38vIJSvxl747Gx+1Bvx+VP0PxmAfdLYxfD5U/efPPQV6NnZvN6th72/j1kEnz9V/8EAAF8yo2cA4EtEABCNACAaAUA0AoBoBADRfDQAt8P4fVY+/5T9XQD2SWNfjM8/Rf9vB2G3w1AX8w/HxP/8fcwi+PxT8p0EIxpDMKIRAESjD8CP9vUB+NG+PgA/2rcLhGgMwYhGABCNACAaAUA0AoBoBADR6APwo319AH60rw/Aj/adBCMaQzCiedp6AS9v/vyOdn/XVVXV0Pd1Naw/eu0P87OaLxZ1/nxZ93ddnT9f1ptvj3tMFtlMog9wf9fV0Pf1+ubt3pu/qupqWNfQ97vrt6E59v35uf5k+gDd+v2o1+zW72vo+3rx8rsa+v6zvT8/0/9kAN6th93F22eoD3kee4y//Wt+KPd33YOh+T/Wzz9tv/ku0PLyuqqqXt+8HXX9ajar1Tfnu9Bsfv7+sZaGAJrvAm1v5NVs1nYhiKR5ALZcbzaf9TpgDJMJgE8AtKB5AOaLxUFD8Go2q6Hva75YPNqakEPzAPyXm/nQ0AD7aB6Aqjr4Zt5eP/bsANhH8z7AY9zEp/Q8Or+tP4k+wKEhuBrW/3JO9Xl0flu/eR9geHW5+3nMFudqNqvrzWa3azT/5cej3v/Y9fNP229+Ejy8uvxwQy8vxknd7c75awCAQ2n+OHRV7W7+5fLrUdd3dVGr7vZxF4UImn8CAC2ZRB+Az2/lT6YPwOe38P1/AH60bwZANJN4FAJohQAgGgFANAKAaAQA0QgAomneB+DzW/qT6APw+bF9AD6/pe8kGNEYghGNACAafQB+tK8PwI/29QH40b5dIERjCEY0AoBoBADRCACiEQBEIwCIRh+AH+3rA/CjfX0AfrTvJBjRGIIRjQAgGn0AfrSvD8CP9vUB+NG+XSBEYwhGNAKAaAQA0QgAohEARCMAiEYfgB/t6wPwo319AH607yQY0RiCEY0AIBp9AH60rw/Aj/b1AfjRvl0gRGMIRjQCgGgEANEIAKIRAEQjAIhGH4Af7esD8KN9fQB+tO8kGNEYghGNACAafQB+tK8PwI/29QH40b5dIERjCEY0AoBoBADRCACiEQBEIwCIRh+AH+3rA/CjfX0AfrTvJBjRGIIRjQAgGn0AfrSvD8CP9vUB+NG+XSBEYwhGNAKAaAQA0QgAohEARCMAiEYfgB/t6wPwo319AH607yQY0RiCEY0AIBp9AH60rw/Aj/b1AfjRvl0gRGMIRjQCgGgEANEIAKIRAEQjAIhGH4Af7esD8KN9fQB+tO8kGNEYghHNH8VXrlzd6TJiAAAAAElFTkSuQmCC",
+        "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAACgCAYAAABaKGNdAAAEJklEQVR4nO3drXYbVxiF4S9dAYI1i5gEHVazijUwl9DC0rBeQmlgqVl9C7kEG9VhNpxhEyYYsRZ0SelPFI+quGeU/bzIXmte6YDZlr5zZi8/+em3X38vIJSvxl747Gx+1Bvx+VP0PxmAfdLYxfD5U/efPPQV6NnZvN6th72/j1kEnz9V/8EAAF8yo2cA4EtEABCNACAaAUA0AoBoBADRfDQAt8P4fVY+/5T9XQD2SWNfjM8/Rf9vB2G3w1AX8w/HxP/8fcwi+PxT8p0EIxpDMKIRAESjD8CP9vUB+NG+PgA/2rcLhGgMwYhGABCNACAaAUA0AoBoBADR6APwo319AH60rw/Aj/adBCMaQzCiedp6AS9v/vyOdn/XVVXV0Pd1Naw/eu0P87OaLxZ1/nxZ93ddnT9f1ptvj3tMFtlMog9wf9fV0Pf1+ubt3pu/qupqWNfQ97vrt6E59v35uf5k+gDd+v2o1+zW72vo+3rx8rsa+v6zvT8/0/9kAN6th93F22eoD3kee4y//Wt+KPd33YOh+T/Wzz9tv/ku0PLyuqqqXt+8HXX9ajar1Tfnu9Bsfv7+sZaGAJrvAm1v5NVs1nYhiKR5ALZcbzaf9TpgDJMJgE8AtKB5AOaLxUFD8Go2q6Hva75YPNqakEPzAPyXm/nQ0AD7aB6Aqjr4Zt5eP/bsANhH8z7AY9zEp/Q8Or+tP4k+wKEhuBrW/3JO9Xl0flu/eR9geHW5+3nMFudqNqvrzWa3azT/5cej3v/Y9fNP229+Ejy8uvxwQy8vxknd7c75awCAQ2n+OHRV7W7+5fLrUdd3dVGr7vZxF4UImn8CAC2ZRB+Az2/lT6YPwOe38P1/AH60bwZANJN4FAJohQAgGgFANAKAaAQA0QgAomneB+DzW/qT6APw+bF9AD6/pe8kGNEYghGNACAafQB+tK8PwI/29QH40b5dIERjCEY0AoBoBADRCACiEQBEIwCIRh+AH+3rA/CjfX0AfrTvJBjRGIIRjQAgGn0AfrSvD8CP9vUB+NG+XSBEYwhGNAKAaAQA0QgAohEARCMAiEYfgB/t6wPwo319AH607yQY0RiCEY0AIBp9AH60rw/Aj/b1AfjRvl0gRGMIRjQCgGgEANEIAKIRAEQjAIhGH4Af7esD8KN9fQB+tO8kGNEYghGNACAafQB+tK8PwI/29QH40b5dIERjCEY0AoBoBADRCACiEQBEIwCIRh+AH+3rA/CjfX0AfrTvJBjRGIIRjQAgGn0AfrSvD8CP9vUB+NG+XSBEYwhGNAKAaAQA0QgAohEARCMAiEYfgB/t6wPwo319AH607yQY0RiCEY0AIBp9AH60rw/Aj/b1AfjRvl0gRGMIRjQCgGgEANEIAKIRAEQjAIhGH4Af7esD8KN9fQB+tO8kGNEYghHNH8VXrlzd6TJiAAAAAElFTkSuQmCC"
+      }
+    ],
+    "images": [],
+    "notes": [
+      "已按内容编辑技能读取工具说明、describe 和 PalletTown 地图数据；blocks 为行优先一维数组，两端索引分别为 32 和 26。",
+      "填充值 12289 即 0x3001；出口值 12457 使用原生元瓦片 169、高度 3、可通行。",
+      "全部操作交由编辑器整组预览和校验；未写文件、调用保存接口、修改现有地图或生成图片。",
+      "出口事件已双向连接；两端需绘制对应的门、梯子或传送地形才能在游戏中触发。"
+    ]
+  }
+}

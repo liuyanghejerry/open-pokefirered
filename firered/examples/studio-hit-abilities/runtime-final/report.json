@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-hit-abilities/ai-final/result.json",
+  "scope": "Actual saved Codex hit-trigger definition: single/double real hits, per-hit stat re-evaluation, substitute transition, fixed damage, immunity/protect/miss/zero-loss exclusion, indirect damage and living bearer guard."
+}

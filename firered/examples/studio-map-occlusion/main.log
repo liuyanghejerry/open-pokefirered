@@ -1,0 +1,10 @@
+locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Johto_Azalea_SlowpokeWell_B1F', exact: true })[22m
+
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_map_occlusion_main.cjs:2:833 {
+  log: [
+    "  - waiting for getByRole('button', { name: 'Johto_Azalea_SlowpokeWell_B1F', exact: true })"
+  ],
+  name: 'TimeoutError'
+}

@@ -27,6 +27,15 @@ static napi_value frame(napi_env env,napi_callback_info info) {
     if(fr_frame(engine,touch.sample(touch.bits()) | static_cast<uint8_t>(mask),static_cast<uint8_t *>(pixels),FR_FRAME_BYTES)!=0) return fail(env,"Rust frame failed");
     return result;
 }
+static napi_value pointer(napi_env env,napi_callback_info info) {
+    size_t argc=4; napi_value argv[4],result; uint32_t phase=0,id=0; double x=0,y=0;
+    if(napi_get_cb_info(env,info,&argc,argv,nullptr,nullptr)!=napi_ok || argc!=4 ||
+        napi_get_value_uint32(env,argv[0],&phase)!=napi_ok || napi_get_value_uint32(env,argv[1],&id)!=napi_ok ||
+        napi_get_value_double(env,argv[2],&x)!=napi_ok || napi_get_value_double(env,argv[3],&y)!=napi_ok)
+        return fail(env,"pointer requires phase, id, x, y");
+    if(fr_pointer(engine,phase,id,static_cast<float>(x),static_cast<float>(y))!=0) return fail(env,"Rust pointer failed");
+    napi_get_undefined(env,&result);return result;
+}
 static napi_value closeEngine(napi_env env,napi_callback_info) {
     touch.reset(); fr_destroy(engine); engine=nullptr; napi_value result; napi_get_undefined(env,&result); return result;
 }
@@ -74,6 +83,7 @@ static napi_value init(napi_env env,napi_value exports) {
     napi_property_descriptor props[] = {
         {"initialize",nullptr,initialize,nullptr,nullptr,nullptr,napi_default,nullptr},
         {"frame",nullptr,frame,nullptr,nullptr,nullptr,napi_default,nullptr},
+        {"pointer",nullptr,pointer,nullptr,nullptr,nullptr,napi_default,nullptr},
         {"close",nullptr,closeEngine,nullptr,nullptr,nullptr,napi_default,nullptr},
         {"touchConfigure",nullptr,touchConfigure,nullptr,nullptr,nullptr,napi_default,nullptr},
         {"touchEvent",nullptr,touchEvent,nullptr,nullptr,nullptr,napi_default,nullptr},

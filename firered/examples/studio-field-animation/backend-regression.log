@@ -1,0 +1,21 @@
+test_ai_patch_preview_save_and_native_restore (firered.tools.test_studio_field_animation.FieldAnimationTests.test_ai_patch_preview_save_and_native_restore) ... ok
+test_invalid_boundaries_do_not_write (firered.tools.test_studio_field_animation.FieldAnimationTests.test_invalid_boundaries_do_not_write) ... ok
+test_manual_save_preserves_other_file_metadata_and_checks_revision (firered.tools.test_studio_field_animation.FieldAnimationTests.test_manual_save_preserves_other_file_metadata_and_checks_revision) ... ok
+test_native_defaults_and_metadata (firered.tools.test_studio_field_animation.FieldAnimationTests.test_native_defaults_and_metadata) ... ok
+test_event_positions_must_remain_inside_map (firered.tools.test_firered_studio.StudioTests.test_event_positions_must_remain_inside_map) ... ok
+test_http_save_conflicts_and_cross_origin_rejection (firered.tools.test_firered_studio.StudioTests.test_http_save_conflicts_and_cross_origin_rejection) ... 127.0.0.1 - - [16/Oct/2026 20:18:20] "GET /api/studio/record?table=species&id=1 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 20:18:20] "POST /api/studio/save-record HTTP/1.1" 403 -
+127.0.0.1 - - [16/Oct/2026 20:18:20] "POST /api/studio/save-record HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 20:18:20] "POST /api/studio/save-record HTTP/1.1" 409 -
+127.0.0.1 - - [16/Oct/2026 20:18:20] "GET /studio/ HTTP/1.1" 200 -
+ok
+test_map_paint_preserves_other_bits_and_protects_event_collision (firered.tools.test_firered_studio.StudioTests.test_map_paint_preserves_other_bits_and_protects_event_collision) ... ok
+test_prefabs_persist_masks_filter_tilesets_and_detect_conflicts (firered.tools.test_firered_studio.StudioTests.test_prefabs_persist_masks_filter_tilesets_and_detect_conflicts) ... ok
+test_registry_matches_all_runtime_assets (firered.tools.test_firered_studio.StudioTests.test_registry_matches_all_runtime_assets) ... ok
+test_rejects_corrupt_shape_ids_ranges_and_references_without_writes (firered.tools.test_firered_studio.StudioTests.test_rejects_corrupt_shape_ids_ranges_and_references_without_writes) ... ok
+test_shared_file_revision_prevents_species_move_lost_update (firered.tools.test_firered_studio.StudioTests.test_shared_file_revision_prevents_species_move_lost_update) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 3.016s
+
+OK
