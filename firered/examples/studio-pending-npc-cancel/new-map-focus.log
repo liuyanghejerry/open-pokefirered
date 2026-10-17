@@ -1,0 +1,16 @@
+E
+======================================================================
+ERROR: test_cancellation_with_new_map_group_and_gap_validation (test_studio_pending_npc_cancel.PendingCancelTests.test_cancellation_with_new_map_group_and_gap_validation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_pending_npc_cancel.py", line 29, in test_cancellation_with_new_map_group_and_gap_validation
+    staged=content.preview(dict(operations=ops));p=content.preview(dict(operations=[fixture.op('npc.remove','Custom_Cancel_New',local_id='LOCALID_NEW_0')]),dict(drafts=staged['drafts']));content.save_batch(p['drafts']);self.assertEqual(studio.read_record('events','Custom_Cancel_New')['value']['objects'][0]['object_id'],2)
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_content_tools.py", line 966, in preview
+    if value is None:raise ValueError('素材集不存在')
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 素材集不存在
+
+----------------------------------------------------------------------
+Ran 1 test in 2.667s
+
+FAILED (errors=1)

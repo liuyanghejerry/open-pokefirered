@@ -1,0 +1,10 @@
+.127.0.0.1 - - [16/Oct/2026 07:21:52] "GET /api/studio/record?table=species&id=1 HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 07:21:52] "POST /api/studio/save-record HTTP/1.1" 403 -
+127.0.0.1 - - [16/Oct/2026 07:21:52] "POST /api/studio/save-record HTTP/1.1" 200 -
+127.0.0.1 - - [16/Oct/2026 07:21:52] "POST /api/studio/save-record HTTP/1.1" 409 -
+127.0.0.1 - - [16/Oct/2026 07:21:52] "GET /studio/ HTTP/1.1" 200 -
+......
+----------------------------------------------------------------------
+Ran 7 tests in 2.574s
+
+OK

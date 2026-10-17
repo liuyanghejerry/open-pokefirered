@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "scope": "Actual Codex creates an arbitrary 17x9 three-frame sprite, uses automatic animation and a fixed second-frame overlay, preserves unsaved map context, and saves unchanged two-operation proposal in isolation."
+}

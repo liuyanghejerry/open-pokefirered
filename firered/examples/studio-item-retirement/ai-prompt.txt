@@ -1,0 +1,1 @@
+删除闲置自制道具 CUSTOM_AI_RETIRED。先检查引用，只生成一个 record.remove 操作，target 是 items:CUSTOM_AI_RETIRED。保留其他内容，不写文件。

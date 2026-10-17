@@ -1,0 +1,7 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch(),page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));let party,selected=false;
+try{
+ await page.route('**/api/studio/record?table=trainers&*',async r=>{const response=await r.fetch(),d=await response.json();party=d.value.party;d.choices.pic.push('studio_test_portrait');d.choices.sprite_labels.studio_test_portrait='自制立绘测试';await r.fulfill({json:d});});
+ await page.route('**/api/studio/trainer-preview',async r=>{const data=r.request().postDataJSON();if(data.value.pic==='studio_test_portrait'){selected=true;assert.deepEqual(data.value.party,party);return r.fulfill({json:{cards:[],note:'自制立绘已刷新'}});}await r.continue();});
+ await page.goto((process.env.STUDIO_URL||'http://127.0.0.1:8081')+'/studio/');await page.getByRole('button',{name:'训练师',exact:true}).click();await page.locator('#records button').first().click();await page.getByLabel('pic',{exact:true}).selectOption('studio_test_portrait');await page.getByText('自制立绘已刷新',{exact:true}).waitFor();assert(selected);assert.equal(await page.getByLabel('pic',{exact:true}).inputValue(),'studio_test_portrait');assert.deepEqual(errors,[]);console.log('Trainer art selector: named custom choice, preview refresh, party unchanged; resource mocked, no project writes.');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1);});

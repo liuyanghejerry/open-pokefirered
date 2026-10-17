@@ -119,7 +119,11 @@ pub struct WorldLocation {
     pub id: String, pub name: String,
     pub x: i32, pub y: i32, pub width: i32, pub height: i32,
     pub kind: String, pub maps: Vec<String>,
+    #[serde(default)]
+    pub fly: Option<WorldFly>,
 }
+#[derive(serde::Deserialize)]
+pub struct WorldFly { pub map: String, pub x: i32, pub y: i32 }
 #[derive(serde::Deserialize)]
 pub struct WorldMap {
     pub id: String, pub name: String,
@@ -144,13 +148,14 @@ pub fn region_of_map(name: &str) -> &'static str {
     section_of_map(name).map(|s| region_of_section(s.id)).unwrap_or(if name.starts_with("Johto_") { "johto" } else { "kanto" })
 }
 /// Stable section IDs preserve the existing fly destination and visitation rules.
-/// Newly drawn locations are visual locations; they do not grant flight.
+/// Locations without an explicit landing retain the native flight defaults.
 pub fn sections() -> &'static [MapSection] {
     static VALUE: std::sync::OnceLock<Vec<MapSection>> = std::sync::OnceLock::new();
     VALUE.get_or_init(|| worlds().iter().flat_map(|w| &w.locations).map(|l| MapSection {
         id: Box::leak(l.id.clone().into_boxed_str()), name: Box::leak(l.name.clone().into_boxed_str()),
         x: l.x, y: l.y, width: l.width, height: l.height,
-        fly: MAP_SECTIONS.iter().find(|s| s.id == l.id).and_then(|s| s.fly),
+        fly: l.fly.as_ref().map(|f| (f.map.as_str(),f.x,f.y))
+            .or_else(|| MAP_SECTIONS.iter().find(|s| s.id == l.id).and_then(|s| s.fly)),
     }).collect())
 }
 pub fn fly_sections_in(region: &str) -> impl Iterator<Item = &'static MapSection> + '_ {

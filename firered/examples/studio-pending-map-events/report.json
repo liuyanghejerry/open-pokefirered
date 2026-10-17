@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "whole_editor_complete": false,
+  "scope": "Pending ordinary and independent cave maps: empty events entry, manual NPC position/facing and warp-coordinate changes, undo/redo, reload, workspace group save and reciprocal destinations.",
+  "browser": "browser/report.json",
+  "real_model_calls": 0,
+  "source_assets_unchanged": true,
+  "validation": [
+    "Browser uses actual content preview and save in an owned disposable game",
+    "JavaScript syntax and changed-file whitespace checks passed",
+    "Local 8081 serves current editor source"
+  ],
+  "limits": [
+    "Browser copy precedes the final source-label and new-map notice text adjustment; functional changes tested unchanged.",
+    "No runtime warp transition or arbitrary original story coverage claimed.",
+    "Pending-map encounter and entry-script manual entry points remain gated."
+  ],
+  "source_sha256": "f0151bf745c40f7ec536c1500f9d20ddb7c80e0ab44954f4237d880b85a3c725"
+}

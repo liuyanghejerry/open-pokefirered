@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "real_codex": true,
+  "proposal_saved_unchanged": true,
+  "source_unchanged": true,
+  "numeric_ids_preserved": true,
+  "scope": "Actual Codex processes BGM gain and fade envelopes after crop with unsaved loop migration, and SFX gain/fade; exact unchanged two-operation plan saved with stable IDs and map/cry references."
+}

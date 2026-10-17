@@ -386,18 +386,6 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
                 coords[3],
             );
         }
-        if let Some(frame) = mon.status.as_ref().and_then(status_frame) {
-            blit_frame(
-                fb,
-                pm::status_icons(),
-                pm::STATUS_ICON_W,
-                pm::STATUS_ICON_H,
-                8,
-                frame,
-                coords[4],
-                coords[5],
-            );
-        }
         // The gender symbol prints in its own two colours (`sGenderPalOffsets`
         // filled from the male/female id sets).
         if let Some(female) = mon.female {
@@ -478,6 +466,19 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
             put(fb, ox + bar_x + dx, oy + bar_y, top);
             put(fb, ox + bar_x + dx, oy + bar_y + 1, lo);
             put(fb, ox + bar_x + dx, oy + bar_y + 2, lo);
+        }
+        // Status is an OBJ mark above the slot text, not part of its BG window.
+        if let Some(frame) = mon.status.as_ref().and_then(status_frame) {
+            blit_frame(
+                fb,
+                pm::status_icons(),
+                pm::STATUS_ICON_W,
+                pm::STATUS_ICON_H,
+                1,
+                frame,
+                coords[4],
+                coords[5],
+            );
         }
     }
     for (species, personality, x, y, frame) in sprite_layer {
@@ -998,7 +999,8 @@ mod tests {
                     && px(&fb, iox + x, ioy + y) == [poison[i], poison[i + 1], poison[i + 2]]
             })
             .count();
-        assert!(status_px > 15, "the poison icon drew ({status_px} px)");
+        let opaque = poison.chunks_exact(4).filter(|p| p[3] != 0).count();
+        assert_eq!(status_px, opaque, "every poison icon pixel must use the sequential native frame");
         // The gender symbol prints in the gender rect with its own colour.
         let (g_ink, _) = pm::gender_colours(false);
         let (gx, gy) = (

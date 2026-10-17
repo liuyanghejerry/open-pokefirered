@@ -1,0 +1,53 @@
+E..FFF.
+======================================================================
+ERROR: test_all_pixel_component_types_keep_exact_scale_and_transparency_metadata (test_studio_editor_visuals.EditorVisualTests.test_all_pixel_component_types_keep_exact_scale_and_transparency_metadata)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_editor_visuals.py", line 35, in test_all_pixel_component_types_keep_exact_scale_and_transparency_metadata
+    c=pixel_context(kind);text,_,receipts=visuals.prepare(c);r=receipts[0]
+                                          ~~~~~~~~~~~~~~~^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_assistant_visuals.py", line 159, in prepare
+    size, extra = validate(visual)
+                  ~~~~~~~~^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_assistant_visuals.py", line 74, in pixel_picture
+    studio_tile_animation.validate_tile(item)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_tile_animation.py", line 11, in validate_tile
+    for frame in frames:studio_assets.pixels(frame,64)
+                        ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_assets.py", line 19, in pixels
+    if not isinstance(value,list) or len(value)!=size or any(type(i) is not int or not 0<=i<=15 for i in value):raise ValueError('像素需要 0–15 的调色板索引，且尺寸一致')
+                                                                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: 像素需要 0–15 的调色板索引，且尺寸一致
+
+======================================================================
+FAIL: test_pixel_frame_and_selected_item_must_match_active_context (test_studio_editor_visuals.EditorVisualTests.test_pixel_frame_and_selected_item_must_match_active_context) (key='frame')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_editor_visuals.py", line 40, in test_pixel_frame_and_selected_item_must_match_active_context
+    with self.subTest(key=key),self.assertRaisesRegex(ValueError,'不一致'):visuals.prepare(c)
+                               ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_pixel_frame_and_selected_item_must_match_active_context (test_studio_editor_visuals.EditorVisualTests.test_pixel_frame_and_selected_item_must_match_active_context) (key='kind')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_editor_visuals.py", line 40, in test_pixel_frame_and_selected_item_must_match_active_context
+    with self.subTest(key=key),self.assertRaisesRegex(ValueError,'不一致'):visuals.prepare(c)
+                               ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_pixel_frame_and_selected_item_must_match_active_context (test_studio_editor_visuals.EditorVisualTests.test_pixel_frame_and_selected_item_must_match_active_context) (key='selected')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_editor_visuals.py", line 40, in test_pixel_frame_and_selected_item_must_match_active_context
+    with self.subTest(key=key),self.assertRaisesRegex(ValueError,'不一致'):visuals.prepare(c)
+                               ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.053s
+
+FAILED (failures=3, errors=1)

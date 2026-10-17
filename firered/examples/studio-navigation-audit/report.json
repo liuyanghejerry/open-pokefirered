@@ -1,0 +1,308 @@
+{
+  "scope": "Read-only navigation and first available record per module; no edit/save or complete-content visual parity claim.",
+  "rows": [
+    {
+      "id": "maps",
+      "label": "地图制作",
+      "record": "BattleColosseum_2P",
+      "title": "BattleColosseum_2P",
+      "broken_images": [],
+      "assistant_focus": "当前内容：maps · BattleColosseum_2P"
+    },
+    {
+      "id": "regions",
+      "label": "区域编辑",
+      "special": true,
+      "assistant_focus": "当前内容：regions · overview · kanto"
+    },
+    {
+      "id": "assets",
+      "label": "像素素材",
+      "special": true,
+      "assistant_focus": "当前内容：assets · tileset-mvcf09r8-x7st"
+    },
+    {
+      "id": "field-animation",
+      "label": "秘传技动画",
+      "catalog_count": 1,
+      "record": "秘传技横幅与时序",
+      "title": "秘传技横幅与时序",
+      "broken_images": [],
+      "assistant_focus": "当前内容：field-animation · overview"
+    },
+    {
+      "id": "new-game",
+      "label": "开局配置",
+      "catalog_count": 1,
+      "record": "新游戏开局",
+      "title": "新游戏开局",
+      "broken_images": [],
+      "assistant_focus": "当前内容：new-game · overview"
+    },
+    {
+      "id": "easy-chat",
+      "label": "简易聊天词库",
+      "catalog_count": 22,
+      "record": "POKEMON",
+      "title": "POKEMON",
+      "broken_images": [],
+      "assistant_focus": "当前内容：easy-chat · POKEMON"
+    },
+    {
+      "id": "species",
+      "label": "宝可梦",
+      "catalog_count": 387,
+      "record": "NONE",
+      "title": "NONE",
+      "broken_images": [],
+      "assistant_focus": "当前内容：species · NONE · 基础数值"
+    },
+    {
+      "id": "ferry-routes",
+      "label": "渡轮航线",
+      "catalog_count": 0,
+      "empty": true,
+      "assistant_focus": "未选择内容"
+    },
+    {
+      "id": "ferry-menu",
+      "label": "渡轮菜单文案",
+      "catalog_count": 1,
+      "record": "其他目的地与退出文案",
+      "title": "其他目的地与退出文案",
+      "broken_images": [],
+      "assistant_focus": "当前内容：ferry-menu · overview"
+    },
+    {
+      "id": "ferry-ports",
+      "label": "渡轮港口",
+      "catalog_count": 11,
+      "record": "VERMILION_CITY",
+      "title": "VERMILION_CITY",
+      "broken_images": [],
+      "assistant_focus": "当前内容：ferry-ports · 0"
+    },
+    {
+      "id": "heal-locations",
+      "label": "治疗与重生点",
+      "catalog_count": 20,
+      "record": "CELADON_CITY",
+      "title": "CELADON_CITY",
+      "broken_images": [],
+      "assistant_focus": "当前内容：heal-locations · CELADON_CITY"
+    },
+    {
+      "id": "abilities",
+      "label": "自定义特性",
+      "catalog_count": 0,
+      "empty": true,
+      "assistant_focus": "未选择内容"
+    },
+    {
+      "id": "ability-text",
+      "label": "特性说明",
+      "catalog_count": 78,
+      "record": "NONE",
+      "title": "NONE",
+      "broken_images": [],
+      "assistant_focus": "当前内容：ability-text · NONE"
+    },
+    {
+      "id": "credits-timeline",
+      "label": "片尾时间线",
+      "catalog_count": 1,
+      "record": "片尾分镜与镜头时间线",
+      "title": "片尾分镜与镜头时间线",
+      "broken_images": [],
+      "assistant_focus": "当前内容：credits-timeline · overview"
+    },
+    {
+      "id": "credits-scenes",
+      "label": "片尾场景",
+      "catalog_count": 1,
+      "record": "片尾场景与播放配置",
+      "title": "片尾场景与播放配置",
+      "broken_images": [],
+      "assistant_focus": "当前内容：credits-scenes · overview"
+    },
+    {
+      "id": "credits",
+      "label": "职员表",
+      "catalog_count": 1,
+      "record": "职员表 · 42 页",
+      "title": "职员表 · 42 页",
+      "broken_images": [],
+      "assistant_focus": "当前内容：credits · overview"
+    },
+    {
+      "id": "menus",
+      "label": "多选菜单",
+      "catalog_count": 65,
+      "record": "MULTICHOICE_YES_NO",
+      "title": "MULTICHOICE_YES_NO",
+      "broken_images": [],
+      "assistant_focus": "当前内容：menus · 0"
+    },
+    {
+      "id": "trade-mail",
+      "label": "交换邮件",
+      "catalog_count": 1,
+      "record": "0",
+      "title": "0",
+      "broken_images": [],
+      "assistant_focus": "当前内容：trade-mail · 0"
+    },
+    {
+      "id": "trades",
+      "label": "NPC 交换",
+      "catalog_count": 9,
+      "record": "INGAME_TRADE_MR_MIME",
+      "title": "INGAME_TRADE_MR_MIME",
+      "broken_images": [],
+      "assistant_focus": "当前内容：trades · 0"
+    },
+    {
+      "id": "typechart",
+      "label": "属性相克",
+      "catalog_count": 18,
+      "record": "TYPE_NORMAL",
+      "title": "TYPE_NORMAL",
+      "broken_images": [],
+      "assistant_focus": "当前内容：typechart · TYPE_NORMAL"
+    },
+    {
+      "id": "move-animations",
+      "label": "招式动画",
+      "catalog_count": 356,
+      "record": "ABSORB",
+      "title": "ABSORB",
+      "broken_images": [],
+      "assistant_focus": "当前内容：move-animations · ABSORB"
+    },
+    {
+      "id": "moves",
+      "label": "招式",
+      "catalog_count": 355,
+      "record": "NONE",
+      "title": "NONE",
+      "broken_images": [],
+      "assistant_focus": "当前内容：moves · NONE"
+    },
+    {
+      "id": "trainers",
+      "label": "训练师",
+      "catalog_count": 742,
+      "record": "BEN · YOUNGSTER_BEN",
+      "title": "BEN · YOUNGSTER_BEN",
+      "broken_images": [],
+      "assistant_focus": "当前内容：trainers · YOUNGSTER_BEN"
+    },
+    {
+      "id": "items",
+      "label": "道具",
+      "catalog_count": 375,
+      "record": "NONE",
+      "title": "NONE",
+      "broken_images": [],
+      "assistant_focus": "当前内容：items · NONE"
+    },
+    {
+      "id": "prizes",
+      "label": "游戏厅奖品",
+      "catalog_count": 1,
+      "record": "CeladonCity_GameCorner_PrizeRoom",
+      "title": "CeladonCity_GameCorner_PrizeRoom",
+      "broken_images": [],
+      "assistant_focus": "当前内容：prizes · CeladonCity_GameCorner_PrizeRoom"
+    },
+    {
+      "id": "encounters",
+      "label": "野生遭遇",
+      "catalog_count": 124,
+      "record": "SevenIsland_TanobyRuins_MoneanChamber",
+      "title": "SevenIsland_TanobyRuins_MoneanChamber",
+      "broken_images": [],
+      "assistant_focus": "当前内容：encounters · SevenIsland_TanobyRuins_MoneanChamber"
+    },
+    {
+      "id": "scripts",
+      "label": "事件脚本",
+      "catalog_count": 1250,
+      "record": "BattleColosseum_2P_EventScript_Attendant",
+      "title": "BattleColosseum_2P_EventScript_Attendant",
+      "broken_images": [],
+      "assistant_focus": "当前内容：scripts · BattleColosseum_2P_EventScript_Attendant"
+    },
+    {
+      "id": "map-settings",
+      "label": "地图属性",
+      "catalog_count": 460,
+      "record": "BattleColosseum_2P",
+      "title": "BattleColosseum_2P",
+      "broken_images": [],
+      "assistant_focus": "当前内容：map-settings · BattleColosseum_2P"
+    },
+    {
+      "id": "map-bindings",
+      "label": "地图剧情绑定",
+      "catalog_count": 460,
+      "record": "BattleColosseum_2P",
+      "title": "BattleColosseum_2P",
+      "broken_images": [],
+      "assistant_focus": "当前内容：map-bindings · BattleColosseum_2P"
+    },
+    {
+      "id": "map-scripts",
+      "label": "地图入场脚本",
+      "catalog_count": 209,
+      "record": "BirthIsland_Exterior_OnResume",
+      "title": "BirthIsland_Exterior_OnResume",
+      "broken_images": [],
+      "assistant_focus": "当前内容：map-scripts · BirthIsland_Exterior_OnResume"
+    },
+    {
+      "id": "trigger-scripts",
+      "label": "地图触发脚本",
+      "catalog_count": 491,
+      "record": "BattleColosseum_2P_EventScript_PlayerSpot0",
+      "title": "BattleColosseum_2P_EventScript_PlayerSpot0",
+      "broken_images": [],
+      "assistant_focus": "当前内容：trigger-scripts · BattleColosseum_2P_EventScript_PlayerSpot0"
+    },
+    {
+      "id": "movements",
+      "label": "动作序列",
+      "catalog_count": 766,
+      "record": "common/CableClub_Text_AdapterNotConnected",
+      "title": "common/CableClub_Text_AdapterNotConnected",
+      "broken_images": [],
+      "assistant_focus": "当前内容：movements · common/CableClub_Text_AdapterNotConnected"
+    },
+    {
+      "id": "texts",
+      "label": "对话文本",
+      "catalog_count": 5577,
+      "record": "Aide_Text_DontHaveAnyRoomForItem",
+      "title": "Aide_Text_DontHaveAnyRoomForItem",
+      "broken_images": [],
+      "assistant_focus": "当前内容：texts · Aide_Text_DontHaveAnyRoomForItem"
+    },
+    {
+      "id": "events",
+      "label": "NPC 与出口",
+      "catalog_count": 460,
+      "record": "BattleColosseum_2P",
+      "title": "BattleColosseum_2P",
+      "broken_images": [],
+      "assistant_focus": "当前内容：events · BattleColosseum_2P"
+    }
+  ],
+  "errors": [],
+  "passed": true,
+  "whole_editor_complete": false,
+  "focus_evidence": "focus-report.json",
+  "notes": [
+    "Two empty authoring lists (custom abilities and ferry routes) are valid; no saved content was created by this read-only sweep.",
+    "Images without a currentSrc are ungenerated preview placeholders, not broken resources."
+  ]
+}

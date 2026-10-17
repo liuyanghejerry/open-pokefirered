@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "errors": [],
+  "real_model_proposal_replayed": true,
+  "new_pending_map_capacity": true,
+  "group_undo_save": true,
+  "failed_restore_preserves_draft": true,
+  "manual_unmount_restore_trim_undo_redo_save_reload": true,
+  "native_maps_protected": true,
+  "terrain_extra_shift_and_atlas_cache_undo": true,
+  "source_assets_unchanged": true
+}

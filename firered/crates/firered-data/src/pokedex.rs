@@ -9,6 +9,20 @@ const POKEDEX_JSON: &str = include_str!("../../../assets/pokedex.json");
 #[derive(Deserialize, Debug, Clone)]
 pub struct SpeciesData {
     pub name: String,
+    /// Authored display label, independent of the stable species identifier.
+    #[serde(default)]
+    pub display: Option<String>,
+    /// Native cry sample selected for an authored species.
+    #[serde(default)]
+    pub cry: Option<String>,
+    #[serde(default)]
+    pub front_sprite: Option<String>,
+    #[serde(default)]
+    pub back_sprite: Option<String>,
+    #[serde(default)]
+    pub icon_sprite: Option<String>,
+    #[serde(default)]
+    pub footprint_sprite: Option<String>,
     pub base_hp: u16,
     pub base_atk: u16,
     pub base_def: u16,
@@ -77,6 +91,12 @@ fn default_mon_friendship() -> u8 {
 #[derive(Deserialize, Debug, Clone)]
 pub struct MoveData {
     pub name: String,
+    /// Studio move-description override; absent retains the original text table.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// Empty or absent keeps the original display spelling and stable identity.
+    #[serde(default)]
+    pub display: Option<String>,
     pub power: u8,
     /// `TYPE_*` constant name.
     pub move_type: String,
@@ -88,6 +108,9 @@ pub struct MoveData {
     /// `EFFECT_BURN_HIT`, `EFFECT_PARALYZE`).
     #[serde(default)]
     pub effect: String,
+    /// Parameterized, non-damaging stat effect authored in Studio.
+    #[serde(default)]
+    pub stat_change: Option<crate::authored_moves::StatChanges>,
     /// Secondary effect chance (%; 0 = none).
     #[serde(default)]
     pub secondary_effect_chance: u8,
@@ -166,6 +189,8 @@ impl Pokedex {
 
     pub fn load() -> Self {
         let raw: PokedexJson = serde_json::from_str(POKEDEX_JSON).expect("embedded pokedex parses");
+        #[cfg(feature="studio-preview")]
+        let raw = {let mut raw=raw;crate::studio_preview_resources::apply_species_art(&mut raw.species);raw};
         Self {
             species: raw.species,
             moves: raw.moves,
@@ -250,6 +275,9 @@ impl Pokedex {
 /// when the nickname is one of these two names (battle_interface.c:1503), so a
 /// box prints the glyph exactly once.
 pub fn species_display_name(species: &str) -> &str {
+    if let Some(display) = Pokedex::shared().species(species).and_then(|s| s.display.as_deref()).filter(|s| !s.is_empty()) {
+        return display;
+    }
     match species {
         "NIDORAN_M" => "NIDORAN♂",
         "NIDORAN_F" => "NIDORAN♀",
@@ -392,6 +420,9 @@ pub struct Mon {
     /// (docs/regression-m453).
     #[serde(default)]
     pub ot_name: String,
+    /// Known original trainer gender; absent in older saves.
+    #[serde(default)]
+    pub ot_female: Option<bool>,
     /// Nickname (decomp MON_DATA_NICKNAME): the game prints it instead of the
     /// species name everywhere a mon is named (`GetMonNickname`). Empty means
     /// "call it by its species name" — old saves load as empty, and the
@@ -410,6 +441,16 @@ pub struct Mon {
     /// table completeness (GetEvolutionTargetSpecies EVO_BEAUTY).
     #[serde(default)]
     pub beauty: u8,
+    #[serde(default)]
+    pub cool: u8,
+    #[serde(default)]
+    pub cute: u8,
+    #[serde(default)]
+    pub smart: u8,
+    #[serde(default)]
+    pub tough: u8,
+    #[serde(default)]
+    pub sheen: u8,
     /// The mon is a Day-Care egg (MON_DATA_IS_EGG): hatches after the
     /// species' eggCycles counter ticks down. Old saves load as false.
     #[serde(default)]
@@ -449,6 +490,8 @@ pub struct Mon {
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub struct MonMail {
     pub words: Vec<String>,
+    #[serde(default)]
+    pub author: Option<String>,
 }
 
 impl MonMail {
@@ -459,7 +502,7 @@ impl MonMail {
     pub fn new(words: Vec<String>) -> Self {
         let mut words = words;
         words.truncate(Self::WORDS);
-        Self { words }
+        Self { words, author: None }
     }
 }
 
@@ -540,6 +583,7 @@ impl Mon {
         };
         Self {
             ot_name: String::new(),
+            ot_female: None,
             nickname: String::new(),
             met_place: String::new(),
             met_level: 0,
@@ -579,6 +623,7 @@ impl Mon {
             is_egg: false,
             egg_steps: 0,
             beauty: 0,
+            cool: 0, cute: 0, smart: 0, tough: 0, sheen: 0,
             evs: [0; 6],
             nature,
             mail: None,

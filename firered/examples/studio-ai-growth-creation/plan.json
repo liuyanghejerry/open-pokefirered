@@ -1,0 +1,29 @@
+{
+  "summary": "同批创建 SEED、BLOOM 和 CUSTOM_AI_SPARK，并配置 SEED 的完整成长数据；整组只读预览已通过。",
+  "operations": [
+    {
+      "tool": "species.create",
+      "target": "CUSTOM_AI_SEED",
+      "args_json": "{\"template\":\"PIKACHU\",\"changes\":{\"display\":\"SEED\",\"base_hp\":65}}"
+    },
+    {
+      "tool": "species.create",
+      "target": "CUSTOM_AI_BLOOM",
+      "args_json": "{\"template\":\"RAICHU\",\"changes\":{\"display\":\"BLOOM\"}}"
+    },
+    {
+      "tool": "move.create",
+      "target": "CUSTOM_AI_SPARK",
+      "args_json": "{\"template\":\"THUNDER_SHOCK\"}"
+    },
+    {
+      "tool": "growth.replace",
+      "target": "CUSTOM_AI_SEED",
+      "args_json": "{\"value\":{\"rate\":\"GROWTH_FAST\",\"learnset\":[{\"level\":1,\"move\":\"TACKLE\"},{\"level\":7,\"move\":\"CUSTOM_AI_SPARK\"}],\"evolutions\":[{\"kind\":\"EVO_LEVEL\",\"param\":\"25\",\"to\":\"CUSTOM_AI_BLOOM\"}],\"machines\":[1,33]}}"
+    }
+  ],
+  "notes": [
+    "实际工具中的电击招式标识为 THUNDER_SHOCK，对应请求中的 THUNDERSHOCK。",
+    "四项操作可在同一方案中预览、应用并整组保存，无需先保存种族。未写文件、调用保存接口或生成图片。"
+  ]
+}

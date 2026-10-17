@@ -1,0 +1,4 @@
+请先读取实际工具说明和编辑上下文，生成一个完整可预览方案，不直接写文件或保存。
+创建地图 Custom_AI_Haven，以 PalletTown 为素材模板，12×10，填充原始 block 0x3001。
+在玩家地区大地图的 kanto 区域新增地点 MAPSEC_STUDIO_AI_HAVEN，显示名称 AI Haven，类型 city，坐标 (2,3)，宽高均 1，绑定且仅绑定新地图 Custom_AI_Haven。
+使用 world.location 与 map.create 放在同一方案，不要重写整份大地图文档。必须以当前编辑器未保存大地图为基础，完整保留已有地区、地点、底图与未保存改动；仅追加此地点。不要修改地图拼接总览、其他内容或生成图片。

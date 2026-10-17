@@ -1,0 +1,24 @@
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
+    'firered.studio.draft.v1.trainers.88',
++   'firered.studio.draft.v1.trainers.BEN'
+  ]
+
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_operand_lifecycle_browser.cjs:9:133 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [Array],
+  expected: [Array],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_operand_lifecycle_browser.py", line 33, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_operand_lifecycle_browser.py", line 26, in main
+    port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools/test_studio_operand_lifecycle_browser.cjs')],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_OPERAND_LIFECYCLE_OUTPUT':str(out)});assert result.returncode==0
+                                                                                                                                                                                                                                                            ^^^^^^^^^^^^^^^^^^^^
+AssertionError

@@ -1,0 +1,75 @@
+{
+  "kind": "credits-timeline",
+  "id": "overview",
+  "value": {
+    "enabled": true,
+    "commands": [
+      {
+        "kind": "map",
+        "map": "Custom_Credits_Draft",
+        "x": 4,
+        "y": 4,
+        "dx": 0,
+        "dy": 0,
+        "pan_frames": 0,
+        "avatar": "none",
+        "ground": "none",
+        "ground_speed": 1,
+        "avatar_x": 208,
+        "avatar_y": 80,
+        "avatar_motion": "none",
+        "camera": [],
+        "duration": 12,
+        "fade_in": 0,
+        "fade_out": 0
+      },
+      {
+        "kind": "staff",
+        "page": "draft_credits_card",
+        "duration": 12,
+        "fade_in": 0,
+        "fade_out": 0
+      },
+      {
+        "kind": "mon",
+        "sprite": "species:DRAFT_CREDITS_MON",
+        "backdrop": "black",
+        "x": 120,
+        "y": 40,
+        "scale_from": 100,
+        "scale_to": 100,
+        "ring_from": 100,
+        "ring_to": 100,
+        "ring_y": 80,
+        "frame": 0,
+        "cry_species": "none",
+        "cry_frame": 0,
+        "layers": [],
+        "ring_mode": "scale",
+        "ring_affine_from": 256,
+        "ring_affine_to": 256,
+        "duration": 12,
+        "fade_in": 0,
+        "fade_out": 0
+      },
+      {
+        "kind": "closing",
+        "screen": "the_end",
+        "wait": true,
+        "duration": 3,
+        "fade_in": 0,
+        "fade_out": 0
+      },
+      {
+        "kind": "wait",
+        "duration": 0,
+        "button": true,
+        "clear_text": true
+      }
+    ]
+  },
+  "index": 2,
+  "tick": 5,
+  "female": false,
+  "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAACgCAYAAAAy2+FlAAACCElEQVR4nO3VsQ3CABAEwTeiCyJ6oWx6IaIO04OT16KZCi5Z3TEz5wBJt+0BwHUChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCE3bcH/Lvv8709YdXj89qe8Nc8MIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQdszMuT0CuMYDQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYQKGMAFDmIAhTMAQJmAIEzCECRjCBAxhAoYwAUOYgCFMwBAmYAgTMIQJGMIEDGEChjABQ5iAIUzAECZgCBMwhAkYwgQMYT+tAgY/jgG4PgAAAABJRU5ErkJggg=="
+}

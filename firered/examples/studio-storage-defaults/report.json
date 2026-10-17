@@ -1,0 +1,24 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Fourteen new-game storage box names and wallpaper assignments with manual/AI editing and saved-game compatibility",
+  "live_codex": "live-ui-verified/report.json",
+  "actual_codex_operations": 4,
+  "manual_first_box_preserved": true,
+  "compiled_skip_and_continue": "runtime-verified/report.json",
+  "compiled_native_intro": "native-intro-runtime/report.json",
+  "backend_tests": 14,
+  "compiled_acceptance_tests": 4,
+  "native_regression_tests": 4,
+  "main_readonly": "main-smoke.json",
+  "current_build": "current-build/report.json",
+  "wasm_sha256": "407e00c28b1231a8de98461586520c5ae26316d415d272213481fb00c8842f0f",
+  "test_writes_isolated": true,
+  "limits": [
+    "Fixed fourteen box slots and existing capacity; no new in-game wallpaper chooser.",
+    "Defaults require enabled new-game settings; existing player saves retain their own metadata and contents.",
+    "Choice images show original native wallpaper references, not pending art or global screen overrides.",
+    "Native intro variant explicitly changes intro to native after saving the same actual proposal; original skip and continue tests use unchanged submitted drafts.",
+    "Configured storage render checks exclude dynamic title/cursor pixel regions, with separate metadata assertions."
+  ]
+}

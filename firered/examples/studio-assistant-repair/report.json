@@ -1,0 +1,56 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "One bounded automatic correction for invalid typed content proposals, preserving original draft/image inputs and user review/apply/save boundaries.",
+  "implementation": {
+    "max_model_calls": 2,
+    "shared_cli_budget_seconds": 900,
+    "retry_on": "ValueError from content proposal validation only",
+    "no_retry": [
+      "source revision conflicts",
+      "filesystem/environment errors",
+      "CLI/authentication/execution failures"
+    ],
+    "review": "Per-attempt status, summary, operation count, validation error, and usage; top-level usage sums received usage. Final accepted proposal is not automatically applied.",
+    "cancel": "Stops current isolated process group, including descendants retaining output pipes."
+  },
+  "evidence": {
+    "backend_tests": {
+      "count": 20,
+      "path": "backend-complete.log",
+      "coverage": [
+        "same context and image preserved",
+        "targeted correction and unchanged manual pixel arrays",
+        "two invalid attempts stop without a third",
+        "source conflict not retried",
+        "empty correction cannot discard group",
+        "cancellation during second call",
+        "execution failure not retried",
+        "silent descendant stdout timeout",
+        "shared deadline across both attempts",
+        "bounded rejection feedback",
+        "existing assistant and image-context compatibility"
+      ]
+    },
+    "live_repair": "browser/report.json",
+    "live_repair_job": "browser/job.json",
+    "provider_trace": "browser-provider/trace.jsonl",
+    "main_ui_replay": "main-replay-verified/report.json",
+    "main_animation_regression": "main-animation/report.json"
+  },
+  "actual_model_boundary": "First candidate replays a previously captured real model invalid assets.replace plan. Exactly one new real Codex call performs correction. Main UI repeats the accepted result as a replay, not a new model request.",
+  "verified_result": "Automatic repair uses assets.recolor for palette1=#ff8800; manual palette5=#112233 and all source pixels/frames remain intact; apply changes actual canvas; undo restores exact original draft.",
+  "source_assets_unchanged": true,
+  "formal_content_writes": [],
+  "diagnostics": [
+    "Initial backend fixture omitted its own guide file and expected unknown asset lookup to return null; fixed test fixtures/assertions.",
+    "Browser provider report used an absolute path relative to a relative output parent; corrected report finalization with existing successful trace, without rerunning the model.",
+    "Main replay originally sampled pixels before async apply/refresh finished; test now waits for completed application and undo statuses."
+  ],
+  "limits": [
+    "Only tool/schema/reference validation is repaired; user intent, visual quality and gameplay correctness still require review.",
+    "No autonomous game operation or visual feedback loop added.",
+    "Unsupported mechanics are not implemented by retries.",
+    "One extra model call can add latency and usage; the shared budget and one-retry limit remain explicit."
+  ]
+}

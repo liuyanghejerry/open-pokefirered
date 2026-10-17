@@ -1,0 +1,55 @@
+{
+  "source": "https://github.com/pret/pokefirered/tree/master/graphics/credits",
+  "rgb_preserved": true,
+  "source_index_zero_transparent": true,
+  "images": [
+    {
+      "name": "charizard_1",
+      "source_sha256": "307002c6d4073741c7ea1c7236180a95b646a6009efdd3546422cd2a7d597187",
+      "transparent_pixels": 2920,
+      "changed_alpha": 2920
+    },
+    {
+      "name": "charizard_2",
+      "source_sha256": "779fc39effe1ab402d1eb955424dab7d2b41cacb63257d258f74fd7851e9e127",
+      "transparent_pixels": 5217,
+      "changed_alpha": 5217
+    },
+    {
+      "name": "blastoise_1",
+      "source_sha256": "518f6637243fe88ac58e522a2e7b8133b49531d9faf64ad6ee78d63244f57673",
+      "transparent_pixels": 3104,
+      "changed_alpha": 3104
+    },
+    {
+      "name": "blastoise_2",
+      "source_sha256": "01030ed5ead0d2ddc58de919556cfca68c893dfedd525744f265c4b4a3dc077f",
+      "transparent_pixels": 3509,
+      "changed_alpha": 3509
+    },
+    {
+      "name": "venusaur_1",
+      "source_sha256": "3f8e481b9b8f2d7e2a3bb0892725fc451a750620f629f759826c3e2f362afd01",
+      "transparent_pixels": 2763,
+      "changed_alpha": 2763
+    },
+    {
+      "name": "venusaur_2",
+      "source_sha256": "67dfa469576f95d3c4db703818a011878cf1b898d9561403045c8293e2e6ab25",
+      "transparent_pixels": 3072,
+      "changed_alpha": 3072
+    },
+    {
+      "name": "pikachu_1",
+      "source_sha256": "c7c0d068762425f107355366fe402aa636f3aa4f0e51ff20a2083a26d8fdb46b",
+      "transparent_pixels": 4150,
+      "changed_alpha": 4150
+    },
+    {
+      "name": "pikachu_2",
+      "source_sha256": "72fef9b4ff782d1fd2547d2fecc1352926677ceb6dd9abc1ed81699e1ab3338e",
+      "transparent_pixels": 6021,
+      "changed_alpha": 6021
+    }
+  ]
+}

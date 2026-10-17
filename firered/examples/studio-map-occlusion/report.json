@@ -1,0 +1,45 @@
+{
+  "passed": true,
+  "whole_game_complete": false,
+  "backend_scene_tests": 1,
+  "native_field_tests": 1,
+  "native_actor_rectangles": 6,
+  "actual_codex": "actual-ai-v2/report.json",
+  "browser": "browser-v5/report.json",
+  "runtime": "runtime/report.json",
+  "main": "main-readonly.json",
+  "scope": "Static map/object composition matches native field layering in the map canvas, region saved/draft thumbnails and AI proposal previews. Correct pixel property labels, guarded partial AI metatile property edits, refresh owned map snapshots. Normal/Split tops occlude actors, Covered tops stay behind; transparency/flips and wide same-row object ordering retained.",
+  "fixes": [
+    "Map canvas and Python previews previously painted every NPC above all map layers.",
+    "Covered(layer1) pixel UI label previously incorrectly claimed foreground occlusion.",
+    "Opened clean map JSON field order caused false apply conflicts after grouped undo; structural equality ignores object key order while retaining actual content/type/array guards."
+  ],
+  "evidence": [
+    "backend-final.log",
+    "equality.log",
+    "actual-ai-v2/result.json",
+    "actual-ai-v2/report.json",
+    "browser-v5/report.json",
+    "browser-v5/ordinary-editor.png",
+    "browser-v5/source-editor.png",
+    "runtime/report.json",
+    "runtime/test.log",
+    "runtime/Custom_Occlusion-0.png",
+    "main-readonly.json",
+    "build-delivered.log",
+    "current-smoke-delivered/report.json",
+    "restart.json"
+  ],
+  "limits": [
+    "Static standing map objects; no execution of entry scripts, dynamic poses, door transitions, particles or arbitrary scene choreography in editor thumbnails.",
+    "Native g.draw comparison covers six32x48 diagnostic NPC rectangles on ordinary/source maps, not all original story maps or visual parity.",
+    "Library edits require explicit re-mount to update map-owned snapshots.",
+    "Diagnostic color blocks are isolated verification art, not formal game assets.",
+    "No formal game-content save, player-save change, commit, push or deployment."
+  ],
+  "verification_notes": [
+    "Initial fixture attempt borrowed crate paths and failed before save; tests now own copied crates and source assets.",
+    "Browser retries found an early-canvas readiness assertion, genuine ordered-JSON false conflict, and missing static-module registration. Final browser-v5 and delivered build/smoke are authoritative.",
+    "Removed two inactive old /tmp FireRed verification artifacts after checking process cwd/exe/open file handles; current test/browser resources retained."
+  ]
+}

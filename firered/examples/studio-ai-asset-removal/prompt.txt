@@ -1,0 +1,1 @@
+读取当前内容工具与素材集 remove_ai_unused。它是未使用的测试素材集，请用 record.remove 删除 assets:remove_ai_unused，仅生成这一项方案，不写文件，不修改其他素材。

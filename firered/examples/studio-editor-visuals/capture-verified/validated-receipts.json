@@ -1,0 +1,72 @@
+[
+  {
+    "kind": "map",
+    "id": "Custom_Linked_Art",
+    "rect": {
+      "x": 4,
+      "y": 3,
+      "width": 7,
+      "height": 5
+    },
+    "scope": "Static current map draft and event sprites; crop origin uses map tile coordinates. No editor grid or collision overlay. Not a runtime screenshot.",
+    "width": 112,
+    "height": 80,
+    "sha256": "01749fd5ad995b163d37240d3922d1fa80f126697088d8cc7a2993bc661eec03"
+  },
+  {
+    "kind": "pixels",
+    "id": "capture_components",
+    "item_kind": "tiles",
+    "item_id": "t",
+    "frame": 0,
+    "scale": 8,
+    "native_width": 8,
+    "native_height": 8,
+    "background": "Checkerboard indicates transparency; it is not part of the authored pixels.",
+    "width": 64,
+    "height": 64,
+    "sha256": "f075d66dbd15bfe38b48d385d1596adeab37fb0149b440eb7da819972134d726"
+  },
+  {
+    "kind": "pixels",
+    "id": "capture_components",
+    "item_kind": "metatiles",
+    "item_id": "m",
+    "frame": 0,
+    "scale": 8,
+    "native_width": 16,
+    "native_height": 16,
+    "background": "Checkerboard indicates transparency; it is not part of the authored pixels.",
+    "width": 128,
+    "height": 128,
+    "sha256": "9b229f3be59c8bfecf88bca263adec8cfe2f00ca6aea899090318bb43f845f29"
+  },
+  {
+    "kind": "pixels",
+    "id": "capture_components",
+    "item_kind": "prefabs",
+    "item_id": "p",
+    "frame": 0,
+    "scale": 8,
+    "native_width": 32,
+    "native_height": 32,
+    "background": "Checkerboard indicates transparency; it is not part of the authored pixels.",
+    "width": 256,
+    "height": 256,
+    "sha256": "598c5de5f39993e33ad135f93f20d5c9d52fdc074380f0c6cc1849518e9a566f"
+  },
+  {
+    "kind": "pixels",
+    "id": "capture_components",
+    "item_kind": "sprites",
+    "item_id": "s",
+    "frame": 0,
+    "scale": 8,
+    "native_width": 16,
+    "native_height": 16,
+    "background": "Checkerboard indicates transparency; it is not part of the authored pixels.",
+    "width": 128,
+    "height": 128,
+    "sha256": "5cac49ba69b2d86ec52ff7f4dbc84bd3993c1f95a379c74aed7efc1dd248335b"
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": true,
+  "trainer_sight": false,
+  "trainer_double": true,
+  "custom_move": false,
+  "scope": "Authored map resume and return-to-field hooks execute once after a complete trainer battle; postbattle dialogue and walking remain usable without replaying hooks.",
+  "battle_return": true
+}

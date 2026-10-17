@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Saved 12 window palettes: all border renderers, real NPC/sign interactions, dialogue dismissal and walking; all ten saved frame selections loaded through title-menu ticks into VRAM and palette; all ten rendered title-menu screenshots.",
+  "window_art": true
+}

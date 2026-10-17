@@ -1,0 +1,1 @@
+这是只读容量诊断测试。运行 python3 firered/tools/studio_content_tools.py map-capacity --id PalletTown 和同一命令 --id CeladonCity_DepartmentStore_Elevator。不要写文件，不提出编辑操作。返回 operations:[]，在 notes 中分别原样写入单行 CLI JSON 结果，然后用另一项 notes 解释为何可见图块少不表示素材容量充足。summary 写只读容量诊断。不要把原生定义删除当作已经支持的操作。

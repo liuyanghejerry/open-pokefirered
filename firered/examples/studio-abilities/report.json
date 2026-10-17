@@ -1,0 +1,47 @@
+{
+  "feature": "Custom entry and turn-end abilities",
+  "browser": "browser.json",
+  "real_codex": "ai/report.json",
+  "runtime": "runtime-after/report.json",
+  "reproduced_bugs": "runtime-before/report.json",
+  "native_switch_tests": 54,
+  "scope": [
+    "Create and edit custom ability definitions",
+    "Same-batch species assignment and rollback",
+    "Real Codex proposal saved unmodified",
+    "Saved data single/double entry and switch; no per-turn repeat; serialized identity"
+  ],
+  "remaining": [
+    "Additional behavior triggers"
+  ],
+  "retirement": {
+    "backend_tests": 9,
+    "backend_log": "retirement-backend.log",
+    "runtime": "retirement-runtime/report.json",
+    "scope": "References, migration, rollback, no ID reuse; real Codex proposal; real browser apply/undo/reload/save; reconstructed legacy party behavior.",
+    "real_codex": "retirement-ai/report.json",
+    "browser": "deletion-browser/report.json"
+  },
+  "summary": "summary-runtime/report.json",
+  "summary_visual": "summary-runtime/skills.png",
+  "turn_end": {
+    "backend_tests": 10,
+    "runtime": "switch-turn-after/report.json",
+    "browser": "browser.json",
+    "scope": "Single/double normal and voluntary-switch turns, stage cap, fainted skip, entry separation; shared single-turn residual phase.",
+    "real_codex": "turn-end-ai/report.json",
+    "ai_saved_definition_matches_runtime_fixture": true,
+    "reproduced_switch_bug": "switch-turn-before/report.json",
+    "native_switch_tests": 55,
+    "native_switch_log": "switch-turn-regression.log"
+  },
+  "new_species_batch": {
+    "passed": true,
+    "backend_tests": 26,
+    "real_codex": "new-species-ai/report.json",
+    "scope": "Unchanged actual Codex ability.create plus species.create saved and compiled; new species in single/double battle entry, ordinary turns and switches; serialized identity; summary ability name/description pixels; reversed save ordering, invalid reference rejection and rollback.",
+    "runtime": "new-species-runtime/report.json",
+    "runtime_tests": 6,
+    "summary_visual": "new-species-runtime/skills.png"
+  }
+}

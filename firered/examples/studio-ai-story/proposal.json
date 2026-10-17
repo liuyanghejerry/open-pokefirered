@@ -1,0 +1,391 @@
+{
+  "summary": "创建 Custom_AI_Story 地图、三条文本、两个剧情脚本和两名 NPC，供编辑器预览并整组保存。",
+  "drafts": [
+    {
+      "table": "maps",
+      "id": "Custom_AI_Story",
+      "value": {
+        "template_map": "PalletTown",
+        "width": 12,
+        "height": 10,
+        "blocks": [
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289,
+          12289
+        ],
+        "extra": [],
+        "custom_tilesets": [],
+        "metatiles": [],
+        "border_fill": 12289,
+        "tileset": "e9c58d33ab40311851ce32826957258799fd8fd8f6bf4c308ab2efe449f28040",
+        "events_json": "{\"objects\": [], \"warps\": [], \"coord_events\": [], \"bg_events\": [], \"connections\": []}"
+      },
+      "revision": "new",
+      "before": null,
+      "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAACgCAYAAABaKGNdAAACuUlEQVR4nO3bsW3rWBRFUcodKBPbcGtqye1YbVCZS7AzCzZM6wFKSO21sg/MnvnJAeaJuIfz+9vnBFEvo//g6Tg/9B/S67fY/zuAtWj0L6PXb70/3PtfoNNxnq4fy+qfR/4Sev1W+7sDgGc2/AaAZ2QApBkAaQZAmgGQZgCk/TmAyzL+O6tev+f+ewBr0ei/TK/fY//jQ9hlWabX+faZ+PefR/4Sev2eel+CSfMIJs0ASHMPoE/37gH06d49gD7d+xWINI9g0gyANAMgzQBIMwDSDIA09wD6dO8eQJ/u3QPo070vwaR5BJNmAKS5B9Cne/cA+nTvHkCf7v0KRJpHMGkGQJoBkGYApBkAaQZAmnsAfbp3D6BP9+4B9Onel2DSPIJJMwDS3APo0717AH26dw+gT/d+BSLNI5g0AyDNAEgzANIMgDQDIM09gD7duwfQp3v3APp070swaR7BpBkAae4B9OnePYA+3bsH0Kd7vwKR5hFMmgGQZgCkGQBpBkCaAZDmHkCf7t0D6NO9ewB9uvclmDSPYNIMgDT3APp07x5An+7dA+jTvV+BSPMIJs0ASDMA0gyANAMgzQBIcw+gT/fuAfTp3j2APt37EkyaRzBpBkCaewB9uncPoE/37gH06d6vQKR5BJNmAKQZAGkGQJoBkGYApLkH0Kd79wD6dO8eQJ/ufQkmzSOYNAMgzT2APt27B9Cne/cA+nTvVyDSPIJJMwDSDIA0AyDNAEgzANLcA+jTvXsAfbp3D6BP974Ek+YRTJoBkOYeQJ/u3QPo0717AH269ysQaR7BpBkAaQZAmgGQZgCkGQBp7gH06d49gD7duwfQp3tfgknzCCbNAEhzD6BP9+4B9OnePYA+3fsViDSPYNIMgDQDIM0ASDMA0gyANPcA+nTvHkCf7t0D6NO9L8GkeQST9gXD0CA5+g2dTwAAAABJRU5ErkJggg=="
+    },
+    {
+      "table": "texts",
+      "id": "AI_Story_Question",
+      "value": "Will you help?$",
+      "revision": "new",
+      "before": ""
+    },
+    {
+      "table": "texts",
+      "id": "AI_Story_Yes",
+      "value": "Thank you!$",
+      "revision": "new",
+      "before": ""
+    },
+    {
+      "table": "texts",
+      "id": "AI_Story_No",
+      "value": "Maybe next time.$",
+      "revision": "new",
+      "before": ""
+    },
+    {
+      "table": "scripts",
+      "id": "AI_Story_Choice",
+      "value": {
+        "gap": null,
+        "runnable": true,
+        "stmts": {
+          "AI_Story_Choice": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "msgbox",
+              [
+                "AI_Story_Question",
+                "MSGBOX_YESNO"
+              ]
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_RESULT",
+                "1",
+                "AI_Story_Choice_Yes"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "AI_Story_Choice_No"
+              ]
+            ]
+          ],
+          "AI_Story_Choice_Yes": [
+            [
+              "msgbox",
+              [
+                "AI_Story_Yes",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "setvar",
+              [
+                "VAR_AI_STORY",
+                "7"
+              ]
+            ],
+            [
+              "setflag",
+              [
+                "FLAG_AI_STORY"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "AI_Story_Choice_No": [
+            [
+              "msgbox",
+              [
+                "AI_Story_No",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "setvar",
+              [
+                "VAR_AI_STORY",
+                "2"
+              ]
+            ],
+            [
+              "clearflag",
+              [
+                "FLAG_AI_STORY"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      },
+      "revision": "new",
+      "before": null
+    },
+    {
+      "table": "scripts",
+      "id": "AI_Story_Condition",
+      "value": {
+        "gap": null,
+        "runnable": true,
+        "stmts": {
+          "AI_Story_Condition": [
+            [
+              "lock",
+              []
+            ],
+            [
+              "faceplayer",
+              []
+            ],
+            [
+              "goto_if_eq",
+              [
+                "VAR_AI_STORY",
+                "7",
+                "AI_Story_Condition_Match"
+              ]
+            ],
+            [
+              "goto",
+              [
+                "AI_Story_Condition_Else"
+              ]
+            ]
+          ],
+          "AI_Story_Condition_Match": [
+            [
+              "msgbox",
+              [
+                "AI_Story_Yes",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ],
+          "AI_Story_Condition_Else": [
+            [
+              "msgbox",
+              [
+                "AI_Story_No",
+                "MSGBOX_DEFAULT"
+              ]
+            ],
+            [
+              "release",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      },
+      "revision": "new",
+      "before": null
+    },
+    {
+      "table": "events",
+      "id": "Custom_AI_Story",
+      "value": {
+        "objects": [
+          {
+            "local_id": "LOCALID_AI_CHOOSER",
+            "type": "object",
+            "graphics_id": "OBJ_EVENT_GFX_BOY",
+            "x": 3,
+            "y": 4,
+            "elevation": 3,
+            "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+            "movement_range_x": 0,
+            "movement_range_y": 0,
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "trainer_sight_or_berry_tree_id": "0",
+            "script": "AI_Story_Choice",
+            "flag": "0"
+          },
+          {
+            "local_id": "LOCALID_AI_RESPONDER",
+            "type": "object",
+            "graphics_id": "OBJ_EVENT_GFX_LITTLE_GIRL",
+            "x": 7,
+            "y": 4,
+            "elevation": 3,
+            "movement_type": "MOVEMENT_TYPE_FACE_DOWN",
+            "movement_range_x": 0,
+            "movement_range_y": 0,
+            "trainer_type": "TRAINER_TYPE_NONE",
+            "trainer_sight_or_berry_tree_id": "0",
+            "script": "AI_Story_Condition",
+            "flag": "0"
+          }
+        ],
+        "warps": [],
+        "coord_events": [],
+        "bg_events": [],
+        "connections": []
+      },
+      "revision": "new",
+      "before": null,
+      "before_image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAACgCAYAAABaKGNdAAACuUlEQVR4nO3bsW3rWBRFUcodKBPbcGtqye1YbVCZS7AzCzZM6wFKSO21sg/MnvnJAeaJuIfz+9vnBFEvo//g6Tg/9B/S67fY/zuAtWj0L6PXb70/3PtfoNNxnq4fy+qfR/4Sev1W+7sDgGc2/AaAZ2QApBkAaQZAmgGQZgCk/TmAyzL+O6tev+f+ewBr0ei/TK/fY//jQ9hlWabX+faZ+PefR/4Sev2eel+CSfMIJs0ASHMPoE/37gH06d49gD7d+xWINI9g0gyANAMgzQBIMwDSDIA09wD6dO8eQJ/u3QPo070vwaR5BJNmAKS5B9Cne/cA+nTvHkCf7v0KRJpHMGkGQJoBkGYApBkAaQZAmnsAfbp3D6BP9+4B9Onel2DSPIJJMwDS3APo0717AH26dw+gT/d+BSLNI5g0AyDNAEgzANIMgDQDIM09gD7duwfQp3v3APp070swaR7BpBkAae4B9OnePYA+3bsH0Kd7vwKR5hFMmgGQZgCkGQBpBkCaAZDmHkCf7t0D6NO9ewB9uvclmDSPYNIMgDT3APp07x5An+7dA+jTvV+BSPMIJs0ASDMA0gyANAMgzQBIcw+gT/fuAfTp3j2APt37EkyaRzBpBkCaewB9uncPoE/37gH06d6vQKR5BJNmAKQZAGkGQJoBkGYApLkH0Kd79wD6dO8eQJ/ufQkmzSOYNAMgzT2APt27B9Cne/cA+nTvVyDSPIJJMwDSDIA0AyDNAEgzANLcA+jTvXsAfbp3D6BP974Ek+YRTJoBkOYeQJ/u3QPo0717AH269ysQaR7BpBkAaQZAmgGQZgCkGQBp7gH06d49gD7duwfQp3tfgknzCCbNAEhzD6BP9+4B9OnePYA+3fsViDSPYNIMgDQDIM0ASDMA0gyANPcA+nTvHkCf7t0D6NO9L8GkeQST9gXD0CA5+g2dTwAAAABJRU5ErkJggg==",
+      "image": "data:image/png;base64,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"
+    }
+  ],
+  "images": [],
+  "notes": [
+    "已读取工具描述及 PalletTown；完整方案通过只读 preview 校验，包含地图与 NPC 预览。",
+    "填充值 12289 即 0x3001。否或取消均执行 no_actions，状态动作在回应关闭后执行。",
+    "未写入文件、调用保存接口、修改已有地图或生成图片。"
+  ]
+}

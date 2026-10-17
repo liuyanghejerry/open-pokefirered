@@ -1,0 +1,2193 @@
+   Compiling firered-data v0.1.0 (/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/crates/firered-data)
+warning: fields `trainer`, `sys`, and `special` are never read
+  --> crates/firered-data/src/flags.rs:43:5
+   |
+41 | struct Ranges {
+   |        ------ fields in this struct
+42 |     temp: Option<[u16; 2]>,
+43 |     trainer: Option<[u16; 2]>,
+   |     ^^^^^^^
+44 |     sys: Option<[u16; 2]>,
+   |     ^^^
+45 |     special: Option<[u16; 2]>,
+   |     ^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `species`, `cry_id`, `rate`, `frames`, `bytes`, and `wav` are never read
+  --> crates/firered-data/src/cries_gen.rs:6:9
+   |
+ 5 | pub struct CryFile {
+   |            ------- fields in this struct
+ 6 |     pub species: &'static str,
+   |         ^^^^^^^
+ 7 |     /// `SpeciesToCryId` (src/pokemon.c:5234): the index `PlayCry` takes.
+ 8 |     pub cry_id: u16,
+   |         ^^^^^^
+ 9 |     pub rate: u32,
+   |         ^^^^
+10 |     pub frames: u32,
+   |         ^^^^^^
+11 |     pub bytes: u32,
+   |         ^^^^^
+12 |     pub wav: &'static [u8],
+   |         ^^^
+
+warning: constant `WIDTHS_COPY1` is never used
+   --> crates/firered-data/src/font_gen.rs:885:11
+    |
+885 | pub const WIDTHS_COPY1: &[u8] = include_bytes!("../../../assets/font/latin_widths_copy1.bin");
+    |           ^^^^^^^^^^^^
+
+warning: `firered-data` (lib) generated 3 warnings
+   Compiling firered-app v0.1.0 (/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/crates/firered-app)
+warning: unused doc comment
+     --> crates/firered-app/src/battle.rs:23734:1
+      |
+23734 | / /// The player's own window frame (frame type 1, `gUserFrames[0]`): the
+23735 | | /// purple-grey box the ROM draws around the party page's action window and
+23736 | | /// every other user-framed window — a dark outline, a highlight along the
+23737 | | /// top/left and a shadow along the bottom/right, two dark rings, one light
+...     |
+23753 | | /// `option_frame_row_switches_the_user_window_art` flaky: any other test's
+23754 | | /// `load_save` resets the type to its save's own value mid-test).
+      | |_-----------------------------------------------------------------^
+      |   |
+      |   rustdoc does not generate documentation for macro invocations
+      |
+      = help: to document an item produced by a macro, the macro must produce the documentation as part of its expansion
+      = note: `#[warn(unused_doc_comments)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused doc comment
+     --> crates/firered-app/src/game.rs:78426:1
+      |
+78426 | / /// `gMain.heldKeysRaw`, `gMain.newAndRepeatedKeys` and
+78427 | | /// `gMain.keyRepeatCounter` — the three globals `ReadKeys` keeps. The game
+78428 | | /// itself is single-threaded, so they are thread-local: a test's own frames
+78429 | | /// can never disturb another's (the ROM has exactly one gMain).
+      | |_---------------------------------------------------------------^
+      |   |
+      |   rustdoc does not generate documentation for macro invocations
+      |
+      = help: to document an item produced by a macro, the macro must produce the documentation as part of its expansion
+
+warning: duplicated attribute
+     --> crates/firered-app/src/game.rs:53124:5
+      |
+53124 |     #[test]
+      |     ^^^^^^^
+      |
+      = note: `#[warn(duplicate_macro_attributes)]` on by default
+
+warning: duplicated attribute
+     --> crates/firered-app/src/game.rs:56093:5
+      |
+56093 |     #[test]
+      |     ^^^^^^^
+
+warning: duplicated attribute
+     --> crates/firered-app/src/game.rs:62627:5
+      |
+62627 |     #[test]
+      |     ^^^^^^^
+
+warning: duplicated attribute
+     --> crates/firered-app/src/game.rs:65111:5
+      |
+65111 |     #[test]
+      |     ^^^^^^^
+
+warning: duplicated attribute
+     --> crates/firered-app/src/game.rs:68828:5
+      |
+68828 |     #[test]
+      |     ^^^^^^^
+
+warning: duplicated attribute
+     --> crates/firered-app/src/game.rs:76063:5
+      |
+76063 |     #[test]
+      |     ^^^^^^^
+
+warning: unused import: `MenuState`
+     --> crates/firered-app/src/game.rs:40304:51
+      |
+40304 |         use crate::battle::{DexRegistration as R, MenuState};
+      |                                                   ^^^^^^^^^
+      |
+      = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused doc comment
+     --> crates/firered-app/src/game.rs:44533:9
+      |
+44533 | /         /// The box interior as `(x, y) -> colour` around the window's origin:
+44534 | |         /// window (0,0) is screen (16, 120), and the pen starts at (0, 1).
+      | |___________________________________________________________________________^
+44535 | /         let rows = |text: &str| -> Vec<(i32, i32, [u8; 3])> {
+44536 | |             let mut d = Dialogue::new(text);
+44537 | |             for _ in 0..200 {
+44538 | |                 d.tick(1);
+...     |
+44558 | |             out
+44559 | |         };
+      | |__________- rustdoc does not generate documentation for statements
+      |
+      = help: use `//` for a plain comment
+
+warning: unused variable: `growth`
+   --> crates/firered-app/src/bag_use.rs:935:13
+    |
+935 |         let growth = Growth::load();
+    |             ^^^^^^ help: if this is intentional, prefix it with an underscore: `_growth`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `dex`
+   --> crates/firered-app/src/bag_use.rs:936:13
+    |
+936 |         let dex = Pokedex::load();
+    |             ^^^ help: if this is intentional, prefix it with an underscore: `_dex`
+
+warning: unused variable: `caught`
+     --> crates/firered-app/src/battle.rs:17816:21
+      |
+17816 |         if let Some(caught) = self.caught.as_ref() {
+      |                     ^^^^^^ help: if this is intentional, prefix it with an underscore: `_caught`
+
+warning: unused variable: `eff_tint`
+     --> crates/firered-app/src/battle.rs:19130:13
+      |
+19130 |         let eff_tint = |is_enemy_victim: bool| {
+      |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_eff_tint`
+
+warning: unused variable: `slots`
+     --> crates/firered-app/src/battle.rs:26770:34
+      |
+26770 | ...                   slots: &[(String, bool)],
+      |                       ^^^^^ help: if this is intentional, prefix it with an underscore: `_slots`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/battle.rs:27495:13
+      |
+27495 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:28627:13
+      |
+28627 |         let mut step = |b: &mut Battle, btn: GbButton| {
+      |             ----^^^^
+      |             |
+      |             help: remove this `mut`
+      |
+      = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:28702:13
+      |
+28702 |         let mut step4 = |b: &mut Battle, btn: GbButton| {
+      |             ----^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:28733:13
+      |
+28733 |         let mut step = |b: &mut Battle, btn: GbButton| {
+      |             ----^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:30354:13
+      |
+30354 |         let mut input = InputState::new();
+      |             ----^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `input`
+     --> crates/firered-app/src/battle.rs:30354:13
+      |
+30354 |         let mut input = InputState::new();
+      |             ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_input`
+
+warning: unused variable: `steps`
+     --> crates/firered-app/src/battle.rs:31414:13
+      |
+31414 |         let steps = b.plan_turn(&d, &c, "TACKLE");
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_steps`
+
+warning: unused variable: `steps`
+     --> crates/firered-app/src/battle.rs:34313:13
+      |
+34313 |         let steps = b.plan_turn(&d, &c, "TACKLE");
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_steps`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/battle.rs:34361:13
+      |
+34361 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `strike`
+     --> crates/firered-app/src/battle.rs:35270:13
+      |
+35270 |         let strike = |move_name: &str, seed: u32| {
+      |             ^^^^^^ help: if this is intentional, prefix it with an underscore: `_strike`
+
+warning: unused variable: `steps`
+     --> crates/firered-app/src/battle.rs:38701:13
+      |
+38701 |         let steps = b.plan_turn(&d, &c, "GROWL");
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_steps`
+
+warning: unused variable: `steps`
+     --> crates/firered-app/src/battle.rs:38742:13
+      |
+38742 |         let steps = b.plan_turn(&d, &c, "MEMENTO");
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_steps`
+
+warning: unused variable: `s2`
+     --> crates/firered-app/src/battle.rs:38811:13
+      |
+38811 |         let s2 = b.plan_turn(&d, &c, "TACKLE");
+      |             ^^ help: if this is intentional, prefix it with an underscore: `_s2`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:40695:13
+      |
+40695 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:40859:13
+      |
+40859 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:41976:13
+      |
+41976 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:42008:13
+      |
+42008 |         let mut draw = |b: &mut Battle| {
+      |             ----^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:42151:13
+      |
+42151 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:42172:13
+      |
+42172 |         let mut draw = |b: &mut Battle| {
+      |             ----^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:42275:13
+      |
+42275 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:42707:13
+      |
+42707 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:42802:13
+      |
+42802 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:42878:13
+      |
+42878 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:43021:13
+      |
+43021 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/battle.rs:43758:13
+      |
+43758 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/battle.rs:43780:13
+      |
+43780 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/battle.rs:43813:13
+      |
+43813 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/battle.rs:43828:13
+      |
+43828 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/battle.rs:43847:13
+      |
+43847 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/battle.rs:43870:17
+      |
+43870 |             let c = chart();
+      |                 ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `d`
+     --> crates/firered-app/src/battle.rs:44529:13
+      |
+44529 |         let d = dex();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_d`
+
+warning: unused variable: `d`
+     --> crates/firered-app/src/battle.rs:44567:13
+      |
+44567 |         let d = dex();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_d`
+
+warning: unused variable: `loops`
+   --> crates/firered-app/src/boot.rs:397:21
+    |
+397 |                     loops,
+    |                     ^^^^^ help: try ignoring the field: `loops: _`
+
+warning: unused variable: `anim`
+   --> crates/firered-app/src/boot.rs:742:45
+    |
+742 |                 Sprite::NameSparkle { x, y, anim, anim_t, .. } => {
+    |                                             ^^^^ help: try ignoring the field: `anim: _`
+
+warning: unused variable: `dex`
+    --> crates/firered-app/src/double_battle.rs:1781:35
+     |
+1781 |     fn use_battle_item(&mut self, dex: &Pokedex, slot: usize, name: &str) {
+     |                                   ^^^ help: if this is intentional, prefix it with an underscore: `_dex`
+
+warning: unused variable: `hp`
+    --> crates/firered-app/src/double_battle.rs:6294:36
+     |
+6294 |                     let (lvl, exp, hp, max_hp) = {
+     |                                    ^^ help: if this is intentional, prefix it with an underscore: `_hp`
+
+warning: unused variable: `c`
+    --> crates/firered-app/src/double_battle.rs:9797:13
+     |
+9797 |         let c = chart();
+     |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/double_battle.rs:11035:13
+      |
+11035 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/double_battle.rs:11284:13
+      |
+11284 |         let mut action = Action {
+      |             ----^^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/double_battle.rs:12258:13
+      |
+12258 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `before`
+     --> crates/firered-app/src/double_battle.rs:12315:17
+      |
+12315 |             let before = b.enemy[0].mon.hp;
+      |                 ^^^^^^ help: if this is intentional, prefix it with an underscore: `_before`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/double_battle.rs:16099:13
+      |
+16099 |         let mut step = |b: &mut DoubleBattle, bare: &mut DoubleBattle, n: u32| {
+      |             ----^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `d`
+     --> crates/firered-app/src/double_battle.rs:17149:13
+      |
+17149 |         let d = dex();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_d`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/double_battle.rs:17150:13
+      |
+17150 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `d`
+     --> crates/firered-app/src/double_battle.rs:17177:13
+      |
+17177 |         let d = dex();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_d`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/double_battle.rs:17178:13
+      |
+17178 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `n`
+    --> crates/firered-app/src/game.rs:7413:47
+     |
+7413 |         if self.nidoran.as_ref().is_some_and(|n| frame == Nidoran::OPEN) {
+     |                                               ^ help: if this is intentional, prefix it with an underscore: `_n`
+
+warning: unused variable: `ink`
+     --> crates/firered-app/src/game.rs:10332:13
+      |
+10332 |         let ink = Rgba::rgb(0x58, 0x58, 0x58);
+      |             ^^^ help: if this is intentional, prefix it with an underscore: `_ink`
+
+warning: unused variable: `d`
+     --> crates/firered-app/src/game.rs:11808:13
+      |
+11808 |         let d = match dir {
+      |             ^ help: if this is intentional, prefix it with an underscore: `_d`
+
+warning: unreachable pattern
+     --> crates/firered-app/src/game.rs:26854:13
+      |
+26839 |             "CountPartyNonEggMons" => self.party.iter().filter(|m| !m.is_egg).count() as u16,
+      |             ---------------------- matches all the relevant values
+...
+26854 |             "CountPartyNonEggMons" => self.party.iter().filter(|m| !m.is_egg).count() as u16,
+      |             ^^^^^^^^^^^^^^^^^^^^^^ no value can reach this
+      |
+      = note: `#[warn(unreachable_patterns)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `defeated`
+     --> crates/firered-app/src/game.rs:30861:13
+      |
+30861 |             defeated,
+      |             ^^^^^^^^ help: try ignoring the field: `defeated: _`
+
+warning: unused variable: `hof_clears`
+     --> crates/firered-app/src/game.rs:30866:13
+      |
+30866 |             hof_clears,
+      |             ^^^^^^^^^^ help: try ignoring the field: `hof_clears: _`
+
+warning: unused variable: `data_transition`
+     --> crates/firered-app/src/game.rs:31251:13
+      |
+31251 |         let data_transition = self.run_map_script_now(map_name, "on_transition");
+      |             ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_data_transition`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:32849:17
+      |
+32849 |             let mut add = |m: &firered_data::GameMap, keys: &mut Vec<String>| {
+      |                 ----^^^
+      |                 |
+      |                 help: remove this `mut`
+
+warning: unused variable: `dx`
+     --> crates/firered-app/src/game.rs:33433:18
+      |
+33433 |             let (dx, dy) = match dir {
+      |                  ^^ help: if this is intentional, prefix it with an underscore: `_dx`
+
+warning: unused variable: `dy`
+     --> crates/firered-app/src/game.rs:33433:22
+      |
+33433 |             let (dx, dy) = match dir {
+      |                      ^^ help: if this is intentional, prefix it with an underscore: `_dy`
+
+warning: value assigned to `pen_y` is never read
+     --> crates/firered-app/src/game.rs:35009:25
+      |
+35009 |         let mut pen_y = 1 - d.scroll_px;
+      |                         ^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+35030 |             pen_y = 1 - d.scroll_px + row as i32 * FIELD_LINE_PX;
+      |             ---------------------------------------------------- `pen_y` is overwritten here before the previous value is read
+      |
+      = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:39699:13
+      |
+39699 |         let mut done = InputState::new();
+      |             ----^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `done`
+     --> crates/firered-app/src/game.rs:39699:13
+      |
+39699 |         let mut done = InputState::new();
+      |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_done`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:42747:13
+      |
+42747 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:42749:13
+      |
+42749 |         let mut sfx = crate::sfx::SfxBus::new();
+      |             ----^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:42747:13
+      |
+42747 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `sfx`
+     --> crates/firered-app/src/game.rs:42749:13
+      |
+42749 |         let mut sfx = crate::sfx::SfxBus::new();
+      |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_sfx`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:42814:13
+      |
+42814 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:42816:13
+      |
+42816 |         let mut sfx = crate::sfx::SfxBus::new();
+      |             ----^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:42814:13
+      |
+42814 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `sfx`
+     --> crates/firered-app/src/game.rs:42816:13
+      |
+42816 |         let mut sfx = crate::sfx::SfxBus::new();
+      |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_sfx`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:42846:13
+      |
+42846 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:42848:13
+      |
+42848 |         let mut sfx = crate::sfx::SfxBus::new();
+      |             ----^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:42846:13
+      |
+42846 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `sfx`
+     --> crates/firered-app/src/game.rs:42848:13
+      |
+42848 |         let mut sfx = crate::sfx::SfxBus::new();
+      |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_sfx`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:42992:13
+      |
+42992 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:42992:13
+      |
+42992 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:43241:13
+      |
+43241 |         let mut sfx = crate::sfx::SfxBus::new();
+      |             ----^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `sfx`
+     --> crates/firered-app/src/game.rs:43241:13
+      |
+43241 |         let mut sfx = crate::sfx::SfxBus::new();
+      |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_sfx`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:43294:13
+      |
+43294 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:43294:13
+      |
+43294 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:43334:13
+      |
+43334 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:43334:13
+      |
+43334 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:43405:13
+      |
+43405 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:43405:13
+      |
+43405 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:43559:13
+      |
+43559 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:43559:13
+      |
+43559 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:43605:17
+      |
+43605 |             let mut sfx = crate::sfx::SfxBus::new();
+      |                 ----^^^
+      |                 |
+      |                 help: remove this `mut`
+
+warning: unused variable: `sfx`
+     --> crates/firered-app/src/game.rs:43605:17
+      |
+43605 |             let mut sfx = crate::sfx::SfxBus::new();
+      |                 ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_sfx`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:43893:13
+      |
+43893 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:43893:13
+      |
+43893 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:45819:13
+      |
+45819 |         let mut g = game_on("CinnabarIsland_Gym", 24, 23);
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `cam_y`
+     --> crates/firered-app/src/game.rs:47298:13
+      |
+47298 |         let cam_y = g.camera.position.y.round() as i32;
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_cam_y`
+
+warning: unused variable: `cam_y`
+     --> crates/firered-app/src/game.rs:47319:13
+      |
+47319 |         let cam_y = g.camera.position.y.round() as i32;
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_cam_y`
+
+warning: unused variable: `parked`
+     --> crates/firered-app/src/game.rs:48583:20
+      |
+48583 |         let (tree, parked) = spawned((20, 10), true);
+      |                    ^^^^^^ help: if this is intentional, prefix it with an underscore: `_parked`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:49223:13
+      |
+49223 |         let mut run = ScriptRun {
+      |             ----^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `i`
+     --> crates/firered-app/src/game.rs:50376:13
+      |
+50376 |         for i in 0..40 {
+      |             ^ help: if this is intentional, prefix it with an underscore: `_i`
+
+warning: unused variable: `i`
+     --> crates/firered-app/src/game.rs:51637:13
+      |
+51637 |         for i in 0..3000 {
+      |             ^ help: if this is intentional, prefix it with an underscore: `_i`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:54365:13
+      |
+54365 |         let mut to_menu = |g: &mut FireRedGame| {
+      |             ----^^^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:56886:13
+      |
+56886 |         let mut advance = |g: &mut FireRedGame, input: &mut InputState, to: u32| {
+      |             ----^^^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:56981:13
+      |
+56981 |         let mut advance = |g: &mut FireRedGame, input: &mut InputState, to: u32| {
+      |             ----^^^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `party_len`
+     --> crates/firered-app/src/game.rs:57761:13
+      |
+57761 |         let party_len = g.party.len();
+      |             ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_party_len`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:59042:13
+      |
+59042 |         let mut type_key = |e: &mut NameEntry, row: i32, col: i32| {
+      |             ----^^^^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:62376:13
+      |
+62376 |         let mut g = game_on("PewterCity_PokemonCenter_1F", 13, 3);
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:62422:13
+      |
+62422 |         let mut g = talk_to_profile_woman(g);
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:62432:13
+      |
+62432 |         let mut g = game_on("PewterCity_PokemonCenter_1F", 13, 3);
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `i`
+     --> crates/firered-app/src/game.rs:66284:13
+      |
+66284 |         for i in 0..600 {
+      |             ^ help: if this is intentional, prefix it with an underscore: `_i`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:67137:13
+      |
+67137 |         let mut g = game_on("VictoryRoad_1F", 18, 16);
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:69780:13
+      |
+69780 |         let mut counter = 1 << (8 + 5);
+      |             ----^^^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `i`
+     --> crates/firered-app/src/game.rs:71462:13
+      |
+71462 |         for i in 0..1200 {
+      |             ^ help: if this is intentional, prefix it with an underscore: `_i`
+
+warning: unused variable: `blocked`
+     --> crates/firered-app/src/game.rs:76948:27
+      |
+76948 |         let (dir, button, blocked) = [
+      |                           ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_blocked`
+
+warning: unreachable pattern
+     --> crates/firered-app/src/game.rs:80211:31
+      |
+80209 | ...                   | crate::battle::MenuAction::BagGive(_)
+      |                         ------------------------------------- matches all the relevant values
+80210 | ...                   | crate::battle::MenuAction::BagRegister(_, _)
+80211 | ...                   | crate::battle::MenuAction::BagGive(_)
+      |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no value can reach this
+
+warning: unused variable: `trainer_name`
+     --> crates/firered-app/src/game.rs:79328:21
+      |
+79328 |                 let trainer_name = b.trainer_name.clone();
+      |                     ^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_trainer_name`
+
+warning: unused variable: `trainer_last_level`
+     --> crates/firered-app/src/game.rs:79329:21
+      |
+79329 |                 let trainer_last_level = b.trainer_last_level;
+      |                     ^^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_trainer_last_level`
+
+warning: unused variable: `vars`
+     --> crates/firered-app/src/game.rs:85195:5
+      |
+85195 |     vars: &firered_data::vars::VarStore,
+      |     ^^^^ help: if this is intentional, prefix it with an underscore: `_vars`
+
+warning: unused variable: `y`
+    --> crates/firered-app/src/move_anim.rs:2034:17
+     |
+2034 |                 y,
+     |                 ^ help: try ignoring the field: `y: _`
+
+warning: unused variable: `personality`
+   --> crates/firered-app/src/party_menu.rs:484:19
+    |
+484 |     for (species, personality, x, y, frame) in sprite_layer {
+    |                   ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_personality`
+
+warning: unused variable: `reel`
+    --> crates/firered-app/src/slot_machine.rs:2262:13
+     |
+2262 |         for reel in 0..NUM_REELS {
+     |             ^^^^ help: if this is intentional, prefix it with an underscore: `_reel`
+
+warning: unused variable: `i`
+    --> crates/firered-app/src/title.rs:2233:13
+     |
+2233 |         for i in 0..400i32 {
+     |             ^ help: if this is intentional, prefix it with an underscore: `_i`
+
+warning: type `battle::DexRegistration` is more private than the item `DexInfo::screen`
+     --> crates/firered-app/src/battle.rs:21498:5
+      |
+21498 |     pub screen: DexRegistration,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `DexInfo::screen` is reachable at visibility `pub`
+      |
+note: but type `battle::DexRegistration` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/battle.rs:21368:1
+      |
+21368 | pub(crate) struct DexRegistration {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `PartyPick` is more private than the item `battle::MenuAction::PartyPickChosen::0`
+     --> crates/firered-app/src/battle.rs:24204:21
+      |
+24204 |     PartyPickChosen(PartyPick, usize),
+      |                     ^^^^^^^^^ field `battle::MenuAction::PartyPickChosen::0` is reachable at visibility `pub`
+      |
+note: but type `PartyPick` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/battle.rs:24219:1
+      |
+24219 | pub(crate) enum PartyPick {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `game::NameEntry` is more private than the item `EggHatchScene::name_entry`
+    --> crates/firered-app/src/game.rs:1000:5
+     |
+1000 |     pub name_entry: Option<NameEntry>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `EggHatchScene::name_entry` is reachable at visibility `pub`
+     |
+note: but type `game::NameEntry` is only usable at visibility `pub(crate)`
+    --> crates/firered-app/src/game.rs:8353:1
+     |
+8353 | pub(crate) struct NameEntry {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `game::ChoiceAction` is more private than the item `game::CutsceneStep::Ask::1`
+     --> crates/firered-app/src/game.rs:12318:17
+      |
+12318 |     Ask(String, ChoiceAction),
+      |                 ^^^^^^^^^^^^ field `game::CutsceneStep::Ask::1` is reachable at visibility `pub(crate)`
+      |
+note: but type `game::ChoiceAction` is only usable at visibility `pub(self)`
+     --> crates/firered-app/src/game.rs:12391:1
+      |
+12391 | enum ChoiceAction {
+      | ^^^^^^^^^^^^^^^^^
+
+warning: type `game::PcMenu` is more private than the item `game::FireRedGame::pc_menu`
+     --> crates/firered-app/src/game.rs:13609:5
+      |
+13609 |     pub pc_menu: Option<PcMenu>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::pc_menu` is reachable at visibility `pub`
+      |
+note: but type `game::PcMenu` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:3490:1
+      |
+ 3490 | pub(crate) struct PcMenu {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `PrizeMenu` is more private than the item `game::FireRedGame::prize_menu`
+     --> crates/firered-app/src/game.rs:13616:5
+      |
+13616 |     pub prize_menu: Option<PrizeMenu>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::prize_menu` is reachable at visibility `pub`
+      |
+note: but type `PrizeMenu` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:11199:1
+      |
+11199 | pub(crate) struct PrizeMenu {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `CoinCounter` is more private than the item `game::FireRedGame::coin_counter`
+     --> crates/firered-app/src/game.rs:13618:5
+      |
+13618 |     pub coin_counter: Option<CoinCounter>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::coin_counter` is reachable at visibility `pub`
+      |
+note: but type `CoinCounter` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:11636:1
+      |
+11636 | pub(crate) struct CoinCounter {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `VendingMachine` is more private than the item `game::FireRedGame::vending`
+     --> crates/firered-app/src/game.rs:13620:5
+      |
+13620 |     pub vending: Option<VendingMachine>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::vending` is reachable at visibility `pub`
+      |
+note: but type `VendingMachine` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:11371:1
+      |
+11371 | pub(crate) struct VendingMachine {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `game::MovementTask` is more private than the item `game::FireRedGame::movements`
+     --> crates/firered-app/src/game.rs:13625:5
+      |
+13625 |     pub movements: Vec<MovementTask>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::movements` is reachable at visibility `pub`
+      |
+note: but type `game::MovementTask` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:11748:1
+      |
+11748 | pub(crate) struct MovementTask {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `Cutscene` is more private than the item `game::FireRedGame::cutscene`
+     --> crates/firered-app/src/game.rs:13645:5
+      |
+13645 |     pub cutscene: Option<Cutscene>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::cutscene` is reachable at visibility `pub`
+      |
+note: but type `Cutscene` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:12357:1
+      |
+12357 | pub(crate) struct Cutscene {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `LedgeHop` is more private than the item `game::FireRedGame::ledge_hop`
+     --> crates/firered-app/src/game.rs:13658:5
+      |
+13658 |     pub ledge_hop: Option<LedgeHop>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::ledge_hop` is reachable at visibility `pub`
+      |
+note: but type `LedgeHop` is only usable at visibility `pub(self)`
+     --> crates/firered-app/src/game.rs:85071:1
+      |
+85071 | struct LedgeHop {
+      | ^^^^^^^^^^^^^^^
+
+warning: type `SceneDoor` is more private than the item `game::FireRedGame::scene_door`
+     --> crates/firered-app/src/game.rs:13660:5
+      |
+13660 |     pub scene_door: Option<SceneDoor>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::scene_door` is reachable at visibility `pub`
+      |
+note: but type `SceneDoor` is only usable at visibility `pub(self)`
+     --> crates/firered-app/src/game.rs:85032:1
+      |
+85032 | struct SceneDoor {
+      | ^^^^^^^^^^^^^^^^
+
+warning: type `game::ScriptMultichoice` is more private than the item `game::FireRedGame::multichoice`
+     --> crates/firered-app/src/game.rs:13700:5
+      |
+13700 |     pub multichoice: Option<ScriptMultichoice>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::multichoice` is reachable at visibility `pub`
+      |
+note: but type `game::ScriptMultichoice` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:10368:1
+      |
+10368 | pub(crate) struct ScriptMultichoice {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `ThirstyGirl` is more private than the item `game::FireRedGame::thirsty_girl`
+     --> crates/firered-app/src/game.rs:13760:5
+      |
+13760 |     pub thirsty_girl: Option<ThirstyGirl>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::thirsty_girl` is reachable at visibility `pub`
+      |
+note: but type `ThirstyGirl` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:11491:1
+      |
+11491 | pub(crate) struct ThirstyGirl {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `PouchMenu` is more private than the item `game::FireRedGame::pouch`
+     --> crates/firered-app/src/game.rs:13769:5
+      |
+13769 |     pub pouch: Option<PouchMenu>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::pouch` is reachable at visibility `pub`
+      |
+note: but type `PouchMenu` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:10779:1
+      |
+10779 | pub(crate) struct PouchMenu {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `MailView` is more private than the item `game::FireRedGame::mail_view`
+     --> crates/firered-app/src/game.rs:13771:5
+      |
+13771 |     pub mail_view: Option<MailView>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::mail_view` is reachable at visibility `pub`
+      |
+note: but type `MailView` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:10646:1
+      |
+10646 | pub(crate) struct MailView {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `MailWrite` is more private than the item `game::FireRedGame::easy_chat`
+     --> crates/firered-app/src/game.rs:13773:5
+      |
+13773 |     pub easy_chat: Option<MailWrite>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::easy_chat` is reachable at visibility `pub`
+      |
+note: but type `MailWrite` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:10765:1
+      |
+10765 | pub(crate) struct MailWrite {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `game::CreditsScreen` is more private than the item `game::FireRedGame::credits`
+     --> crates/firered-app/src/game.rs:13786:5
+      |
+13786 |     pub credits: Option<CreditsScreen>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::credits` is reachable at visibility `pub`
+      |
+note: but type `game::CreditsScreen` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:5334:1
+      |
+ 5334 | pub(crate) struct CreditsScreen {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `DiplomaScreen` is more private than the item `game::FireRedGame::diploma`
+     --> crates/firered-app/src/game.rs:13840:5
+      |
+13840 |     pub diploma: Option<DiplomaScreen>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::diploma` is reachable at visibility `pub`
+      |
+note: but type `DiplomaScreen` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:5496:1
+      |
+ 5496 | pub(crate) struct DiplomaScreen {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `ElevatorMenu` is more private than the item `game::FireRedGame::elevator_menu`
+     --> crates/firered-app/src/game.rs:13843:5
+      |
+13843 |     pub elevator_menu: Option<ElevatorMenu>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::elevator_menu` is reachable at visibility `pub`
+      |
+note: but type `ElevatorMenu` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:9441:1
+      |
+ 9441 | pub(crate) struct ElevatorMenu {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `game::NameEntry` is more private than the item `game::FireRedGame::name_entry`
+     --> crates/firered-app/src/game.rs:13885:5
+      |
+13885 |     pub name_entry: Option<NameEntry>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::name_entry` is reachable at visibility `pub`
+      |
+note: but type `game::NameEntry` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:8353:1
+      |
+ 8353 | pub(crate) struct NameEntry {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `game::IntroScene` is more private than the item `game::FireRedGame::intro`
+     --> crates/firered-app/src/game.rs:13896:5
+      |
+13896 |     pub intro: Option<IntroScene>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::intro` is reachable at visibility `pub`
+      |
+note: but type `game::IntroScene` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:5752:1
+      |
+ 5752 | pub(crate) struct IntroScene {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `game::ShopMenu` is more private than the item `game::FireRedGame::shop`
+     --> crates/firered-app/src/game.rs:14064:5
+      |
+14064 |     pub shop: Option<ShopMenu>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::shop` is reachable at visibility `pub`
+      |
+note: but type `game::ShopMenu` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:9534:1
+      |
+ 9534 | pub(crate) struct ShopMenu {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `move_anim::HwFade` is more private than the item `move_anim::MoveAnim::hw_fade`
+    --> crates/firered-app/src/move_anim.rs:3786:5
+     |
+3786 |     pub hw_fade: Option<HwFade>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `move_anim::MoveAnim::hw_fade` is reachable at visibility `pub`
+     |
+note: but type `move_anim::HwFade` is only usable at visibility `pub(self)`
+    --> crates/firered-app/src/move_anim.rs:727:1
+     |
+ 727 | struct HwFade {
+     | ^^^^^^^^^^^^^
+
+warning: field `pp_restored_note` is never read
+    --> crates/firered-app/src/battle.rs:3457:5
+     |
+2909 | pub struct Battle {
+     |            ------ field in this struct
+...
+3457 |     pp_restored_note: Option<String>,
+     |     ^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `player_hp_shown` is never used
+     --> crates/firered-app/src/battle.rs:17224:8
+      |
+ 3597 | impl Battle {
+      | ----------- method in this implementation
+...
+17224 |     fn player_hp_shown(&self) -> u16 {
+      |        ^^^^^^^^^^^^^^^
+
+warning: function `blend_toward_white` is never used
+     --> crates/firered-app/src/battle.rs:21667:4
+      |
+21667 | fn blend_toward_white(fb: &mut FrameBuffer, y: u8) {
+      |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `blend_toward_black` is never used
+     --> crates/firered-app/src/battle.rs:21689:4
+      |
+21689 | fn blend_toward_black(fb: &mut FrameBuffer, y: u8) {
+      |    ^^^^^^^^^^^^^^^^^^
+
+warning: field `types` is never read
+     --> crates/firered-app/src/battle.rs:22234:9
+      |
+22230 | pub(crate) struct DexAreaPage<'a> {
+      |                   ----------- field in this struct
+...
+22234 |     pub types: &'a [String],
+      |         ^^^^^
+
+warning: constant `BERRY_POUCH_ICON` is never used
+     --> crates/firered-app/src/battle.rs:22975:18
+      |
+22975 | pub(crate) const BERRY_POUCH_ICON: (i32, i32) = (8, 131);
+      |                  ^^^^^^^^^^^^^^^^
+
+warning: constant `SCENE3_ENTRANCE_WHITE` is never used
+    --> crates/firered-app/src/boot.rs:1563:7
+     |
+1563 | const SCENE3_ENTRANCE_WHITE: u32 = 3;
+     |       ^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `SCENE3_RECOIL_SLIDE` is never used
+    --> crates/firered-app/src/boot.rs:1607:7
+     |
+1607 | const SCENE3_RECOIL_SLIDE: u32 = 13;
+     |       ^^^^^^^^^^^^^^^^^^^
+
+warning: function `blit_mon_blend` is never used
+    --> crates/firered-app/src/double_battle.rs:8436:4
+     |
+8436 | fn blit_mon_blend(fb: &mut FrameBuffer, art: &[u8], size: i32, ox: i32, oy: i32, blend: u32) {
+     |    ^^^^^^^^^^^^^^
+
+warning: function `set_moves` is never used
+     --> crates/firered-app/src/double_battle.rs:14881:8
+      |
+14881 |     fn set_moves(b: &mut DoubleBattle, slot: usize, moves: &[&str]) {
+      |        ^^^^^^^^^
+
+warning: method `next_random` is never used
+   --> crates/firered-app/src/evolution.rs:652:8
+    |
+650 | impl Anim {
+    | --------- method in this implementation
+651 |     /// `Random()` (src/random.c): the GBA LCG, its high half handed out.
+652 |     fn next_random(&mut self) -> u32 {
+    |        ^^^^^^^^^^^
+
+warning: method `fade_colour` is never used
+   --> crates/firered-app/src/game.rs:829:8
+    |
+751 | impl EvolutionScene {
+    | ------------------- method in this implementation
+...
+829 |     fn fade_colour(&self, c: Rgba, palette: u8, obj: bool) -> Rgba {
+    |        ^^^^^^^^^^^
+
+warning: function `blend_screen` is never used
+    --> crates/firered-app/src/game.rs:1582:4
+     |
+1582 | fn blend_screen(fb: &mut FrameBuffer, screen: &[u8], weight: u32) {
+     |    ^^^^^^^^^^^^
+
+warning: associated constants `FLY_FRAMES` and `RECALL` are never used
+    --> crates/firered-app/src/game.rs:6483:11
+     |
+6469 | impl Nidoran {
+     | ------------ associated constants in this implementation
+...
+6483 |     const FLY_FRAMES: u32 = 32;
+     |           ^^^^^^^^^^
+...
+6488 |     const RECALL: u32 = 0;
+     |           ^^^^^^
+
+warning: methods `debug_stage` and `debug_cursor` are never used
+     --> crates/firered-app/src/game.rs:11540:12
+      |
+11499 | impl ThirstyGirl {
+      | ---------------- methods in this implementation
+...
+11540 |     pub fn debug_stage(&self) -> &'static str {
+      |            ^^^^^^^^^^^
+...
+11545 |     pub fn debug_cursor(&self) -> usize {
+      |            ^^^^^^^^^^^^
+
+warning: methods `cursor` and `target` are never used
+     --> crates/firered-app/src/game.rs:11897:12
+      |
+11772 | impl MovementTask {
+      | ----------------- methods in this implementation
+...
+11897 |     pub fn cursor(&self) -> usize {
+      |            ^^^^^^
+...
+11902 |     pub fn target(&self) -> Option<usize> {
+      |            ^^^^^^
+
+warning: variant `Place` is never constructed
+     --> crates/firered-app/src/game.rs:12353:5
+      |
+12306 | pub(crate) enum CutsceneStep {
+      |                 ------------ variant in this enum
+...
+12353 |     Place { who: String, x: i32, y: i32, facing: Direction },
+      |     ^^^^^
+
+warning: method `remaining` is never used
+     --> crates/firered-app/src/game.rs:12364:12
+      |
+12362 | impl Cutscene {
+      | ------------- method in this implementation
+12363 |     #[cfg(test)]
+12364 |     pub fn remaining(&self) -> usize {
+      |            ^^^^^^^^^
+
+warning: variant `PlaySlots` is never constructed
+     --> crates/firered-app/src/game.rs:12421:5
+      |
+12391 | enum ChoiceAction {
+      |      ------------ variant in this enum
+...
+12421 |     PlaySlots,
+      |     ^^^^^^^^^
+
+warning: method `colors_at` is never used
+     --> crates/firered-app/src/game.rs:12769:8
+      |
+12667 | impl Dialogue {
+      | ------------- method in this implementation
+...
+12769 |     fn colors_at(&self, base: (u8, u8), at: usize) -> (u8, u8) {
+      |        ^^^^^^^^^
+
+warning: associated items `learn_cut`, `open_dex_entry`, and `NEW_GAME_HIDDEN` are never used
+     --> crates/firered-app/src/game.rs:15957:8
+      |
+14102 | impl FireRedGame {
+      | ---------------- associated items in this implementation
+...
+15957 |     fn learn_cut(&mut self) {
+      |        ^^^^^^^^^
+...
+16716 |     fn open_dex_entry(&mut self, species: &str) {
+      |        ^^^^^^^^^^^^^^
+...
+30664 |     const NEW_GAME_HIDDEN: &'static [&'static str] = &[
+      |           ^^^^^^^^^^^^^^^
+
+warning: variant `Cue` is never constructed
+     --> crates/firered-app/src/game.rs:84947:5
+      |
+84933 | enum ScriptWait {
+      |      ---------- variant in this enum
+...
+84947 |     Cue,
+      |     ^^^
+      |
+      = note: `ScriptWait` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: function `draw_latin_text` is never used
+     --> crates/firered-app/src/game.rs:85107:4
+      |
+85107 | fn draw_latin_text(fb: &mut FrameBuffer, text: &str, x: i32, y: i32) {
+      |    ^^^^^^^^^^^^^^^
+
+warning: function `dbg_miguel_press` is never used
+     --> crates/firered-app/src/game.rs:53526:8
+      |
+53526 |     fn dbg_miguel_press() {
+      |        ^^^^^^^^^^^^^^^^
+
+warning: function `elevator_dynamic_warp_roundtrip` is never used
+     --> crates/firered-app/src/game.rs:56178:8
+      |
+56178 |     fn elevator_dynamic_warp_roundtrip() {
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `finditem_runs_the_roms_own_pickup_scene` is never used
+     --> crates/firered-app/src/game.rs:62664:8
+      |
+62664 |     fn finditem_runs_the_roms_own_pickup_scene() {
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `brock_awards_tm39` is never used
+     --> crates/firered-app/src/game.rs:65154:8
+      |
+65154 |     fn brock_awards_tm39() {
+      |        ^^^^^^^^^^^^^^^^^
+
+warning: function `wild_mon_rolls_true_personality` is never used
+     --> crates/firered-app/src/game.rs:76082:8
+      |
+76082 |     fn wild_mon_rolls_true_personality() {
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `DOUBLE_CRY_ROAR` is never used
+   --> crates/firered-app/src/move_anim.rs:116:7
+    |
+116 | const DOUBLE_CRY_ROAR: i32 = 2;
+    |       ^^^^^^^^^^^^^^^
+
+warning: fields `lifetime`, `name`, and `default_lifetime` are never read
+    --> crates/firered-app/src/move_anim.rs:3701:5
+     |
+3698 | struct LiveTask {
+     |        -------- fields in this struct
+...
+3701 |     lifetime: u32,
+     |     ^^^^^^^^
+3702 |     /// The `createvisualtask` symbol this task came from.
+3703 |     name: String,
+     |     ^^^^
+3704 |     /// Its lifetime came from the declared fallback constant.
+3705 |     default_lifetime: bool,
+     |     ^^^^^^^^^^^^^^^^
+
+warning: `firered-app` (lib test) generated 184 warnings (run `cargo fix --lib -p firered-app --tests` to apply 118 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 31.41s
+     Running unittests src/lib.rs (firered/target/studio-audio-runtime/debug/deps/firered_app-0c75996f912d0aa0)
+
+running 685 tests
+test battle::tests569errata::dex_registration_runs_the_roms_beats ... ok
+test battle::tests569errata::the_registration_zoom_grows_out_of_the_name_plate ... ok
+test battle::studio_stat_target_tests::self_stat_boost_changes_its_user_not_the_opponent ... ok
+test battle::studio_stat_target_tests::self_boost_cap_uses_users_stages_and_bypasses_opponents_defenses ... ok
+test battle::tests569errata::a_mon_that_is_already_down_does_not_faint_again ... ok
+test battle::tests569::rain_dish_heals_before_leftovers ... ok
+test battle::tests569::leech_seed_precedes_poison_in_the_chain ... ok
+test battle::tests569::wish_pays_out_before_leftovers ... ok
+test battle::studio_stat_target_tests::enemy_self_boost_and_opponent_drop_keep_distinct_targets ... ok
+test battle::tests569errata::hidden_power_uses_the_attackers_ivs ... ok
+test battle::tests570::sketch_writes_the_move_back_to_the_party ... ok
+test battle::switch_hazard_entry_tests::enemy_switch_runs_survivor_entry_but_not_hazard_victim_entry ... ok
+test battle::tests569::poison_and_leftovers_follow_the_strike_order ... ok
+test battle::tests570::sleep_talk_picks_from_the_usable_slots ... ok
+test battle::tests569errata::wonder_guard_lets_status_moves_through ... ok
+test battle::tests570::assist_pulls_from_the_party_and_skips_the_user ... ok
+test battle::tests1076::herbs_clean_up_in_singles ... ok
+test battle::tests581::lock_on_and_charge_run_down_on_the_clock ... ok
+test battle::tests581::taunt_lapses_in_silence ... ok
+test battle::tests581::wrap_uproar_and_thrash_keep_their_chain_order ... ok
+test battle::tests581::wrap_bites_then_announces_the_escape ... ok
+test battle::switch_hazard_entry_tests::surviving_player_switch_runs_intimidate_after_each_spikes_bill ... ok
+test battle::tests581::disable_and_encore_announce_their_expiry ... ok
+test battle::tests581::items2_is_the_status_berrys_second_chance ... ok
+test battle::tests::a_battle_message_prints_at_the_roms_beat ... ok
+test battle::tests570::mimic_copies_last_move_with_capped_pp ... ok
+test battle::tests581::yawn_is_the_last_announcing_slot ... ok
+test battle::tests::a_failed_fake_out_prints_and_ends_its_beat ... ok
+test battle::tests::a_failed_trainer_teleport_prints_and_ends_its_beat ... ok
+test battle::tests::a_failed_spikes_prints_and_ends_its_beat ... ok
+test battle::tests::a_failed_snore_prints_and_ends_its_beat ... ok
+test battle::tests::a_felled_receiver_does_not_sap ... ok
+test battle::tests569errata::spikes_skip_flying_and_levitate ... ok
+test battle::tests::a_failed_sleep_talk_prints_and_ends_its_beat ... ok
+test battle::tests::a_foes_imprison_bars_only_what_the_foe_knows ... ok
+test battle::tests::a_mimic_copy_does_not_reach_the_party ... ok
+test battle::tests::a_failed_conversion_prints_and_ends_its_beat ... ok
+test battle::tests::a_failed_dream_eater_prints_and_ends_its_beat ... ok
+test battle::tests::a_failed_swallow_prints_and_ends_its_beat ... ok
+test battle::tests::a_missed_doom_desire_blast_plays_no_animation ... ok
+test battle::tests::a_failed_curse_prints_and_ends_its_beat ... ok
+test battle::tests::a_mirror_move_with_nothing_to_copy_prints_and_ends_its_beat ... ok
+test battle::tests1076::flavor_berries_heal_and_may_confuse_in_singles ... ok
+test battle::tests::a_second_future_sight_while_one_is_pending_fails ... ok
+test battle::tests::a_press_while_a_battle_message_types_prints_the_rest_of_it ... ok
+test battle::tests::a_second_strike_waits_for_the_first_animation ... ok
+test battle::tests::a_taunted_move_prints_without_a_strike ... ok
+test battle::tests::a_full_hp_heal_prints_and_ends_its_beat ... ok
+test battle::tests::a_substitute_eats_the_foes_stat_drop ... ok
+test battle::tests::a_weather_move_fails_on_its_own_weather ... ok
+test battle::tests::a_voluntary_switch_in_pays_for_the_spikes ... ok
+test battle::tests::a_loss_prints_the_roms_whiteout_pages ... ok
+test battle::tests::a_voluntary_switch_in_fires_intimidate_after_surviving_spikes ... ok
+test battle::tests::a_switch_in_clears_the_volatile_set ... ok
+test battle::tests::action_menu_cursor_follows_the_rom_bit_grid ... ok
+test battle::tests::a_step_beat_is_the_printers_own_time_plus_its_wait ... ok
+test battle::tests::ability_swaps ... ok
+test battle::tests::ai_item_budget_rule_skips_later_slots ... ok
+test battle::tests::ai_item_spends_the_turn_and_the_slot ... ok
+test battle::tests1076::pinch_berries_raise_their_stat_in_singles ... ok
+test battle::tests::ai_item_unknown_item_aborts_the_scan ... ok
+test battle::tests::ai_item_heal_thresholds_follow_should_use_item ... ok
+test battle::tests570::metronome_never_calls_a_forbidden_move ... ok
+test battle::tests::ai_move_limitations_gate ... ok
+test battle::tests::ai_item_x_stat_and_guard_spec_only_on_the_first_turn ... ok
+test battle::tests::a_move_with_nothing_to_work_on_prints_and_ends_its_beat ... ok
+test battle::tests::ai_check_bad_move_refuses_wasted_moves ... ok
+test battle::tests::ai_viability_drops_heals_at_high_hp ... ok
+test battle::tests::all_moves_dry_becomes_struggle ... ok
+test battle::tests::a_missed_future_sight_blast_plays_no_animation ... ok
+test battle::tests::amulet_coin_doubles_the_prize ... ok
+test battle::tests::ai_item_cure_messages_pick_the_lowest_bit ... ok
+test battle::tests::an_empty_assist_pool_prints_and_ends_its_beat ... ok
+test battle::tests::ai_switch_chains_fire ... ok
+test battle::tests::anim_alpha_blend_expands_its_operands_mgbas_way ... ok
+test battle::tests::an_encore_that_runs_out_of_pp_announces_itself ... ok
+test battle::tests::ai_try_to_faint_bonus_respects_the_gates ... ok
+test battle::tests::an_ability_guard_prints_and_ends_its_beat ... ok
+test battle::tests::an_enemy_switch_keeps_the_status_and_sheds_the_volatiles ... ok
+test battle::tests::an_already_armed_move_prints_and_ends_its_beat ... ok
+test battle::tests::attract_requires_opposite_gender ... ok
+test battle::tests::arena_trap_spares_flyers_and_levitators ... ok
+test battle::tests::badge_boosts_lift_only_the_players_side ... ok
+test battle::tests::any_fire_strike_thaws_in_singles ... ok
+test battle::tests::auto_switch_backup_carries_the_planned_slot ... ok
+test battle::tests::badge_boost_shows_up_in_damage ... ok
+test battle::tests::baton_pass_keeps_buffs ... ok
+test battle::tests::ball_throw_logs_decomp_sfx_order ... ok
+test battle::tests::battle_ether_targets_the_chosen_move ... ok
+test battle::tests::battle_draws_form_aware_sprites ... ok
+test battle::tests::battle_background_follows_the_terrain ... ok
+test battle::tests::battle_messages_print_the_nickname ... ok
+test battle::tests::armor_abilities_forbid_crits ... ok
+test battle::tests::beat_up_sums_party ... ok
+test battle::tests::ai_picks_randomly_among_the_unpenalised ... ok
+test battle::tests::battle_screen_draws_the_rom_chrome ... ok
+test battle::tests::bide_charges_then_returns ... ok
+test battle::tests::bide_with_no_energy_fails ... ok
+test battle::tests::berry_juice_heals_twenty_at_half_hp ... ok
+test battle::tests::bide_banks_recoil_and_residual_damage ... ok
+test battle::tests::bounce_ignores_volatile_gates ... ok
+test battle::tests::bide_ignores_damage_eaten_by_a_substitute ... ok
+test battle::tests::blocked_moves_still_cost_pp ... ok
+test battle::tests::chargeup_family ... ok
+test battle::tests::breakout_messages_match_the_shake_table ... ok
+test battle::tests581::endturn_order_rerolls_a_speed_tie ... ok
+test battle::tests::camouflage_matches_terrain_type ... ok
+test battle::tests::charge_revenge_fakeout ... ok
+test battle::tests::color_change_reads_the_dynamic_type_in_singles ... ok
+test battle::tests::color_change_retypes_the_bearer ... ok
+test battle::tests::cloud_nine_suppresses_every_weather_effect ... ok
+test battle::tests::choice_band_boosts_and_locks ... ok
+test battle::tests::conditional_ball_bonuses_match_decomp ... ok
+test battle::tests::conversion_takes_foe_types ... ok
+test battle::tests::conversion2_takes_resistant_type ... ok
+test battle::tests::counter_reflects_double ... ok
+test battle::tests::curse_and_wish ... ok
+test battle::tests::damp_stops_explosion ... ok
+test battle::tests::disable_and_encore ... ok
+test battle::tests::audit_family_fixes ... ok
+test battle::tests::early_bird_burns_two_sleep_turns ... ok
+test battle::tests::emergence_grows_and_climbs_like_the_rom ... ok
+test battle::tests::ai_damage_estimates_roll ... ok
+test battle::tests::endure_survives_lethal_hit ... ok
+test battle::tests::disable_encore_and_spite_read_the_used_move ... ok
+test battle::tests::a_sprite_ranked_behind_the_foes_picture_is_covered_by_it ... ok
+test battle::tests::enemy_spikes_walk_pays_the_exp_of_the_mon_its_bill_takes ... ok
+test battle::tests::entry_weather_abilities_fill_the_field ... ok
+test battle::tests::eruption_scales_with_hp ... ok
+test battle::tests::exp_bar_at_rest_is_done_at_once ... ok
+test battle::tests::exp_bar_holds_thirteen_frames_then_crawls_a_pixel_a_frame ... ok
+test battle::tests::entry_weather_never_runs_out ... ok
+test battle::tests::exp_bar_is_not_skippable ... ok
+test battle::tests::enemy_spikes_walk_bills_the_queue_until_a_survivor_steps_in ... ok
+test battle::tests::exp_share_award_moves_no_bar ... ok
+test battle::tests::explosion_faints_attacker ... ok
+test battle::tests::faint_auto_switch_clears_the_menu_cursors ... ok
+test battle::tests::finish_drops_friendship_on_faint ... ok
+test battle::tests::fire_hit_thaws_frozen_foe ... ok
+test battle::tests::confusion_and_own_tempo ... ok
+test battle::tests::ai_viability_nudges_follow_the_scripts ... ok
+test battle::tests::fixed_damage_family ... ok
+test battle::tests::flail_scales_with_hp ... ok
+test battle::tests::fly_evades_then_strikes ... ok
+test battle::tests::flash_fire_absorbs_and_boosts ... ok
+test battle::tests::cute_charm_rolls_one_in_three ... ok
+test battle::tests::effect_spore_rolls_one_in_ten_then_the_and_three_loop ... ok
+test battle::tests::focus_energy_move_sets_flag ... ok
+test battle::tests::focus_punch_and_recycle ... ok
+test battle::tests::foresight_cancels_the_marked_evasion_in_singles ... ok
+test battle::tests::ai_cv_family_two_fixed_scores ... ok
+test battle::tests::foresight_lets_normal_moves_hit_ghosts_in_singles ... ok
+test battle::tests::future_sight_strikes_late ... ok
+test battle::tests::gfx_less_templates_are_utilities ... ok
+test battle::tests::friendship_and_weight_dynamic_power ... ok
+test battle::tests::guard_spec_shrouds_in_mist ... ok
+test battle::tests::foe_send_out_is_a_static_ball_that_pops_open ... ok
+test battle::tests::full_heal_cures_any_battle_status ... ok
+test battle::tests::grudge_and_destiny_bond ... ok
+test battle::tests::gust_family_strikes_semi_invulnerable ... ok
+test battle::tests::healthbox_entry_slide_matches_the_rom_frames ... ok
+test battle::tests::heal_bell_cures_the_whole_side ... ok
+test battle::tests::held_berries_auto_consume ... ok
+test battle::tests::compound_eyes_never_misses_tackle ... ok
+test battle::tests::hp_bar_uses_the_rom_element_colours ... ok
+test battle::tests::imprison_bars_shared_moves ... ok
+test battle::tests::ai_switch_picks_the_counter ... ok
+test battle::tests::hidden_power_reads_its_iv_type_in_singles ... ok
+test battle::tests::immunity_and_sports_read_the_dynamic_type ... ok
+test battle::tests::held_type_boost_moves ... ok
+test battle::tests::held_species_items ... ok
+test battle::tests::intimidate_lowers_enemy_attack ... ok
+test battle::tests::leech_seed_ignores_grass ... ok
+test battle::tests::leppa_restores_pp ... ok
+test battle::tests::level_up_frame_dump ... ignored
+test battle::tests::leftovers_heal_each_turn ... ok
+test battle::tests::levitate_is_immune_to_ground ... ok
+test battle::tests::level_up_box_shows_the_roms_own_rows ... ok
+test battle::tests::intimidate_drops_attack_on_every_entry ... ok
+test battle::tests::leech_seed_drains_between_sides ... ok
+test battle::tests::lowering_the_foes_stats_pages_the_oak_lesson ... ok
+test battle::tests::liquid_ooze_punishes_the_leech_seed_planter ... ok
+test battle::tests::liquid_ooze_reverses_the_drain ... ok
+test battle::tests::magnitude_carries_its_power_and_prints_the_strength_line ... ok
+test battle::tests::menu_switch_replaces_active ... ok
+test battle::tests::master_ball_always_catches ... ok
+test battle::tests::mean_look_and_foresight ... ok
+test battle::tests::memento_behind_a_doll_still_faints ... ok
+test battle::tests::mirror_coat_reflects_special ... ok
+test battle::tests::mirror_move_copies ... ok
+test battle::tests::mirror_move_rejects_unflagged_moves ... ok
+test battle::tests::mimic_and_rapid_spin ... ok
+test battle::tests::moonlight_weather_scaling ... ok
+test battle::tests::move_effect_specials_four ... ok
+test battle::tests::move_effect_multipliers ... ok
+test battle::tests::move_list_cursor_follows_the_rom_bit_grid ... ok
+test battle::tests::multi_boost_family ... ok
+test battle::tests::natural_cure_on_switch_out ... ok
+test battle::tests::nature_power_and_secret_power_follow_terrain ... ok
+test battle::tests::oblivious_blocks_attract ... ok
+test battle::tests::cute_charm_needs_opposite_genders ... ok
+test battle::tests::party_tray_balls_follow_the_party ... ok
+test battle::tests::party_tray_blends_with_the_background_not_the_sprite_layer ... ok
+test battle::tests::party_tray_draws_at_the_rom_coordinates ... ok
+test battle::tests::party_tray_timeline_matches_the_rom_frames ... ok
+test battle::tests::focus_band_survives_rarely ... ok
+test battle::tests::perish_song_countdown ... ok
+test battle::tests::perish_walks_a_doomed_switch_in_onto_the_next_queued_mon ... ok
+test battle::tests::player_back_pic_slides_in_and_stays_in_safari ... ok
+test battle::tests::plan_turn_crit_doubles_damage ... ok
+test battle::tests::player_exp_bar_follows_the_level_range ... ok
+test battle::tests::player_pursuit_intercepts_enemy_switch_once_before_entry_effects ... ok
+test battle::tests::player_pursuit_knockout_keeps_planned_enemy_replacement ... ok
+test battle::tests::player_pursuit_obeys_selected_move_locks_and_sleep_intercept_gate ... ok
+test battle::tests::player_send_out_ball_arc_follows_the_rom ... ok
+test battle::tests::player_side_bounce_follows_do_bounce_effect ... ok
+test battle::tests::player_pursuit_switch_in_spikes_can_finish_the_trainer ... ok
+test battle::tests::poke_doll_flees_instead_of_capturing ... ok
+test battle::tests::potion_on_full_hp_is_kept ... ok
+test battle::tests::player_throw_emerges_then_materialises ... ok
+test battle::tests::pressure_doubles_pp_cost ... ok
+test battle::tests::multi_strike_family ... ok
+test battle::tests::metronome_randomizes ... ok
+test battle::tests::protect_lets_status_through ... ok
+test battle::tests::protect_shields_one_turn ... ok
+test battle::tests::pursuit_hits_outgoing_switch ... ok
+test battle::tests::focus_band_is_not_consumed_by_its_save ... ok
+test battle::tests::pursuit_interception_cannot_follow_enemy_item_use ... ok
+test battle::tests::magnitude_and_psywave ... ok
+test battle::tests::pursuit_interception_knockout_does_not_switch_twice ... ok
+test battle::tests::pursuit_interception_sleep_uses_ordinary_post_switch_action ... ok
+test battle::tests::rain_dish_heals_in_rain ... ok
+test battle::tests::rampage_locks_and_confuses ... ok
+test battle::tests::recharge_skips_next_turn ... ok
+test battle::tests::protect_halves_on_consecutive_use ... ok
+test battle::tests::recoil_and_absorb ... ok
+test battle::tests::recover_heals_half_max ... ok
+test battle::tests::rest_heals_and_sleeps ... ok
+test battle::tests::refresh_ingrain_sleeptalk ... ok
+test battle::tests::pursuit_interception_bills_pp_and_ignores_accuracy_and_paralysis ... ok
+test battle::tests::roar_walks_a_doomed_switch_in_onto_the_next_queued_mon ... ok
+test battle::tests::rough_skin_hurts_contact_attackers ... ok
+test battle::tests::roar_scares_out ... ok
+test battle::tests::present_nightmare_teleport ... ok
+test battle::tests::safari_frame_dump ... ignored
+test battle::tests::rock_head_skips_recoil ... ok
+test battle::tests::rollout_escalates_consecutive_uses ... ok
+test battle::tests::sand_attack_lowers_enemy_accuracy_stage ... ok
+test battle::tests::safari_battle_draws_the_safari_healthbox ... ok
+test battle::tests::sand_veil_shrugs_off_the_sandstorm ... ok
+test battle::tests::run_tries_are_battle_scoped_and_only_the_roll_spends_one ... ok
+test battle::tests::self_down_hits ... ok
+test battle::tests::screens_halve_hits ... ok
+test battle::tests::ohko_hits_are_lethal ... ok
+test battle::tests::priority_and_flinch ... ok
+test battle::tests::shared_enemy_action_uses_recovery_effect_and_pp ... ok
+test battle::tests::shared_enemy_action_item_turn_ticks_residuals_and_clears_shields ... ok
+test battle::tests::ai_switch_gates_hold ... ok
+test battle::tests::shared_enemy_action_switch_targets_incoming_mon ... ok
+test battle::tests::sea_incense_and_metal_powder_hold_items ... ok
+test battle::tests::shield_dust_swallows_secondaries ... ok
+test battle::tests::shiny_odds_match_frlg ... ok
+test battle::tests::snatch_does_not_spend_snatcher_pp ... ok
+test battle::tests::snatch_steals_status ... ok
+test battle::tests::shiny_enemy_uses_its_palette ... ok
+test battle::tests::solar_beam_charges_outside_sun ... ok
+test battle::tests::soundproof_blocks_sound_moves ... ok
+test battle::tests::speed_boost_climbs ... ok
+test battle::tests::snore_and_side_shields ... ok
+test battle::tests::solar_beam_is_halved_outside_the_sun ... ok
+test battle::tests::spikes_bill_walks_a_doomed_backup_onto_the_next_standing_mon ... ok
+test battle::tests::spikes_bill_wiping_the_party_announces_its_last_walker ... ok
+test battle::tests::spikes_prick_switch_ins ... ok
+test battle::tests::spikes_stack_three_layers ... ok
+test battle::tests::spikes_two_layers_bill_a_sixth ... ok
+test battle::tests::splash_during_voluntary_switch_cannot_faint_the_outgoing_mon ... ok
+test battle::tests::spikes_skip_a_floating_switch_in_without_a_line ... ok
+test battle::tests::sport_halvers ... ok
+test battle::tests::stat_hit_family ... ok
+test battle::tests::status_condition_draws_the_badge_art ... ok
+test battle::tests::stat_drop_abilities_guard_their_stats ... ok
+test battle::tests::status_type_immunity_blocks_toxic_on_steel ... ok
+test battle::tests::stockpile_family ... ok
+test battle::tests::shared_enemy_action_honors_encore_and_choice_on_switch_and_bag_turns ... ok
+test battle::tests::substitute_absorbs_and_blocks ... ok
+test battle::tests::speed_ties_flip_a_coin ... ok
+test battle::tests::suction_cups_blocks_roar ... ok
+test battle::tests::move_effect_pp_sleep_lock ... ok
+test battle::tests::swagger_confuses_and_raises_attack ... ok
+test battle::tests::switch_in_clears_the_menu_cursors ... ok
+test battle::tests::switch_menu_a_sends_the_picked_mon_in ... ok
+test battle::tests::switch_menu_cursor_walks_the_single_layout ... ok
+test battle::tests::switching_out_keeps_the_spent_pp ... ok
+test battle::tests::switch_menu_draws_the_party_screen ... ok
+test battle::tests::synchronize_mirrors_status ... ok
+test battle::tests::terrain_blit_uses_the_margin_then_clamps ... ok
+test battle::tests::teeter_dance_confuses_both ... ok
+test battle::tests::the_attack_line_names_only_the_move ... ok
+test battle::tests::the_attack_line_types_before_the_animation ... ok
+test battle::tests::taunt_and_fury_cutter ... ok
+test battle::tests::shed_skin_cures_status_randomly ... ok
+test battle::tests::the_battle_end_prints_the_roms_own_last_box ... ok
+test battle::tests::the_auto_switch_fires_intimidate_after_surviving_spikes ... ok
+test battle::tests::the_battle_printer_follows_the_option_speed ... ok
+test battle::tests::the_bursts_particles_hold_the_frame_the_roms_machine_repeats ... ok
+test battle::tests::the_battle_queues_its_cues_in_the_bus_shape ... ok
+test battle::tests::the_battle_writes_the_roms_move_names ... ok
+test battle::tests::the_doom_desire_landing_plays_its_label_anim ... ok
+test battle::tests::the_end_turn_heals_before_it_poisons ... ok
+test battle::tests::the_delayed_future_sight_faints_the_mon_it_drops ... ok
+test battle::tests::the_field_pass_announces_the_weather_each_turn ... ok
+test battle::tests::the_foe_bides_and_strikes_back ... ok
+test battle::tests::serene_grace_doubles_the_rider_chance ... ok
+test battle::tests::the_foes_choice_band_locks_its_ai_pick ... ok
+test battle::tests::the_foes_doom_desire_landing_carries_the_mirrored_cast ... ok
+test battle::tests::the_foes_heal_bell_cures_its_bench ... ok
+test battle::tests::the_future_attack_damage_stops_before_typecalc ... ok
+test battle::tests::the_foes_name_wears_the_rom_prefix ... ok
+test battle::tests::the_foe_sprite_tilts_with_the_rotation_one_frame_late ... ok
+test battle::tests::the_future_sight_landing_plays_its_own_label_anim ... ok
+test battle::tests::the_future_sight_blast_is_the_use_time_damage ... ok
+test battle::tests::the_future_sight_lands_on_its_third_turn_end ... ok
+test battle::tests::the_low_hp_beep_loops_until_the_bar_leaves_the_red ... ok
+test battle::tests::the_last_ball_that_breaks_ends_the_visit ... ok
+test battle::tests::exp_gain_walks_the_bar_through_a_level_up ... ok
+test battle::tests::the_oak_page_runs_the_roms_own_timeline ... ok
+test battle::tests::the_party_tray_plays_its_own_cues ... ok
+test battle::tests::the_player_send_out_rings_its_cues_on_the_pose_and_the_pop ... ok
+test battle::tests::the_party_screens_heal_crawls_a_point_a_frame ... ok
+test battle::tests::the_safari_flee_table_is_the_ais_own ... ok
+test battle::tests::the_result_line_waits_for_the_animation ... ok
+test battle::tests::static_paralyses_contact_attackers ... ok
+test battle::tests::the_screens_announce_their_expiry ... ok
+test battle::tests::the_shielded_foe_names_itself_with_its_prefix ... ok
+test battle::tests::the_switch_in_ability_line_is_a_box_before_the_menu ... ok
+test battle::tests::the_sleep_berries_clear_the_nightmare ... ok
+test battle::tests::the_player_sprite_rides_the_battler_shake ... ok
+test battle::tests::the_wild_mon_watches_or_flees_after_the_ball ... ok
+test battle::tests::the_trainer_slides_back_in_for_the_win ... ok
+test battle::tests::the_foe_sprite_rides_the_vertical_shake_one_frame_late ... ok
+test battle::tests::sand_veil_hides_in_a_sandstorm ... ok
+test battle::tests::torment_blocks_repeat ... ok
+test battle::tests::tickle_payday_hiddenpower ... ok
+test battle::tests::trace_copies_the_foe_ability ... ok
+test battle::tests::trainer_battle_blocks_balls_without_consuming ... ok
+test battle::tests::toxic_thief_knockoff ... ok
+test battle::tests::transform_copies_the_target ... ok
+test battle::tests::trainer_intro_shows_the_portrait_instead_of_the_mon ... ok
+test battle::tests::trap_binds_and_drains ... ok
+test battle::tests::trick_swaps_items ... ok
+test battle::tests::tri_attack_and_poison_fang_secondaries ... ok
+test battle::tests::trapping_moves_refuse_the_run_and_the_recall ... ok
+test battle::tests::truant_switch_in_starts_with_an_action ... ok
+test battle::tests::truant_clock_advances_on_sleep_and_bag_turns ... ok
+test battle::tests::sturdy_blocks_one_hit_ko_moves ... ok
+test battle::tests::twineedle_hits_twice_and_poisons ... ok
+test battle::tests::try_switch_api ... ok
+test battle::tests::truant_acts_every_other_turn ... ok
+test battle::tests::water_absorb_heals_quarter ... ok
+test battle::tests::voluntary_switch_runs_residuals_and_turn_counter_once ... ok
+test battle::tests::uproar_and_rage ... ok
+test battle::tests::vital_throw_acts_last ... ok
+test battle::tests::weather_rain_and_sandstorm ... ok
+test battle::tests::weather_ball_retypes_with_the_weather ... ok
+test battle::tests::wonder_guard_sheds_nonsupereffective ... ok
+test battle::tests::weather_ball_takes_the_weather_boost_in_singles ... ok
+test battle::tests::weatherball_brick_magiccoat ... ok
+test battle::tests_studio_delayed_attacks::ended_battle_does_not_tick_or_land_a_pending_future_attack ... ok
+test battle::tests::yawn_and_memento ... ok
+test battle::tests::weather_abilities_double_speed ... ok
+test battle::tests_studio_multi_hit::healthbox_plays_both_hit_endpoints_and_announces_the_move_once ... ok
+test battle::tests_studio_multi_hit::two_real_strikes_spend_once_and_cross_the_substitute_boundary ... ok
+test battle::trainer_card_palette_regression::earned_badges_and_stars_are_visible_at_bg_coordinates ... ok
+test double_battle::animation::tests::action_background_takes_precedence_over_a_lingering_intro_flash ... ok
+test battle::tests::the_terrain_field_rides_the_vertical_scroll ... ok
+test battle::trainer_card_palette_regression::both_genders_render_all_card_variants ... ok
+test battle::tests::substitute_blocks_single_hit_riders_and_damage_counters_in_both_directions ... ok
+test double_battle::animation::tests::disabled_animation_setting_pages_without_spawning_or_sound ... ok
+test double_battle::animation::tests::real_turn_cues_gate_pages_play_sound_and_restore_background ... ok
+test battle::tests_studio_delayed_attacks::future_attack_can_be_cast_directly_on_a_dark_target ... ok
+test battle::tests_studio_delayed_attacks::native_future_landing_respects_endure_at_one_hp ... ok
+test battle::tests_studio_delayed_attacks::opposing_future_attacks_keep_independent_target_positions ... ok
+test double_battle::status_label_visibility::all_four_status_badges_keep_their_complete_three_tiles ... ok
+test double_battle::animation::tests::protected_hit_has_no_animation_and_follow_me_keeps_redirected_target ... ok
+test double_battle::tests1076::choice_band_locks_the_doubles_move ... ok
+test double_battle::tests1076::flavor_berries_heal_and_may_confuse_in_doubles ... ok
+test double_battle::tests1076::leppa_restores_a_doubles_pp ... ok
+test double_battle::tests1077::amulet_coin_doubles_the_prize_in_doubles ... ok
+test double_battle::tests1076::sleep_berries_clear_the_doubles_nightmare ... ok
+test double_battle::tests1076::weather_ball_retypes_in_doubles ... ok
+test double_battle::tests1076::herbs_clean_up_in_doubles ... ok
+test battle::tests::thunder_weather_accuracy ... ok
+test double_battle::tests320::manual_switch_consumes_turn_and_writes_back ... ok
+test double_battle::tests1077::berry_juice_heals_in_doubles ... ok
+test battle::tests::the_contact_status_abilities_roll_one_in_three ... ok
+test double_battle::tests320::status_moves_honor_type_immunity ... ok
+test double_battle::tests325::bench_picking_queues_the_switch ... ok
+test double_battle::tests320::surf_sweeps_both_foes_without_ally ... ok
+test double_battle::tests325::bench_picking_opens_the_party_screen ... ok
+test double_battle::tests325::capture_doubles_screens ... ignored
+test double_battle::tests325::box_carries_the_prompt_and_the_pages ... ok
+test double_battle::tests325::intimidate_cuts_both_foes_on_entry ... ok
+test double_battle::tests325::action_menu_window_covers_the_message_boxes_right_end ... ok
+test double_battle::tests325::knockout_floor_uses_the_full_team ... ok
+test double_battle::tests325::leftovers_and_berry_hold_effects ... ok
+test double_battle::tests325::boxes_slide_in_with_the_rom_timing ... ok
+test double_battle::tests325::field_draws_four_battlers_at_the_doubles_coordinates ... ok
+test double_battle::tests325::levitate_blocks_earthquake ... ok
+test double_battle::tests325::move_list_opens_the_rom_windows ... ok
+test double_battle::tests1076::pinch_berries_raise_their_stat_in_doubles ... ok
+test double_battle::tests325::target_picking_blinks_the_chosen_foe ... ok
+test double_battle::tests325::target_picking_follows_the_roms_rules ... ok
+test double_battle::tests325::the_doubles_end_turn_heals_before_it_poisons ... ok
+test double_battle::tests325::the_foes_double_send_out_is_a_static_ball ... ok
+test double_battle::tests325::the_send_out_throws_and_materialises ... ok
+test double_battle::tests325::the_send_out_pages_before_the_menu ... ok
+test double_battle::tests327::stat_down_effects_apply ... ok
+test double_battle::tests327::recover_heals_half ... ok
+test double_battle::tests328::mean_look_blocks_switching ... ok
+test double_battle::tests328::confusion_inflicts_and_self_hits ... ok
+test double_battle::tests328::wrap_binds_and_chips ... ok
+test double_battle::tests325::message_box_uses_the_rom_frame ... ok
+test double_battle::tests329::charge_doubles_next_electric ... ok
+test double_battle::tests330::counter_reflects_physical ... ok
+test double_battle::tests329::dream_eater_gates_on_sleep ... ok
+test double_battle::tests330::attract_sets_infatuation ... ok
+test double_battle::tests330::chargeup_prepares_then_releases ... ok
+test double_battle::tests330::rampage_locks_then_confuses ... ok
+test double_battle::tests331::rollout_doubles_consecutively ... ok
+test double_battle::tests331::fury_cutter_counts_climb ... ok
+test double_battle::tests331::flail_scales_with_missing_hp ... ok
+test double_battle::tests333::bide_absorbs_then_releases_double ... ok
+test double_battle::tests333::bide_with_no_energy_fails_in_doubles ... ok
+test battle::tests::ability_damage_mods ... ok
+test double_battle::tests343::disable_blocks_last_move ... ok
+test double_battle::tests343::encore_forces_repeat ... ok
+test double_battle::tests343::taunt_blocks_status_moves ... ok
+test double_battle::tests343::torment_blocks_repeats ... ok
+test double_battle::tests343::double_encore_refuses_its_gates ... ok
+test battle::tests::evasion_items_shave_the_accuracy ... ok
+test double_battle::tests343::volatile_timers_announce_their_expiry ... ok
+test double_battle::tests344::bounce_ignores_volatile_gates ... ok
+test double_battle::tests344::imprison_bars_shared_move ... ok
+test double_battle::tests344::magic_coat_bounces_status ... ok
+test double_battle::tests344::imprison_only_bars_shared_moves ... ok
+test double_battle::tests344::snatch_does_not_spend_snatcher_pp ... ok
+test double_battle::tests354::a_felled_planter_does_not_sap ... ok
+test double_battle::tests344::snatch_steals_foe_move ... ok
+test double_battle::tests354::an_encore_that_runs_out_of_pp_announces_itself_in_doubles ... ok
+test double_battle::tests354::multi_stat_effects_resolve ... ok
+test double_battle::tests1077::sea_incense_boosts_water_in_doubles ... ok
+test double_battle::tests354::special_stat_effects_resolve ... ok
+test battle::tests::kings_rock_needs_the_move_flag ... ok
+test double_battle::tests354::speed_boost_climbs_in_doubles ... ok
+test double_battle::tests354::transform_copies_in_doubles ... ok
+test double_battle::tests354::terrain_effects_in_doubles ... ok
+test double_battle::tests354::the_weather_spares_its_immune_types ... ok
+test double_battle::tests354::twineedle_strikes_twice_in_doubles ... ok
+test double_battle::tests354::weather_applies_in_doubles ... ok
+test double_battle::tests515::earthquake_ally_takes_the_full_roll ... ok
+test double_battle::tests515::earthquake_sweeps_the_ally_between_the_foes ... ok
+test double_battle::tests354::damage_spread_applies_in_doubles ... ok
+test double_battle::tests515::lightning_rod_draws_electric_moves ... ok
+test battle::tests::exp_bar_matches_the_roms_own_frames ... ok
+test double_battle::tests515::follow_me_lures_the_foes_off_the_partner ... ok
+test double_battle::tests515::target_both_halves_with_two_foes_up ... ok
+test double_battle::tests515::target_both_halving_lifts_once_a_foe_falls ... ok
+test double_battle::tests515::teeter_dance_confuses_the_ally_too ... ok
+test double_battle::tests516::effect_id_self_boosts_apply ... ok
+test double_battle::tests516::haze_clears_the_whole_field ... ok
+test double_battle::tests516::heal_bell_cures_the_whole_side ... ok
+test double_battle::tests516::heal_bell_skips_soundproof_members_in_doubles ... ok
+test battle::tests::trainer_mons_are_never_shiny ... ok
+test double_battle::tests516::mist_blocks_side_stat_drops ... ok
+test double_battle::tests320::critical_hits_double_damage ... ok
+test double_battle::tests516::protect_shields_only_its_bearer ... ok
+test double_battle::tests516::light_screen_softens_special_hits_only ... ok
+test double_battle::tests515::ai_elects_its_target_by_coin_flip ... ok
+test double_battle::tests515::random_target_moves_roll_between_the_foes ... ok
+test double_battle::tests516::substitute_soaks_hits_then_breaks ... ok
+test double_battle::tests526::color_change_retypes_the_struck_battler ... ok
+test double_battle::tests516::status_family_is_effect_driven ... ok
+test double_battle::tests526::rough_skin_bills_the_contact_attacker ... ok
+test double_battle::tests526b::doubles_spikes_walk_a_dragged_battler_that_dies_on_the_way_in ... ok
+test double_battle::tests343::double_encore_lasts_three_to_six_turns ... ok
+test double_battle::tests526b::doubles_spikes_walk_the_enemy_bench_until_a_survivor_steps_in ... ok
+test double_battle::tests526b::doubles_spikes_walk_the_player_bench_until_a_survivor_steps_in ... ok
+test double_battle::tests343::double_spite_takes_two_to_five_pp ... ok
+test double_battle::tests526b::ingrain_heals_and_roots_the_user ... ok
+test double_battle::tests516::safeguard_covers_the_whole_side ... ok
+test double_battle::tests343::double_disable_lasts_two_to_five_turns ... ok
+test double_battle::tests526b::leech_seed_drains_into_the_seeder ... ok
+test double_battle::tests526b::mud_sport_halves_electric_power_field_wide ... ok
+test double_battle::tests526b::spikes_stack_and_bill_switch_ins ... ok
+test double_battle::tests526b::wish_pays_out_two_turns_later ... ok
+test double_battle::tests526c::flatter_boosts_special_attack_and_confuses ... ok
+test double_battle::tests526b::roar_force_switches_with_the_doubles_gate ... ok
+test double_battle::tests329::always_hit_never_misses ... ok
+test double_battle::tests526c::foresight_ignores_the_marked_evasion ... ok
+test double_battle::tests526c::memento_lowers_and_sacrifices_the_user ... ok
+test double_battle::tests526c::psych_up_copies_the_targets_stages ... ok
+test double_battle::tests526b::yawn_sleeps_later_and_weather_heals_scale ... ok
+test double_battle::tests526c::role_play_spite_and_teleport ... ok
+test double_battle::tests526b::water_sport_halves_fire_power ... ok
+test double_battle::tests527::synchronize_reflects_the_right_statuses ... ok
+test double_battle::tests527::truant_clock_advances_when_asleep ... ok
+test double_battle::tests527::truant_acts_every_other_turn ... ok
+test double_battle::tests527b::synchronize_downgrades_toxic ... ok
+test double_battle::tests516::sing_rolls_its_own_accuracy ... ok
+test double_battle::tests527::truant_switch_and_faint_replacements_start_with_an_action ... ok
+test double_battle::tests354::badge_boosts_apply_in_doubles ... ok
+test double_battle::tests527b::foresight_lets_normal_moves_hit_ghosts ... ok
+test double_battle::tests527c::curse_ghost_and_mundane_paths ... ok
+test double_battle::tests527b::toxic_damage_climbs_and_resets_on_switch ... ok
+test double_battle::tests516::protect_decays_across_consecutive_uses ... ok
+test double_battle::tests527c::grudge_and_destiny_bond ... ok
+test double_battle::tests527c::nightmare_haunts_only_the_sleeping ... ok
+test double_battle::tests527d::perish_song_fuses_the_whole_field ... ok
+test double_battle::tests535::the_four_battlers_stand_on_the_doubles_anchors ... ok
+test double_battle::tests535::the_four_boxes_stand_at_the_doubles_centres ... ok
+test double_battle::tests535::both_sides_draw_a_six_ball_party_tray ... ok
+test double_battle::tests535::the_player_and_foe_nickname_level_and_badge_slots_differ ... ok
+test double_battle::tests535::the_players_boxes_inset_their_slots_by_eight_pixels ... ok
+test double_battle::tests527c::belly_drum_pain_split_stockpile_and_echoes ... ok
+test double_battle::tests535::the_trays_count_actives_then_bench ... ok
+test double_battle::tests537::the_action_menu_lists_the_roms_four_actions ... ok
+test double_battle::tests537::running_from_a_trainer_battle_is_refused ... ok
+test double_battle::tests537::the_action_cursor_walks_the_two_by_two_grid ... ok
+test double_battle::tests527c::locks_swaps_and_the_baton ... ok
+test double_battle::tests526::static_paralyses_contact_attackers_sometimes ... ok
+test double_battle::tests527d::refresh_tickle_skill_swap_and_recycle ... ok
+test double_battle::tests537::the_boxes_print_in_the_healthbox_palette ... ok
+test double_battle::tests537::the_commanded_slot_bounces_its_box_and_mon ... ok
+test double_battle::tests537::the_nidoran_boxes_print_their_gendered_names ... ok
+test double_battle::tests537::the_move_list_cursor_respects_the_move_count ... ok
+test double_battle::tests540::the_partner_mon_carries_the_roms_y2_zero_lift ... ok
+test double_battle::tests537::the_move_list_cursor_walks_the_two_by_two_grid ... ok
+test double_battle::tests544::an_ally_aimed_attack_lands_on_the_partner ... ok
+test double_battle::tests543::a_switch_in_puts_the_party_tray_back_up ... ok
+test double_battle::tests543::a_foes_replacement_sits_its_tray_row_at_16 ... ok
+test double_battle::tests544::the_picked_ally_blinks_and_its_box_sways ... ok
+test double_battle::tests544::an_ally_aimed_status_move_lands_on_the_partner ... ok
+test double_battle::tests545::a_ball_is_blocked_in_a_trainer_battle ... ok
+test double_battle::tests544::the_target_cursor_walks_all_four_battlers ... ok
+test double_battle::tests545::a_potion_heals_the_partner_off_the_item_screen ... ok
+test double_battle::tests544::the_target_cursor_steps_over_a_down_battler ... ok
+test double_battle::tests545::a_revive_wakes_a_fainted_mon ... ok
+test double_battle::tests545::a_potion_can_heal_a_bench_mon ... ok
+test double_battle::tests545::an_x_item_goes_to_the_acting_battler ... ok
+test double_battle::tests545::an_unusable_item_is_refused ... ok
+test double_battle::tests545::an_item_spends_the_battlers_turn ... ok
+test double_battle::tests546::pp_up_is_refused_in_battle ... ok
+test double_battle::tests545::the_bag_and_item_screens_draw ... ok
+test double_battle::tests546::the_move_window_draws_over_the_party_screen ... ok
+test double_battle::tests557::a_hurt_foe_drinks_in_doubles ... ok
+test double_battle::tests546::the_heal_all_elixir_skips_the_chooser ... ok
+test double_battle::tests545::the_bag_slot_opens_the_item_list ... ok
+test double_battle::tests546::the_pp_chooser_backs_out_to_the_party_screen ... ok
+test double_battle::tests546::the_pp_chooser_restores_the_picked_move ... ok
+test double_battle::tests557::the_other_battler_still_acts ... ok
+test double_battle::tests558::a_healthy_foe_keeps_its_mon ... ok
+test double_battle::tests558::a_doomed_foe_switches_into_the_type_preferred_mon ... ok
+test double_battle::tests558::a_countered_foe_switches_into_its_resist ... ok
+test double_battle::tests558::a_foe_with_an_empty_bench_stays ... ok
+test double_battle::tests557::healthy_foes_keep_their_items ... ok
+test double_battle::tests558::the_partner_still_acts_while_its_ally_switches ... ok
+test double_battle::tests557::the_budget_rule_and_the_spent_slot_hold_in_doubles ... ok
+test double_battle::tests558::the_switch_comes_before_the_item_tray ... ok
+test double_battle::tests558::the_switching_foe_spends_its_turn ... ok
+test double_battle::tests569::a_battler_down_at_its_turn_gets_no_leftovers ... ok
+test double_battle::tests558::two_switching_foes_never_claim_the_same_row ... ok
+test double_battle::tests569::a_residual_kill_announces_the_faint ... ok
+test double_battle::tests569::a_fainted_mon_does_not_tick_its_perish_counter ... ok
+test double_battle::tests569::items_seed_and_poison_chain_order ... ok
+test double_battle::tests569::weather_chip_walks_the_strike_order ... ok
+test double_battle::tests569::wish_pays_out_before_the_battler_chain ... ok
+test double_battle::tests527::shed_skin_cures_sometimes ... ok
+test double_battle::tests569::poison_and_leftovers_follow_the_strike_order ... ok
+test double_battle::tests570::sketch_records_its_permanent_slot ... ok
+test double_battle::tests558::the_roots_and_the_trappers_hold_a_foe_in ... ok
+test double_battle::tests570::assist_pulls_from_the_partner_and_skips_the_user ... ok
+test double_battle::tests570::mimic_copies_the_targets_last_move ... ok
+test double_battle::tests581::items2_cures_the_yawn_sleep ... ok
+test double_battle::tests::attack_redirects_off_fainted_target ... ok
+test double_battle::tests570::sleep_talk_calls_an_own_move ... ok
+test double_battle::tests581::wrap_chips_the_bound_battler_only ... ok
+test double_battle::tests::bench_replacement_and_outcome ... ok
+test double_battle::tests::cloud_nine_suppresses_weather_in_doubles ... ok
+test double_battle::tests::earthquake_hits_both_foes_and_ally ... ok
+test double_battle::tests::helping_hand_boosts_ally_damage ... ok
+test double_battle::tests::paralysis_quarters_speed ... ok
+test double_battle::tests::liquid_ooze_reaches_doubles ... ok
+test double_battle::tests::early_bird_reaches_doubles ... ok
+test double_battle::tests::entry_weather_reaches_doubles ... ok
+test double_battle::tests::flash_fire_reaches_doubles ... ok
+test double_battle::tests::sturdy_blocks_ohko_in_doubles ... ok
+test double_battle::tests::rain_dish_reaches_doubles ... ok
+test double_battle::tests::the_doubles_end_pages_speak_the_singles_script ... ok
+test double_battle::tests::pressure_bills_per_target_in_doubles ... ok
+test double_battle::tests::the_low_hp_beep_covers_both_player_battlers ... ok
+test double_battle::tests::rock_head_skips_recoil_in_doubles ... ok
+test double_battle::tests::the_end_turn_heals_before_it_poisons ... ok
+test double_battle::tests::stat_drop_ability_reaches_doubles ... ok
+test double_battle::tests::turn_order_priority_then_speed ... ok
+test double_battle::tests::trace_reaches_doubles ... ok
+test double_battle::tests_studio_delayed_attacks::target_positions_are_independent_and_duplicate_cast_keeps_original ... ok
+test double_battle::tests_studio_multi_hit::false_swipe_preserves_one_body_hp_but_can_break_a_substitute ... ok
+test double_battle::tests_studio_multi_hit::two_hits_have_separate_cues_and_one_pp_charge ... ok
+test double_battle::tests::weather_ability_speed_reaches_doubles ... ok
+test game::tests::a_battle_fades_out_before_handing_the_field_back ... ok
+test game::tests::a_lost_battle_keeps_the_exp_it_earned ... ok
+test game::tests::a_beaten_trainer_stays_and_talks_past_the_battle ... ok
+test game::tests::a_press_trainer_battles ... ok
+test game::tests::a_lost_leader_battle_does_not_hand_over_the_tm ... ok
+test double_battle::tests526::cute_charm_infatuates_and_oblivious_blocks ... ok
+test game::tests::a_trainerbattle_statement_fights_then_walks_on ... ok
+test double_battle::tests_studio_multi_hit::triple_kick_animation_receives_each_dynamic_power ... ok
+test game::tests::battle_focus_energy_crit_doubles ... ok
+test double_battle::tests527::kings_rock_and_shell_bell ... ok
+test game::tests::battle_ether_restores_pp ... ok
+test game::tests::a_won_trainer_battle_resumes_at_the_macros_event_script ... ok
+test game::tests::battle_flute_wakes_sleeping_lead ... ok
+test game::tests::battle_exp_lands_at_the_faint ... ok
+test game::tests::battle_hit_animation_plays_and_decays ... ok
+test double_battle::tests_studio_delayed_attacks::native_future_landing_respects_endure_at_one_hp ... ok
+test game::tests::battle_level_up_evolution_plays_after_the_fight ... ok
+test game::tests::battle_level_up_evolution_can_be_stopped ... ok
+test game::tests::battle_pp_is_written_back_to_the_party ... ok
+test game::tests::battle_run_option_can_escape ... ok
+test game::tests::battle_won_rewards_and_keeps_party_alive ... ok
+test game::tests::battle_x_accuracy_and_dire_hit ... ok
+test game::tests::battle_x_defend_boosts_defense ... ok
+test game::tests::battle_runs_and_returns_to_overworld ... ok
+test game::tests::battle_x_item_boosts_attack ... ok
+test double_battle::tests1076::quick_claw_moves_first_in_doubles ... ok
+test double_battle::tests570::metronome_calls_a_legal_move ... ok
+test game::tests::battle_level_ups_bank_the_evolution_and_the_learn_ask ... ok
+test game::tests::cerulean_gym_misty_battle ... ok
+test game::tests::double_battle_starts_from_route12_couple ... ok
+test game::tests::double_battle_exp_lands_at_the_faint ... ok
+test game::tests::cinnabar_wrong_answer_battles_and_beating_opens_door ... ok
+test game::tests::double_battle_menu_navigation ... ok
+test game::tests::double_battle_win_flow ... ok
+test game::tests::doubles_battle_pp_is_written_back_to_the_party ... ok
+test game::tests::fishing_bite_hooks_the_battle_on_the_press ... ok
+test game::tests::mt_moon_miguel_talk_battle ... ok
+test game::tests::get_battle_outcome_reports_the_three_answers ... ok
+test game::tests::potion_heals_in_battle ... ok
+test game::tests::gym_leader_battle_wins_and_returns ... ok
+test game::tests::roamer_battle_uses_carried_state ... ok
+test game::tests::safari_battle_throw_ball ... ok
+test double_battle::tests_studio_delayed_attacks::future_attacks_store_damage_charge_once_and_land_at_third_end ... ok
+test game::tests::setwildbattle_and_dowildbattle_start_a_real_battle ... ok
+test game::tests::early_rival_battles_skip_the_intro_and_answer_a_boolean ... ok
+test game::tests::start_legendary_battle_really_starts_the_battle ... ok
+test game::tests::the_battle_cries_on_sendout_and_faint ... ok
+test double_battle::tests581::endturn_order_rerolls_a_speed_tie ... ok
+test game::tests::the_old_man_starts_his_tutorial_battle ... ok
+test game::tests::rematch_battles_need_the_vs_seeker_mark ... ok
+test game::tests::trainer_battle_intro_plays_the_angled_wipes ... ok
+test game::tests::rival_walk_on_rows_start_the_same_battles ... ok
+test game::tests::trainer_battle_intro_plays_the_big_pokeball ... ok
+test move_anim::tests::anim_task_shake_battle_terrain_toggles_and_restores ... ok
+test move_anim::tests::battler_anchors_carry_the_script_sides ... ok
+test move_anim::tests::blend_battle_anim_pal_is_args_driven ... ok
+test move_anim::tests::fist_foot_random_pos_counts_down_on_its_battler ... ok
+test move_anim::tests::horizontal_shake_moves_battlers_by_half_the_amplitude ... ok
+test move_anim::tests::invisible_maps_the_script_side_to_the_battler ... ok
+test move_anim::tests::mon_edge_splat_follows_the_battler ... ok
+test move_anim::tests::slide_mon_to_offset_mirrors_a_foe_battler ... ok
+test game::tests::tower_rival_battles ... ok
+test game::tests::sight_trainer_battles_on_contact ... ok
+test game::tests::the_catch_asks_for_a_nickname_in_the_battle ... ok
+test game::tests::trainer_battle_intro_plays_the_pokeball_trail ... ok
+test game::tests::trainer_battle_intro_runs_the_blinks_then_hands_over ... ok
+test game::tests::wild_battles_grant_effort_values ... ok
+test double_battle::tests_studio_delayed_attacks::delayed_attack_respects_doll_and_queues_landing_label_only_on_hit ... ok
+test game::tests::trainer_battle_intro_picks_the_row_by_levels ... ok
+test game::tests::trainer_battle_intro_plays_the_cave_and_water_rows ... ok
+test battle::tests::ai_cv_family_two_seeded ... ok
+test game::tests::walk_on_story_battles_fire_from_their_tiles ... ok
+test game::tests::the_registration_page_plays_its_beats_over_the_battle ... ok
+test battle::tests::battle_hold_items ... ok
+test double_battle::tests1076::focus_band_saves_in_doubles ... ok
+test double_battle::tests354::weather_rules_in_doubles_hold_their_line ... ok
+
+test result: ok. 682 passed; 0 failed; 3 ignored; 0 measured; 1101 filtered out; finished in 50.22s
+

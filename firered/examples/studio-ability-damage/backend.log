@@ -1,0 +1,129 @@
+EEEEEEEEEEEEEE....
+======================================================================
+ERROR: test_damage_only_roundtrip_edit_and_combined_effects (test_studio_ability_damage.AbilityDamageTests.test_damage_only_roundtrip_edit_and_combined_effects)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_damage.py", line 11, in test_damage_only_roundtrip_edit_and_combined_effects
+    value=self.value();rev=abilities.save(self.studio,'CUSTOM_POWER',value,'new');self.assertEqual(abilities.read(self.studio,'CUSTOM_POWER')['value'],value)
+TypeError: 'dict' object is not callable
+
+======================================================================
+ERROR: test_invalid_rules_are_rejected_without_writes (test_studio_ability_damage.AbilityDamageTests.test_invalid_rules_are_rejected_without_writes) (changes={'direction': 'any'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_damage.py", line 16, in test_invalid_rules_are_rejected_without_writes
+    with self.subTest(changes=changes),self.assertRaises(ValueError):abilities.save(self.studio,'CUSTOM_POWER',{**self.value(),'damage_rules':[rule(**changes)]},'new')
+                                                                                                                  ~~~~~~~~~~^^
+TypeError: 'dict' object is not callable
+
+======================================================================
+ERROR: test_invalid_rules_are_rejected_without_writes (test_studio_ability_damage.AbilityDamageTests.test_invalid_rules_are_rejected_without_writes) (changes={'category': 'magic'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_damage.py", line 16, in test_invalid_rules_are_rejected_without_writes
+    with self.subTest(changes=changes),self.assertRaises(ValueError):abilities.save(self.studio,'CUSTOM_POWER',{**self.value(),'damage_rules':[rule(**changes)]},'new')
+                                                                                                                  ~~~~~~~~~~^^
+TypeError: 'dict' object is not callable
+
+======================================================================
+ERROR: test_invalid_rules_are_rejected_without_writes (test_studio_ability_damage.AbilityDamageTests.test_invalid_rules_are_rejected_without_writes) (changes={'move_type': 'TYPE_FAIRY'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_damage.py", line 16, in test_invalid_rules_are_rejected_without_writes
+    with self.subTest(changes=changes),self.assertRaises(ValueError):abilities.save(self.studio,'CUSTOM_POWER',{**self.value(),'damage_rules':[rule(**changes)]},'new')
+                                                                                                                  ~~~~~~~~~~^^
+TypeError: 'dict' object is not callable
+
+======================================================================
+ERROR: test_invalid_rules_are_rejected_without_writes (test_studio_ability_damage.AbilityDamageTests.test_invalid_rules_are_rejected_without_writes) (changes={'hp_at_most_percent': 0})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_damage.py", line 16, in test_invalid_rules_are_rejected_without_writes
+    with self.subTest(changes=changes),self.assertRaises(ValueError):abilities.save(self.studio,'CUSTOM_POWER',{**self.value(),'damage_rules':[rule(**changes)]},'new')
+                                                                                                                  ~~~~~~~~~~^^
+TypeError: 'dict' object is not callable
+
+======================================================================
+ERROR: test_invalid_rules_are_rejected_without_writes (test_studio_ability_damage.AbilityDamageTests.test_invalid_rules_are_rejected_without_writes) (changes={'hp_at_most_percent': 101})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_damage.py", line 16, in test_invalid_rules_are_rejected_without_writes
+    with self.subTest(changes=changes),self.assertRaises(ValueError):abilities.save(self.studio,'CUSTOM_POWER',{**self.value(),'damage_rules':[rule(**changes)]},'new')
+                                                                                                                  ~~~~~~~~~~^^
+TypeError: 'dict' object is not callable
+
+======================================================================
+ERROR: test_invalid_rules_are_rejected_without_writes (test_studio_ability_damage.AbilityDamageTests.test_invalid_rules_are_rejected_without_writes) (changes={'hp_at_most_percent': True})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_damage.py", line 16, in test_invalid_rules_are_rejected_without_writes
+    with self.subTest(changes=changes),self.assertRaises(ValueError):abilities.save(self.studio,'CUSTOM_POWER',{**self.value(),'damage_rules':[rule(**changes)]},'new')
+                                                                                                                  ~~~~~~~~~~^^
+TypeError: 'dict' object is not callable
+
+======================================================================
+ERROR: test_invalid_rules_are_rejected_without_writes (test_studio_ability_damage.AbilityDamageTests.test_invalid_rules_are_rejected_without_writes) (changes={'multiplier_percent': 100})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_damage.py", line 16, in test_invalid_rules_are_rejected_without_writes
+    with self.subTest(changes=changes),self.assertRaises(ValueError):abilities.save(self.studio,'CUSTOM_POWER',{**self.value(),'damage_rules':[rule(**changes)]},'new')
+                                                                                                                  ~~~~~~~~~~^^
+TypeError: 'dict' object is not callable
+
+======================================================================
+ERROR: test_invalid_rules_are_rejected_without_writes (test_studio_ability_damage.AbilityDamageTests.test_invalid_rules_are_rejected_without_writes) (changes={'multiplier_percent': 0})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_damage.py", line 16, in test_invalid_rules_are_rejected_without_writes
+    with self.subTest(changes=changes),self.assertRaises(ValueError):abilities.save(self.studio,'CUSTOM_POWER',{**self.value(),'damage_rules':[rule(**changes)]},'new')
+                                                                                                                  ~~~~~~~~~~^^
+TypeError: 'dict' object is not callable
+
+======================================================================
+ERROR: test_invalid_rules_are_rejected_without_writes (test_studio_ability_damage.AbilityDamageTests.test_invalid_rules_are_rejected_without_writes) (changes={'multiplier_percent': 401})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_damage.py", line 16, in test_invalid_rules_are_rejected_without_writes
+    with self.subTest(changes=changes),self.assertRaises(ValueError):abilities.save(self.studio,'CUSTOM_POWER',{**self.value(),'damage_rules':[rule(**changes)]},'new')
+                                                                                                                  ~~~~~~~~~~^^
+TypeError: 'dict' object is not callable
+
+======================================================================
+ERROR: test_invalid_rules_are_rejected_without_writes (test_studio_ability_damage.AbilityDamageTests.test_invalid_rules_are_rejected_without_writes) (changes={'multiplier_percent': True})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_damage.py", line 16, in test_invalid_rules_are_rejected_without_writes
+    with self.subTest(changes=changes),self.assertRaises(ValueError):abilities.save(self.studio,'CUSTOM_POWER',{**self.value(),'damage_rules':[rule(**changes)]},'new')
+                                                                                                                  ~~~~~~~~~~^^
+TypeError: 'dict' object is not callable
+
+======================================================================
+ERROR: test_invalid_rules_are_rejected_without_writes (test_studio_ability_damage.AbilityDamageTests.test_invalid_rules_are_rejected_without_writes) (changes={'extra': 1})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_damage.py", line 16, in test_invalid_rules_are_rejected_without_writes
+    with self.subTest(changes=changes),self.assertRaises(ValueError):abilities.save(self.studio,'CUSTOM_POWER',{**self.value(),'damage_rules':[rule(**changes)]},'new')
+                                                                                                                  ~~~~~~~~~~^^
+TypeError: 'dict' object is not callable
+
+======================================================================
+ERROR: test_invalid_rules_are_rejected_without_writes (test_studio_ability_damage.AbilityDamageTests.test_invalid_rules_are_rejected_without_writes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_damage.py", line 18, in test_invalid_rules_are_rejected_without_writes
+    with self.assertRaises(ValueError):abilities.validate_value({**self.value(),'damage_rules':rules})
+                                                                   ~~~~~~~~~~^^
+TypeError: 'dict' object is not callable
+
+======================================================================
+ERROR: test_reorder_retains_explicit_stacking_and_nonempty_guard (test_studio_ability_damage.AbilityDamageTests.test_reorder_retains_explicit_stacking_and_nonempty_guard)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_ability_damage.py", line 21, in test_reorder_retains_explicit_stacking_and_nonempty_guard
+    value=self.value();value['damage_rules']+=[rule(multiplier_percent=50)];abilities.validate_value(value);value['damage_rules'].reverse();abilities.validate_value(value)
+TypeError: 'dict' object is not callable
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.007s
+
+FAILED (errors=14)

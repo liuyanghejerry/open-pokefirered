@@ -1,0 +1,68 @@
+{
+  "id": "d317c76a8e70477eb579cbcafe2b091b",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792067152,
+  "error": null,
+  "usage": {
+    "input_tokens": 199570,
+    "cached_input_tokens": 145664,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 388,
+    "reasoning_output_tokens": 12
+  },
+  "plan": {
+    "summary": "退役闲置自制招式 CUSTOM_AI_RETIRED",
+    "operations": [
+      {
+        "tool": "record.remove",
+        "target": "moves:CUSTOM_AI_RETIRED",
+        "args_json": "{}"
+      }
+    ],
+    "notes": [
+      "只读预览的引用检查已通过，未写入文件。",
+      "保留招式编号及旧存档所需动画，其他内容不变。"
+    ]
+  },
+  "proposal": {
+    "summary": "退役闲置自制招式 CUSTOM_AI_RETIRED",
+    "drafts": [
+      {
+        "table": "moves",
+        "id": "CUSTOM_AI_RETIRED",
+        "value": {
+          "_studio_delete": true
+        },
+        "revision": "923991da3d58141d8a301a637edbb20afe15a7316a4b4f50ee6cd099c589da37",
+        "before": {
+          "name": "CUSTOM_AI_RETIRED",
+          "power": 35,
+          "move_type": "TYPE_NORMAL",
+          "type_id": 0,
+          "accuracy": 95,
+          "pp": 35,
+          "effect": "EFFECT_HIT",
+          "secondary_effect_chance": 0,
+          "priority": 0,
+          "protect_affected": true,
+          "makes_contact": true,
+          "target_user": false,
+          "magic_coat": false,
+          "snatch": false,
+          "mirror_move": true,
+          "kings_rock": true,
+          "target": 0,
+          "animation": "TACKLE"
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "只读预览的引用检查已通过，未写入文件。",
+      "保留招式编号及旧存档所需动画，其他内容不变。"
+    ]
+  }
+}

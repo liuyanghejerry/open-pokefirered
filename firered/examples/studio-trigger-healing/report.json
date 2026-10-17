@@ -1,0 +1,35 @@
+{
+  "passed": true,
+  "scoped_complete": true,
+  "whole_game_complete": false,
+  "scope": "Four typed self-healing ability triggers exposed to manual authoring and existing Codex batch tools.",
+  "fields": [
+    "entry_heal_percent",
+    "turn_end_heal_percent",
+    "damage_taken_heal_percent",
+    "damage_dealt_heal_percent"
+  ],
+  "evidence": {
+    "ai": "ai/report.json",
+    "runtime": "runtime/report.json",
+    "browser": "browser/report.json",
+    "group-browser": "group-browser/report.json",
+    "smoke": "smoke/report.json"
+  },
+  "checks": {
+    "backend": 27,
+    "data": 8,
+    "saved_battle_scenarios": 5,
+    "native_battle_regressions": 680,
+    "existing_ignored": 3,
+    "local_wasm_build": "build.log",
+    "main_port": 8081
+  },
+  "limitations": [
+    "Entry helper/living guard tested; no new full switch-and-hazard acceptance matrix in this stage.",
+    "Delayed healing uses shared hooks but dedicated delayed-heal regression matrix not yet verified.",
+    "Actual healing HP-bar timeline and all original battle interactions not verified.",
+    "No arbitrary callbacks or field healing introduced."
+  ],
+  "source_game_assets_unchanged": true
+}

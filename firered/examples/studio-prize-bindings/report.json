@@ -1,0 +1,20 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Custom map prize tables and NPC bindings, manual map-context UI and actual Codex scene creation, saved in-game interactions and unbinding.",
+  "verification": {
+    "backend_tests": 12,
+    "actual_codex": "ai/report.json",
+    "browser": "browser-final/report.json",
+    "bound_runtime": "runtime-final/report.json",
+    "unbound_runtime": "runtime-unbound/report.json",
+    "native_prize_interaction_regression": "native-regression.log",
+    "current_build": "current-build/report.json",
+    "isolation_recovery": "source-recovery.json"
+  },
+  "source_game_data_unchanged_at_delivery": true,
+  "limits": [
+    "Coin currency and existing exchange interaction remain shared; no new alternate currency or custom counter cutscenes in this delivery.",
+    "Whole-game content editing coverage remains incomplete."
+  ]
+}

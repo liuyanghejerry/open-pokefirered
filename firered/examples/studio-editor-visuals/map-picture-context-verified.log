@@ -1,0 +1,14 @@
+E...
+======================================================================
+ERROR: test_cave_before_and_after_preserve_pending_npc_art (test_studio_map_picture_context.MapPictureContextTests.test_cave_before_and_after_preserve_pending_npc_art)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_map_picture_context.py", line 35, in test_cave_before_and_after_preserve_pending_npc_art
+    pending=content.preview(dict(operations=[op('assets.replace',linked.BUNDLE,value=linked.bundle()),op('npc.bind-ow',name,local_id=npc['local_id'],asset=linked.BUNDLE,sprite='ow')]))['drafts']
+                                                                                                                                     ~~~^^^^^^^^^^^^
+KeyError: 'local_id'
+
+----------------------------------------------------------------------
+Ran 4 tests in 40.325s
+
+FAILED (errors=1)

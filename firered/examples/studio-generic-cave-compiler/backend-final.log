@@ -1,0 +1,10 @@
+test_complete_art_geometry_palette_mounts_and_animation_contract (test_studio_cave_source.CaveSourceTests.test_complete_art_geometry_palette_mounts_and_animation_contract) ... ok
+test_fixed_well_policy_remains_protected (test_studio_cave_source.CaveSourceTests.test_fixed_well_policy_remains_protected) ... ok
+test_floating_upper_and_invalid_placements_reject (test_studio_cave_source.CaveSourceTests.test_floating_upper_and_invalid_placements_reject) ... ok
+test_independent_sizes_identity_and_ladders (test_studio_cave_source.CaveSourceTests.test_independent_sizes_identity_and_ladders) ... ok
+test_resize_preserves_source_and_rejects_lost_events_or_custom_cells (test_studio_cave_source.CaveSourceTests.test_resize_preserves_source_and_rejects_lost_events_or_custom_cells) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 4.620s
+
+OK

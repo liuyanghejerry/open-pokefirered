@@ -1,0 +1,61 @@
+{
+  "id": "b83df7c094e04ac3b9a577f6680613a7",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792066659,
+  "error": null,
+  "usage": {
+    "input_tokens": 198625,
+    "cached_input_tokens": 144896,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 396,
+    "reasoning_output_tokens": 15
+  },
+  "plan": {
+    "summary": "删除闲置自制道具 CUSTOM_AI_RETIRED",
+    "operations": [
+      {
+        "tool": "record.remove",
+        "target": "items:CUSTOM_AI_RETIRED",
+        "args_json": "{}"
+      }
+    ],
+    "notes": [
+      "只读预览已通过引用检查，未发现阻止删除的引用。",
+      "仅退役该道具，保留其他内容及既有编号；未写入文件。"
+    ]
+  },
+  "proposal": {
+    "summary": "删除闲置自制道具 CUSTOM_AI_RETIRED",
+    "drafts": [
+      {
+        "table": "items",
+        "id": "CUSTOM_AI_RETIRED",
+        "value": {
+          "_studio_delete": true
+        },
+        "revision": "a83fcfabaac6c1f156dc5228f0046e6b89a31add3925ca517d691a4325661f2c",
+        "before": {
+          "name": "CUSTOM_AI_RETIRED",
+          "display": "POTION",
+          "price": 300,
+          "battle_usage": 1,
+          "item_type": "PARTY_MENU",
+          "field_use_func": "FieldUseFunc_Medicine",
+          "pocket": "ITEMS",
+          "description": "A spray-type wound medicine.\nIt restores the HP of one POKéMON\nby 20 points.",
+          "heal": 20,
+          "icon": "potion",
+          "behavior": "POTION"
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "只读预览已通过引用检查，未发现阻止删除的引用。",
+      "仅退役该道具，保留其他内容及既有编号；未写入文件。"
+    ]
+  }
+}

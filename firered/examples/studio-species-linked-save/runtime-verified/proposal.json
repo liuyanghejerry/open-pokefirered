@@ -1,0 +1,596 @@
+{
+  "drafts": [
+    {
+      "table": "species",
+      "id": "RATTATA",
+      "value": {
+        "name": "RATTATA",
+        "base_hp": 37,
+        "base_atk": 56,
+        "base_def": 35,
+        "base_speed": 72,
+        "base_spatk": 25,
+        "base_spdef": 35,
+        "types": [
+          "TYPE_NORMAL",
+          "TYPE_NORMAL"
+        ],
+        "catch_rate": 255,
+        "exp_yield": 57,
+        "flee_rate": 0,
+        "abilities": [
+          "RUN_AWAY",
+          "GUTS"
+        ],
+        "gender_ratio": 127,
+        "base_friendship": 70,
+        "ev_yield": [
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "egg_groups": [
+          "FIELD",
+          "FIELD"
+        ],
+        "egg_cycles": 15,
+        "tmhm": [
+          2916302371,
+          8666626
+        ],
+        "cry": "RATTATA"
+      },
+      "revision": "4919722257a5c65e6b911b30797f646bc255a6b1a3e752e2991178f939228d89",
+      "before": {
+        "name": "RATTATA",
+        "base_hp": 30,
+        "base_atk": 56,
+        "base_def": 35,
+        "base_speed": 72,
+        "base_spatk": 25,
+        "base_spdef": 35,
+        "types": [
+          "TYPE_NORMAL",
+          "TYPE_NORMAL"
+        ],
+        "catch_rate": 255,
+        "exp_yield": 57,
+        "flee_rate": 0,
+        "abilities": [
+          "RUN_AWAY",
+          "GUTS"
+        ],
+        "gender_ratio": 127,
+        "base_friendship": 70,
+        "ev_yield": [
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "egg_groups": [
+          "FIELD",
+          "FIELD"
+        ],
+        "egg_cycles": 15,
+        "tmhm": [
+          2916302368,
+          8666626
+        ],
+        "cry": "RATTATA"
+      }
+    },
+    {
+      "table": "growth",
+      "id": "RATTATA",
+      "value": {
+        "rate": "GROWTH_FAST",
+        "learnset": [
+          {
+            "level": 1,
+            "move": "TACKLE"
+          },
+          {
+            "level": 1,
+            "move": "TAIL_WHIP"
+          },
+          {
+            "level": 7,
+            "move": "QUICK_ATTACK"
+          },
+          {
+            "level": 13,
+            "move": "HYPER_FANG"
+          },
+          {
+            "level": 20,
+            "move": "FOCUS_ENERGY"
+          },
+          {
+            "level": 27,
+            "move": "PURSUIT"
+          },
+          {
+            "level": 34,
+            "move": "SUPER_FANG"
+          },
+          {
+            "level": 41,
+            "move": "ENDEAVOR"
+          }
+        ],
+        "evolutions": [
+          {
+            "kind": "EVO_LEVEL",
+            "param": "20",
+            "to": "RATICATE"
+          }
+        ],
+        "machines": [
+          1,
+          2,
+          6,
+          10,
+          11,
+          12,
+          13,
+          14,
+          17,
+          18,
+          21,
+          23,
+          24,
+          25,
+          27,
+          28,
+          30,
+          32,
+          34,
+          42,
+          43,
+          44,
+          45,
+          46,
+          51,
+          56
+        ],
+        "egg_moves": [
+          "SCREECH",
+          "FLAME_WHEEL",
+          "FURY_SWIPES",
+          "BITE",
+          "COUNTER",
+          "REVERSAL",
+          "UPROAR",
+          "SWAGGER"
+        ],
+        "tutors": [
+          3,
+          4,
+          5,
+          7,
+          11,
+          14
+        ]
+      },
+      "revision": "cc9dfa7a9c80e52249fe0a3b62cb08c65e8e110370ec58666327c673ba50cfe4",
+      "before": {
+        "rate": "GROWTH_MEDIUM_FAST",
+        "learnset": [
+          {
+            "level": 1,
+            "move": "TACKLE"
+          },
+          {
+            "level": 1,
+            "move": "TAIL_WHIP"
+          },
+          {
+            "level": 7,
+            "move": "QUICK_ATTACK"
+          },
+          {
+            "level": 13,
+            "move": "HYPER_FANG"
+          },
+          {
+            "level": 20,
+            "move": "FOCUS_ENERGY"
+          },
+          {
+            "level": 27,
+            "move": "PURSUIT"
+          },
+          {
+            "level": 34,
+            "move": "SUPER_FANG"
+          },
+          {
+            "level": 41,
+            "move": "ENDEAVOR"
+          }
+        ],
+        "evolutions": [
+          {
+            "kind": "EVO_LEVEL",
+            "param": "20",
+            "to": "RATICATE"
+          }
+        ],
+        "machines": [
+          6,
+          10,
+          11,
+          12,
+          13,
+          14,
+          17,
+          18,
+          21,
+          23,
+          24,
+          25,
+          27,
+          28,
+          30,
+          32,
+          34,
+          42,
+          43,
+          44,
+          45,
+          46,
+          51,
+          56
+        ],
+        "egg_moves": [
+          "SCREECH",
+          "FLAME_WHEEL",
+          "FURY_SWIPES",
+          "BITE",
+          "COUNTER",
+          "REVERSAL",
+          "UPROAR",
+          "SWAGGER"
+        ],
+        "tutors": [
+          3,
+          4,
+          5,
+          7,
+          11,
+          14
+        ]
+      }
+    },
+    {
+      "table": "dex",
+      "id": "RATTATA",
+      "value": {
+        "category": "MOUSE",
+        "desc": "Its fangs are long and very sharp.\nThey grow continuously, so it gnaws on\nhard things to whittle them down.",
+        "height": 4,
+        "weight": 35,
+        "pokemon_scale": 481,
+        "pokemon_offset": 18,
+        "trainer_scale": 256,
+        "trainer_offset": -2
+      },
+      "revision": "f00a2c5cbe57439a8e3fe59b6c028b1c3fd12c55a82db57c48861aee773ba53d",
+      "before": {
+        "category": "MOUSE",
+        "desc": "Its fangs are long and very sharp.\nThey grow continuously, so it gnaws on\nhard things to whittle them down.",
+        "height": 3,
+        "weight": 35,
+        "pokemon_scale": 481,
+        "pokemon_offset": 18,
+        "trainer_scale": 256,
+        "trainer_offset": -2
+      }
+    }
+  ],
+  "proposal": {
+    "summary": "",
+    "drafts": [
+      {
+        "table": "species",
+        "id": "RATTATA",
+        "value": {
+          "name": "RATTATA",
+          "base_hp": 33,
+          "base_atk": 56,
+          "base_def": 35,
+          "base_speed": 72,
+          "base_spatk": 25,
+          "base_spdef": 35,
+          "types": [
+            "TYPE_NORMAL",
+            "TYPE_NORMAL"
+          ],
+          "catch_rate": 255,
+          "exp_yield": 57,
+          "flee_rate": 0,
+          "abilities": [
+            "RUN_AWAY",
+            "GUTS"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "FIELD",
+            "FIELD"
+          ],
+          "egg_cycles": 15,
+          "tmhm": [
+            2916302368,
+            8666626
+          ],
+          "cry": "RATTATA"
+        },
+        "revision": "4919722257a5c65e6b911b30797f646bc255a6b1a3e752e2991178f939228d89",
+        "before": {
+          "name": "RATTATA",
+          "base_hp": 30,
+          "base_atk": 56,
+          "base_def": 35,
+          "base_speed": 72,
+          "base_spatk": 25,
+          "base_spdef": 35,
+          "types": [
+            "TYPE_NORMAL",
+            "TYPE_NORMAL"
+          ],
+          "catch_rate": 255,
+          "exp_yield": 57,
+          "flee_rate": 0,
+          "abilities": [
+            "RUN_AWAY",
+            "GUTS"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "FIELD",
+            "FIELD"
+          ],
+          "egg_cycles": 15,
+          "tmhm": [
+            2916302368,
+            8666626
+          ],
+          "cry": "RATTATA"
+        }
+      },
+      {
+        "table": "growth",
+        "id": "RATTATA",
+        "value": {
+          "rate": "GROWTH_FAST",
+          "learnset": [
+            {
+              "level": 1,
+              "move": "TACKLE"
+            },
+            {
+              "level": 1,
+              "move": "TAIL_WHIP"
+            },
+            {
+              "level": 7,
+              "move": "QUICK_ATTACK"
+            },
+            {
+              "level": 13,
+              "move": "HYPER_FANG"
+            },
+            {
+              "level": 20,
+              "move": "FOCUS_ENERGY"
+            },
+            {
+              "level": 27,
+              "move": "PURSUIT"
+            },
+            {
+              "level": 34,
+              "move": "SUPER_FANG"
+            },
+            {
+              "level": 41,
+              "move": "ENDEAVOR"
+            }
+          ],
+          "evolutions": [
+            {
+              "kind": "EVO_LEVEL",
+              "param": "20",
+              "to": "RATICATE"
+            }
+          ],
+          "machines": [
+            1,
+            6,
+            10,
+            11,
+            12,
+            13,
+            14,
+            17,
+            18,
+            21,
+            23,
+            24,
+            25,
+            27,
+            28,
+            30,
+            32,
+            34,
+            42,
+            43,
+            44,
+            45,
+            46,
+            51,
+            56
+          ],
+          "egg_moves": [
+            "SCREECH",
+            "FLAME_WHEEL",
+            "FURY_SWIPES",
+            "BITE",
+            "COUNTER",
+            "REVERSAL",
+            "UPROAR",
+            "SWAGGER"
+          ],
+          "tutors": [
+            3,
+            4,
+            5,
+            7,
+            11,
+            14
+          ]
+        },
+        "revision": "cc9dfa7a9c80e52249fe0a3b62cb08c65e8e110370ec58666327c673ba50cfe4",
+        "before": {
+          "rate": "GROWTH_MEDIUM_FAST",
+          "learnset": [
+            {
+              "level": 1,
+              "move": "TACKLE"
+            },
+            {
+              "level": 1,
+              "move": "TAIL_WHIP"
+            },
+            {
+              "level": 7,
+              "move": "QUICK_ATTACK"
+            },
+            {
+              "level": 13,
+              "move": "HYPER_FANG"
+            },
+            {
+              "level": 20,
+              "move": "FOCUS_ENERGY"
+            },
+            {
+              "level": 27,
+              "move": "PURSUIT"
+            },
+            {
+              "level": 34,
+              "move": "SUPER_FANG"
+            },
+            {
+              "level": 41,
+              "move": "ENDEAVOR"
+            }
+          ],
+          "evolutions": [
+            {
+              "kind": "EVO_LEVEL",
+              "param": "20",
+              "to": "RATICATE"
+            }
+          ],
+          "machines": [
+            6,
+            10,
+            11,
+            12,
+            13,
+            14,
+            17,
+            18,
+            21,
+            23,
+            24,
+            25,
+            27,
+            28,
+            30,
+            32,
+            34,
+            42,
+            43,
+            44,
+            45,
+            46,
+            51,
+            56
+          ],
+          "egg_moves": [
+            "SCREECH",
+            "FLAME_WHEEL",
+            "FURY_SWIPES",
+            "BITE",
+            "COUNTER",
+            "REVERSAL",
+            "UPROAR",
+            "SWAGGER"
+          ],
+          "tutors": [
+            3,
+            4,
+            5,
+            7,
+            11,
+            14
+          ]
+        }
+      },
+      {
+        "table": "dex",
+        "id": "RATTATA",
+        "value": {
+          "category": "MOUSE",
+          "desc": "Its fangs are long and very sharp.\nThey grow continuously, so it gnaws on\nhard things to whittle them down.",
+          "height": 4,
+          "weight": 35,
+          "pokemon_scale": 481,
+          "pokemon_offset": 18,
+          "trainer_scale": 256,
+          "trainer_offset": -2
+        },
+        "revision": "f00a2c5cbe57439a8e3fe59b6c028b1c3fd12c55a82db57c48861aee773ba53d",
+        "before": {
+          "category": "MOUSE",
+          "desc": "Its fangs are long and very sharp.\nThey grow continuously, so it gnaws on\nhard things to whittle them down.",
+          "height": 3,
+          "weight": 35,
+          "pokemon_scale": 481,
+          "pokemon_offset": 18,
+          "trainer_scale": 256,
+          "trainer_offset": -2
+        }
+      }
+    ],
+    "images": [],
+    "notes": []
+  }
+}

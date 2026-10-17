@@ -1,0 +1,87 @@
+{
+  "anim": true,
+  "bag": [],
+  "banner": {
+    "frame": 23
+  },
+  "bike": false,
+  "boxed": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "coins": 200,
+  "dex": [
+    0,
+    0
+  ],
+  "dir": "left",
+  "evo": null,
+  "flags": [
+    "FLAG_WORLD_MAP_PALLET_TOWN",
+    "seafoam_b3f_current_stopped",
+    "seafoam_b4f_current_stopped"
+  ],
+  "flash": false,
+  "hof": 0,
+  "lastheal": "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F",
+  "ledges": 0,
+  "locked": false,
+  "locked_all": false,
+  "map": "PalletTown",
+  "mid": "MAP_PALLET_TOWN",
+  "mode": "overworld",
+  "money": 3000,
+  "moving": false,
+  "npcs": [
+    {
+      "d": "up",
+      "x": 80.0,
+      "y": 240.0
+    },
+    {
+      "d": "down",
+      "x": 208.0,
+      "y": 272.0
+    }
+  ],
+  "party": [],
+  "pc": [
+    14,
+    0,
+    0
+  ],
+  "picked": 0,
+  "px": 368.0,
+  "py": 48.0,
+  "rematches": 0,
+  "repel": 0,
+  "riding": false,
+  "rng": 2101693837,
+  "rng_calls": 0,
+  "safari": [
+    0,
+    0
+  ],
+  "script": null,
+  "script_pos": null,
+  "shoes": false,
+  "steps": 2,
+  "tid": 3932295394,
+  "trainers": 0,
+  "tspeed": 1,
+  "vss": 0,
+  "x": 23,
+  "y": 3
+}

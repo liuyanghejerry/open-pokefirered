@@ -197,6 +197,7 @@ pub struct PageText<'a> {
     /// The mon's type ids (TYPE_* order) for the right pane's chips.
     pub type_ids: Vec<u8>,
     pub ot_name: String,
+    pub ot_female: Option<bool>,
     /// The TRAINER MEMO's first line (`PrintTrainerMemo`): "<NATURE> nature."
     pub nature: String,
     /// Its second line ("Met in <place> at Lv <n>."): empty met data leaves
@@ -1036,7 +1037,12 @@ fn draw_values(fb: &mut FrameBuffer, text: &PageText, page: Page) {
             draw_value(fb, 0, &text.dex_no);
             draw_value(fb, 1, text.name);
             draw_type_chips(fb, &text.type_ids);
-            draw_value(fb, 3, &text.ot_name);
+            if let Some(female) = text.ot_female {
+                let color = if female { Rgba::rgb(0xD8, 0x40, 0x50) } else { Rgba::rgb(0x30, 0x60, 0xB0) };
+                crate::battle::draw_text_filled(fb, 167, 65, &text.ot_name, color, SHADOW, 0, None);
+            } else {
+                draw_value(fb, 3, &text.ot_name);
+            }
             draw_value(fb, 4, &format!("{:05}", text.ot_id));
             draw_value(fb, 5, &text.item);
             draw_memo(fb, text);
@@ -1277,6 +1283,7 @@ mod tests {
             types: "FIRE".into(),
             type_ids: vec![9],
             ot_name: "RED".into(),
+            ot_female: None,
             nature: "HARDY".into(),
             met_place: "PALLET TOWN".into(),
             met_level: 5,
@@ -1335,6 +1342,29 @@ mod tests {
             move_cursor_row: 0,
             move_cursor_visible: true,
         }
+    }
+
+    #[test]
+    fn studio_trade_ot_gender_colors_only_the_ot_row() {
+        let mut frames = Vec::new();
+        for female in [false, true] {
+            let mut text = page_text(); text.ot_name = "ALICE".into(); text.ot_female = Some(female);
+            let mut fb = FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::BLACK);
+            draw(&mut fb, "CHARMANDER", 0, &text, Page::Info);
+            if let Ok(dir) = std::env::var("STUDIO_OT_OUTPUT") {
+                fb.save_png(&std::path::PathBuf::from(dir).join(if female {"female.png"} else {"male.png"})).unwrap();
+            }
+            frames.push(fb);
+        }
+        let mut changed = 0;
+        for y in 0..SCREEN_H as usize { for x in 0..SCREEN_W as usize {
+            let i = (y * SCREEN_W as usize + x) * 4;
+            if frames[0].data[i..i+4] != frames[1].data[i..i+4] {
+                assert!((167..240).contains(&x) && (65..80).contains(&y));
+                changed += 1;
+            }
+        }}
+        assert!(changed > 20);
     }
 
     fn render(page: Page) -> FrameBuffer {

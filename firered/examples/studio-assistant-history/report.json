@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "whole_editor_complete": false,
+  "scope": "Per-tab Codex conversation continuity and explicit clearing, preserving independent edit drafts and proposal recovery. No game-engine or game-content changes. Success history includes typed proposal operations, with explicit current-context authority and collapsed historical operation display.",
+  "evidence": {
+    "unit": "history-unit.log",
+    "controlled_ui": "ui-report.json",
+    "actual_codex_browser": "browser-final/report.json",
+    "local_current_source": "local-readonly.json",
+    "unapplied_plan_revision": "plan-revision/report.json",
+    "assistant_regression": "assistant-regression.log"
+  },
+  "limits": [
+    "Session-scoped, bounded history, not cross-tab or project long-term memory.",
+    "Storage failure falls back to in-page conversation; reload persistence cannot be guaranteed in that condition."
+  ]
+}

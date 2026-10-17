@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Unmodified supplied ability/species proposal saved and compiled: single/double entry, turn non-repetition, switch out/in, party serialization and description. Dialogue smoke also retained.",
+  "ability_plan": "firered/examples/studio-abilities/new-species-ai/result.json",
+  "ability_species": "AI_FOCUS_MOUSE",
+  "turn_end": true,
+  "turn_end_scope": "Single/double normal and voluntary-switch turns: two speed stages once per turn, clamp at six, entry effect does not repeat, fainted bearer skipped by end-turn chain; single switch advances turn counter.",
+  "summary_visually_reviewed": true,
+  "summary_note": "New species inherits the RATTATA template display name and artwork; runtime fixtures assert AI_FOCUS_MOUSE identity."
+}

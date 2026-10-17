@@ -1,0 +1,36 @@
+{
+  "complete": true,
+  "implemented": [
+    "five star-specific tile banks with native fallback",
+    "lossless packed 4bpp import",
+    "six palette banks including female background",
+    "30x20 front and background layout editing",
+    "existing AI copy/bind/paint operations",
+    "runtime resource getters and trainer-card renderer integration"
+  ],
+  "verified": [
+    "7 backend tests pass",
+    "both-gender all-star native rendering regression passes",
+    "pixel-tools JavaScript syntax check passes",
+    "actual Codex 20-operation plan saved unchanged in isolated assets: ai-v2/report.json",
+    "browser copy/bind/palette/30-column corner paint/undo/validated mocked save/reload: browser/report.json",
+    "native trainer-card regressions: both genders/star variants and every opaque earned badge/star pixel",
+    "runtime-v3/report.json: unchanged AI plan, exact resources, border and all badge/star opaque pixels for ten rendered card variants; screenshot inspected",
+    "current-build/report.json: latest WASM, editor movement and checkpoint refresh, FireRed title and active FPS; screenshots inspected"
+  ],
+  "pending": [],
+  "fixes": [
+    "female palette offset",
+    "BG3 absolute badge/star coordinates",
+    "star uses card tile 143",
+    "badge quadrant stride is eight pixels"
+  ],
+  "reference": "https://github.com/pret/pokefirered/blob/master/src/trainer_card.c",
+  "scope": "Trainer-card front resource editing: five star variants, palettes, packed tiles, front/background layouts, badges and stars; dynamic card data and back-side UI are outside this resource feature.",
+  "evidence": {
+    "ai": "ai-v2/report.json",
+    "browser": "browser/report.json",
+    "runtime": "runtime-v3/report.json",
+    "current_build": "current-build/report.json"
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "id": "34401cf06a5c410192fe4472b999d73c",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792099194,
+  "error": null,
+  "usage": {
+    "input_tokens": 60645,
+    "cached_input_tokens": 0,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 236,
+    "reasoning_output_tokens": 51
+  },
+  "plan": {
+    "summary": "全局绑定指定的两首音乐与两个音效，保留未保存的 MUS_OAK → MUS_STUDIO_KEEP 绑定及全部其他内容。",
+    "operations": [
+      {
+        "tool": "audio.bind",
+        "target": "MUS_PALLET",
+        "args_json": "{\"source\":\"MUS_STUDIO_RUNTIME\"}"
+      },
+      {
+        "tool": "audio.bind",
+        "target": "MUS_HEAL",
+        "args_json": "{\"source\":\"MUS_STUDIO_RUNTIME\"}"
+      },
+      {
+        "tool": "audio.bind",
+        "target": "SE_SELECT",
+        "args_json": "{\"source\":\"SE_STUDIO_RUNTIME\"}"
+      },
+      {
+        "tool": "audio.bind",
+        "target": "SE_LOW_HEALTH",
+        "args_json": "{\"source\":\"SE_STUDIO_RUNTIME\"}"
+      }
+    ],
+    "notes": [
+      "恰好四个操作；仅提出绑定草稿，不修改地图、剧情或原生音频数据，不写文件。"
+    ]
+  },
+  "proposal": {
+    "summary": "全局绑定指定的两首音乐与两个音效，保留未保存的 MUS_OAK → MUS_STUDIO_KEEP 绑定及全部其他内容。",
+    "drafts": [
+      {
+        "table": "audio-bindings",
+        "id": "overview",
+        "value": {
+          "version": 1,
+          "bindings": {
+            "MUS_OAK": "MUS_STUDIO_KEEP",
+            "MUS_PALLET": "MUS_STUDIO_RUNTIME",
+            "MUS_HEAL": "MUS_STUDIO_RUNTIME",
+            "SE_SELECT": "SE_STUDIO_RUNTIME",
+            "SE_LOW_HEALTH": "SE_STUDIO_RUNTIME"
+          }
+        },
+        "revision": "8da8830562243a9583e772881a8b419f7abeb98edc81f056e2fdbc9138dc01b2",
+        "before": {
+          "version": 1,
+          "bindings": {
+            "MUS_OAK": "MUS_STUDIO_KEEP"
+          }
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "恰好四个操作；仅提出绑定草稿，不修改地图、剧情或原生音频数据，不写文件。"
+    ]
+  }
+}

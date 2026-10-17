@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Real backend native copies; manual binding, palette edit/undo, resize/deletion protection, restore/undo, mocked Python-validated save and reload. Source assets unchanged."
+}

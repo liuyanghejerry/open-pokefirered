@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Live isolated backend: gain/fades after crop and replacement, source/result waveform pixels, silent preview, exact saved stereo/mono samples, stable identity, stale-save rejection; actual Codex processing proposal with before/after waveforms and audition, grouped undo/apply/save. No API mocks.",
+  "large_replacement_save_bytes": 4276387,
+  "large_pcm_frames": 800000
+}

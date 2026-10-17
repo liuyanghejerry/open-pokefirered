@@ -20,8 +20,15 @@ class ContentTests(unittest.TestCase):
     def setUp(self):
         self.real=studio.ROOT;self.info=studio.map_info('PalletTown');self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name)
         (self.root/'assets').mkdir()
-        for name in ('pokedex.json','trainers.json','items.json'):shutil.copy(self.real/'assets'/name,self.root/'assets'/name)
-        self.patches=[patch.object(studio,'ROOT',self.root),patch.object(studio,'map_info',return_value=self.info)]
+        (self.root/'crates').symlink_to(self.real/'crates')
+        for name in ('pokedex.json','trainers.json','items.json','heal_locations.json','move_anims.json'):shutil.copy(self.real/'assets'/name,self.root/'assets'/name)
+        shutil.copytree(self.real/'assets/seagallop',self.root/'assets/seagallop')
+        for kind in ('bgm','sfx'):
+            (self.root/'assets'/kind).mkdir()
+            shutil.copy(self.real/'assets'/kind/'index.json',self.root/'assets'/kind/'index.json')
+        (self.root/'assets/text').mkdir()
+        shutil.copy(self.real/'assets/text/lines.json',self.root/'assets/text/lines.json')
+        self.patches=[patch.object(studio,'ROOT',self.root)]
         for p in self.patches:p.start()
     def tearDown(self):
         for p in reversed(self.patches):p.stop()
@@ -71,5 +78,84 @@ class ContentTests(unittest.TestCase):
         with patch.dict(os.environ,{},clear=True):
             with self.assertRaisesRegex(ValueError,'未配置'):images.generate(self.root,dict(prompt='test'),transport)
         with self.assertRaises(ValueError):images.read(self.root,'../secret')
+
+    def test_image_generation_respects_scene_and_grid(self):
+        raw=io.BytesIO();Image.new('RGBA',(32,32),(120,80,60,255)).save(raw,format='PNG')
+        response=json.dumps(dict(data=[dict(b64_json=base64.b64encode(raw.getvalue()).decode())])).encode()
+        for kind in ('reference','tile','ow'):
+            with self.subTest(kind=kind), patch.dict(os.environ,{'OPENAI_API_KEY':'test-only'}):
+                def transport(req,timeout):
+                    payload=json.loads(req.data)
+                    self.assertEqual(payload['background'],'opaque' if kind=='reference' else 'transparent')
+                    self.assertIn('2 columns and 3 rows',payload['prompt'])
+                    self.assertIn('32x48 logical game pixels',payload['prompt'])
+                    self.assertEqual('complete scene reference' in payload['prompt'],kind=='reference')
+                    self.assertEqual('foot baseline' in payload['prompt'],kind=='ow')
+                    return io.BytesIO(response)
+                images.generate(self.root,dict(prompt='Fixture',kind=kind,columns=2,rows=3,frame_width=32,frame_height=48),transport)
+
+    def test_codex_image_import_preserves_bytes_and_never_overwrites(self):
+        from PIL.PngImagePlugin import PngInfo
+        metadata=PngInfo();metadata.add_text('source','original draft')
+        raw=io.BytesIO();Image.new('RGBA',(48,96),(120,80,60,0)).save(raw,format='PNG',pnginfo=metadata)
+        request=dict(prompt='三方向行走草稿',name='OW',kind='ow',columns=3,rows=3,frame_width=16,frame_height=32)
+        with patch.dict(os.environ,{},clear=True):
+            first=images.import_draft(self.root,raw.getvalue(),request,'codex-imagegen')
+            second=images.import_draft(self.root,raw.getvalue(),request,'codex-imagegen')
+        self.assertNotEqual(first['id'],second['id'])
+        self.assertEqual(first['provider'],'codex-imagegen');self.assertIsNone(first['model'])
+        self.assertEqual(first['columns'],3);self.assertEqual(first['frame_height'],32)
+        self.assertEqual(base64.b64decode(first['image'].split(',',1)[1]),raw.getvalue())
+        self.assertEqual(len(images.drafts(self.root)),2)
+        self.assertFalse(assets.path(self.root).exists())
+        for invalid in (b'not a PNG',raw.getvalue()[:40]):
+            with self.assertRaises(ValueError):images.import_draft(self.root,invalid,request)
+        with self.assertRaises(ValueError):images.import_draft(self.root,raw.getvalue(),dict(request,columns=0))
+        self.assertEqual(len(images.drafts(self.root)),2)
+
+    def test_image_import_cleans_up_failed_publication(self):
+        raw=io.BytesIO();Image.new('RGBA',(16,16)).save(raw,format='PNG')
+        with patch.object(Path,'replace',side_effect=OSError('disk error')):
+            with self.assertRaises(OSError):images.import_draft(self.root,raw.getvalue(),dict(prompt='draft'))
+        self.assertEqual(list(images.folder(self.root).iterdir()),[])
+
+    def test_image_import_cli_returns_metadata_for_gallery(self):
+        import contextlib
+        source=self.root/'input.png';Image.new('RGBA',(48,96)).save(source)
+        description=self.root/'description.json';description.write_text(json.dumps(dict(prompt='OW draft')))
+        output=io.StringIO()
+        with patch('sys.argv',['studio_content_tools.py','image-import','--image',str(source),'--input',str(description),'--provider','codex-imagegen']),contextlib.redirect_stdout(output):
+            content.main()
+        result=json.loads(output.getvalue());self.assertNotIn('image',result)
+        self.assertEqual(result['provider'],'codex-imagegen')
+        self.assertEqual(images.drafts(self.root)[0],result)
+        self.assertEqual(base64.b64decode(images.read(self.root,result['id'])['image'].split(',',1)[1]),source.read_bytes())
+
+    def test_text_creation_preview_save_collision_and_root_patch(self):
+        label='Custom_Text_StudioTest';file=self.root/'assets/text/lines.json';before=file.read_bytes()
+        op=dict(tool='text.create',target=label,args_json=json.dumps(dict(value='Hello {PLAYER}!\\pWelcome.$')))
+        plan=content.preview(dict(operations=[op],notes=[]))
+        self.assertEqual(file.read_bytes(),before)
+        self.assertEqual(plan['drafts'][0]['revision'],'new')
+        self.assertEqual(plan['drafts'][0]['before'],'')
+        content.save_batch(plan['drafts'])
+        self.assertEqual(studio.read_record('texts',label)['value'],'Hello {PLAYER}!\\pWelcome.$')
+        saved=file.read_bytes()
+        with self.assertRaises(FileExistsError):content.save_batch(plan['drafts'])
+        with self.assertRaises(FileExistsError):content.preview(dict(operations=[op],notes=[]))
+        self.assertEqual(file.read_bytes(),saved)
+        patch_op=dict(tool='record.patch',target='texts:'+label,args_json=json.dumps(dict(path=[],value='Changed.$')))
+        changed=content.preview(dict(operations=[patch_op],notes=[]))
+        content.save_batch(changed['drafts'])
+        self.assertEqual(studio.read_record('texts',label)['value'],'Changed.$')
+        with self.assertRaises(ValueError):studio.read_record('texts','../bad')
+
+    def test_text_batch_creation_rolls_back_with_invalid_second_record(self):
+        label='Custom_Text_Rollback';file=self.root/'assets/text/lines.json';before=file.read_bytes()
+        drafts=[dict(table='texts',id=label,value='Draft.$',revision='new'),content.read_target('species','1')]
+        drafts[1]['value']['base_hp']=999
+        with self.assertRaises(ValueError):content.save_batch(drafts)
+        self.assertEqual(file.read_bytes(),before)
+        self.assertEqual(studio.read_record('texts',label)['revision'],'new')
 
 if __name__=='__main__':unittest.main()

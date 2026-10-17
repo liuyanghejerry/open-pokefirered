@@ -1,0 +1,93 @@
+{
+  "id": "aa5932f7fc144a56b18b59963a2b3d38",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792067516,
+  "error": null,
+  "usage": {
+    "input_tokens": 200899,
+    "cached_input_tokens": 146560,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 397,
+    "reasoning_output_tokens": 0
+  },
+  "plan": {
+    "summary": "退役闲置自制宝可梦 CUSTOM_AI_RETIRED",
+    "operations": [
+      {
+        "tool": "record.remove",
+        "target": "species:CUSTOM_AI_RETIRED",
+        "args_json": "{}"
+      }
+    ],
+    "notes": [
+      "只读预览已通过引用检查，未发现阻止退役的引用。",
+      "保留稳定编号及旧存档所需的图片和成长数据；其他内容不变，未写入文件。"
+    ]
+  },
+  "proposal": {
+    "summary": "退役闲置自制宝可梦 CUSTOM_AI_RETIRED",
+    "drafts": [
+      {
+        "table": "species",
+        "id": "CUSTOM_AI_RETIRED",
+        "value": {
+          "_studio_delete": true
+        },
+        "revision": "67a0826c92d03cf9f0ab5c0c90637bc3a10c6b1df5d8c902f96f57683ed7a736",
+        "before": {
+          "name": "CUSTOM_AI_RETIRED",
+          "base_hp": 35,
+          "base_atk": 55,
+          "base_def": 30,
+          "base_speed": 90,
+          "base_spatk": 50,
+          "base_spdef": 40,
+          "types": [
+            "TYPE_ELECTRIC",
+            "TYPE_ELECTRIC"
+          ],
+          "catch_rate": 190,
+          "exp_yield": 82,
+          "flee_rate": 0,
+          "abilities": [
+            "STATIC",
+            "NONE"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            2,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "FIELD",
+            "FAIRY"
+          ],
+          "egg_cycles": 10,
+          "tmhm": [
+            3453190689,
+            14687746
+          ],
+          "cry": "PIKACHU",
+          "template_species": "PIKACHU",
+          "display": "PIKACHU",
+          "front_sprite": "",
+          "back_sprite": "",
+          "icon_sprite": ""
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "只读预览已通过引用检查，未发现阻止退役的引用。",
+      "保留稳定编号及旧存档所需的图片和成长数据；其他内容不变，未写入文件。"
+    ]
+  }
+}

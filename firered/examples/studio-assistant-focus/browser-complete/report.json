@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "actual_codex": false,
+  "replayed_actual_codex": true,
+  "errors": [],
+  "scope": "Selected NPC entry, live pending dialogue in context, real Codex targeted patch, apply, workspace save/reload, closing inspector clears focus.",
+  "source_assets_unchanged": true
+}

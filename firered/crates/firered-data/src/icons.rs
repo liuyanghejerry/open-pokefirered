@@ -73,6 +73,8 @@ impl IconDb {
         for (dir, off) in &backs {
             offsets.insert(format!("BACK:{}", dir), *off);
         }
+        #[cfg(feature="studio-preview")]
+        crate::studio_preview_resources::apply_icon_templates(&mut offsets);
         Self { offsets }
     }
 
@@ -92,6 +94,9 @@ impl IconDb {
     /// pose the party menu's selected slot flips to; `sMonIconAnim_Fast`).
     /// Sheets without a second frame repeat frame 0.
     pub fn icon_frame(&self, species: &str, frame: usize) -> Option<&'static [u8]> {
+        if let Some(key) = Pokedex::shared().species(species).and_then(|s| s.icon_sprite.as_deref()) {
+            if let Some(pixels) = crate::studio_species_art::frame(key,32,frame.min(1)) { return Some(pixels); }
+        }
         let off = *self.offsets.get(species)?;
         let frame = frame.min(1);
         ICONS_BIN.get(off + frame * ICON_BYTES..off + frame * ICON_BYTES + ICON_BYTES)
@@ -107,6 +112,9 @@ impl IconDb {
     /// graphics/pokemon/<species>/front.png top frame). UNOWN letter
     /// forms live in unown_front(); castform has no front sheet.
     pub fn front(&self, species: &str) -> Option<&'static [u8]> {
+        if let Some(key) = Pokedex::shared().species(species).and_then(|s| s.front_sprite.as_deref()) {
+            if let Some(pixels) = crate::studio_species_art::frame(key,64,0) { return Some(pixels); }
+        }
         if species == "UNOWN" {
             return None;
         }
@@ -124,6 +132,9 @@ impl IconDb {
     /// 64×64 player-back battle sprite RGBA pixels for a species (M350:
     /// graphics/pokemon/<species>/back.png top frame).
     pub fn back(&self, species: &str) -> Option<&'static [u8]> {
+        if let Some(key) = Pokedex::shared().species(species).and_then(|s| s.back_sprite.as_deref()) {
+            if let Some(pixels) = crate::studio_species_art::frame(key,64,0) { return Some(pixels); }
+        }
         if species == "UNOWN" {
             return None;
         }
@@ -142,7 +153,7 @@ impl IconDb {
     /// personality (decomp GetUnownLetter); other species use the sheet.
     pub fn front_for(&self, species: &str, personality: u32) -> Option<&'static [u8]> {
         if species == "UNOWN" {
-            Self::unown_front(crate::unown::unown_letter(personality))
+            self.front(species).or_else(||Self::unown_front(crate::unown::unown_letter(personality)))
         } else {
             self.front(species)
         }
@@ -152,7 +163,7 @@ impl IconDb {
     /// letter like front_for.
     pub fn back_for(&self, species: &str, personality: u32) -> Option<&'static [u8]> {
         if species == "UNOWN" {
-            Self::unown_back(crate::unown::unown_letter(personality))
+            self.back(species).or_else(||Self::unown_back(crate::unown::unown_letter(personality)))
         } else {
             self.back(species)
         }
@@ -167,6 +178,9 @@ impl IconDb {
     /// Form-aware menu icon (M348) — the icon counterpart of front_for.
     pub fn icon_for(&self, species: &str, personality: u32) -> Option<&'static [u8]> {
         if species == "UNOWN" {
+            if let Some(key)=Pokedex::shared().species(species).and_then(|s|s.icon_sprite.as_deref()) {
+                if let Some(pixels)=crate::studio_species_art::frame(key,32,0){return Some(pixels);}
+            }
             Self::unown_icon(crate::unown::unown_letter(personality))
         } else {
             self.icon(species)

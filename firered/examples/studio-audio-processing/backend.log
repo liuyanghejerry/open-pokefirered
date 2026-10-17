@@ -1,0 +1,14 @@
+.......F..........
+======================================================================
+FAIL: test_waveform_is_bounded_and_preserves_channel_extremes (test_studio_audio_processing.AudioProcessingTests.test_waveform_is_bounded_and_preserves_channel_extremes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_audio_processing.py", line 61, in test_waveform_is_bounded_and_preserves_channel_extremes
+    self.assertEqual(w['frames'],300);self.assertEqual(len(w['bins']),256)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: 600 != 300
+
+----------------------------------------------------------------------
+Ran 18 tests in 5.562s
+
+FAILED (failures=1)

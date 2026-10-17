@@ -1,0 +1,14 @@
+page.waitForFunction: Timeout 30000ms exceeded.
+    at apply (/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_prize_bindings_browser.cjs:4:102)
+    at async /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_prize_bindings_browser.cjs:7:166 {
+  log: [],
+  name: 'TimeoutError'
+}
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_prize_bindings_browser.py", line 23, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_prize_bindings_browser.py", line 20, in main
+    port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools/test_studio_prize_bindings_browser.cjs')],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_FERRY_OUTPUT':str(out),'STUDIO_FERRY_PROPOSAL':str(a.proposal.resolve())});assert result.returncode==0
+                                                                                                                                                                                                                                                                                               ^^^^^^^^^^^^^^^^^^^^
+AssertionError

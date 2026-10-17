@@ -69,6 +69,7 @@
             padding: 20px; border-radius: 8px; z-index: 20; max-width: 80%;
         }
         .hidden { display: none; }
+        #game-audio{font:inherit;color:#ddd;background:#26343c;border:1px solid #51636e;border-radius:6px;padding:6px 12px;margin-bottom:8px;cursor:pointer}
     </style>
 </head>
 <body>
@@ -79,6 +80,7 @@
             <a href="/studio/" id="map-editor-link" hidden>游戏编辑器 · 本地</a>
         </nav>
         <p class="trial-guide hidden" id="trial-guide">若叶镇 ⇄ 29号道路 ⇄ 吉花市 ⇄ 30号道路 ⇄ 31号道路 ⇄ 桔梗市<br>Enter 打开地图菜单，可前往桧皮镇、喇叭芽之塔等地点。<br>刷新后回到上次所在位置，并保留朝向与昼夜设置。</p>
+        <button id="game-audio" type="button" aria-label="游戏声音" aria-pressed="true">声音：开</button>
         <div class="game-wrapper">
             <div class="loading" id="loading">
                 <div class="loading-spinner"></div>
@@ -130,7 +132,8 @@
     </div>
 
     <script type="module">
-        import init, { click_to_move, cancel_navigation, pointer_event } from './firered_web.js';
+        import init, { click_to_move, cancel_navigation, pointer_event, audio_samples } from './firered_web.js';
+        import { installGameAudio } from './game-audio.js';
         import { installNavigationPointer } from './navigation-pointer.js';
 
         const loading = document.getElementById('loading');
@@ -154,6 +157,7 @@
             try {
                 loadingStatus.textContent = 'Loading WASM module...';
                 await init();
+                installGameAudio({samples:audio_samples,button:document.getElementById('game-audio')});
                 installNavigationPointer({ click: click_to_move, cancel: cancel_navigation, pointer: pointer_event, document, window });
                 loadingStatus.textContent = 'Game initialized!';
                 setTimeout(() => loading.classList.add('hidden'), 500);

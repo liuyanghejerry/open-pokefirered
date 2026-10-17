@@ -1,0 +1,11 @@
+{
+  "base": "http://127.0.0.1:44775",
+  "id": "21247716be2f47b1bd8cb2387ca743e4",
+  "kind": "imagegen",
+  "running": true,
+  "cancelled": false,
+  "phase": "图像草稿 1/1：正在生成",
+  "created": 1792145759,
+  "error": null,
+  "provider": "codex-imagegen"
+}

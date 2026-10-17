@@ -1,0 +1,12 @@
+test_batch_edit_preserves_other_trades_and_versions (test_studio_trades.TradeTests.test_batch_edit_preserves_other_trades_and_versions) ... ok
+test_batch_second_write_failure_rolls_back (test_studio_trades.TradeTests.test_batch_second_write_failure_rolls_back) ... ok
+test_create_append_and_conflict (test_studio_trades.TradeTests.test_create_append_and_conflict) ... ok
+test_create_rejects_bad_identity_and_pending_duplicate (test_studio_trades.TradeTests.test_create_rejects_bad_identity_and_pending_duplicate) ... ok
+test_invalid_fields_rejected (test_studio_trades.TradeTests.test_invalid_fields_rejected) ... ok
+test_native_records_valid_and_pictures (test_studio_trades.TradeTests.test_native_records_valid_and_pictures) ... ok
+test_trade_script_create_and_save_with_new_record (test_studio_trades.TradeTests.test_trade_script_create_and_save_with_new_record) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 3.355s
+
+OK

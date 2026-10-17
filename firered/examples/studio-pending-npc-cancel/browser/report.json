@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "errors": [],
+  "actual_model_plan_replayed": true,
+  "pending_reference_guard": true,
+  "unrelated_pixel_draft_retained": true,
+  "scope": "Owned two pending actors: pending script blocks manual cancellation; remove/undo without source save; actual one-op cancel apply/group undo/reapply/save/reload; sibling ID2/x10 unchanged, no retirement, unreferenced existing OW refinement remains in local storage and saved original unchanged.",
+  "source_assets_unchanged": true
+}

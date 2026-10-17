@@ -1145,14 +1145,7 @@ fn sheet_pixel(sheet: &[u8], sheet_w: usize, x: usize, y: usize) -> u8 {
 /// (99,115,123). The map-name popup and the save stats window both draw
 /// through this (docs/regression-m628).
 pub(crate) fn draw_std_tiles_window(fb: &mut FrameBuffer, wx: i32, wy: i32, ww: i32, wh: i32) {
-    const STD: [[u8; 3]; 16] = {
-        let mut p = [[0u8; 3]; 16];
-        p[1] = [255, 255, 255];
-        p[11] = [206, 214, 214];
-        p[13] = [99, 115, 123];
-        p
-    };
-    let sheet = firered_data::text_window_gen::STD_TILES;
+    let (sheet, palette) = firered_data::studio_window_art::standard();
     let mut put = |tile: usize, x0: i32, y0: i32| {
         for y in 0..8i32 {
             for x in 0..8i32 {
@@ -1160,7 +1153,7 @@ pub(crate) fn draw_std_tiles_window(fb: &mut FrameBuffer, wx: i32, wy: i32, ww: 
                 if v == 0 {
                     continue;
                 }
-                let c = STD[v as usize];
+                let c = palette[v as usize];
                 let (px, py) = (x0 + x, y0 + y);
                 if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
                     fb.set_pixel(px as u32, py as u32, Rgba::rgb(c[0], c[1], c[2]));
@@ -1248,20 +1241,7 @@ pub(crate) fn draw_field_message_frame_rect(
     fb: &mut FrameBuffer, signpost: bool, left: i32, top: i32, width: i32, height: i32,
 ) {
     debug_assert!(width >= 4 && height >= 6);
-    let (sheet, sheet_w, palette): (&[u8], usize, &[[u8; 3]; 16]) = if signpost {
-        (
-            firered_data::text_window_gen::SIGNPOST_TILES,
-            40, // `signpost.png` is five tiles across…
-            &firered_data::text_codes::SIGNPOST_PALETTE,
-        )
-    } else {
-        (
-            firered_data::text_window_gen::MENU_MESSAGE_TILES,
-            48, // …`menu_message.png` six: both are *bitmap* sheets, so a
-                // tile's rows are interleaved with its neighbours'.
-            &firered_data::text_codes::WINDOW_PALETTE,
-        )
-    };
+    let (sheet, sheet_w, palette) = firered_data::studio_window_art::field(signpost);
     let tiles_per_row = sheet_w / 8;
     let mut put = |tile: usize, vflip: bool, col: i32, row: i32| {
         for y in 0..8usize {
@@ -2549,6 +2529,7 @@ struct Npc {
     /// The facing the map spawned it with (decomp `MOVEMENT_TYPE_FACE_*`), for
     /// `face_original_direction` / `Common_Movement_FaceOriginalDirection`.
     home_facing: Direction,
+    facing_locked: bool,
     /// `set_invisible` / `set_visible` (a cutscene-only switch; whether the
     /// object is on the field at all is the map template's `flag` — M567).
     hidden: bool,
@@ -2588,6 +2569,7 @@ struct Npc {
     is_clerk: bool,
     /// This clerk's own shop list label (2F TMs etc.).
     mart_label: Option<String>,
+    prize_counter: Option<String>,
     /// Game Corner coin exchange clerk (1000 -> 50 coins).
     is_coin_clerk: bool,
     /// Route 5 Day-Care man.
@@ -3054,7 +3036,7 @@ impl Npc {
     }
 
     fn set_facing(&mut self, d: Direction) {
-        self.facing = d;
+        if !self.facing_locked { self.facing = d; }
     }
 }
 
@@ -4646,13 +4628,14 @@ impl PcMenu {
                         );
                     }
                 }
-                // The still backdrop over it (M885): Box 1's Forest wallpaper,
+                // The still backdrop over it: this box's selected wallpaper,
                 // the `menu.png` interface with its PARTY POKéMON / CLOSE BOX
-                // panels, the PKMN DATA panel, the waveform pair and the box
-                // scroll arrows.  `extract_pokemon_storage_screen` composes them
+                // panels, the empty data panel and the box scroll arrows.
+                // Waveforms are separate sprites so erasing their pixels also
+                // reveals the background. The converter composes the backdrop
                 // from the decomp's art; the pixels it left with alpha 0 are the
                 // drifting plane's (docs/regression-m886/notes.md).
-                let screen = firered_data::battle_bg::pokemon_storage_screen();
+                let screen = firered_data::wallpapers::background(b.wallpaper);
                 for yy in 0..SCREEN_H as usize {
                     for xx in 0..SCREEN_W as usize {
                         let i = (yy * SCREEN_W as usize + xx) * 4;
@@ -4679,6 +4662,17 @@ impl PcMenu {
                 } else {
                     None
                 };
+                if display.is_none() {
+                    // The idle waveforms are sprites too: erased pixels in
+                    // custom frames must reveal the clean base or scrolling plane.
+                    for (frame, x) in [(0usize, 0usize), (4usize, 63usize)] {
+                        let art = firered_data::battle_bg::pokemon_storage_waveform(frame);
+                        for y in 0..8usize { for xx in 0..16usize {
+                            let i = (y * 16 + xx) * 4;
+                            if art[i+3] != 0 { fb.set_pixel((x+xx) as u32, (5+y) as u32, Rgba::new(art[i],art[i+1],art[i+2],255)); }
+                        }}
+                    }
+                }
                 if let Some(m) = display {
                     // The panel's other half: the same 8x2 text tiles with
                     // palette bank 0 (`SetRect(…, 0, 0, 8, 2)`).
@@ -5077,27 +5071,14 @@ impl PcMenu {
                         );
                     }
                 }
-                // The plaque's own label, window 2 at (1,1) — `FONT_SMALL` at
-                // its (0,1) with line spacing 1, white over the dark grey
-                // shadow (`sTextColors[0]`; `ItemPc_PrintWithdrawItem`,
-                // item_pc.c:578-581). The deposit screen centres the
-                // one-line `gText_DepositItem` in the same window
-                // (`bag.c:236-237`: x = (0x40 - width) / 2).
+                // This PC backdrop has a 5x4-tile title window at (1,1).
+                // Both labels fit its 40-pixel width on two lines; the bag's
+                // separate one-line deposit heading does not fit this plaque.
                 let plaque_ink = Rgba::rgb(255, 255, 255);
                 let plaque_shadow = Rgba::rgb(99, 99, 99);
-                if self.page == 3 {
-                    for (i, line) in ["WITHDRAW", "ITEM"].iter().enumerate() {
-                        crate::battle::draw_text_small(
-                            fb,
-                            8,
-                            9 + i as i32 * 14,
-                            line,
-                            plaque_ink,
-                            plaque_shadow,
-                        );
-                    }
-                } else {
-                    crate::battle::draw_text_small(fb, 8, 9, "DEPOSIT ITEM", plaque_ink, plaque_shadow);
+                let plaque_lines = if self.page == 3 { ["WITHDRAW", "ITEM"] } else { ["DEPOSIT", "ITEM"] };
+                for (i, line) in plaque_lines.iter().enumerate() {
+                    crate::battle::draw_text_small(fb, 8, 9 + i as i32 * 14, line, plaque_ink, plaque_shadow);
                 }
                 // Page 3 lists the PC's items (withdraw), page 4 the bag's
                 // (deposit) — the ROM's two screens.
@@ -5344,35 +5325,47 @@ impl PcMenu {
     }
 }
 
-/// End-credits roll (decomp credits.c `DoCredits`): after each Hall of
-/// Fame entry the 42 staff pages print centered on a dark screen —
-/// role title then names — one page per hold; A skips ahead; the final
-/// THE END page waits for a button (WAITBUTTON) and returns to the
-/// overworld. Scene art backdrops are a display-layer挂账.
+#[path="credits_timeline.rs"]
+mod credits_timeline;
+
+/// End-credits presentation. Staff pages and the scene sequence/timing are
+/// editable data; A advances staff pages, copyright advances after its hold,
+/// and THE END waits for A/B before restoring the field.
 pub(crate) struct CreditsScreen {
+    timeline: Option<credits_timeline::Timeline>,
     page: usize,
     frame: u32,
     /// Scene ground scroll offset (M340): the backdrop crawls downward.
     scroll: u32,
 }
 
-/// Frames each staff page holds (decomp PRINT + DELAY pacing).
-const CREDITS_PAGE_HOLD: u32 = 150;
-
 impl CreditsScreen {
     fn new() -> Self {
         Self {
+            timeline: None,
             page: 0,
             frame: 0,
             scroll: 0,
         }
     }
 
+    fn new_authored(female:bool)->Self{
+        let mut screen=Self::new();
+        if credits_timeline::config()["enabled"].as_bool().unwrap_or(false){screen.timeline=Some(credits_timeline::Timeline::new(female));}
+        screen
+    }
+
     /// Returns false when the roll is over.
     fn update(&mut self, input: &InputState) -> bool {
+        if let Some(timeline)=&mut self.timeline{let running=timeline.update(input);self.page=timeline.index;self.frame=timeline.frame;self.scroll=timeline.clock;return running;}
         let pages = firered_data::credits::pages();
         self.scroll = self.scroll.wrapping_add(1);
-        if self.page >= pages.len() {
+        if self.page == pages.len() {
+            self.frame += 1;
+            if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) || self.frame>=firered_data::credits::playback().copyright_frames {self.page+=1;self.frame=0;}
+            return true;
+        }
+        if self.page > pages.len() {
             // THE END page: WAITBUTTON — any of A/B closes.
             if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
                 return false;
@@ -5386,7 +5379,7 @@ impl CreditsScreen {
             return true;
         }
         self.frame += 1;
-        if self.frame >= CREDITS_PAGE_HOLD {
+        if self.frame >= firered_data::credits::playback().page_frames {
             self.frame = 0;
             self.page += 1;
         }
@@ -5394,6 +5387,7 @@ impl CreditsScreen {
     }
 
     fn draw(&self, fb: &mut FrameBuffer) {
+        if let Some(timeline)=&self.timeline{timeline.draw(fb);return;}
         for y in 0..SCREEN_H {
             for x in 0..SCREEN_W {
                 fb.set_pixel(x as u32, y as u32, Rgba::BLACK);
@@ -5401,114 +5395,50 @@ impl CreditsScreen {
         }
         let pages = firered_data::credits::pages();
         if self.page < pages.len() {
-            // Scene backdrop: the ground sheet tiles across the screen and
-            // scrolls downward behind the staff text (credits scene cycle).
-            let gnd = firered_data::credits::grounds()
-                .get(self.page / 4 % 3)
-                .unwrap();
-            let off = (self.scroll % gnd.h as u32) as usize;
-            for y in 0..SCREEN_H {
-                let sy = ((y as usize + off) % gnd.h as usize) * 4;
-                for x in 0..SCREEN_W {
-                    let sx = (x as usize) % gnd.w as usize;
-                    let i = sy * 64 + sx * 4;
-                    let px = &gnd.pixels[i..i + 4];
-                    fb.set_pixel(x as u32, y as u32, Rgba::new(px[0], px[1], px[2], 255));
+            let playback = firered_data::credits::playback();
+            if let Some((scene, ordinal)) = playback.scene(self.page) {
+                let ground = match scene.ground.as_str() {
+                    "cycle" => Some(ordinal % 3),
+                    "city" => Some(0), "dirt" => Some(1), "grass" => Some(2),
+                    _ => None,
+                };
+                if let Some(index) = ground {
+                    let gnd = &firered_data::credits::grounds()[index];
+                    let pose = (self.scroll as u64 * playback.scroll_speed as u64 / 8 % 8) as usize;
+                    let stride=gnd.w as usize*32*4;
+                    Self::draw_scene_art(fb,gnd.w,32,&gnd.pixels[pose*stride..(pose+1)*stride],scene.x-32,scene.y+54);
+                }
+                if scene.halo {
+                    let (w,h,pixels)=firered_data::credits::circle();
+                    Self::draw_scene_art(fb,w,h,pixels,scene.x-80,scene.y-24);
+                }
+                let art=if scene.sprite=="white_circle" {Some(firered_data::credits::circle())} else {firered_data::credits::scene_sprite(&scene.sprite)};
+                if let Some((w,h,pixels)) = art {
+                    let (h,pixels) = if matches!(scene.sprite.as_str(),"player_male"|"player_female"|"rival") {
+                        let pose = (self.scroll / scene.frame_ticks.max(1)) as usize % 6;
+                        let stride = w as usize * 64 * 4;
+                        (64,&pixels[pose*stride..(pose+1)*stride])
+                    } else { (h,pixels) };
+                    Self::draw_scene_art(fb,w,h,pixels,scene.x-w as i32/2,scene.y);
                 }
             }
-            // Scene sprite cycle (decomp CreditsScenes): the four mon
-            // scenes over the white halo, then the two player walk-sheet
-            // scenes and the rival, then the pokeball — one scene per
-            // 4-page group.
-            let scene_cycle = [
-                "charizard_1",
-                "blastoise_1",
-                "venusaur_1",
-                "pikachu_1",
-                "player_male",
-                "player_female",
-                "rival",
-                "pokeball",
-            ];
-            let scene_name = scene_cycle[self.page / 4 % scene_cycle.len()];
-            let halo = self.page / 4 % scene_cycle.len() < 4;
-            if let Some((sw, sh, pix)) =
-                firered_data::credits::scene_sprite(scene_name)
-            {
-                // White halo circle behind the mon scenes (half-scale).
-                if halo {
-                    if let Some((cw, ch, circle)) =
-                        firered_data::credits::scene_sprite("white_circle")
-                    {
-                        let scale = 1;
-                        let x0 = (SCREEN_W - cw as i32 * scale) / 2;
-                        let y0 = 12;
-                        for yy in 0..(ch as i32 * scale) {
-                            for xx in 0..(cw as i32 * scale) {
-                                let i = (((yy / scale) as usize) * cw as usize
-                                    + (xx / scale) as usize)
-                                    * 4;
-                                let px = &circle[i..i + 4];
-                                if px[3] != 0 {
-                                    fb.set_pixel(
-                                        (x0 + xx) as u32,
-                                        (y0 + yy) as u32,
-                                        Rgba::new(px[0], px[1], px[2], 255),
-                                    );
-                                }
-                            }
-                        }
-                    }
-                }
-                let sprite_scale = 1;
-                let x0 = (SCREEN_W - sw as i32 * sprite_scale) / 2;
-                let y0 = 24;
-                for yy in 0..(sh as i32 * sprite_scale) {
-                    for xx in 0..(sw as i32 * sprite_scale) {
-                        let i = (((yy / sprite_scale) as usize) * sw as usize
-                            + (xx / sprite_scale) as usize)
-                            * 4;
-                        let px = &pix[i..i + 4];
-                        if px[3] != 0 {
-                            fb.set_pixel(
-                                (x0 + xx) as u32,
-                                (y0 + yy) as u32,
-                                Rgba::new(px[0], px[1], px[2], 255),
-                            );
-                        }
-                    }
-                }
-            }
-            let p = &pages[self.page];
-            let mut lines: Vec<String> = p
-                .title
-                .trim()
-                .lines()
-                .map(|s| s.to_string())
-                .chain(p.names.trim().lines().map(|s| s.to_string()))
-                .collect();
-            if lines.is_empty() {
-                lines.push(String::new());
-            }
-            const LINE_H: i32 = 20;
-            let y0 = (SCREEN_H - lines.len() as i32 * LINE_H) / 2;
-            let ink = Rgba::rgb(0xF8, 0xF8, 0xF8);
-            for (i, line) in lines.iter().enumerate() {
-                let x = (SCREEN_W - Self::line_px(line)) / 2;
-                crate::battle::draw_text(fb, x, y0 + i as i32 * LINE_H, line, ink);
-            }
+            Self::draw_staff_page(fb,&pages[self.page],10,20,120);
         } else {
             // CreditsClosingText THE END page — the ROM's own art
-            // (graphics/credits/the_end.png + copyright.png), scaled ×2.
-            Self::draw_image_scaled(fb, "credits_the_end", 112, 8, 2);
-            Self::draw_image_scaled(fb, "credits_copyright", 88, 56, 1);
+            // (graphics/credits/*.png and their tilemaps), one full page at a time.
+            let name=if self.page==pages.len(){"credits_copyright"}else{"credits_the_end"};
+            Self::draw_image_scaled(fb,name,240,160,1,0);
         }
     }
+    fn draw_staff_page(fb:&mut FrameBuffer,page:&firered_data::credits::CreditsPage,y:i32,line_height:i32,center:i32){
+        let ink=Rgba::rgb(0xF8,0xF8,0xF8);
+        for text in [&page.title,&page.names]{for (row,line) in text.split('\n').take(7).enumerate(){let line=Self::staff_line(line);crate::battle::draw_text(fb,(center*2-Self::line_px(&line))/2,y+row as i32*line_height,&line,ink);}}
+    }
+
     /// Blit a centered RGBA raster (M314 asset extraction) scaled ×scale.
-    fn draw_image_scaled(fb: &mut FrameBuffer, name: &str, w: u32, h: u32, scale: i32) {
+    fn draw_image_scaled(fb: &mut FrameBuffer, name: &str, w: u32, h: u32, scale: i32, y0:i32) {
         let (w, h) = (w as i32 * scale, h as i32 * scale);
         let x0 = (SCREEN_W - w) / 2;
-        let y0 = (SCREEN_H - h) / 2;
         let Some(img) = firered_data::credits_image(name) else {
             return;
         };
@@ -5529,14 +5459,31 @@ impl CreditsScreen {
     }
 
 
+    fn draw_scene_art(fb: &mut FrameBuffer, w:u32, h:u32, pixels:&[u8], x:i32, y:i32) {
+        for sy in 0..h as i32 { for sx in 0..w as i32 {
+            let (dx,dy) = (x+sx,y+sy);
+            if !(0..SCREEN_W).contains(&dx) || !(0..SCREEN_H).contains(&dy) { continue; }
+            let i = (sy as usize*w as usize+sx as usize)*4;
+            let p = &pixels[i..i+4];
+            if p[3] != 0 { fb.set_pixel(dx as u32,dy as u32,Rgba::new(p[0],p[1],p[2],255)); }
+        }}
+    }
+
+    /// Native CLEAR_TO padding is redundant when each staff line is centered.
+    fn staff_line(line: &str) -> String {
+        let mut result = line.to_string();
+        while let Some(start) = result.find("{CLEAR_TO 0x") {
+            let Some(relative_end) = result[start..].find('}') else { break };
+            result.replace_range(start..=start + relative_end, "");
+        }
+        result
+    }
+
     /// Pixel width of a single line at the dialog font metrics.
     fn line_px(s: &str) -> i32 {
         use firered_data::font::LatinFont;
-        s.chars()
-            .map(|ch| match LatinFont::code_char(ch) {
-                Some(code) => LatinFont::width(code) as i32 + 1,
-                None => 8,
-            })
+        LatinFont::expand_codes(s).into_iter()
+            .map(|code| LatinFont::width(code) as i32 + 1)
             .sum()
     }
 }
@@ -8210,12 +8157,12 @@ impl IntroScene {
             None
         } else if self.page > Self::gender_page_index() {
             Some(if self.player_female {
-                firered_data::intro_gen::LEAF_PIC
+                firered_data::studio_intro_art::portrait("leaf")
             } else {
-                firered_data::intro_gen::RED_PIC
+                firered_data::studio_intro_art::portrait("red")
             })
         } else {
-            Some(firered_data::intro_gen::OAK_PIC)
+            Some(firered_data::studio_intro_art::portrait("oak"))
         };
         if let Some(portrait) = portrait {
             blit_intro_sprite(fb, portrait, 64, 96, 88, 16, fade.0, color);
@@ -10291,7 +10238,8 @@ impl MultichoiceMenu {
             6 => 11,
             7 => 13,
             8 => 14,
-            _ => 1,
+            // Eight visible rows plus bottom padding for scrolling custom menus.
+            _ => 15,
         }
     }
 
@@ -10311,7 +10259,9 @@ impl MultichoiceMenu {
         if left + width > 28 {
             left = 28 - width;
         }
-        (left * 8, self.top * 8, width * 8, self.height() * 8)
+        let height = self.height() * 8;
+        let top = if self.rows.len() > 8 { (self.top * 8).clamp(0, 160 - height) } else { self.top * 8 };
+        (left * 8, top, width * 8, height)
     }
 
     /// `MultichoiceGrid_MoveCursorIfValid` (src/menu.c:688-704): left/right
@@ -10399,8 +10349,9 @@ impl MultichoiceMenu {
             }
             return;
         }
-        for (i, row) in self.rows.iter().enumerate() {
-            let y = wy + 2 + i as i32 * 14;
+        let first = self.cursor.saturating_sub(7).min(self.rows.len().saturating_sub(8));
+        for (i, row) in self.rows.iter().enumerate().skip(first).take(8) {
+            let y = wy + 2 + (i - first) as i32 * 14;
             if i == self.cursor {
                 crate::battle::draw_cursor(fb, wx, y);
             }
@@ -10582,6 +10533,7 @@ pub(crate) enum ScriptOverlay {
     /// `DrawSeagallopDestinationMenu` (`src/script_menu.c:1234-1288`): the
     /// destination list, its answer in `gSpecialVar_Result` (the row).
     Seagallop { page: u8, cursor: usize },
+    StudioFerry { cursor: usize, top: usize },
     /// `DoSeagallopFerryScene` (`src/seagallop.c:174-247`): the crossing.
     /// 140 frames of scrolling sea, then the fade and the warp to the
     /// destination's dock (`sSeag`, :62-73).
@@ -11214,47 +11166,18 @@ fn small_codes(s: &str) -> Vec<u16> {
         .collect()
 }
 
-fn prize_rows(kind: PrizeKind) -> Vec<MultichoiceRow> {
-    // The rows the decomp spells out, each with its own `{CLEAR_TO}` column and
-    // small-font price (`gText_Abra_180Coins` and friends).
-    let rows: &[(&str, i32, &str)] = match kind {
-        PrizeKind::Mons => &[
-            ("ABRA", 0x55, " 180 COINS"),
-            ("CLEFAIRY", 0x55, " 500 COINS"),
-            ("DRATINI", 0x4B, " 2,800 COINS"),
-            ("SCYTHER", 0x4B, " 5,500 COINS"),
-            ("PORYGON", 0x4B, " 9,999 COINS"),
-        ],
-        PrizeKind::Tms => &[
-            ("TM13", 0x48, "4,000 COINS"),
-            ("TM23", 0x48, "3,500 COINS"),
-            ("TM24", 0x48, "4,000 COINS"),
-            ("TM30", 0x48, "4,500 COINS"),
-            ("TM35", 0x48, "4,000 COINS"),
-        ],
-        PrizeKind::Items => &[
-            ("SMOKE_BALL", 0x5A, "800 COINS"),
-            ("MIRACLE_SEED", 0x50, "1,000 COINS"),
-            ("CHARCOAL", 0x50, "1,000 COINS"),
-            ("MYSTIC_WATER", 0x50, "1,000 COINS"),
-            ("YELLOW_FLUTE", 0x50, "1,600 COINS"),
-        ],
-    };
-    let mut out: Vec<MultichoiceRow> = rows
-        .iter()
-        .map(|(key, clear_to, price)| {
-            // Items print their display name ("SMOKE BALL"), monsters and TMs
-            // the id itself.
-            let label = match kind {
-                PrizeKind::Items => firered_data::ItemDb::shared().display_name(key),
-                _ => key.to_string(),
-            };
-            MultichoiceRow::new(&label, *clear_to, price)
-        })
-        .collect();
-    // Every counter ends with `gText_NoThanks_2`.
-    out.push(MultichoiceRow::new("NO THANKS", 0, ""));
-    out
+fn prize_rows(kind: PrizeKind, rows:&[(String,u32)]) -> Vec<MultichoiceRow> {
+    let mut out:Vec<_>=rows.iter().map(|(key,coins)|{
+        let number=if *coins>=1000 {format!("{},{:03}",coins/1000,coins%1000)}else{coins.to_string()};
+        let (clear_to,price)=match kind {
+            PrizeKind::Mons=>(if *coins<1000 {0x55}else{0x4B},format!(" {number} COINS")),
+            PrizeKind::Tms=>(0x48,format!("{number} COINS")),
+            PrizeKind::Items=>(if *coins<1000 {0x5A}else{0x50},format!("{number} COINS")),
+        };
+        let label=match kind {PrizeKind::Items=>firered_data::ItemDb::shared().display_name(key),PrizeKind::Mons=>firered_data::pokedex::species_display_name(key).to_string(),_=>key.clone()};
+        MultichoiceRow::new(&label,clear_to,&price)
+    }).collect();
+    out.push(MultichoiceRow::new("NO THANKS",0,""));out
 }
 
 /// Where a counter's exchange stands (`…_PrizeClerk*` / `…_CoinsClerk`).
@@ -11284,28 +11207,8 @@ pub(crate) struct PrizeMenu {
 
 impl PrizeMenu {
     fn new(kind: PrizeKind, prizes: &firered_data::prizes::PrizeEntry) -> Self {
-        let keys: &[&str] = match kind {
-            PrizeKind::Mons => &["ABRA", "CLEFAIRY", "DRATINI", "SCYTHER", "PORYGON"],
-            PrizeKind::Tms => &["TM13", "TM23", "TM24", "TM30", "TM35"],
-            PrizeKind::Items => &[
-                "SMOKE_BALL",
-                "MIRACLE_SEED",
-                "CHARCOAL",
-                "MYSTIC_WATER",
-                "YELLOW_FLUTE",
-            ],
-        };
-        let rows: Vec<(String, u32)> = keys
-            .iter()
-            .map(|key| {
-                let coins = match kind {
-                    PrizeKind::Mons => prizes.mons.get(*key).map(|m| m.coins).unwrap_or(0),
-                    PrizeKind::Tms => prizes.tms.get(*key).copied().unwrap_or(0),
-                    PrizeKind::Items => prizes.items.get(*key).copied().unwrap_or(0),
-                };
-                (key.to_string(), coins)
-            })
-            .collect();
+        let rows=prizes.rows(match kind {PrizeKind::Mons=>"mons",PrizeKind::Tms=>"tms",PrizeKind::Items=>"items"});
+        let menu_rows=prize_rows(kind,&rows);
         Self {
             kind,
             rows,
@@ -11313,7 +11216,7 @@ impl PrizeMenu {
             menu: MultichoiceMenu::new(
                 if kind == PrizeKind::Items { 10 } else { 11 },
                 0,
-                prize_rows(kind),
+                menu_rows,
             ),
             stage: CounterStage::Greeting,
         }
@@ -11436,8 +11339,12 @@ impl PrizeMenu {
                 game.dialogue = Some(Dialogue::new(&format!("{name} obtained\\nthe {label}!")));
             }
             PrizeKind::Tms | PrizeKind::Items => {
-                game.coins -= coins;
+                if !game.bag.can_add(&key,1) {
+                    game.dialogue=Some(Dialogue::new("There is no room in the BAG."));
+                    return;
+                }
                 game.bag.add(&key, 1);
+                game.coins -= coins;
                 // `giveitem`'s own line (`Text_ObtainedTheX`).
                 game.dialogue = Some(Dialogue::new(&format!("Obtained the {label}!")));
             }
@@ -12007,10 +11914,10 @@ impl MovementTask {
         match target {
             Some(i) => {
                 if let Some(n) = game.npcs.get_mut(i) {
-                    n.facing = d;
+                    n.set_facing(d);
                 }
             }
-            None => game.actor.set_facing(d),
+            None => { if !game.player_facing_locked { game.actor.set_facing(d); } },
         }
     }
 
@@ -12048,6 +11955,11 @@ impl MovementTask {
         }
         match instr {
             Instruction::Face(d) => Self::set_facing(game, self.target, facing(d)),
+            Instruction::FacingLocked(locked) => {
+                if let Some(i) = self.target {
+                    if let Some(n) = game.npcs.get_mut(i) { n.facing_locked = locked; }
+                } else { game.player_facing_locked = locked; }
+            },
             Instruction::ObstacleBreak { pic_frames } => {
                 // `MovementAction_CutTree_Step0` / `…RockSmashBreak_Step0`
                 // (src/event_object_movement.c:7136-7168): start the removal
@@ -12116,7 +12028,7 @@ impl MovementTask {
             Instruction::FaceOriginalDirection => {
                 if let Some(i) = self.target {
                     let f = game.npcs[i].home_facing;
-                    game.npcs[i].facing = f;
+                    game.npcs[i].set_facing(f);
                 }
             }
             Instruction::Emote(kind) => {
@@ -12279,7 +12191,7 @@ impl MovementTask {
                                     n.jump_z = z;
                                     if let Some(t) = turn {
                                         if elapsed == total / 2 {
-                                            n.facing = t; // the paired ones turn over
+                                            n.set_facing(t); // the paired ones turn over
                                         }
                                     }
                                 }
@@ -12295,7 +12207,7 @@ impl MovementTask {
                                 game.actor.nudge(px - ax, py - ay);
                                 if let Some(t) = turn {
                                     if elapsed == total / 2 {
-                                        game.actor.set_facing(t);
+                                        if !game.player_facing_locked { game.actor.set_facing(t); }
                                     }
                                 }
                             }
@@ -13390,6 +13302,7 @@ pub struct FireRedGame {
     map: GameMap,
     events: MapEvents,
     player: SpriteSheet,
+    female_player: SpriteSheet,
     camera: Camera,
     /// The player as a generic overworld actor (movement/facing/walk-state) — the
     /// shared engine layer. FireRed supplies only a collision view and its own
@@ -13739,6 +13652,7 @@ pub struct FireRedGame {
     /// A scripted `player_run_*` is in flight: the actor runs instead of
     /// walking (`StartRunningAnim`, src/event_object_movement.c:5333-5337).
     pub player_script_run: bool,
+    player_facing_locked: bool,
     /// A ledge hop in flight (`PlayerJumpLedge`): pixels + the `sJumpY_High`
     /// arc, with the buttons off until it lands.
     pub ledge_hop: Option<LedgeHop>,
@@ -13765,6 +13679,8 @@ pub struct FireRedGame {
     pub keep_music_on_map_load: bool,
     /// The object script running right now (M565).
     pub script_run: Option<ScriptRun>,
+    // Lifecycle callbacks wait for the battle's owning script to release control.
+    pending_map_hooks: Vec<(String, &'static str)>,
     /// The script string buffers `gStringVar1..3` (`src/scrcmd.c:1588-1596`):
     /// the `buffer*` commands fill them and a message's `{STR_VAR_n}` prints
     /// them (M574). Scratch, like the reference's own: not saved.
@@ -14184,7 +14100,12 @@ pub struct FireRedGame {
 }
 
 impl FireRedGame {
-    pub fn new(map_name: &str) -> Result<Self, String> {
+    pub fn new(map_name: &str) -> Result<Self, String> { Self::new_internal(map_name,true) }
+
+    /// The title needs fresh state without running a placeholder map's scripts.
+    pub(crate) fn new_for_intro() -> Result<Self, String> { Self::new_internal("PalletTown",false) }
+
+    fn new_internal(map_name: &str, run_entry_hooks: bool) -> Result<Self, String> {
         let registry = MapRegistry::load_all();
         let mut map = registry
             .find(map_name)
@@ -14266,6 +14187,7 @@ impl FireRedGame {
             map,
             events,
             player,
+            female_player: SpriteSheet::player_for_gender(true),
             camera,
             actor,
             npcs,
@@ -14429,6 +14351,7 @@ money: 3000,
             player_script_dir: None,
             pending_cape_brink: None,
             player_script_run: false,
+            player_facing_locked: false,
             ledge_hop: None,
             scene_door: None,
             camera_locked: false,
@@ -14438,6 +14361,7 @@ money: 3000,
             keep_music_on_map_load: false,
             ledges_hopped: 0,
             script_run: None,
+            pending_map_hooks: Vec::new(),
             player_jump_z: 0,
             npc_emote: None,
             thirsty_girl: None,
@@ -14533,10 +14457,10 @@ money: 3000,
         // map's own OnLoad / OnResume / warp-into-map scripts run (M586) —
         // `InitMapFromSavedGame` (src/fieldmap.c:97-101) runs the OnLoad one
         // for a loaded save, and everything else follows the field callback.
-        let initial = game.map.name().to_string();
-        game.run_map_script_now(&initial, "on_load");
-        game.run_map_script_now(&initial, "on_resume");
-        game.run_map_warp_into_table(&initial);
+        if run_entry_hooks {
+            let initial = game.map.name().to_string();
+            game.queue_map_entry_hooks(&initial);
+        }
         // The objects' own first docks, drawn where the ROM draws them: on the
         // frame each one's movement callback first runs (after the map's entry
         // scripts, before anything has ticked).
@@ -14573,6 +14497,11 @@ money: 3000,
     /// 白（`RGB_WHITE`）；带存档那条路回调装好了，`StartNewGameScene` 写的黑
     /// 已经搬进去了（`RGB_BLACK`）。
     pub(crate) fn start_intro_with_backdrop(&mut self, backdrop: u16) {
+        let config=firered_data::new_game::settings();
+        if config.enabled && config.intro=="skip" {
+            self.player_name=config.identity.name.clone(); self.rival_name=config.identity.rival.clone(); self.player_female=config.identity.female;
+            self.new_game=None; self.intro=None; self.finish_new_game_world(); return;
+        }
         for flag in firered_data::flags::Flags::shared().new_game_set() {
             if !self.story_flags.iter().any(|f| f == *flag) {
                 self.story_flags.push((*flag).to_string());
@@ -14587,6 +14516,45 @@ money: 3000,
         // `StartNewGameScene`（:686-692）：`CreateTask(Task_NewGameScene, 0)` +
         // `SetMainCallback2(CB2_NewGameScene)` —— 屏幕从下一帧起是那 11 格。
         self.new_game = Some(NewGameScene::new(backdrop));
+    }
+
+    /// Apply authored defaults only at NEW GAME handoff, after player identity is known.
+    fn finish_new_game_world(&mut self) {
+        self.story_flags.push("oak_intro_seen".into()); self.story_flags.push("pika_intro_seen".into());
+        let config=firered_data::new_game::settings();
+        if !config.enabled { self.enter_map("PalletTown_PlayersHouse_2F",6,6); return; }
+        self.money=config.money; self.coins=config.coins;
+        // Only NEW GAME uses these defaults; loading/previewing keeps its own boxes.
+        for (target,source) in self.pc_boxes.iter_mut().zip(&config.storage_boxes) {
+            target.name=source.name.clone();target.wallpaper=source.wallpaper;
+        }
+        self.bag=firered_data::Bag::default(); self.pc_items=firered_data::Bag::pc();
+        // Explicit cases go first so automatic TM/berry cases never inflate a configured stack.
+        for key_items in [true,false] {
+            for row in &config.bag {
+                if (self.items.get(&row.item).and_then(|i|i.pocket.as_deref())==Some("KEY_ITEMS"))==key_items {
+                    assert!(self.bag.add(&row.item,row.quantity),"validated startup bag capacity");
+                }
+            }
+        }
+        for row in &config.pc_items { assert!(self.pc_items.add(&row.item,row.quantity),"validated startup PC capacity"); }
+        self.party.clear(); self.dex_seen.clear(); self.dex_caught.clear();
+        let growth=firered_data::Growth::load();
+        for row in &config.party {
+            let names:Vec<String>=if row.moves.is_empty() { growth.initial_moveset_at_level(&row.species,row.level).into_iter().map(String::from).collect() } else { row.moves.clone() };
+            let refs:Vec<&str>=names.iter().map(String::as_str).collect();
+            let mut mon=Mon::new(&self.pokedex,&row.species,row.level,&refs); self.stamp_mon_origin(&mut mon); mon.ot_female=Some(self.player_female);
+            mon.met_place=firered_data::region_map::section_of_map(&config.spawn.map).map(|s|s.name.to_string()).unwrap_or_default();
+            if row.held_item!="NONE" { mon.held_item=Some(row.held_item.clone()); if self.items.get(&row.held_item).and_then(|i|i.item_type.as_deref())==Some("MAIL") { mon.mail=Some(Default::default()); } }
+            self.dex_catch(&row.species); self.party.push(mon);
+        }
+        for row in &config.story.vars { self.set_var(&row.name,row.value); }
+        for row in &config.story.flags { self.set_flag_value(&row.name,row.value); }
+        self.last_heal=Some((config.spawn.map.clone(),config.spawn.x,config.spawn.y));
+        let facing=match config.spawn.facing.as_str(){"up"=>Direction::Up,"left"=>Direction::Left,"right"=>Direction::Right,_=>Direction::Down};
+        let (x,y)=self.actor.tile(); self.actor.place(x,y,facing);
+        // Entry scripts run after the configured facing and may deliberately override it.
+        self.enter_map(&config.spawn.map,config.spawn.x,config.spawn.y);
     }
 
     /// Place the player on a metatile (debug/testing helper).
@@ -15111,7 +15079,7 @@ money: 3000,
     /// playing the rendered SEs. Returns the backend's status line
     /// (`"cpal default device @ 44100 Hz"`, or `"silent: …"` on a machine
     /// with no output device). Only the windowed run calls this.
-    #[cfg(feature = "audio")]
+    #[cfg(any(feature = "audio", feature = "web-audio"))]
     pub fn enable_audio(&mut self) -> String {
         self.sfx.enable_audio()
     }
@@ -15868,6 +15836,11 @@ money: 3000,
         self.ledges_hopped = s.ledges_hopped;
         self.trainer_id = s.trainer_id;
         self.rematch_ready.clear();
+        // Entry hooks must observe the restored inventory, party and wallet;
+        // restoring these afterwards would discard rewards granted on entry.
+        self.party = s.party.clone();
+        self.bag = s.bag.clone();
+        self.money = s.money;
         self.enter_map(&s.map, s.x, s.y);
         // Overworld_ResetStateOnContinue semantics come free: enter_map's
         // roamer hook shifts the history and jumps the location set.
@@ -15877,9 +15850,6 @@ money: 3000,
             firered_data::FACING_RIGHT => Direction::Right,
             _ => Direction::Down,
         });
-        self.party = s.party.clone();
-        self.bag = s.bag.clone();
-        self.money = s.money;
         self.center_camera();
         self.camera.update(0.0);
     }
@@ -15892,7 +15862,9 @@ money: 3000,
     pub fn load_from_file(path: &std::path::Path) -> Result<Self, String> {
         let raw = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
         let state = SaveState::from_json(&raw)?;
-        let mut game = Self::new(&state.map).map_err(|e| e.to_string())?;
+        // Bootstrap without running entry scripts against fresh-game state.
+        // load_save restores persistent state before performing the map entry.
+        let mut game = Self::new_internal(&state.map, false).map_err(|e| e.to_string())?;
         game.load_save(&state);
         Ok(game)
     }
@@ -16232,6 +16204,7 @@ money: 3000,
         b.player_money = self.money;
         b.badge_count = self.badge_count() as u8;
         b.player_name = self.player_name.clone();
+        b.player_female = self.player_female;
     }
 
     /// Whiteout money loss (overworld.c ComputeWhiteOutMoneyLoss):
@@ -16953,9 +16926,12 @@ money: 3000,
         if firered_data::mail::index_of(&item).is_none() {
             return;
         }
-        let words = member.mail.clone().unwrap_or_default().words;
+        let mail = member.mail.clone().unwrap_or_default();
+        let author = mail.author;
+        let words = mail.words;
         let holder = member.species.clone();
         self.open_mail_read(&item, true, words, Some(&holder), MailBack::Party);
+        if let (Some(author), Some(view)) = (author, self.mail_view.as_mut()) { view.author = author; }
     }
 
     /// Give a bag item to a member (swap out any held one back to the bag).
@@ -17001,6 +16977,7 @@ money: 3000,
         let Some(item) = db.get(&name).cloned() else {
             return format!("{}? Nothing happens!", name);
         };
+        let effect_name = db.behavior_name(&name);
         // BICYCLE (`FieldUseFunc_Bike`, src/item_use.c:276-283): every bike row
         // in the item table shares the one field function (`BICYCLE`,
         // `MACH_BIKE`, `ACRO_BIKE` — the shop hands out `MACH_BIKE`). The USE
@@ -17029,16 +17006,16 @@ money: 3000,
         // Fishing rods (`FieldUseFunc_Rod`, src/item_use.c:286-295): `CanFish`
         // first — facing anything but fishable water is Oak's refusal — and a
         // cast from there hands the field to `Task_Fishing` (M766).
-        if name == "OLD_ROD" || name == "GOOD_ROD" || name == "SUPER_ROD" {
+        if effect_name == "OLD_ROD" || effect_name == "GOOD_ROD" || effect_name == "SUPER_ROD" {
             if self.can_fish() {
-                self.start_fishing(&name);
+                self.start_fishing(effect_name);
                 return String::new();
             }
             return crate::bag_use::NOT_THE_TIME_MESSAGE.to_string();
         }
         // ITEMFINDER (never consumed): scans for uncollected hidden items
         // within a 4-tile Chebyshev radius (decomp itemfinder.c box scan).
-        if name == "ITEMFINDER" {
+        if effect_name == "ITEMFINDER" {
             let (px, py) = self.actor.tile();
             let mut hit = None;
             for b in &self.events.bg_events {
@@ -17073,7 +17050,7 @@ money: 3000,
             };
         }
         // POKé FLUTE: wakes every sleeping party mon (never consumed).
-        if name == "POKE_FLUTE" {
+        if effect_name == "POKE_FLUTE" {
             let mut woke = false;
             for m in &mut self.party {
                 if matches!(m.status, Some(firered_data::StatusCondition::Sleep(_))) {
@@ -17092,7 +17069,7 @@ money: 3000,
         // area READY ("X is ready for a rematch!"); below 100 it reports
         // the remaining steps. The mark decays when that trainer is
         // re-beaten (ClearRematchStateOfLastTalked).
-        if name == "VS_SEEKER" {
+        if effect_name == "VS_SEEKER" {
             if self.vs_seeker_steps < firered_data::rematches::VS_SEEKER_CHARGE_STEPS {
                 let left =
                     firered_data::rematches::VS_SEEKER_CHARGE_STEPS - self.vs_seeker_steps;
@@ -17138,7 +17115,7 @@ money: 3000,
         // (`SetWarpDestinationToEscapeWarp`; `CanUseEscapeRopeOnCurrMap` is the
         // header's `allowEscaping`, which the port reads as having an escape
         // warp). The *move* DIG is the party page's own row since M811.
-        if name == "ESCAPE_ROPE" {
+        if effect_name == "ESCAPE_ROPE" {
             let Some((map, x, y)) = self.escape_warp.clone() else {
                 return "Can't use that here!".into();
             };
@@ -17157,7 +17134,7 @@ money: 3000,
         }
         // FAME CHECKER (never consumed): opens the notable-trainer pages
         // (fame_checker.c — the item use re-enters the checker screen).
-        if name == "FAME_CHECKER" {
+        if effect_name == "FAME_CHECKER" {
             if let Some(m) = self.menu.as_mut() {
                 m.fame_cursor = 0;
                 m.fame_page = 0;
@@ -17168,7 +17145,7 @@ money: 3000,
         // TOWN MAP (never consumed): opens the region map; FLY: the same
         // page with the fly cursor when the lead knows FLY (decomp
         // ShowRegionMap + SelectFlyTarget on the start-menu map).
-        if name == "TOWN_MAP" {
+        if effect_name == "TOWN_MAP" {
             let region = firered_data::region_map::region_of_map(self.map.name());
             if let Some(m) = self.menu.as_mut() {
                 m.fly_cursor = 0;
@@ -17178,13 +17155,13 @@ money: 3000,
             return String::new();
         }
         // COIN CASE (FieldUseFunc_CoinCase): shows the coin balance.
-        if name == "COIN_CASE" {
+        if effect_name == "COIN_CASE" {
             return format!("Your coins:\n{}", self.coins);
         }
         // Repel (decomp FieldUseFunc_Repel): an active repel refuses a new
         // one ("The effects of a repel lingered!"); otherwise consume and
         // set the step counter (REPEL 100 / SUPER 200 / MAX 250 steps).
-        if let Some(steps) = match name.as_str() {
+        if let Some(steps) = match effect_name {
             "REPEL" => Some(100),
             "SUPER_REPEL" => Some(200),
             "MAX_REPEL" => Some(250),
@@ -17207,7 +17184,7 @@ money: 3000,
                 if mon >= self.party.len() {
                     return String::new();
                 }
-                if name == "SACRED_ASH" {
+                if effect_name == "SACRED_ASH" {
                     // FieldUseFunc_SacredAsh targets the WHOLE party.
                     let outcome = crate::bag_use::apply_sacred_ash(&mut self.party);
                     return self.handle_apply_outcome(&name, mon, outcome);
@@ -18181,6 +18158,17 @@ money: 3000,
                 }
                 true
             }
+            ScriptOverlay::StudioFerry { mut cursor, mut top } => {
+                let rows=self.studio_ferry_destinations();
+                let last=rows.len();cursor=cursor.min(last);let mut answer=None;
+                if input.is_just_pressed(GbButton::B)||input.is_just_pressed(GbButton::Start){answer=Some(127)}
+                else if input.is_just_pressed(GbButton::A){answer=Some(rows.get(cursor).map(|r|r.0).unwrap_or(127))}
+                else if input.is_just_pressed(GbButton::Down){cursor=if cursor>=last{0}else{cursor+1}}
+                else if input.is_just_pressed(GbButton::Up){cursor=if cursor==0{last}else{cursor-1}}
+                if cursor<top{top=cursor}if cursor>=top+8{top=cursor+1-8}
+                if let Some(value)=answer{self.vars.set("VAR_RESULT",value);self.script_overlay=None;}
+                else{self.script_overlay=Some(ScriptOverlay::StudioFerry{cursor,top});}true
+            }
             ScriptOverlay::Seagallop { page, mut cursor } => {
                 let rows = self.seagallop_rows(page);
                 let last = rows.len().saturating_sub(1);
@@ -18208,6 +18196,11 @@ money: 3000,
             }
             ScriptOverlay::Ferry { mut frame } => {
                 frame += 1;
+                // Script overlays return before the field's fade clock; advance this scene here.
+                self.field_fade_in = None;
+                self.fade_color = (0.0, 0.0, 0.0);
+                self.fade_level = if frame < 16 {1.0-frame as f32/16.0}
+                    else if frame > 140 {((frame-140) as f32/20.0).min(1.0)} else {0.0};
                 // `Task_Seagallop_1` (:281-295): 140 frames of scrolling
                 // sea, then the music fades and the screen goes black.
                 if frame == 140 {
@@ -18219,6 +18212,10 @@ money: 3000,
                     if let Some((map, x, y)) = firered_data::seagallop::dock(id) {
                         self.enter_map(map, x, y);
                     }
+                    self.screen_fade = None;
+                    self.fade_color = (0.0, 0.0, 0.0);
+                    self.fade_level = 1.0;
+                    self.field_fade_in = Some(0);
                     self.script_overlay = None;
                 } else {
                     self.script_overlay = Some(ScriptOverlay::Ferry { frame });
@@ -18554,6 +18551,24 @@ money: 3000,
         crate::battle::draw_text_shadow_ls(fb, wx + 39 + 24 - w, wy + 12, &amount, ink, ink, 0);
     }
 
+    fn ferry_route_available(&self,origin:u16,destination:u16)->bool {
+        firered_data::seagallop::route_available(origin,destination,|f|self.has_flag(f),|v|self.vars.get(v),|i|self.bag.count(i))
+    }
+    fn studio_ferry_destinations(&self)->Vec<(u16,&'static str)> {
+        let origin=self.vars.get("VAR_0x8004");
+        firered_data::seagallop::authored_destinations(origin).into_iter().filter(|(id,_)|self.ferry_route_available(origin,*id)).collect()
+    }
+    fn draw_studio_ferry_menu(&self,fb:&mut FrameBuffer,cursor:usize,top:usize){
+        let mut rows:Vec<_>=self.studio_ferry_destinations().into_iter().map(|(_,name)|name).collect();
+        rows.push(firered_data::seagallop::exit_label());
+        let count=rows.len().saturating_sub(top).min(8);
+        let ink=Rgba::rgb(0x58,0x58,0x58);
+        crate::battle::draw_panel(fb,112,4,120,count as i32*16+8,Rgba::rgb(0xF8,0xF8,0xF8),Rgba::rgb(0x40,0x40,0x40));
+        for (i,row) in rows.iter().enumerate().skip(top).take(8){let y=8+(i-top) as i32*16;crate::battle::draw_text_shadow_ls(fb,124,y,row,ink,ink,0);if i==cursor{crate::battle::draw_cursor(fb,114,y);}}
+        if top>0{crate::battle::draw_text_shadow_ls(fb,222,6,"^",ink,ink,0);}
+        if top+count<rows.len(){crate::battle::draw_text_shadow_ls(fb,222,8+(count-1) as i32*16,"v",ink,ink,0);}
+    }
+
     fn draw_seagallop_menu(&self, fb: &mut FrameBuffer, page: u8, cursor: usize) {
         let rows = self.seagallop_rows(page);
         let top = if page == 1 { 2 } else { 0 };
@@ -18581,24 +18596,14 @@ money: 3000,
         let destination = self.vars.get("VAR_0x8006");
         let westbound = !firered_data::seagallop::eastbound(origin, destination);
         let scroll = frame as i32 * 6;
-        for ty in 0..SCREEN_H as usize / 8 {
-            for tx in 0..SCREEN_W as usize / 8 {
-                let sx = (tx * 8 + scroll as usize) % 256;
-                let entry = firered_data::seagallop::sea_map_entry(westbound, sx / 8, ty);
-                let index = (entry & 0x3FF) as usize;
-                let Some(tile) = firered_data::seagallop::water_tile(index) else {
-                    continue;
-                };
-                let bank = ((entry >> 12) & 0xF) as usize;
-                for y in 0..8usize {
-                    for x in 0..8usize {
-                        let nibble = tile[y * 8 + x] as usize;
-                        let c = firered_data::seagallop::water_colour(bank * 16 + nibble);
-                        hatch_put(fb, (tx * 8 + x) as i32, (ty * 8 + y) as i32, c);
-                    }
-                }
-            }
-        }
+        let tiles=firered_data::seagallop::water_tiles();let map=firered_data::seagallop::water_map(westbound);
+        let palette:Vec<_>=(0..16).map(firered_data::seagallop::water_colour).collect();
+        for y in 0..SCREEN_H as usize {for x in 0..SCREEN_W as usize {
+            let sx=(x+scroll as usize)%256;let k=(y/8*32+sx/8)*2;let entry=u16::from_le_bytes([map[k],map[k+1]]);
+            let fx=if entry&1024!=0{7-sx%8}else{sx%8};let fy=if entry&2048!=0{7-y%8}else{y%8};
+            let Some(&ink)=tiles.get((entry as usize&1023)*64+fy*8+fx)else{continue};
+            hatch_put(fb,x as i32,y as i32,palette[ink as usize]);
+        }}
         // The wake: one puff every five frames, each living the ROM's
         // 20/20/15-frame animation (`sSpriteAnims_Wake_WB`).
         let alive = |s: i32| s >= 0 && s <= 100; // `SpriteCB_Ferry`'s own end
@@ -18627,13 +18632,13 @@ money: 3000,
                 };
                 for y in 0..8usize {
                     for px in 0..8usize {
-                        let nibble = tile[y * 8 + (if flip { 7 - px } else { px })] as usize;
+                        let nibble = tile[y * 8 + px] as usize;
                         if nibble == 0 {
                             continue;
                         }
                         hatch_put(
                             fb,
-                            x + (tx * 8 + px) as i32,
+                            x + (if flip {63-tx*8-px}else{tx*8+px}) as i32,
                             92 + (ty * 8 + y) as i32,
                             firered_data::seagallop::ferry_colour(nibble),
                         );
@@ -18653,15 +18658,15 @@ money: 3000,
                 };
                 for y in 0..8usize {
                     for px in 0..8usize {
-                        let nibble = tile[y * 8 + (if flip { 7 - px } else { px })] as usize;
+                        let nibble = tile[y * 8 + px] as usize;
                         if nibble == 0 {
                             continue;
                         }
                         hatch_put(
                             fb,
-                            x + (tx * 8 + px) as i32,
+                            x + (if flip {31-tx*8-px}else{tx*8+px}) as i32,
                             92 + (ty * 8 + y) as i32,
-                            firered_data::seagallop::ferry_colour(nibble),
+                            firered_data::seagallop::wake_colour(nibble),
                         );
                     }
                 }
@@ -18689,12 +18694,10 @@ money: 3000,
                 };
                 for y in 0..8usize {
                     for x in 0..8usize {
-                        let nibble = tile[y * 8 + x] as usize;
-                        let c = if bank == 0 {
-                            firered_data::battle_bg::textbox_color(nibble)
-                        } else {
-                            firered_data::hatch::trade_colour(bank, nibble).unwrap_or([0, 0, 0])
-                        };
+                        let sx=if entry&0x400!=0{7-x}else{x};
+                        let sy=if entry&0x800!=0{7-y}else{y};
+                        let nibble = tile[sy * 8 + sx] as usize;
+                        let c = firered_data::hatch::backdrop_colour(bank,nibble);
                         hatch_put(fb, (tx * 8 + x) as i32, (ty * 8 + y) as i32, c);
                     }
                 }
@@ -18784,12 +18787,10 @@ money: 3000,
                 };
                 for y in 0..8usize {
                     for x in 0..8usize {
-                        let nibble = tile[y * 8 + x] as usize;
-                        let c = if bank == 0 {
-                            firered_data::battle_bg::textbox_color(nibble)
-                        } else {
-                            firered_data::hatch::trade_colour(bank, nibble).unwrap_or([0, 0, 0])
-                        };
+                        let sx=if entry&0x400!=0{7-x}else{x};
+                        let sy=if entry&0x800!=0{7-y}else{y};
+                        let nibble = tile[sy * 8 + sx] as usize;
+                        let c = firered_data::hatch::backdrop_colour(bank,nibble);
                         hatch_put(fb, (tx * 8 + x) as i32, (ty * 8 + y) as i32, c);
                     }
                 }
@@ -18817,7 +18818,7 @@ money: 3000,
                     if nibble == 0 {
                         continue;
                     }
-                    hatch_put(fb, ox + x as i32, oy + y as i32, firered_data::hatch::egg_colour(nibble));
+                    hatch_put(fb, ox + x as i32, oy + y as i32, firered_data::hatch::shard_colour(nibble));
                 }
             }
         }
@@ -19322,14 +19323,16 @@ money: 3000,
     /// player holds while a field move is summoned, drawn with `toss` frames
     /// still to run.
     fn draw_field_move_toss(&self, fb: &mut FrameBuffer, cam_x: i32, cam_y: i32, toss: u32) {
-        let frame = match 24 - toss {
+        // Stretch all five native poses across the authored duration.
+        let total = firered_data::field_animation::settings().toss_frames.max(1) as u32;
+        let frame = match 24 * total.saturating_sub(toss) / total {
             0..=3 => 0,
             4..=7 => 1,
             8..=11 => 2,
             12..=15 => 3,
             _ => 4,
         };
-        let sheet = firered_data::maps::SpriteSheet::player_field_move();
+        let sheet = firered_data::maps::SpriteSheet::player_field_move_for_gender(self.player_female);
         let screen_x = self.actor.px().round() as i32 - cam_x;
         let screen_y = self.actor.py().round() as i32 - cam_y - MT;
         for fy in 0..PLAYER_FRAME_H {
@@ -19404,7 +19407,7 @@ money: 3000,
             Direction::Left => (-1, 0),
             Direction::Right => (1, 0),
         };
-        self.actor.set_facing(dir);
+        self.set_player_facing(dir);
         self.stop_surf = Some(StopSurf {
             left: firered_data::movement::JumpDistance::Normal.special_frames(),
             dir,
@@ -20224,6 +20227,13 @@ money: 3000,
         self.start_script(label, owner)
     }
 
+    fn start_authored_event_script(&mut self, label: &str) -> bool {
+        if !firered_data::object_scripts::get(label)
+            .or_else(|| firered_data::object_scripts::get_trigger(label))
+            .is_some_and(|script| script.runnable) { return false; }
+        self.start_script(label, None)
+    }
+
     /// A label the corpus does not carry: the miss is named here (once per
     /// label) instead of failing silently. A `msgbox`/`message` text (M742)
     /// ends the run where the box would have opened; an `applymovement`
@@ -20371,6 +20381,7 @@ money: 3000,
     /// Whether `map`'s `tag` script may run from data (see
     /// [`Self::MAP_SCRIPTS_HAND_WRITTEN`]).
     fn map_script_wired(map: &str, tag: &str) -> bool {
+        if firered_data::object_scripts::is_authored_map_hook(map, tag) { return true; }
         // The tower's own scripts are shared by a whole family of maps
         // (`TrainerTower_OnResume` / `_OnFrame` live in the floors' data), so
         // an entry also covers every map whose name starts with it.
@@ -20398,13 +20409,13 @@ money: 3000,
         let table = firered_data::heal_locations::table();
         let entry = table.get(id)?;
         let center = entry.center.clone()?;
-        let (x, y) = match center.as_str() {
+        let (x, y) = entry.respawn.unwrap_or_else(||match center.as_str() {
             "PalletTown_PlayersHouse_1F" => (8, 5),
             "IndigoPlateau_PokemonCenter_1F" => (13, 12),
             "OneIsland_PokemonCenter_1F" => (5, 4),
             "TrainerTower_Lobby" => (4, 11),
             _ => (7, 4),
-        };
+        });
         Some((center, x, y))
     }
 
@@ -20536,6 +20547,44 @@ money: 3000,
         self.start_script(&label, None)
     }
 
+    fn resume_battle_map_scripts(&mut self) {
+        let map = self.map.name().to_string();
+        for tag in ["on_resume", "on_return_to_field"] {
+            self.pending_map_hooks.push((map.clone(), tag));
+        }
+        self.tick_pending_map_hooks();
+    }
+
+    /// Authored load scripts may yield for dialogue or other UI. Keep later
+    /// lifecycle hooks until that run finishes; do not lose them to a busy
+    /// script context. Native synchronous hooks still execute in this tick.
+    fn queue_map_entry_hooks(&mut self, map: &str) {
+        for tag in ["on_load", "on_resume", "on_warp_into_map"] {
+            self.pending_map_hooks.push((map.to_string(), tag));
+        }
+        self.tick_pending_map_hooks();
+    }
+
+    fn tick_pending_map_hooks(&mut self) {
+        while !self.pending_map_hooks.is_empty() {
+            if self.script_run.is_some() || self.dialogue.is_some()
+                || self.battle.is_some() || self.double_battle.is_some()
+                || self.pending_encounter.is_some() || self.trainer_intro.is_some()
+                || self.script_overlay.is_some()
+            {
+                return;
+            }
+            let (map, tag) = self.pending_map_hooks.remove(0);
+            if self.map.name() == map {
+                if tag == "on_warp_into_map" {
+                    self.run_map_warp_into_table(&map);
+                } else {
+                    self.run_map_script_now(&map, tag);
+                }
+            }
+        }
+    }
+
     /// `TryRunOnWarpIntoMapScript` (src/script.c:479-490 →
     /// `MapHeaderCheckScriptTable(MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE)`): the
     /// same variable comparison as the frame table, run once when the objects
@@ -20552,8 +20601,10 @@ money: 3000,
             return false;
         }
         for (var, value, dest) in firered_data::object_scripts::map_script_table(label) {
-            if self.var_value(var) == self.token_value(value) {
+            let left = if firered_data::object_scripts::is_authored_condition(label) { self.token_value(var) } else { self.var_value(var) };
+            if left == self.token_value(value) {
                 let dest = dest.to_string();
+                if firered_data::object_scripts::is_authored_condition(label) { return self.start_script(&dest, None); }
                 let root = label.to_string();
                 return self.start_script_at(&root, &dest, None);
             }
@@ -20593,8 +20644,10 @@ money: 3000,
             return false;
         }
         for (var, value, dest) in firered_data::object_scripts::map_script_table(label) {
-            if self.var_value(var) == self.token_value(value) {
+            let left = if firered_data::object_scripts::is_authored_condition(label) { self.token_value(var) } else { self.var_value(var) };
+            if left == self.token_value(value) {
                 let dest = dest.to_string();
+                if firered_data::object_scripts::is_authored_condition(label) { return self.start_script(&dest, None); }
                 let root = label.to_string();
                 return self.start_script_at(&root, &dest, None);
             }
@@ -20850,12 +20903,7 @@ money: 3000,
         let Some((label, pc)) = run.frames.last().cloned() else {
             return ScriptFlow::Done;
         };
-        let Some(script) = firered_data::object_scripts::get(&run.label)
-            .or_else(|| firered_data::object_scripts::get_trigger(&run.label))
-        else {
-            return ScriptFlow::Done;
-        };
-        let Some(stmts) = script.stmts.get(label.as_str()) else {
+        let Some(stmts) = firered_data::object_scripts::statements(&run.label, &label) else {
             return ScriptFlow::Done;
         };
         if pc >= stmts.len() {
@@ -20945,7 +20993,7 @@ money: 3000,
                     } else {
                         Direction::Down
                     };
-                    self.npcs[i].facing = d;
+                    self.npcs[i].set_facing(d);
                 }
             }
             "msgbox" | "message" | "messageautoscroll" => {
@@ -21087,16 +21135,15 @@ money: 3000,
                 }
             }
             "call" => {
-                // A target the compiled table does not carry would be a silent
-                // skip — the extractor marks such scripts unrunnable (M566),
-                // and the runtime refuses to half-run one that slips through.
-                if !script.stmts.contains_key(arg(0)) {
+                // Authored scripts may call another record; unresolved targets
+                // still stop execution rather than silently skipping a call.
+                if firered_data::object_scripts::statements(&run.label, arg(0)).is_none() {
                     return ScriptFlow::Done;
                 }
                 run.frames.push((arg(0).to_string(), 0));
             }
             "goto" => {
-                if !script.stmts.contains_key(arg(0)) {
+                if firered_data::object_scripts::statements(&run.label, arg(0)).is_none() {
                     return ScriptFlow::Done;
                 }
                 if let Some(f) = run.frames.last_mut() {
@@ -21106,7 +21153,7 @@ money: 3000,
             cmd if cmd.starts_with("goto_if_") || cmd.starts_with("call_if_") => {
                 if taken(self, cmd) {
                     let target = arg(stmt.args.len().saturating_sub(1)).to_string();
-                    if !script.stmts.contains_key(target.as_str()) {
+                    if firered_data::object_scripts::statements(&run.label, &target).is_none() {
                         return ScriptFlow::Done;
                     }
                     if cmd.starts_with("call_") {
@@ -21128,33 +21175,16 @@ money: 3000,
                 let v = self.var_value(arg(0)).wrapping_sub(self.token_value(arg(1)));
                 self.set_var(arg(0), v);
             }
-            "copyvar" | "setorcopyvar" => {
+            "copyvar" => {
                 let v = self.var_value(arg(1));
                 self.set_var(arg(0), v);
             }
-            "setflag" => {
-                let f = arg(0);
-                self.set_flag(f);
-                // The port's own story marker follows the ROM's flag: the
-                // dex chain now runs the ROM's scripts (`…_ReceiveDexScene`
-                // does `setflag FLAG_SYS_POKEDEX_GET`, PalletTown_ProfessorOaks
-                // Lab/scripts.inc:656, M718), while the port's hand-written
-                // scenes still ask for the `got_pokedex` marker.
-                if f == "FLAG_SYS_POKEDEX_GET"
-                    && !self.story_flags.iter().any(|x| x == "got_pokedex")
-                {
-                    self.story_flags.push("got_pokedex".into());
-                }
-                // `…_ChoseStarter`'s own `setflag FLAG_SYS_POKEMON_GET`
-                // (scripts.inc:1120) is the ROM's "this trainer has a mon"
-                // flag and the only place it is set; the port's older
-                // `starter_chosen` marker spells the same state (M719).
-                if f == "FLAG_SYS_POKEMON_GET"
-                    && !self.story_flags.iter().any(|x| x == "starter_chosen")
-                {
-                    self.story_flags.push("starter_chosen".into());
-                }
+            "setorcopyvar" => {
+                // VarGet accepts an immediate value as well as a variable reference.
+                let v = self.token_value(arg(1));
+                self.set_var(arg(0), v);
             }
+            "setflag" => self.set_flag(arg(0)),
             "clearflag" => self.clear_flag(arg(0)),
             "checkflag" => {
                 let v = if self.has_flag(arg(0)) { 1 } else { 0 };
@@ -21462,7 +21492,7 @@ money: 3000,
                         } else {
                             Direction::Down
                         };
-                        self.npcs[i].facing = d;
+                        self.npcs[i].set_facing(d);
                     }
                 }
                 "Script_ClearHeldMovement" | "QuestLog_CutRecording" => {}
@@ -22044,6 +22074,7 @@ money: 3000,
                     self.script_overlay = Some(ScriptOverlay::Trade { id, slot, frame: 0 });
                 }
                 // `src/script_menu.c:1234-1288`: the destination list.
+                "DrawStudioFerryDestinationMenu" => { self.script_overlay=Some(ScriptOverlay::StudioFerry{cursor:0,top:0}); }
                 "DrawSeagallopDestinationMenu" => {
                     let page = self.vars.get("VAR_0x8005") as u8;
                     self.vars.set("VAR_RESULT", firered_data::multichoice::SCR_MENU_UNSET);
@@ -22052,7 +22083,18 @@ money: 3000,
                 // `src/seagallop.c:174-177`: the crossing, `sSeag`'s warp at
                 // its end.
                 "DoSeagallopFerryScene" => {
-                    self.script_overlay = Some(ScriptOverlay::Ferry { frame: 0 });
+                    let origin=self.vars.get("VAR_0x8004");let destination=self.vars.get("VAR_0x8006");
+                    if firered_data::seagallop::dock(destination).is_none()
+                        || ((origin>=11||destination>=11||firered_data::seagallop::has_authored_route(origin,destination))&&!self.ferry_route_available(origin,destination)) {
+                        // Stale/dynamic authored destinations cannot resurrect a retired trip.
+                        self.vars.set("VAR_RESULT",127);
+                    } else {
+                        self.screen_fade = None;
+                        self.fade_color = (0.0, 0.0, 0.0);
+                        self.fade_level = 1.0;
+                        self.field_fade_in = None;
+                        self.script_overlay = Some(ScriptOverlay::Ferry { frame: 0 });
+                    }
                 }
                 // ── M577: the second special batch ──
                 // `src/field_specials.c:1651-1665`: the naming screen for the
@@ -22373,10 +22415,7 @@ money: 3000,
                     // id the port's `bufferspeciesname`/`token_value` speak
                     // (M722's `GetPartyMonSpecies`).
                     "GetStarterSpecies" => {
-                        let species =
-                            starter_species_by_id(self.vars.get("VAR_STARTER_MON"))
-                                .unwrap_or("BULBASAUR");
-                        self.pokedex.national_no(species).unwrap_or(0)
+                        self.pokedex.national_no(self.initial_partner_species()).unwrap_or(0)
                     }
                     // `GetPartyMonSpecies` (src/field_specials.c:524-527):
                     // the species of `gPlayerParty[VAR_0x8004]`. An egg
@@ -22460,30 +22499,6 @@ money: 3000,
                 }
                 self.vars.set("VAR_0x8000", item_id_of(&item));
                 self.vars.set("VAR_0x8001", amount);
-            }
-            "giveitem_msg" => {
-                // The other item macro (asm/macros/event.inc:1819-1822):
-                // `additem` + `msgreceiveditem`, no std script. Its own text is
-                // the macro's first argument.
-                let idx = stmt.args.iter().position(|a| a.starts_with("ITEM_"));
-                let item = idx.map(|i| stmt.args[i].trim_start_matches("ITEM_").to_string());
-                let amount = idx
-                    .and_then(|i| stmt.args.get(i + 1))
-                    .and_then(|a| a.parse::<u16>().ok())
-                    .unwrap_or(1)
-                    .max(1);
-                if let Some(item) = item {
-                    let added = self.bag.add(&item, amount);
-                    self.vars.set("VAR_RESULT", u16::from(added));
-                    self.vars.set("VAR_0x8007", u16::from(added));
-                }
-                if let Some(text) = firered_data::text_lines::line(arg(0)) {
-                    let p = self.player_name.clone();
-                    let r = self.rival_name.clone();
-                    self.dialogue = Some(Dialogue::with_names(text, &p, &r));
-                    run.wait = ScriptWait::Box;
-                    return ScriptFlow::Wait;
-                }
             }
             "checkitemtype" => {
                 // `ScrCmd_checkitemtype` (src/scrcmd.c:500-506):
@@ -22677,17 +22692,22 @@ money: 3000,
                 let qty: u16 = if arg(1).is_empty() { 1 } else { self.token_value(arg(1)) };
                 self.vars.set("VAR_RESULT", u16::from(self.bag.count(&item) >= qty));
             }
-            "msgreceiveditem" => {
+            "msgreceiveditem" | "giveitem_msg" => {
                 // `msgreceiveditem msg, item, amount, fanfare`
                 // (asm/macros/event.inc:1810-1815) → `Std_ReceivedItem`
                 // (`data/scripts/std_msgbox.inc:30-40`): the fanfare, the
                 // received line, then `putitemaway`'s "put away in the BAG's
-                // … pocket" box. The bag change belongs to the neighbouring
-                // `additem`/`giveitem` in those scripts; the port plays the
-                // fanfare and shows the received line (the folded-away second
-                // box is noted in the docs).
+                // … pocket" page. Both pages belong to this blocking macro;
+                // the caller resumes only after the player dismisses both.
                 let item = self.item_token(arg(1));
                 let qty: u16 = if arg(2).is_empty() { 1 } else { self.token_value(arg(2)) };
+                if stmt.cmd == "giveitem_msg" {
+                    // The macro is additem followed by msgreceiveditem; both
+                    // item and quantity accept variables just like additem.
+                    let added = self.bag.add(&item, qty);
+                    self.vars.set("VAR_RESULT", u16::from(added));
+                    self.vars.set("VAR_0x8007", u16::from(added));
+                }
                 self.fill_put_away_buffers(&item, qty);
                 let fanfare = if arg(3).is_empty() {
                     firered_data::sfx::MUS_LEVEL_UP
@@ -22698,7 +22718,14 @@ money: 3000,
                 if let Some(text) = firered_data::text_lines::line(arg(0)) {
                     let p = self.player_name.clone();
                     let r = self.rival_name.clone();
-                    self.dialogue = Some(Dialogue::with_names(&self.expand_text(text), &p, &r));
+                    let mut dialogue = Dialogue::with_names(&self.expand_text(text), &p, &r);
+                    if let Some(put_away) = firered_data::text_lines::line("Text_PutItemAway") {
+                        // Parse each text independently: its end marker must
+                        // not swallow the following message or its controls.
+                        let second = Dialogue::with_names(&self.expand_text(put_away), &p, &r);
+                        dialogue.pages.extend(second.pages);
+                    }
+                    self.dialogue = Some(dialogue);
                     run.wait = ScriptWait::Box;
                     return ScriptFlow::Wait;
                 }
@@ -22722,22 +22749,22 @@ money: 3000,
             "addmoney" => {
                 // `ScrCmd_addmoney` (:1798-1806); the second byte is the
                 // ROM's "ignore" flag (0 = do it).
-                let amount = self.token_value(arg(0)) as u32;
-                if arg(1).parse::<u16>().unwrap_or(0) == 0 {
-                    self.money = (self.money + amount).min(999_999);
+                let amount = self.script_money_amount(arg(0));
+                if self.token_value(arg(1)) == 0 {
+                    self.money = self.money.saturating_add(amount).min(999_999);
                 }
             }
             "removemoney" => {
                 // `ScrCmd_removemoney` (:1808-1816) → `RemoveMoney`.
-                let amount = self.token_value(arg(0)) as u32;
-                if arg(1).parse::<u16>().unwrap_or(0) == 0 {
+                let amount = self.script_money_amount(arg(0));
+                if self.token_value(arg(1)) == 0 {
                     self.money = self.money.saturating_sub(amount);
                 }
             }
             "checkmoney" => {
                 // `ScrCmd_checkmoney` (:1818-1826) → `IsEnoughMoney`.
-                let amount = self.token_value(arg(0)) as u32;
-                if arg(1).parse::<u16>().unwrap_or(0) == 0 {
+                let amount = self.script_money_amount(arg(0));
+                if self.token_value(arg(1)) == 0 {
                     self.vars.set("VAR_RESULT", u16::from(self.money >= amount));
                 }
             }
@@ -22768,17 +22795,10 @@ money: 3000,
                 // the port's box shows the live count (see `updatemoneybox`).
             }
             "warp" | "warpsilent" => {
-                // `ScrCmd_warp` (:719-732): `SetWarpDestination` + `DoWarp`.
-                // The extractor keeps `formatwarp`'s map id, so the port looks
-                // the map up by `MAP_*` and enters it at (x, y).
-                let map_id = arg(0);
-                let x = self.token_value(arg(1)) as i32;
-                let y = self.token_value(arg(2)) as i32;
-                match firered_data::maps::GameMap::name_of_map_id(map_id) {
-                    Some(name) => {
-                        self.enter_map(name, x, y);
-                    }
-                    None => return ScriptFlow::Done,
+                if let Some((map, x, y)) = self.script_warp_destination(&stmt.args) {
+                    self.enter_map(&map, x, y);
+                } else {
+                    return ScriptFlow::Done;
                 }
             }
             "opendoor" | "closedoor" => {
@@ -22791,7 +22811,7 @@ money: 3000,
                 let x = self.token_value(arg(0)) as i32;
                 let y = self.token_value(arg(1)) as i32;
                 let opening = stmt.cmd == "opendoor";
-                self.sfx.play(firered_data::sfx::SE_DOOR);
+                self.sfx.play(self.door_sound_at(x,y));
                 self.scene_door = Some(SceneDoor { x, y, opening, frame: 0, hold: true });
             }
             "waitdooranim" => {
@@ -22843,11 +22863,11 @@ money: 3000,
                     _ => Direction::Down,
                 };
                 match self.script_object_arg(arg(0), run.owner) {
-                    ScriptObject::Npc(i) => self.npcs[i].facing = d,
+                    ScriptObject::Npc(i) => self.npcs[i].set_facing(d),
                     // `LOCALID_PLAYER` is `gPlayerAvatar`'s own object event;
                     // the harbor and Resort Gorgeous `OnWarp`s turn the player
                     // this way.
-                    ScriptObject::Player => self.actor.set_facing(d),
+                    ScriptObject::Player => self.set_player_facing(d),
                     _ => {}
                 }
             }
@@ -22863,7 +22883,7 @@ money: 3000,
                     let (movement, facing) = NpcMovement::parse(&want);
                     self.npcs[i].movement = movement;
                     if facing != Direction::Down || want.contains("FACE_") {
-                        self.npcs[i].facing = facing;
+                        self.npcs[i].set_facing(facing);
                     }
                 }
                 if let Some(local) = self.template_target(arg(0), run.owner) {
@@ -22929,13 +22949,8 @@ money: 3000,
             // 12, 6`), the Pattern Bush the four-argument one (`…, 255, 64,
             // 10`, i.e. `WARP_ID_NONE` + coords) (M1079).
             "setescapewarp" => {
-                if let Some(map) = firered_data::maps::GameMap::name_of_map_id(arg(0)) {
-                    let last = stmt.args.len().saturating_sub(1);
-                    let (x, y) = (
-                        self.token_value(arg(last - 1)) as i32,
-                        self.token_value(arg(last)) as i32,
-                    );
-                    self.escape_warp = Some((map.to_string(), x, y));
+                if let Some(destination) = self.script_warp_destination(&stmt.args) {
+                    self.escape_warp = Some(destination);
                 }
             }
             // `ScrCmd_setmaplayoutindex` (src/scrcmd.c:711-717) →
@@ -22993,14 +23008,8 @@ money: 3000,
             // `ScrCmd_setdynamicwarp` (:819-829): the destination a
             // `MAP_DYNAMIC` warp goes to (the elevators' floor pick).
             "setdynamicwarp" => {
-                let map = firered_data::maps::GameMap::name_of_map_id(arg(0))
-                    .map(str::to_string);
-                let (x, y) = (
-                    self.token_value(arg(2)) as i32,
-                    self.token_value(arg(3)) as i32,
-                );
-                if let Some(map) = map {
-                    self.dynamic_warp_dest = Some((map, x, y));
+                if let Some(destination) = self.script_warp_destination(&stmt.args) {
+                    self.dynamic_warp_dest = Some(destination);
                 }
             }
             // `trainerbattle_earlyrival TRAINER, FLAGS, DEFEAT, VICTORY`
@@ -23073,6 +23082,14 @@ money: 3000,
                 if self.defeated_trainers.contains(&tid) {
                     run.last_trainer = Some(Self::base_trainer_id(&tid));
                     return ScriptFlow::Continue;
+                }
+                if stmt.cmd == "trainerbattle_double"
+                    && self.party.iter().filter(|m| m.hp > 0 && !m.is_egg).count() < 2
+                {
+                    if let Some(text) = firered_data::text_lines::line(arg(3)) {
+                        self.dialogue = Some(Dialogue::with_names(text, &self.player_name, &self.rival_name));
+                    }
+                    return ScriptFlow::Done;
                 }
                 let intro = arg(1).to_string();
                 // The macro's own `lose_text` (asm/macros/event.inc:739-758):
@@ -23197,17 +23214,10 @@ money: 3000,
     /// An `ITEM_*` token (or a var / number holding the item's id) as the
     /// bag's own key (M577).
     /// Put a std script's own label on the run's frame stack — what `callstd`
-    /// does in the ROM (M745). False = this run's own table does not carry the
-    /// label: the extractor compiles the `Std_*` closure into every table whose
-    /// script calls the macro that reaches it, so a missing one means the
-    /// caller must not half-run the macro.
+    /// does in the ROM (M745). Authored programs resolve native standard
+    /// helpers from runnable compiled closures, without duplicating them.
     fn push_std_script(&mut self, run: &mut ScriptRun, label: &str) -> bool {
-        let Some(script) = firered_data::object_scripts::get(&run.label)
-            .or_else(|| firered_data::object_scripts::get_trigger(&run.label))
-        else {
-            return false;
-        };
-        if !script.stmts.contains_key(label) {
+        if firered_data::object_scripts::statements(&run.label, label).is_none() {
             return false;
         }
         run.frames.push((label.to_string(), 0));
@@ -23336,7 +23346,11 @@ money: 3000,
             self.vars.set("VAR_RESULT", 2);
             return;
         }
-        let level: u8 = args.get(1).and_then(|a| a.parse().ok()).unwrap_or(5);
+        let level = args.get(1).map(|token| {
+            token.strip_prefix("0x").or_else(|| token.strip_prefix("0X"))
+                .and_then(|hex| u16::from_str_radix(hex, 16).ok())
+                .unwrap_or_else(|| self.token_value(token))
+        }).unwrap_or(5).clamp(1, 100) as u8;
         let item = args.get(2).map(|a| self.item_token(a)).unwrap_or_default();
         // `ScriptGiveMon` (`src/script_pokemon_util.c:48-50`) is a plain
         // `CreateMon(mon, species, level, 32, 0, 0, OT_ID_PLAYER_ID, 0)`, so a
@@ -23447,6 +23461,16 @@ money: 3000,
         let Some(species) = starter_species_by_id(value) else {
             return;
         };
+        // Persist the actual gift separately from the native choice slot.
+        // Rival/roamer branching keeps that slot even when Studio changes the gift.
+        if self.map.name() == "PalletTown_ProfessorOaksLab" {
+            if let Some(partner) = self.party.first() {
+                let flag = format!("initial_partner_{}", partner.species);
+                if !self.story_flags.iter().any(|f| f.starts_with("initial_partner_")) {
+                    self.story_flags.push(flag);
+                }
+            }
+        }
         for flag in [
             format!("starter_{species}"),
             format!("rival_starter_{}", rival_counter_pick(species)),
@@ -23455,6 +23479,11 @@ money: 3000,
                 self.story_flags.push(flag);
             }
         }
+    }
+
+    fn initial_partner_species(&self) -> &str {
+        self.story_flags.iter().find_map(|flag| flag.strip_prefix("initial_partner_"))
+            .unwrap_or_else(|| starter_species_by_id(self.vars.get("VAR_STARTER_MON")).unwrap_or("BULBASAUR"))
     }
 
     /// `special DaisyMassageServices` (src/field_specials.c:2075-2079):
@@ -23490,7 +23519,7 @@ money: 3000,
             0
         };
         let mut delta = event.delta(level);
-        if delta > 0 && member.held_item.as_deref() == Some("SOOTHE_BELL") {
+        if delta > 0 && member.held_item.as_deref().map(|name| firered_data::ItemDb::shared().behavior_name(name)) == Some("SOOTHE_BELL") {
             delta = 150 * delta / 100;
         }
         let mut friendship = member.friendship as i32 + delta;
@@ -23498,6 +23527,16 @@ money: 3000,
             friendship += 1;
         }
         member.friendship = friendship.clamp(0, 255) as u8;
+    }
+
+    /// Currency commands read a word-sized immediate, not a script halfword.
+    /// Retain the port's variable-operand extension without narrowing literals.
+    fn script_money_amount(&self, token: &str) -> u32 {
+        if let Some(hex)=token.strip_prefix("0x").or_else(||token.strip_prefix("0X")) {
+            u32::from_str_radix(hex,16).unwrap_or(0)
+        } else {
+            token.parse::<u32>().unwrap_or_else(|_|self.token_value(token) as u32)
+        }
     }
 
     fn token_value(&self, token: &str) -> u16 {
@@ -23701,7 +23740,7 @@ money: 3000,
             // `setvar VAR_TEMP_4, LOCALID_CHARMANDER_BALL` (M719): a local id
             // is its number wherever a var holds one.
             _ if token.starts_with("LOCALID_") => {
-                firered_data::local_ids::number_of(token).unwrap_or(0)
+                self.local_id_number(token).unwrap_or(0)
             }
             // A `VAR_*` or a number; anything else reads as the var's value
             // (0 when the port does not model it).
@@ -23856,6 +23895,8 @@ money: 3000,
         // hand-written paths and the wall charts read the lowercase spellings
         // — the two have to move together.
         for (upper, lower) in [
+            ("FLAG_SYS_POKEDEX_GET", "got_pokedex"),
+            ("FLAG_SYS_POKEMON_GET", "starter_chosen"),
             ("FLAG_GOT_OLD_ROD", "rod_old"),
             ("FLAG_GOT_GOOD_ROD", "rod_good"),
             ("FLAG_GOT_SUPER_ROD", "rod_super"),
@@ -23906,6 +23947,8 @@ money: 3000,
     /// `FlagClear` (`src/event_data.c:226-234`): both views of the same flag.
     fn clear_flag(&mut self, flag: &str) {
         self.flags.clear(flag);
+        let alias=match flag { "FLAG_SYS_POKEDEX_GET"=>Some("got_pokedex"), "FLAG_SYS_POKEMON_GET"=>Some("starter_chosen"), _=>None };
+        if let Some(alias)=alias { self.story_flags.retain(|f|f!=alias); }
         let marker = format!("hidden:{flag}");
         self.story_flags.retain(|f| f != flag && *f != marker);
         // `FlagClear` on a `FLAG_DEFEATED_<TRAINER>` is the same bit
@@ -24139,11 +24182,12 @@ money: 3000,
         // task by the map type: outdoors the window opens from a dot, indoors
         // a banner slides through a fixed band.
         let indoor = !Self::map_type_is_outdoor(GameMap::map_type(self.map.name()));
+        let config = firered_data::field_animation::settings();
         self.show_mon = Some(ShowMonEffect {
             mon,
-            toss: 24, // `sAnim_FieldMove`: 4+4+4+4+8
+            toss: config.toss_frames as u32,
             step: 0,
-            window: if indoor { (0, 0x28, 0xF0, 0x78) } else { (0xF0, 0x50, 0xF1, 0x51) },
+            window: if indoor { (0, config.indoor_top, 0xF0, config.indoor_bottom) } else { (0xF0, config.outdoor_center, 0xF1, config.outdoor_center+1) },
             scroll: 0,
             mon_x: 0x140,
             mon_step: 0,
@@ -24169,13 +24213,14 @@ money: 3000,
             self.show_mon = Some(e);
             return true;
         }
+        let config = firered_data::field_animation::settings();
         match e.step {
             // `ShowMonEffect_Outdoors_1`: the window starts as a 2x2 dot in the
             // middle of the screen. (`…_Indoors_1` only stores the BG0 scroll
             // and the vblank callback — its band is the window from the start.)
             0 => {
                 if !e.indoor {
-                    e.window = (0xF0, 0x50, 0xF1, 0x51);
+                    e.window = (0xF0, config.outdoor_center, 0xF1, config.outdoor_center+1);
                 }
                 e.step = 1;
             }
@@ -24190,20 +24235,20 @@ money: 3000,
             // the *banner* slides in instead (`SlideIndoorBannerOnscreen`: two
             // pixels of its own 32-pixel width a frame).
             2 => {
-                e.scroll -= 16;
+                e.scroll -= config.scroll_speed;
                 if e.indoor {
-                    e.banner = (e.banner + 2).min(32);
+                    e.banner = (e.banner + config.banner_speed).min(32);
                     if e.banner >= 32 {
                         e.open = true;
                         e.step = 3;
                     }
                 } else {
                     let (l, t, r, b) = e.window;
-                    let l = (l - 16).max(0);
-                    let t = (t - 2).max(0x28);
-                    let b = (b + 2).min(0x78);
+                    let l = (l - config.open_x_speed).max(0);
+                    let t = (t - config.open_y_speed).max(config.outdoor_top);
+                    let b = (b + config.open_y_speed).min(config.outdoor_bottom);
                     e.window = (l, t, r, b);
-                    if l == 0 && t == 0x28 && b == 0x78 {
+                    if l == 0 && t == config.outdoor_top && b == config.outdoor_bottom {
                         e.open = true;
                         e.step = 3;
                     }
@@ -24214,12 +24259,12 @@ money: 3000,
             // the cry, then out to past -0x40.
             3 => match e.mon_step {
                 0 => {
-                    e.mon_x -= 20;
-                    e.scroll -= 16; // `…_4` scrolls BG0 while the mon slides
-                    if e.mon_x <= 0x78 {
-                        e.mon_x = 0x78;
+                    e.mon_x -= config.mon_speed;
+                    e.scroll -= config.scroll_speed; // `…_4` scrolls BG0 while the mon slides
+                    if e.mon_x <= config.mon_stop_x {
+                        e.mon_x = config.mon_stop_x;
                         e.mon_step = 1;
-                        e.hold = 30;
+                        e.hold = config.hold_frames as u32;
                         if let Some(mon) = self.party.get(e.mon) {
                             let species = mon.species.clone();
                             let mode = firered_data::cries::mode_for(
@@ -24232,7 +24277,7 @@ money: 3000,
                     }
                 }
                 1 => {
-                    e.scroll -= 16;
+                    e.scroll -= config.scroll_speed;
                     if e.hold > 0 {
                         e.hold -= 1;
                     } else {
@@ -24240,8 +24285,8 @@ money: 3000,
                     }
                 }
                 2 => {
-                    e.mon_x -= 20;
-                    e.scroll -= 16;
+                    e.mon_x -= config.mon_speed;
+                    e.scroll -= config.scroll_speed;
                     if e.mon_x < -0x40 {
                         e.mon_step = 3;
                         e.open = false;
@@ -24255,19 +24300,19 @@ money: 3000,
             // Offscreen`) and the window is switched off outright (`WIN1H/V`
             // = 0xFFFF).
             4 => {
-                e.scroll -= 16; // the sweep keeps going while it closes
+                e.scroll -= config.scroll_speed; // the sweep keeps going while it closes
                 if e.indoor {
-                    e.banner = (e.banner - 2).max(0);
+                    e.banner = (e.banner - config.banner_speed).max(0);
                     if e.banner == 0 {
                         e.open = false;
                         e.step = 5;
                     }
                 } else {
                     let (l, t, r, b) = e.window;
-                    let t = (t + 6).min(0x50);
-                    let b = (b - 6).max(0x51);
+                    let t = (t + config.close_y_speed).min(config.outdoor_center);
+                    let b = (b - config.close_y_speed).max(config.outdoor_center+1);
                     e.window = (l, t, r, b);
-                    if t == 0x50 && b == 0x51 {
+                    if t == config.outdoor_center && b == config.outdoor_center+1 {
                         e.step = 5;
                     }
                 }
@@ -24291,6 +24336,23 @@ money: 3000,
         self.show_mon = Some(e);
         true
     }
+
+    /// Disposable Studio scene using the same draw/tick path as field moves.
+    #[cfg(feature = "studio-preview")]
+    pub fn studio_field_preview(indoor: bool, species: &str) -> Option<Self> {
+        let mut game = Self::new(if indoor { "CeruleanCave_B1F" } else { "PalletTown" }).ok()?;
+        game.story_flags.extend(["pika_intro_seen".into(), "starter_chosen".into()]);
+        game.teleport(if indoor { 36 } else { 8 }, if indoor { 1 } else { 9 });
+        game.party = vec![Mon::new(Pokedex::shared(), species, 25, &["TACKLE"])];
+        game.start_show_mon(None);
+        Some(game)
+    }
+
+    #[cfg(feature = "studio-preview")]
+    pub fn studio_field_tick(&mut self) { self.tick_script_overlay(&InputState::new()); }
+
+    #[cfg(feature = "studio-preview")]
+    pub fn studio_field_running(&self) -> bool { self.show_mon.is_some() }
 
     /// The emote-bubble field effects (`FldEff_SmileyFaceIcon`,
     /// src/trainer_see.c:687-693, and its three siblings): the "smiley face"
@@ -24393,12 +24455,7 @@ money: 3000,
         if number == 0 {
             return None;
         }
-        self.npcs.iter().position(|n| {
-            n.local_id
-                .as_deref()
-                .and_then(firered_data::local_ids::number_of)
-                == Some(number)
-        })
+        self.npcs.iter().position(|n| n.local_id_num == number)
     }
 
     /// The League's ending scene (`IndigoPlateau_Exterior/scripts.inc:24-84`,
@@ -24477,7 +24534,7 @@ money: 3000,
         self.npcs[t].px = 5.0 * MT as f32;
         self.npcs[t].py = 0.0;
         self.npcs[t].home = (5, 0);
-        self.npcs[t].facing = Direction::Down;
+        self.npcs[t].set_facing(Direction::Down);
         // The exit label follows the player's facing (VAR_FACING): the thief
         // stands above, below or beside the pedestal.
         let exit = match self.actor.facing() {
@@ -24570,7 +24627,7 @@ money: 3000,
     fn start_ledge_hop(&mut self, dir: Direction, land: (i32, i32)) {
         let (dx, dy) = direction_delta(dir);
         let (ax, ay) = (self.actor.px(), self.actor.py());
-        self.actor.set_facing(dir);
+        self.set_player_facing(dir);
         self.ledge_hop = Some(LedgeHop {
             dir,
             from: (ax, ay),
@@ -24663,6 +24720,9 @@ money: 3000,
     /// carries the label; the scene itself is written here). Returns true when
     /// the tile takes over the step.
     fn run_coord_script(&mut self, script: &str) -> bool {
+        if self.events.coord_events.iter().any(|e| e.kind == "studio_trigger" && e.script.as_deref() == Some(script)) {
+            return self.start_authored_event_script(script);
+        }
         // M579: the Trainer Tower's own rows — the lobby's entry trigger (the
         // counter tile that asks for the challenge) and the floors' battle
         // rows — run straight off the compiled trigger table
@@ -25406,6 +25466,10 @@ money: 3000,
     /// number, or a `VAR_*` holding one. `None` for anything else (and for the
     /// value 0, which is `LOCALID_NONE` — the ROM's "no object").
     fn local_id_number(&self, token: &str) -> Option<u16> {
+        // Authored names are map-local and need not exist in the ROM header.
+        if let Some(npc) = self.npcs.iter().find(|n| n.local_id.as_deref() == Some(token)) {
+            return (npc.local_id_num != 0).then_some(npc.local_id_num);
+        }
         if let Some(n) = firered_data::local_ids::number_of(token) {
             return (n != 0).then_some(n);
         }
@@ -25423,9 +25487,8 @@ money: 3000,
         let want = self.local_id_number(token)?;
         self.npcs
             .iter()
-            .filter_map(|n| n.local_id.as_deref())
-            .find(|l| firered_data::local_ids::number_of(l) == Some(want))
-            .map(str::to_string)
+            .find(|n| n.local_id_num == want)
+            .and_then(|n| n.local_id.clone())
     }
 
     /// `ScrCmd_addobject` (src/scrcmd.c:1056-1062): `TrySpawnObjectEvent` — the
@@ -25677,11 +25740,11 @@ money: 3000,
                     self.npcs[i].hidden = false;
                     self.npcs[i].px = (hx * MT) as f32;
                     self.npcs[i].py = (hy * MT) as f32;
-                    self.npcs[i].facing = dir;
+                    self.npcs[i].set_facing(dir);
                     self.center_camera();
                 }
             }
-            CutsceneStep::Credits => self.credits = Some(CreditsScreen::new()),
+            CutsceneStep::Credits => self.credits = Some(CreditsScreen::new_authored(self.player_female)),
             CutsceneStep::Ask(text, action) => {
                 self.pending_choice = Some(action);
                 self.dialogue = Some(Dialogue::with_choice(&text, &["YES", "NO"]));
@@ -26684,8 +26747,14 @@ money: 3000,
             *dst = *src;
         }
         mon.ivs = ivs;
+        mon.ability = self.pokedex.species(&trade.species).and_then(|s|s.abilities.get(trade.ability_num as usize).filter(|a|a.as_str()!="NONE").or_else(||s.abilities.iter().find(|a|a.as_str()!="NONE"))).cloned();
         mon.nickname = trade.nickname.clone();
         mon.ot_name = trade.ot_name.clone();
+        mon.ot_female = Some(trade.ot_gender == "FEMALE");
+        let condition = |i: usize| trade.conditions.get(i).copied().unwrap_or(0);
+        mon.cool = condition(0); mon.beauty = condition(1);
+        mon.cute = condition(2); mon.smart = condition(3); mon.tough = condition(4);
+        mon.sheen = trade.sheen;
         mon.ot_id = trade.ot_id;
         mon.personality = trade.personality;
         mon.held_item = if trade.held_item == "NONE" {
@@ -26693,6 +26762,12 @@ money: 3000,
         } else {
             Some(trade.held_item.clone())
         };
+        if firered_data::mail::index_of(&trade.held_item).is_some() {
+            if let Some(words) = firered_data::ingame_trades::mail_words(trade.mail_num) {
+                let mut mail = firered_data::pokedex::MonMail::new(words);
+                mail.author = Some(trade.ot_name.clone()); mon.mail = Some(mail);
+            }
+        }
         mon.met_place = "IN_GAME_TRADE".to_string();
         // Another trainer's OT: `IsTradedMon` true, so its exp gains carry
         // the ×1.5 traded boost (src/pokemon.c).
@@ -27404,6 +27479,7 @@ money: 3000,
         match &self.script_overlay {
             Some(ScriptOverlay::PartyPick) => Some("party"),
             Some(ScriptOverlay::ListMenu { .. }) => Some("list_menu"),
+            Some(ScriptOverlay::StudioFerry { .. }) => Some("studio_ferry"),
             Some(ScriptOverlay::Seagallop { .. }) => Some("seagallop"),
             Some(ScriptOverlay::Ferry { .. }) => Some("ferry"),
             Some(ScriptOverlay::Trade { .. }) => Some("trade"),
@@ -27466,6 +27542,21 @@ money: 3000,
                 }
             }
         }
+    }
+
+    // Exported warp macros use either (map, x, y) or (map, warp_id, x, y).
+    // 255 means explicit coordinates; a real warp index selects its event tile.
+    fn script_warp_destination(&self, args: &[&str]) -> Option<(String, i32, i32)> {
+        if !matches!(args.len(), 3 | 4) { return None; }
+        let map = GameMap::name_of_map_id(args[0])?;
+        let (x, y) = if args.len() == 4 && self.token_value(args[1]) != 255 {
+            let destination = self.registry.get(map);
+            MapEvents::parse(destination.events_json()).ok()?.warp_tile(self.token_value(args[1]) as usize)?
+        } else {
+            (self.token_value(args[args.len() - 2]) as i32,
+             self.token_value(args[args.len() - 1]) as i32)
+        };
+        Some((map.to_string(), x, y))
     }
 
     /// Drive one synthetic statement through the real dispatch (M578): the
@@ -28296,7 +28387,7 @@ money: 3000,
             n.hidden = false;
             n.px = (x * MT) as f32;
             n.py = (y * MT) as f32;
-            n.facing = facing;
+            n.set_facing(facing);
         }
     }
 
@@ -28491,6 +28582,7 @@ money: 3000,
                 db.exp_shell.take(),
             );
             self.take_exp_bank(learns, evolutions, shell, true);
+            self.resume_battle_map_scripts();
         } else {
             self.whiteout();
         }
@@ -28931,6 +29023,7 @@ money: 3000,
             db.terrain = firered_data::BattleTerrain::Link.id();
             db.bag = self.bag.clone();
             db.player_name = self.player_name.clone();
+            db.anim_on = self.battle_anim;
             db.badge_count = self.badge_count() as u8;
             db.player_money = self.money;
             self.double_battle = Some(db);
@@ -29025,6 +29118,10 @@ money: 3000,
         // flagged trainers field two actives; the player answers with
         // party slots 0 and 1 (needs two healthy mons to accept).
         let is_double = db.get(trainer_id).map(|t| t.double_battle).unwrap_or(false);
+        if is_double && self.party.iter().filter(|m| m.hp > 0 && !m.is_egg).count() < 2 {
+            self.pending_defeat_text = None;
+            return;
+        }
         // `CreateBattleStartTask(GetTrainerBattleTransition(), 0)`
         // (src/battle_setup.c:296): the field keeps the frame while the same
         // `Task_Intro` blinks every transition plays and the trainer row's own
@@ -29098,7 +29195,7 @@ money: 3000,
             big,
             faded: false,
         });
-        if is_double && self.party.iter().filter(|m| m.hp > 0).count() >= 2 {
+        if is_double {
             let display = db
                 .get(trainer_id)
                 .map(|t| self.trainer_display(t))
@@ -29124,6 +29221,7 @@ money: 3000,
             // The end pages print the player's name and the money a loss will
             // cost (M713): freeze both like the singles do (M703).
             db.player_name = self.player_name.clone();
+            db.anim_on = self.battle_anim;
             db.badge_count = self.badge_count() as u8;
             db.player_money = self.money;
             // `trainerbattle_double`'s own `lose_text` rides the win's middle
@@ -29164,6 +29262,7 @@ money: 3000,
         b.trainer_defeat_text = self.pending_defeat_text.take();
         b.trainer_win_text = self.pending_victory_text.take();
         b.player_name = self.player_name.clone();
+        b.player_female = self.player_female;
         b.player_money = self.money;
         b.badge_count = self.badge_count() as u8;
         // The early rival fights answer the loss with their own script
@@ -29657,6 +29756,13 @@ money: 3000,
                 // three-tile sight line whatever side it comes from.
                 continue;
             }
+            if self.party.iter().filter(|m| m.hp > 0 && !m.is_egg).count() < 2 {
+                if let Some(script) = firered_data::object_scripts::get(&npc.script) {
+                    if script.stmts.values().flatten().any(|stmt| stmt.cmd == "trainerbattle_double") {
+                        continue;
+                    }
+                }
+            }
             let (nx, ny) = npc.tile();
             let (dx, dy) = match npc.facing {
                 Direction::Down => (0, 1),
@@ -29800,7 +29906,7 @@ money: 3000,
                 firered_data::growth::gain_evs(
                     &mut mon.evs,
                     &sp.ev_yield,
-                    mon.held_item.as_deref() == Some("MACHO_BRACE"),
+                    mon.held_item.as_deref().map(|name| firered_data::ItemDb::shared().behavior_name(name)) == Some("MACHO_BRACE"),
                 );
                 let before_level = mon.level;
                 let before_species = mon.species.clone();
@@ -30832,12 +30938,14 @@ money: 3000,
             // :1653-1662 — it never looks at the flag), and M568 opens the
             // reference's whole 49-flag new-game list. `story_flags` still
             // carries the marker spelling of a set flag from older saves.
+            // Authored flags have no native numeric ID; their saved name is
+            // authoritative just as it is for has_flag and script conditions.
             let mut off_field = match &o.flag {
                 Some(flag) => {
                     flags.get(flag) == Some(true)
                         || story_flags
                             .iter()
-                            .any(|f| *f == format!("hidden:{flag}"))
+                            .any(|f| f == flag || *f == format!("hidden:{flag}"))
                 }
                 None => false,
             };
@@ -30987,6 +31095,7 @@ money: 3000,
                 py: bpy,
                 facing: if let Some(t) = story { t.4 } else { start_facing },
                 home_facing: if let Some(t) = story { t.4 } else { start_facing },
+                facing_locked: false,
                 // Off the field until a scene's `addobject` puts it out
                 // (`TrySpawnObjectEvent`): the DottedHole thief is brought in
                 // by the sapphire scene (SixIsland_DottedHole_SapphireRoom
@@ -30994,8 +31103,9 @@ money: 3000,
                 hidden: off_field,
                 object_flag: o.flag.clone(),
                 local_id: o.local_id.clone(),
-                // The ROM's own numbering (`mapjson`: one-based list index).
-                local_id_num: (obj_index + 1) as u16,
+                // Studio identities survive event-list edits; native templates
+                // keep the ROM's one-based list numbering.
+                local_id_num: o.object_id.unwrap_or((obj_index + 1) as u16),
                 text: o.text.clone(),
                 tower_opponent: None,
                 movement,
@@ -31009,11 +31119,12 @@ money: 3000,
                 script: o.script.clone(),
                 trainer_id,
                 trainer_type,
-                sight,
+                sight: if o.prize_counter.is_some(){0}else{sight},
                 item: o.item.clone(),
                 is_nurse,
                 is_clerk,
                 mart_label: o.mart_label.clone(),
+                prize_counter: o.prize_counter.clone(),
                 is_cut_tree,
                 is_captain,
                 is_president,
@@ -31043,8 +31154,16 @@ money: 3000,
 
     /// Switch to `map_name`, placing the player on `(tx, ty)` (keeping facing).
     /// Placement is not a "step", so arrival-tile warps don't fire from it.
+    fn set_player_facing(&mut self, direction: Direction) {
+        if !self.player_facing_locked { self.actor.set_facing(direction); }
+    }
+
     pub fn enter_map(&mut self, map_name: &str, tx: i32, ty: i32) {
         self.cancel_navigation();
+        // Drop the old map's box before entry hooks can open a new one.
+        self.dialogue = None;
+        self.pending_map_hooks.clear();
+        self.player_facing_locked = false;
         // Where the player came from: a few OnTransition scripts branch on it
         // (the Seafoam ride below is one).
         let from_map = self.map.name().to_string();
@@ -31271,13 +31390,7 @@ money: 3000,
         // after the map and its objects are up; the warp-into-map table sits
         // right next to the spawn (`TryRunOnWarpIntoMapScript`,
         // src/overworld.c:2131/:2148) (M586).
-        if !self.run_map_script_now(map_name, "on_load") {
-            // The hand-written OnLoad equivalents stay the fallback; the map
-            // script runs when the whole closure is supported.
-        }
-        self.run_map_script_now(map_name, "on_resume");
-        self.run_map_warp_into_table(map_name);
-        self.dialogue = None;
+        self.queue_map_entry_hooks(map_name);
         // The fan club's own map scripts
         // (`SaffronCity_PokemonTrainerFanClub/scripts.inc:1-84`):
         // OnTransition runs `special Script_TryLoseFansFromPlayTime` (a fan is
@@ -31299,7 +31412,7 @@ money: 3000,
                         n.px = (x * MT) as f32;
                         n.py = (y * MT) as f32;
                         n.home = (*x, *y);
-                        n.facing = *facing;
+                        n.set_facing(*facing);
                         n.movement = NpcMovement::Fixed;
                     }
                 }
@@ -31733,13 +31846,18 @@ money: 3000,
         }
     }
 
+    fn door_sound_at(&self,x:i32,y:i32)->u16 {
+        let id=GameMap::block_metatile_id(self.map.block_at(x,y));
+        if self.map.door_anim(id).is_some_and(|d|d.sliding){firered_data::sfx::SE_SLIDING_DOOR}else{firered_data::sfx::SE_DOOR}
+    }
+
     fn advance_warp_door(&mut self, w: &mut WarpAnim, stage_len: u32) {
         match w.stage {
             0 => {
                 if w.frame >= stage_len {
                     w.stage = 1;
                     w.frame = 0;
-                    self.actor.set_facing(Direction::Up);
+                    self.set_player_facing(Direction::Up);
                 }
             }
             1 => {
@@ -31764,6 +31882,7 @@ money: 3000,
                     self.enter_map(&m, x, y);
                     w.stage = 4;
                     w.frame = 0;
+                    self.prepare_door_arrival(w,x,y,false);
                 }
             }
             _ => {
@@ -31776,8 +31895,19 @@ money: 3000,
         }
     }
 
-    /// Johto's authored doors also open on arrival, then close after the
-    /// player has walked onto the tile in front. ROM warp timelines stay as-is.
+    /// Authored doors open on arrival, then close after the walk onto the
+    /// front tile. Native ROM door timelines keep their existing behavior.
+    fn prepare_door_arrival(&mut self,w:&mut WarpAnim,x:i32,y:i32,johto_fade:bool) {
+        let id=GameMap::block_metatile_id(self.map.block_at(x,y));
+        let custom=self.map.is_authored_door(id)
+            && y+1<(self.map.map_height()as i32) && !self.map.is_blocked(x,y+1);
+        if (custom || johto_fade&&self.map.name().starts_with("Johto_"))
+            && self.map.behavior_at(x,y)==MB_WARP_DOOR && self.map.door_anim(id).is_some() {
+            w.kind=WarpKind::DoorExit;w.door=(x,y);w.stage=0;
+            self.actor.place(x,y,Direction::Down);
+        }
+    }
+
     fn advance_warp_door_exit(&mut self, w: &mut WarpAnim, stage_len: u32) {
         match w.stage {
             0 => {
@@ -31786,7 +31916,7 @@ money: 3000,
                     self.fade_level = 0.0;
                     w.stage = 1;
                     w.frame = 0;
-                    self.sfx.play(firered_data::sfx::SE_DOOR);
+                    self.sfx.play(self.door_sound_at(w.door.0,w.door.1));
                 }
             }
             1 => {
@@ -31867,12 +31997,13 @@ money: 3000,
                 let (px, py) = self.actor.tile();
                 if let Some(n) = self.npcs.get_mut(sa.npc) {
                     let (nx, ny) = n.tile();
-                    n.facing = match (px - nx, py - ny) {
+                    let facing = match (px - nx, py - ny) {
                         (1, 0) => Direction::Right,
                         (-1, 0) => Direction::Left,
                         (_, d) if d > 0 => Direction::Down,
                         _ => Direction::Up,
                     };
+                    n.set_facing(facing);
                 }
                 let tid = sa.tid.clone();
                 // A sight battle has no script run to resume, but the ROM read
@@ -31888,6 +32019,27 @@ money: 3000,
                     .unwrap_or_default();
                 self.sight_battle_end =
                     Self::object_event_script(&root).map(|e| (root.clone(), e, Some(sa.npc)));
+                // Sight encounters read the same object's intro and defeat
+                // text operands as a talk-triggered trainer battle.
+                self.pending_defeat_text = None;
+                if let Some(record) = firered_data::object_scripts::get(&root)
+                    .or_else(|| firered_data::object_scripts::get_trigger(&root))
+                {
+                    if let Some(stmt) = record.stmts.values().flatten().find(|stmt| {
+                        matches!(stmt.cmd, "trainerbattle_single" | "trainerbattle_double" | "trainerbattle_no_intro")
+                            && stmt.args.first().is_some_and(|id| id.trim_start_matches("TRAINER_") == tid)
+                    }) {
+                        let lose_index = if stmt.cmd == "trainerbattle_no_intro" { 1 } else { 2 };
+                        self.pending_defeat_text = stmt.args.get(lose_index)
+                            .and_then(|label| firered_data::text_lines::line(label))
+                            .map(|text| self.expand_text(text));
+                        if stmt.cmd != "trainerbattle_no_intro" {
+                            if let Some(text) = stmt.args.get(1).and_then(|label| firered_data::text_lines::line(label)) {
+                                self.dialogue = Some(Dialogue::with_names(text, &self.player_name, &self.rival_name));
+                            }
+                        }
+                    }
+                }
                 self.start_trainer_battle(&tid);
                 return true;
             }
@@ -31943,16 +32095,7 @@ money: 3000,
                     self.enter_map(&m, x, y);
                     w.stage = 1;
                     w.frame = 0;
-                    let id = GameMap::block_metatile_id(self.map.block_at(x, y));
-                    if self.map.name().starts_with("Johto_")
-                        && self.map.behavior_at(x, y) == MB_WARP_DOOR
-                        && self.map.door_anim(id).is_some()
-                    {
-                        w.kind = WarpKind::DoorExit;
-                        w.door = (x, y);
-                        w.stage = 0;
-                        self.actor.place(x, y, Direction::Down);
-                    }
+                    self.prepare_door_arrival(w,x,y,true);
                 }
             }
             _ => {
@@ -32646,8 +32789,8 @@ money: 3000,
                         // `PlaySE(GetDoorSoundEffect(x, y))` — SE_DOOR for the
                         // animated doors, SE_SLIDING_DOOR for the sliding ones
                         // (src/field_fadetransition.c:750, src/field_door.c:510);
-                        // the port only has the swing door's cutscene.
-                        self.sfx.play(firered_data::sfx::SE_DOOR);
+                        // the authored sheet chooses the matching door sound.
+                        self.sfx.play(self.door_sound_at(fx,fy));
                         self.warp_anim = Some(WarpAnim {
                             kind: WarpKind::Door,
                             stage: 0,
@@ -32739,6 +32882,7 @@ money: 3000,
                         keys.push(k);
                     }
                 }
+                for (key,_) in m.custom_animation_clocks(){if !keys.iter().any(|k|k==key){keys.push(key.to_owned());}}
             };
             add(&self.map, &mut keys);
             for c in &self.events.connections {
@@ -32758,7 +32902,9 @@ money: 3000,
         // `None` targets the current map's own copy; `Some(name)` a neighbour's.
         let mut writes: Vec<(Option<String>, usize, [u8; 64])> = Vec::new();
         for key in keys {
-            let cycle = self.tileset_anims.cycle(&key);
+            let cycle = if key.starts_with("studio:") {
+                self.map.custom_animation_cycle(&key).or_else(||neighbours.iter().filter_map(|name|self.registry.find(name).and_then(|m|m.custom_animation_cycle(&key))).next()).unwrap_or(0)
+            }else{self.tileset_anims.cycle(&key)};
             if cycle == 0 {
                 continue;
             }
@@ -32775,10 +32921,12 @@ money: 3000,
                 self.tileset_anims
                     .apply(&key, counter, &mut |idx, px| writes.push((None, idx, *px)));
             }
+            self.map.apply_custom_animation(&key,counter,&mut|idx,px|writes.push((None,idx,*px)));
             for name in &neighbours {
                 let Some(m) = self.registry.find(name) else {
                     continue;
                 };
+                m.apply_custom_animation(&key,counter,&mut|idx,px|writes.push((Some(name.clone()),idx,*px)));
                 let (primary, secondary) = m.tileset_keys();
                 if primary == key || secondary == key {
                     let owner = Some(name.clone());
@@ -33429,7 +33577,7 @@ money: 3000,
             let n = &mut self.npcs[i];
             n.px = nx;
             n.py = ny;
-            n.facing = facing;
+            n.set_facing(facing);
         }
         for (i, tx, ty, from) in rustles {
             self.spawn_grass_rustle(tx, ty, from, RustleOwner::Npc(i), false);
@@ -34019,7 +34167,7 @@ money: 3000,
                 continue;
             }
             for col in 0..16 {
-                let ci = sheet.pixels[(img * fh + row) * 16 + col];
+                let ci = sheet.pixels[(img * fh + row) * 16 + col] & 15;
                 if ci == 0 {
                     continue;
                 }
@@ -34339,8 +34487,8 @@ money: 3000,
     /// comparison is camera-independent anyway ([`Self::subpriority_row_term`]),
     /// so each sprite is ranked where it is drawn.
     fn draw_rustle(&self, fb: &mut FrameBuffer, r: &GrassRustle, cam_x: i32, cam_y: i32) {
-        let gfx = firered_data::field_effects_gen::TALL_GRASS_GFX;
-        let pal = firered_data::field_effects_gen::TALL_GRASS_PALETTE;
+        let art = firered_data::field_art::grass();
+        let (gfx,pal) = (art.pixels,art.palette);
         let base = Self::grass_rustle_picture(r) * GRASS_RUSTLE_FRAME_BYTES;
         let x0 = r.tx * MT - cam_x;
         let y0 = r.ty * MT - cam_y;
@@ -34412,7 +34560,7 @@ money: 3000,
                 self.draw_surf_blob(fb, cam_x, cam_y, blob);
             }
             let (frame, hflip) = self.ride_frames();
-            let sheet = firered_data::maps::SpriteSheet::player_surf();
+            let sheet = firered_data::maps::SpriteSheet::player_surf_for_gender(self.player_female);
             let screen_x = self.actor.px().round() as i32 - cam_x;
             let screen_y = self.actor.py().round() as i32 - cam_y - MT + self.player_jump_z + bob;
             for fy in 0..PLAYER_FRAME_H {
@@ -34457,7 +34605,7 @@ money: 3000,
             }
             for fx in 0..PLAYER_FRAME_W {
                 let src_fx = if hflip { PLAYER_FRAME_W - 1 - fx } else { fx };
-                let c = self.player.pixel(frame, src_fx, fy);
+                let c = if self.player_female { self.female_player.pixel(frame,src_fx,fy) } else { self.player.pixel(frame,src_fx,fy) };
                 if c.a == 0 {
                     continue;
                 }
@@ -34513,8 +34661,8 @@ money: 3000,
         let Some(d) = self.dust.as_ref() else {
             return;
         };
-        let gfx = firered_data::field_effects_gen::DUST_GFX;
-        let pal = firered_data::field_effects_gen::DUST_PALETTE;
+        let art = firered_data::field_art::dust();
+        let (gfx,pal) = (art.pixels,art.palette);
         let base = ((d.frame / 8) as usize).min(2) * DUST_FRAME_BYTES;
         let x0 = d.tx * MT + 8 - cam_x;
         let y0 = d.ty * MT + 12 - cam_y;
@@ -34551,6 +34699,7 @@ money: 3000,
         let Some(e) = self.show_mon.as_ref() else {
             return;
         };
+        let config = firered_data::field_animation::settings();
         let (mut left, top, mut right, bottom) = e.window;
         if e.indoor {
             // `SlideIndoorBannerOnscreen`: the banner's own 32px of width are
@@ -34570,39 +34719,32 @@ money: 3000,
             }
         }
         if e.open {
-            let (gfx, map, pal) = if e.indoor {
-                (
-                    firered_data::field_effects_gen::STREAKS_INDOORS_GFX,
-                    firered_data::field_effects_gen::STREAKS_INDOORS_MAP,
-                    firered_data::field_effects_gen::STREAKS_INDOORS_PALETTE,
-                )
-            } else {
-                (
-                    firered_data::field_effects_gen::STREAKS_GFX,
-                    firered_data::field_effects_gen::STREAKS_MAP,
-                    firered_data::field_effects_gen::STREAKS_PALETTE,
-                )
-            };
+            let art = firered_data::field_art::streaks(e.indoor);
+            let (gfx,pal) = (art.pixels,art.palette);
+            let map = firered_data::field_art::streaks_map(e.indoor);
             // The ROM writes its map at `screenbase + 0x140` (outdoors) or
             // `screenbase + 0x140 + screenbase_indoor` (:2776) — 0x140 bytes =
             // 160 entries = row 5 — so the ten rows land on screen y 0x28-0x77
             // indoors and 0x50-0x9F outdoors. Everything above is the cleared
             // half, transparent. The extractor keeps exactly those 320 entries.
-            let row_base = if e.indoor { 5 } else { 10 };
+            let art_top = if e.indoor { config.indoor_top } else { config.outdoor_center };
             for y in top.max(0)..=bottom.min(SCREEN_H - 1) {
-                let row = y / 8;
-                if row < row_base {
+                let local_y = y - art_top;
+                if !(0..80).contains(&local_y) {
                     continue;
                 }
                 for x in left.max(0)..=right.min(SCREEN_W - 1) {
                     let col = ((x + e.scroll).rem_euclid(32 * 8)) / 8;
-                    let entry = (((row - row_base) * 32 + col) as usize) * 2;
+                    let entry = (((local_y / 8) * 32 + col) as usize) * 2;
                     if entry + 1 >= map.len() {
                         continue;
                     }
-                    let tile = u16::from_le_bytes([map[entry], map[entry + 1]]) as usize & 0x3FF;
+                    let tile_entry = u16::from_le_bytes([map[entry], map[entry + 1]]);
+                    let tile = tile_entry as usize & 0x3FF;
                     let fx = ((x + e.scroll).rem_euclid(8)) as usize;
-                    let fy = (y % 8) as usize;
+                    let fy = (local_y % 8) as usize;
+                    let fx = if tile_entry & 0x400 != 0 {7-fx} else {fx};
+                    let fy = if tile_entry & 0x800 != 0 {7-fy} else {fy};
                     let o = tile * 32 + fy * 4 + fx / 2;
                     if o >= gfx.len() {
                         continue;
@@ -34625,7 +34767,7 @@ money: 3000,
                 mon.personality,
             ) {
                 for py in 0..64i32 {
-                    let y = 0x50 + py;
+                    let y = config.mon_y + py;
                     if y < 0 || y >= SCREEN_H {
                         continue;
                     }
@@ -34669,7 +34811,8 @@ money: 3000,
         }
         // A jump lifts the sprite (`sprite->y2`) without moving its tile.
         let z = npc.jump_z as f32;
-        self.draw_actor(fb, sheet, frame, hflip, npc.px, npc.py + z, cam_x, cam_y);
+        let center_offset=(sheet.frame_size().0 as i32-16).div_euclid(2) as f32;
+        self.draw_actor(fb, sheet, frame, hflip, npc.px-center_offset, npc.py + z, cam_x, cam_y);
     }
 
     /// The frame an NPC's sheet shows this frame: the walk rhythm
@@ -34721,6 +34864,7 @@ money: 3000,
                 hflip = flip;
             }
         }
+        if npc.sprite_name.starts_with("studio_") && sheet.frames()==1 { return (0,false); }
         (frame, hflip)
     }
 
@@ -34921,7 +35065,7 @@ money: 3000,
             // FONT_NORMAL on the ROM (measured off the field oracle: the
             // `\l` scroll lifts the window by exactly this much).
             pen_y = 1 - d.scroll_px + row as i32 * FIELD_LINE_PX;
-            let mut pen_x = 0i32;
+            let mut pen_x = 0;
             for (i, ch) in line.chars().take(shown).enumerate() {
                 // Every control the printer has passed by now (src/text.c:638-800).
                 while let Some((at, control)) = events.peek() {
@@ -36742,6 +36886,59 @@ mod tests {
         assert_eq!(&drawn[32..48], &[idle; 16], "still");
         assert_eq!(&drawn[48..64], &[leg_a; 16], "…and the next beat is back on A");
         assert_eq!(&drawn[64..80], &[idle; 16], "still");
+    }
+
+    #[test]
+    fn facing_lock_keeps_scripted_player_and_npc_pushes_facing_forward() {
+        use firered_data::movement::{Instruction, MovementSet, Dir};
+        let seq = MovementSet::shared().sequence("IndigoPlateau_Exterior",
+            "IndigoPlateau_Exterior_Movement_PushPlayerOutOfWay").unwrap().to_vec();
+        assert!(seq.contains(&Instruction::FacingLocked(true)));
+        for target in [None, Some(0)] {
+            let mut g = game_on("PalletTown", 10, 10);
+            g.script_lock = true;
+            let before = MovementTask::tile_of(&g, target);
+            g.movements.push(MovementTask::new(target, seq.clone()));
+            for _ in 0..20 {
+                idle_frames(&mut g, 1);
+                let facing = target.map(|i| g.npcs[i].facing).unwrap_or(g.actor.facing());
+                assert_eq!(facing, Direction::Right, "the push must not turn the sprite");
+            }
+            assert_eq!(MovementTask::tile_of(&g, target), (before.0 - 1, before.1));
+            g.movements.push(MovementTask::new(target, vec![Instruction::Face(Dir::Down), Instruction::StepEnd]));
+            idle_frames(&mut g, 2);
+            assert_eq!(target.map(|i| g.npcs[i].facing).unwrap_or(g.actor.facing()), Direction::Down);
+        }
+    }
+
+    #[test]
+    fn facing_lock_does_not_trap_manual_walk_in_repeated_turn_beats() {
+        let mut g = game_on("PalletTown", 10, 10);
+        g.actor.set_facing(Direction::Up);
+        g.player_facing_locked = true;
+        step(&mut g, GbButton::Right, 24);
+        assert!(g.actor.tile().0 > 10, "locked facing still permits walking");
+        assert_eq!(g.actor.facing(), Direction::Up);
+    }
+
+    #[test]
+    fn facing_lock_survives_separate_movement_tasks_until_unlock() {
+        use firered_data::movement::{Instruction, Dir};
+        let mut g = game_on("PalletTown", 10, 10);
+        g.script_lock = true;
+        g.actor.set_facing(Direction::Up);
+        for seq in [vec![Instruction::FacingLocked(true), Instruction::StepEnd],
+                    vec![Instruction::Face(Dir::Left), Instruction::StepEnd]] {
+            g.movements.push(MovementTask::new(None, seq));
+            idle_frames(&mut g, 2);
+            assert_eq!(g.actor.facing(), Direction::Up);
+        }
+        g.movements.push(MovementTask::new(None, vec![Instruction::FacingLocked(false), Instruction::Face(Dir::Left), Instruction::StepEnd]));
+        idle_frames(&mut g, 2);
+        assert_eq!(g.actor.facing(), Direction::Left);
+        g.player_facing_locked = true;
+        g.enter_map("PalletTown", 10, 10);
+        assert!(!g.player_facing_locked);
     }
 
     /// M998：连续两条脚本 `walk_in_place_*` 的腿也交替——每个 beat 是一步份的
@@ -41308,10 +41505,26 @@ mod tests {
         }
         assert!(g.battle.is_none(), "Diana battle must finish");
         assert!(g.defeated_trainers.iter().any(|t| t == "PICNICKER_DIANA"));
+        // The sight trainer's opening dialogue remains behind the battle,
+        // just like Misty's below. A player must page it out before another
+        // NPC can receive A; do not mistake that box for a failed interaction.
+        for _ in 0..40 {
+            if g.dialogue.is_none() && g.script_run.is_none() {
+                break;
+            }
+            press(&mut g, GbButton::A);
+        }
+        assert!(g.dialogue.is_none(), "Diana's dialogue must finish before talking to Misty");
         // Diana defeated: her aisle is clear; Misty battles on A.
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
-        assert!(g.battle.is_some(), "Misty battle must start");
+        assert!(
+            g.battle.is_some(),
+            "Misty battle must start; dialogue={}, pending={:?}, script={:?}, position={:?}, facing={:?}",
+            g.dialogue.is_some(), g.pending_trainer_after_dialogue,
+            g.script_run.as_ref().map(|s| (&s.label, &s.wait)),
+            g.actor.tile(), g.actor.facing(),
+        );
         assert_eq!(g.battle.as_ref().unwrap().trainer_id.as_deref(), Some("LEADER_MISTY"));
         // The battle text prints the class string too (battle_message.c:388
         // `{B_TRAINER1_CLASS} {B_TRAINER1_NAME}`), and the LEADER class reads
@@ -56311,6 +56524,116 @@ mod tests {
         );
     }
 
+    #[test]
+    fn received_item_pages_block_and_resume_the_script_without_duplicate_grants() {
+        for command in ["giveitem_msg", "msgreceiveditem"] {
+            let mut g = game_on("PalletTown", 10, 10);
+            let before = g.bag.count("POTION");
+            g.script_lock = true;
+            g.stub_stmt = Some(firered_data::object_scripts::Stmt {
+                cmd: command,
+                args: vec!["Text_TakeSeatStartBattle", "ITEM_POTION", "2", "MUS_OBTAIN_ITEM"],
+            });
+            g.script_run = Some(ScriptRun {
+                label: "BirthIsland_Harbor_EventScript_Sailor".to_string(), owner: None,
+                frames: vec![("EventScript_ReleaseEnd".to_string(), 0)],
+                last_trainer: None, wait: ScriptWait::None, delay: 0,
+            });
+            idle_frames(&mut g, 4);
+            let first_pages = Dialogue::with_names(
+                firered_data::text_lines::line("Text_TakeSeatStartBattle").unwrap(),
+                &g.player_name, &g.rival_name).pages.len();
+            let total = g.dialogue.as_ref().unwrap().pages.len();
+            assert!(total > first_pages);
+            idle_frames(&mut g, 180);
+            assert!(g.script_run.is_some(), "waiting for confirmation");
+            let mut saw_put_away = false;
+            for _ in 0..200 {
+                if let Some(d) = g.dialogue.as_ref() {
+                    if d.page >= first_pages {
+                        saw_put_away = true;
+                        assert!(g.script_run.is_some(), "caller waits on the second message");
+                        let text = d.pages[d.page].iter().cloned().collect::<Vec<_>>().join(" ");
+                        assert!(text.contains("POTION"), "{text}");
+                        assert!(!text.contains("STR_VAR"));
+                    }
+                    press(&mut g, GbButton::A);
+                } else if g.script_run.is_some() { idle_frames(&mut g, 1); }
+                else { break; }
+            }
+            assert!(saw_put_away, "player saw the second message");
+            assert!(g.dialogue.is_none());
+            assert!(g.script_run.is_none(), "caller completed after both messages");
+            assert!(!g.script_lock);
+            assert_eq!(g.bag.count("POTION"), before + if command == "giveitem_msg" { 2 } else { 0 });
+        }
+    }
+
+    #[test]
+    fn giveitem_message_forms_accept_variables_and_expand_buffers() {
+        for args in [
+            vec!["Text_PutItemAway", "ITEM_POTION"],
+            vec!["Text_PutItemAway", "VAR_0x8004", "VAR_0x8005"],
+            vec!["Text_PutItemAway", "VAR_0x8004", "VAR_0x8005", "MUS_OBTAIN_ITEM"],
+        ] {
+            let mut g = game_on("PalletTown", 10, 10);
+            g.vars.set("VAR_0x8004", item_id_of("POTION"));
+            g.vars.set("VAR_0x8005", 3);
+            let before = g.bag.count("POTION");
+            let amount = if args.len() == 2 { 1 } else { 3 };
+            g.run_stmt_stub("giveitem_msg", args);
+            assert_eq!(g.bag.count("POTION"), before + amount);
+            assert_eq!(g.vars.get("VAR_RESULT"), 1);
+            assert_eq!(g.vars.get("VAR_0x8007"), 1);
+            let text = g.dialogue.as_ref().expect("received item dialogue").pages.iter()
+                .flat_map(|p| p.iter().cloned()).collect::<Vec<_>>().join(" ");
+            assert!(text.contains("POTION"), "buffered item name: {text}");
+            assert!(!text.contains("STR_VAR"), "unexpanded buffers: {text}");
+        }
+        let mut g = game_on("PalletTown", 10, 10);
+        let before = g.bag.count("POTION");
+        g.run_stmt_stub("msgreceiveditem", vec!["Text_PutItemAway", "ITEM_POTION"]);
+        assert_eq!(g.bag.count("POTION"), before, "message alone never grants the item");
+        let mut full = game_on("PalletTown", 10, 10);
+        full.bag = firered_data::Bag::default();
+        assert!(full.bag.add("POTION", 999));
+        full.vars.set("VAR_RESULT", 1);
+        full.vars.set("VAR_0x8007", 1);
+        full.run_stmt_stub("giveitem_msg", vec!["Text_PutItemAway", "ITEM_POTION", "2"]);
+        assert_eq!(full.bag.count("POTION"), 999);
+        assert_eq!(full.vars.get("VAR_RESULT"), 0);
+        assert_eq!(full.vars.get("VAR_0x8007"), 0);
+    }
+
+    #[test]
+    fn script_warp_argument_forms_preserve_coordinates_and_event_destinations() {
+        for op in ["warp", "warpsilent", "setdynamicwarp", "setescapewarp"] {
+            for explicit in [false, true] {
+                let mut g = game_on("CeladonCity_DepartmentStore_Elevator", 6, 3);
+                g.vars.set("VAR_0x8004", 6);
+                let args = if explicit {
+                    vec!["MAP_CELADON_CITY_DEPARTMENT_STORE_4F", "255", "VAR_0x8004", "1"]
+                } else {
+                    vec!["MAP_CELADON_CITY_DEPARTMENT_STORE_4F", "VAR_0x8004", "1"]
+                };
+                g.run_stmt_stub(op, args);
+                let expected = Some(("CeladonCity_DepartmentStore_4F".to_string(), 6, 1));
+                match op {
+                    "setdynamicwarp" => assert_eq!(g.dynamic_warp_dest, expected),
+                    "setescapewarp" => assert_eq!(g.escape_warp, expected),
+                    _ => { assert_eq!(g.map.name(), "CeladonCity_DepartmentStore_4F"); assert_eq!(g.actor.tile(), (6, 1)); }
+                }
+            }
+        }
+        let g = game_on("CeladonCity_DepartmentStore_Elevator", 6, 3);
+        let destination = g.registry.get("CeladonCity_DepartmentStore_4F");
+        let tile = MapEvents::parse(destination.events_json()).unwrap().warp_tile(0).unwrap();
+        assert_eq!(g.script_warp_destination(&["MAP_CELADON_CITY_DEPARTMENT_STORE_4F", "0", "99", "99"]),
+            Some(("CeladonCity_DepartmentStore_4F".to_string(), tile.0, tile.1)));
+        assert!(g.script_warp_destination(&["MAP_CELADON_CITY_DEPARTMENT_STORE_4F", "254", "1", "1"]).is_none());
+        assert!(g.script_warp_destination(&["MAP_CELADON_CITY_DEPARTMENT_STORE_4F"]).is_none());
+    }
+
     /// M580: the elevator chain — `setdynamicwarp` points the `MAP_DYNAMIC`
     /// warp at the chosen floor and the four elevator specials drive the
     /// port's own floor list, window and shake.
@@ -58202,6 +58525,39 @@ mod tests {
             .filter(|&(x, y)| at(x, y) == [99, 99, 99])
             .count();
         assert!(darks > 200, "…with its own shadow ({darks} px)");
+    }
+
+    /// A deposit title must stay inside the plaque instead of leaving
+    /// ink beneath the first list row (the two empty lists are identical).
+    #[test]
+    fn item_pc_deposit_title_stays_out_of_the_list() {
+        let mut g = game_on("PalletTown_PlayersHouse_2F", 1, 2);
+        g.bag.slots.clear(); g.pc_items.slots.clear();
+        g.pc_menu = Some(PcMenu::new(PcKind::Bedroom));
+        let mut frames = Vec::new();
+        for page in [3, 4] {
+            g.pc_menu.as_mut().unwrap().page = page;
+            let mut fb = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160), Rgba::BLACK);
+            g.draw(&mut fb);
+            if let Ok(output) = std::env::var("STUDIO_PC_PLAQUE_OUTPUT") {
+                let output = std::path::PathBuf::from(output); std::fs::create_dir_all(&output).unwrap();
+                fb.save_png(&output.join(format!("item-pc-{page}.png"))).unwrap();
+            }
+            frames.push(fb);
+        }
+        for y in 8..104 { for x in 56..208 {
+            let offset = (y * 240 + x) * 4;
+            assert_eq!(&frames[0].data[offset..offset+4], &frames[1].data[offset..offset+4], "deposit title leaked into list ({x},{y})");
+        }}
+        let bg = firered_data::battle_bg::item_pc_bg();
+        for band in [9..21,23..35] {
+            let mut ink = 0;
+            for y in band { for x in 8..48 {
+                let offset = (y * 240 + x) * 4;
+                if frames[1].data[offset..offset+4] != bg[offset..offset+4] { ink += 1; }
+            }}
+            assert!(ink > 10, "both title lines remain visible");
+        }
     }
 
     /// M883：物品图标用的是真机的 5 位通道值（PNG 是 8 位，(132, 99, 173) 的
@@ -68511,7 +68867,8 @@ mod tests {
         use dotzuki_engine::render_config::RenderConfig;
         let mut g = game_on("PalletTown", 6, 8);
         g.credits = Some(CreditsScreen {
-            page: firered_data::credits::pages().len(),
+            timeline: None,
+            page: firered_data::credits::pages().len()+1,
             frame: 0,
             scroll: 0,
         });
@@ -68583,6 +68940,7 @@ mod tests {
         use dotzuki_engine::render_config::RenderConfig;
         let mut g = game_on("PalletTown", 6, 8);
         g.credits = Some(CreditsScreen {
+            timeline: None,
             page: 0,
             frame: 0,
             scroll: 0,
@@ -68607,6 +68965,7 @@ mod tests {
         // region palette shifts to green-dominant.
         let mut g2 = game_on("PalletTown", 6, 8);
         g2.credits = Some(CreditsScreen {
+            timeline: None,
             page: 4,
             frame: 0,
             scroll: 0,
@@ -68630,6 +68989,7 @@ mod tests {
         // renders at the sprite region.
         let mut g3 = game_on("PalletTown", 6, 8);
         g3.credits = Some(CreditsScreen {
+            timeline: None,
             page: 16,
             frame: 0,
             scroll: 0,
@@ -68652,6 +69012,7 @@ mod tests {
         // The pokeball page (page 28 group) renders the pokeball art.
         let mut g4 = game_on("PalletTown", 6, 8);
         g4.credits = Some(CreditsScreen {
+            timeline: None,
             page: 28,
             frame: 0,
             scroll: 0,
@@ -68673,46 +69034,17 @@ mod tests {
         assert!(red_ball > 100, "pokeball scene drawn ({red_ball} px)");
     }
 
-    /// M340: staff pages composite over a scrolling ground backdrop —
-    /// the frame carries ground pixels and advances with the scroll.
     #[test]
-    fn credits_ground_scrolls_behind_staff_pages() {
+    fn credits_ground_animation_stays_under_the_character() {
         use dotzuki_engine::render_config::RenderConfig;
-        let mut g = game_on("PalletTown", 6, 8);
-        g.credits = Some(CreditsScreen {
-            page: 0,
-            frame: 0,
-            scroll: 0,
-        });
-        let mut fb = FrameBuffer::new(
-            RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
-            Rgba::rgb(0, 0, 0),
-        );
-        // Frame 1.
-        g.draw(&mut fb);
-        // Draw again after idle frames: the ground crawls.
-        let mut input = InputState::new();
-        for _ in 0..3 {
-            input.begin_frame();
-            g.update(&input);
-        }
-        g.draw(&mut fb);
-        // Non-text backdrop pixels: the ground palette is not the white
-        // staff ink, so count mid-screen pixels that are neither black
-        // nor white.
-        let mut mid = 0u32;
-        for y in 60..100 {
-            for x in 0..SCREEN_W {
-                let i = (y * SCREEN_W + x) as usize * 4;
-                let (r, gg, b2) = (fb.data[i], fb.data[i + 1], fb.data[i + 2]);
-                let not_black = r > 0 || gg > 0 || b2 > 0;
-                let not_white = (r, gg, b2) != (0xF8, 0xF8, 0xF8);
-                if not_black && not_white {
-                    mid += 1;
-                }
-            }
-        }
-        assert!(mid > 100, "ground backdrop rendered ({mid} px)");
+        let mut screen=CreditsScreen {timeline:None,page:16,frame:0,scroll:0};
+        let mut a=FrameBuffer::new(RenderConfig::new(240,160),Rgba::BLACK);
+        let mut b=FrameBuffer::new(RenderConfig::new(240,160),Rgba::BLACK);
+        screen.draw(&mut a);screen.scroll=8;screen.draw(&mut b);
+        let mut changed=0;
+        for y in 88..90 {for x in 88..152 {let i=(y*240+x)*4;if a.data[i..i+4]!=b.data[i..i+4]{changed+=1;}}}
+        assert!(changed>0,"ground advances to its next 64x32 frame below the character");
+        for y in 0..160 {for x in 0..8 {let i=(y*240+x)*4;assert_eq!(&b.data[i..i+4],&[0,0,0,255],"no ground sheet repeated over the screen");}}
     }
 
     #[test]
@@ -68727,7 +69059,16 @@ mod tests {
             frames += 1;
         }
         assert!(g.credits.is_some(), "credits roll starts with the record");
-        // The roll draws: black backdrop with white staff text on page 0.
+        // Authored rolls can begin with a map loading/fade stage. Wait for the
+        // first staff stage before checking glyphs, rather than assuming page 0.
+        for _ in 0..4000 {
+            let screen = g.credits.as_ref().expect("roll remains active");
+            let has_staff = screen.timeline.as_ref().map_or(true, |t| {
+                credits_timeline::config()["commands"][t.index]["kind"] == "staff"
+            });
+            if has_staff { break; }
+            idle_frames(&mut g, 1);
+        }
         let mut fb =
             FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0));
         g.draw(&mut fb);
@@ -68738,9 +69079,14 @@ mod tests {
             }
         }
         assert!(white > 50, "staff text rendered ({white} px)");
-        // A-mash through all staff pages onto THE END, then one more
-        // press closes the roll.
-        for _ in 0..200 {
+        // A skips visual stages; unskippable timed waits still run their
+        // configured duration. Budget those frames rather than assuming a roll
+        // consists solely of staff pages.
+        let skip_budget = credits_timeline::config()["commands"].as_array().map_or(200, |commands| {
+            commands.len() + commands.iter().filter(|c| c["kind"] == "wait" && c["button"] == false)
+                .map(|c| c["duration"].as_u64().unwrap_or(0) as usize).sum::<usize>() + 2
+        });
+        for _ in 0..skip_budget {
             if g.credits.is_none() {
                 break;
             }
@@ -68752,7 +69098,7 @@ mod tests {
         let mut g2 = game_on("PalletTown", 6, 8);
         g2.credits = Some(CreditsScreen::new());
         let mut idle = InputState::new();
-        for _ in 0..(CREDITS_PAGE_HOLD * 3) {
+        for _ in 0..(firered_data::credits::playback().page_frames * 3) {
             idle.begin_frame();
             g2.update(&idle);
         }
@@ -78301,6 +78647,7 @@ impl FireRedGame {
             return;
         }
         self.tick_script_run();
+        self.tick_pending_map_hooks();
         // A script may replace the clicked box with a choice or another UI in
         // this very tick. The old pointer edge belongs only to the old box.
         let input = if self.dialogue_pointer_input_current() { input } else {
@@ -78513,10 +78860,8 @@ impl FireRedGame {
                 self.player_name = player;
                 self.rival_name = rival;
                 self.player_female = female; // `gSaveBlock2Ptr->playerGender`
-                // CB2_NewGame: enter the player's bedroom for free play.
-                self.story_flags.push("oak_intro_seen".into());
-                self.story_flags.push("pika_intro_seen".into());
-                self.enter_map("PalletTown_PlayersHouse_2F", 6, 6);
+                // The authored handoff runs only after the naming/intro flow completes.
+                self.finish_new_game_world();
                 return; // this frame fades in; movement resumes next frame
             }
             self.intro = Some(intro);
@@ -78622,7 +78967,7 @@ impl FireRedGame {
             let print = text.chars().count() as u32 * WHITEOUT_TEXT_FRAMES_PER_CHAR;
             if *f >= print + WHITEOUT_TEXT_HOLD {
                 self.whiteout_text = None;
-                self.actor.set_facing(Direction::Up);
+                self.set_player_facing(Direction::Up);
                 self.script_lock = false;
                 self.start_whiteout_heal_scene();
             }
@@ -78924,6 +79269,7 @@ impl FireRedGame {
 
         // The credits roll takes over until it finishes (DoCredits).
         if let Some(c) = &mut self.credits {
+            if let Some(timeline)=&c.timeline{timeline.play_cues(&mut self.sfx);}
             if !c.update(input) {
                 self.credits = None;
                 // The Hall of Fame screen (the port rolls its credits right
@@ -79157,9 +79503,7 @@ impl FireRedGame {
                         self.start_script_at(&root, &entry, owner);
                     }
                 }
-                let back_map = self.map.name().to_string();
-                self.run_map_script_now(&back_map, "on_resume");
-                self.run_map_script_now(&back_map, "on_return_to_field");
+                self.resume_battle_map_scripts();
                 // The field's music comes back with it: every battle's end
                 // hands the frame to `CB2_ReturnToFieldContinueScriptPlayMap
                 // Music` (src/battle_setup.c:422/:444/:922), whose first act is
@@ -80673,7 +81017,7 @@ impl FireRedGame {
                 // `gSpecialVar_Facing`): DIR_SOUTH 1 / DIR_NORTH 2 /
                 // DIR_WEST 3 / DIR_EAST 4. Scripts read it to tell which side
                 // of a counter they were approached from.
-                self.npcs[i].facing = opposite(facing);
+                self.npcs[i].set_facing(opposite(facing));
                 self.vars.set(
                     "VAR_FACING",
                     match facing {
@@ -80683,6 +81027,14 @@ impl FireRedGame {
                         Direction::Right => 4,
                     },
                 );
+                if let Some(kind)=self.npcs[i].prize_counter.as_deref().and_then(|k|match k {"mons"=>Some(PrizeKind::Mons),"tms"=>Some(PrizeKind::Tms),"items"=>Some(PrizeKind::Items),_=>None}) {
+                    if self.bag.count("COIN_CASE")==0 {self.dialogue=Some(Dialogue::new("A COIN CASE is required…"));return;}
+                    if let Some(prizes)=self.prizes.get(self.map.name()) {
+                        self.prize_menu=Some(PrizeMenu::new(kind,prizes));
+                        self.dialogue=Some(Dialogue::new("We exchange your COINS for prizes."));
+                    }else{self.dialogue=Some(Dialogue::new("This prize counter is not configured."));}
+                    return;
+                }
                 // FAME CHECKER grants (fame_checker FAMECHECKER_X, N in the
                 // decomp scripts): meeting/talking a notable records pages.
                 for (key, page) in
@@ -80857,7 +81209,20 @@ impl FireRedGame {
                         let label = self.npcs[i].script.clone();
                         let league_leader = self.map.name().starts_with("PokemonLeague_")
                             && label.contains("_EventScript_");
-                        if (Self::object_event_script(&label).is_some() || league_leader)
+                        // Studio's complete trainer template owns its intro,
+                        // double-party refusal, and postbattle conversation.
+                        // A sight-enabled object must not bypass that script
+                        // when the player chooses to talk first.
+                        let authored_trainer = firered_data::object_scripts::get(&label)
+                            .is_some_and(|record| record.stmts.len() == 1
+                                && record.stmts.get(label.as_str()).is_some_and(|body| {
+                                    body.len() == 6
+                                        && body[0].cmd == "lock" && body[1].cmd == "faceplayer"
+                                        && matches!(body[2].cmd, "trainerbattle_single" | "trainerbattle_double")
+                                        && body[3].cmd == "msgbox" && body[4].cmd == "release"
+                                        && body[5].cmd == "end"
+                                }));
+                        if (Self::object_event_script(&label).is_some() || league_leader || authored_trainer)
                             && self.start_object_script(&label, Some(i))
                         {
                             return;
@@ -82499,7 +82864,7 @@ impl FireRedGame {
                 .iter()
                 .position(|n| n.is_nurse && n.tile() == (tx + dx * 2, ty + dy * 2))
             {
-                self.npcs[i].facing = opposite(facing);
+                self.npcs[i].set_facing(opposite(facing));
                 self.vars.set(
                     "VAR_FACING",
                     match facing {
@@ -82573,7 +82938,8 @@ impl FireRedGame {
             // spot — or standing on it for `underfoot` spots (decomp
             // HiddenItem scripts give the item and set the flag; renewable
             // spots may reappear after the 1500-step sampling).
-            let faced = self.uncollected_hidden_item_at(fx, fy);
+            let faced = self.uncollected_hidden_item_at(fx, fy)
+                .filter(|_| self.events.bg_at(fx, fy).map(|b| !b.underfoot).unwrap_or(false));
             let underfoot = if faced.is_none() {
                 self.uncollected_hidden_item_at(tx, ty)
                     .filter(|_| {
@@ -82590,7 +82956,10 @@ impl FireRedGame {
                     .strip_prefix("ITEM_")
                     .map(|n| n.to_string())
                     .unwrap_or(item);
-                self.bag.add(&name, qty as u16);
+                if !self.bag.add(&name, qty as u16) {
+                    self.notice = Some("There is no room in the BAG.".into());
+                    return;
+                }
                 // The spot's own `FLAG_HIDDEN_ITEM_*` is the collected state
                 // (`Std_FindItem` sets the object's flag; hidden spots carry
                 // theirs in the data).
@@ -82729,6 +83098,11 @@ impl FireRedGame {
             // (data/maps/CeladonCity_GameCorner/scripts.inc:243-261). They run
             // through the generic branch below; the hand-written prompt that
             // used to sit here is gone, so there is only one path.
+            // Studio interactions explicitly opt into the authored object-script executor.
+            if let Some(script) = self.events.bg_at(fx, fy)
+                .filter(|e| e.kind == "studio_sign").map(|e| e.script.clone()) {
+                if self.start_authored_event_script(&script) { return; }
+            }
             // Route signs / trainer tips (bg events): read the text.
             let sign = self
                 .events
@@ -83035,8 +83409,8 @@ impl FireRedGame {
                 None => self.walk_moving = false,
                 // `direction != … && runningState != MOVING` → TURN_DIRECTION
                 // (:462-466): the beat, facing the pad from its first frame.
-                Some(d) if d != self.actor.facing() && !self.walk_moving => {
-                    self.actor.set_facing(d);
+                Some(d) if d != self.actor.facing() && !self.walk_moving && !self.player_facing_locked => {
+                    self.set_player_facing(d);
                     self.turn_beat = 1;
                     turn_beat_frame = true;
                 }
@@ -83144,7 +83518,7 @@ impl FireRedGame {
         }
         if self.bike_riding && !self.actor.is_moving() {
             let b_held = input.is_held(GbButton::B);
-            let turn = held.is_some_and(|d| d != self.actor.facing());
+            let turn = !self.player_facing_locked && held.is_some_and(|d| d != self.actor.facing());
             // `BikeInputHandler_Turning` (:103-110): the beat's frames left.
             if let BikeState::Turning(left) = self.bike_state {
                 bike_turning = left > 1;
@@ -83162,7 +83536,7 @@ impl FireRedGame {
                     // `BikeInputHandler_Slope` (:115-124): a pad direction the
                     // bike does not face turns first — the SLOPE state drops
                     // with it.
-                    self.actor.set_facing(held.expect("a turn holds a pad"));
+                    self.set_player_facing(held.expect("a turn holds a pad"));
                     self.bike_state = BikeState::Turning(2);
                     bike_turning = true;
                 } else if self.bike_state == BikeState::Slope && on_slope {
@@ -83177,7 +83551,7 @@ impl FireRedGame {
                     self.bike_state = BikeState::Normal;
                     if turn {
                         // `BikeInputHandler_Normal` off the slope (:88-96).
-                        self.actor.set_facing(held.expect("a turn holds a pad"));
+                        self.set_player_facing(held.expect("a turn holds a pad"));
                         self.bike_state = BikeState::Turning(2);
                         bike_turning = true;
                     }
@@ -83283,6 +83657,7 @@ impl FireRedGame {
         // The tile the player is stepping off, for the tall grass rustle's own
         // coords (`previousCoords`): the actor's `tile()` is the destination by
         // the time this frame's step is under way.
+        let locked_facing = self.player_facing_locked.then(|| self.actor.facing());
         let step_from = self.actor.tile();
         let was_moving = self.actor.is_moving();
         let arrived = if hopping || bumped_sign {
@@ -83304,6 +83679,7 @@ impl FireRedGame {
                 },
             )
         };
+        if let Some(facing) = locked_facing { self.actor.set_facing(facing); }
         // `GroundEffect_StepOnTallGrass` (src/event_object_movement.c:8456-8470):
         // the frame a step *begins*, on the tile being entered — the actor's
         // `tile()` has already moved to it, exactly as the ROM's
@@ -83956,7 +84332,10 @@ impl FireRedGame {
         // (115, 20), with the camera wherever the player left it
         // (docs/regression-m649).
         if let Some(h) = &self.poke_heal {
-            let pal = firered_data::field_effects_gen::POKECENTER_PALETTE;
+            let ball_art = firered_data::field_art::heal_ball();
+            let center_art = firered_data::field_art::heal_monitor();
+            let hof_art = firered_data::field_art::hof_monitor();
+            let pal = ball_art.palette;
             // `MultiplyInvertedPaletteRGBComponents` (src/field_effect.c:640-661):
             // each channel is pushed `frac/16` of the way toward 31, in 5-bit
             // space (the same expansion `apply_black_fade` works in).
@@ -84002,11 +84381,11 @@ impl FireRedGame {
             if h.balls_visible() {
                 // The ball sprites share one palette (tag 4103) and one 8x8
                 // picture, at offset 0 of the Pokécenter file, for both kinds.
-                let ball_gfx = firered_data::field_effects_gen::POKECENTER_GFX;
+                let ball_gfx = ball_art.pixels;
                 let (bx, by) = h.ball_origin();
                 for i in 0..h.placed {
                     let (ox, oy) = PokeHeal::BALL_OFFSETS[i % 6];
-                    blit(fb, ball_gfx, &pal, 0, 8, 8, bx + ox - 4, by + oy - 4, true);
+                    blit(fb, ball_gfx, pal, 0, 8, 8, bx + ox - 4, by + oy - 4, true);
                 }
             }
             // The monitor: the Center's is invisible until the fanfare's own
@@ -84018,9 +84397,9 @@ impl FireRedGame {
                 match h.kind {
                     HealEffect::Pokecenter => blit(
                         fb,
-                        firered_data::field_effects_gen::POKECENTER_GFX,
-                        &pal,
-                        32 + frame * 0x100,
+                        center_art.pixels,
+                        center_art.palette,
+                        frame * 0x100,
                         32,
                         16,
                         PokeHeal::MONITOR_AT.0 - 16,
@@ -84029,8 +84408,8 @@ impl FireRedGame {
                     ),
                     HealEffect::HallOfFame => blit(
                         fb,
-                        firered_data::field_effects_gen::HOF_MONITOR_GFX,
-                        &firered_data::field_effects_gen::HOF_MONITOR_PALETTE,
+                        hof_art.pixels,
+                        hof_art.palette,
                         frame * 0x80,
                         16,
                         16,
@@ -84269,6 +84648,7 @@ impl FireRedGame {
             Some(ScriptOverlay::ListMenu { cursor, top }) => {
                 self.draw_list_menu(fb, *cursor, *top);
             }
+            Some(ScriptOverlay::StudioFerry { cursor, top }) => { self.draw_studio_ferry_menu(fb,*cursor,*top); }
             Some(ScriptOverlay::Seagallop { page, cursor }) => {
                 self.draw_seagallop_menu(fb, *page, *cursor);
             }
@@ -84931,3 +85311,30 @@ mod game_navigation;
 
 #[path = "game_touch_ui.rs"]
 mod game_touch_ui;
+
+#[cfg(test)]
+mod studio_fly_list_regression {
+    use super::*;
+    #[test]
+    fn last_destination_scrolls_and_flies_to_its_landing() {
+        let mut game=FireRedGame::new("PalletTown").unwrap();
+        let mut menu=crate::battle::StartMenu::new(1,true);
+        menu.state=crate::battle::MenuState::TownMap;
+        menu.world_region="kanto".to_string();
+        game.menu=Some(menu);
+        crate::debug_proto::run_script(&mut game,"step 40\n").unwrap();
+        let list:Vec<_>=firered_data::region_map::fly_sections_in("kanto").collect();
+        assert!(list.len()>14);
+        if let Ok(out)=std::env::var("STUDIO_FLY_OUTPUT") {
+            crate::debug_proto::run_script(&mut game,&format!("shot {out}/first.png\n")).unwrap();
+        }
+        for _ in 1..list.len(){crate::debug_proto::run_script(&mut game,"tap DOWN\nstep 2\n").unwrap();}
+        assert_eq!(game.menu.as_ref().unwrap().fly_cursor,list.len()-1);
+        if let Ok(out)=std::env::var("STUDIO_FLY_OUTPUT") {
+            crate::debug_proto::run_script(&mut game,&format!("shot {out}/last.png\n")).unwrap();
+        }
+        let (map,x,y)=list.last().unwrap().fly.unwrap();
+        crate::debug_proto::run_script(&mut game,"tap A\nstep 10\n").unwrap();
+        assert_eq!(game.map.name(),map);assert_eq!(game.actor.tile(),(x,y));
+    }
+}

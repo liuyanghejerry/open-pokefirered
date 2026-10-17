@@ -1,0 +1,38 @@
+EEE....
+======================================================================
+ERROR: test_bound_pending_species_pixels_and_background_reach_native_renderer (test_studio_preview_pixel_drafts.PreviewPixelDraftTests.test_bound_pending_species_pixels_and_background_reach_native_renderer)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_preview_pixel_drafts.py", line 25, in test_bound_pending_species_pixels_and_background_reach_native_renderer
+    before=hashes(self.root);proposal=content.preview(fixture.plan());drafts=proposal['drafts'];config=self.config(drafts);prepared=preview.prepare(studio,config)
+                                                      ~~~~~~~~~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_preview_pixel_fixture.py", line 11, in plan
+    background=studio_image_prefab.create(Image.new('RGBA',(240,160),(18,52,86,255)),'preview_pending_ground','Preview background fixture','background');background['battle_backgrounds']={'grass':'background'}
+TypeError: create() missing 1 required positional argument: 'source_resource'
+
+======================================================================
+ERROR: test_restore_native_bindings_in_draft_removes_test_pixels (test_studio_preview_pixel_drafts.PreviewPixelDraftTests.test_restore_native_bindings_in_draft_removes_test_pixels)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_preview_pixel_drafts.py", line 31, in test_restore_native_bindings_in_draft_removes_test_pixels
+    drafts=content.preview(fixture.plan())['drafts']
+                           ~~~~~~~~~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_preview_pixel_fixture.py", line 11, in plan
+    background=studio_image_prefab.create(Image.new('RGBA',(240,160),(18,52,86,255)),'preview_pending_ground','Preview background fixture','background');background['battle_backgrounds']={'grass':'background'}
+TypeError: create() missing 1 required positional argument: 'source_resource'
+
+======================================================================
+ERROR: test_stale_deleted_missing_and_divergent_aliases_reject_without_jobs (test_studio_preview_pixel_drafts.PreviewPixelDraftTests.test_stale_deleted_missing_and_divergent_aliases_reject_without_jobs)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_preview_pixel_drafts.py", line 36, in test_stale_deleted_missing_and_divergent_aliases_reject_without_jobs
+    drafts=content.preview(fixture.plan())['drafts'];before=hashes(self.root);count=len(preview.JOBS)
+                           ~~~~~~~~~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/studio_preview_pixel_fixture.py", line 11, in plan
+    background=studio_image_prefab.create(Image.new('RGBA',(240,160),(18,52,86,255)),'preview_pending_ground','Preview background fixture','background');background['battle_backgrounds']={'grass':'background'}
+TypeError: create() missing 1 required positional argument: 'source_resource'
+
+----------------------------------------------------------------------
+Ran 7 tests in 3.403s
+
+FAILED (errors=3)

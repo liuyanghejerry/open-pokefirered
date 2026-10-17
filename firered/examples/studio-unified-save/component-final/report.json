@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Synchronous complete save receipt; partial/failed save recovery; completed-job retirement; newer running job preservation; restored late poll ignored, partial save reload resumes only remaining targets."
+}

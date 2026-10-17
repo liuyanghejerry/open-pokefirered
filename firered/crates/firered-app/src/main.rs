@@ -1395,7 +1395,7 @@ fn screenshot(
             );
             for award in awards {
                 let macho =
-                    game.party[award.slot].held_item.as_deref() == Some("MACHO_BRACE");
+                    game.party[award.slot].held_item.as_deref().map(|name| firered_data::ItemDb::shared().behavior_name(name)) == Some("MACHO_BRACE");
                 firered_data::growth::gain_evs(&mut game.party[award.slot].evs, &yield_, macho);
                 let _ = growth.grant_exp(&mut game.party[award.slot], award.gained, &dex);
             }

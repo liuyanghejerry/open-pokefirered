@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Actual unchanged Codex filtered ability/species proposal: group lifecycle, manual filters, remove/default/re-add/undo, chance edit undo/redo/save/reload/restore, hook deletion removes orphan filter; real isolated backend."
+}

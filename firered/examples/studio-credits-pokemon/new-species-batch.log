@@ -1,0 +1,14 @@
+F
+======================================================================
+FAIL: test_new_species_front_and_imported_cry_can_share_timeline_batch (test_studio_species_removal.SpeciesRemovalTests.test_new_species_front_and_imported_cry_can_share_timeline_batch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_species_removal.py", line 37, in test_new_species_front_and_imported_cry_can_share_timeline_batch
+    result=renderer.preview(studio,dict(enabled=True,commands=[c]),0,12);self.assertTrue(result['image'].startswith('data:image/png;'));self.assertTrue(result['sounds'][0]['audio'].startswith('data:audio/'))
+                                                                                                                                        ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 1 test in 1.545s
+
+FAILED (failures=1)

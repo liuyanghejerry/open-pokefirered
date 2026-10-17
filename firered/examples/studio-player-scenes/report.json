@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Saved player sheet bindings: every frame matches recolored fixture; actual party-menu SURF entry, riding animation, shore return and walking art restoration; complete CUT interaction checks all five toss poses, obstacle removal and player control.",
+  "player_art": true,
+  "runtime_tests": 3,
+  "visual_review": [
+    "surf-scene.png",
+    "shore-restored.png",
+    "cut-pose-2.png"
+  ]
+}

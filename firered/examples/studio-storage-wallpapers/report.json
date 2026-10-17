@@ -1,0 +1,33 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Sixteen storage wallpaper tilemap planes: correct box-selected native rendering, manual/AI copy-refine-bind and compatible global override priority",
+  "original_bug": "PcMenu ignored the saved wallpaper index and always drew the Forest composite.",
+  "native_source": "source-proof.json",
+  "manual_ui": "manual-ui/report.json",
+  "actual_ai": "actual-ai/report.json",
+  "actual_ai_operations": 48,
+  "changed_pixel_proof": "ai-pixel-differences.json",
+  "compiled_native": "native-runtime-verified/report.json",
+  "compiled_actual_ai": "ai-runtime/report.json",
+  "compiled_global_priority": "global-priority-runtime/report.json",
+  "actual_screen_samples": 144,
+  "checked_pixels_per_sample_greater_than": 20000,
+  "backend_tests": 11,
+  "native_wallpaper_tests": 2,
+  "native_storage_regression_tests": 16,
+  "catalog_sources": 184,
+  "main_readonly": "main-smoke.json",
+  "latest_build": "current-build/report.json",
+  "wasm_sha256": "e0a7dfbe67d77979e8c567f513ea5683702035f793e453a977edbc8ac5ff4e11",
+  "test_writes_isolated": true,
+  "limits": [
+    "Wallpapers are global theme resources; boxes sharing an index share the same edited art.",
+    "Box default names and wallpaper assignments are not yet configurable in Studio; the existing fourteen boxes retain their stored values and native default cycle.",
+    "No new in-game wallpaper selection menu added in this stage.",
+    "Compiled comparisons exclude dynamic box-title and cursor overlay areas; each sample checks over20000 actual renderer pixels, not full-frame identity.",
+    "The48-operation actual AI plan was saved unchanged; global-priority test adds three deterministic operations to that plan.",
+    "All diagnostic edits and save files belong to isolated test projects; formal game content retains native art."
+  ],
+  "default_assignment_followup": "examples/studio-storage-defaults/report.json"
+}

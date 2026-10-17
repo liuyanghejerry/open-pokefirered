@@ -1,0 +1,23 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Ordered map load/resume/conditional warp-entry execution across yielding scripts and parent-map promotion for browser-only map content.",
+  "verification": {
+    "backend_tests": 6,
+    "manual_scene_runtime_tests": 3,
+    "actual_codex_scene_runtime_tests": 3,
+    "native_entry_and_save_tests": 8,
+    "actual_codex": "ai/report.json",
+    "runtime": "ai-runtime/report.json",
+    "browser": "browser/report.json",
+    "native_regression": "native-entry/report.json",
+    "current_build": "current-build/report.json"
+  },
+  "source_test_content_unchanged": true,
+  "limits": [
+    "Actual Codex authored six lifecycle operations on manually staged map/text; its unchanged proposal was saved and compiled in isolation.",
+    "Pending entry hooks are discarded on map changes; this does not claim arbitrary active cross-map scripts are cancelled.",
+    "Full native story, battle return UI and asynchronous transition-template semantics are not exhaustively verified by this stage.",
+    "Whole-game content authoring remains in progress."
+  ]
+}

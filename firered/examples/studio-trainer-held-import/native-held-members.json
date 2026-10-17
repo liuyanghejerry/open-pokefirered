@@ -1,0 +1,524 @@
+[
+  {
+    "trainer": "BLACK_BELT_KOICHI",
+    "slot": 0,
+    "species": "HITMONLEE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_KOICHI",
+    "slot": 1,
+    "species": "HITMONCHAN",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_MIKE",
+    "slot": 0,
+    "species": "MANKEY",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_MIKE",
+    "slot": 1,
+    "species": "MANKEY",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_MIKE",
+    "slot": 2,
+    "species": "PRIMEAPE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_HIDEKI",
+    "slot": 0,
+    "species": "MACHOP",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_HIDEKI",
+    "slot": 1,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_AARON",
+    "slot": 0,
+    "species": "PRIMEAPE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_HITOSHI",
+    "slot": 0,
+    "species": "MACHOP",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_HITOSHI",
+    "slot": 1,
+    "species": "MANKEY",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_HITOSHI",
+    "slot": 2,
+    "species": "PRIMEAPE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_ATSUSHI",
+    "slot": 0,
+    "species": "MACHOP",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_ATSUSHI",
+    "slot": 1,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_KIYO",
+    "slot": 0,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_TAKASHI",
+    "slot": 0,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_TAKASHI",
+    "slot": 1,
+    "species": "MACHOP",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_TAKASHI",
+    "slot": 2,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_DAISUKE",
+    "slot": 0,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_DAISUKE",
+    "slot": 1,
+    "species": "MACHOP",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_DAISUKE",
+    "slot": 2,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "ELITE_FOUR_LORELEI",
+    "slot": 4,
+    "species": "LAPRAS",
+    "item": "SITRUS_BERRY"
+  },
+  {
+    "trainer": "ELITE_FOUR_BRUNO",
+    "slot": 4,
+    "species": "MACHAMP",
+    "item": "SITRUS_BERRY"
+  },
+  {
+    "trainer": "ELITE_FOUR_AGATHA",
+    "slot": 4,
+    "species": "GENGAR",
+    "item": "SITRUS_BERRY"
+  },
+  {
+    "trainer": "ELITE_FOUR_LANCE",
+    "slot": 4,
+    "species": "DRAGONITE",
+    "item": "SITRUS_BERRY"
+  },
+  {
+    "trainer": "CHAMPION_FIRST_SQUIRTLE",
+    "slot": 5,
+    "species": "BLASTOISE",
+    "item": "SITRUS_BERRY"
+  },
+  {
+    "trainer": "CHAMPION_FIRST_BULBASAUR",
+    "slot": 5,
+    "species": "VENUSAUR",
+    "item": "SITRUS_BERRY"
+  },
+  {
+    "trainer": "CHAMPION_FIRST_CHARMANDER",
+    "slot": 5,
+    "species": "CHARIZARD",
+    "item": "SITRUS_BERRY"
+  },
+  {
+    "trainer": "CRUSH_KIN_RON_MYA",
+    "slot": 0,
+    "species": "HITMONCHAN",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_KIN_RON_MYA",
+    "slot": 1,
+    "species": "HITMONLEE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_SHARON",
+    "slot": 0,
+    "species": "MANKEY",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_SHARON",
+    "slot": 1,
+    "species": "PRIMEAPE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "LADY_JACKI",
+    "slot": 0,
+    "species": "HOPPIP",
+    "item": "STARDUST"
+  },
+  {
+    "trainer": "LADY_JACKI",
+    "slot": 1,
+    "species": "SKIPLOOM",
+    "item": "STARDUST"
+  },
+  {
+    "trainer": "CRUSH_GIRL_TANYA",
+    "slot": 0,
+    "species": "HITMONLEE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_TANYA",
+    "slot": 1,
+    "species": "HITMONCHAN",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_SHEA",
+    "slot": 0,
+    "species": "MACHOP",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_SHEA",
+    "slot": 1,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_HUGH",
+    "slot": 0,
+    "species": "MACHOP",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_HUGH",
+    "slot": 1,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_KIN_MIK_KIA",
+    "slot": 0,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_KIN_MIK_KIA",
+    "slot": 1,
+    "species": "PRIMEAPE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "LADY_GILLIAN",
+    "slot": 0,
+    "species": "MAREEP",
+    "item": "STARDUST"
+  },
+  {
+    "trainer": "LADY_GILLIAN",
+    "slot": 1,
+    "species": "MAREEP",
+    "item": "STARDUST"
+  },
+  {
+    "trainer": "LADY_GILLIAN",
+    "slot": 2,
+    "species": "FLAAFFY",
+    "item": "NUGGET"
+  },
+  {
+    "trainer": "CRUSH_GIRL_CYNDY",
+    "slot": 0,
+    "species": "PRIMEAPE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_CYNDY",
+    "slot": 1,
+    "species": "HITMONTOP",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_CYNDY",
+    "slot": 2,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_JOCELYN",
+    "slot": 0,
+    "species": "HITMONCHAN",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_JOCELYN",
+    "slot": 1,
+    "species": "HITMONCHAN",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "LADY_SELPHY",
+    "slot": 0,
+    "species": "PERSIAN",
+    "item": "NUGGET"
+  },
+  {
+    "trainer": "LADY_SELPHY",
+    "slot": 1,
+    "species": "PERSIAN",
+    "item": "NUGGET"
+  },
+  {
+    "trainer": "CRUSH_KIN_RON_MYA_2",
+    "slot": 0,
+    "species": "HITMONCHAN",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_KIN_RON_MYA_2",
+    "slot": 1,
+    "species": "HITMONLEE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_KIN_RON_MYA_3",
+    "slot": 0,
+    "species": "HITMONCHAN",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_KIN_RON_MYA_3",
+    "slot": 1,
+    "species": "HITMONLEE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_KIN_RON_MYA_4",
+    "slot": 0,
+    "species": "HITMONCHAN",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_KIN_RON_MYA_4",
+    "slot": 1,
+    "species": "HITMONLEE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_SHARON_2",
+    "slot": 0,
+    "species": "MANKEY",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_SHARON_2",
+    "slot": 1,
+    "species": "PRIMEAPE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_SHARON_3",
+    "slot": 0,
+    "species": "PRIMEAPE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_SHARON_3",
+    "slot": 1,
+    "species": "PRIMEAPE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_TANYA_2",
+    "slot": 0,
+    "species": "HITMONLEE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_TANYA_2",
+    "slot": 1,
+    "species": "HITMONCHAN",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_TANYA_3",
+    "slot": 0,
+    "species": "HITMONLEE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_TANYA_3",
+    "slot": 1,
+    "species": "HITMONCHAN",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_SHEA_2",
+    "slot": 0,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_SHEA_2",
+    "slot": 1,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_SHEA_3",
+    "slot": 0,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_SHEA_3",
+    "slot": 1,
+    "species": "MACHAMP",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_HUGH_2",
+    "slot": 0,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_HUGH_2",
+    "slot": 1,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_HUGH_3",
+    "slot": 0,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "BLACK_BELT_HUGH_3",
+    "slot": 1,
+    "species": "MACHAMP",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_KIN_MIK_KIA_2",
+    "slot": 0,
+    "species": "MACHOKE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_KIN_MIK_KIA_2",
+    "slot": 1,
+    "species": "PRIMEAPE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_KIN_MIK_KIA_3",
+    "slot": 0,
+    "species": "MACHAMP",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_KIN_MIK_KIA_3",
+    "slot": 1,
+    "species": "PRIMEAPE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_CYNDY_2",
+    "slot": 0,
+    "species": "PRIMEAPE",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_CYNDY_2",
+    "slot": 1,
+    "species": "HITMONTOP",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "CRUSH_GIRL_CYNDY_2",
+    "slot": 2,
+    "species": "MACHAMP",
+    "item": "BLACK_BELT"
+  },
+  {
+    "trainer": "ELITE_FOUR_LORELEI_2",
+    "slot": 4,
+    "species": "LAPRAS",
+    "item": "CHERI_BERRY"
+  },
+  {
+    "trainer": "ELITE_FOUR_BRUNO_2",
+    "slot": 4,
+    "species": "MACHAMP",
+    "item": "PERSIM_BERRY"
+  },
+  {
+    "trainer": "ELITE_FOUR_AGATHA_2",
+    "slot": 4,
+    "species": "GENGAR",
+    "item": "CHESTO_BERRY"
+  },
+  {
+    "trainer": "ELITE_FOUR_LANCE_2",
+    "slot": 4,
+    "species": "DRAGONITE",
+    "item": "PERSIM_BERRY"
+  },
+  {
+    "trainer": "CHAMPION_REMATCH_SQUIRTLE",
+    "slot": 5,
+    "species": "BLASTOISE",
+    "item": "SITRUS_BERRY"
+  },
+  {
+    "trainer": "CHAMPION_REMATCH_BULBASAUR",
+    "slot": 5,
+    "species": "VENUSAUR",
+    "item": "SITRUS_BERRY"
+  },
+  {
+    "trainer": "CHAMPION_REMATCH_CHARMANDER",
+    "slot": 5,
+    "species": "CHARIZARD",
+    "item": "SITRUS_BERRY"
+  }
+]

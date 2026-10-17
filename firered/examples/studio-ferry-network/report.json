@@ -1,0 +1,80 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Creation/editing of independent ferry ports, directed/return routes and captain scripts through manual Studio and actual Codex; end-to-end round-trip gameplay.",
+  "capabilities": [
+    "New port IDs11..126; preserve original0..10 and reserve127 for cancellation.",
+    "Directed route records with origin:destination keys, east/west direction and1..99 ferry number; explicit reverse edge for return.",
+    "script.ferry and captain dialog generate text/menu/crossing/cancel/release logic and NPC binding.",
+    "Scrollable8-row authored menu returns destination identity rather than display row; B/Start/EXIT and no-route case cancel safely.",
+    "Promote pending map/port/route/template-text dependencies into reviewed grouped drafts, with revisions, undo, save and rollback.",
+    "Pending port/map links and route labels follow current draft state; compact captain dialog and stacked route controls."
+  ],
+  "evidence": {
+    "backend": {
+      "file": "backend-v3.log",
+      "passed": 12
+    },
+    "studio_regression": {
+      "file": "studio-regression.log",
+      "passed": 7
+    },
+    "native_game_regression": {
+      "file": "native-regression.log",
+      "passed": 2
+    },
+    "native_data_regression": {
+      "file": "native-data.log",
+      "passed": 3
+    },
+    "actual_codex": "ai/report.json",
+    "compiled_saved_plan": {
+      "file": "runtime-v5/report.json",
+      "tests": 3
+    },
+    "live_browser": "browser-delivery/report.json",
+    "local_build": "current-build/report.json"
+  },
+  "actual_ai_plan": {
+    "operations": 21,
+    "maps": 2,
+    "new_ports": 2,
+    "directed_routes": 10,
+    "texts": 2,
+    "ferry_scripts": 3,
+    "captains": 2,
+    "saved_without_rewriting_proposal": true
+  },
+  "visual_review": {
+    "reviewed": true,
+    "files": [
+      "browser-delivery/route.png",
+      "browser-delivery/captain-form.png",
+      "runtime-v5/outbound-menu.png",
+      "runtime-v5/return-menu.png",
+      "runtime-v5/empty-menu.png",
+      "runtime-v5/north-return.png",
+      "current-build/firered-boot.png",
+      "current-build/johto-preview.png"
+    ],
+    "finding": "Manual route direction/number and linked ports display correctly; captain dialog fits content. Actual scroll menu selects beyond first8 rows; both captains sail and return to exact authored tiles, cancellation/empty menu release control. Plain grass scene is a routing fixture, not finished harbor art."
+  },
+  "verification_repair": {
+    "file": "source-text-restoration.json",
+    "finding": "Initial reused runtime fixture linked text directory and wrote2 test labels plus automatic label counter. Checked full JSON against original, removed only verified test additions, restored exact bytes. Runtime fixtures now copy/track text; final model/browser/native runs leave source unchanged."
+  },
+  "limits": [
+    "Guarded deletion/retirement of custom ports and routes remains unsupported.",
+    "Conditional per-route availability/ticket requirements and OTHER/EXIT text editing remain outside this stage.",
+    "Native ticket-menu availability stays unchanged; authored pair direction/number overrides also apply if that pair is used by native travel.",
+    "Not exhaustive original ticket/story/animation parity; whole-game authoring remains incomplete."
+  ],
+  "delivery": {
+    "local_only": true,
+    "user_saves_changed": false,
+    "fixture_content_applied_to_source_game": false,
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  }
+}

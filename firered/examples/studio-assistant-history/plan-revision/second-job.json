@@ -1,0 +1,83 @@
+{
+  "id": "af21798c731d42feb2fa68d30b711a88",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792242332,
+  "error": null,
+  "attempts": [
+    {
+      "number": 1,
+      "status": "accepted",
+      "usage": {
+        "input_tokens": 94166,
+        "cached_input_tokens": 0,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 80,
+        "reasoning_output_tokens": 0
+      },
+      "summary": "调整道具",
+      "operation_count": 2
+    }
+  ],
+  "usage": {
+    "input_tokens": 94166,
+    "cached_input_tokens": 0,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 80,
+    "reasoning_output_tokens": 0
+  },
+  "plan": {
+    "summary": "调整道具",
+    "operations": [
+      {
+        "tool": "record.patch",
+        "target": "items:POTION",
+        "args_json": "{\"path\":[\"price\"],\"value\":322}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "items:POTION",
+        "args_json": "{\"path\":[\"heal\"],\"value\":37}"
+      }
+    ],
+    "notes": []
+  },
+  "proposal": {
+    "summary": "调整道具",
+    "drafts": [
+      {
+        "table": "items",
+        "id": "POTION",
+        "value": {
+          "name": "POTION",
+          "display": "POTION",
+          "price": 322,
+          "battle_usage": 1,
+          "item_type": "PARTY_MENU",
+          "field_use_func": "FieldUseFunc_Medicine",
+          "pocket": "ITEMS",
+          "description": "A spray-type wound medicine.\nIt restores the HP of one POKéMON\nby 20 points.",
+          "heal": 37,
+          "icon": "potion"
+        },
+        "revision": "8dc81269d3c8e96b4d115ef14757f78614c05548f308263eca3b78ec880befaa",
+        "before": {
+          "name": "POTION",
+          "display": "POTION",
+          "price": 300,
+          "battle_usage": 1,
+          "item_type": "PARTY_MENU",
+          "field_use_func": "FieldUseFunc_Medicine",
+          "pocket": "ITEMS",
+          "description": "A spray-type wound medicine.\nIt restores the HP of one POKéMON\nby 20 points.",
+          "heal": 20,
+          "icon": "potion"
+        }
+      }
+    ],
+    "images": [],
+    "notes": []
+  }
+}

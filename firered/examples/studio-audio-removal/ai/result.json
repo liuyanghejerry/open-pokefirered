@@ -1,0 +1,463 @@
+{
+  "id": "8bd024f33e0f4be08c5efccbeffb11f0",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792098685,
+  "error": null,
+  "usage": {
+    "input_tokens": 268538,
+    "cached_input_tokens": 192640,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 700,
+    "reasoning_output_tokens": 13
+  },
+  "plan": {
+    "summary": "先解除地图音乐和叫声引用，再删除两段自制音频，共四个操作。",
+    "operations": [
+      {
+        "tool": "map.settings",
+        "target": "PalletTown",
+        "args_json": "{\"changes\":{\"music\":\"MUS_NONE\"}}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "species:PIKACHU",
+        "args_json": "{\"path\":[\"cry\"],\"value\":\"PIKACHU\"}"
+      },
+      {
+        "tool": "record.remove",
+        "target": "audio:MUS_STUDIO_RUNTIME",
+        "args_json": "{}"
+      },
+      {
+        "tool": "record.remove",
+        "target": "audio:SE_STUDIO_RUNTIME",
+        "args_json": "{}"
+      }
+    ],
+    "notes": [
+      "整组只读预览已通过，未写入文件。",
+      "保留 MUS_STUDIO_KEEP 及其他内容。"
+    ]
+  },
+  "proposal": {
+    "summary": "先解除地图音乐和叫声引用，再删除两段自制音频，共四个操作。",
+    "drafts": [
+      {
+        "table": "map-settings",
+        "id": "PalletTown",
+        "value": {
+          "map_type": "MAP_TYPE_TOWN",
+          "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
+          "music": "MUS_NONE",
+          "allow_running": true,
+          "allow_cycling": true
+        },
+        "revision": "3327b377b16b328428609daadc776074f76cf73d43ff90beabc7d2cc4190d6f5",
+        "choices": {
+          "map_type": [
+            "MAP_TYPE_INDOOR",
+            "MAP_TYPE_ROUTE",
+            "MAP_TYPE_TOWN",
+            "MAP_TYPE_UNDERGROUND"
+          ],
+          "battle_scene": [
+            "MAP_BATTLE_SCENE_AGATHA",
+            "MAP_BATTLE_SCENE_BRUNO",
+            "MAP_BATTLE_SCENE_GYM",
+            "MAP_BATTLE_SCENE_INDOOR_1",
+            "MAP_BATTLE_SCENE_INDOOR_2",
+            "MAP_BATTLE_SCENE_LANCE",
+            "MAP_BATTLE_SCENE_LINK",
+            "MAP_BATTLE_SCENE_LORELEI",
+            "MAP_BATTLE_SCENE_NORMAL"
+          ],
+          "music": [
+            "MUS_NONE",
+            "MUS_BERRY_PICK",
+            "MUS_CAUGHT",
+            "MUS_CAUGHT_INTRO",
+            "MUS_CELADON",
+            "MUS_CINNABAR",
+            "MUS_CREDITS",
+            "MUS_CYCLING",
+            "MUS_DEX_RATING",
+            "MUS_ENCOUNTER_BOY",
+            "MUS_ENCOUNTER_DEOXYS",
+            "MUS_ENCOUNTER_GIRL",
+            "MUS_ENCOUNTER_GYM_LEADER",
+            "MUS_ENCOUNTER_RIVAL",
+            "MUS_ENCOUNTER_ROCKET",
+            "MUS_EVOLUTION",
+            "MUS_EVOLUTION_INTRO",
+            "MUS_EVOLVED",
+            "MUS_FOLLOW_ME",
+            "MUS_FUCHSIA",
+            "MUS_GAME_CORNER",
+            "MUS_GAME_FREAK",
+            "MUS_GYM",
+            "MUS_HALL_OF_FAME",
+            "MUS_HEAL",
+            "MUS_HEAL_UNUSED",
+            "MUS_INTRO_FIGHT",
+            "MUS_JIGGLYPUFF",
+            "MUS_LAVENDER",
+            "MUS_LEVEL_UP",
+            "MUS_MOVE_DELETED",
+            "MUS_MT_MOON",
+            "MUS_MYSTERY_GIFT",
+            "MUS_NET_CENTER",
+            "MUS_NEW_GAME_EXIT",
+            "MUS_NEW_GAME_INSTRUCT",
+            "MUS_NEW_GAME_INTRO",
+            "MUS_OAK",
+            "MUS_OAK_LAB",
+            "MUS_OBTAIN_BADGE",
+            "MUS_OBTAIN_BERRY",
+            "MUS_OBTAIN_ITEM",
+            "MUS_OBTAIN_KEY_ITEM",
+            "MUS_OBTAIN_TMHM",
+            "MUS_PALLET",
+            "MUS_PEWTER",
+            "MUS_PHOTO",
+            "MUS_POKE_CENTER",
+            "MUS_POKE_FLUTE",
+            "MUS_POKE_JUMP",
+            "MUS_POKE_MANSION",
+            "MUS_POKE_TOWER",
+            "MUS_RIVAL_EXIT",
+            "MUS_ROCKET_HIDEOUT",
+            "MUS_ROUTE1",
+            "MUS_ROUTE11",
+            "MUS_ROUTE24",
+            "MUS_ROUTE3",
+            "MUS_RS_VS_GYM_LEADER",
+            "MUS_RS_VS_TRAINER",
+            "MUS_SCHOOL",
+            "MUS_SEVII_123",
+            "MUS_SEVII_45",
+            "MUS_SEVII_67",
+            "MUS_SEVII_CAVE",
+            "MUS_SEVII_DUNGEON",
+            "MUS_SEVII_ROUTE",
+            "MUS_SILPH",
+            "MUS_SLOTS_JACKPOT",
+            "MUS_SLOTS_WIN",
+            "MUS_SLOW_PALLET",
+            "MUS_SS_ANNE",
+            "MUS_STUDIO_KEEP",
+            "MUS_STUDIO_RUNTIME",
+            "MUS_SURF",
+            "MUS_TEACHY_TV_MENU",
+            "MUS_TEACHY_TV_SHOW",
+            "MUS_TITLE",
+            "MUS_TOO_BAD",
+            "MUS_TRAINER_TOWER",
+            "MUS_UNION_ROOM",
+            "MUS_VERMILLION",
+            "MUS_VICTORY_GYM_LEADER",
+            "MUS_VICTORY_ROAD",
+            "MUS_VICTORY_TRAINER",
+            "MUS_VICTORY_WILD",
+            "MUS_VIRIDIAN_FOREST",
+            "MUS_VS_CHAMPION",
+            "MUS_VS_DEOXYS",
+            "MUS_VS_GYM_LEADER",
+            "MUS_VS_LEGEND",
+            "MUS_VS_MEWTWO",
+            "MUS_VS_TRAINER",
+            "MUS_VS_WILD"
+          ]
+        },
+        "resources": {
+          "cards": [],
+          "sounds": [
+            {
+              "id": "MUS_STUDIO_RUNTIME",
+              "label": "MUS_STUDIO_RUNTIME",
+              "kind": "bgm",
+              "frames": 800,
+              "loop_start_frame": 80,
+              "channels": 2,
+              "bits": 16,
+              "numeric_id": 32768,
+              "source": "assets/editor/audio/MUS_STUDIO_RUNTIME.wav",
+              "seconds": 0.1,
+              "rate": 8000,
+              "loop_seconds": 0.09,
+              "audio": "/api/studio/audio?kind=bgm&id=MUS_STUDIO_RUNTIME&v=1792098683699950152"
+            }
+          ],
+          "note": "",
+          "battle_terrains": {
+            "grass": {
+              "label": "grass",
+              "source": "assets/battle_terrain/grass.bin",
+              "width": 240,
+              "height": 160
+            },
+            "long_grass": {
+              "label": "long_grass",
+              "source": "assets/battle_terrain/long_grass.bin",
+              "width": 240,
+              "height": 160
+            },
+            "sand": {
+              "label": "sand",
+              "source": "assets/battle_terrain/sand.bin",
+              "width": 240,
+              "height": 160
+            },
+            "underwater": {
+              "label": "underwater",
+              "source": "assets/battle_terrain/underwater.bin",
+              "width": 240,
+              "height": 160
+            },
+            "water": {
+              "label": "water",
+              "source": "assets/battle_terrain/water.bin",
+              "width": 240,
+              "height": 160
+            },
+            "pond": {
+              "label": "pond",
+              "source": "assets/battle_terrain/pond.bin",
+              "width": 240,
+              "height": 160
+            },
+            "mountain": {
+              "label": "mountain",
+              "source": "assets/battle_terrain/mountain.bin",
+              "width": 240,
+              "height": 160
+            },
+            "cave": {
+              "label": "cave",
+              "source": "assets/battle_terrain/cave.bin",
+              "width": 240,
+              "height": 160
+            },
+            "building": {
+              "label": "building",
+              "source": "assets/battle_terrain/building.bin",
+              "width": 240,
+              "height": 160
+            },
+            "plain": {
+              "label": "plain",
+              "source": "assets/battle_terrain/plain.bin",
+              "width": 240,
+              "height": 160
+            },
+            "link": {
+              "label": "link",
+              "source": "assets/battle_terrain/link.bin",
+              "width": 240,
+              "height": 160
+            },
+            "gym": {
+              "label": "gym",
+              "source": "assets/battle_terrain/gym.bin",
+              "width": 240,
+              "height": 160
+            },
+            "leader": {
+              "label": "leader",
+              "source": "assets/battle_terrain/leader.bin",
+              "width": 240,
+              "height": 160
+            },
+            "indoor_2": {
+              "label": "indoor_2",
+              "source": "assets/battle_terrain/indoor_2.bin",
+              "width": 240,
+              "height": 160
+            },
+            "indoor_1": {
+              "label": "indoor_1",
+              "source": "assets/battle_terrain/indoor_1.bin",
+              "width": 240,
+              "height": 160
+            },
+            "lorelei": {
+              "label": "lorelei",
+              "source": "assets/battle_terrain/lorelei.bin",
+              "width": 240,
+              "height": 160
+            },
+            "bruno": {
+              "label": "bruno",
+              "source": "assets/battle_terrain/bruno.bin",
+              "width": 240,
+              "height": 160
+            },
+            "agatha": {
+              "label": "agatha",
+              "source": "assets/battle_terrain/agatha.bin",
+              "width": 240,
+              "height": 160
+            },
+            "lance": {
+              "label": "lance",
+              "source": "assets/battle_terrain/lance.bin",
+              "width": 240,
+              "height": 160
+            },
+            "champion": {
+              "label": "champion",
+              "source": "assets/battle_terrain/champion.bin",
+              "width": 240,
+              "height": 160
+            }
+          }
+        },
+        "before": {
+          "map_type": "MAP_TYPE_TOWN",
+          "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
+          "music": "MUS_STUDIO_RUNTIME",
+          "allow_running": true,
+          "allow_cycling": true
+        }
+      },
+      {
+        "table": "species",
+        "id": "PIKACHU",
+        "value": {
+          "name": "PIKACHU",
+          "base_hp": 35,
+          "base_atk": 55,
+          "base_def": 30,
+          "base_speed": 90,
+          "base_spatk": 50,
+          "base_spdef": 40,
+          "types": [
+            "TYPE_ELECTRIC",
+            "TYPE_ELECTRIC"
+          ],
+          "catch_rate": 190,
+          "exp_yield": 82,
+          "flee_rate": 0,
+          "abilities": [
+            "STATIC",
+            "NONE"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            2,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "FIELD",
+            "FAIRY"
+          ],
+          "egg_cycles": 10,
+          "tmhm": [
+            3453190689,
+            14687746
+          ],
+          "cry": "PIKACHU"
+        },
+        "revision": "88914fea609f2afc45cb5aeccf21c9561bceb864e47f17aa46988d7ae028af2c",
+        "before": {
+          "name": "PIKACHU",
+          "base_hp": 35,
+          "base_atk": 55,
+          "base_def": 30,
+          "base_speed": 90,
+          "base_spatk": 50,
+          "base_spdef": 40,
+          "types": [
+            "TYPE_ELECTRIC",
+            "TYPE_ELECTRIC"
+          ],
+          "catch_rate": 190,
+          "exp_yield": 82,
+          "flee_rate": 0,
+          "abilities": [
+            "STATIC",
+            "NONE"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            2,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "FIELD",
+            "FAIRY"
+          ],
+          "egg_cycles": 10,
+          "tmhm": [
+            3453190689,
+            14687746
+          ],
+          "cry": "SE_STUDIO_RUNTIME"
+        }
+      },
+      {
+        "table": "audio",
+        "id": "MUS_STUDIO_RUNTIME",
+        "value": {
+          "_studio_delete": true
+        },
+        "revision": "349c5b83986a106ae6d3a824006b9302ebf0fff9d433eef3339a3157d511e28c",
+        "before": {
+          "name": "MUS_STUDIO_RUNTIME",
+          "label": "mus_studio_runtime",
+          "kind": "bgm",
+          "rate": 8000,
+          "channels": 2,
+          "bits": 16,
+          "frames": 800,
+          "seconds": 0.1,
+          "loop_start_frame": 80,
+          "loop_frames": 720,
+          "bytes": 3244,
+          "id": 32768,
+          "wav_base64": "UklGRqQMAABXQVZFZm10IBAAAAABAAIAQB8AAAB9AAAEABAAZGF0YYAMAACwBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/A=="
+        }
+      },
+      {
+        "table": "audio",
+        "id": "SE_STUDIO_RUNTIME",
+        "value": {
+          "_studio_delete": true
+        },
+        "revision": "18f29fac090d815f853c3621ac027a7ae539820a7800928cde023c97e6245a0e",
+        "before": {
+          "name": "SE_STUDIO_RUNTIME",
+          "label": "se_studio_runtime",
+          "kind": "sfx",
+          "rate": 8000,
+          "channels": 2,
+          "bits": 16,
+          "frames": 800,
+          "seconds": 0.1,
+          "loop_start_frame": 0,
+          "loop_frames": 0,
+          "bytes": 3244,
+          "id": 32769,
+          "wav_base64": "UklGRqQMAABXQVZFZm10IBAAAAABAAIAQB8AAAB9AAAEABAAZGF0YYAMAACwBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/LAE4PywBOD8sATg/A=="
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "整组只读预览已通过，未写入文件。",
+      "保留 MUS_STUDIO_KEEP 及其他内容。"
+    ]
+  }
+}

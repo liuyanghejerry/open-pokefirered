@@ -1113,16 +1113,17 @@ def slowpoke_well(ts,town):
     """Original B1F paths, surfaced with native Gen3 cave tiles."""
     from johto_editor_model import read_document, cave_cells, validate
     document,_=read_document('slowpoke-well');validate(document)
-    m=Map('Johto_Azalea_SlowpokeWell_B1F',20,18)
+    w,h=document['width'],document['height']
+    m=Map('Johto_Azalea_SlowpokeWell_B1F',w,h)
     def cell(x,y):
-        if x<0 or y<0 or x>=20 or y>=18:return 'VOID'
+        if x<0 or y<0 or x>=w or y>=h:return 'VOID'
         return authored[y][x]
     from johto_cave_catalog import GROUND_NAMES
-    props=document.get('props',['-'*20]*18)
+    props=document.get('props',['-'*w]*h)
     authored=cave_cells(document)
     art=cave_materials(ts,authored,document['upper'],document['corner_mode'],props)
-    for y in range(18):
-        for x in range(20):
+    for y in range(h):
+        for x in range(w):
             c=cell(x,y)
             m.rect(x,y,1,1,art['blocks'][y][x],c not in GROUND_NAMES or props[y][x]!='-')
     m.blocks[15][17]=art['ladder']
@@ -1134,6 +1135,11 @@ def slowpoke_well(ts,town):
     npc(m.e,'SLOWPOKE',6,2,'SLOWPOKE: ...Yawn?')
     npc(m.e,'OLD_MAN_1',16,14,'These SLOWPOKE are safe.\\nThe lower pool is beyond those rocks.')
     save_authored_room(m,art,'well')
+    from johto_cave_border import compile_pattern
+    border=compile_pattern(ts,document.get('border'))
+    if border:
+        BORDER_SIZES[m.name]=(len(border[0]),len(border))
+        write(OUT/m.name/'border.bin',b''.join(struct.pack('<H',v) for row in border for v in row))
 
 
 def build():

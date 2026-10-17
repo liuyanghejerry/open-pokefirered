@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "errors": [],
+  "replayed_actual_codex": true,
+  "pending_choices": true,
+  "stale_response_discarded": true,
+  "changed_related_art_rejected": true,
+  "apply_undo_save_reload": true,
+  "scope": "Owned browser workspace: pending map/staff/species previews, static image contract, late response invalidation, related art change rejection, actual model five-target proposal apply/undo/save/reload. Synthetic magenta marker art; no native playback claim.",
+  "source_assets_unchanged": true
+}

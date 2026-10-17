@@ -1,0 +1,11 @@
+{
+  "revision": "efb654cc923c03691d729b6659a0ea88d626c10ca5a748592bb8fb96626ab4af",
+  "rebased": [
+    {
+      "table": "items",
+      "id": "ANTIDOTE",
+      "previous_revision": "8dc81269d3c8e96b4d115ef14757f78614c05548f308263eca3b78ec880befaa",
+      "revision": "efb654cc923c03691d729b6659a0ea88d626c10ca5a748592bb8fb96626ab4af"
+    }
+  ]
+}

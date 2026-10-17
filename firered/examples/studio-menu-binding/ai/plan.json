@@ -1,0 +1,13 @@
+{
+  "summary": "使用菜单 16 新建 Studio_AI_Menu 多选对话脚本",
+  "operations": [
+    {
+      "tool": "script.menu",
+      "target": "Studio_AI_Menu",
+      "args_json": "{\"menu\":16,\"responses\":[\"Trade_Text_Thanks\",\"Trade_Text_WellIfYouDontWantTo\",\"Trade_Text_HasTradedMonGrownStronger\"],\"cancel\":\"Trade_Text_ThisIsntMon\"}"
+    }
+  ],
+  "notes": [
+    "已读取菜单 16，选项依次为 YES、NO、INFO，四个文本标签均存在。仅提出一个脚本操作，不修改菜单、不绑定 NPC、不写文件。"
+  ]
+}

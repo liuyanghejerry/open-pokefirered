@@ -1,0 +1,81 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling firered-data v0.1.0 (/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/crates/firered-data)
+warning: function `sfx_id_of` is never used
+   --> crates/firered-data/src/sfx.rs:739:8
+    |
+739 |     fn sfx_id_of(name: &str) -> u16 {
+    |        ^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `trainer`, `sys`, and `special` are never read
+  --> crates/firered-data/src/flags.rs:43:5
+   |
+41 | struct Ranges {
+   |        ------ fields in this struct
+42 |     temp: Option<[u16; 2]>,
+43 |     trainer: Option<[u16; 2]>,
+   |     ^^^^^^^
+44 |     sys: Option<[u16; 2]>,
+   |     ^^^
+45 |     special: Option<[u16; 2]>,
+   |     ^^^^^^^
+
+warning: fields `species`, `cry_id`, `rate`, `frames`, `bytes`, and `wav` are never read
+  --> crates/firered-data/src/cries_gen.rs:6:9
+   |
+ 5 | pub struct CryFile {
+   |            ------- fields in this struct
+ 6 |     pub species: &'static str,
+   |         ^^^^^^^
+ 7 |     /// `SpeciesToCryId` (src/pokemon.c:5234): the index `PlayCry` takes.
+ 8 |     pub cry_id: u16,
+   |         ^^^^^^
+ 9 |     pub rate: u32,
+   |         ^^^^
+10 |     pub frames: u32,
+   |         ^^^^^^
+11 |     pub bytes: u32,
+   |         ^^^^^
+12 |     pub wav: &'static [u8],
+   |         ^^^
+
+warning: constant `WIDTHS_COPY1` is never used
+   --> crates/firered-data/src/font_gen.rs:885:11
+    |
+885 | pub const WIDTHS_COPY1: &[u8] = include_bytes!("../../../assets/font/latin_widths_copy1.bin");
+    |           ^^^^^^^^^^^^
+
+warning: `firered-data` (lib test) generated 4 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.21s
+     Running unittests src/lib.rs (firered/target/studio-audio-runtime/debug/deps/firered_data-db10c6bbc715ed87)
+
+running 24 tests
+test battle::studio_delayed_survival::endure_priority_and_one_hp_zero_loss_keep_item_roll_contract ... ok
+test battle::studio_delayed_survival::focus_band_uses_exact_ten_percent_and_never_changes_other_damage ... ok
+test studio_pixel_art::tests::arbitrary_rectangular_frames_preserve_palette_transparency_and_animation_clock ... ok
+test maps::tests::studio_border_pattern_repeats_across_negative_and_positive_coordinates ... ok
+test maps::tests::studio_layout_updates_runtime_grid_border_events_and_metatiles ... ok
+test maps::tests::studio_custom_graphics_append_and_source_overlay_preserves_terrain ... ok
+test studio_ui_art::tests::field_indices_retain_duplicate_colors_and_reject_bad_values ... ok
+test studio_ow::tests::indexed_frames_keep_order_and_transparency ... ok
+test studio_window_art::tests::packed_indices_and_palette_are_preserved ... ok
+test maps::tests::studio_tileset_switch_changes_graphics_and_animation_keys_only ... ok
+test studio_species_art::portrait_tests::trainer_portrait_keeps_pixels_size_and_transparency ... ok
+test studio_species_art::tests::palette_transparency_and_icon_frames ... ok
+test region_map::tests::studio_worlds_bind_locations_without_granting_new_flight ... ok
+test studio_item_art::tests::all_pixels_keep_tile_order_nibbles_and_transparency ... ok
+test maps::tests::studio_map_settings_override_every_header_field_without_affecting_other_maps ... ok
+test studio_player_art::tests::all_player_slots_preserve_frame_order_and_transparency ... ok
+test studio_title_art::tests::transparent_layers_compose_in_order_and_bad_binding_is_ignored ... ok
+test battle::studio_untyped_damage::physical_choice_band_burn_guts_integer_order_is_unchanged ... ok
+test studio_ui_art::tests::icon_frames_keep_native_order_and_transparency ... ok
+test battle::studio_untyped_damage::untyped_base_does_not_cancel_on_dark_but_normal_psychic_damage_still_does ... ok
+test studio_ow::tests::custom_dimensions_keep_geometry_and_anchor ... ok
+test studio_battle_art::tests::layers_flips_and_shake_margins ... ok
+test studio_ui_tiles::tests::indexed_tiles_and_palette_banks_preserve_native_positions ... ok
+test trainers::studio_held_items::legacy_members_default_empty_and_factory_equips_and_clears_held_item ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 361 filtered out; finished in 0.09s
+

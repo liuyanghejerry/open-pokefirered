@@ -89,15 +89,15 @@ impl Voice {
         let ch = self.channels.max(1) as usize;
         let base = self.pos as usize * ch;
         let read = |i: usize| -> f32 {
-            if i + 1 < self.samples.len() {
+            if i + ch < self.samples.len() {
                 let t = self.pos - self.pos.floor();
-                self.samples[i] as f32 * (1.0 - t) + self.samples[i + 1] as f32 * t
+                self.samples[i] as f32 * (1.0 - t) + self.samples[i + ch] as f32 * t
             } else {
                 self.samples.get(i).copied().unwrap_or(0) as f32
             }
         };
-        let l = read(base);
-        let r = if ch > 1 { read(base + 1) } else { l };
+        let l = read(base) / 32768.0;
+        let r = if ch > 1 { read(base + 1) / 32768.0 } else { l };
         (l * self.gain_l, r * self.gain_r)
     }
 
@@ -148,6 +148,7 @@ pub struct Mixer {
     /// TRACKS_ALL, 85)` (85 of 256 ≈ a third) and restore it to 256 when the
     /// cry ends (`Task_DuckBGMForPokemonCry`, src/sound.c:311-345, 547-562).
     bgm_duck: f32,
+    music_paused: bool,
     /// The ROM's `gPokemonCryBGMDuckingCounter`: two frames pass before the
     /// restore is allowed to check the cry again.
     duck_hold: u32,
@@ -155,7 +156,7 @@ pub struct Mixer {
 
 impl Default for Mixer {
     fn default() -> Self {
-        Mixer { voices: Vec::new(), frames: 0, bgm_duck: 1.0, duck_hold: 0 }
+        Mixer { voices: Vec::new(), frames: 0, bgm_duck: 1.0, music_paused:false, duck_hold: 0 }
     }
 }
 
@@ -287,6 +288,20 @@ impl Mixer {
         device_rate: u32,
         source_rate: u32,
     ) {
+        self.play_cry_options(pcm,params,pan,semis,device_rate,source_rate,true);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn play_cry_options(
+        &mut self,
+        pcm: &'static [u8],
+        params: firered_data::cries::CryParams,
+        pan: i8,
+        semis: f32,
+        device_rate: u32,
+        source_rate: u32,
+        duck: bool,
+    ) {
         // The cry players are a two-voice pool: the oldest is the one
         // `SetPokemonCryTone` steals.
         let cries = self.voices.iter().filter(|v| v.player == CRY_PLAYER).count();
@@ -296,8 +311,7 @@ impl Mixer {
             }
         }
         // The cry ducks the BGM (`PlayCry_Normal`'s volume control call).
-        self.bgm_duck = BGM_DUCK;
-        self.duck_hold = 2;
+        if duck{self.bgm_duck = BGM_DUCK;self.duck_hold = 2;}
         let frames_per_game_frame = device_rate as f32 / 60.0;
         let hold = (params.length as f32 * frames_per_game_frame).round() as u32;
         // `xRELE` is a *rate*: the note's volume falls by `release/256` a
@@ -347,8 +361,10 @@ impl Mixer {
         let mut l = 0.0;
         let mut r = 0.0;
         let duck = self.bgm_duck;
+        let paused = self.music_paused;
         let mut cries = 0usize;
         self.voices.retain_mut(|v| {
+            if v.player==BGM_PLAYER && paused {return true;}
             v.tick_fade();
             if v.player == CRY_PLAYER {
                 cries += 1;
@@ -532,7 +548,10 @@ pub struct AudioOut {
     device_rate: u32,
     status: String,
     /// Held so the stream keeps running; dropped when the game exits.
+    #[cfg(feature="audio")]
     _stream: Option<cpal::Stream>,
+    #[cfg(not(feature="audio"))]
+    _stream: Option<()>,
 }
 
 impl std::fmt::Debug for AudioOut {
@@ -541,10 +560,27 @@ impl std::fmt::Debug for AudioOut {
     }
 }
 
+#[cfg(feature="web-audio")]
+fn browser_mixer()->Arc<Mutex<Mixer>> {
+    static MIXER:std::sync::OnceLock<Arc<Mutex<Mixer>>>=std::sync::OnceLock::new();
+    MIXER.get_or_init(||Arc::new(Mutex::new(Mixer::default()))).clone()
+}
+/// Interleaved stereo at 48 kHz, shared by every scene's sound bus.
+#[cfg(feature="web-audio")]
+pub fn browser_samples(frames:usize)->Vec<f32>{
+    let mixer=browser_mixer();let mut m=mixer.lock().unwrap_or_else(|e|e.into_inner());
+    let mut out=Vec::with_capacity(frames.min(4800)*2);
+    for _ in 0..frames.min(4800){let(l,r)=m.next_frame();out.extend([l,r]);}out
+}
+
 impl AudioOut {
+    #[cfg(all(feature="web-audio",not(feature="audio")))]
+    pub fn open()->Self {Self{mixer:browser_mixer(),device_rate:48000,status:"browser stereo mixer @ 48000 Hz".into(),_stream:None}}
+
     /// Open the default output device. Never fails hard: on a headless box
     /// (or an unsupported format) the returned backend is silent and
     /// [`Self::status`] says why.
+    #[cfg(feature="audio")]
     pub fn open() -> Self {
         match Self::try_open() {
             Ok((stream, mixer, rate)) => AudioOut {
@@ -562,6 +598,7 @@ impl AudioOut {
         }
     }
 
+    #[cfg(feature="audio")]
     fn try_open() -> Result<(cpal::Stream, Arc<Mutex<Mixer>>, u32), String> {
         use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
         let host = cpal::default_host();
@@ -642,9 +679,10 @@ impl AudioOut {
     /// embedded asset (no allocation, no I/O).
     pub fn play_id(&self, id: u16, volume: u8, pan: i8) -> bool {
         let Some(name) = sfx::lookup(id) else { return false };
-        let Some(pcm) = sfx::wav(name.label) else { return false };
+        let Some(pcm) = sfx::wav(name.label).or_else(||sfx::music_wav(name.label)) else { return false };
         let mut m = self.mixer.lock().unwrap_or_else(|e| e.into_inner());
-        m.play(pcm, volume, pan, name.player, self.device_rate, sfx::WAV_RATE, 1);
+        let Some(header) = sfx::parse_wav(pcm) else { return false };
+        m.play(pcm, volume, pan, name.player, self.device_rate, header.sample_rate, header.channels);
         true
     }
 
@@ -653,9 +691,10 @@ impl AudioOut {
     /// (`HandleLowHpMusicChange`, src/battle_gfx_sfx_util.c:811-832).
     pub fn play_loop_id(&self, id: u16, volume: u8, pan: i8) -> bool {
         let Some(name) = sfx::lookup(id) else { return false };
-        let Some(pcm) = sfx::wav(name.label) else { return false };
+        let Some(pcm) = sfx::wav(name.label).or_else(||sfx::music_wav(name.label)) else { return false };
         let mut m = self.mixer.lock().unwrap_or_else(|e| e.into_inner());
-        m.play_loop(pcm, volume, pan, name.player, self.device_rate, sfx::WAV_RATE, 1, id);
+        let Some(header) = sfx::parse_wav(pcm) else { return false };
+        m.play_loop(pcm, volume, pan, name.player, self.device_rate, header.sample_rate, header.channels, id);
         true
     }
 
@@ -669,9 +708,10 @@ impl AudioOut {
     /// replaces whatever the BGM player was playing, and rewinds to the index's
     /// `loop_start_frame` rather than to sample 0 (M1056).
     pub fn play_music_id(&self, id: u16) -> bool {
-        let Some(loop_) = sfx::music_for(id) else { return false };
+        let Some(loop_) = sfx::music_for(id) else { self.mixer.lock().unwrap_or_else(|e|e.into_inner()).voices.retain(|v|v.player!=BGM_PLAYER);return false };
         let Some(pcm) = sfx::music_wav(&loop_.label) else { return false };
         let mut m = self.mixer.lock().unwrap_or_else(|e| e.into_inner());
+        m.music_paused=false;
         m.play_music(
             pcm,
             loop_.volume,
@@ -692,17 +732,23 @@ impl AudioOut {
     /// once and the oldest is cut when a third arrives. Cries never touch the
     /// BGM or the SE voices: they live on their own players.
     pub fn play_cry_id(&self, cry_id: u16, mode: firered_data::cries::CryMode, pan: i8) -> bool {
+        self.play_cry_id_options(cry_id,mode,pan,true,None)
+    }
+
+    pub fn play_cry_id_options(&self,cry_id:u16,mode:firered_data::cries::CryMode,pan:i8,duck:bool,volume:Option<u8>)->bool{
         let Some(cry) = firered_data::cries::cry_of_id(cry_id) else { return false };
-        let params = mode.params();
+        let mut params = mode.params();
+        if let Some(volume)=volume{params.volume=volume;}
         let semis = params.pitch_semitones();
         let mut m = self.mixer.lock().unwrap_or_else(|e| e.into_inner());
-        m.play_cry(
+        m.play_cry_options(
             cry.wav,
             params,
             pan,
             semis,
             self.device_rate,
             cry.rate,
+            duck,
         );
         true
     }
@@ -710,6 +756,8 @@ impl AudioOut {
     /// `FadeOutBGM(speed)` / `FadeInBGM(speed)` (src/sound.c:301-309): the
     /// music's own volume ramps in quarter steps, one every `speed` game
     /// frames. Only the BGM player fades — SEs keep playing.
+    pub fn pause_music(&self, paused:bool){self.mixer.lock().unwrap_or_else(|e|e.into_inner()).music_paused=paused;}
+
     pub fn fade_music(&self, speed: u8, up: bool) {
         let mut m = self.mixer.lock().unwrap_or_else(|e| e.into_inner());
         m.fade_music(speed, up, self.device_rate);
@@ -737,6 +785,16 @@ impl AudioOut {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stereo_resampling_keeps_channels_separate_and_pause_holds_position() {
+        let samples: &'static [i16]=Box::leak(vec![1200,-800,1200,-800,1200,-800,1200,-800].into_boxed_slice());
+        let voice=Voice{samples,pos:0.5,step:0.5,gain_l:1.0,gain_r:1.0,player:BGM_PLAYER,channels:2,looping:true,loop_start:0,song:0,reverse:false,hold:0,release:0,age:0,fade:None};
+        assert_eq!(voice.frame(),(1200.0/32768.0,-800.0/32768.0));
+        let mut m=Mixer::default();m.voices.push(voice);m.music_paused=true;
+        for _ in 0..32 {assert_eq!(m.next_frame(),(0.0,0.0));}
+        assert_eq!(m.voices[0].pos,0.5);m.music_paused=false;let (left,right)=m.next_frame();assert!(left>0.0&&left<0.1&&right<0.0&&right> -0.1);assert!((left/right+1.5).abs()<0.0001);assert_eq!(m.voices[0].pos,1.0);
+    }
 
     /// M747's 8-bit rungs gave way to M800's BFP codec, and M1056 put the whole
     /// BGM set on it — but the point stands: an asset decodes from the payload
@@ -837,6 +895,7 @@ mod tests {
     /// gets), and a request against it is still recorded and dropped
     /// harmlessly. This is the only test that talks to the OS audio layer.
     #[test]
+    #[cfg(feature="audio")]
     fn opening_the_default_device_never_panics() {
         let out = AudioOut::open();
         eprintln!("audio backend: {}", out.status());
@@ -851,6 +910,15 @@ mod tests {
         assert!(played, "se_select has a render");
     }
 
+    #[test]
+    fn music_bank_fanfare_can_play_once_and_none_stops_background_music(){
+        let out=AudioOut{mixer:Arc::new(Mutex::new(Mixer::default())),device_rate:48000,status:"test".into(),_stream:None};
+        assert!(out.play_id(firered_data::sfx::MUS_HEAL,127,0));
+        assert!(out.mixer.lock().unwrap().voices.iter().all(|v|!v.looping));
+        assert!(out.play_music_id(firered_data::sfx::MUS_PALLET));assert!(out.music_playing());
+        assert!(!out.play_music_id(firered_data::sfx::id_of("MUS_NONE").unwrap()));assert!(!out.music_playing());
+    }
+
     /// Only the rendered ids sound: a silent backend still reports `false`
     /// for an id without a WAV (the bank still has unrendered ids), and the
     /// struct survives having no device at all.
@@ -862,9 +930,8 @@ mod tests {
             status: "silent: test".into(),
             _stream: None,
         };
-        // M573 rendered the bank complete, so the id without a sample is one
-        // past the bank (`SE_COUNT` is the music bank's first id).
-        let unrendered = firered_data::sfx::SE_COUNT;
+        // Music-bank fanfares also have samples; use an actually unknown id.
+        let unrendered = 0xFFFE;
         assert!(firered_data::sfx::se_for(unrendered).is_none());
         assert!(
             !out.play_id(unrendered, 127, 0),
@@ -1215,4 +1282,15 @@ mod tests {
         }
         assert!(loudest > 0.01, "the fade-in played: {loudest}");
     }
+}
+
+#[cfg(test)] mod credits_audio_tests{
+ use super::*;
+ #[test] fn credits_cry_plays_samples_without_ducking_or_resetting_existing_duck(){
+  let cry=firered_data::cries::cry("PIKACHU").unwrap();let mut m=Mixer::default();let mut params=firered_data::cries::CryMode::Normal.params();params.volume=125;
+  m.play_cry_options(cry.wav,params,0,0.0,cry.rate,cry.rate,false);
+  assert_eq!(m.bgm_duck,1.0);assert_eq!(m.duck_hold,0);
+  assert!((0..cry.frames).any(|_|{let(l,r)=m.next_frame();l.abs()>0.001||r.abs()>0.001}),"cry contains audible samples");
+  m.bgm_duck=BGM_DUCK;m.duck_hold=2;m.play_cry_options(cry.wav,params,0,0.0,cry.rate,cry.rate,false);assert_eq!(m.bgm_duck,BGM_DUCK);assert_eq!(m.duck_hold,2);
+ }
 }

@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "backend_tests": 18,
+  "compatibility_tests": 39,
+  "runtime_tests": 1,
+  "real_browser": "tools/test_studio_move_removal_browser.cjs: isolated real HTTP preview, undo, refreshed pending deletion, save, stable successor and hidden retired record.",
+  "real_codex": "ai-report.json",
+  "runtime": "runtime-report.json",
+  "scope": "Custom move retirement preserves index and animation; rejects native removal and retired identity reuse/rebinding; final trainer/level/egg/machine references and numeric script operands checked; migration rollback tested. Existing party roundtrip retains the move and executes battle damage/PP normally.",
+  "limits": [
+    "Dynamic computed numeric references have no whole-program dataflow analysis.",
+    "Retired definitions and animations remain for legacy saves."
+  ]
+}

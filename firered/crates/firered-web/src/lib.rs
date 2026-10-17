@@ -74,6 +74,13 @@ thread_local! {
     static POINTER_REQUEST: RefCell<Option<Option<(f32, f32)>>> = const { RefCell::new(None) };
 }
 
+/// Pull a bounded PCM block; the browser owns its audio clock and gesture policy.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+pub fn audio_samples(frames: u32) -> Vec<f32> {
+    firered_app::audio::browser_samples(frames as usize)
+}
+
 /// Queue a framebuffer-space click for the next game tick.
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
@@ -197,9 +204,7 @@ impl GameLoop for WebGame {
         }
     }
 
-    // No audio backend yet (the port's `sfx` is a sound-event bus; the
-    // default native build is silent too), so there is nothing to resume on
-    // the first user gesture.
+    // The host pulls the shared mixer after the first user gesture.
 }
 
 #[cfg(target_arch = "wasm32")]

@@ -14,9 +14,9 @@ pub const CARD_FRONT: &[u8] = include_bytes!("../../../assets/trainer_card/front
 /// `sKantoTrainerCardBg_Tilemap` — the screen background's 30x20 entries.
 pub const CARD_BG: &[u8] = include_bytes!("../../../assets/trainer_card/bg.bin");
 
-/// `sKantoTrainerCardPals` + the female background: six cards' worth of
-/// three palette banks (blue = 0 stars, green, bronze, silver, gold,
-/// female_bg).
+/// `sKantoTrainerCardPals` + the female background: five cards' worth of
+/// three palette banks (blue = 0 stars, green, bronze, silver, gold), plus
+/// one 16-colour female_bg bank.
 ///
 /// The badge face and the star ride their own banks (BG_PLTT_ID(3) and
 /// (4)), so they are separate constants below.

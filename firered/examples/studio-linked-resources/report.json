@@ -1,0 +1,19 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Draft-aware linked resource previews and map-panel pixel editing navigation.",
+  "verification": {
+    "original_backend_tests": 9,
+    "expanded_backend_tests": 6,
+    "browser": "browser-final/report.json",
+    "runtime": "runtime-verified/report.json",
+    "payload_equivalence": "payload-equivalence.json",
+    "current_build": "current-build/report.json"
+  },
+  "limits": [
+    "Resource cards are static previews; runtime visibility conditions and full animations require gameplay verification.",
+    "Trade/encounter/prize/hidden-item overlays have backend pixel checks; the full browser/runtime scenario covers linked trainer/species/held-item/OW assets.",
+    "No new model request in this stage; earlier actual Codex authoring integration remains separately evidenced."
+  ],
+  "test_content_not_added_to_source": true
+}

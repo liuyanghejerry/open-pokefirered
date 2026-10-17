@@ -1,0 +1,1 @@
+只修改自制渡轮航线。请读取现有11:12与12:11：11:12开放条件为 FLAG_STUDIO_FERRY_OPEN 已设置，FLAG_STUDIO_FERRY_CLOSED 未设置，VAR_STUDIO_FERRY_PROGRESS >= 3，并持有至少1个 ITEM_TRI_PASS。四项同时满足，船票不要消耗。12:11返程始终开放，requirements设为空列表，避免困住玩家。保留两条航线的船号42和原方向。不要改船员脚本或其他内容，不直接写文件，返回整组工具方案。

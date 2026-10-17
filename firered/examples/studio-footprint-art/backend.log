@@ -1,0 +1,25 @@
+EE/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_footprint_art.py:25: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  for i,pixel in enumerate(image.getdata()):self.assertEqual(pixel,(52,65,70,255 if i%3 else 0))
+...................
+======================================================================
+ERROR: test_new_species_can_bind_footprint_in_same_batch (test_studio_footprint_art.FootprintArtTests.test_new_species_can_bind_footprint_in_same_batch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_footprint_art.py", line 46, in test_new_species_can_bind_footprint_in_same_batch
+    p=plan();p['operations'][1]=fixture.op('species.create','CUSTOM_FOOTPRINT',template='CHARMANDER',changes=dict(footprint_sprite=studio.studio_species.studio_ow.name('footprint_art','footprint')))
+                                                                                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'studio_species' has no attribute 'studio_ow'
+
+======================================================================
+ERROR: test_pending_footprint_promoted_for_species_patch (test_studio_footprint_art.FootprintArtTests.test_pending_footprint_promoted_for_species_patch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_footprint_art.py", line 42, in test_pending_footprint_promoted_for_species_patch
+    species=content.read_target('species','CHARMANDER');species['value']['footprint_sprite']=studio.studio_species.studio_ow.name('footprint_art','footprint')
+                                                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'studio_species' has no attribute 'studio_ow'
+
+----------------------------------------------------------------------
+Ran 21 tests in 99.940s
+
+FAILED (errors=2)

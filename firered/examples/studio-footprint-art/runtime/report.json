@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "actual_codex": true,
+  "manual_refinement": true,
+  "scope": "Exact browser footprint pixels compiled and rendered in caught CHARMANDER dex detail; restored RATTATA native footprint bytes preserved."
+}

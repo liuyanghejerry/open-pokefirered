@@ -1,0 +1,6 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "supplied_plan": "firered/examples/studio-trigger-healing/ai/result.json",
+  "scope": "Saved proposal: single/double actual body and multi hits, substitute, KO, contact KO, protection, zero loss, threshold, independent entry/end checks. Does not prove all delayed/UI interactions."
+}

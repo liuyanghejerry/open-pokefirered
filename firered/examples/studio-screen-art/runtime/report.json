@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Unchanged supplied screen-art plan saved/compiled; both RGBA resources and actual berry-pouch renderer background/nontransparent sprite pixels checked. Dialogue smoke retained.",
+  "screen_art": true,
+  "real_codex_plan": "firered/examples/studio-screen-art/ai/result.json"
+}

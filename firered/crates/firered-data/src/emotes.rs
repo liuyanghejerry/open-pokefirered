@@ -77,7 +77,7 @@ const SHEET: &[u8] = include_bytes!("../../../assets/field_effects/emoticons.bin
 impl EmoteSheet {
     pub fn shared() -> &'static EmoteSheet {
         static SHEET_ONCE: std::sync::OnceLock<EmoteSheet> = std::sync::OnceLock::new();
-        SHEET_ONCE.get_or_init(|| EmoteSheet { pixels: SHEET, frame_px: 16, frames: 15 })
+        SHEET_ONCE.get_or_init(|| EmoteSheet { pixels: crate::studio_ui_art::sheet("field_emotes").unwrap_or(SHEET), frame_px: 16, frames: 15 })
     }
 
     /// The RGBA bytes of one frame.

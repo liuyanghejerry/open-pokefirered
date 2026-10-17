@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "actual_codex": false,
+  "capture_only": true,
+  "map_rect": {
+    "x": 4,
+    "y": 3,
+    "width": 7,
+    "height": 5
+  },
+  "kinds": [
+    "map",
+    "tiles",
+    "metatiles",
+    "prefabs",
+    "sprites"
+  ],
+  "errors": [],
+  "scope": "Scrolled map crop retains original pixels and coordinates. All four pixel component types captured through actual assistant UI. Model start intercepted; no model call or formal save."
+}

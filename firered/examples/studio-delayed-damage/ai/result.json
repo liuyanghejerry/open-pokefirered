@@ -1,0 +1,309 @@
+{
+  "id": "ee4d576a5b5842d286315905ee3b2a65",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792110649,
+  "error": null,
+  "usage": {
+    "input_tokens": 209807,
+    "cached_input_tokens": 135296,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 682,
+    "reasoning_output_tokens": 0
+  },
+  "plan": {
+    "summary": "创建 AI_DELAYED_GUARD，分配给 RATTATA 与 MAGIKARP，并复制两项延迟招式，仅将命中率改为100；共5项操作。",
+    "operations": [
+      {
+        "tool": "ability.create",
+        "target": "AI_DELAYED_GUARD",
+        "args_json": "{\"value\":{\"display\":\"DELAYGUARD\",\"description\":\"Changes delayed Psychic damage.\",\"on_entry\":[],\"damage_rules\":[{\"direction\":\"outgoing\",\"move_type\":\"TYPE_PSYCHIC\",\"category\":\"special\",\"hp_at_most_percent\":50,\"multiplier_percent\":150},{\"direction\":\"incoming\",\"move_type\":\"TYPE_PSYCHIC\",\"category\":\"special\",\"hp_at_most_percent\":50,\"multiplier_percent\":50}]}}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "species:RATTATA",
+        "args_json": "{\"path\":[\"abilities\"],\"value\":[\"AI_DELAYED_GUARD\",\"NONE\"]}"
+      },
+      {
+        "tool": "record.patch",
+        "target": "species:MAGIKARP",
+        "args_json": "{\"path\":[\"abilities\"],\"value\":[\"AI_DELAYED_GUARD\",\"NONE\"]}"
+      },
+      {
+        "tool": "move.create",
+        "target": "AI_DELAYED_FUTURE",
+        "args_json": "{\"template\":\"FUTURE_SIGHT\",\"changes\":{\"accuracy\":100}}"
+      },
+      {
+        "tool": "move.create",
+        "target": "AI_DELAYED_DOOM",
+        "args_json": "{\"template\":\"DOOM_DESIRE\",\"changes\":{\"accuracy\":100}}"
+      }
+    ],
+    "notes": [
+      "未写入文件；未添加其他触发，招式其余字段及动画沿用模板。",
+      "当前 damage_rules 不参与延迟攻击的存储伤害计算；该名称与说明不会改变此运行时行为。"
+    ]
+  },
+  "proposal": {
+    "summary": "创建 AI_DELAYED_GUARD，分配给 RATTATA 与 MAGIKARP，并复制两项延迟招式，仅将命中率改为100；共5项操作。",
+    "drafts": [
+      {
+        "table": "abilities",
+        "id": "AI_DELAYED_GUARD",
+        "value": {
+          "display": "DELAYGUARD",
+          "description": "Changes delayed Psychic damage.",
+          "on_entry": [],
+          "damage_rules": [
+            {
+              "direction": "outgoing",
+              "move_type": "TYPE_PSYCHIC",
+              "category": "special",
+              "hp_at_most_percent": 50,
+              "multiplier_percent": 150
+            },
+            {
+              "direction": "incoming",
+              "move_type": "TYPE_PSYCHIC",
+              "category": "special",
+              "hp_at_most_percent": 50,
+              "multiplier_percent": 50
+            }
+          ]
+        },
+        "revision": "new",
+        "before": null
+      },
+      {
+        "table": "species",
+        "id": "RATTATA",
+        "value": {
+          "name": "RATTATA",
+          "base_hp": 30,
+          "base_atk": 56,
+          "base_def": 35,
+          "base_speed": 72,
+          "base_spatk": 25,
+          "base_spdef": 35,
+          "types": [
+            "TYPE_NORMAL",
+            "TYPE_NORMAL"
+          ],
+          "catch_rate": 255,
+          "exp_yield": 57,
+          "flee_rate": 0,
+          "abilities": [
+            "AI_DELAYED_GUARD",
+            "NONE"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "FIELD",
+            "FIELD"
+          ],
+          "egg_cycles": 15,
+          "tmhm": [
+            2916302368,
+            8666626
+          ],
+          "cry": "RATTATA"
+        },
+        "revision": "4919722257a5c65e6b911b30797f646bc255a6b1a3e752e2991178f939228d89",
+        "before": {
+          "name": "RATTATA",
+          "base_hp": 30,
+          "base_atk": 56,
+          "base_def": 35,
+          "base_speed": 72,
+          "base_spatk": 25,
+          "base_spdef": 35,
+          "types": [
+            "TYPE_NORMAL",
+            "TYPE_NORMAL"
+          ],
+          "catch_rate": 255,
+          "exp_yield": 57,
+          "flee_rate": 0,
+          "abilities": [
+            "RUN_AWAY",
+            "GUTS"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "FIELD",
+            "FIELD"
+          ],
+          "egg_cycles": 15,
+          "tmhm": [
+            2916302368,
+            8666626
+          ],
+          "cry": "RATTATA"
+        }
+      },
+      {
+        "table": "species",
+        "id": "MAGIKARP",
+        "value": {
+          "name": "MAGIKARP",
+          "base_hp": 20,
+          "base_atk": 10,
+          "base_def": 55,
+          "base_speed": 80,
+          "base_spatk": 15,
+          "base_spdef": 20,
+          "types": [
+            "TYPE_WATER",
+            "TYPE_WATER"
+          ],
+          "catch_rate": 255,
+          "exp_yield": 20,
+          "flee_rate": 25,
+          "abilities": [
+            "AI_DELAYED_GUARD",
+            "NONE"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "WATER_2",
+            "DRAGON"
+          ],
+          "egg_cycles": 5,
+          "tmhm": [
+            0,
+            0
+          ],
+          "cry": "MAGIKARP"
+        },
+        "revision": "4919722257a5c65e6b911b30797f646bc255a6b1a3e752e2991178f939228d89",
+        "before": {
+          "name": "MAGIKARP",
+          "base_hp": 20,
+          "base_atk": 10,
+          "base_def": 55,
+          "base_speed": 80,
+          "base_spatk": 15,
+          "base_spdef": 20,
+          "types": [
+            "TYPE_WATER",
+            "TYPE_WATER"
+          ],
+          "catch_rate": 255,
+          "exp_yield": 20,
+          "flee_rate": 25,
+          "abilities": [
+            "SWIFT_SWIM",
+            "NONE"
+          ],
+          "gender_ratio": 127,
+          "base_friendship": 70,
+          "ev_yield": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "egg_groups": [
+            "WATER_2",
+            "DRAGON"
+          ],
+          "egg_cycles": 5,
+          "tmhm": [
+            0,
+            0
+          ],
+          "cry": "MAGIKARP"
+        }
+      },
+      {
+        "table": "moves",
+        "id": "AI_DELAYED_FUTURE",
+        "value": {
+          "name": "AI_DELAYED_FUTURE",
+          "power": 80,
+          "move_type": "TYPE_PSYCHIC",
+          "type_id": 14,
+          "accuracy": 100,
+          "pp": 15,
+          "effect": "EFFECT_FUTURE_SIGHT",
+          "secondary_effect_chance": 0,
+          "priority": 0,
+          "protect_affected": false,
+          "makes_contact": false,
+          "target_user": false,
+          "magic_coat": false,
+          "snatch": false,
+          "mirror_move": false,
+          "kings_rock": false,
+          "target": 0,
+          "animation": "FUTURE_SIGHT"
+        },
+        "revision": "new",
+        "before": null
+      },
+      {
+        "table": "moves",
+        "id": "AI_DELAYED_DOOM",
+        "value": {
+          "name": "AI_DELAYED_DOOM",
+          "power": 120,
+          "move_type": "TYPE_STEEL",
+          "type_id": 8,
+          "accuracy": 100,
+          "pp": 5,
+          "effect": "EFFECT_FUTURE_SIGHT",
+          "secondary_effect_chance": 0,
+          "priority": 0,
+          "protect_affected": false,
+          "makes_contact": false,
+          "target_user": false,
+          "magic_coat": false,
+          "snatch": false,
+          "mirror_move": false,
+          "kings_rock": false,
+          "target": 0,
+          "animation": "DOOM_DESIRE"
+        },
+        "revision": "new",
+        "before": null
+      }
+    ],
+    "images": [],
+    "notes": [
+      "未写入文件；未添加其他触发，招式其余字段及动画沿用模板。",
+      "当前 damage_rules 不参与延迟攻击的存储伤害计算；该名称与说明不会改变此运行时行为。"
+    ]
+  }
+}

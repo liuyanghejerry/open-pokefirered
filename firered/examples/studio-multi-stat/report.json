@@ -1,0 +1,22 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Ordered 1–7 stat changes per authored move, retaining legacy single object, manual/actual Codex editing and saved single/double battle execution.",
+  "source_game_data_unchanged": true,
+  "verification": {
+    "python_move_tests": 13,
+    "rust_data_tests": 2,
+    "compiled_isolated_combat_tests": 10,
+    "native_battle_regression_passed": 617,
+    "native_battle_existing_ignored": 3,
+    "native_battle_filter": "battle::",
+    "ai": "ai/report.json",
+    "browser": "browser-final/report.json",
+    "runtime": "runtime-final/report.json",
+    "current_build": "current-build/report.json"
+  },
+  "limits": [
+    "Only self, selected foe and both foes; opponents only negative changes.",
+    "Not arbitrary move callbacks or exhaustive native interaction/RNG parity."
+  ]
+}

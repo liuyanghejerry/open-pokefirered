@@ -164,7 +164,7 @@ pub fn build_egg_moveset(
 /// holding LAX_INCENSE (else WOBBUFFET) and AZURILL needs SEA_INCENSE
 /// (else MARILL).
 fn incense_fallback(species: &str, mother: &Mon, father: &Mon) -> String {
-    let held = |m: &Mon, item: &str| m.held_item.as_deref() == Some(item);
+    let held = |m: &Mon, item: &str| m.held_item.as_deref().map(|name| crate::items::ItemDb::shared().behavior_name(name)) == Some(item);
     match species {
         "WYNAUT" if !held(mother, "LAX_INCENSE") && !held(father, "LAX_INCENSE") => {
             "WOBBUFFET".to_string()

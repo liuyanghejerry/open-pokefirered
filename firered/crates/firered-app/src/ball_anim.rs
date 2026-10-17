@@ -102,6 +102,7 @@ impl BallKind {
 
     /// Item name → ball kind (the POKE_BALLS pocket rows).
     pub fn from_item(name: &str) -> BallKind {
+        let name = firered_data::ItemDb::shared().behavior_name(name);
         match name {
             "ULTRA_BALL" => BallKind::Ultra,
             "GREAT_BALL" => BallKind::Great,

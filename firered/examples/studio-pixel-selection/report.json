@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "whole_editor_complete": false,
+  "scope": "Selection-limited manual pixel fill and clear, current frame/selection for Codex, preserving selected view across same-bundle apply/undo/save reload.",
+  "evidence": {
+    "reproduced_failure": "before.log",
+    "fill_unit": "unit.log",
+    "real_codex_and_browser": "browser-current/report.json",
+    "latest_view_browser_controlled": "view-current/report.json",
+    "palette_regression": "palette-regression.log",
+    "window_regression": "window-regression.log"
+  },
+  "limits": [
+    "Rectangular selection in a tile/sprite frame; no arbitrary lasso mask.",
+    "Current selection/frame metadata is in the editor context; image attachment continues to show the whole selected item.",
+    "View restoration applies to reloading the same bundle; removed items/frames or incompatible resized selections fall back to valid state."
+  ]
+}

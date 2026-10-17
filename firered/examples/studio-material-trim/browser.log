@@ -1,0 +1,17 @@
+AssertionError [ERR_ASSERTION]: {"error":"挂载素材仍被地图或图外边界使用，请先替换引用"}
+    at /home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_material_trim_browser.cjs:17:220 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_assistant_focus_browser.py", line 28, in <module>
+    if __name__=='__main__':main()
+                            ~~~~^^
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/check_studio_assistant_focus_browser.py", line 25, in main
+    port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools'/a.browser_script)],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_FOCUS_OUTPUT':str(out),**({'STUDIO_FOCUS_REPLAY':str(a.replay.resolve())} if a.replay else {})});assert result.returncode==0
+                                                                                                                                                                                                                                                                                               ^^^^^^^^^^^^^^^^^^^^
+AssertionError

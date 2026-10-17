@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+(async()=>{
+ const source=fs.readFileSync('firered/crates/firered-web/web/studio/assistant-history.js','utf8');const {createAssistantHistory,HISTORY_KEY,HISTORY_LIMITS,proposalHistoryContent,PLAN_MARKER}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+ const plan={operations:[{tool:'record.patch',target:'items:POTION',args_json:JSON.stringify({path:['price'],value:321})}]};
+ const message=proposalHistoryContent({summary:'调整道具',notes:['保留其他字段']},plan);assert(message.includes(PLAN_MARKER));assert.deepEqual(JSON.parse(message.split(PLAN_MARKER)[1]),plan);assert(message.includes('不代表已应用或保存'));assert.equal(proposalHistoryContent({summary:'旧版方案'},null),'旧版方案');
+ const data=new Map([['other-draft','untouched']]),storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+ let history=createAssistantHistory(storage);history.add({role:'user',content:'Next time use 654',key:'one:user',job:'one'});history.add({role:'assistant',content:'Price changed to 321 in proposal',key:'one:response',job:'one',state:'proposal'});
+ history=createAssistantHistory(storage);assert.equal(history.entries().length,2);assert.deepEqual(history.context(),[{role:'user',content:'Next time use 654'},{role:'assistant',content:'Price changed to 321 in proposal'}]);
+ history.add({role:'assistant',content:'Price changed to 321 in proposal',key:'one:response',job:'one'});assert.equal(history.entries().length,2);
+ const snapshot=history.entries();snapshot[0].content='mutated';assert.equal(history.entries()[0].content,'Next time use 654');
+ history.clear(['one']);assert.deepEqual(history.context(),[]);assert.equal(data.get('other-draft'),'untouched');history=createAssistantHistory(storage);history.add({role:'assistant',content:'Recovered old proposal',key:'one:response',job:'one'});assert.equal(history.entries().length,0);history.add({role:'user',content:'A new task',key:'two:user',job:'two'});assert.equal(history.entries().length,1);
+ data.set(HISTORY_KEY,'invalid JSON');history=createAssistantHistory(storage);assert.equal(history.entries().length,0);assert(history.persistent());history.add({role:'user',content:'Repairs storage'});assert.equal(JSON.parse(data.get(HISTORY_KEY)).messages.length,1);
+ data.set(HISTORY_KEY,JSON.stringify({version:1,messages:[{role:'system',content:'not chat'},{role:'user',content:123},null,{role:'assistant',content:'Valid'}]}));history=createAssistantHistory(storage);assert.deepEqual(history.context(),[{role:'assistant',content:'Valid'}]);
+ for(let i=0;i<40;i++)history.add({role:'user',content:String(i),key:String(i)});assert.equal(history.entries().length,HISTORY_LIMITS.messages);assert.equal(history.context().length,10);assert.equal(history.context().at(-1).content,'39');
+ history.add({role:'assistant',content:'x'.repeat(200000)});assert.equal(history.entries().at(-1).content.length,HISTORY_LIMITS.entry);assert(history.entries().at(-1).content.includes('已省略'));
+ for(let i=0;i<5;i++)history.add({role:'user',content:'y'.repeat(60000)});assert(history.entries().reduce((n,e)=>n+e.content.length,0)<=HISTORY_LIMITS.characters);
+ const denied=createAssistantHistory({getItem(){throw Error('denied')},setItem(){throw Error('quota')}});denied.add({role:'user',content:'Still usable'});assert.equal(denied.persistent(),false);assert.equal(denied.context()[0].content,'Still usable');denied.clear();assert.equal(denied.entries().length,0);
+ const absent=createAssistantHistory();absent.add({role:'user',content:'Memory only'});assert.equal(absent.persistent(),false);assert.equal(absent.context().length,1);
+ console.log('Assistant history checks passed: reload, deduplication, clear/recovery, bounded/malformed storage, no storage and quota fallback.');
+})().catch(e=>{console.error(e);process.exit(1)});

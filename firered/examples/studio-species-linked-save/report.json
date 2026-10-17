@@ -1,0 +1,19 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Integrated species/growth/dex navigation and composite growth revision lifecycle.",
+  "verification": {
+    "focused_backend_tests": 4,
+    "backend_regression_tests": 9,
+    "backend": "revision-regression.log",
+    "browser": "browser-verified/report.json",
+    "runtime": "runtime-verified/report.json",
+    "payload_equivalence": "payload-equivalence.json",
+    "current_build": "current-build/report.json"
+  },
+  "limits": [
+    "Deterministic proposal transport; no new model invocation.",
+    "Only growth composite semantics added, not arbitrary composite records or cross-tab/lost-ack recovery."
+  ],
+  "test_content_not_added_to_source": true
+}

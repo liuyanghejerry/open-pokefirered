@@ -1,0 +1,25 @@
+....F...
+======================================================================
+FAIL: test_alias_conflicts_reject_before_writing (test_studio_trainer_removal.TrainerRemovalTests.test_alias_conflicts_reject_before_writing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/test_studio_trainer_removal.py", line 48, in test_alias_conflicts_reject_before_writing
+    self.assertEqual(studio.read_record('trainers',str(self.start))['value']['party'],party)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [{'sp[19 chars]'level': 9, 'moves': ['TACKLE'], 'iv': 0, 'held_item': 'NONE'}] != [{'sp[19 chars]'level': 9, 'moves': ['TACKLE'], 'iv': 0}]
+
+First differing element 0:
+{'spe[17 chars] 'level': 9, 'moves': ['TACKLE'], 'iv': 0, 'held_item': 'NONE'}
+{'spe[17 chars] 'level': 9, 'moves': ['TACKLE'], 'iv': 0}
+
++ [{'iv': 0, 'level': 9, 'moves': ['TACKLE'], 'species': 'RATTATA'}]
+- [{'held_item': 'NONE',
+-   'iv': 0,
+-   'level': 9,
+-   'moves': ['TACKLE'],
+-   'species': 'RATTATA'}]
+
+----------------------------------------------------------------------
+Ran 8 tests in 17.346s
+
+FAILED (failures=1)

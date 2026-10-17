@@ -1,0 +1,28 @@
+{
+  "passed": true,
+  "real_model_calls": 0,
+  "scenes": [
+    {
+      "kind": "tiles",
+      "empty_record_no_template_leak": true,
+      "four_groups": true,
+      "manual_slots": true,
+      "undo_redo": true,
+      "pending_save_guard": true,
+      "ai_context_and_dependency_preview": true,
+      "refresh_and_group_save": true
+    },
+    {
+      "kind": "cave",
+      "empty_record_no_template_leak": true,
+      "four_groups": true,
+      "manual_slots": true,
+      "undo_redo": true,
+      "pending_save_guard": true,
+      "ai_context_and_dependency_preview": true,
+      "refresh_and_group_save": true
+    }
+  ],
+  "errors": [],
+  "source_assets_unchanged": true
+}

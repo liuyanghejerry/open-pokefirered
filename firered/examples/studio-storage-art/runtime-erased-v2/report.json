@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Supplied storage artwork saved unchanged; seven resource getters, idle/active wave phases, panel/background transparency, moving pattern, cursor/shadow and mark-zero pixels checked in actual engine. Dialogue smoke retained.",
+  "storage_art": true,
+  "supplied_plan": "firered/examples/studio-storage-art/erased-plan.json"
+}

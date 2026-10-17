@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "real_model_calls": 0,
+  "quota_warning_visible": true,
+  "stale_snapshot_removed_on_write_failure": true,
+  "current_page_review_apply_save_usable": true,
+  "independent_draft_preserved": true,
+  "corrupt_snapshot_does_not_break_panel": true,
+  "errors": []
+}

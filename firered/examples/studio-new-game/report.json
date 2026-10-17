@@ -1,0 +1,26 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Authored NEW GAME configuration linked to new maps/species/moves/items, manual/actual Codex workflows, guarded spawn/dependencies/lifecycle, fresh-state title dispatch, native naming or skip, saved-game/preview isolation and native female OW art.",
+  "test_content_not_added_to_source": true,
+  "source_changes": "Added disabled startup settings and three lossless native female player sheets; all test maps/monsters/moves/items and bindings remain isolated.",
+  "verification": {
+    "backend_tests": 23,
+    "native_intro_tests": 1,
+    "player_art_data_tests": 1,
+    "isolated_runtime_test_instances": 12,
+    "actual_codex": "ai/report.json",
+    "browser": "browser-verified/report.json",
+    "runtime": [
+      "runtime-female/report.json",
+      "runtime-native-release/report.json"
+    ],
+    "female_native_sources": "female-art-source.json",
+    "current_build": "current-build-final/report.json"
+  },
+  "limits": [
+    "Entry scripts may deliberately modify configured state; initial party does not silently grant story flags.",
+    "Female native drawing poses verified; not exhaustive HM/vehicle story parity or every historic save format.",
+    "Whole-game authoring goal remains incomplete."
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Saved text rename plus automatic script references; old label absent, new label present, actual NPC dialogue opens, closes and releases player control.",
+  "text_rename": true,
+  "actual_codex_plan": true
+}

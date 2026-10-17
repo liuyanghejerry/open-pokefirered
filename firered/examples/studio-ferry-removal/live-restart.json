@@ -1,0 +1,16 @@
+{
+  "previous_pid": 1641921,
+  "pid": 2154221,
+  "argv": [
+    "python3",
+    "/home/jerry/.codex/worktrees/faef/open-pokefirered/firered/tools/johto_map_editor.py",
+    "serve",
+    "--port",
+    "8081"
+  ],
+  "job": {
+    "running": false,
+    "phase": "\u5c1a\u672a\u6784\u5efa",
+    "error": null
+  }
+}

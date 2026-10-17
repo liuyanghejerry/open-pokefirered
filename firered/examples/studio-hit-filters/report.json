@@ -1,0 +1,40 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Typed conditions and probability for immediate incoming/outgoing hit self-stat effects through editor, actual Codex and saved battle runtime.",
+  "backend": {
+    "log": "backend.log",
+    "tests": 15
+  },
+  "data": {
+    "log": "data.log",
+    "tests": 7
+  },
+  "real_codex": "ai/report.json",
+  "editor_browser": "browser-verified/report.json",
+  "compiled_actual_plan": {
+    "report": "runtime/report.json",
+    "tests": 7,
+    "source_assets_unchanged": true
+  },
+  "regression": {
+    "log": "battle-final.log",
+    "passed": 672,
+    "ignored": 3
+  },
+  "local_build": "current-build/report.json",
+  "rng_contract": "One 0..99 draw only for matching eligible living bearer with chance 1..99; strict less-than threshold. Chance100, missing filters and mismatches consume no extra draw.",
+  "visual_review": [
+    "browser-verified/saved-hit-filters.png",
+    "browser-verified/outgoing-hit-filters.png",
+    "current-build/firered-boot.png"
+  ],
+  "remaining": [
+    "Arbitrary script callbacks and additional action types.",
+    "Delayed/residual/separate HP paths.",
+    "Whole-game content and battle presentation audit remain incomplete."
+  ],
+  "test_content_isolated": true,
+  "no_user_saves_modified": true,
+  "no_deployment": true
+}

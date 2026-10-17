@@ -1,0 +1,7 @@
+{
+  "actual_codex": true,
+  "result_sha256": "3b3924b16bf1e9c3ca67d0e45351c3ee7aec98ab89cddd51422a9b7183fed075",
+  "runtime_command": "PYTHONPATH=firered/tools python3 firered/tools/check_studio_dialogue_runtime.py --script-rename-plan firered/target/studio-ai-script-entry-rename-1/result.json --output firered/target/studio-ai-script-entry-rename-runtime-1",
+  "runtime_consumed_unmodified_plan": true,
+  "scope": "Object-script entry rename and NPC reference migration, actual dialogue and control release; map/trigger rename and trainer sight are covered separately by backend tests."
+}

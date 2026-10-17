@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "actual_codex": true,
+  "errors": [],
+  "scope": "Manual native animation command insertion/undo/save, pending timing edit preserved by real Codex, reviewed batch apply/save/reload, independent native program enable and restore.",
+  "source_assets_unchanged": true
+}

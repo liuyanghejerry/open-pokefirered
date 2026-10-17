@@ -1,0 +1,145 @@
+{
+  "move-animations": {
+    "TACKLE": {
+      "enabled": true,
+      "entry": "Move_TACKLE",
+      "labels": {
+        "Move_TACKLE": [
+          [
+            "loadspritegfx",
+            10135
+          ],
+          [
+            "monbg",
+            1
+          ],
+          [
+            "setalpha",
+            12,
+            8
+          ],
+          [
+            "createsprite",
+            "gHorizontalLungeSpriteTemplate",
+            0,
+            2,
+            4,
+            4
+          ],
+          [
+            "delay",
+            9
+          ],
+          [
+            "createsprite",
+            "gBasicHitSplatSpriteTemplate",
+            0,
+            2,
+            0,
+            0,
+            1,
+            2
+          ],
+          [
+            "createvisualtask",
+            "AnimTask_ShakeMon",
+            2,
+            1,
+            3,
+            0,
+            6,
+            1
+          ],
+          [
+            "playsewithpan",
+            132,
+            63
+          ],
+          [
+            "waitforvisualfinish"
+          ],
+          [
+            "clearmonbg",
+            1
+          ],
+          [
+            "blendoff"
+          ],
+          [
+            "delay",
+            1
+          ],
+          [
+            "delay",
+            7
+          ],
+          [
+            "end"
+          ]
+        ]
+      }
+    },
+    "SCRATCH": {
+      "enabled": false,
+      "entry": "Move_SCRATCH",
+      "labels": {
+        "Move_SCRATCH": [
+          [
+            "loadspritegfx",
+            10137
+          ],
+          [
+            "monbg",
+            1
+          ],
+          [
+            "setalpha",
+            12,
+            8
+          ],
+          [
+            "playsewithpan",
+            148,
+            63
+          ],
+          [
+            "createsprite",
+            "gScratchSpriteTemplate",
+            0,
+            2,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            "createvisualtask",
+            "AnimTask_ShakeMon",
+            2,
+            1,
+            3,
+            0,
+            6,
+            1
+          ],
+          [
+            "waitforvisualfinish"
+          ],
+          [
+            "clearmonbg",
+            1
+          ],
+          [
+            "blendoff"
+          ],
+          [
+            "waitforvisualfinish"
+          ],
+          [
+            "end"
+          ]
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Guarded custom ferry port and directed-route retirement, same-batch map/captain migration, permanent retired port IDs, and runtime rejection of stale or unauthored custom crossings.",
+  "verified": [
+    "Native ports0..10 protected; saved custom ports11..126 removable only after effective routes and typed script references migrate.",
+    "Port tombstones permanently reserve IDs; manual creation skips saved and pending retired IDs; route removal preserves the reverse edge and allows directed-pair recreation.",
+    "Actual unchanged11-operation Codex proposal creates replacement map/port/roundtrip/captain and deletes old routes/captain script/port/map atomically in isolation.",
+    "Fixed ferry parameters include specialvar wrappers and decimal/hex literals; unrelated ordinary numeric arguments remain unaffected.",
+    "Late failure restores maps, scripts, port tombstones and routes; stale revisions and retired-ID reuse rejected.",
+    "Compiled actual saved plan completes NPC roundtrip; retired destination and unauthored custom-to-native route return127 without overlay, fade, music mutation or retained interaction lock.",
+    "Real backend browser verifies group apply/undo/save, directed removal, manual unused-port deletion, native UI protection, and persistent ID reservation.",
+    "New-record save now refreshes form controls, fixing the hidden deletion action after the first port save."
+  ],
+  "evidence": {
+    "backend": {
+      "file": "backend.log",
+      "passed": 7
+    },
+    "wrapper_reference_check": {
+      "file": "wrapper-references.log",
+      "passed": 1
+    },
+    "record_regression": {
+      "file": "record-regression.log",
+      "passed": 6
+    },
+    "map_regression": {
+      "file": "map-regression.log",
+      "passed": 4
+    },
+    "native_game_regression": {
+      "file": "native-regression.log",
+      "passed": 2
+    },
+    "native_data_regression": {
+      "file": "native-data.log",
+      "passed": 3
+    },
+    "actual_codex": "ai/report.json",
+    "compiled_saved_plan": "runtime-final/report.json",
+    "real_browser": "browser-fixed/report.json",
+    "current_local_build": "current-build/report.json"
+  },
+  "visual_review": {
+    "reviewed": true,
+    "files": [
+      "browser-fixed/reserved-id.png",
+      "browser-fixed/retirement-preview.png",
+      "runtime-final/new-destination-menu.png",
+      "runtime-final/new-port-arrival.png",
+      "current-build/johto-preview.png",
+      "current-build/firered-boot.png"
+    ],
+    "finding": "Deletion and reserved-ID feedback legible; actual menu/arrival render. Plain grass routing fixture is not finished harbor art. Current title and Johto preview visible with active FPS."
+  },
+  "limits": [
+    "Static analysis is not a complete interpreter for arbitrary variable arithmetic or dynamic dispatch; custom scripts must handle cancellation and release control.",
+    "Conditional per-route ticket/quest availability and OTHER/EXIT labels are not implemented in this stage.",
+    "Native ticket/story branches and all possible script forms are not exhaustively replayed.",
+    "Whole-game editing and full native scene/mechanism parity remain incomplete."
+  ],
+  "delivery": {
+    "local_only": true,
+    "source_fixture_assets_unchanged": true,
+    "user_saves_changed": false,
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  }
+}

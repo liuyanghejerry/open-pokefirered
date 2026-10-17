@@ -1,0 +1,35 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Logical native ring and local animated ground rendering, manual/AI art editing and legacy atlas compatibility.",
+  "evidence": {
+    "native_reference": "native-source.json and native-source-check.json",
+    "backend": "backend.log (13 tests)",
+    "lossless_copy": "screen-copy.log (6 tests)",
+    "all_source_catalog": "art-source.log (5 tests); browser-catalog/report.json (153 sources)",
+    "native": "native-final.log (7 executions; existing duplicate annotation)",
+    "actual_codex": "ai-art/report.json (57 unchanged operations over 19 resources)",
+    "pixel_editor": "browser-art/report.json (19 copies, dimensions, bindings, tile edits, undo and mocked validated persistence)",
+    "saved_scenes": "runtime-native/report.json",
+    "saved_art": "runtime-art/report.json",
+    "combined_custom_art": "runtime-bound/report.json",
+    "legacy_atlas": "runtime-legacy/report.json",
+    "static_ground": "runtime-still/report.json",
+    "local_build": "current-build/report.json"
+  },
+  "changed": [
+    "Original affine map is 32x32 one-byte tile IDs over an 8bpp 64x128 atlas. Composed its visible [48,208) ring into a transparent 160x160 canvas.",
+    "Added credits_circle copy/bind slot, native getter, scene preview and game consumers. New canvas takes priority; legacy atlas bindings are composed through the original map and retain their edited pixels.",
+    "Ground sheets retain their eight 64x32 frames, clipped transparency and native 8-tick animation. They render below the 64x64 character, not tiled across the screen.",
+    "Preserved scroll_speed JSON key as the ground animation clock multiplier; 0 fixes the first pose. Default mon/ball scenes disable ground; walking scenes retain it.",
+    "Native regression now examines changing ground pixels below the character and checks the screen edge stays black. Initial test sampled an unchanged lower part of the grass frame; failure and corrected geometry are retained in native.log and native-final.log."
+  ],
+  "limits": [
+    "Logical output artwork is editable as pixels/metatiles/prefabs; the original affine command stream is not exposed as a new animation script editor.",
+    "The native 160x160 ring is its full-size frame. Original zoom/transition timing, map camera scenes and full credits timeline are still incomplete.",
+    "Existing simplified staff/mon grouping still overlays text on some pictures; original sequencing separates these scenes and remains a timeline task.",
+    "Old raw atlas source remains a compatibility entry. Existing user artwork is not rewritten.",
+    "Browser persistence routes are mocked with Python validation; actual disk save/rollback and compiled game rendering are isolated separate checks.",
+    "No deployment or user-save modification."
+  ]
+}

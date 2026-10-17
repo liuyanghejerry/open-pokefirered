@@ -554,7 +554,8 @@ const BG_ANIM_PAL_2: u32 = 9;
 /// bits name BG palettes 1-3, each battler's own OBJ palette, and the two
 /// anim background plates' BG palettes 8/9.  The partner bits ask
 /// `IsBattlerSpriteVisible` about a partner who does not exist in a single
-/// battle — the port has no doubles animation at all, so they select nothing
+/// battle, so this single-layout helper selects nothing for them; the
+/// doubles interpreter remaps all four physical IDs in script_fade
 /// (docs/regression-m875 §8).
 pub fn unpack_selected_palettes(selector: i32, attacker: u8, target: u8) -> u32 {
     let mut mask = 0u32;
@@ -884,20 +885,20 @@ struct AnimCtx<'a> {
     /// The hardware fade singleton (a second slot: no animation drives both
     /// at once, and the decomp's `mode` field would be the only difference).
     hw_fade: &'a mut Option<HwFade>,
-    battlers: &'a mut [BattlerAnchor; 2],
+    battlers: &'a mut [BattlerAnchor],
     /// The two battler sprites' `x2`/`y2` as the `ShakeMon` family leaves
     /// them — `[slot][axis]`, slot 0 the player's sprite and 1 the enemy's.
     /// The ROM keeps one field per sprite (`gSprites[].x2`) and every shake
     /// task reads-modifies-writes *that*, which is what makes
     /// `ShakeMonInPlace`'s relative walk and two tasks on one mon compose.
-    shakes: &'a mut [[i32; 2]; 2],
+    shakes: &'a mut [[i32; 2]],
     /// The rotation each battler sprite's own matrix holds — the port's
     /// `gOamMatrices`, the field `SetSpriteRotScale` leaves behind and the one
     /// the picture is drawn through a frame later ([`MoveAnim::sprite_rot`]).
     /// A property of the *sprite* rather than of the task that wrote it: a
     /// `RotateMon*` task that destroys itself without resetting (mode 0) hands
     /// the tilt to whoever reads it next.
-    sprite_rot: &'a mut [Option<i32>; 2],
+    sprite_rot: &'a mut [Option<i32>],
     spawned: &'a mut Vec<AnimSprite>,
     /// The rank of the sprite whose callback is running (`sprite->subpriority`)
     /// — the value `AnimWishStar_Step` reads to make its starlets at
@@ -912,6 +913,7 @@ struct AnimCtx<'a> {
     /// Where the script's attacker / target live in `battlers`.
     attacker_slot: usize,
     target_slot: usize,
+    doubles: bool,
     /// The global `Random()` stream, shared with the script side: a sprite
     /// callback that draws random numbers moves the same LCG the scripts do.
     rng: &'a mut u32,
@@ -929,19 +931,21 @@ impl AnimCtx<'_> {
 
     /// The anchor a script-side id names (ANIM_ATTACKER / ANIM_TARGET).
     fn anchor_mut(&mut self, side: i32) -> &mut BattlerAnchor {
-        let slot = if side == ANIM_TARGET {
-            self.target_slot
-        } else {
-            self.attacker_slot
+        let slot = match side {
+            1 => self.target_slot,
+            2 if self.doubles => self.attacker_slot ^ 2,
+            3 if self.doubles => self.target_slot ^ 2,
+            _ => self.attacker_slot,
         };
         &mut self.battlers[slot]
     }
 
     fn anchor(&self, side: i32) -> &BattlerAnchor {
-        let slot = if side == ANIM_TARGET {
-            self.target_slot
-        } else {
-            self.attacker_slot
+        let slot = match side {
+            1 => self.target_slot,
+            2 if self.doubles => self.attacker_slot ^ 2,
+            3 if self.doubles => self.target_slot ^ 2,
+            _ => self.attacker_slot,
         };
         &self.battlers[slot]
     }
@@ -2382,7 +2386,7 @@ impl ShakeMon {
         kind: ShakeKind,
         slot: Option<usize>,
         args: &[i32],
-        off: &mut [[i32; 2]; 2],
+        off: &mut [[i32; 2]],
     ) -> ShakeMon {
         let g = |i: usize| args.get(i).copied().unwrap_or(0);
         let (amp_x, amp_y) = (g(1), g(2));
@@ -2431,7 +2435,7 @@ impl ShakeMon {
     }
 
     /// One `_Step` call; returns true while still alive.
-    fn step(&mut self, shakes: &mut [[i32; 2]; 2]) -> bool {
+    fn step(&mut self, shakes: &mut [[i32; 2]]) -> bool {
         if self.dead {
             return false;
         }
@@ -2583,11 +2587,11 @@ impl SplashMon {
     }
 
     /// One `AnimTask_Splash_Step`; false once the task destroyed itself.
-    fn step(&mut self, shakes: &mut [[i32; 2]; 2]) -> bool {
+    fn step(&mut self, shakes: &mut [[i32; 2]]) -> bool {
         if self.out {
             return false;
         }
-        let write = |shakes: &mut [[i32; 2]; 2], slot: Option<usize>, y: i32| {
+        let write = |shakes: &mut [[i32; 2]], slot: Option<usize>, y: i32| {
             if let Some(slot) = slot {
                 shakes[slot][1] = y;
             }
@@ -2693,7 +2697,7 @@ impl Elliptical {
     /// The init, followed by the decomp's own immediate `func(taskId)` call.
     /// `args` is the script's operand list starting at the anim battler:
     /// `[side, width, height, laps, speed]`.
-    fn new(slot: Option<usize>, args: &[i32], off: &mut [[i32; 2]; 2]) -> Elliptical {
+    fn new(slot: Option<usize>, args: &[i32], off: &mut [[i32; 2]]) -> Elliptical {
         let g = |i: usize| args.get(i).copied().unwrap_or(0);
         let period = 1 << g(4).clamp(0, 5);
         let mut e = Elliptical {
@@ -2711,7 +2715,7 @@ impl Elliptical {
     }
 
     /// One `_Step` call; returns true while still alive.
-    fn step(&mut self, shakes: &mut [[i32; 2]; 2]) -> bool {
+    fn step(&mut self, shakes: &mut [[i32; 2]]) -> bool {
         if self.dead {
             return false;
         }
@@ -3093,7 +3097,7 @@ impl HorizontalShake {
             HShakeKind::Battlers { all, side } => {
                 let x = self.battler_offset() as i16;
                 if all {
-                    for slot in 0..2 {
+                    for slot in 0..ctx.battlers.len() {
                         ctx.battlers[slot].x2 = x as i32;
                     }
                 } else {
@@ -3108,7 +3112,7 @@ impl HorizontalShake {
             HShakeKind::Terrain => self.bg3_x = self.initial_x,
             HShakeKind::Battlers { all, side } => {
                 if all {
-                    for slot in 0..2 {
+                    for slot in 0..ctx.battlers.len() {
                         ctx.battlers[slot].x2 = 0;
                     }
                 } else {
@@ -3348,7 +3352,7 @@ impl RotateMonToSide {
     /// One `AnimTask_RotateMonSpriteToSide_Step`; false once the task
     /// destroyed itself.  `rots` is the port's `gOamMatrices`: the sprite's own
     /// matrix, which a mode 0 leg leaves standing for whoever writes it next.
-    fn step(&mut self, shakes: &mut [[i32; 2]; 2], rots: &mut [Option<i32>; 2]) -> bool {
+    fn step(&mut self, shakes: &mut [[i32; 2]], rots: &mut [Option<i32>]) -> bool {
         if self.out {
             return false;
         }
@@ -3787,11 +3791,11 @@ pub struct MoveAnim<'a> {
     /// them, `[slot][axis]` — one shared field per sprite, like the ROM's
     /// `gSprites[gBattlerSpriteIds[..]].x2` — read by
     /// [`MoveAnim::mon_shake`] and written by the shake tasks in place.
-    shakes: [[i32; 2]; 2],
+    shakes: [[i32; 2]; 4],
     /// The same field as the screen shows it: the ROM builds the OAM buffer a
     /// frame after the write, so a shake's offset lands one frame late (the
     /// `drawn_offsets` above, for the tasks' own channel).
-    drawn_shakes: [[i32; 2]; 2],
+    drawn_shakes: [[i32; 2]; 4],
     /// Each battler sprite's own rotation, `[slot]` indexed 0 the player's
     /// sprite and 1 the enemy's — the `RotateMon*` tasks' `SetSpriteRotScale`
     /// writes, which the picture samples through (see
@@ -3799,16 +3803,16 @@ pub struct MoveAnim<'a> {
     /// offsets above and the ROM's own OAM matrix: a task that walks away
     /// without resetting leaves it standing for the next one (DOUBLE_EDGE and
     /// ARM_THRUST pair a mode 0 leg with a mode 1 leg that carries on from it).
-    sprite_rot: [Option<i32>; 2],
+    sprite_rot: [Option<i32>; 4],
     /// The same as the screen shows it — see
     /// [`MoveAnim::drawn_mon_rotation`].  It rides the same one-frame OAM lag
     /// as the offsets above: the matrix a tile is sampled through reaches the
     /// OAM a frame after the write.
-    drawn_rotation: [Option<i32>; 2],
+    drawn_rotation: [Option<i32>; 4],
     /// The two battlers' species, [player, enemy] — what the anchor model's
     /// picture offsets need (`GetBattlerSpriteFinal_Y`'s `GetBattlerYDelta`).
     /// Empty until the battle tells us (M583).
-    pub species: [String; 2],
+    pub species: [String; 4],
     /// `gAnimMovePower`: the running move's own power, which
     /// `AnimTask_HorizontalShake` falls back to for its amplitude when a
     /// script passes 0 (battle_anim_ground.c:560-563).  The battle fills it in
@@ -3838,10 +3842,13 @@ pub struct MoveAnim<'a> {
     /// `invisible`/`visible` on a battler's own sprite, indexed
     /// [enemy, player] (the script names ANIM_ATTACKER/ANIM_TARGET and the
     /// battle's target side factors in).
-    hidden: [bool; 2],
+    hidden: [bool; 4],
     /// M572 anchor model: the two battler sprites' geometry, indexed
     /// [player, enemy].  Single-battle `sBattlerCoords` only.
-    pub battlers: [BattlerAnchor; 2],
+    pub battlers: [BattlerAnchor; 4],
+    /// Physical battler IDs in doubles: player-left, foe-left, player-right, foe-right.
+    doubles: Option<(usize, usize)>,
+    drawn_battlers: [BattlerAnchor; 4],
     /// Sprites a task spawned and is waiting on (Eruption's
     /// tActiveSprites, Volt Tackle's live-bolt count).
     awaited: i32,
@@ -4013,11 +4020,11 @@ impl<'a> MoveAnim<'a> {
             palette_fade: None,
             hw_fade: None,
             drawn_offsets: (0, 0, 0, 0),
-            shakes: [[0, 0], [0, 0]],
-            drawn_shakes: [[0, 0], [0, 0]],
-            sprite_rot: [None, None],
-            drawn_rotation: [None, None],
-            species: [String::new(), String::new()],
+            shakes: [[0, 0]; 4],
+            drawn_shakes: [[0, 0]; 4],
+            sprite_rot: [None; 4],
+            drawn_rotation: [None; 4],
+            species: std::array::from_fn(|_| String::new()),
             move_power: 0,
             bg_fade: None,
             frame: 0,
@@ -4027,7 +4034,7 @@ impl<'a> MoveAnim<'a> {
             fx_log: Vec::new(),
             blend_eva: None,
             blend_evb: None,
-            hidden: [false, false],
+            hidden: [false; 4],
             battlers: [
                 BattlerAnchor {
                     x: firered_data::battle_bg::PLAYER_LEFT_CENTER.0,
@@ -4039,7 +4046,11 @@ impl<'a> MoveAnim<'a> {
                     y: firered_data::battle_bg::OPPONENT_LEFT_CENTER.1,
                     ..Default::default()
                 },
+                BattlerAnchor::default(),
+                BattlerAnchor::default(),
             ],
+            doubles: None,
+            drawn_battlers: [BattlerAnchor::default(); 4],
             bg: None,
             awaited: 0,
             sprites: Vec::new(),
@@ -4071,6 +4082,25 @@ impl<'a> MoveAnim<'a> {
 
     /// Whether ANIM_ATTACKER (as opposed to ANIM_TARGET) is the player's side —
     /// what a `cry_log` cue's `side` resolves against.
+    /// Configure all four physical anchors before the first interpreter tick.
+    pub fn set_doubles(&mut self, attacker:usize, target:usize, species:[String;4]) {
+        assert!(attacker<4 && target<4);
+        self.doubles=Some((attacker,target));
+        self.attacker_is_player=attacker%2==0;
+        self.target_is_player=target%2==0;
+        self.species=species;
+        for (id,(x,y)) in [(32,80),(200,40),(90,88),(152,32)].into_iter().enumerate() {
+            self.battlers[id]=BattlerAnchor{x,y,..Default::default()};
+        }
+        self.drawn_battlers=self.battlers;
+    }
+
+    /// Displacement and visibility for the four-battler renderer, including OAM lag.
+    pub fn battler_draw_state(&self,id:usize)->(i32,i32,bool,Option<i32>) {
+        let a=&self.drawn_battlers[id];
+        (a.x2+self.drawn_shakes[id][0],a.y2+self.drawn_shakes[id][1],self.hidden[id^1],self.drawn_rotation[id])
+    }
+
     pub fn attacker_is_player(&self) -> bool {
         self.attacker_is_player
     }
@@ -4182,7 +4212,14 @@ impl<'a> MoveAnim<'a> {
     /// until the script begins another one, exactly as `gPlttBufferFaded`
     /// does in the ROM.
     pub fn script_fade(&self) -> Option<ScriptFade> {
-        self.palette_fade
+        self.palette_fade.map(|mut f| {
+            if let Some((attacker,target))=self.doubles {
+                f.mask=unpack_selected_palettes(f.selector,attacker as u8,target as u8);
+                if f.selector & F_PAL_ATK_PARTNER != 0 {f.mask|=1<<(16+(attacker^2));}
+                if f.selector & F_PAL_DEF_PARTNER != 0 {f.mask|=1<<(16+(target^2));}
+            }
+            f
+        })
     }
 
     /// Start one SE the way `PlaySE` / `PlaySE12WithPanning` do: on the player
@@ -4242,12 +4279,6 @@ impl<'a> MoveAnim<'a> {
         }
         self.se_wait = 0;
         false
-    }
-
-    /// Whether an `invisible`/`visible` argument (ANIM_ATTACKER/ANIM_TARGET)
-    /// names the player's side.
-    fn anim_side_is_player(&self, side: i32) -> bool {
-        (side == ANIM_TARGET) == self.target_is_player
     }
 
     /// The shake tasks' displacement of the two battler sprites **as this
@@ -4322,43 +4353,25 @@ impl<'a> MoveAnim<'a> {
     /// species' own picture offset (the anim callbacks' `respectMonPicOffsets`
     /// path).
     pub fn pic_offset_y_side(&self, side: i32) -> i32 {
-        let a = self.anchor(side);
-        if side == ANIM_TARGET {
-            a.pic_offset_y_of(&self.species[1 - self.attacker_slot()], !self.attacker_is_player)
-        } else {
-            a.pic_offset_y_of(&self.species[self.attacker_slot()], self.attacker_is_player)
-        }
+        let slot=self.battler_slot_of(side);
+        self.anchor(side).pic_offset_y_of(&self.species[slot],slot%2==0)
     }
 
-    /// `GetBattlerSpriteCoordAttr(battler, BATTLER_COORD_ATTR_WIDTH/HEIGHT)`
-    /// (battle_anim_mons.c:2054-2060): the mon's own picture size — the back
-    /// picture's for the player's side, the front one's for the foe's.
-    /// `AnimFistOrFootRandomPos` draws its random spot inside it.
-    pub fn mon_pic_size_side(&self, side: i32) -> (i32, i32) {
-        let (species, is_player) = if side == ANIM_TARGET {
-            (
-                &self.species[1 - self.attacker_slot()],
-                !self.attacker_is_player,
-            )
-        } else {
-            (&self.species[self.attacker_slot()], self.attacker_is_player)
-        };
-        let c = firered_data::battle_bg::mon_coords(species).0;
-        if is_player {
-            (c.back_w as i32, c.back_h as i32)
-        } else {
-            (c.front_w as i32, c.front_h as i32)
-        }
+    /// Picture size of the actual battler selected by an animation role.
+    pub fn mon_pic_size_side(&self, side: i32) -> (i32,i32) {
+        let slot=self.battler_slot_of(side);
+        let c=firered_data::battle_bg::mon_coords(&self.species[slot]).0;
+        if slot%2==0 {(c.back_w as i32,c.back_h as i32)}else{(c.front_w as i32,c.front_h as i32)}
     }
 
     /// 0 while the script's attacker is the player, 1 otherwise (the index
     /// into `species` for the two script sides).
     fn attacker_slot(&self) -> usize {
-        if self.attacker_is_player {
-            0
-        } else {
-            1
-        }
+        self.doubles.map(|v|v.0).unwrap_or(if self.attacker_is_player {0}else{1})
+    }
+
+    fn target_slot(&self)->usize {
+        self.doubles.map(|v|v.1).unwrap_or(if self.target_is_player {0}else{1})
     }
 
     /// The script-side anchor (ANIM_ATTACKER / ANIM_TARGET) of a battler.
@@ -4369,6 +4382,9 @@ impl<'a> MoveAnim<'a> {
     /// Which `battlers` entry a script side names: 0 the player's own mon
     /// sprite, 1 the enemy's.
     fn battler_slot_of(&self, side: i32) -> usize {
+        if let Some((attacker,target))=self.doubles {
+            return match side {1=>target,2=>attacker^2,3=>target^2,_=>attacker};
+        }
         if side == ANIM_TARGET {
             if self.target_is_player {
                 0
@@ -4442,6 +4458,9 @@ impl<'a> MoveAnim<'a> {
     /// GROWL's second `ShakeMon2` (side 3 then, 5 in a double battle) does
     /// nothing on the ROM's single battle.
     fn shake_slot(&self, kind: ShakeKind, anim_battler: i32) -> Option<usize> {
+        if let Some((attacker,target))=self.doubles {
+            return match anim_battler {0=>Some(attacker),1=>Some(target),2=>Some(attacker^2),3=>Some(target^2),4=>Some(0),5=>Some(2),6=>Some(1),7=>Some(3),8=>Some(attacker),_=>None};
+        }
         let atk = if self.attacker_is_player { 0 } else { 1 };
         let tgt = if self.target_is_player { 0 } else { 1 };
         match kind {
@@ -4595,6 +4614,7 @@ impl<'a> MoveAnim<'a> {
             return false;
         }
         self.frame += 1;
+        self.drawn_battlers = self.battlers;
         // The battlers' `x2`/`y2` *as the screen shows them*: the write lands
         // in the sprite's own state and the OAM buffer is built a frame later
         // (M881's Earthquake oracle pins both halves against the ROM).  The
@@ -4685,8 +4705,8 @@ impl<'a> MoveAnim<'a> {
         // may touch the fade singleton, the battler anchors and the sprite
         // list a task creates into — hence the ctx.
         let frame = self.frame;
-        let attacker_slot = if self.attacker_is_player { 0 } else { 1 };
-        let target_slot = if self.target_is_player { 0 } else { 1 };
+        let attacker_slot = self.attacker_slot();
+        let target_slot = self.target_slot();
         let mut fade = self.palette_fade.take();
         let mut hw_fade = self.hw_fade;
         let mut battlers = self.battlers;
@@ -4707,6 +4727,7 @@ impl<'a> MoveAnim<'a> {
                 sprite_subpriority: 0,
                 attacker_slot,
                 target_slot,
+                doubles: self.doubles.is_some(),
                 rng: &mut rng,
             };
             let mut dead_sprites = 0usize;
@@ -5120,12 +5141,12 @@ impl<'a> MoveAnim<'a> {
                 self.pc += 1;
             }
             "invisible" => {
-                self.hidden[self.anim_side_is_player(cmd.arg(0)) as usize] = true;
+                self.hidden[self.battler_slot_of(cmd.arg(0)) ^ 1] = true;
                 self.fx(FxKind::Invisible(cmd.arg(0)));
                 self.pc += 1;
             }
             "visible" => {
-                self.hidden[self.anim_side_is_player(cmd.arg(0)) as usize] = false;
+                self.hidden[self.battler_slot_of(cmd.arg(0)) ^ 1] = false;
                 self.fx(FxKind::Visible(cmd.arg(0)));
                 self.pc += 1;
             }
@@ -5228,7 +5249,9 @@ impl<'a> MoveAnim<'a> {
         // `Cmd_createsprite` reads the base picture off *that* bit — not off
         // the operand's own bit 6, which is the delta's sign (battle_anim.c:
         // 372-393).
-        let (attacker_pic, target_pic) = if self.attacker_is_player {
+        let (attacker_pic, target_pic) = if let Some((attacker,target))=self.doubles {
+            let ranks=[30,40,20,50];(ranks[attacker],ranks[target])
+        } else if self.attacker_is_player {
             (PLAYER_PIC_SUBPRIORITY, FOE_PIC_SUBPRIORITY)
         } else {
             (FOE_PIC_SUBPRIORITY, PLAYER_PIC_SUBPRIORITY)
@@ -5650,7 +5673,7 @@ impl<'a> MoveAnim<'a> {
             // side, args[2] again when args[3] is set) and args[4] the calls.
             "gSlideMonToOffsetSpriteTemplate" => {
                 let side = if arg(0) == ANIM_ATTACKER { ANIM_ATTACKER } else { ANIM_TARGET };
-                let foe_battler = (side == ANIM_TARGET) == self.attacker_is_player;
+                let foe_battler = self.battler_slot_of(side)%2==1;
                 let (mut dx, mut dy) = (arg(1), arg(2));
                 if foe_battler {
                     dx = -dx;
@@ -5801,7 +5824,7 @@ impl<'a> MoveAnim<'a> {
                 let y = if h >= 4 { self.random() % (h / 4) } else { 0 };
                 let x = if self.random() & 1 != 0 { -x } else { x };
                 let y = if self.random() & 1 != 0 { -y } else { y };
-                let is_player = (side == ANIM_TARGET) == self.attacker_is_player;
+                let is_player = self.battler_slot_of(side)%2==0;
                 let jitter = (
                     x as i16,
                     (if is_player { y - 16 } else { y }) as i16,
@@ -5882,7 +5905,7 @@ impl<'a> MoveAnim<'a> {
             // the port carries as its anchor's x2/y2 (`Lunge`'s channel).
             "gSlideMonToOffsetAndBackSpriteTemplate" => {
                 let side = if arg(0) == ANIM_ATTACKER { ANIM_ATTACKER } else { ANIM_TARGET };
-                let foe_battler = (side == ANIM_TARGET) == self.attacker_is_player;
+                let foe_battler = self.battler_slot_of(side)%2==1;
                 let (mut dx, mut dy) = (arg(1), arg(2));
                 if foe_battler {
                     dx = -dx;
@@ -7815,7 +7838,7 @@ mod tests {
         let d = db(r#"{"E":[["createsprite","gStringWrapSpriteTemplate",1,2,6,10],
                               ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
-        a.species = ["CHARMANDER".to_string(), "SQUIRTLE".to_string()];
+        a.species[0] = "CHARMANDER".into(); a.species[1] = "SQUIRTLE".into();
         // The expected placement, through the same helpers the machine uses:
         // `SetAverageBattlerPositions(target, 0, …)` is the target's *centre*,
         // and the sprite renders from its picture-offset origin.
@@ -10005,7 +10028,7 @@ mod tests {
         // The scene's own battle: a Lv5 CHARMANDER against the rival's
         // SQUIRTLE, whose picture offsets place the anchors at (72, 98) and
         // (176, 52) — the two coordinates the ROM's own needle dump carries.
-        a.species = ["CHARMANDER".to_string(), "SQUIRTLE".to_string()];
+        a.species[0] = "CHARMANDER".into(); a.species[1] = "SQUIRTLE".into();
         let mut path = Vec::new();
         for _ in 0..25 {
             a.tick();
@@ -10824,7 +10847,7 @@ mod tests {
             r#"{{"E":[{s},["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}"#
         ));
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
-        a.species = ["CHARMANDER".to_string(), "SQUIRTLE".to_string()];
+        a.species[0] = "CHARMANDER".into(); a.species[1] = "SQUIRTLE".into();
         let mut path = Vec::new();
         let mut up = None;
         for _ in 0..44 {
@@ -10939,7 +10962,7 @@ mod tests {
             r#"{{"E":[{s},["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}"#
         ));
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
-        a.species = ["CHARMANDER".to_string(), "SQUIRTLE".to_string()];
+        a.species[0] = "CHARMANDER".into(); a.species[1] = "SQUIRTLE".into();
         let target = (
             a.anchor(ANIM_TARGET).coord_x(),
             a.pic_offset_y_side(ANIM_TARGET),
@@ -11401,5 +11424,41 @@ mod tests {
             ],
             "SOUND_PAN_ATTACKER / SOUND_PAN_TARGET resolve the other way round"
         );
+    }
+}
+
+#[cfg(test)]
+mod doubles_layout_tests {
+    use super::*;
+    fn script(commands:serde_json::Value)->MoveAnimsDb {
+        serde_json::from_value(serde_json::json!({"moves":{"TEST":{"id":1,"entry":"E"}},"labels":{"E":commands}})).unwrap()
+    }
+    #[test]
+    fn all_sixteen_actor_target_pairs_have_independent_anchors() {
+        let db=script(serde_json::json!([["invisible",1],["delay",2],["end"]]));
+        let centers=[(32,80),(200,40),(90,88),(152,32)];
+        for attacker in 0..4 {for target in 0..4 {
+            let mut anim=MoveAnim::new(&db,"TEST",attacker%2==0,target%2==0,0).unwrap();
+            anim.set_doubles(attacker,target,std::array::from_fn(|_|"CHARMANDER".into()));
+            for (side,id) in [(0,attacker),(1,target),(2,attacker^2),(3,target^2)] {
+                assert_eq!((anim.anchor(side).x,anim.anchor(side).y),centers[id]);
+            }
+            anim.tick();
+            for id in 0..4 {assert_eq!(anim.battler_draw_state(id).2,id==target,"attacker {attacker},target {target},id {id}");}
+        }}
+    }
+    #[test]
+    fn right_partner_shake_and_palette_selection_use_actual_ids() {
+        let db=script(serde_json::json!([["createvisualtask","AnimTask_ShakeMon",2,2,3,0,3,1],["waitforvisualfinish"],["end"]]));
+        let mut anim=MoveAnim::new(&db,"TEST",true,false,0).unwrap();
+        anim.set_doubles(0,3,std::array::from_fn(|_|"CHARMANDER".into()));
+        let mut moved=false;
+        for _ in 0..25 {anim.tick();let state=anim.battler_draw_state(2);moved|=state.0!=0;assert_eq!(anim.battler_draw_state(0).0,0);}
+        assert!(moved);assert_eq!(anim.battler_draw_state(2).0,0);
+        anim.palette_fade=Some(ScriptFade::begin(F_PAL_ATTACKER|F_PAL_DEF_PARTNER,0,8,8,0,false,true));
+        let fade=anim.script_fade().unwrap();
+        assert_eq!(fade.mask,(1<<16)|(1<<17));
+        assert_eq!(anim.shake_slot(ShakeKind::Mon2,5),Some(2));
+        assert_eq!(anim.shake_slot(ShakeKind::Mon2,7),Some(3));
     }
 }

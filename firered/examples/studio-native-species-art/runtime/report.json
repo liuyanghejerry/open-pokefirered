@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "actual_codex": true,
+  "manual_refinement": true,
+  "scope": "Final native binding workspace compiled: exact custom front/icon frames, original native restored back bytes, all Unown personality paths use explicit bound art."
+}

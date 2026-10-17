@@ -1,0 +1,3085 @@
+{
+  "id": "00fdc732dd1a4e6fbd3e90d972c48d78",
+  "kind": "codex",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1792094745,
+  "error": null,
+  "usage": {
+    "input_tokens": 216322,
+    "cached_input_tokens": 139648,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 6428,
+    "reasoning_output_tokens": 52
+  },
+  "plan": {
+    "summary": "保留未保存时间线的其他内容，更新职员页、指定镜头及结尾等待，并启用时间线。",
+    "operations": [
+      {
+        "tool": "credits.replace",
+        "target": "overview",
+        "args_json": "{\"pages\":[{\"title\":\"\\n\\nDirector\\n\\n\\n\\n\",\"names\":\"\\n\\n\\nALICE\\n\\n\\n\",\"id\":\"native_000\"},{\"title\":\"\\nArt Director\\n\\nBattle Director\\n\\n\\n\",\"names\":\"\\n\\nKen Sugimori\\n\\nShigeki Morimoto\\n\\n\",\"id\":\"native_001\"},{\"title\":\"Program Leader\\n\\nPlanning Leader\\n\\nGraphic Design Leader\\n\\n\",\"names\":\"\\nTetsuya Watanabe\\n\\nKoji Nishino\\n\\nTakao Unno\\n\",\"id\":\"native_002\"},{\"title\":\"Programmers\\n\\n\\n\\n\\n\",\"names\":\"\\nHiroyuki Nakamura\\nMasao Taya\\nSatoshi Nohara\\nMiyuki Iwasawa\\nDaisuke Goto\\n\",\"id\":\"native_003\"},{\"title\":\"System Programmers\\n\\n\\n\\n\\n\\n\",\"names\":\"\\nTetsuya Watanabe\\nAkito Mori\\nHisashi Sogabe\\nSousuke Tamada\\n\\n\",\"id\":\"native_004\"},{\"title\":\"Graphic Designers\\n\\n\\n\\n\\n\\n\",\"names\":\"\\nTakao Unno\\nAsuka Iwashita\\nKanako Eo\\nHiroki Fuchino\\n\\n\",\"id\":\"native_005\"},{\"title\":\"\\nGraphic Designers\\n\\n\\n\\n\\n\",\"names\":\"\\n\\nKen Sugimori\\nHironobu Yoshida\\n\\n\\n\",\"id\":\"native_006\"},{\"title\":\"\\nMusic Composition\\n\\n\\n\\n\\n\",\"names\":\"\\n\\nGo Ichinose\\nJunichi Masuda\\n\\n\\n\",\"id\":\"native_007\"},{\"title\":\"\\n\\nSound Effects\\n\\n\\n\\n\",\"names\":\"\\n\\n\\nGo Ichinose\\n\\n\\n\",\"id\":\"native_008\"},{\"title\":\"\\nGame Designers\\n\\n\\n\\n\\n\",\"names\":\"\\n\\nJunichi Masuda\\nKoji Nishino\\nTetsuji Ohta\\n\\n\",\"id\":\"native_009\"},{\"title\":\"\\nGame Designers\\n\\n\\n\\n\\n\",\"names\":\"\\n\\nHitomi Sato\\nShigeru Ohmori\\nTadashi Takahashi\\n\\n\",\"id\":\"native_010\"},{\"title\":\"\\nGame Scenario\\n\\n\\n\\n\\n\",\"names\":\"\\n\\nHitomi Sato\\nSatoshi Tajiri\\n\\n\\n\",\"id\":\"native_011\"},{\"title\":\"\\nScript Designer\\n\\nMap Designer\\n\\n\\n\",\"names\":\"\\n\\nSatoshi Nohara\\n\\nShigeru Ohmori\\n\\n\",\"id\":\"native_012\"},{\"title\":\"\\nParametric Designers\\n\\n\\n\\n\\n\",\"names\":\"\\n\\nKoji Nishino\\nTetsuji Ohta\\nShigeki Morimoto\\n\\n\",\"id\":\"native_013\"},{\"title\":\"\\n\\nPOKéDEX Text\\n\\n\\n\\n\",\"names\":\"\\n\\n\\nKenji Matsushima\\n\\n\\n\",\"id\":\"native_014\"},{\"title\":\"POKéMON Designers\\n\\n\\n\\n\\n\\n\",\"names\":\"\\nKen Sugimori\\nMotofumi Fujiwara\\nShigeki Morimoto\\nHironobu Yoshida\\n\\n\",\"id\":\"native_015\"},{\"title\":\"POKéMON Designers\\n\\n\\n\\n\\n\\n\",\"names\":\"\\nSatoshi Ohta\\nAsuka Iwashita\\nTakao Unno\\nKanako Eo\\nAimi Tomita\\n\",\"id\":\"native_016\"},{\"title\":\"POKéMON Designers\\n\\n\\n\\n\\n\\n\",\"names\":\"\\nAtsuko Nishida\\nMuneo Saito\\nRena Yoshikawa\\nJun Okutani\\n\\n\",\"id\":\"native_017\"},{\"title\":\"Supporting Programmers\\n\\n\\n\\n\",\"names\":\"\\nTeruyuki Yoshioka\\nTakao Nakano\\n\\nSatoshi Mitsuhara\\nDaisuke Hoshino\\n\",\"id\":\"native_018\"},{\"title\":\"\\n\\nNCL Product Testing\\n\\n\\n\\n\",\"names\":\"\\n\\n\\nNCL Super Mario Club\\n\\n\\n\",\"id\":\"native_019\"},{\"title\":\"Special Thanks\\n\\n\\n\\n\\n\\n\",\"names\":\"\\nHiro Nakamura\\nHiroyuki Uesugi\\nTeruki Murakawa\\n\\nKazuya Suyama\\n\",\"id\":\"native_020\"},{\"title\":\"Special Thanks\\n\\n\\n\\n\\n\\n\",\"names\":\"\\nKenji Tominaga\\n\\nKenjiro Ito\\nTomotaka Komura\\nMichiko Takizawa\\n\",\"id\":\"native_021\"},{\"title\":\"Special Thanks\\n\\n\\n\\n\\n\\n\",\"names\":\"\\nMakiko Takada\\nMikiko Ohashi\\nShusaku Egami\\nTakanao Kondo\\nRui Kawaguchi\\n\",\"id\":\"native_022\"},{\"title\":\"\\n\\nBraille Code Check\\n\\n\\n\\n\",\"names\":\"\\n\\n\\nJapan Braille Library\\n\\n\\n\",\"id\":\"native_023\"},{\"title\":\"Information Supervisors\\n\\n\\n\\n\\n\\n\",\"names\":\"\\nHiroki Enomoto\\nKazuyuki Terada\\nYuri Sakurai\\nYumi Funasaka\\nNaoko Yanase\\n\",\"id\":\"native_024\"},{\"title\":\"Coordinators\\n\\n\\n\\n\\n\\n\",\"names\":\"\\nAzusa Tajima\\nAkira Kinashi\\nKazuki Yoshihara\\n\\nRetsuji Nomoto\\n\",\"id\":\"native_025\"},{\"title\":\"\\nTask Managers\\n\\n\\n\\n\\n\",\"names\":\"\\n\\nHitoshi Yamagami\\nGakuji Nomoto\\n\\n\\n\",\"id\":\"native_026\"},{\"title\":\"\\nProducers\\n\\n\\n\\n\\n\",\"names\":\"\\n\\nHiroyuki Jinnai\\nTakehiro Izushi\\nHiroaki Tsuru\\n\\n\",\"id\":\"native_027\"},{\"title\":\"\\n\\nExecutive Director\\n\\n\\n\\n\",\"names\":\"\\n\\n\\nSatoshi Tajiri\\n\\n\\n\",\"id\":\"native_028\"},{\"title\":\"\\n\\nExecutive Producer\\n\\n\\n\\n\",\"names\":\"\\n\\n\\nSatoru Iwata\\n\\n\\n\",\"id\":\"native_029\"},{\"title\":\"\\n\\nExecutive Producer\\n\\n\\n\\n\",\"names\":\"\\n\\n\\nTsunekaz Ishihara\\n\\n\\n\",\"id\":\"native_030\"},{\"title\":\"\\nEnglish Version Coordinators\\n\\n\\n\\n\\n\",\"names\":\"\\n\\nHiro Nakamura\\nSeth McMahill\\n\\n\\n\",\"id\":\"native_031\"},{\"title\":\"\\nTranslator\\n\\nText Editor\\n\\n\\n\",\"names\":\"\\n\\nNob Ogasawara\\n\\nTeresa Lillygren\\n\\n\",\"id\":\"native_032\"},{\"title\":\"Programmers\\n\\n\\n\\n\\n\\n\",\"names\":\"\\nTeruki Murakawa\\nSouichi Yamamoto\\nYuichiro Ito\\nAkira Kinashi\\n\\n\",\"id\":\"native_033\"},{\"title\":\"\\nEnvironment & Tool Programmers\\n\\n\\n\\n\\n\",\"names\":\"\\n\\nTeruki Murakawa\\nSouichi Yamamoto\\nKimiko Nakamichi\\n\\n\",\"id\":\"native_034\"},{\"title\":\"NOA Product Testing\\n\\n\\n\\n\\n\\n\",\"names\":\"\\nThomas Hertzog\\nKathy Huguenard\\nMika Kurosawa\\n\\n\\n\",\"id\":\"native_035\"},{\"title\":\"Braille Code Check\\n\\n\\n\\n\\n\\n\",\"names\":\"\\nNational Federation\\n{CLEAR_TO 0x13}of the Blind\\nPatricia A. Maurer\\nJapan Braille Library\\nEuropean Blind Union\\n\",\"id\":\"native_036\"},{\"title\":\"\\nBraille Code Check\\n\\n\\n\\n\\n\",\"names\":\"\\n\\nNational Information Library\\n{CLEAR_TO 0x2D}Service\\nMargaret Campion\\n\\n\",\"id\":\"native_037\"},{\"title\":\"Special Thanks\\n\\n\\n\\n\\n\\n\",\"names\":\"\\nTakehiro Izushi\\nMotoyasu Tojima\\nHitoshi Yamagami\\nHiroyuki Uesugi\\n\\n\",\"id\":\"native_038\"},{\"title\":\"Special Thanks\\n\\n\\n\\n\\n\\n\",\"names\":\"\\nNicola Pratt-Barlow\\nShellie Dow\\nAnthony Howitt\\nNaoko Saeki\\nKyoko Onishi\\n\",\"id\":\"native_039\"},{\"title\":\"\\nBraille Code Check\\n\\n\\n\\n\\n\",\"names\":\"\\n\\nThe Royal New Zealand\\nFoundation of the Blind\\nGreg Moran\\n\\n\",\"id\":\"native_040\"},{\"id\":\"studio_team\",\"title\":\"Studio Team\",\"names\":\"\\nBOB\"}]}"
+      },
+      {
+        "tool": "credits.timeline",
+        "target": "overview",
+        "args_json": "{\"enabled\":true,\"commands\":[{\"kind\":\"map\",\"map\":\"Route23\",\"x\":12,\"y\":106,\"dx\":0,\"dy\":1,\"pan_frames\":1280,\"avatar\":\"player\",\"ground\":\"city\",\"ground_speed\":1,\"avatar_x\":208,\"avatar_y\":80,\"avatar_motion\":\"enter_right\",\"duration\":16,\"fade_in\":16,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_000\",\"duration\":300,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_001\",\"duration\":300,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_002\",\"duration\":300,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"wait\",\"duration\":60,\"button\":false,\"clear_text\":true},{\"kind\":\"map\",\"map\":\"ViridianCity\",\"x\":30,\"y\":34,\"dx\":0,\"dy\":-1,\"pan_frames\":1280,\"avatar\":\"player\",\"ground\":\"city\",\"ground_speed\":1,\"avatar_x\":208,\"avatar_y\":80,\"avatar_motion\":\"none\",\"duration\":1,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_003\",\"duration\":211,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_004\",\"duration\":211,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_005\",\"duration\":211,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"map\",\"map\":\"PewterCity\",\"x\":20,\"y\":26,\"dx\":0,\"dy\":-1,\"pan_frames\":1280,\"avatar\":\"player\",\"ground\":\"city\",\"ground_speed\":1,\"avatar_x\":208,\"avatar_y\":80,\"avatar_motion\":\"none\",\"duration\":1,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_006\",\"duration\":211,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_007\",\"duration\":210,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_008\",\"duration\":210,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"charizard_1\",\"backdrop\":\"ring\",\"x\":120,\"y\":40,\"scale_from\":120,\"scale_to\":100,\"ring_from\":1600,\"ring_to\":1600,\"ring_y\":80,\"duration\":40,\"fade_in\":16,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"charizard_1\",\"backdrop\":\"ring\",\"x\":120,\"y\":40,\"scale_from\":100,\"scale_to\":100,\"ring_from\":1600,\"ring_to\":1600,\"ring_y\":80,\"duration\":8,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"charizard_2\",\"backdrop\":\"ring\",\"x\":120,\"y\":24,\"scale_from\":100,\"scale_to\":100,\"ring_from\":1600,\"ring_to\":1600,\"ring_y\":80,\"duration\":4,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"charizard_2\",\"backdrop\":\"ring\",\"x\":120,\"y\":24,\"scale_from\":100,\"scale_to\":100,\"ring_from\":1600,\"ring_to\":100,\"ring_y\":80,\"duration\":16,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"charizard_2\",\"backdrop\":\"ring\",\"x\":120,\"y\":24,\"scale_from\":100,\"scale_to\":100,\"ring_from\":100,\"ring_to\":100,\"ring_y\":80,\"duration\":32,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"charizard_2\",\"backdrop\":\"ball\",\"x\":120,\"y\":24,\"scale_from\":100,\"scale_to\":100,\"ring_from\":100,\"ring_to\":100,\"ring_y\":80,\"duration\":128,\"fade_in\":0,\"fade_out\":16},{\"kind\":\"map\",\"map\":\"CeruleanCity\",\"x\":8,\"y\":6,\"dx\":1,\"dy\":1,\"pan_frames\":1280,\"avatar\":\"player\",\"ground\":\"dirt\",\"ground_speed\":1,\"avatar_x\":208,\"avatar_y\":80,\"avatar_motion\":\"none\",\"duration\":16,\"fade_in\":16,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_009\",\"duration\":211,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_010\",\"duration\":210,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_011\",\"duration\":210,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"map\",\"map\":\"Route25\",\"x\":25,\"y\":6,\"dx\":1,\"dy\":0,\"pan_frames\":1280,\"avatar\":\"player\",\"ground\":\"dirt\",\"ground_speed\":1,\"avatar_x\":208,\"avatar_y\":80,\"avatar_motion\":\"none\",\"duration\":16,\"fade_in\":16,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_012\",\"duration\":211,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_013\",\"duration\":210,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_014\",\"duration\":210,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"map\",\"map\":\"VermilionCity\",\"x\":9,\"y\":7,\"dx\":1,\"dy\":1,\"pan_frames\":1280,\"avatar\":\"player\",\"ground\":\"dirt\",\"ground_speed\":1,\"avatar_x\":208,\"avatar_y\":80,\"avatar_motion\":\"none\",\"duration\":16,\"fade_in\":16,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_015\",\"duration\":211,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_016\",\"duration\":210,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_017\",\"duration\":210,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"venusaur_1\",\"backdrop\":\"ring\",\"x\":120,\"y\":40,\"scale_from\":100,\"scale_to\":100,\"ring_from\":1600,\"ring_to\":1600,\"ring_y\":80,\"duration\":40,\"fade_in\":16,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"venusaur_1\",\"backdrop\":\"ring\",\"x\":120,\"y\":40,\"scale_from\":100,\"scale_to\":100,\"ring_from\":1600,\"ring_to\":1600,\"ring_y\":80,\"duration\":8,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"venusaur_2\",\"backdrop\":\"ring\",\"x\":120,\"y\":24,\"scale_from\":100,\"scale_to\":100,\"ring_from\":1600,\"ring_to\":1600,\"ring_y\":80,\"duration\":4,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"venusaur_2\",\"backdrop\":\"ring\",\"x\":120,\"y\":24,\"scale_from\":100,\"scale_to\":100,\"ring_from\":1600,\"ring_to\":100,\"ring_y\":80,\"duration\":16,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"venusaur_2\",\"backdrop\":\"ring\",\"x\":120,\"y\":24,\"scale_from\":100,\"scale_to\":100,\"ring_from\":100,\"ring_to\":100,\"ring_y\":80,\"duration\":32,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"venusaur_2\",\"backdrop\":\"ball\",\"x\":120,\"y\":24,\"scale_from\":100,\"scale_to\":100,\"ring_from\":100,\"ring_to\":100,\"ring_y\":80,\"duration\":128,\"fade_in\":0,\"fade_out\":16},{\"kind\":\"map\",\"map\":\"Route10\",\"x\":11,\"y\":68,\"dx\":0,\"dy\":1,\"pan_frames\":1280,\"avatar\":\"player\",\"ground\":\"city\",\"ground_speed\":1,\"avatar_x\":208,\"avatar_y\":80,\"avatar_motion\":\"none\",\"duration\":16,\"fade_in\":16,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_018\",\"duration\":211,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_019\",\"duration\":210,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_020\",\"duration\":210,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"map\",\"map\":\"CeladonCity\",\"x\":48,\"y\":16,\"dx\":-1,\"dy\":0,\"pan_frames\":1280,\"avatar\":\"player\",\"ground\":\"city\",\"ground_speed\":1,\"avatar_x\":208,\"avatar_y\":80,\"avatar_motion\":\"none\",\"duration\":16,\"fade_in\":16,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_021\",\"duration\":221,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_022\",\"duration\":221,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_023\",\"duration\":221,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_024\",\"duration\":221,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"wait\",\"duration\":51,\"button\":false,\"clear_text\":true},{\"kind\":\"map\",\"map\":\"SaffronCity\",\"x\":39,\"y\":5,\"dx\":0,\"dy\":1,\"pan_frames\":1280,\"avatar\":\"player\",\"ground\":\"city\",\"ground_speed\":1,\"avatar_x\":208,\"avatar_y\":80,\"avatar_motion\":\"none\",\"duration\":16,\"fade_in\":16,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_025\",\"duration\":211,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_026\",\"duration\":210,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_027\",\"duration\":210,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"blastoise_1\",\"backdrop\":\"ring\",\"x\":120,\"y\":40,\"scale_from\":100,\"scale_to\":100,\"ring_from\":1600,\"ring_to\":1600,\"ring_y\":80,\"duration\":40,\"fade_in\":16,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"blastoise_1\",\"backdrop\":\"ring\",\"x\":120,\"y\":40,\"scale_from\":100,\"scale_to\":100,\"ring_from\":1600,\"ring_to\":1600,\"ring_y\":80,\"duration\":8,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"blastoise_2\",\"backdrop\":\"ring\",\"x\":120,\"y\":24,\"scale_from\":100,\"scale_to\":100,\"ring_from\":1600,\"ring_to\":1600,\"ring_y\":80,\"duration\":4,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"blastoise_2\",\"backdrop\":\"ring\",\"x\":120,\"y\":24,\"scale_from\":100,\"scale_to\":100,\"ring_from\":1600,\"ring_to\":100,\"ring_y\":80,\"duration\":16,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"blastoise_2\",\"backdrop\":\"ring\",\"x\":120,\"y\":24,\"scale_from\":100,\"scale_to\":100,\"ring_from\":100,\"ring_to\":100,\"ring_y\":80,\"duration\":32,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"blastoise_2\",\"backdrop\":\"ball\",\"x\":120,\"y\":24,\"scale_from\":100,\"scale_to\":100,\"ring_from\":100,\"ring_to\":100,\"ring_y\":80,\"duration\":128,\"fade_in\":0,\"fade_out\":16},{\"kind\":\"map\",\"map\":\"Route17\",\"x\":7,\"y\":43,\"dx\":0,\"dy\":1,\"pan_frames\":1280,\"avatar\":\"rival\",\"ground\":\"grass\",\"ground_speed\":0,\"avatar_x\":208,\"avatar_y\":80,\"avatar_motion\":\"enter_bottom\",\"duration\":16,\"fade_in\":16,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_028\",\"duration\":331,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_029\",\"duration\":331,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_030\",\"duration\":331,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"map\",\"map\":\"FuchsiaCity\",\"x\":28,\"y\":5,\"dx\":0,\"dy\":1,\"pan_frames\":1280,\"avatar\":\"rival\",\"ground\":\"grass\",\"ground_speed\":0,\"avatar_x\":208,\"avatar_y\":80,\"avatar_motion\":\"none\",\"duration\":16,\"fade_in\":16,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_031\",\"duration\":221,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_032\",\"duration\":221,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_033\",\"duration\":221,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_034\",\"duration\":221,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"wait\",\"duration\":52,\"button\":false,\"clear_text\":true},{\"kind\":\"map\",\"map\":\"CinnabarIsland\",\"x\":13,\"y\":17,\"dx\":0,\"dy\":-1,\"pan_frames\":1280,\"avatar\":\"rival\",\"ground\":\"grass\",\"ground_speed\":0,\"avatar_x\":208,\"avatar_y\":80,\"avatar_motion\":\"none\",\"duration\":16,\"fade_in\":16,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_035\",\"duration\":210,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_036\",\"duration\":211,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"pikachu_1\",\"backdrop\":\"ring\",\"x\":120,\"y\":40,\"scale_from\":100,\"scale_to\":100,\"ring_from\":1600,\"ring_to\":1600,\"ring_y\":80,\"duration\":40,\"fade_in\":16,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"pikachu_1\",\"backdrop\":\"ring\",\"x\":120,\"y\":40,\"scale_from\":100,\"scale_to\":100,\"ring_from\":1600,\"ring_to\":1600,\"ring_y\":80,\"duration\":8,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"pikachu_2\",\"backdrop\":\"ring\",\"x\":120,\"y\":24,\"scale_from\":100,\"scale_to\":100,\"ring_from\":1600,\"ring_to\":1600,\"ring_y\":80,\"duration\":4,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"pikachu_2\",\"backdrop\":\"ring\",\"x\":120,\"y\":24,\"scale_from\":100,\"scale_to\":100,\"ring_from\":1600,\"ring_to\":100,\"ring_y\":80,\"duration\":16,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"pikachu_2\",\"backdrop\":\"ring\",\"x\":120,\"y\":24,\"scale_from\":100,\"scale_to\":100,\"ring_from\":100,\"ring_to\":100,\"ring_y\":80,\"duration\":32,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"mon\",\"sprite\":\"pikachu_2\",\"backdrop\":\"ball\",\"x\":120,\"y\":24,\"scale_from\":100,\"scale_to\":100,\"ring_from\":100,\"ring_to\":100,\"ring_y\":80,\"duration\":128,\"fade_in\":0,\"fade_out\":16},{\"kind\":\"map\",\"map\":\"Route21_North\",\"x\":8,\"y\":20,\"dx\":0,\"dy\":-1,\"pan_frames\":1280,\"avatar\":\"player\",\"ground\":\"grass\",\"ground_speed\":1,\"avatar_x\":208,\"avatar_y\":80,\"avatar_motion\":\"exit_left\",\"duration\":16,\"fade_in\":16,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_037\",\"duration\":221,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_040\",\"duration\":221,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_038\",\"duration\":221,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"staff\",\"page\":\"native_039\",\"duration\":221,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"wait\",\"duration\":52,\"button\":false,\"clear_text\":true},{\"kind\":\"staff\",\"page\":\"studio_team\",\"duration\":90,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"legacy\",\"page\":\"native_000\",\"duration\":60,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"closing\",\"screen\":\"copyright\",\"wait\":false,\"duration\":224,\"fade_in\":16,\"fade_out\":0},{\"kind\":\"closing\",\"screen\":\"the_end\",\"wait\":false,\"duration\":240,\"fade_in\":0,\"fade_out\":0},{\"kind\":\"wait\",\"duration\":0,\"button\":true,\"clear_text\":false}]}"
+      }
+    ],
+    "notes": [
+      "第一个镜头保留 y=106；其余未指定的指令、参数、页面标识和空行保持原值。",
+      "仅提出方案，未写入文件。"
+    ]
+  },
+  "proposal": {
+    "summary": "保留未保存时间线的其他内容，更新职员页、指定镜头及结尾等待，并启用时间线。",
+    "drafts": [
+      {
+        "table": "credits",
+        "id": "overview",
+        "value": {
+          "pages": [
+            {
+              "title": "\n\nDirector\n\n\n\n",
+              "names": "\n\n\nALICE\n\n\n",
+              "id": "native_000"
+            },
+            {
+              "title": "\nArt Director\n\nBattle Director\n\n\n",
+              "names": "\n\nKen Sugimori\n\nShigeki Morimoto\n\n",
+              "id": "native_001"
+            },
+            {
+              "title": "Program Leader\n\nPlanning Leader\n\nGraphic Design Leader\n\n",
+              "names": "\nTetsuya Watanabe\n\nKoji Nishino\n\nTakao Unno\n",
+              "id": "native_002"
+            },
+            {
+              "title": "Programmers\n\n\n\n\n",
+              "names": "\nHiroyuki Nakamura\nMasao Taya\nSatoshi Nohara\nMiyuki Iwasawa\nDaisuke Goto\n",
+              "id": "native_003"
+            },
+            {
+              "title": "System Programmers\n\n\n\n\n\n",
+              "names": "\nTetsuya Watanabe\nAkito Mori\nHisashi Sogabe\nSousuke Tamada\n\n",
+              "id": "native_004"
+            },
+            {
+              "title": "Graphic Designers\n\n\n\n\n\n",
+              "names": "\nTakao Unno\nAsuka Iwashita\nKanako Eo\nHiroki Fuchino\n\n",
+              "id": "native_005"
+            },
+            {
+              "title": "\nGraphic Designers\n\n\n\n\n",
+              "names": "\n\nKen Sugimori\nHironobu Yoshida\n\n\n",
+              "id": "native_006"
+            },
+            {
+              "title": "\nMusic Composition\n\n\n\n\n",
+              "names": "\n\nGo Ichinose\nJunichi Masuda\n\n\n",
+              "id": "native_007"
+            },
+            {
+              "title": "\n\nSound Effects\n\n\n\n",
+              "names": "\n\n\nGo Ichinose\n\n\n",
+              "id": "native_008"
+            },
+            {
+              "title": "\nGame Designers\n\n\n\n\n",
+              "names": "\n\nJunichi Masuda\nKoji Nishino\nTetsuji Ohta\n\n",
+              "id": "native_009"
+            },
+            {
+              "title": "\nGame Designers\n\n\n\n\n",
+              "names": "\n\nHitomi Sato\nShigeru Ohmori\nTadashi Takahashi\n\n",
+              "id": "native_010"
+            },
+            {
+              "title": "\nGame Scenario\n\n\n\n\n",
+              "names": "\n\nHitomi Sato\nSatoshi Tajiri\n\n\n",
+              "id": "native_011"
+            },
+            {
+              "title": "\nScript Designer\n\nMap Designer\n\n\n",
+              "names": "\n\nSatoshi Nohara\n\nShigeru Ohmori\n\n",
+              "id": "native_012"
+            },
+            {
+              "title": "\nParametric Designers\n\n\n\n\n",
+              "names": "\n\nKoji Nishino\nTetsuji Ohta\nShigeki Morimoto\n\n",
+              "id": "native_013"
+            },
+            {
+              "title": "\n\nPOKéDEX Text\n\n\n\n",
+              "names": "\n\n\nKenji Matsushima\n\n\n",
+              "id": "native_014"
+            },
+            {
+              "title": "POKéMON Designers\n\n\n\n\n\n",
+              "names": "\nKen Sugimori\nMotofumi Fujiwara\nShigeki Morimoto\nHironobu Yoshida\n\n",
+              "id": "native_015"
+            },
+            {
+              "title": "POKéMON Designers\n\n\n\n\n\n",
+              "names": "\nSatoshi Ohta\nAsuka Iwashita\nTakao Unno\nKanako Eo\nAimi Tomita\n",
+              "id": "native_016"
+            },
+            {
+              "title": "POKéMON Designers\n\n\n\n\n\n",
+              "names": "\nAtsuko Nishida\nMuneo Saito\nRena Yoshikawa\nJun Okutani\n\n",
+              "id": "native_017"
+            },
+            {
+              "title": "Supporting Programmers\n\n\n\n",
+              "names": "\nTeruyuki Yoshioka\nTakao Nakano\n\nSatoshi Mitsuhara\nDaisuke Hoshino\n",
+              "id": "native_018"
+            },
+            {
+              "title": "\n\nNCL Product Testing\n\n\n\n",
+              "names": "\n\n\nNCL Super Mario Club\n\n\n",
+              "id": "native_019"
+            },
+            {
+              "title": "Special Thanks\n\n\n\n\n\n",
+              "names": "\nHiro Nakamura\nHiroyuki Uesugi\nTeruki Murakawa\n\nKazuya Suyama\n",
+              "id": "native_020"
+            },
+            {
+              "title": "Special Thanks\n\n\n\n\n\n",
+              "names": "\nKenji Tominaga\n\nKenjiro Ito\nTomotaka Komura\nMichiko Takizawa\n",
+              "id": "native_021"
+            },
+            {
+              "title": "Special Thanks\n\n\n\n\n\n",
+              "names": "\nMakiko Takada\nMikiko Ohashi\nShusaku Egami\nTakanao Kondo\nRui Kawaguchi\n",
+              "id": "native_022"
+            },
+            {
+              "title": "\n\nBraille Code Check\n\n\n\n",
+              "names": "\n\n\nJapan Braille Library\n\n\n",
+              "id": "native_023"
+            },
+            {
+              "title": "Information Supervisors\n\n\n\n\n\n",
+              "names": "\nHiroki Enomoto\nKazuyuki Terada\nYuri Sakurai\nYumi Funasaka\nNaoko Yanase\n",
+              "id": "native_024"
+            },
+            {
+              "title": "Coordinators\n\n\n\n\n\n",
+              "names": "\nAzusa Tajima\nAkira Kinashi\nKazuki Yoshihara\n\nRetsuji Nomoto\n",
+              "id": "native_025"
+            },
+            {
+              "title": "\nTask Managers\n\n\n\n\n",
+              "names": "\n\nHitoshi Yamagami\nGakuji Nomoto\n\n\n",
+              "id": "native_026"
+            },
+            {
+              "title": "\nProducers\n\n\n\n\n",
+              "names": "\n\nHiroyuki Jinnai\nTakehiro Izushi\nHiroaki Tsuru\n\n",
+              "id": "native_027"
+            },
+            {
+              "title": "\n\nExecutive Director\n\n\n\n",
+              "names": "\n\n\nSatoshi Tajiri\n\n\n",
+              "id": "native_028"
+            },
+            {
+              "title": "\n\nExecutive Producer\n\n\n\n",
+              "names": "\n\n\nSatoru Iwata\n\n\n",
+              "id": "native_029"
+            },
+            {
+              "title": "\n\nExecutive Producer\n\n\n\n",
+              "names": "\n\n\nTsunekaz Ishihara\n\n\n",
+              "id": "native_030"
+            },
+            {
+              "title": "\nEnglish Version Coordinators\n\n\n\n\n",
+              "names": "\n\nHiro Nakamura\nSeth McMahill\n\n\n",
+              "id": "native_031"
+            },
+            {
+              "title": "\nTranslator\n\nText Editor\n\n\n",
+              "names": "\n\nNob Ogasawara\n\nTeresa Lillygren\n\n",
+              "id": "native_032"
+            },
+            {
+              "title": "Programmers\n\n\n\n\n\n",
+              "names": "\nTeruki Murakawa\nSouichi Yamamoto\nYuichiro Ito\nAkira Kinashi\n\n",
+              "id": "native_033"
+            },
+            {
+              "title": "\nEnvironment & Tool Programmers\n\n\n\n\n",
+              "names": "\n\nTeruki Murakawa\nSouichi Yamamoto\nKimiko Nakamichi\n\n",
+              "id": "native_034"
+            },
+            {
+              "title": "NOA Product Testing\n\n\n\n\n\n",
+              "names": "\nThomas Hertzog\nKathy Huguenard\nMika Kurosawa\n\n\n",
+              "id": "native_035"
+            },
+            {
+              "title": "Braille Code Check\n\n\n\n\n\n",
+              "names": "\nNational Federation\n{CLEAR_TO 0x13}of the Blind\nPatricia A. Maurer\nJapan Braille Library\nEuropean Blind Union\n",
+              "id": "native_036"
+            },
+            {
+              "title": "\nBraille Code Check\n\n\n\n\n",
+              "names": "\n\nNational Information Library\n{CLEAR_TO 0x2D}Service\nMargaret Campion\n\n",
+              "id": "native_037"
+            },
+            {
+              "title": "Special Thanks\n\n\n\n\n\n",
+              "names": "\nTakehiro Izushi\nMotoyasu Tojima\nHitoshi Yamagami\nHiroyuki Uesugi\n\n",
+              "id": "native_038"
+            },
+            {
+              "title": "Special Thanks\n\n\n\n\n\n",
+              "names": "\nNicola Pratt-Barlow\nShellie Dow\nAnthony Howitt\nNaoko Saeki\nKyoko Onishi\n",
+              "id": "native_039"
+            },
+            {
+              "title": "\nBraille Code Check\n\n\n\n\n",
+              "names": "\n\nThe Royal New Zealand\nFoundation of the Blind\nGreg Moran\n\n",
+              "id": "native_040"
+            },
+            {
+              "id": "studio_team",
+              "title": "Studio Team",
+              "names": "\nBOB"
+            }
+          ]
+        },
+        "revision": "3cf384ec73224cc6df7834616619e301c018f30af0c1a48797cfcc7207ddbbe1",
+        "before": {
+          "pages": [
+            {
+              "title": "\n\nDirector\n\n\n\n",
+              "names": "\n\n\nJunichi Masuda\n\n\n",
+              "id": "native_000"
+            },
+            {
+              "title": "\nArt Director\n\nBattle Director\n\n\n",
+              "names": "\n\nKen Sugimori\n\nShigeki Morimoto\n\n",
+              "id": "native_001"
+            },
+            {
+              "title": "Program Leader\n\nPlanning Leader\n\nGraphic Design Leader\n\n",
+              "names": "\nTetsuya Watanabe\n\nKoji Nishino\n\nTakao Unno\n",
+              "id": "native_002"
+            },
+            {
+              "title": "Programmers\n\n\n\n\n",
+              "names": "\nHiroyuki Nakamura\nMasao Taya\nSatoshi Nohara\nMiyuki Iwasawa\nDaisuke Goto\n",
+              "id": "native_003"
+            },
+            {
+              "title": "System Programmers\n\n\n\n\n\n",
+              "names": "\nTetsuya Watanabe\nAkito Mori\nHisashi Sogabe\nSousuke Tamada\n\n",
+              "id": "native_004"
+            },
+            {
+              "title": "Graphic Designers\n\n\n\n\n\n",
+              "names": "\nTakao Unno\nAsuka Iwashita\nKanako Eo\nHiroki Fuchino\n\n",
+              "id": "native_005"
+            },
+            {
+              "title": "\nGraphic Designers\n\n\n\n\n",
+              "names": "\n\nKen Sugimori\nHironobu Yoshida\n\n\n",
+              "id": "native_006"
+            },
+            {
+              "title": "\nMusic Composition\n\n\n\n\n",
+              "names": "\n\nGo Ichinose\nJunichi Masuda\n\n\n",
+              "id": "native_007"
+            },
+            {
+              "title": "\n\nSound Effects\n\n\n\n",
+              "names": "\n\n\nGo Ichinose\n\n\n",
+              "id": "native_008"
+            },
+            {
+              "title": "\nGame Designers\n\n\n\n\n",
+              "names": "\n\nJunichi Masuda\nKoji Nishino\nTetsuji Ohta\n\n",
+              "id": "native_009"
+            },
+            {
+              "title": "\nGame Designers\n\n\n\n\n",
+              "names": "\n\nHitomi Sato\nShigeru Ohmori\nTadashi Takahashi\n\n",
+              "id": "native_010"
+            },
+            {
+              "title": "\nGame Scenario\n\n\n\n\n",
+              "names": "\n\nHitomi Sato\nSatoshi Tajiri\n\n\n",
+              "id": "native_011"
+            },
+            {
+              "title": "\nScript Designer\n\nMap Designer\n\n\n",
+              "names": "\n\nSatoshi Nohara\n\nShigeru Ohmori\n\n",
+              "id": "native_012"
+            },
+            {
+              "title": "\nParametric Designers\n\n\n\n\n",
+              "names": "\n\nKoji Nishino\nTetsuji Ohta\nShigeki Morimoto\n\n",
+              "id": "native_013"
+            },
+            {
+              "title": "\n\nPOKéDEX Text\n\n\n\n",
+              "names": "\n\n\nKenji Matsushima\n\n\n",
+              "id": "native_014"
+            },
+            {
+              "title": "POKéMON Designers\n\n\n\n\n\n",
+              "names": "\nKen Sugimori\nMotofumi Fujiwara\nShigeki Morimoto\nHironobu Yoshida\n\n",
+              "id": "native_015"
+            },
+            {
+              "title": "POKéMON Designers\n\n\n\n\n\n",
+              "names": "\nSatoshi Ohta\nAsuka Iwashita\nTakao Unno\nKanako Eo\nAimi Tomita\n",
+              "id": "native_016"
+            },
+            {
+              "title": "POKéMON Designers\n\n\n\n\n\n",
+              "names": "\nAtsuko Nishida\nMuneo Saito\nRena Yoshikawa\nJun Okutani\n\n",
+              "id": "native_017"
+            },
+            {
+              "title": "Supporting Programmers\n\n\n\n",
+              "names": "\nTeruyuki Yoshioka\nTakao Nakano\n\nSatoshi Mitsuhara\nDaisuke Hoshino\n",
+              "id": "native_018"
+            },
+            {
+              "title": "\n\nNCL Product Testing\n\n\n\n",
+              "names": "\n\n\nNCL Super Mario Club\n\n\n",
+              "id": "native_019"
+            },
+            {
+              "title": "Special Thanks\n\n\n\n\n\n",
+              "names": "\nHiro Nakamura\nHiroyuki Uesugi\nTeruki Murakawa\n\nKazuya Suyama\n",
+              "id": "native_020"
+            },
+            {
+              "title": "Special Thanks\n\n\n\n\n\n",
+              "names": "\nKenji Tominaga\n\nKenjiro Ito\nTomotaka Komura\nMichiko Takizawa\n",
+              "id": "native_021"
+            },
+            {
+              "title": "Special Thanks\n\n\n\n\n\n",
+              "names": "\nMakiko Takada\nMikiko Ohashi\nShusaku Egami\nTakanao Kondo\nRui Kawaguchi\n",
+              "id": "native_022"
+            },
+            {
+              "title": "\n\nBraille Code Check\n\n\n\n",
+              "names": "\n\n\nJapan Braille Library\n\n\n",
+              "id": "native_023"
+            },
+            {
+              "title": "Information Supervisors\n\n\n\n\n\n",
+              "names": "\nHiroki Enomoto\nKazuyuki Terada\nYuri Sakurai\nYumi Funasaka\nNaoko Yanase\n",
+              "id": "native_024"
+            },
+            {
+              "title": "Coordinators\n\n\n\n\n\n",
+              "names": "\nAzusa Tajima\nAkira Kinashi\nKazuki Yoshihara\n\nRetsuji Nomoto\n",
+              "id": "native_025"
+            },
+            {
+              "title": "\nTask Managers\n\n\n\n\n",
+              "names": "\n\nHitoshi Yamagami\nGakuji Nomoto\n\n\n",
+              "id": "native_026"
+            },
+            {
+              "title": "\nProducers\n\n\n\n\n",
+              "names": "\n\nHiroyuki Jinnai\nTakehiro Izushi\nHiroaki Tsuru\n\n",
+              "id": "native_027"
+            },
+            {
+              "title": "\n\nExecutive Director\n\n\n\n",
+              "names": "\n\n\nSatoshi Tajiri\n\n\n",
+              "id": "native_028"
+            },
+            {
+              "title": "\n\nExecutive Producer\n\n\n\n",
+              "names": "\n\n\nSatoru Iwata\n\n\n",
+              "id": "native_029"
+            },
+            {
+              "title": "\n\nExecutive Producer\n\n\n\n",
+              "names": "\n\n\nTsunekaz Ishihara\n\n\n",
+              "id": "native_030"
+            },
+            {
+              "title": "\nEnglish Version Coordinators\n\n\n\n\n",
+              "names": "\n\nHiro Nakamura\nSeth McMahill\n\n\n",
+              "id": "native_031"
+            },
+            {
+              "title": "\nTranslator\n\nText Editor\n\n\n",
+              "names": "\n\nNob Ogasawara\n\nTeresa Lillygren\n\n",
+              "id": "native_032"
+            },
+            {
+              "title": "Programmers\n\n\n\n\n\n",
+              "names": "\nTeruki Murakawa\nSouichi Yamamoto\nYuichiro Ito\nAkira Kinashi\n\n",
+              "id": "native_033"
+            },
+            {
+              "title": "\nEnvironment & Tool Programmers\n\n\n\n\n",
+              "names": "\n\nTeruki Murakawa\nSouichi Yamamoto\nKimiko Nakamichi\n\n",
+              "id": "native_034"
+            },
+            {
+              "title": "NOA Product Testing\n\n\n\n\n\n",
+              "names": "\nThomas Hertzog\nKathy Huguenard\nMika Kurosawa\n\n\n",
+              "id": "native_035"
+            },
+            {
+              "title": "Braille Code Check\n\n\n\n\n\n",
+              "names": "\nNational Federation\n{CLEAR_TO 0x13}of the Blind\nPatricia A. Maurer\nJapan Braille Library\nEuropean Blind Union\n",
+              "id": "native_036"
+            },
+            {
+              "title": "\nBraille Code Check\n\n\n\n\n",
+              "names": "\n\nNational Information Library\n{CLEAR_TO 0x2D}Service\nMargaret Campion\n\n",
+              "id": "native_037"
+            },
+            {
+              "title": "Special Thanks\n\n\n\n\n\n",
+              "names": "\nTakehiro Izushi\nMotoyasu Tojima\nHitoshi Yamagami\nHiroyuki Uesugi\n\n",
+              "id": "native_038"
+            },
+            {
+              "title": "Special Thanks\n\n\n\n\n\n",
+              "names": "\nNicola Pratt-Barlow\nShellie Dow\nAnthony Howitt\nNaoko Saeki\nKyoko Onishi\n",
+              "id": "native_039"
+            },
+            {
+              "title": "\nBraille Code Check\n\n\n\n\n",
+              "names": "\n\nThe Royal New Zealand\nFoundation of the Blind\nGreg Moran\n\n",
+              "id": "native_040"
+            },
+            {
+              "title": "\n\nGraphic Designer\n\n\n\n",
+              "names": "\n\n\nAkira Kinashi\n\n\n",
+              "id": "native_041"
+            }
+          ]
+        }
+      },
+      {
+        "table": "credits-timeline",
+        "id": "overview",
+        "value": {
+          "enabled": true,
+          "commands": [
+            {
+              "kind": "map",
+              "map": "Route23",
+              "x": 12,
+              "y": 106,
+              "dx": 0,
+              "dy": 1,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "city",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "enter_right",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_000",
+              "duration": 300,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_001",
+              "duration": 300,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_002",
+              "duration": 300,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "wait",
+              "duration": 60,
+              "button": false,
+              "clear_text": true
+            },
+            {
+              "kind": "map",
+              "map": "ViridianCity",
+              "x": 30,
+              "y": 34,
+              "dx": 0,
+              "dy": -1,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "city",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 1,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_003",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_004",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_005",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "map",
+              "map": "PewterCity",
+              "x": 20,
+              "y": 26,
+              "dx": 0,
+              "dy": -1,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "city",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 1,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_006",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_007",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_008",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "charizard_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 120,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 40,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "charizard_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 8,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "charizard_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 4,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "charizard_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 16,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "charizard_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 32,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "charizard_2",
+              "backdrop": "ball",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 128,
+              "fade_in": 0,
+              "fade_out": 16
+            },
+            {
+              "kind": "map",
+              "map": "CeruleanCity",
+              "x": 8,
+              "y": 6,
+              "dx": 1,
+              "dy": 1,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "dirt",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_009",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_010",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_011",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "map",
+              "map": "Route25",
+              "x": 25,
+              "y": 6,
+              "dx": 1,
+              "dy": 0,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "dirt",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_012",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_013",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_014",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "map",
+              "map": "VermilionCity",
+              "x": 9,
+              "y": 7,
+              "dx": 1,
+              "dy": 1,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "dirt",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_015",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_016",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_017",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "venusaur_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 40,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "venusaur_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 8,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "venusaur_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 4,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "venusaur_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 16,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "venusaur_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 32,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "venusaur_2",
+              "backdrop": "ball",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 128,
+              "fade_in": 0,
+              "fade_out": 16
+            },
+            {
+              "kind": "map",
+              "map": "Route10",
+              "x": 11,
+              "y": 68,
+              "dx": 0,
+              "dy": 1,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "city",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_018",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_019",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_020",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "map",
+              "map": "CeladonCity",
+              "x": 48,
+              "y": 16,
+              "dx": -1,
+              "dy": 0,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "city",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_021",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_022",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_023",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_024",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "wait",
+              "duration": 51,
+              "button": false,
+              "clear_text": true
+            },
+            {
+              "kind": "map",
+              "map": "SaffronCity",
+              "x": 39,
+              "y": 5,
+              "dx": 0,
+              "dy": 1,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "city",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_025",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_026",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_027",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "blastoise_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 40,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "blastoise_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 8,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "blastoise_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 4,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "blastoise_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 16,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "blastoise_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 32,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "blastoise_2",
+              "backdrop": "ball",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 128,
+              "fade_in": 0,
+              "fade_out": 16
+            },
+            {
+              "kind": "map",
+              "map": "Route17",
+              "x": 7,
+              "y": 43,
+              "dx": 0,
+              "dy": 1,
+              "pan_frames": 1280,
+              "avatar": "rival",
+              "ground": "grass",
+              "ground_speed": 0,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "enter_bottom",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_028",
+              "duration": 331,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_029",
+              "duration": 331,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_030",
+              "duration": 331,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "map",
+              "map": "FuchsiaCity",
+              "x": 28,
+              "y": 5,
+              "dx": 0,
+              "dy": 1,
+              "pan_frames": 1280,
+              "avatar": "rival",
+              "ground": "grass",
+              "ground_speed": 0,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_031",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_032",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_033",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_034",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "wait",
+              "duration": 52,
+              "button": false,
+              "clear_text": true
+            },
+            {
+              "kind": "map",
+              "map": "CinnabarIsland",
+              "x": 13,
+              "y": 17,
+              "dx": 0,
+              "dy": -1,
+              "pan_frames": 1280,
+              "avatar": "rival",
+              "ground": "grass",
+              "ground_speed": 0,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_035",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_036",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "pikachu_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 40,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "pikachu_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 8,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "pikachu_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 4,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "pikachu_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 16,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "pikachu_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 32,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "pikachu_2",
+              "backdrop": "ball",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 128,
+              "fade_in": 0,
+              "fade_out": 16
+            },
+            {
+              "kind": "map",
+              "map": "Route21_North",
+              "x": 8,
+              "y": 20,
+              "dx": 0,
+              "dy": -1,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "grass",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "exit_left",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_037",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_040",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_038",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_039",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "wait",
+              "duration": 52,
+              "button": false,
+              "clear_text": true
+            },
+            {
+              "kind": "staff",
+              "page": "studio_team",
+              "duration": 90,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "legacy",
+              "page": "native_000",
+              "duration": 60,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "closing",
+              "screen": "copyright",
+              "wait": false,
+              "duration": 224,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "closing",
+              "screen": "the_end",
+              "wait": false,
+              "duration": 240,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "wait",
+              "duration": 0,
+              "button": true,
+              "clear_text": false
+            }
+          ]
+        },
+        "revision": "aad85aa8dae9a3ae0c1ac1f206f9e833238f443fdd9d7553971088766fb34b0c",
+        "choices": {
+          "legacy_timing": {
+            "page_frames": 150,
+            "copyright_frames": 224
+          },
+          "maps": [
+            "BattleColosseum_2P",
+            "BattleColosseum_4P",
+            "BirthIsland_Exterior",
+            "BirthIsland_Harbor",
+            "CeladonCity",
+            "CeladonCity_Condominiums_1F",
+            "CeladonCity_Condominiums_2F",
+            "CeladonCity_Condominiums_3F",
+            "CeladonCity_Condominiums_Roof",
+            "CeladonCity_Condominiums_RoofRoom",
+            "CeladonCity_DepartmentStore_1F",
+            "CeladonCity_DepartmentStore_2F",
+            "CeladonCity_DepartmentStore_3F",
+            "CeladonCity_DepartmentStore_4F",
+            "CeladonCity_DepartmentStore_5F",
+            "CeladonCity_DepartmentStore_Elevator",
+            "CeladonCity_DepartmentStore_Roof",
+            "CeladonCity_GameCorner",
+            "CeladonCity_GameCorner_PrizeRoom",
+            "CeladonCity_Gym",
+            "CeladonCity_Hotel",
+            "CeladonCity_House1",
+            "CeladonCity_PokemonCenter_1F",
+            "CeladonCity_PokemonCenter_2F",
+            "CeladonCity_Restaurant",
+            "CeruleanCave_1F",
+            "CeruleanCave_2F",
+            "CeruleanCave_B1F",
+            "CeruleanCity",
+            "CeruleanCity_BikeShop",
+            "CeruleanCity_Gym",
+            "CeruleanCity_House1",
+            "CeruleanCity_House2",
+            "CeruleanCity_House3",
+            "CeruleanCity_House4",
+            "CeruleanCity_House5",
+            "CeruleanCity_Mart",
+            "CeruleanCity_PokemonCenter_1F",
+            "CeruleanCity_PokemonCenter_2F",
+            "CinnabarIsland",
+            "CinnabarIsland_Gym",
+            "CinnabarIsland_Mart",
+            "CinnabarIsland_PokemonCenter_1F",
+            "CinnabarIsland_PokemonCenter_2F",
+            "CinnabarIsland_PokemonLab_Entrance",
+            "CinnabarIsland_PokemonLab_ExperimentRoom",
+            "CinnabarIsland_PokemonLab_Lounge",
+            "CinnabarIsland_PokemonLab_ResearchRoom",
+            "DiglettsCave_B1F",
+            "DiglettsCave_NorthEntrance",
+            "DiglettsCave_SouthEntrance",
+            "FiveIsland",
+            "FiveIsland_Harbor",
+            "FiveIsland_House1",
+            "FiveIsland_House2",
+            "FiveIsland_LostCave_Entrance",
+            "FiveIsland_LostCave_Room1",
+            "FiveIsland_LostCave_Room10",
+            "FiveIsland_LostCave_Room11",
+            "FiveIsland_LostCave_Room12",
+            "FiveIsland_LostCave_Room13",
+            "FiveIsland_LostCave_Room14",
+            "FiveIsland_LostCave_Room2",
+            "FiveIsland_LostCave_Room3",
+            "FiveIsland_LostCave_Room4",
+            "FiveIsland_LostCave_Room5",
+            "FiveIsland_LostCave_Room6",
+            "FiveIsland_LostCave_Room7",
+            "FiveIsland_LostCave_Room8",
+            "FiveIsland_LostCave_Room9",
+            "FiveIsland_Meadow",
+            "FiveIsland_MemorialPillar",
+            "FiveIsland_PokemonCenter_1F",
+            "FiveIsland_PokemonCenter_2F",
+            "FiveIsland_ResortGorgeous",
+            "FiveIsland_ResortGorgeous_House",
+            "FiveIsland_RocketWarehouse",
+            "FiveIsland_WaterLabyrinth",
+            "FourIsland",
+            "FourIsland_Harbor",
+            "FourIsland_House1",
+            "FourIsland_House2",
+            "FourIsland_IcefallCave_1F",
+            "FourIsland_IcefallCave_B1F",
+            "FourIsland_IcefallCave_Back",
+            "FourIsland_IcefallCave_Entrance",
+            "FourIsland_LoreleisHouse",
+            "FourIsland_Mart",
+            "FourIsland_PokemonCenter_1F",
+            "FourIsland_PokemonCenter_2F",
+            "FourIsland_PokemonDayCare",
+            "FuchsiaCity",
+            "FuchsiaCity_Gym",
+            "FuchsiaCity_House1",
+            "FuchsiaCity_House2",
+            "FuchsiaCity_House3",
+            "FuchsiaCity_Mart",
+            "FuchsiaCity_PokemonCenter_1F",
+            "FuchsiaCity_PokemonCenter_2F",
+            "FuchsiaCity_SafariZone_Entrance",
+            "FuchsiaCity_SafariZone_Office",
+            "FuchsiaCity_WardensHouse",
+            "IndigoPlateau_Exterior",
+            "IndigoPlateau_PokemonCenter_1F",
+            "IndigoPlateau_PokemonCenter_2F",
+            "LavenderTown",
+            "LavenderTown_House1",
+            "LavenderTown_House2",
+            "LavenderTown_Mart",
+            "LavenderTown_PokemonCenter_1F",
+            "LavenderTown_PokemonCenter_2F",
+            "LavenderTown_VolunteerPokemonHouse",
+            "MtEmber_Exterior",
+            "MtEmber_RubyPath_1F",
+            "MtEmber_RubyPath_B1F",
+            "MtEmber_RubyPath_B1F_Stairs",
+            "MtEmber_RubyPath_B2F",
+            "MtEmber_RubyPath_B2F_Stairs",
+            "MtEmber_RubyPath_B3F",
+            "MtEmber_RubyPath_B4F",
+            "MtEmber_RubyPath_B5F",
+            "MtEmber_Summit",
+            "MtEmber_SummitPath_1F",
+            "MtEmber_SummitPath_2F",
+            "MtEmber_SummitPath_3F",
+            "MtMoon_1F",
+            "MtMoon_B1F",
+            "MtMoon_B2F",
+            "NavelRock_1F",
+            "NavelRock_B1F",
+            "NavelRock_Base",
+            "NavelRock_BasePath_B10F",
+            "NavelRock_BasePath_B11F",
+            "NavelRock_BasePath_B1F",
+            "NavelRock_BasePath_B2F",
+            "NavelRock_BasePath_B3F",
+            "NavelRock_BasePath_B4F",
+            "NavelRock_BasePath_B5F",
+            "NavelRock_BasePath_B6F",
+            "NavelRock_BasePath_B7F",
+            "NavelRock_BasePath_B8F",
+            "NavelRock_BasePath_B9F",
+            "NavelRock_Exterior",
+            "NavelRock_Fork",
+            "NavelRock_Harbor",
+            "NavelRock_Summit",
+            "NavelRock_SummitPath_2F",
+            "NavelRock_SummitPath_3F",
+            "NavelRock_SummitPath_4F",
+            "NavelRock_SummitPath_5F",
+            "OneIsland",
+            "OneIsland_Harbor",
+            "OneIsland_House1",
+            "OneIsland_House2",
+            "OneIsland_KindleRoad",
+            "OneIsland_KindleRoad_EmberSpa",
+            "OneIsland_PokemonCenter_1F",
+            "OneIsland_PokemonCenter_2F",
+            "OneIsland_TreasureBeach",
+            "PalletTown",
+            "PalletTown_PlayersHouse_1F",
+            "PalletTown_PlayersHouse_2F",
+            "PalletTown_ProfessorOaksLab",
+            "PalletTown_RivalsHouse",
+            "PewterCity",
+            "PewterCity_Gym",
+            "PewterCity_House1",
+            "PewterCity_House2",
+            "PewterCity_Mart",
+            "PewterCity_Museum_1F",
+            "PewterCity_Museum_2F",
+            "PewterCity_PokemonCenter_1F",
+            "PewterCity_PokemonCenter_2F",
+            "PokemonLeague_AgathasRoom",
+            "PokemonLeague_BrunosRoom",
+            "PokemonLeague_ChampionsRoom",
+            "PokemonLeague_HallOfFame",
+            "PokemonLeague_LancesRoom",
+            "PokemonLeague_LoreleisRoom",
+            "PokemonMansion_1F",
+            "PokemonMansion_2F",
+            "PokemonMansion_3F",
+            "PokemonMansion_B1F",
+            "PokemonTower_1F",
+            "PokemonTower_2F",
+            "PokemonTower_3F",
+            "PokemonTower_4F",
+            "PokemonTower_5F",
+            "PokemonTower_6F",
+            "PokemonTower_7F",
+            "PowerPlant",
+            "Prototype_SeviiIsle_6",
+            "Prototype_SeviiIsle_7",
+            "Prototype_SeviiIsle_8",
+            "Prototype_SeviiIsle_9",
+            "RecordCorner",
+            "RockTunnel_1F",
+            "RockTunnel_B1F",
+            "RocketHideout_B1F",
+            "RocketHideout_B2F",
+            "RocketHideout_B3F",
+            "RocketHideout_B4F",
+            "RocketHideout_Elevator",
+            "Route1",
+            "Route10",
+            "Route10_PokemonCenter_1F",
+            "Route10_PokemonCenter_2F",
+            "Route11",
+            "Route11_EastEntrance_1F",
+            "Route11_EastEntrance_2F",
+            "Route12",
+            "Route12_FishingHouse",
+            "Route12_NorthEntrance_1F",
+            "Route12_NorthEntrance_2F",
+            "Route13",
+            "Route14",
+            "Route15",
+            "Route15_WestEntrance_1F",
+            "Route15_WestEntrance_2F",
+            "Route16",
+            "Route16_House",
+            "Route16_NorthEntrance_1F",
+            "Route16_NorthEntrance_2F",
+            "Route17",
+            "Route18",
+            "Route18_EastEntrance_1F",
+            "Route18_EastEntrance_2F",
+            "Route19",
+            "Route19_UnusedHouse",
+            "Route2",
+            "Route20",
+            "Route21_North",
+            "Route21_South",
+            "Route22",
+            "Route22_NorthEntrance",
+            "Route23",
+            "Route23_UnusedHouse",
+            "Route24",
+            "Route25",
+            "Route25_SeaCottage",
+            "Route2_EastBuilding",
+            "Route2_House",
+            "Route2_ViridianForest_NorthEntrance",
+            "Route2_ViridianForest_SouthEntrance",
+            "Route3",
+            "Route4",
+            "Route4_PokemonCenter_1F",
+            "Route4_PokemonCenter_2F",
+            "Route5",
+            "Route5_PokemonDayCare",
+            "Route5_SouthEntrance",
+            "Route6",
+            "Route6_NorthEntrance",
+            "Route6_UnusedHouse",
+            "Route7",
+            "Route7_EastEntrance",
+            "Route8",
+            "Route8_WestEntrance",
+            "Route9",
+            "SSAnne_1F_Corridor",
+            "SSAnne_1F_Room1",
+            "SSAnne_1F_Room2",
+            "SSAnne_1F_Room3",
+            "SSAnne_1F_Room4",
+            "SSAnne_1F_Room5",
+            "SSAnne_1F_Room6",
+            "SSAnne_1F_Room7",
+            "SSAnne_2F_Corridor",
+            "SSAnne_2F_Room1",
+            "SSAnne_2F_Room2",
+            "SSAnne_2F_Room3",
+            "SSAnne_2F_Room4",
+            "SSAnne_2F_Room5",
+            "SSAnne_2F_Room6",
+            "SSAnne_3F_Corridor",
+            "SSAnne_B1F_Corridor",
+            "SSAnne_B1F_Room1",
+            "SSAnne_B1F_Room2",
+            "SSAnne_B1F_Room3",
+            "SSAnne_B1F_Room4",
+            "SSAnne_B1F_Room5",
+            "SSAnne_CaptainsOffice",
+            "SSAnne_Deck",
+            "SSAnne_Exterior",
+            "SSAnne_Kitchen",
+            "SafariZone_Center",
+            "SafariZone_Center_RestHouse",
+            "SafariZone_East",
+            "SafariZone_East_RestHouse",
+            "SafariZone_North",
+            "SafariZone_North_RestHouse",
+            "SafariZone_SecretHouse",
+            "SafariZone_West",
+            "SafariZone_West_RestHouse",
+            "SaffronCity",
+            "SaffronCity_Connection",
+            "SaffronCity_CopycatsHouse_1F",
+            "SaffronCity_CopycatsHouse_2F",
+            "SaffronCity_Dojo",
+            "SaffronCity_Gym",
+            "SaffronCity_House",
+            "SaffronCity_Mart",
+            "SaffronCity_MrPsychicsHouse",
+            "SaffronCity_PokemonCenter_1F",
+            "SaffronCity_PokemonCenter_2F",
+            "SaffronCity_PokemonTrainerFanClub",
+            "SeafoamIslands_1F",
+            "SeafoamIslands_B1F",
+            "SeafoamIslands_B2F",
+            "SeafoamIslands_B3F",
+            "SeafoamIslands_B4F",
+            "SevenIsland",
+            "SevenIsland_Harbor",
+            "SevenIsland_House_Room1",
+            "SevenIsland_House_Room2",
+            "SevenIsland_Mart",
+            "SevenIsland_PokemonCenter_1F",
+            "SevenIsland_PokemonCenter_2F",
+            "SevenIsland_SevaultCanyon",
+            "SevenIsland_SevaultCanyon_Entrance",
+            "SevenIsland_SevaultCanyon_House",
+            "SevenIsland_SevaultCanyon_TanobyKey",
+            "SevenIsland_TanobyRuins",
+            "SevenIsland_TanobyRuins_DilfordChamber",
+            "SevenIsland_TanobyRuins_LiptooChamber",
+            "SevenIsland_TanobyRuins_MoneanChamber",
+            "SevenIsland_TanobyRuins_RixyChamber",
+            "SevenIsland_TanobyRuins_ScufibChamber",
+            "SevenIsland_TanobyRuins_ViapoisChamber",
+            "SevenIsland_TanobyRuins_WeepthChamber",
+            "SevenIsland_TrainerTower",
+            "SevenIsland_UnusedHouse",
+            "SilphCo_10F",
+            "SilphCo_11F",
+            "SilphCo_1F",
+            "SilphCo_2F",
+            "SilphCo_3F",
+            "SilphCo_4F",
+            "SilphCo_5F",
+            "SilphCo_6F",
+            "SilphCo_7F",
+            "SilphCo_8F",
+            "SilphCo_9F",
+            "SilphCo_Elevator",
+            "SixIsland",
+            "SixIsland_AlteringCave",
+            "SixIsland_DottedHole_1F",
+            "SixIsland_DottedHole_B1F",
+            "SixIsland_DottedHole_B2F",
+            "SixIsland_DottedHole_B3F",
+            "SixIsland_DottedHole_B4F",
+            "SixIsland_DottedHole_SapphireRoom",
+            "SixIsland_GreenPath",
+            "SixIsland_Harbor",
+            "SixIsland_House",
+            "SixIsland_Mart",
+            "SixIsland_OutcastIsland",
+            "SixIsland_PatternBush",
+            "SixIsland_PokemonCenter_1F",
+            "SixIsland_PokemonCenter_2F",
+            "SixIsland_RuinValley",
+            "SixIsland_WaterPath",
+            "SixIsland_WaterPath_House1",
+            "SixIsland_WaterPath_House2",
+            "ThreeIsland",
+            "ThreeIsland_BerryForest",
+            "ThreeIsland_BondBridge",
+            "ThreeIsland_DunsparceTunnel",
+            "ThreeIsland_Harbor",
+            "ThreeIsland_House1",
+            "ThreeIsland_House2",
+            "ThreeIsland_House3",
+            "ThreeIsland_House4",
+            "ThreeIsland_House5",
+            "ThreeIsland_Mart",
+            "ThreeIsland_PokemonCenter_1F",
+            "ThreeIsland_PokemonCenter_2F",
+            "ThreeIsland_Port",
+            "TradeCenter",
+            "TrainerTower_1F",
+            "TrainerTower_2F",
+            "TrainerTower_3F",
+            "TrainerTower_4F",
+            "TrainerTower_5F",
+            "TrainerTower_6F",
+            "TrainerTower_7F",
+            "TrainerTower_8F",
+            "TrainerTower_Elevator",
+            "TrainerTower_Lobby",
+            "TrainerTower_Roof",
+            "TwoIsland",
+            "TwoIsland_CapeBrink",
+            "TwoIsland_CapeBrink_House",
+            "TwoIsland_Harbor",
+            "TwoIsland_House",
+            "TwoIsland_JoyfulGameCorner",
+            "TwoIsland_PokemonCenter_1F",
+            "TwoIsland_PokemonCenter_2F",
+            "UndergroundPath_EastEntrance",
+            "UndergroundPath_EastWestTunnel",
+            "UndergroundPath_NorthEntrance",
+            "UndergroundPath_NorthSouthTunnel",
+            "UndergroundPath_SouthEntrance",
+            "UndergroundPath_WestEntrance",
+            "UnionRoom",
+            "VermilionCity",
+            "VermilionCity_Gym",
+            "VermilionCity_House1",
+            "VermilionCity_House2",
+            "VermilionCity_House3",
+            "VermilionCity_Mart",
+            "VermilionCity_PokemonCenter_1F",
+            "VermilionCity_PokemonCenter_2F",
+            "VermilionCity_PokemonFanClub",
+            "VictoryRoad_1F",
+            "VictoryRoad_2F",
+            "VictoryRoad_3F",
+            "ViridianCity",
+            "ViridianCity_Gym",
+            "ViridianCity_House",
+            "ViridianCity_Mart",
+            "ViridianCity_PokemonCenter_1F",
+            "ViridianCity_PokemonCenter_2F",
+            "ViridianCity_School",
+            "ViridianForest",
+            "Johto_NewBarkTown",
+            "Johto_Route29",
+            "Johto_CherrygroveCity",
+            "Johto_Route30",
+            "Johto_Route31",
+            "Johto_VioletCity",
+            "Johto_ElmsLab",
+            "Johto_PlayersHouse_1F",
+            "Johto_PlayersHouse_2F",
+            "Johto_NeighborsHouse",
+            "Johto_ElmsHouse",
+            "Johto_Cherrygrove_PokemonCenter_1F",
+            "Johto_Cherrygrove_Mart",
+            "Johto_GuideHouse",
+            "Johto_Cherrygrove_House1",
+            "Johto_Cherrygrove_House2",
+            "Johto_Route30_BerryHouse",
+            "Johto_MrPokemonsHouse",
+            "Johto_Violet_Mart",
+            "Johto_Violet_PokemonCenter_1F",
+            "Johto_Violet_NicknameHouse",
+            "Johto_Violet_KylesHouse",
+            "Johto_VioletGym",
+            "Johto_EarlsAcademy",
+            "Johto_SproutTower_1F",
+            "Johto_SproutTower_2F",
+            "Johto_SproutTower_3F",
+            "Johto_AzaleaTown",
+            "Johto_Azalea_PokemonCenter_1F",
+            "Johto_Azalea_Mart",
+            "Johto_Azalea_KurtsHouse",
+            "Johto_Azalea_CharcoalKiln",
+            "Johto_Azalea_Gym",
+            "Johto_Azalea_IlexGate",
+            "Johto_Azalea_SlowpokeWell_B1F"
+          ],
+          "pages": [
+            {
+              "id": "native_000",
+              "label": "Director"
+            },
+            {
+              "id": "native_001",
+              "label": "Art Director /  / Battle Director"
+            },
+            {
+              "id": "native_002",
+              "label": "Program Leader /  / Planning Leader /  / Graphic Design Leader"
+            },
+            {
+              "id": "native_003",
+              "label": "Programmers"
+            },
+            {
+              "id": "native_004",
+              "label": "System Programmers"
+            },
+            {
+              "id": "native_005",
+              "label": "Graphic Designers"
+            },
+            {
+              "id": "native_006",
+              "label": "Graphic Designers"
+            },
+            {
+              "id": "native_007",
+              "label": "Music Composition"
+            },
+            {
+              "id": "native_008",
+              "label": "Sound Effects"
+            },
+            {
+              "id": "native_009",
+              "label": "Game Designers"
+            },
+            {
+              "id": "native_010",
+              "label": "Game Designers"
+            },
+            {
+              "id": "native_011",
+              "label": "Game Scenario"
+            },
+            {
+              "id": "native_012",
+              "label": "Script Designer /  / Map Designer"
+            },
+            {
+              "id": "native_013",
+              "label": "Parametric Designers"
+            },
+            {
+              "id": "native_014",
+              "label": "POKéDEX Text"
+            },
+            {
+              "id": "native_015",
+              "label": "POKéMON Designers"
+            },
+            {
+              "id": "native_016",
+              "label": "POKéMON Designers"
+            },
+            {
+              "id": "native_017",
+              "label": "POKéMON Designers"
+            },
+            {
+              "id": "native_018",
+              "label": "Supporting Programmers"
+            },
+            {
+              "id": "native_019",
+              "label": "NCL Product Testing"
+            },
+            {
+              "id": "native_020",
+              "label": "Special Thanks"
+            },
+            {
+              "id": "native_021",
+              "label": "Special Thanks"
+            },
+            {
+              "id": "native_022",
+              "label": "Special Thanks"
+            },
+            {
+              "id": "native_023",
+              "label": "Braille Code Check"
+            },
+            {
+              "id": "native_024",
+              "label": "Information Supervisors"
+            },
+            {
+              "id": "native_025",
+              "label": "Coordinators"
+            },
+            {
+              "id": "native_026",
+              "label": "Task Managers"
+            },
+            {
+              "id": "native_027",
+              "label": "Producers"
+            },
+            {
+              "id": "native_028",
+              "label": "Executive Director"
+            },
+            {
+              "id": "native_029",
+              "label": "Executive Producer"
+            },
+            {
+              "id": "native_030",
+              "label": "Executive Producer"
+            },
+            {
+              "id": "native_031",
+              "label": "English Version Coordinators"
+            },
+            {
+              "id": "native_032",
+              "label": "Translator /  / Text Editor"
+            },
+            {
+              "id": "native_033",
+              "label": "Programmers"
+            },
+            {
+              "id": "native_034",
+              "label": "Environment & Tool Programmers"
+            },
+            {
+              "id": "native_035",
+              "label": "NOA Product Testing"
+            },
+            {
+              "id": "native_036",
+              "label": "Braille Code Check"
+            },
+            {
+              "id": "native_037",
+              "label": "Braille Code Check"
+            },
+            {
+              "id": "native_038",
+              "label": "Special Thanks"
+            },
+            {
+              "id": "native_039",
+              "label": "Special Thanks"
+            },
+            {
+              "id": "native_040",
+              "label": "Braille Code Check"
+            },
+            {
+              "id": "native_041",
+              "label": "Graphic Designer"
+            }
+          ],
+          "sprites": [
+            "none",
+            "white_circle",
+            "pokeball",
+            "charizard_1",
+            "charizard_2",
+            "blastoise_1",
+            "blastoise_2",
+            "venusaur_1",
+            "venusaur_2",
+            "pikachu_1",
+            "pikachu_2",
+            "player_male",
+            "player_female",
+            "rival"
+          ],
+          "templates": {
+            "map": {
+              "kind": "map",
+              "map": "PalletTown",
+              "x": 6,
+              "y": 8,
+              "dx": 0,
+              "dy": 0,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "city",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 150,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            "staff": {
+              "kind": "staff",
+              "page": "native_000",
+              "duration": 150,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            "mon": {
+              "kind": "mon",
+              "sprite": "charizard_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 150,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            "closing": {
+              "kind": "closing",
+              "screen": "the_end",
+              "wait": false,
+              "duration": 150,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            "wait": {
+              "kind": "wait",
+              "duration": 60,
+              "button": false,
+              "clear_text": true
+            },
+            "legacy": {
+              "kind": "legacy",
+              "page": "native_000",
+              "duration": 150,
+              "fade_in": 0,
+              "fade_out": 0
+            }
+          }
+        },
+        "before": {
+          "enabled": true,
+          "commands": [
+            {
+              "kind": "map",
+              "map": "Route23",
+              "x": 11,
+              "y": 106,
+              "dx": 0,
+              "dy": 1,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "city",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "enter_right",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_000",
+              "duration": 300,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_001",
+              "duration": 300,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_002",
+              "duration": 300,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "wait",
+              "duration": 60,
+              "button": false,
+              "clear_text": true
+            },
+            {
+              "kind": "map",
+              "map": "ViridianCity",
+              "x": 30,
+              "y": 34,
+              "dx": 0,
+              "dy": -1,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "city",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 1,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_003",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_004",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_005",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "map",
+              "map": "PewterCity",
+              "x": 20,
+              "y": 26,
+              "dx": 0,
+              "dy": -1,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "city",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 1,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_006",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_007",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_008",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "charizard_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 40,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "charizard_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 8,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "charizard_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 4,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "charizard_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 16,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "charizard_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 32,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "charizard_2",
+              "backdrop": "ball",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 128,
+              "fade_in": 0,
+              "fade_out": 16
+            },
+            {
+              "kind": "map",
+              "map": "CeruleanCity",
+              "x": 8,
+              "y": 6,
+              "dx": 1,
+              "dy": 1,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "dirt",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_009",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_010",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_011",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "map",
+              "map": "Route25",
+              "x": 25,
+              "y": 6,
+              "dx": 1,
+              "dy": 0,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "dirt",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_012",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_013",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_014",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "map",
+              "map": "VermilionCity",
+              "x": 9,
+              "y": 7,
+              "dx": 1,
+              "dy": 1,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "dirt",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_015",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_016",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_017",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "venusaur_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 40,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "venusaur_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 8,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "venusaur_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 4,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "venusaur_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 16,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "venusaur_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 32,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "venusaur_2",
+              "backdrop": "ball",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 128,
+              "fade_in": 0,
+              "fade_out": 16
+            },
+            {
+              "kind": "map",
+              "map": "Route10",
+              "x": 11,
+              "y": 68,
+              "dx": 0,
+              "dy": 1,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "city",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_018",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_019",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_020",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "map",
+              "map": "CeladonCity",
+              "x": 48,
+              "y": 16,
+              "dx": -1,
+              "dy": 0,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "city",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_021",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_022",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_023",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_024",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "wait",
+              "duration": 51,
+              "button": false,
+              "clear_text": true
+            },
+            {
+              "kind": "map",
+              "map": "SaffronCity",
+              "x": 39,
+              "y": 5,
+              "dx": 0,
+              "dy": 1,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "city",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_025",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_026",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_027",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "blastoise_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 40,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "blastoise_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 8,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "blastoise_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 4,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "blastoise_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 16,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "blastoise_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 32,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "blastoise_2",
+              "backdrop": "ball",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 128,
+              "fade_in": 0,
+              "fade_out": 16
+            },
+            {
+              "kind": "map",
+              "map": "Route17",
+              "x": 7,
+              "y": 43,
+              "dx": 0,
+              "dy": 1,
+              "pan_frames": 1280,
+              "avatar": "rival",
+              "ground": "grass",
+              "ground_speed": 0,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "enter_bottom",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_028",
+              "duration": 331,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_029",
+              "duration": 331,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_030",
+              "duration": 331,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "map",
+              "map": "FuchsiaCity",
+              "x": 28,
+              "y": 5,
+              "dx": 0,
+              "dy": 1,
+              "pan_frames": 1280,
+              "avatar": "rival",
+              "ground": "grass",
+              "ground_speed": 0,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_031",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_032",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_033",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_034",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "wait",
+              "duration": 52,
+              "button": false,
+              "clear_text": true
+            },
+            {
+              "kind": "map",
+              "map": "CinnabarIsland",
+              "x": 13,
+              "y": 17,
+              "dx": 0,
+              "dy": -1,
+              "pan_frames": 1280,
+              "avatar": "rival",
+              "ground": "grass",
+              "ground_speed": 0,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "none",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_041",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_035",
+              "duration": 210,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_036",
+              "duration": 211,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "pikachu_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 40,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "pikachu_1",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 40,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 8,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "pikachu_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 1600,
+              "ring_y": 80,
+              "duration": 4,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "pikachu_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 1600,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 16,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "pikachu_2",
+              "backdrop": "ring",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 32,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "mon",
+              "sprite": "pikachu_2",
+              "backdrop": "ball",
+              "x": 120,
+              "y": 24,
+              "scale_from": 100,
+              "scale_to": 100,
+              "ring_from": 100,
+              "ring_to": 100,
+              "ring_y": 80,
+              "duration": 128,
+              "fade_in": 0,
+              "fade_out": 16
+            },
+            {
+              "kind": "map",
+              "map": "Route21_North",
+              "x": 8,
+              "y": 20,
+              "dx": 0,
+              "dy": -1,
+              "pan_frames": 1280,
+              "avatar": "player",
+              "ground": "grass",
+              "ground_speed": 1,
+              "avatar_x": 208,
+              "avatar_y": 80,
+              "avatar_motion": "exit_left",
+              "duration": 16,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_037",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_040",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_038",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "staff",
+              "page": "native_039",
+              "duration": 221,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "wait",
+              "duration": 52,
+              "button": false,
+              "clear_text": true
+            },
+            {
+              "kind": "closing",
+              "screen": "copyright",
+              "wait": false,
+              "duration": 224,
+              "fade_in": 16,
+              "fade_out": 0
+            },
+            {
+              "kind": "closing",
+              "screen": "the_end",
+              "wait": false,
+              "duration": 240,
+              "fade_in": 0,
+              "fade_out": 0
+            },
+            {
+              "kind": "wait",
+              "duration": 600,
+              "button": true,
+              "clear_text": false
+            }
+          ]
+        }
+      }
+    ],
+    "images": [],
+    "notes": [
+      "第一个镜头保留 y=106；其余未指定的指令、参数、页面标识和空行保持原值。",
+      "仅提出方案，未写入文件。"
+    ]
+  }
+}

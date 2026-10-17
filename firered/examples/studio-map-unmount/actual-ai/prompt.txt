@@ -1,0 +1,1 @@
+清理当前洞穴自制测试地砖。严格两项操作：cave.paint，target=Johto_Azalea_SlowpokeWell_B1F，args={"material":"clear-custom","rect":[2, 2, 4, 2]}；map.unmount，target=Johto_Azalea_SlowpokeWell_B1F，args={"asset":"custom_tile_lights"}。保留地形、岩台、出口、NPC及素材库原件，不删除像素素材。不要写文件，只给整组审阅方案。

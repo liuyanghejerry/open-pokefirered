@@ -1,0 +1,79 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Native battle ball and particle artwork copying, pixel editing, binding and saved-content renderer consumption.",
+  "sources": {
+    "balls": 12,
+    "ball_dimensions": [
+      16,
+      16,
+      3
+    ],
+    "particles": [
+      8,
+      8,
+      8
+    ],
+    "catalog_total": 120
+  },
+  "workflow": [
+    "Native source discovery and read-only previews",
+    "Lossless UI-icon copy, per-frame pixel edits and palette changes",
+    "Global binding, restore, frame/deletion guards and atomic ownership validation",
+    "Actual Codex copy/recolor/bind proposal, saved unchanged in isolated assets",
+    "Native fallback; no production image overwrite"
+  ],
+  "verification": {
+    "backend_ui_art": {
+      "passed": 4,
+      "scope": "All supported UI-icon native-frame roundtrips, proposals, guards and atomic migration rollback"
+    },
+    "catalog_backend": {
+      "passed": 5,
+      "scope": "All 120 advertised copies and read-only preview pixels"
+    },
+    "native_balls": {
+      "passed": 3,
+      "log": "../../target/ball-art-data.log"
+    },
+    "native_decoder": {
+      "passed": 1,
+      "log": "../../target/ball-art-decoder.log"
+    },
+    "app_ball_regression": {
+      "passed": 40,
+      "log": "../../target/ball-art-native.log"
+    },
+    "actual_codex": "ai/report.json",
+    "actual_codex_operations": 39,
+    "saved_runtime": {
+      "passed": 4,
+      "report": "runtime/report.json",
+      "coverage": [
+        "All twelve ball getters and three-frame drawers",
+        "Frame-index clamp and unknown-name Poke fallback",
+        "All particle frames, mirrors and 0/8/16 white fade levels",
+        "Actual Battle.draw with seeded capture animation for all twelve kinds",
+        "NPC dialogue smoke"
+      ]
+    },
+    "manual_browser": "browser/report.json",
+    "catalog_browser": "../studio-art-sources/browser/report.json",
+    "current_build": "current-build/report.json",
+    "visual_inspection": [
+      "browser/editor.png",
+      "runtime/balls.png",
+      "runtime/particles.png",
+      "runtime/capture-poke.png",
+      "current-build/firered-boot.png",
+      "current-build/johto-preview.png"
+    ]
+  },
+  "limits": [
+    "Artwork only: capture rates, ball behavior and choreography not authored by these slots.",
+    "Inventory icons and party indicators use independent resource bindings.",
+    "The capture-render test seeds animation state; it is not an input-driven full capture-outcome test.",
+    "Other native art families remain under audit; this does not establish whole-game editability.",
+    "No deployment or user save edits."
+  ]
+}

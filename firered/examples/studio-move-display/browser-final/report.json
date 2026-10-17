@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "errors": [],
+  "scope": "Actual Codex new/native display-name plan apply/undo/save/reload; immutable ID; manual undo/redo/save/reload and display search; native/custom empty fallback; over-width rejection without source change; restoration."
+}

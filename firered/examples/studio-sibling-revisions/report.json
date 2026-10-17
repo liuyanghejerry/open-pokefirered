@@ -1,0 +1,17 @@
+{
+  "complete": true,
+  "whole_game_complete": false,
+  "scope": "Source-proven shared-file sibling draft revision updates through main save endpoints.",
+  "verification": {
+    "backend_tests": 5,
+    "backend": "backend-verified.log",
+    "browser": "browser-final/report.json",
+    "manual_regression": "manual-regression/report.json",
+    "current_build": "current-build-verified/report.json"
+  },
+  "limits": [
+    "Supported table-file SHA revisions; other composite revisions remain conservative.",
+    "No new model call, lost-ack or cross-tab recovery claim."
+  ],
+  "test_content_not_added_to_source": true
+}

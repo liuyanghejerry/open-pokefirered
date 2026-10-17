@@ -1,0 +1,11 @@
+{
+  "summary": "生成护林员 OW 草稿",
+  "operations": [
+    {
+      "tool": "image.generate",
+      "target": "护林员 OW 草稿",
+      "args_json": "{\"prompt\": \"A friendly forest ranger NPC wearing a blue jacket, olive cap and brown boots. Transparent 3 by 3 evenly divided sprite sheet. Row 1 facing down: idle, left step, right step. Row 2 facing up: idle, left step, right step. Row 3 facing left: idle, left step, right step. Same scale, centered feet on matching baselines. Retro Gen3 overworld hard pixel clusters, no labels, no grid or borders.\", \"kind\": \"ow\", \"columns\": 3, \"rows\": 3, \"frame_width\": 16, \"frame_height\": 32}"
+    }
+  ],
+  "notes": []
+}

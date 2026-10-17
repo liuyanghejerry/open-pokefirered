@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Unchanged supplied intro portrait plan saved and compiled; three bound RGBA portraits, scene selection and full-frame transparency/fade checks (black/white 0/8/16); dialogue smoke retained.",
+  "intro_art": true,
+  "real_codex_plan": "firered/examples/studio-intro-art/ai/result.json"
+}

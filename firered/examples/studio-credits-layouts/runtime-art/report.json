@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "source_assets_unchanged": true,
+  "new_npc": false,
+  "updated_npc": false,
+  "custom_ow": false,
+  "small_ow": false,
+  "wide_ow": false,
+  "shop": false,
+  "trainer_battle": false,
+  "trainer_sight": false,
+  "trainer_double": false,
+  "custom_move": false,
+  "scope": "Unchanged actual Codex credit artwork save: all 18 original-size getters, eight scene groups with six walk poses and scroll wrap, separate visible closing images, full game skip/ending/field return. Text pixels excluded from scene-art comparisons; NPC dialogue smoke retained.",
+  "credits_art": true,
+  "supplied_plan": "firered/examples/studio-credits-layouts/ai-art/result.json"
+}
