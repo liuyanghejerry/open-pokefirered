@@ -286,8 +286,8 @@ impl Growth {
         out
     }
 
-    /// The rows a species' table lists for exactly `level` (the evolution
-    /// scene's learn step, `MonTryLearningNewMove`'s `(lv << 9) == level << 9`
+    /// The rows a species' table lists for exactly `level` (ordinary level-up
+    /// and evolution, `MonTryLearningNewMove`'s `(lv << 9) == level << 9`
     /// scan, src/pokemon.c:2298-2307).
     pub fn moves_at_exact_level(&self, species: &str, level: u8) -> Vec<String> {
         self.learnsets
@@ -357,15 +357,13 @@ impl Growth {
             asks.extend(a);
             // `AdjustFriendship(&gPlayerParty[...], FRIENDSHIP_EVENT_GROW_LEVEL)`
             // once per level gained: +5 below 100, +3 below 200, +2 above.
-            mon.friendship = (mon.friendship
-                + if mon.friendship < 100 {
+            mon.friendship = mon.friendship.saturating_add(if mon.friendship < 100 {
                     5
                 } else if mon.friendship < 200 {
                     3
                 } else {
                     2
-                })
-            .min(255);
+                });
             if let Some(evolved) = self.evolve_normal_target(mon) {
                 evolves_to = Some(evolved);
             }
@@ -450,10 +448,11 @@ impl Growth {
         let mut learned = Vec::new();
         let mut pending = Vec::new();
         for lv in from..=to {
-            // "Everything the species knows by lv", the port's reading of the
-            // learnset table; the already-knows check makes the repeats cheap.
-            let rows: Vec<String> =
-                self.moves_at_level(&mon.species, lv).iter().map(|m| m.to_string()).collect();
+            // MonTryLearningNewMove scans only rows equal to this level.
+            // Earlier declined/deleted moves belong to the Move Reminder;
+            // replaying the cumulative table also repeats full-set asks at
+            // every level within one EXP award.
+            let rows = self.moves_at_exact_level(&mon.species, lv);
             for mv in &rows {
                 Self::place_level_move(mon, dex, mv, replace_oldest, &mut learned, &mut pending);
             }
@@ -476,19 +475,15 @@ impl Growth {
         if mon.moves.iter().any(|(n, _)| n == name) {
             return;
         }
-        // Learning overrides an exhausted move slot only when full.
-        if !mon.moves.iter().any(|(_, pp)| *pp > 0 || mon.moves.len() < 4) {
-            return;
-        }
         if mon.moves.len() < 4 {
             mon.moves.push((name.to_string(), dex.move_(name).map(|m| m.pp).unwrap_or(0)));
         } else if replace_oldest {
             // Replace the oldest move; remember it for relearners.
-            let old_name = mon.moves[0].0.clone();
+            let old_name = mon.remove_move_slot(0).expect("full moveset").0;
             if !mon.known_moves.iter().any(|k| k == &old_name) {
                 mon.known_moves.push(old_name);
             }
-            mon.moves[0] = (name.to_string(), dex.move_(name).map(|m| m.pp).unwrap_or(0));
+            mon.moves.push((name.to_string(), dex.move_(name).map(|m| m.pp).unwrap_or(0)));
         } else {
             // Full: the move waits for the player's slot pick.
             pending.push(name.to_string());
@@ -580,47 +575,25 @@ impl Growth {
         target
     }
 
-    /// Rebuild `mon` as `new_species` at the same level, keeping the HP ratio
+    /// Change species on the existing mon, adding the HP-capacity difference
     /// and carrying the old moveset over (shared with the item path). The
     /// individual's identity travels with it (decomp keeps every mon-data
     /// field except species/stats): exp total, IVs, friendship, moves,
     /// shininess, held item, traded flag, personality, beauty.
     pub fn evolve_to(&self, mon: &mut Mon, dex: &Pokedex, new_species: &str) {
-        let hp_ratio = mon.hp as f32 / mon.max_hp as f32;
-        let mut new_mon = Mon::new(dex, new_species, mon.level, &[]);
-        // Keep the old moves (they're often shared); refill PP from their table.
-        new_mon.moves = mon.moves.clone();
-        new_mon.known_moves = mon.known_moves.clone();
-        new_mon.exp = mon.exp;
-        new_mon.ivs = mon.ivs;
-        new_mon.evs = mon.evs;
-        new_mon.nature = mon.nature;
-        new_mon.friendship = mon.friendship;
-        new_mon.shiny = mon.shiny;
-        new_mon.held_item = mon.held_item.clone();
-        new_mon.traded = mon.traded;
-        new_mon.personality = mon.personality;
-        new_mon.beauty = mon.beauty;
-        // Stats recomputed for the new species from the carried identity
-        // (CalculateMonStats runs after a species swap in the decomp).
-        let s = dex.species(new_species).unwrap();
-        if s.base_hp > 0 {
-            new_mon.max_hp = if new_species == "SHEDINJA" {
-                1
-            } else {
-                stat_hp_full(s.base_hp, new_mon.level, new_mon.ivs[0], new_mon.evs[0])
-            };
-            new_mon.attack = stat_other_full(s.base_atk, new_mon.level, new_mon.ivs[1], new_mon.evs[1], new_mon.nature, 0);
-            new_mon.defense = stat_other_full(s.base_def, new_mon.level, new_mon.ivs[2], new_mon.evs[2], new_mon.nature, 1);
-            new_mon.speed = stat_other_full(s.base_speed, new_mon.level, new_mon.ivs[3], new_mon.evs[3], new_mon.nature, 2);
-            new_mon.sp_atk = stat_other_full(s.base_spatk, new_mon.level, new_mon.ivs[4], new_mon.evs[4], new_mon.nature, 3);
-            new_mon.sp_def = stat_other_full(s.base_spdef, new_mon.level, new_mon.ivs[5], new_mon.evs[5], new_mon.nature, 4);
-        }
-        new_mon.hp = ((hp_ratio * new_mon.max_hp as f32) as u16).min(new_mon.max_hp);
-        if new_species == "SHEDINJA" && new_mon.hp == 0 {
-            new_mon.hp = 1;
-        }
-        *mon = new_mon;
+        // Native evolution changes species on the existing mon; its origin,
+        // nickname, status, PP bonuses and all other identity survive.
+        let old_species=mon.species.clone();
+        let old_hp=mon.hp;let old_max=mon.max_hp;
+        let mut derived=Mon::new(dex,new_species,mon.level,&[]);
+        derived.apply_personality(mon.personality,dex);
+        mon.species=new_species.into();
+        mon.type_ids=derived.type_ids;mon.ability=derived.ability;mon.female=derived.female;
+        if mon.nickname==old_species {mon.nickname.clear();}
+        self.recalc_stats(mon,dex);
+        // CalculateMonStats adds the HP-capacity difference, not an HP ratio.
+        mon.hp=if old_hp==0 {0} else if new_species=="SHEDINJA" {1}
+            else {old_hp.wrapping_add(mon.max_hp.wrapping_sub(old_max))};
     }
 }
 
@@ -712,17 +685,26 @@ pub fn stat_hp_full(base: u16, level: u8, iv: u8, ev: u8) -> u16 {
         + 10) as u16
 }
 
-/// MonGainEVs (pokemon.c:5512): the defeated species' full effortYield to
-/// each receiver. A held MACHO_BRACE doubles it (the Pokerus ×2 is not
-/// modelled — no pokerus system); caps 255 per stat / 510 total. Mutates
-/// `evs` in place.
+/// Compatibility entry for a receiver that has never had PKRS.
 pub fn gain_evs(evs: &mut [u8; 6], yield_: &[u8; 6], macho_brace: bool) {
+    gain_evs_with_pokerus(evs, yield_, macho_brace, 0);
+}
+
+/// MonGainEVs (pokemon.c:5512): active or cured raw PKRS doubles the
+/// species' effort yield, then MACHO_BRACE doubles it again. Apply the
+/// total 510 and per-stat 255 caps in the original stat order.
+pub fn gain_evs_with_pokerus(
+    evs: &mut [u8; 6], yield_: &[u8; 6], macho_brace: bool, pokerus: u8,
+) {
     let mut total: u32 = evs.iter().map(|&e| e as u32).sum();
     for i in 0..6 {
         if total >= 510 {
             break;
         }
         let mut inc = yield_[i] as u32;
+        if pokerus != 0 {
+            inc *= 2;
+        }
         if macho_brace {
             inc *= 2;
         }
@@ -1002,6 +984,55 @@ mod tests {
     }
 
     #[test]
+    fn ordinary_level_up_does_not_replay_earlier_missing_moves() {
+        let g=Growth::load();let d=Pokedex::load();
+        let mut mon=Mon::new(&d,"CHARMANDER",6,&["SCRATCH"]);
+        let (learned,pending)=g.apply_level_up_asking(&mut mon,&d,13);
+        assert_eq!(learned,["EMBER","METAL_CLAW"]);
+        assert!(pending.is_empty());
+        assert_eq!(mon.moves.iter().map(|(n,_)|n.as_str()).collect::<Vec<_>>(),
+            ["SCRATCH","EMBER","METAL_CLAW"]);
+        assert!(!mon.moves.iter().any(|(n,_)|n=="GROWL"),"level-one row must not return");
+    }
+
+    #[test]
+    fn full_set_exp_award_offers_each_levels_rows_once() {
+        let g=Growth::load();let d=Pokedex::load();
+        let mut mon=Mon::new(&d,"CHARMANDER",6,&["SCRATCH","GROWL","SNORE","TACKLE"]);
+        mon.exp=g.exp_for_level("CHARMANDER",6);mon.pp_ups=[3,1,2,3];
+        let moves=mon.moves.clone();
+        let award=g.exp_for_level("CHARMANDER",13)-mon.exp;
+        let result=g.grant_exp(&mut mon,award,&d);
+        assert_eq!(result.levels,7);
+        assert_eq!(result.asks,["EMBER","METAL_CLAW"]);
+        assert!(result.learned.is_empty());assert_eq!(mon.moves,moves);
+        assert_eq!(mon.pp_ups,[3,1,2,3]);
+        let (learned,pending)=g.apply_level_up_asking(&mut mon,&d,18);
+        assert!(learned.is_empty() && pending.is_empty(),"declined rows must not return at 14..18");
+        assert_eq!(mon.moves,moves);assert_eq!(mon.pp_ups,[3,1,2,3]);
+    }
+
+    #[test]
+    fn exhausted_moves_still_learn_and_oldest_replacement_shifts_bonuses() {
+        let g = Growth::load();
+        let d = Pokedex::load();
+        let mut m = Mon::new(&d, "CHARMANDER", 6,
+            &["SCRATCH", "GROWL", "SMOKESCREEN", "METAL_CLAW"]);
+        m.pp_ups = [3, 1, 2, 3];
+        for (_, pp) in &mut m.moves { *pp = 0; }
+        let mut automatic = m.clone();
+        let (learned, pending) = g.apply_level_up_asking(&mut m, &d, 7);
+        assert!(learned.is_empty());
+        assert_eq!(pending, ["EMBER"]);
+        assert_eq!(m.pp_ups, [3, 1, 2, 3]);
+        assert_eq!(g.apply_level_up(&mut automatic, &d, 7), ["EMBER"]);
+        assert_eq!(automatic.moves.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
+            ["GROWL", "SMOKESCREEN", "METAL_CLAW", "EMBER"]);
+        assert_eq!(automatic.pp_ups, [1, 2, 3, 0]);
+        assert_eq!(automatic.moves[3].1, 25);
+    }
+
+    #[test]
     fn level_up_learns_and_evolves() {
         let g = Growth::load();
         let d = Pokedex::load();
@@ -1110,6 +1141,18 @@ mod tests {
 
     fn make(d: &Pokedex, species: &str, level: u8) -> Mon {
         Mon::new(d, species, level, &[])
+    }
+
+    #[test]
+    fn level_up_friendship_caps_without_wrapping_at_255() {
+        let g=Growth::load();let d=Pokedex::load();
+        for friendship in [253,254,255] {
+            let mut mon=Mon::new(&d,"GOLBAT",23,&["TACKLE"]);
+            mon.friendship=friendship;mon.exp=g.exp_for_level("GOLBAT",24)-1;
+            let result=g.grant_exp(&mut mon,1,&d);
+            assert_eq!(mon.friendship,255);assert_eq!(mon.level,24);
+            assert_eq!(result.evolves_to.as_deref(),Some("CROBAT"));
+        }
     }
 
     #[test]
@@ -1300,6 +1343,11 @@ mod tests {
         m.traded = true;
         m.held_item = Some("MIRACLE_SEED".into());
         m.beauty = 12;
+        m.nickname="EMBER".into();m.pp_ups=[2,0,0,0];
+        m.status=Some(crate::StatusCondition::Poison);m.champion_ribbon=true;
+        m.markings=0xa5;m.pokerus=0x10;
+        m.met_place="PalletTown".into();m.met_level=5;m.language=3;
+        m.hp=m.max_hp-7;let old_hp=m.hp;let old_max=m.max_hp;
         g.evolve_to(&mut m, &d, "CHARMELEON");
         assert_eq!(m.species, "CHARMELEON");
         assert_eq!(m.exp, 4321);
@@ -1308,6 +1356,114 @@ mod tests {
         assert!(m.traded);
         assert_eq!(m.held_item.as_deref(), Some("MIRACLE_SEED"));
         assert_eq!(m.beauty, 12);
+        assert_eq!(m.nickname,"EMBER");assert_eq!(m.pp_ups,[2,0,0,0]);
+        assert_eq!(m.status,Some(crate::StatusCondition::Poison));assert!(m.champion_ribbon);
+        assert_eq!((m.markings,m.pokerus),(0xa5,0x10));
+        assert_eq!((&*m.met_place,m.met_level,m.language),("PalletTown",5,3));
+        assert_eq!(m.hp,old_hp+m.max_hp-old_max);
         assert!(m.moves.iter().any(|(n, _)| n == "SCRATCH"));
     }
 }
+
+#[cfg(test)]
+mod raw_pokerus_ev_tests {
+    use super::{gain_evs, gain_evs_with_pokerus};
+
+    // Complete original-C MonGainEVs body executed in a separate host;
+    // raw getters/item/species leaves only are adapted. Exact fixtures:
+    // f25cf0a5..., full 4096-row trace 1c938d9c..., host 7a932b6e....
+    // Reproducible source and compiler receipt are in
+    // assets/recreation-summary-indicators/oracle/raw-getters-audit.md.
+    const ORIGINAL_C: [([u8; 6], [u8; 6], bool, u8, [u8; 6]); 64] = [
+        ([0, 0, 0, 0, 0, 0], [1, 2, 3, 1, 2, 3], false, 0, [1, 2, 3, 1, 2, 3]),
+        ([0, 0, 0, 0, 0, 0], [1, 2, 3, 1, 2, 3], false, 1, [2, 4, 6, 2, 4, 6]),
+        ([0, 0, 0, 0, 0, 0], [1, 2, 3, 1, 2, 3], false, 16, [2, 4, 6, 2, 4, 6]),
+        ([0, 0, 0, 0, 0, 0], [1, 2, 3, 1, 2, 3], false, 255, [2, 4, 6, 2, 4, 6]),
+        ([0, 0, 0, 0, 0, 0], [1, 2, 3, 1, 2, 3], true, 0, [2, 4, 6, 2, 4, 6]),
+        ([0, 0, 0, 0, 0, 0], [1, 2, 3, 1, 2, 3], true, 1, [4, 8, 12, 4, 8, 12]),
+        ([0, 0, 0, 0, 0, 0], [1, 2, 3, 1, 2, 3], true, 16, [4, 8, 12, 4, 8, 12]),
+        ([0, 0, 0, 0, 0, 0], [1, 2, 3, 1, 2, 3], true, 255, [4, 8, 12, 4, 8, 12]),
+        ([254, 0, 0, 0, 0, 0], [3, 2, 1, 3, 2, 1], false, 0, [255, 2, 1, 3, 2, 1]),
+        ([254, 0, 0, 0, 0, 0], [3, 2, 1, 3, 2, 1], false, 1, [255, 4, 2, 6, 4, 2]),
+        ([254, 0, 0, 0, 0, 0], [3, 2, 1, 3, 2, 1], false, 16, [255, 4, 2, 6, 4, 2]),
+        ([254, 0, 0, 0, 0, 0], [3, 2, 1, 3, 2, 1], false, 255, [255, 4, 2, 6, 4, 2]),
+        ([254, 0, 0, 0, 0, 0], [3, 2, 1, 3, 2, 1], true, 0, [255, 4, 2, 6, 4, 2]),
+        ([254, 0, 0, 0, 0, 0], [3, 2, 1, 3, 2, 1], true, 1, [255, 8, 4, 12, 8, 4]),
+        ([254, 0, 0, 0, 0, 0], [3, 2, 1, 3, 2, 1], true, 16, [255, 8, 4, 12, 8, 4]),
+        ([254, 0, 0, 0, 0, 0], [3, 2, 1, 3, 2, 1], true, 255, [255, 8, 4, 12, 8, 4]),
+        ([250, 250, 0, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 0, [253, 253, 3, 1, 0, 0]),
+        ([250, 250, 0, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 1, [255, 255, 0, 0, 0, 0]),
+        ([250, 250, 0, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 16, [255, 255, 0, 0, 0, 0]),
+        ([250, 250, 0, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 255, [255, 255, 0, 0, 0, 0]),
+        ([250, 250, 0, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 0, [255, 255, 0, 0, 0, 0]),
+        ([250, 250, 0, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 1, [255, 255, 0, 0, 0, 0]),
+        ([250, 250, 0, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 16, [255, 255, 0, 0, 0, 0]),
+        ([250, 250, 0, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 255, [255, 255, 0, 0, 0, 0]),
+        ([250, 254, 4, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 0, [252, 254, 4, 0, 0, 0]),
+        ([250, 254, 4, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 1, [252, 254, 4, 0, 0, 0]),
+        ([250, 254, 4, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 16, [252, 254, 4, 0, 0, 0]),
+        ([250, 254, 4, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 255, [252, 254, 4, 0, 0, 0]),
+        ([250, 254, 4, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 0, [252, 254, 4, 0, 0, 0]),
+        ([250, 254, 4, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 1, [252, 254, 4, 0, 0, 0]),
+        ([250, 254, 4, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 16, [252, 254, 4, 0, 0, 0]),
+        ([250, 254, 4, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 255, [252, 254, 4, 0, 0, 0]),
+        ([255, 250, 4, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 0, [255, 251, 4, 0, 0, 0]),
+        ([255, 250, 4, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 1, [255, 251, 4, 0, 0, 0]),
+        ([255, 250, 4, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 16, [255, 251, 4, 0, 0, 0]),
+        ([255, 250, 4, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 255, [255, 251, 4, 0, 0, 0]),
+        ([255, 250, 4, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 0, [255, 251, 4, 0, 0, 0]),
+        ([255, 250, 4, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 1, [255, 251, 4, 0, 0, 0]),
+        ([255, 250, 4, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 16, [255, 251, 4, 0, 0, 0]),
+        ([255, 250, 4, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 255, [255, 251, 4, 0, 0, 0]),
+        ([255, 255, 0, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 0, [255, 255, 0, 0, 0, 0]),
+        ([255, 255, 0, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 1, [255, 255, 0, 0, 0, 0]),
+        ([255, 255, 0, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 16, [255, 255, 0, 0, 0, 0]),
+        ([255, 255, 0, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 255, [255, 255, 0, 0, 0, 0]),
+        ([255, 255, 0, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 0, [255, 255, 0, 0, 0, 0]),
+        ([255, 255, 0, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 1, [255, 255, 0, 0, 0, 0]),
+        ([255, 255, 0, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 16, [255, 255, 0, 0, 0, 0]),
+        ([255, 255, 0, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 255, [255, 255, 0, 0, 0, 0]),
+        ([255, 255, 1, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 0, [255, 255, 1, 0, 0, 0]),
+        ([255, 255, 1, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 1, [255, 255, 1, 0, 0, 0]),
+        ([255, 255, 1, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 16, [255, 255, 1, 0, 0, 0]),
+        ([255, 255, 1, 0, 0, 0], [3, 3, 3, 3, 3, 3], false, 255, [255, 255, 1, 0, 0, 0]),
+        ([255, 255, 1, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 0, [255, 255, 1, 0, 0, 0]),
+        ([255, 255, 1, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 1, [255, 255, 1, 0, 0, 0]),
+        ([255, 255, 1, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 16, [255, 255, 1, 0, 0, 0]),
+        ([255, 255, 1, 0, 0, 0], [3, 3, 3, 3, 3, 3], true, 255, [255, 255, 1, 0, 0, 0]),
+        ([1, 2, 3, 4, 5, 6], [0, 0, 0, 0, 0, 0], false, 0, [1, 2, 3, 4, 5, 6]),
+        ([1, 2, 3, 4, 5, 6], [0, 0, 0, 0, 0, 0], false, 1, [1, 2, 3, 4, 5, 6]),
+        ([1, 2, 3, 4, 5, 6], [0, 0, 0, 0, 0, 0], false, 16, [1, 2, 3, 4, 5, 6]),
+        ([1, 2, 3, 4, 5, 6], [0, 0, 0, 0, 0, 0], false, 255, [1, 2, 3, 4, 5, 6]),
+        ([1, 2, 3, 4, 5, 6], [0, 0, 0, 0, 0, 0], true, 0, [1, 2, 3, 4, 5, 6]),
+        ([1, 2, 3, 4, 5, 6], [0, 0, 0, 0, 0, 0], true, 1, [1, 2, 3, 4, 5, 6]),
+        ([1, 2, 3, 4, 5, 6], [0, 0, 0, 0, 0, 0], true, 16, [1, 2, 3, 4, 5, 6]),
+        ([1, 2, 3, 4, 5, 6], [0, 0, 0, 0, 0, 0], true, 255, [1, 2, 3, 4, 5, 6]),
+    ];
+
+    #[test]
+    fn effort_caps_active_cured_and_brace_match_complete_original_c() {
+        for (initial, yield_, brace, raw, expected) in ORIGINAL_C {
+            let mut actual = initial;
+            gain_evs_with_pokerus(&mut actual, &yield_, brace, raw);
+            assert_eq!(actual, expected, "initial {initial:?}, brace {brace}, raw {raw}");
+            if raw == 1 {
+                // The actual C trace verifies all nonzero bytes give these
+                // EVs for each profile/item. Include cured and high-bit data.
+                for all_raw in 1u16..=255 {
+                    let mut expanded = initial;
+                    gain_evs_with_pokerus(&mut expanded, &yield_, brace, all_raw as u8);
+                    assert_eq!(expanded, expected, "raw {all_raw}");
+                }
+            } else if raw == 0 {
+                let mut compatible = initial;
+                gain_evs(&mut compatible, &yield_, brace);
+                assert_eq!(compatible, expected, "legacy wrapper");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[path="../../../../assets/recreation-battle-pp/tests/learnsets_source_original_001.rs"]
+mod learnsets_source_original_tests;

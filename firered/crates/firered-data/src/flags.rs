@@ -61,11 +61,7 @@ impl Flags {
             let raw: Raw = serde_json::from_str(FLAGS_JSON).expect("flag table parses");
             let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
             Flags {
-                by_name: raw
-                    .flags
-                    .into_iter()
-                    .map(|(k, v)| (leak(k), v))
-                    .collect(),
+                by_name: raw.flags.into_iter().map(|(k, v)| (leak(k), v)).collect(),
                 temp: raw.ranges.temp.map(|r| (r[0], r[1])).unwrap_or((0, 0x1F)),
                 temp_cleared: raw.temp_cleared.into_iter().map(leak).collect(),
                 new_game_set: raw.new_game_set.into_iter().map(leak).collect(),
@@ -172,6 +168,29 @@ impl FlagSet {
         self.bits.remove(&n);
     }
 
+    /// Quest Log copies the full 0x900-bit save-block flag array, including
+    /// temporary flags and unnamed numeric bits. Special EWRAM is excluded.
+    pub fn native_snapshot(&self) -> [u8; crate::quest_log::FLAG_BYTES] {
+        let mut bytes = [0; crate::quest_log::FLAG_BYTES];
+        for &bit in self.bits.range(..0x900) {
+            bytes[usize::from(bit / 8)] |= 1 << (bit % 8);
+        }
+        bytes
+    }
+
+    /// Copy scene flags without running ClearTempFieldEventData or clearing
+    /// special EWRAM flags. A subsequent map load applies its usual wipe.
+    pub fn restore_native_snapshot(&mut self, bytes: &[u8; crate::quest_log::FLAG_BYTES]) {
+        self.bits.retain(|bit| *bit >= 0x900);
+        for (i, byte) in bytes.iter().enumerate() {
+            for bit in 0..8 {
+                if byte & (1 << bit) != 0 {
+                    self.bits.insert((i * 8 + bit) as u16);
+                }
+            }
+        }
+    }
+
     /// `ClearTempFieldEventData`'s flag half: the temp range plus the five
     /// system flags the reference clears with it. Called from every map load.
     pub fn clear_temp(&mut self) {
@@ -222,6 +241,36 @@ impl FlagSet {
 mod tests {
     use super::*;
 
+    #[test]
+    fn native_snapshot_keeps_temp_and_unnamed_bits_but_preserves_special_ewram() {
+        let bytes = std::array::from_fn(|i| (i as u8).wrapping_mul(37).wrapping_add(11));
+        let mut flags = FlagSet::new();
+        flags.set("FLAG_DONT_SHOW_MAP_NAME_POPUP");
+        flags.set_num(0x900);
+        flags.restore_native_snapshot(&bytes);
+        assert_eq!(flags.native_snapshot(), bytes);
+        for bit in 0..0x900 {
+            assert_eq!(
+                flags.get_num(bit),
+                bytes[usize::from(bit / 8)] & (1 << (bit % 8)) != 0
+            );
+        }
+        assert_eq!(flags.get("FLAG_DONT_SHOW_MAP_NAME_POPUP"), Some(true));
+        assert!(flags.get_num(0x900));
+        let mut empty = bytes;
+        empty[0] = 0;
+        empty[287] = 0;
+        flags.restore_native_snapshot(&empty);
+        assert!(!flags.get_num(0));
+        assert!(!flags.get_num(0x8ff));
+        assert!(flags.get_num(0x900));
+        flags.set("FLAG_TEMP_1");
+        assert_eq!(flags.native_snapshot()[0] & 2, 2);
+        flags.clear_temp();
+        assert_eq!(&flags.native_snapshot()[..4], &[0; 4]);
+        assert_eq!(flags.get("FLAG_DONT_SHOW_MAP_NAME_POPUP"), Some(true));
+    }
+
     /// The table carries the header's names and the ranges the engine splits
     /// them into (`include/constants/flags.h`).
     #[test]
@@ -254,15 +303,26 @@ mod tests {
         f.clear_temp();
         assert_eq!(f.get("FLAG_TEMP_12"), Some(false));
         assert_eq!(f.get("FLAG_TEMP_1F"), Some(false));
-        assert_eq!(f.get("FLAG_HIDE_MEWTWO"), Some(true), "save-block flags stay");
+        assert_eq!(
+            f.get("FLAG_HIDE_MEWTWO"),
+            Some(true),
+            "save-block flags stay"
+        );
         assert_eq!(f.get("FLAG_SYS_WHITE_FLUTE_ACTIVE"), Some(false));
         assert_eq!(f.get("FLAG_SYS_SPECIAL_WILD_BATTLE"), Some(false));
-        assert_eq!(f.get("FLAG_SYS_B_DASH"), Some(true), "not in the cleared five");
+        assert_eq!(
+            f.get("FLAG_SYS_B_DASH"),
+            Some(true),
+            "not in the cleared five"
+        );
         // Round trip through the save-side view.
         let names = f.saved_names();
         assert_eq!(
             names,
-            vec!["FLAG_HIDE_MEWTWO".to_string(), "FLAG_SYS_B_DASH".to_string()]
+            vec![
+                "FLAG_HIDE_MEWTWO".to_string(),
+                "FLAG_SYS_B_DASH".to_string()
+            ]
         );
         let mut g = FlagSet::from_names(&names);
         assert_eq!(g.get("FLAG_HIDE_MEWTWO"), Some(true));

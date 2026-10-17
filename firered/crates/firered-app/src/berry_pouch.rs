@@ -153,6 +153,12 @@ pub(crate) fn wobble_angle(frame: u32) -> i32 {
 }
 
 pub fn draw(fb: &mut FrameBuffer, screen: &PouchScreen, frame: u32, wobble: u32) {
+    draw_scrolled(fb, screen, frame, wobble, None);
+}
+
+/// Native list row and scroll are persistent separately across Give callbacks.
+pub(crate) fn draw_scrolled(fb: &mut FrameBuffer, screen: &PouchScreen, frame: u32,
+    wobble: u32, scroll: Option<usize>) {
     let db = firered_data::ItemDb::shared();
     // BG1: the screen's own art (`gBerryPouchBgGfx` + `gBerryPouchBg1Tilemap`),
     // which already carries the three windows' frames.
@@ -181,7 +187,8 @@ pub fn draw(fb: &mut FrameBuffer, screen: &PouchScreen, frame: u32, wobble: u32)
         .sum();
     battle::draw_text_shadow_ls(fb, 8 + (72 - width) / 2, 9, title, INK, SHADOW, 0);
     // The list (window 0 at (11,1) 18x14).
-    let (start, rows) = screen.scroll_window();
+    let (default_start, rows) = screen.scroll_window();
+    let start = scroll.unwrap_or(default_start);
     for (i, (name, count)) in screen.rows.iter().enumerate().skip(start).take(rows) {
         let y = 10 + (i - start) as i32 * 16;
         if i == screen.cursor {

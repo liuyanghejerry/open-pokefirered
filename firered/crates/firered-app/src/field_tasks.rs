@@ -1,0 +1,87 @@
+//! The original 16-slot task list and the field wing-flap task.
+//!
+//! Other field/menu task owners have not yet migrated to this registry. The
+//! linked list, allocation, partial destruction and callback traversal below
+//! retain task.c's behavior so those owners can share the pool as they migrate.
+
+pub(crate) use crate::native_tasks::{Task,TaskPool,CAPACITY,HEAD,TAIL};
+const WING_ATTACK: u16 = 150;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Function {
+    #[default]
+    Dummy,
+    WingFlapSound,
+    ScriptMovement,
+    FreezePlayer,
+    FreezeSelected,
+    BoulderPush,
+    Battle(crate::battle_sendout::TaskFunction),
+    DrawFieldMessage,
+    FieldYesNo,
+}
+
+impl<F:Copy+Default> TaskPool<F> {
+    pub(crate) fn wing_callback(&mut self, id: u8, count: u16, delay: u16) -> Option<u16> {
+        let data = &mut self.slots[id as usize].data;
+        data[1] = data[1].wrapping_add(1);
+        // C promotes signed task data and unsigned 16-bit variables to int.
+        // Comparing through u16 would incorrectly make -1 equal to 65535.
+        let sound = if i32::from(data[1]) == i32::from(delay) {
+            data[0] = data[0].wrapping_add(1);
+            data[1] = 0;
+            Some(WING_ATTACK)
+        } else {
+            None
+        };
+        if i32::from(data[0]) == i32::from(count) - 1 {
+            self.destroy(id);
+        }
+        sound
+    }
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct FieldTasks {
+    pub(crate) pool: TaskPool<Function>,
+}
+
+impl FieldTasks {
+    pub(crate) fn reset(&mut self) {
+        self.pool.reset();
+    }
+
+    /// The special plays the initial sound even when CreateTask cannot allocate.
+    pub(crate) fn loop_wing_flap_sound(&mut self) -> u16 {
+        self.pool.create(Function::WingFlapSound, 8);
+        WING_ATTACK
+    }
+
+    /// Run at the field RunTasks site, with the current special variables.
+    pub(crate) fn tick(&mut self, count: u16, delay: u16) -> Vec<u16> {
+        let mut sounds = Vec::new();
+        self.pool
+            .run(|pool, id| match pool.slots[id as usize].function {
+                Function::Dummy|Function::ScriptMovement|Function::FreezePlayer
+                    |Function::FreezeSelected|Function::BoulderPush|Function::DrawFieldMessage|Function::FieldYesNo => {}
+                Function::Battle(_) => unreachable!("battle task reached a field RunTasks callback"),
+                Function::WingFlapSound => {
+                    if let Some(sound) = pool.wing_callback(id, count, delay) {
+                        sounds.push(sound);
+                    }
+                }
+            });
+        sounds
+    }
+
+    pub(crate) fn active_count(&self) -> usize {
+        self.pool.slots.iter().filter(|task|task.active && task.function==Function::WingFlapSound).count()
+    }
+    pub(crate) fn total_active_count(&self)->usize {
+        self.pool.slots.iter().filter(|task|task.active).count()
+    }
+}
+
+#[cfg(test)]
+#[path = "../../../../assets/recreation-navel-rock/tests/field_tasks_original.rs"]
+mod tests;

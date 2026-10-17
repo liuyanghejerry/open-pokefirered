@@ -23,6 +23,8 @@ pub const CHALLENGE_KNOCKOUT: usize = 2;
 pub const CHALLENGE_MIXED: usize = 3;
 pub const CHALLENGE_MODES: usize = 4;
 pub const FLOORS: usize = 8;
+/// Native TRAINER_TOWER_MAX_TIME, read/clamped by the timer specials.
+pub const MAX_TIME: u32 = 215_999;
 
 /// Mode index → registry key (definition order of CHALLENGE_TYPE_*).
 const MODE_KEYS: [&str; CHALLENGE_MODES] = ["SINGLE", "DOUBLE", "KNOCKOUT", "MIXED"];
@@ -184,7 +186,7 @@ pub struct TowerChallenge {
 impl TowerChallenge {
     pub fn start(mode: usize) -> Self {
         Self {
-            mode: mode % CHALLENGE_MODES,
+            mode: if mode < CHALLENGE_MODES { mode } else { CHALLENGE_SINGLE },
             floor: 1,
             clock_frames: 0,
             floors_cleared: 0,
@@ -198,7 +200,7 @@ impl TowerChallenge {
 
     /// Advance the per-frame clock.
     pub fn tick(&mut self, frames: u32) {
-        self.clock_frames = self.clock_frames.saturating_add(frames);
+        self.clock_frames = self.clock_frames.wrapping_add(frames);
     }
 
     pub fn seconds(&self) -> u32 {
@@ -432,6 +434,28 @@ pub fn floor_team(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+
+
+
+    #[test]
+    fn invalid_native_challenge_ids_select_single_instead_of_modulo() {
+        for mode in [CHALLENGE_MODES, 7, 99, usize::MAX] {
+            assert_eq!(TowerChallenge::start(mode).mode, CHALLENGE_SINGLE);
+        }
+    }
+
+    #[test]
+    fn native_vblank_counter_wraps_without_implicit_time_cap() {
+        let mut run = TowerChallenge::start(CHALLENGE_SINGLE);
+        run.clock_frames = u32::MAX;
+        run.tick(1);
+        assert_eq!(run.clock_frames, 0);
+        run.clock_frames = MAX_TIME;
+        run.tick(1);
+        assert_eq!(run.clock_frames, MAX_TIME + 1);
+    }
 
     #[test]
     fn sets_table_matches_decomp_shape() {

@@ -1,0 +1,1514 @@
+{
+  "Help_Text_WhatShouldIDo": {
+    "bytes": "d1dcd5e800e7dce3e9e0d800c300d8e300dde200e8dcdde700e7dde8e9d5e8dde3e2acff",
+    "sha256": "4b641a05cca7db2d409c4cdf2e67334b873213544718dfa3eaf87ab20aebb1e4"
+  },
+  "Help_Text_HowDoIDoThis": {
+    "bytes": "c2e3eb00d8e300c300d8e300e8dcdde7acff",
+    "sha256": "72717584760dc181296c48e58150ad9908278fc268f23c801778e6d1762d7a4c"
+  },
+  "Help_Text_WhatDoesThisTermMean": {
+    "bytes": "d1dcd5e800d8e3d9e700e8dcdde700e8d9e6e100e1d9d5e2acff",
+    "sha256": "53d0a5d54f84883c3af9fe935495025dada1d31082a46041d9b2ab03b5885337"
+  },
+  "Help_Text_AboutThisGame": {
+    "bytes": "bbd6e3e9e800e8dcdde700dbd5e1d9ff",
+    "sha256": "d271fcfced4d408eeb58790613e13d5cd8a2287e6d32cff1275291710442b924"
+  },
+  "Help_Text_TypeMatchupList": {
+    "bytes": "ceede4d900c7d5e8d7dce9e400c6dde7e8ff",
+    "sha256": "b8dcb891dc5c2a986a65eec7770d88f5fe40ab8fca8ded089e3d53f780feb100"
+  },
+  "Help_Text_Exit": {
+    "bytes": "bfd2c3ceff",
+    "sha256": "132f2e3e8a22a90561d6a78dc04d00dcee585b885f1506f1bb9357a744e78738"
+  },
+  "Help_Text_Cancel": {
+    "bytes": "bdbbc8bdbfc6ff",
+    "sha256": "03ac9986464b5a7e02ee4512f7cbea16680e91c590f5ad20978095cf9457cbcd"
+  },
+  "Help_Text_TryDoingItOnYourOwn": {
+    "bytes": "3d482e19001106274400245013202603abff",
+    "sha256": "f08e84d9b7fe0500de22be6493b22ddd6a2368ae5cc48e60350465bdc1240f34"
+  },
+  "Help_Text_DescWhatShouldIDo": {
+    "bytes": "cdd9e0d9d7e800e8e300e3d6e8d5dde200dcdde2e8e700dae3e600dbd9e8e8dde2dbfee3ead9e600d7dcd5e0e0d9e2dbdde2db00e7dde8e9d5e8dde3e2e7adff",
+    "sha256": "c4fd984af20d8cba78d7c3eb299741880c9823fe27b9affd0f99fa4a8e5bfb7c"
+  },
+  "Help_Text_DescHowDoIDoThis": {
+    "bytes": "bed9e8d5dde0d9d800dde2e7e8e6e9d7e8dde3e2e700d5e6d900dbddead9e200dae3e6feead5e6dde3e9e700e3e4d9e6d5e8dde3e2e7adff",
+    "sha256": "fd5e0ab462dda5c94bbe8022b4d1758b1816cab8d00c257d40898a79bfdae9a5"
+  },
+  "Help_Text_DescWhatDoesThisTermMean": {
+    "bytes": "bed9e8d5dde0d9d800d8d9e7d7e6dde4e8dde3e2e700d5e6d900dbddead9e200dae3e6fee8d9e6e1e700e8dcd5e800d5e4e4d9d5e600dde200e8dcd900dbd5e1d9adff",
+    "sha256": "deca97b6c0c6ac3945dab5f2701a261f9a345a3d5b517c33d322c5b53c0879a7"
+  },
+  "Help_Text_DescAboutThisGame": {
+    "bytes": "bed9e8d5dde0d9d800d8d9e7d7e6dde4e8dde3e2e700d5e6d900dbddead9e2fed5d6e3e9e800e8dcdde700dbd5e1d9adff",
+    "sha256": "18ee5f833f903b428365b783a2e797d0f3fb2cb1790a04151446ad50db65fa08"
+  },
+  "Help_Text_DescTypeMatchupList": {
+    "bytes": "cedcd900e1d5e8d7dce9e4e700e3da0000cac9c51bc7c9c800e8ede4d9e7fed5e2d800e1e3ead9e700d5e6d900e0dde7e8d9d8adff",
+    "sha256": "31f20e1869d634cea1b8e900a421b1db4ae1160b0afff4df000800e0954bec47"
+  },
+  "Help_Text_DescExit": {
+    "bytes": "cdd9e0d9d7e800e8e300d9ecdde800e8dcd900c2bfc6ca00cdede7e8d9e1adff",
+    "sha256": "d3eda264854bb5c14e15b03803698a92ad468c7e52f3322de334dd13fc5db7da"
+  },
+  "Help_Text_Greetings": {
+    "bytes": "c1e6d9d9e8dde2dbe7ab00cedcdde700dde700e8dcd900c2bfc6ca00cdede7e8d9e1adfebdd5e0e000e1d900e9e400ebdcd9e2d9ead9e600d5e2d800ebdcd9e6d9ead9e600ede3e9fae2d9d9d800d6ed00e4e6d9e7e7dde2db00e8dcd900c600e3e600cc00bce9e8e8e3e2adfacedcd900dcd9e0e400e1d9e7e7d5dbd9e700d7dcd5e2dbd900e8e300e7e9dde800e8dcd9fae7dde8e9d5e8dde3e2b800e7e300d7dcd9d7df00e8dcd9e100e3dae8d9e2b800e4e0d9d5e7d9adff",
+    "sha256": "c3c77ecdc5ac63d2abfe6743c205829162eeb0bfe4c37bdc32b7f8067d997da2"
+  },
+  "Help_Text_PlayingForFirstTime": {
+    "bytes": "c3b4e100e4e0d5eddde2db00dae3e600e8dcd900dadde6e7e800e8dde1d9ad00c2d9e0e4abff",
+    "sha256": "c03152d9cdc6588f3ffe098dd2b6a8baf922e521ee5659442c944d57c4486cf4"
+  },
+  "Help_Text_WhatShouldIBeDoing": {
+    "bytes": "d1dcd5e800e7dce3e9e0d800c300d6d900d8e3dde2dbacff",
+    "sha256": "158c6976bd3e2b7ead0f79c2b63e48786109bb7e80657341bebf12964bd20c63"
+  },
+  "Help_Text_CantGetOutOfRoom": {
+    "bytes": "c300d7d5e2b4e800dbd9e800e3e9e800e3da00d500e6e3e3e1abff",
+    "sha256": "ee116c68e259eedc267776d30f8171701e46c392e9500691b1fa33c7cc02dbdd"
+  },
+  "Help_Text_CantFindPersonIWant": {
+    "bytes": "c300d7d5e2b4e800dadde2d800e8dcd900e4d9e6e7e3e200c300ebd5e2e8adff",
+    "sha256": "fc3c499503a3fa0f3019a134f9d7afc6a67b94b2aa3b4f49afb25b4ebd2eeca2"
+  },
+  "Help_Text_TalkedToEveryoneNowWhat": {
+    "bytes": "c3b4ead900e8d5e0dfd9d800e8e300d9ead9e6ede3e2d9ad00c8e3eb00ebdcd5e8acff",
+    "sha256": "72a42ff6be5a21005f847312014cad172841f5ee1b879e83914b7256097a9a0d"
+  },
+  "Help_Text_SomeoneBlockingMyWay": {
+    "bytes": "cedcd9e6d9b4e700e7e3e1d9e3e2d900d6e0e3d7dfdde2db00e1ed00ebd5edabff",
+    "sha256": "11cef4fe8113498e63499979affbc80925f87b0ce7dd0fad5fc4b4e397a25af4"
+  },
+  "Help_Text_ICantGoOn": {
+    "bytes": "c300d7d5e2b4e800dbe300e3e2abff",
+    "sha256": "e0341b6c8bb7f74020c66d739aba845055f4baeb48b7f9961fda48a6b9fbb3e4"
+  },
+  "Help_Text_OutOfThingsToDo": {
+    "bytes": "c3b4e100e3e9e800e3da00e8dcdde2dbe700e8e300d8e3adff",
+    "sha256": "54d1eba9b8c9cddb4c452fcfaa45295f7e0cb01f872ebc5243cf7b07424328b8"
+  },
+  "Help_Text_WhatHappenedToItemIGot": {
+    "bytes": "d1dcd5e800dcd5e4e4d9e2d9d800e8e300e8dcd900dde8d9e100c300dbe3e8acff",
+    "sha256": "9420895594026b433ebca84bf7e5f40f89ab7c494a5d0c801b4a14733b601b90"
+  },
+  "Help_Text_WhatAreMyAdventureBasics": {
+    "bytes": "d1dcd5e800d5e6d900e8dcd900d6d5e7ddd7e700e3da00e1ed00d5d8ead9e2e8e9e6d9acff",
+    "sha256": "b8a1c462b08603ec8d6c5ffb6deb74b335c78792d58b159b31d9c798077927c5"
+  },
+  "Help_Text_HowAreRoadsForestsDifferent": {
+    "bytes": "c2e3eb00d5e6d900e6e3d5d8e700d5e2d800dae3e6d9e7e8e700d8dddadad9e6d9e2e8acff",
+    "sha256": "f53d51654081abb07027da37a84ef1763d5e655cc32fce7c635e4d2745a4553e"
+  },
+  "Help_Text_HowAreCavesDifferent": {
+    "bytes": "c2e3eb00d5e6d900d7d5ead9e700d8dddadad9e6d9e2e8acff",
+    "sha256": "22eb2ed62e7d27dd09234e41cedb3cf501803794133e40176fd3a697ce095b3c"
+  },
+  "Help_Text_HowDoIProgress": {
+    "bytes": "c2e3eb00d8e300c300e4e6e3dbe6d9e7e7acff",
+    "sha256": "89a741353e31db057e7ac2a545f71109fcc2f4d6026053a518c71cf167c902e0"
+  },
+  "Help_Text_WhenCanIUseItem": {
+    "bytes": "d1dcd9e200d7d5e200c300e9e7d900dde8d9e1e7acff",
+    "sha256": "84a143ef018dea4c8be828f5d09b253a9e00a5ec9da3c352a87520ea28758e2a"
+  },
+  "Help_Text_WhatsABattle": {
+    "bytes": "d1dcd5e8b4e700d500d6d5e8e8e0d9acff",
+    "sha256": "c79dc99b964441355d20a50b229dd7dc3f0c775d405fc812a0ab9467ad1d6de1"
+  },
+  "Help_Text_HowDoIPrepareForBattle": {
+    "bytes": "c2e3eb00d8e300c300e4e6d9e4d5e6d900dae3e600d6d5e8e8e0d9acff",
+    "sha256": "6111bd3592788befb381482f504b84dfecb5a13ef205fdbafafac0f59ad20225"
+  },
+  "Help_Text_WhatIsAMonsVitality": {
+    "bytes": "d1dcd5e800dde700d500cac9c51bc7c9c8b4e700eadde8d5e0dde8edacff",
+    "sha256": "8a38dfe55d08dfc6fab4673b8ef03743542d12c90a1f09b22ceaec68827634e4"
+  },
+  "Help_Text_MyMonsAreHurt": {
+    "bytes": "c7ed00cac9c51bc7c9c800d5e6d900dce9e6e8abff",
+    "sha256": "42af6ccef5a0270eaec5872477091153ea2024edcf18b033049f01a42d124642"
+  },
+  "Help_Text_WhatIsStatusProblem": {
+    "bytes": "d1dcd5e800dde700d500e7e8d5e8e9e700e4e6e3d6e0d9e1acff",
+    "sha256": "29a083ae075706419136c8c3be296a294770bf9c737b3e435b4343633150a3ac"
+  },
+  "Help_Text_WhatHappensIfAllMyMonsFaint": {
+    "bytes": "d1dcd5e800dcd5e4e4d9e2e700ddda00d5e0e000e1ed00cac9c51bc7c9c800dad5dde2e8acff",
+    "sha256": "3ee805acf621bb60e66d64375b2453fc71a400df5f97b5bb836d9ec974f38091"
+  },
+  "Help_Text_CantCatchMons": {
+    "bytes": "c300d7d5e2b4e800d7d5e8d7dc00cac9c51bc7c9c8abff",
+    "sha256": "6f230d21e3d739e95eb435add7e1c77027e998a017b98e036e15523290d0e9f8"
+  },
+  "Help_Text_RanOutOfPotions": {
+    "bytes": "c300e6d5e200e3e9e800e3da00cac9cec3c9c8cdadff",
+    "sha256": "ae8b58d247162a2e04476aecdeab910411f898dcb83520916227dde8c0aee4f8"
+  },
+  "Help_Text_CanIBuyPokeBalls": {
+    "bytes": "bdd5e200c300d6e9ed00cac9c51b00bcbbc6c6cdacff",
+    "sha256": "a0977b32e3e517243f87f111c4c9989daab6b0997825f5cd161324661a46087d"
+  },
+  "Help_Text_WhatsATrainer": {
+    "bytes": "d1dcd5e8b4e700d500ceccbbc3c8bfccacff",
+    "sha256": "6222098ab4c616adad34adef023ed737477f6ba126c035c71b775b6bb1360322"
+  },
+  "Help_Text_HowDoIWinAgainstTrainer": {
+    "bytes": "c2e3eb00d8e300c300ebdde200d5dbd5dde2e7e800d500ceccbbc3c8bfccacff",
+    "sha256": "238a0cf1a1cb852e6968c4922284679bfe95bb2df2c47ffded62ff4161a35f57"
+  },
+  "Help_Text_WhereDoMonsAppear": {
+    "bytes": "d1dcd9e6d900d8e300cac9c51bc7c9c800d5e4e4d9d5e6acff",
+    "sha256": "d34512cb839960274e154f84483c2df38289145cbff7fd95bf79a46d403a2a67"
+  },
+  "Help_Text_WhatAreMoves": {
+    "bytes": "d1dcd5e800d5e6d900cac9c51bc7c9c800e1e3ead9e7acff",
+    "sha256": "4f9490b19caa410c0eedc2512768ac023e9ed8e77f5ca2cbbbceea3cc913958e"
+  },
+  "Help_Text_WhatAreHiddenMoves": {
+    "bytes": "d1dcd5e800d5e6d900c2c3bebebfc800e1e3ead9e7acff",
+    "sha256": "3b4be09ab8f7c3ed4806095331f7826d07ec0f4802a4b068553c8fdae35dffc1"
+  },
+  "Help_Text_WhatMovesShouldIUse": {
+    "bytes": "d1dcd5e800e1e3ead9e700e7dce3e9e0d800c300e9e7d9acff",
+    "sha256": "3817c5d89cc698f9577322333fb85d3e6d597096af7f624eb812c9a147cddf25"
+  },
+  "Help_Text_WantToAddMoreMoves": {
+    "bytes": "c300ebd5e2e800e8e300d5d8d800e1e3e6d900e1e3ead9e7adff",
+    "sha256": "1b96ccf3beec709e169068766beff3e73736b42cb1b4e6d01b6907cc414c8204"
+  },
+  "Help_Text_WantToMakeMonStronger": {
+    "bytes": "c300ebd5e2e800e8e300e1d5dfd900e1ed00cac9c51bc7c9c800e7e8e6e3e2dbd9e6adff",
+    "sha256": "2da77aef669f7d7c148ca02cea2016b24cdc99f860fd58a51e4f8f8984b5c6dd"
+  },
+  "Help_Text_FoeMonsTooStrong": {
+    "bytes": "cedcd900dae3d900cac9c51bc7c9c800d5e6d900e8e3e300e7e8e6e3e2dbabff",
+    "sha256": "e2ef2e17ef698e34ad874d89387283c53a7b6f8f3bb346552514e5fd071ea471"
+  },
+  "Help_Text_WhatDoIDoInCave": {
+    "bytes": "d1dcd5e800d8e300c300d8e300dde200d500d7d5ead9acff",
+    "sha256": "c9f577c3cde937aa23556a12fc60b897ab165b4fd08830fdf70d60d6d8e4a264"
+  },
+  "Help_Text_NothingIWantToKnow": {
+    "bytes": "cedcd9e6d9b4e700e2e3e8dcdde2db00e8dcd5e800c300ebd5e2e800e8e300dfe2e3ebabff",
+    "sha256": "4b937066058e8a8e391aa07bbc6a23f0638cde2a79c728a88c4a05e3ac11b981"
+  },
+  "Help_Text_WhatsPokemonCenter": {
+    "bytes": "d1dcd5e8b4e700d500cac9c51bc7c9c800bdbfc8cebfccacff",
+    "sha256": "d5e0d7036de30d05f2371da8b29edc540cef3fe0858f0e5e263ae92a032adbab"
+  },
+  "Help_Text_WhatsPokemonMart": {
+    "bytes": "d1dcd5e8b4e700d500cac9c51bc7c9c800c7bbccceacff",
+    "sha256": "8b7df51d1c68848fd28d141342481edc7d6d9eeb2c8f0c92b8ddc2eaecf94514"
+  },
+  "Help_Text_WantToEndGame": {
+    "bytes": "c300ebd5e2e800e8e300d9e2d800e8dcd900dbd5e1d9adff",
+    "sha256": "3608b6d32976a229d5605c0d45728010689e4e003a8d462446a49194e97615d0"
+  },
+  "Help_Text_WhatsAMon": {
+    "bytes": "d1dcd5e8b4e700d500cac9c51bc7c9c8acff",
+    "sha256": "5fc3623481356d872566060524372225e6be2ea9c3ca135972d9b1ee5dc55746"
+  },
+  "Help_Text_WhatIsThatPersonLike": {
+    "bytes": "d1dcd5e800dde700e8dcd5e800e4d9e6e7e3e200e0dddfd9acff",
+    "sha256": "9e7ac3fa6f7122370c31245bb7263c23575293acc5d9c7561b058ca75eb846a1"
+  },
+  "Help_Text_WhatDoesHiddenMoveDo": {
+    "bytes": "d1dcd5e800d8e3d9e700d500c2c3bebebfc800e1e3ead900d8e3acff",
+    "sha256": "5ae2882c64080299fd3b31a35f766d12772ee3e14c54dece232369f1b24aa2ef"
+  },
+  "Help_Text_WhatDoIDoInSafari": {
+    "bytes": "d1dcd5e800d8e300c300d8e300dde200d500cdbbc0bbccc300c1bbc7bfacff",
+    "sha256": "e3e31028a467e8ecff9674072b6904b8b1f3baf438fd02d68e0a8d903e6bb01d"
+  },
+  "Help_Text_WhatAreSafariRules": {
+    "bytes": "d1dcd5e800d5e6d900e8dcd900cdbbc0bbccc300c1bbc7bf00e6e9e0d9e7acff",
+    "sha256": "87d8537e70487e1e94cb53065f8a3a4fd2fd27dfa041ba773c6ddd183b274e92"
+  },
+  "Help_Text_WantToEndSafari": {
+    "bytes": "c300ebd5e2e800e8e300d9e2d800e8dcdde700cdbbc0bbccc300c1bbc7bfabff",
+    "sha256": "f9b33ff5b6c471f89dc75657100086d96abc91cddeb058a00c1abfc7940a28b0"
+  },
+  "Help_Text_WhatIsAGym": {
+    "bytes": "d1dcd5e800dde700d500c1d3c7acff",
+    "sha256": "475d679fdc77400e152a982a9f2a85d24ad28af49d0a8a88881b5b3624153e75"
+  },
+  "Help_Text_AnswerPlayingForFirstTime": {
+    "bytes": "d3e3e900d6d9d7e3e1d900e8dcd900e1d5dde200d7dcd5e6d5d7e8d9e6b8fed9ece4e0e3e6dde2db00e8dcd900ebe3e6e0d800e3da00cac9c51bc7c9c8adfabced00e8d5e0dfdde2db00e8e300e4d9e3e4e0d900d5e2d800e7e3e0eadde2dbfae1ede7e8d9e6ddd9e7b800e2d9eb00e4d5e8dce700ebdde0e000e3e4d9e200e8e300ede3e9adfacde8e6ddead900dae3e600e8dcd900dbe3d5e000e8e3dbd9e8dcd9e600ebdde8dc00ede3e9e6faebe3e2d8d9e6dae9e000cac9c51bc7c9c8adff",
+    "sha256": "024be26325ae5af52f7157635e449666d6974f7d429456ac390c3588404f92fa"
+  },
+  "Help_Text_AnswerWhatShouldIBeDoing": {
+    "bytes": "d1dcd9e200ede3e900d7e3e1d900d5d7e6e3e7e700d5e2e3e8dcd9e600e4d9e6e7e3e2b8fedbe300e9e400e8e300e8dcd9e100d5e2d800e4e6d9e7e700e8dcd900bb00bce9e8e8e3e2adfacedcd5e800ebdde0e000dbd9e800e8dcd9e100e8e300e8d5e0df00d5e2d800dde2e8d9e6d5d7e8faebdde8dc00ede3e9e600d7dcd5e6d5d7e8d9e6ad00d3e3e900e1d5ed00d5e0e7e3fad9ecd5e1dde2d900ead5e6dde3e9e700dde8d9e1e700d5e2d800e3d6ded9d7e8e700dde2fae8dcd900e7d5e1d900ebd5edad00ced5e0df00e8e300e4d9e3e4e0d900d5e2d800d7dcd9d7dffae8dcdde2dbe700e3dae8d9e200e8e300e3d6e8d5dde200dde2dae3e6e1d5e8dde3e2adff",
+    "sha256": "4644fff7eeab34b1aa607cc789090b516dafbe44f7b19e3688ba0853524363c3"
+  },
+  "Help_Text_AnswerCantGetOutOfRoom": {
+    "bytes": "c9e200e8dcd900e7e8d5dde6e700e3e600e8dcd900d9ecdde8e700e3da00d5fed6e9dde0d8dde2db00dde700d500e6d9d800e1d5e8ad00c7e3ead900ede3e9e6fad7dcd5e6d5d7e8d9e600e8e300e7e8d5e2d800e3e200e8e3e400e3da00e8dcd9fae6d9d800e1d5e8ad00cae6d9e7e700e8dcd900f90400bde3e2e8e6e3e000cad5d800fae8e3ebd5e6d800e8dcd900e7e8d5dde6e700e3e600e8dcd900d9ecdde800e8e3fad5d8ead5e2d7d9adff",
+    "sha256": "5811bbf5fed2aaaba07280f8ecf16b036aea9064c02283484ac96a505094f111"
+  },
+  "Help_Text_AnswerCantFindPersonIWant": {
+    "bytes": "cedcdde700dde7e2b4e800e7e3e1d9e8dcdde2db00ede3e900e7dce3e9e0d800ebe3e6e6edfed5d6e3e9e800e8e3e300e1e9d7dcadfaced5e0df00e8e300e3e8dcd9e600e4d9e3e4e0d9b800d7dcd9d7df00e7dddbe2e7b8fad7dcd9d7df00e8dcdde2dbe7b800d5e2d800e7e300e3e2adfacde3e1d9e8dde1d9e7b800ede3e900e1d5ed00e2d9d9d800e8e300dee9e7e800e1e3ead9fae8e300d500e2d9eb00e8e3ebe200e3e600e4e0d5d7d9adff",
+    "sha256": "8a85e074a9fd2078583dd19c2b54121018b5a4501732691726186d1707643457"
+  },
+  "Help_Text_AnswerTalkedToEveryoneNowWhat": {
+    "bytes": "cee6ed00e1e3eadde2db00e3e200e8e300d500e2d9eb00e6e3d5d8b800e8e3ebe2b800e3e6fee4e0d5d7d9adff",
+    "sha256": "5db554f8c84875c7fb0ccbf71703b8324c72fa79b147b0e7f913b484d5818485"
+  },
+  "Help_Text_AnswerSomeoneBlockingMyWay": {
+    "bytes": "cedcd9e6d900d7e3e9e0d800d6d900e7e3e1d9e8dcdde2db00dde200e8dcd900e8e3ebe2fee3e600dde2e7ddd8d900d500d6e9dde0d8dde2db00e8dcd5e800dde700e8dcd900d7d5e9e7d9adfacee6ed00e8d5e0dfdde2db00e8e300e8dcd900e4d9e3e4e0d900dde200e8dcd900d5e6d9d5fad5dbd5dde2ad00c3da00e8dcd9e6d900dde700d500e4e6e3d6e0d9e100e8dcd5e800e8dcd9edfae2d9d9d800e7e3e0ead9d8b800ede3e900e1d5ed00dcd5ead900e8e300dcd9e0e4adfabbdae8d9e6ebd5e6d8e7b800e8e6ed00e8d5e0dfdde2db00e8e300e8dcd900e4d9e6e7e3e2fad6e0e3d7dfdde2db00ede3e9e600ebd5ed00d5dbd5dde2adff",
+    "sha256": "8a2277fe094c07a39144271a9697888aecb2b95bc666f0e08b3e2f4b12e2558f"
+  },
+  "Help_Text_AnswerICantGoOn": {
+    "bytes": "cee6ed00e8d5e0dfdde2db00e8e300e4d9e3e4e0d900d6ed00dbe3dde2db00e9e400e8e3fee8dcd9e100d5e2d800e4e6d9e7e7dde2db00e8dcd900bb00bce9e8e8e3e2adfabbe0e7e3b800e8e6ed00d7dcd9d7dfdde2db00e8dcdde2dbe700e0dddfd900e3d8d800e8e6d9d9e7fad5e2d800e7e8e6d5e2dbd900e6e3d7dfe700ebdde8dc00e8dcd900bb00bce9e8e8e3e2adfacae6d9e7e700e8dcd900f90400bde3e2e8e6e3e000cad5d800d5e2d800e8e6ed00dbe3dde2dbfae8e300e4e0d5d7d9e700e8dcd5e800e0e3e3df00dde1e4d5e7e7d5d6e0d9b800e8e3e3adff",
+    "sha256": "6ba6fb4ef8b9ac58d6f24320824a8ab3a402010e0d783850cf2cfeec2569bb2f"
+  },
+  "Help_Text_AnswerOutOfThingsToDo": {
+    "bytes": "cee6ed00dbe3dde2db00e8e300e4e0d5d7d9e700ebdcd9e6d900ede3e900fedcd5ead9e2b4e800eadde7dde8d9d800edd9e8adfabbe0e7e3b800d7dcd9d7df00d9ead9e6ede8dcdde2db00e8dcd5e800e0e3e3dfe7fae7e9e7e4ddd7dde3e9e700d6ed00e4e6d9e7e7dde2db00e8dcd900bb00bce9e8e8e3e2adff",
+    "sha256": "623b8008c27e66541db2fdd5d37b6f4a618506b0fe7b0a1381863827d2a88ab8"
+  },
+  "Help_Text_AnswerWhatHappenedToItemIGot": {
+    "bytes": "bbe2ed00dde8d9e100e8dcd5e800ede3e900d5e6d900dbddead9e200d6ed00d5e2e3e8dcd9e6fed7dcd5e6d5d7e8d9e600dbe3d9e700dde200ede3e9e600bcbbc1adfacedcd900dde8d9e100dde700d5e9e8e3e1d5e8ddd7d5e0e0ed00e7e3e6e8d9d800d5e2d8fae4e0d5d7d9d800dde200e3e2d900e3da00e8dce6d9d900e4e3d7dfd9e8e7adfac0e3e600dde2e7e8e6e9d7e8dde3e2e700e3e200e8dcd900bcbbc1b4e700e9e7d9b8fae4e0d9d5e7d900e6d9dad9e600e8e300e8dcd900c2bfc6ca00cdede7e8d9e1b4e7fab1c2e3eb00d8e300c300d8e300e8dcdde7acb200dcd9d5d8dde2dbadff",
+    "sha256": "81a82913795753a4f992e46b084519489f6865930314b212b4ea64a2b7f47a0c"
+  },
+  "Help_Text_AnswerWhatAreMyAdventureBasics": {
+    "bytes": "c3da00cac9c51bc7c9c800d5e6d900dce9e6e800dde200d6d5e8e8e0d9b8fee8d5dfd900e8dcd9e100e8e300d500cac9c51bc7c9c800bdbfc8cebfcc00d5e2d8fadcd5ead900e8dcd9e100dcd9d5e0d9d800d6ed00e8dcd900e7e8d5dadaadfac1d9e800dde200e8dcd900dcd5d6dde800e3da00e7d5eadde2db00ede3e9e6fadbd5e1d900d5e2d800e6d9d7e3e6d8dde2db00ede3e9e600e4e6e3dbe6d9e7e7adfacde8e3d7df00e9e400e3e200dcd9d5e0dde2db00dde8d9e1e700d5e8facac9c51bc7c9c800c7bbcccecd00d6d9dae3e6d900e8e6d5ead9e0dde2db00dad5e6adff",
+    "sha256": "5dac1546c29aa5675d1d50eb2ca1c51e85de8f1786b045a75c41d46999fb1c61"
+  },
+  "Help_Text_AnswerHowAreRoadsForestsDifferent": {
+    "bytes": "c0e3e6d9e7e8e700d5e6d900d6d5e7ddd7d5e0e0ed00e8dcd900e7d5e1d900d5e7fee6e3d5d8e700d6e9e800e8dcd9ed00d7d5e200d6d900e0dddfd900e1d5eed9e7adfabbe0e000dae3e6d9e7e8e700dcd5ead900d500ebd5ed00e3e9e8b800e7e300d8e3e2b4e8fadbddead900e9e400ddda00ede3e900dbd9e800e0e3e7e8adff",
+    "sha256": "e6acb1b99b5216158a23408750142ca5938079a264f32e87c5c007d3d7221e56"
+  },
+  "Help_Text_AnswerHowAreCavesDifferent": {
+    "bytes": "bdd5ead9e700d5e6d900d8d5e6df00d5e2d800d8d5e2dbd9e6e3e9e7ad00d1dde0d8fecac9c51bc7c9c800d7d5e200d5e4e4d9d5e600d5e2edebdcd9e6d900dde200e8dcd9e1adfac3da00e8dcd9e6d900dde700d5e200d9e1d9e6dbd9e2d7edb800e6e9e7dc00e8e300d5facac9c51bc7c9c800bdbfc8cebfcc00e3e600e9e7d900dde8d9e1e7adfac8d9eb00e8e3ebe2e700d5ebd5dde800d8dde7d7e3ead9e6ed00d6d9ede3e2d800e7e3e1d9fad7d5ead9e7b800e7e300d8e3e2b4e800dbddead900e9e4adff",
+    "sha256": "c8b2be0cebd1770307d5aa02aaa8c19b687089d813d60a10c4570daca8a6bb8d"
+  },
+  "Help_Text_AnswerHowDoIProgress": {
+    "bytes": "cedcd900e3d6ded9d7e800e3da00e8dcd900dbd5e1d900dde700e8e300e8e6d5dde2feede3e9e600cac9c51bc7c9c800d5e2d800e1e3ead900dae3e6ebd5e6d8adfad3e3e900e1e9e7e800d7e3e0e0d9d7e800dde2dae300d5e2d800e7e3e0ead9fae4e6e3d6e0d9e1e7ad00c0e3e600d9ecd5e1e4e0d9b800ebdcd5e800d8e300ede3e9fae2d9d9d800e8e300dbd9e800d5e6e3e9e2d800d5e200e3d6e7e8d5d7e0d9acfad1dcd5e800ebe3e9e0d800dbd9e800e8dcd5e800dde1e4d9d8dde2dbfae4d9e6e7e3e200e3e9e800e3da00e8dcd900ebd5edacff",
+    "sha256": "9dc17d5697d88ca65de5e6dc96b5b35bf8b1849a95c91a63ba609b53226a893a"
+  },
+  "Help_Text_AnswerWhenCanIUseItem": {
+    "bytes": "cedcd9e6d900d5e6d900e7d9ead9e6d5e000dfdde2d8e700e3da00dde8d9e1e7adfecde3e1d900d7d5e200d6d900e9e7d9d800e3e2e0ed00e3e200e8dcd900daddd9e0d8adfacde3e1d900d5e6d900e3e2e0ed00dae3e600e9e7d900d8e9e6dde2db00d6d5e8e8e0d9adfacde3e1d900d7d5e200d6d900e9e7d9d800d5e2ede8dde1d9adfacee6ed00e9e7dde2db00d5e200dde8d9e100ae00ddda00dde800d7d5e2b4e800d6d900e9e7d9d8b8faede3e900ebdde0e000d6d900d5e0d9e6e8d9d8adff",
+    "sha256": "87ea9f02d806932552ea840f565f3e3bcc0ed0bb56a522e3f106ac0bf60b6a5b"
+  },
+  "Help_Text_AnswerWhatsABattle": {
+    "bytes": "c3e200d500d6d5e8e8e0d9b800cac9c51bc7c9c800e8e6ed00e8e300e6d9d8e9d7d9fee3e2d900d5e2e3e8dcd9e6b4e700eadde8d5e0dde8edb800d9ece4e6d9e7e7d9d800d5e7fac2caad00c3da00d500cac9c51bc7c9c8b4e700c2ca00dad5e0e0e700e8e300eed9e6e3b8fadde800dad5dde2e8e7b800d5e2d800e8dcd900e3e8dcd9e600cac9c51bc7c9c8faebdde2e7ad00bced00ebdde2e2dde2db00d500d6d5e8e8e0d9b800cac9c51bc7c9c8fad9d5e6e200bfd2caad00cae3dde2e8e7b800ebdcddd7dc00dcd9e0e400e8dcd9e1fae0d9ead9e000e9e4005cdbe6e3eb00e7e8e6e3e2dbd9e65dadff",
+    "sha256": "e80193002137cfff101c55516460f3e7a43f5ca5035d42606800aa68f532c418"
+  },
+  "Help_Text_AnswerHowDoIPrepareForBattle": {
+    "bytes": "c0dde6e7e8b800dae9e0e0ed00dcd9d5e000e8dcd900cac9c51bc7c9c800dde200ede3e9e6fee4d5e6e8ed005ce8dcd900cac9c51bc7c9c800ebdde8dc00ede3e95d00d5e800d5e2edfacac9c51bc7c9c800bdbfc8cebfccadfad3e3e900e7dce3e9e0d800d5e0e7e300d6e9ed00dcd9d5e0dde2db00dde8d9e1e700dae3e6fad9e1d9e6dbd9e2d7ddd9e700d5e800d500cac9c51bc7c9c800c7bbccceadff",
+    "sha256": "744b06af5c8c8b6fe25fd967b0fcd208974bfee15a684067e3433c9806d2b1c1"
+  },
+  "Help_Text_AnswerWhatIsAMonsVitality": {
+    "bytes": "bb00cac9c51bc7c9c8b4e700eadde8d5e0dde8ed00dde700d9ece4e6d9e7e7d9d800dde200c2caadfec3da00d500cac9c51bc7c9c800dde700dce9e6e800dde200d6d5e8e8e0d9b800c2ca00dde7fae7e9d6e8e6d5d7e8d9d8ad00c3da00dde8e700c2ca00d8e6e3e4e700e8e300eed9e6e3b8fae8dcd900cac9c51bc7c9c800dad5dde2e8e7adfac2d9d5e000dce9e6e800e3e600dad5dde2e8d9d800cac9c51bc7c9c800d5e800d5facac9c51bc7c9c800bdbfc8cebfcc00e3e600d6ed00e9e7dde2db00dde8d9e1e7adff",
+    "sha256": "f0f72c7eaad9bb72325e4b9649c5492f54b7c00cb9d824eefabfd358597166d3"
+  },
+  "Help_Text_AnswerMyMonsAreHurt": {
+    "bytes": "bb00cac9c51bc7c9c800bdbfc8cebfcc00dde700e0dddfd900d5e200dde2e200dae3e6fecac9c51bc7c9c8ad00c3e800ebdde0e000dae9e0e0ed00dcd9d5e000cac9c51bc7c9c800e3dafad5e2ed00e7e8d5e8e9e700e4e6e3d6e0d9e1e700d5e2d800dae9e0e0ed00e6d9e7e8e3e6d9fae8dcd9dde600c2ca00e9e7dde2db00d500e7e4d9d7ddd5e000e1d5d7dcdde2d9adfacedcdde700e7d9e6eaddd7d900dde700dae6d9d9b800e7e300dbd9e800dde200e8dcd9fadcd5d6dde800e3da00dcd9d5e0dde2db00ede3e9e600cac9c51bc7c9c800e3dae8d9e2adff",
+    "sha256": "f7f25aaec563ece495c36b86ebc340310545d47fab63f184cc046957f201e7c2"
+  },
+  "Help_Text_AnswerWhatIsStatusProblem": {
+    "bytes": "bb00e7e8d5e8e9e700e4e6e3d6e0d9e100e6d9dad9e6e700e8e300d5e200d5dde0e1d9e2e8fee8dcd5e800dde700dde2dae0ddd7e8d9d800e3e200d500cac9c51bc7c9c800d6ed00dde8e7fadae3d9b4e700d5e8e8d5d7dfad00cedcd9e7d900dde2d7e0e9d8d900d6e9e6e2e7b8fae4d5e6d5e0ede7dde7b800e4e3dde7e3e2dde2dbb800e7e0d9d9e4b800d5e2d8fadae6d9d9eedde2dbad00cedcd9e7d900d7d5e200d6d900dcd9d5e0d9d800d6edfaeadde7dde8dde2db00d500cac9c51bc7c9c800bdbfc8cebfcc00e3e600e9e7dde2dbfae8dcd900d5e4e4e6e3e4e6ddd5e8d900dde8d9e1adff",
+    "sha256": "f456fdc1485401eac22faebe62570d4e92d81e42a444499c477b68114a85881c"
+  },
+  "Help_Text_AnswerWhatHappensIfAllMyMonsFaint": {
+    "bytes": "c3da00d5e0e000e8dcd900cac9c51bc7c9c800dde200ede3e9e600e4d5e6e8edfe5cd5e0e000e8dcd900cac9c51bc7c9c800ebdde8dc00ede3e95d00dad5dde2e8b800ede3e9fae0e3e7d900e7e3e1d900c7c9c8bfd3b800d5e2d800ede3e900d5e6d9fae6d9e8e9e6e2d9d800dce3e1d900e3e600e8e300d500cac9c51bc7c9c8fabdbfc8cebfccad00cee300e6d9d8e9d7d900e8dcd5e800d7dcd5e2d7d9b800eadde7dde8facac9c51bc7c9c800bdbfc8cebfcccd00e3dae8d9e2ad00bbe0e7e3b800dbd9e8fadde200e8dcd900dcd5d6dde800e3da00e7d5eadde2db00e3dae8d9e2adff",
+    "sha256": "89f55639272f76b80bbcba563695c5354ce4e1aa9411b07d63deaf0db738a358"
+  },
+  "Help_Text_AnswerCantCatchMons": {
+    "bytes": "c3da00d500ebdde0d800cac9c51bc7c9c800d9e7d7d5e4d9e700dae6e3e100d500cac9c51bfebcbbc6c6b800dde8b4e700e3d6eadde3e9e7e0ed00e7e8dde0e000dad9dde7e8edadfacee6ed00e6d9d8e9d7dde2db00dde8e700c2ca00e7e3e1d900e1e3e6d9b800d5e2d8fae8e6ed00e8e300ebd9d5dfd9e200dde800ebdde8dc00e4d5e6d5e0ede7dde700e3e600e7e0d9d9e4fad6d9dae3e6d900e8e6eddde2db00e8e300d7d5e8d7dc00dde8adfac3da00e8dcd900cac9c51b00bcbbc6c600e6e3d7dfe700dae3e600d500ebdcdde0d9b8fae8dcd900e5e9d5e6e6ed00dde700d7e0e3e7d900e8e300d6d9dde2db00d7d5e9dbdce8abff",
+    "sha256": "c62e7b16fcbf94f8a762e22c3bed0279e051200117d53f947799cd2fa3bcc2e5"
+  },
+  "Help_Text_AnswerRanOutOfPotions": {
+    "bytes": "cedcd9e6d900d5e6d900e7dce3e4e7b800dfe2e3ebe200d5e700cac9c51bc7c9c8fec7bbcccecdb800e8dcd5e800e7d9e0e000dde8d9e1e7adfad3e3e900ebdde0e000e2e3e800dadde2d800cac9c51bc7c9c800c7bbcccecd00e3e2fae6e3d5d8e7b800dde200dae3e6d9e7e8e7b800e3e600dde200d7d5ead9e7adfacde8e3d7df00e9e400e3e200e2d9d9d8d9d800dde8d9e1e700ebdcdde0d900ede3e900d5e6d9faeadde7dde8dde2db00d500e8e3ebe200ebdde8dc00d500cac9c51bc7c9c800c7bbccceadff",
+    "sha256": "439c11d00fcf283c6e631b02a6f3af52dd475f2961c7d0b729113f2f1c7707df"
+  },
+  "Help_Text_AnswerCanIBuyPokeBalls": {
+    "bytes": "d3e3e900e1d5ed00d6e9ed00cac9c51b00bcbbc6c6cd00d5e800d5e2edfecac9c51bc7c9c800c7bbccce00dde200d5e2ed00e8e3ebe2adfad3e3e900ebdde0e000e2e3e800dadde2d800cac9c51bc7c9c800c7bbcccecd00e3e2fae6e3d5d8e7b800dde200dae3e6d9e7e8e7b800e3e600dde200d7d5ead9e7adfacde8e3d7df00e9e400e3e200cac9c51b00bcbbc6c6cd00ebdcdde0d900ede3e900d5e6d9faeadde7dde8dde2db00d500e8e3ebe200ebdde8dc00d500cac9c51bc7c9c800c7bbccceadff",
+    "sha256": "c940f8aad3f392e606b76ded6e1394df65d03ce77bfd0139a60c4f185b48fa37"
+  },
+  "Help_Text_AnswerWhatsATrainer": {
+    "bytes": "bb00ceccbbc3c8bfcc00dde700d500e4d9e6e7e3e200ebdce300e6d5dde7d9e7fecac9c51bc7c9c800e8dce6e3e9dbdc00d6d5e8e8e0dde2dbadfaceccbbc3c8bfcccd00ebdde0e000d7dcd5e0e0d9e2dbd900ede3e900faebdcd9e6d9ead9e600e8dcd9ed00d5e6d900ae00dde800d7e3e9e0d800d6d900e3e2fad500e6e3d5d8b800dde200dae3e6d9e7e8e7b800d7d5ead9e7b800d5e2edebdcd9e6d9adfac3da00ede3e9e600d9edd9e700e1d9d9e8b800ede3e900dcd5ead900e8e300d5d7d7d9e4e8fae8dcd9dde600d7dcd5e0e0d9e2dbd9ad00cde300d6d900d7d5e6d9dae9e0abff",
+    "sha256": "4d2d6f8dcef8cd377c1f5b92893490c73bad0272f646541ae22bedad1bffd26c"
+  },
+  "Help_Text_AnswerHowDoIWinAgainstTrainer": {
+    "bytes": "cee300d6d9d5e800d500ceccbbc3c8bfcc00dde200d6d5e8e8e0d9b800e9e7d9fecac9c51bc7c9c800e8dcd5e800dcd5ead900e8ede4d900d5d8ead5e2e8d5dbd9e7fae3ead9e600e8dcd900dae3d9b4e700cac9c51bc7c9c8ad00d3e3e900e1d5ed00d5e0e7e3fae9e7d900dcdddbdce0ed00e8e6d5dde2d9d800cac9c51bc7c9c800ebdde8dcfae3ead9e6ebdcd9e0e1dde2db00e4e3ebd9e6ad00c9e9e8e2e9e1d6d9e6dde2db00e8dcd9fadae3d9b4e700cac9c51bc7c9c800dde700d5e2e3e8dcd9e600e3d6eadde3e9e7fae8d5d7e8ddd7adff",
+    "sha256": "09f8f5afb0767a7ca6c92fd4e37ee77b8fa35c3ac5ff84ede4b44529c3fc56c5"
+  },
+  "Help_Text_AnswerWhereDoMonsAppear": {
+    "bytes": "d1dde0d800cac9c51bc7c9c800ebdde0e000d5e4e4d9d5e600dde200e8d5e0e000dbe6d5e7e7b8fee3e200e6e3d5d8e7b800d5e2d800dde200dae3e6d9e7e8e7ad00cedcd9ed00ebdde0e0fad5e4e4d9d5e600d5e2edebdcd9e6d900dde200d8d5e6df00d7d5ead9e7adfacedcd9e6d900d5e6d900e2e300ebdde0d800cac9c51bc7c9c800e3e600ceccbbc3c8bfcccdfadde200e8e3ebe2e7b800e7e300e8dcd9ed00d5e6d900e7d5dad900e4e0d5d7d9e7adff",
+    "sha256": "d62e6a36d73150271daa6b44d64daacc1862cc096542c72aae9ec6bd9e53546f"
+  },
+  "Help_Text_AnswerWhatAreMoves": {
+    "bytes": "cac9c51bc7c9c800e1d5ed00e0d9d5e6e200e9e400e8e300dae3e9e600d8dddadad9e6d9e2e8fee8d9d7dce2dde5e9d9e7b800e3e600e1e3ead9e7ad00cedcd9e6d900dde700d500dbe6d9d5e8faead5e6ddd9e8ed00e3da00e1e3ead9e700dde2d7e0e9d8dde2db00d5e8e8d5d7dfe700d5e2d8fae8dce3e7d900ebdde8dc00e7e4d9d7ddd5e000d9dadad9d7e8e7ad00cedcd900dfdde2d8e7fae3da00e1e3ead9e700e8dcd5e800d7d5e200d6d900e0d9d5e6e2d9d800ead5e6edfadae3e600d9d5d7dc00cac9c51bc7c9c8ad00cde3e1d900e1e3ead9e7fad7d5e200d6d900e0d9d5e6e2d9d800dae6e3e100e1d5d7dcdde2d9e7adff",
+    "sha256": "2d50fc23bab4c9e0d74310520a6fb5de4fc076dfa33fe1bbf35af4015c68a471"
+  },
+  "Help_Text_AnswerWhatAreHiddenMoves": {
+    "bytes": "c2c3bebebfc800e1e3ead9e700d5e6d900e8dce3e7d900e8dcd5e800d5e6d9fed9e7e4d9d7ddd5e0e0ed00dde1e4e3e6e8d5e2e800dae3e600ede3e9e6fad5d8ead9e2e8e9e6d9ad00cee300e9e7d900e7e9d7dc00d500e1e3ead900e3e9e8e7ddd8d9fae3da00d6d5e8e8e0d9b800e3e4d9e200e8dcd900b1cac9c51bc7c9c8b200c7bfc8cffad5e2d800e1d5dfd900e8dcd900cac9c51bc7c9c800e8dcd5e800dfe2e3ebe700e8dcd9fae1e3ead900e9e7d900dde8ad00bb00dad5dde2e8d9d800cac9c51bc7c9c800e1d5ed00e9e7d9fad500c2c3bebebfc800e1e3ead900e3e9e8e7ddd8d900e3da00d6d5e8e8e0d9adff",
+    "sha256": "677f1d3d5eb0d60892daf3accffc2689124c0ecddd452bec40ec74aad91c57e0"
+  },
+  "Help_Text_AnswerWhatMovesShouldIUse": {
+    "bytes": "cdd9e0d9d7e800b1c0c3c1c2ceb8b200d5e2d800e8dcd900c7bfc8cf00e3da00e1e3ead9e7feebdde0e000d5e4e4d9d5e6ad00bde3e2e7ddd8d9e600e8dcd900e8ede4d9fae1d5e8d7dce9e4e7b800d5e2d800e9e7d900e8dcd900e1e3e7e800d9dadad9d7e8ddead9fae1e3ead9e7ad00d3e3e900d7d5e200d7dcd9d7df00e8dcd900d9dadad9d7e8e700e3dafae1e3ead9e700d6ed00e3e4d9e2dde2db00b1cac9c51bc7c9c8b8b2fae4ddd7dfdde2db00d500cac9c51bc7c9c8b800e3e4d9e2dde2db00b1cdcfc7c7bbccd3b8b2fae8dcd9e200e3e4d9e2dde2db00b1cac9c51bc7c9c800cdc5c3c6c6cdadb2ff",
+    "sha256": "d6b45057dc7fb9cde7c33f838b363a87c582a140f5364488da1a57baa042d6af"
+  },
+  "Help_Text_AnswerWantToAddMoreMoves": {
+    "bytes": "cedcd900e1e3e7e800d500cac9c51bc7c9c800d7d5e200e0d9d5e6e200dde700dae3e9e6fee1e3ead9e7ad00cedcd9ed00d5e6d900e0d9d5e6e2d9d800d5e700e8dcd9facac9c51bc7c9c800e0d9ead9e0e700e9e4ad00c3e800d7d5e200d5e0e7e300d6d9fae8d5e9dbdce800d500e1e3ead900e9e7dde2db00d500cec7005cced9d7dce2ddd7d5e0fac7d5d7dcdde2d95d00e3e600c2c7005cc2ddd8d8d9e200c7d5d7dcdde2d95dadfacedcd9e6d900d5e6d900d5e0e7e300e4d9e3e4e0d900ebdce300e8d9d5d7dc00e1e3ead9e7adff",
+    "sha256": "7455ab241c3a9a345a3488de2f4fe3278ebf9db42cf3d9e147b326814fb41216"
+  },
+  "Help_Text_AnswerWantToMakeMonStronger": {
+    "bytes": "cedcd900dfd9ed00e8e300e1d5dfdde2db00ede3e9e600cac9c51bc7c9c8fee7e8e6e3e2db00dde700e8e300d6d5e8e8e0d900d5e2d800ebdde200e3dae8d9e2adfacedcd900bfd2caad005cbfece4d9e6ddd9e2d7d95d00cae3dde2e8e700d9d5e6e2d9d8fad6ed00ebdde2e2dde2db00d6d5e8e8e0d9e700d5d7d7e9e1e9e0d5e8d900e8e3fae0d9ead9e000e9e400cac9c51bc7c9c800e8dcd5e800e4d5e6e8ddd7dde4d5e8d9d800dde2fae8dcd9e1ad00bcd5e8e8e0d900ebdde0d800cac9c51bc7c9c800e3dae8d9e200e8e3fae0d9ead9e000e9e400ede3e9e600e4d5e6e8edadff",
+    "sha256": "b6c62da57dc212a3c9b0d5bcbf3ea68b8dbde0d05d5cdd13c6222344306a64fa"
+  },
+  "Help_Text_AnswerFoeMonsTooStrong": {
+    "bytes": "c3da00ede3e9e600dae3d9e700d5e6d900e8e3e300e7e8e6e3e2dbb800e8e6edfee0d9ead9e0dde2db00e9e400ede3e9e600cac9c51bc7c9c800e7e3e1d900e1e3e6d9adfac1e300d6d5d7df00e8dcd900ebd5ed00ede3e900d7d5e1d900d5e2d800d6d5e8e8e0d9faebdde0d800cac9c51bc7c9c800e8e300e0d9ead9e000e9e400ede3e9e600e4d5e6e8edadfad3e3e900e1d5ed00d5e0e7e300d6d5e8e8e0d900ceccbbc3c8bfcccd00ebdce3e100ede3e9fadcd5ead900e2e3e800d6d5e8e8e0d9d800d6d9dae3e6d9adff",
+    "sha256": "bb23cd921d2446900237adbf5766c6dfdd7398dd69f24d700f0c941a52b4b98b"
+  },
+  "Help_Text_AnswerWhatDoIDoInCave": {
+    "bytes": "cfe2e0dddfd900e6e3d5d8e700d5e2d800dae3e6d9e7e8e7b800ebdde0d800cac9c51bc7c9c8fed7d5e200d5e4e4d9d5e600d5e2edebdcd9e6d900dde200d7d5ead9e7adfac3da00ede3e9e600cac9c51bc7c9c800d5e6d900dce9e6e800dde200d500d7d5ead9b8fae6e9e7dc00e8e300d500cac9c51bc7c9c800bdbfc8cebfcc00e3e600e9e7d900dde8d9e1e7fae8e300dcd9d5e000e8dcd9e100e6dddbdce800d5ebd5edad00c3e800dde700ead9e6edfad8d5e2dbd9e6e3e9e700e8e300dae3e6d7d900ede3e9e600e0e9d7df00dde200d7d5ead9e7adff",
+    "sha256": "d3a7472c53d05775e51cd7455c0577fe06c8c91e599d653d0906ff92eb779550"
+  },
+  "Help_Text_AnswerNothingIWantToKnow": {
+    "bytes": "cee6e9e7e800ede3e9e600e3ebe200dfe2e3ebe0d9d8dbd900d5e2d800e4e3ebd9e6adfebcd9e0ddd9ead900dde200ede3e9e6e7d9e0da00d5e2d800dadde2d800ede3e9e600ebd5edabff",
+    "sha256": "77d5b631a7341357757ca8663eb42925e32404ef8e97cf2d579cad8b4b0f1449"
+  },
+  "Help_Text_AnswerWhatsPokemonCenter": {
+    "bytes": "bb00cac9c51bc7c9c800bdbfc8cebfcc00dde700ddd8d9e2e8dddaddd9d800d6ed00dde8e7fee6d9d800e6e3e3da00d5e2d800d500b1caadbdb200e7dddbe2ad00bfead9e6edfacac9c51bc7c9c800bdbfc8cebfcc00e3dadad9e6e700e7e9d7dc00e7d9e6eaddd7d9e700d5e7fadae9e0e0ed00dcd9d5e0dde2db00cac9c51bc7c9c800d5e2d800dae6d9d900cabd00e9e7d9b8fae1d5dfdde2db00dde800d9e7e7d9e2e8ddd5e000dae3e600ede3e9e600e8e6d5ead9e0e7adfac9e200e8dcd900e9e4e4d9e600dae0e3e3e600d5e6d900dad5d7dde0dde8ddd9e700dae3e6fae0dde2dfdde2db00ebdde8dc00dae6ddd9e2d8e700d5e2d800e3e8dcd9e6e7adff",
+    "sha256": "bc3a83a4a8cddb7850e0db177011db3f3bebcf8450cb735d81c18895f6cb6685"
+  },
+  "Help_Text_AnswerWhatsPokemonMart": {
+    "bytes": "bb00cac9c51bc7c9c800c7bbccce00dde700ddd8d9e2e8dddaddd9d800d6ed00dde8e7fed6e0e9d900e6e3e3da00d5e2d800d500b1c7bbccceb200e7dddbe2adfac3e8d9e1e700d7d5e200d6d900d6e3e9dbdce800d5e2d800e7e3e0d800d5e800d5e2edfacac9c51bc7c9c800c7bbcccead00cde3e1d900c7bbcccecd00d7d5e6e6ed00dde8d9e1e7fae8dcd5e800d5e6d900d5ead5dde0d5d6e0d900e3e2e0ed00dde200e8dcd9dde600e8e3ebe2e7adff",
+    "sha256": "236079df0c7d50535319296d54568b89e03453754b5565792a0cca93ca4ec4c8"
+  },
+  "Help_Text_AnswerWantToEndGame": {
+    "bytes": "d3e3e900d7d5e200e7d5dad9e0ed00d9e2d800ede3e9e600dbd5e1d900d6edfee7d9e0d9d7e8dde2db00b1cdbbd0bfb200e3e200e8dcd900c7bfc8cfadfac9e2d7d900ede3e900dcd5ead900e7d5ead9d8b800e8dcd900dbd5e1d900d7d5e200d6d9fae7d5dad9e0ed00e8e9e6e2d9d800e3dadaad00d1dcd9e200e8dcd900dbd5e1d900dde7fae8e9e6e2d9d800d6d5d7df00e3e2b800ede3e900d7d5e200e6d9e7e9e1d900dae6e3e1faebdcd9e6d900ede3e900e0d5e7e800e7d5ead9d8adff",
+    "sha256": "3b3d7ca44c8f7dd04c4fae4e48d2b061345fb77237dfdeec8f5f7f8da8061dbf"
+  },
+  "Help_Text_AnswerWhatsAMon": {
+    "bytes": "cac9c51bc7c9c800d5e6d900e0ddeadde2db00d6d9dde2dbe700d5d6e3e9e800ebdcddd7dcfee1d5e2ed00e1ede7e8d9e6ddd9e700e7e8dde0e000e6d9e1d5dde2ad00d3e3e900e1d5edfae7d9d900e8dcd9e100dde200dbe6d5e7e7b800e8dcd900e7d9d5b800d5e2d800d7d5ead9e7adfacedcd9ed00d5e4e4d9d5e600e8e300e3d6d9ed00e8dcd900ebdde7dcd9e700e3da00e8dcd9faceccbbc3c8bfcccd00e8dcd5e800d7d5e9dbdce800e8dcd9e1adff",
+    "sha256": "7936d04401eedfc73ef714c9205366591b3caa8401ec758e8af4f69879f054de"
+  },
+  "Help_Text_AnswerWhatIsThatPersonLike": {
+    "bytes": "cfe7d900e8dcd900c0bbc7bf00bdc2bfbdc5bfcc00d5e1e3e2db00e8dcd9fec5bfd300c3cebfc7cd00dde200ede3e9e600bcbbc1adfac3e800e1d5ed00dbddead900ede3e900d500dcdde2e8b800e7e300e8e6ed00dde800e3e9e8adff",
+    "sha256": "f5dea1cf796da06a2da02d1c78c75e8c81ad3eb91807c85a3c10a74adf676714"
+  },
+  "Help_Text_AnswerWhatDoesHiddenMoveDo": {
+    "bytes": "bb00c2c3bebebfc800e1e3ead900dde700e8d5e9dbdce800e8e300d500cac9c51bc7c9c8fee9e7dde2db00d5e200c2c7005cc2ddd8d8d9e200c7d5d7dcdde2d95dadfabb00c2c3bebebfc800e1e3ead900dde700dde1e4e3e6e8d5e2e800dae3e600dcd9e0e4dde2dbfaede3e9e600d5d8ead9e2e8e9e6d9ad00c0e3e600d9ecd5e1e4e0d9b800e3e2d900dde7fae9e7d9d800e8e300e0dddbdce800e9e400d8d5e6df00d7d5ead9e7ad00bbe2e3e8dcd9e6fad7e9e8e700d8e3ebe200e7e1d5e0e000e8e6d9d9e7ad00cedcd9e6d900dde700e3e2d9fadae3e600e8e6d5ead9e0dde2db00e3e200ebd5e8d9e6b800d5e2d800e7e300e3e2adff",
+    "sha256": "f367ed691bfbfe4cdd28127da16d2c0d7d13718d0e7984cde3767ead22721273"
+  },
+  "Help_Text_AnswerWhatDoIDoInSafari": {
+    "bytes": "cee6ed00e8e300d7d5e8d7dc00ebdde0d800cac9c51bc7c9c800d6ed00e8dce6e3ebdde2dbfee8dcd900e7e4d9d7ddd5e000cdbbc0bbccc300bcbbc6c6cdadfad3e3e900e1d5ed00dfd9d9e400d5e2ed00dde8d9e100ede3e900dadde2d8b800e8e3e3adff",
+    "sha256": "10b4b22354c3ee7438c9dad6fed251aef9ad55fc144b30e04897764929cde1a1"
+  },
+  "Help_Text_AnswerWhatAreSafariRules": {
+    "bytes": "d3e3e9e600cdbbc0bbccc300c1bbc7bf00d9e2d8e700e3e2d7d900ede3e900dcd5ead9fee8e6d5ead9e0d9d800d500d7d9e6e8d5dde200d8dde7e8d5e2d7d900e3e600e8dce6e3ebe2fad5e0e000ede3e9e600cdbbc0bbccc300bcbbc6c6cdadfac9e4d9e200e8dcd900c7bfc8cf00e8e300d7dcd9d7df00e8dcd900e6d9e1d5dde2dde2dbfae2e9e1d6d9e600e3da00e7e8d9e4e700d5e2d800cdbbc0bbccc300bcbbc6c6cdadff",
+    "sha256": "917cd14734faf150cd5ca129edcce647239940251188f1f367b4c37e43a059f2"
+  },
+  "Help_Text_AnswerWantToEndSafari": {
+    "bytes": "c3da00ede3e900ebe3e9e0d800e0dddfd900e8e300d7e9e800ede3e9e600cdbbc0bbccc3fec1bbc7bf00e7dce3e6e8b800e3e4d9e200e8dcd900c7bfc8cf00d5e2d800e7d9e0d9d7e8fab1ccbfcec3ccbfb200d5e800e8dcd900e8e3e400e3da00e8dcd900e0dde7e8adff",
+    "sha256": "9dfab634014ca15814c9eaf3f962705d66730a22b27da9574139027ba2e648fd"
+  },
+  "Help_Text_AnswerWhatIsAGym": {
+    "bytes": "cac9c51bc7c9c800c1d3c7cd00d5e6d900e3e4d9e6d5e8d9d800d6ed00e8dcd9fecac9c51bc7c9c800c6bfbbc1cfbf00d5e2d800d5e6d900e8e6d5dde2dde2dbfadad5d7dde0dde8ddd9e700dae3e600ceccbbc3c8bfcccdad00cedcd9ed00d5e6d900d5e0e0fad5d7e6e3e7e700e8dcd900e0d5e2d800dde200d7dde8ddd9e700d5e2d800e8e3ebe2e7adfabfd5d7dc00e3e2d900dde700dcd9d5d8d9d800d6ed00d500c6bfbbbebfccb800ebdce3fadde700d500ead9e6ed00e7dfdde0e0d9d800ceccbbc3c8bfccad00bcd9d5e800e8dcd9fac6bfbbbebfcc00e8e300d7e3e0e0d9d7e800d500bcbbbec1bfadff",
+    "sha256": "00d7cb1bd00ba0ddeb19dc9b9e93ebbd8a4e186d8d16f2be1a0fe0642919dd0d"
+  },
+  "Help_Text_UsingPokedex": {
+    "bytes": "00cfe7dde2db00b1cac9c51bbebfd2b2ff",
+    "sha256": "7d4af110b9b649de4b37a60c6f08e07781d55650861a3f95ff791a56c83a2073"
+  },
+  "Help_Text_UsingPokemon": {
+    "bytes": "00cfe7dde2db00b1cac9c51bc7c9c8b2ff",
+    "sha256": "4c49186fe5f087333037af4b9b402e827ee77c064f8cb98421a45285d12fec59"
+  },
+  "Help_Text_UsingSummary": {
+    "bytes": "0000cfe7dde2db00b1cdcfc7c7bbccd3b2ff",
+    "sha256": "e3a64aa1131c81026370d7381f4bd2c0f0638eec46d0d3d9ebb0379e63e64a27"
+  },
+  "Help_Text_UsingSwitch": {
+    "bytes": "0000cfe7dde2db00b1cdd1c3cebdc2b2ff",
+    "sha256": "4faff362a63a53dade566d3cc1f91d91636c57782f1e0b24224a5a183821f866"
+  },
+  "Help_Text_UsingItem": {
+    "bytes": "0000cfe7dde2db00b1c3cebfc7b2ff",
+    "sha256": "f088238c2492f56056003308a97213dbf220b5df946db514a200f9a1f745b847"
+  },
+  "Help_Text_UsingBag": {
+    "bytes": "00cfe7dde2db00b1bcbbc1b2ff",
+    "sha256": "a057e64d2ec003fc9e4e94a04dabbc7eb9d8ca9fa0a16f521734a5e1bc781059"
+  },
+  "Help_Text_UsingAnItem": {
+    "bytes": "0000cfe7dde2db00d5e200dde8d9e1ff",
+    "sha256": "0765808d4c2d52512a3cc2693ed4188c928b552e5fc1ed739b7bbc073c80617f"
+  },
+  "Help_Text_UsingKeyItem": {
+    "bytes": "0000cfe7dde2db00d500dfd9ed00dde8d9e1ff",
+    "sha256": "b144d615168686b01f2d435a65c1b6cdb28e8a7201472dae65923e548ddc10e1"
+  },
+  "Help_Text_UsingPokeBall": {
+    "bytes": "0000cfe7dde2db00d500cac9c51b00bcbbc6c6ff",
+    "sha256": "21be1b1d0732597368d566ea49da58751aeedd34d8f4827ae757fdcbe41bd8ec"
+  },
+  "Help_Text_UsingPlayer": {
+    "bytes": "00cfe7dde2db00b1fd01b2ff",
+    "sha256": "295ce4cd29bc6c26ea4d84c4b3fe541f2c77afe30027347302312a032cb4c0e6"
+  },
+  "Help_Text_UsingSave": {
+    "bytes": "00cfe7dde2db00b1cdbbd0bfb2ff",
+    "sha256": "5bbee60a5e4196768545aee22b88d40807f7f6c09deffba32b4f28a1f08397b0"
+  },
+  "Help_Text_UsingOption": {
+    "bytes": "00cfe7dde2db00b1c9cacec3c9c8b2ff",
+    "sha256": "3b8dc3113c5c74623cf25cf45c40263d9a5863f71be09608a070c69750838417"
+  },
+  "Help_Text_UsingPotion": {
+    "bytes": "00000000cfe7dde2db00d500cac9cec3c9c8ff",
+    "sha256": "7046cfdc307b5e1e8f67deca11a33ae42ef4bd856f91ab5b8bd4ca707a926ec8"
+  },
+  "Help_Text_UsingTownMap": {
+    "bytes": "00000000cfe7dde2db00e8dcd900cec9d1c800c7bbcaff",
+    "sha256": "35c39a091faccdc525d5120319c4ce2556a5b387000510cfc4ce350c0291b840"
+  },
+  "Help_Text_UsingTM": {
+    "bytes": "00000000cfe7dde2db00d500cec7ff",
+    "sha256": "9affb6889c178159d93e0fd683e2d85cbb7f62953d23128878d5eaac8aede1bd"
+  },
+  "Help_Text_UsingHM": {
+    "bytes": "00000000cfe7dde2db00d5e200c2c7ff",
+    "sha256": "e816b59297abaf97add20341d4f8dc7942980bc7f09426d01c76ddcb63230584"
+  },
+  "Help_Text_UsingMoveOutsideOfBattle": {
+    "bytes": "cfe7dde2db00d500e1e3ead900e3e9e8e7ddd8d900e3da00d6d5e8e8e0d9ff",
+    "sha256": "0b7371b454530ea2bcf8a313e36eb0b67ad7d0e74eb833ce941b22da7bf5325f"
+  },
+  "Help_Text_RidingBicycle": {
+    "bytes": "00000000ccddd8dde2db00e8dcd900bcc3bdd3bdc6bfff",
+    "sha256": "0f366e47c603fce25ff66cadd78deadbc1797521f3b7d9ac74932257baef8bae"
+  },
+  "Help_Text_EnteringName": {
+    "bytes": "bfe2e8d9e6dde2db00d500e2d5e1d9ff",
+    "sha256": "3b82aa3e3732642567fc30406ef8daca1964810eb44616de7c55b2dc1580caa1"
+  },
+  "Help_Text_UsingPC": {
+    "bytes": "cfe7dde2db00d500cabdff",
+    "sha256": "46ddb2ec100f143c1c7bcf50ec14232687ced688e0af0c6299bb11bffeceac5c"
+  },
+  "Help_Text_UsingBillsPC": {
+    "bytes": "00cfe7dde2db00b1fd02b4cd00cabdb2ff",
+    "sha256": "8274412043d6983940e0a05325c5584ba9664488f114b82d7044062bd7249183"
+  },
+  "Help_Text_UsingWithdraw": {
+    "bytes": "0000cfe7dde2db00b1d1c3cec2beccbbd1b2ff",
+    "sha256": "a62b08f46832e76b8c2892d81523567dc3dee851b408af289d94f5bf625f337f"
+  },
+  "Help_Text_UsingDeposit": {
+    "bytes": "0000cfe7dde2db00b1bebfcac9cdc3ceb2ff",
+    "sha256": "a84a53d1237f702953dff09f448c107b232ec1afdca763d3803d4ee8c2f8efe5"
+  },
+  "Help_Text_UsingMove": {
+    "bytes": "0000cfe7dde2db00b1c7c9d0bfb2ff",
+    "sha256": "b5413f16c770082bfb71184476ab7e26847275bb7a911409fb6d1abdb7619c14"
+  },
+  "Help_Text_MovingItems": {
+    "bytes": "0000c7e3eadde2db00dde8d9e1e7ff",
+    "sha256": "192043d0716d78108a9c771cbeb7977191120b76684174ea02798460ba2ae521"
+  },
+  "Help_Text_UsingPlayersPC": {
+    "bytes": "00cfe7dde2db00b1fd01b4e700cabdb2ff",
+    "sha256": "9fa1b532ecf10d9740abbefd219e75f80b8a9e06e4df460192cb4973040bc101"
+  },
+  "Help_Text_UsingWithdrawItem": {
+    "bytes": "0000cfe7dde2db00b1d1c3cec2beccbbd100c3cebfc7b2ff",
+    "sha256": "3236aed7b550018bf9bebf8b633ab0bf0d1726eac2cdfa7bfec3e03ff7f2a2b6"
+  },
+  "Help_Text_UsingDepositItem": {
+    "bytes": "0000cfe7dde2db00b1bebfcac9cdc3ce00c3cebfc7b2ff",
+    "sha256": "79e70b507df8141ad1c358062a6ffa9ea50d9f5c1d5ece15e55e7fbd5faf5fca"
+  },
+  "Help_Text_UsingMailbox": {
+    "bytes": "0000cfe7dde2db00b1c7bbc3c6bcc9d2b2ff",
+    "sha256": "fbf4ccffe57d15d9f063cd676c88eb314515dcba5db1112930525af321f0d596"
+  },
+  "Help_Text_UsingProfOaksPC": {
+    "bytes": "00cfe7dde2db00b1caccc9c0ad00c9bbc5b4cd00cabdb2ff",
+    "sha256": "456a3b56a338cf742da57b76fabeff788c5444bb212a1a6624ad4d65de72283d"
+  },
+  "Help_Text_OpeningMenu": {
+    "bytes": "c9e4d9e2dde2db00e8dcd900c7bfc8cfff",
+    "sha256": "e9c797aa542e2870d42225fdde93759d1d3ca2b4f3e6d4b356d3bacce58bb43a"
+  },
+  "Help_Text_UsingFight": {
+    "bytes": "00cfe7dde2db00b1c0c3c1c2ceb2ff",
+    "sha256": "689979ccc0fa4b6896237c65806c194974befefb798dd7e9f915e4cc723308d3"
+  },
+  "Help_Text_UsingPokemon2": {
+    "bytes": "00cfe7dde2db00b1cac9c51bc7c9c8b2ff",
+    "sha256": "4c49186fe5f087333037af4b9b402e827ee77c064f8cb98421a45285d12fec59"
+  },
+  "Help_Text_UsingShift": {
+    "bytes": "0000cfe7dde2db00b1cdc2c3c0ceb2ff",
+    "sha256": "5e9b4c7bb6ad26087f136d8245eccc12d74d4271005682174d81a400a954516f"
+  },
+  "Help_Text_UsingSummary2": {
+    "bytes": "0000cfe7dde2db00b1cdcfc7c7bbccd3b2ff",
+    "sha256": "e3a64aa1131c81026370d7381f4bd2c0f0638eec46d0d3d9ebb0379e63e64a27"
+  },
+  "Help_Text_UsingBag2": {
+    "bytes": "00cfe7dde2db00b1bcbbc1b2ff",
+    "sha256": "a057e64d2ec003fc9e4e94a04dabbc7eb9d8ca9fa0a16f521734a5e1bc781059"
+  },
+  "Help_Text_ReadingPokedex": {
+    "bytes": "00ccd9d5d8dde2db00e8dcd900b1cac9c51bbebfd2b2ff",
+    "sha256": "c0e27ba5728aa8788e9790af9975280e6165ff0c2f5845c01485add504aca189"
+  },
+  "Help_Text_UsingHomePC": {
+    "bytes": "cfe7dde2db00e8dcd900cabd00d5e800dce3e1d9ff",
+    "sha256": "b87fae6162e3e041e2b480c4fc5a4e5e9101767de2cbff720cc8c3865447733a"
+  },
+  "Help_Text_UsingItemStorage": {
+    "bytes": "cfe7dde2db00e8dcd900c3e8d9e100cde8e3e6d5dbd900cdede7e8d9e1ff",
+    "sha256": "81c046c801a56960561f5112189490a2481f8eb06fbad7116224a59882158443"
+  },
+  "Help_Text_UsingWithdrawItem2": {
+    "bytes": "0000cfe7dde2db00b1d1c3cec2beccbbd100c3cebfc7b2ff",
+    "sha256": "3236aed7b550018bf9bebf8b633ab0bf0d1726eac2cdfa7bfec3e03ff7f2a2b6"
+  },
+  "Help_Text_UsingDepositItem2": {
+    "bytes": "0000cfe7dde2db00b1bebfcac9cdc3ce00c3cebfc7b2ff",
+    "sha256": "79e70b507df8141ad1c358062a6ffa9ea50d9f5c1d5ece15e55e7fbd5faf5fca"
+  },
+  "Help_Text_UsingMailbox2": {
+    "bytes": "cfe7dde2db00e8dcd900c7bbc3c6bcc9d2ff",
+    "sha256": "b3b381ac7a6ea98048cb330a0e783dc6d9460f3a5909b74120fb8df2674fb7f8"
+  },
+  "Help_Text_UsingRun": {
+    "bytes": "00cfe7dde2db00b1cccfc8b2ff",
+    "sha256": "04e5d8377708670450daccb5df25551435f6968157104111d249a49233d73847"
+  },
+  "Help_Text_RegisterKeyItem": {
+    "bytes": "0000b1ccbfc1c3cdcebfccb200d500dfd9ed00dde8d9e1ff",
+    "sha256": "6eae3e80549944b40fade1e20fc4ab46aae43c60efb70dd74750e98bfb54257b"
+  },
+  "Help_Text_UsingBall": {
+    "bytes": "00cfe7dde2db00b1bcbbc6c6b2ff",
+    "sha256": "951c3acb0093aff110657815c80c09b0151e82c0cb1f46f2aa9ae15b401d6c74"
+  },
+  "Help_Text_UsingBait": {
+    "bytes": "00cfe7dde2db00b1bcbbc3ceb2ff",
+    "sha256": "724430082f2e221d6714c9f2933719814d5bd75521553d0af33ab19d5240f39c"
+  },
+  "Help_Text_UsingRock": {
+    "bytes": "00cfe7dde2db00b1ccc9bdc5b2ff",
+    "sha256": "8ad11d757eab5f84686f53f93bdf2bc8999483a19f14812c5bc3164154b37cce"
+  },
+  "Help_Text_UsingHallOfFame": {
+    "bytes": "00cfe7dde2db00b1c2bbc6c600c9c000c0bbc7bfb2ff",
+    "sha256": "7a1affcb89ed1295a40cf99e25401ef4ecd033df0f4a8d5fff79ecdf05fbbd32"
+  },
+  "Help_Text_HowToUsePokedex": {
+    "bytes": "f90a00cdd9e0d9d7e800b1cac9c51bbebfd2b200e3e200e8dcd900c7bfc8cfadfef90b00bddce3e3e7d900cac9c51bc7c9c800e9e7dde2db00d7e3e1e1d5e2d8e700e7e9d7dcfe000000d5e700b1cac9c51bc7c9c800c6c3cdceb8b2fe000000b1c2bbbcc3cebbcecd00c9c000cac9c51bc7c9c8b8b200d5e2d8fe000000b1cdbfbbccbdc2adb2fef90c00cdd9e0d9d7e800d500cac9c51bc7c9c800e8e300e3d6e8d5dde200d8d9e8d5dde0d9d8fe000000dde2dae3e6e1d5e8dde3e2adff",
+    "sha256": "c3aabdb9fc2cf329b8a4875eca3290eae4e9ac52039f1dcf2cf6069adc60dcfe"
+  },
+  "Help_Text_HowToUsePokemon": {
+    "bytes": "f90a00cdd9e0d9d7e800b1cac9c51bc7c9c8b200e3e200e8dcd900c7bfc8cfadfef90b00bddce3e3e7d900d500cac9c51bc7c9c800dde200ede3e9e600e4d5e6e8edadfef90c00cdd9e0d9d7e800b1cdcfc7c7bbccd3b8b200b1cdd1c3cebdc2b8b2fe000000e3e600b1c3cebfc7adb2ff",
+    "sha256": "0650e05de02d52a98bb9bde256d43339936fb6439e3d0b9ccbdac5bcac1a2d06"
+  },
+  "Help_Text_HowToUseSummary": {
+    "bytes": "f90a00cdd9e0d9d7e800b1cdcfc7c7bbccd3adb2fef90b00cae6d9e7e700e0d9dae800e3e600e6dddbdce800e3e200e8dcd900f90400bde3e2e8e6e3e0fe000000cad5d800e8e300d7dcd9d7df00e8dcd900dde2dae3e6e1d5e8dde3e2f0fe000000b1cac9c51bc7c9c800c3c8c0c9b2fe000000b1cac9c51bc7c9c800cdc5c3c6c6cdb2fe000000b1c5c8c9d1c800c7c9d0bfcdb2ff",
+    "sha256": "b51a3a044059f3879985de2ef0937e99789426f16d40175009e8e3ce352a8bd5"
+  },
+  "Help_Text_HowToUseSwitch": {
+    "bytes": "f90a00bddce3e3e7d900e8dcd900cac9c51bc7c9c800ede3e900ebd5e2e800e8e3fe000000e7ebdde8d7dc00d5e6e3e9e2d8adfef90b00cdd9e0d9d7e800b1cdd1c3cebdc2adb2fef90c00cdd9e0d9d7e800e8dcd900cac9c51bc7c9c800e8e300e7ebdde8d7dc00ebdde8dcfe000000e8dcd900dadde6e7e800e3e2d9adfecedcd900cac9c51bc7c9c800d5e800e8dcd900e0d9dae800e3da00e8dcd900e7d7e6d9d9e2feebdde0e000d6d900e8dcd900dadde6e7e800e3e2d900e3e9e800dde200d500d6d5e8e8e0d9adff",
+    "sha256": "189b2848bd05f20c28bad45257106feaeeaf28db992cf9eecf67fa58f618ca63"
+  },
+  "Help_Text_HowToUseItem": {
+    "bytes": "f90a00cdd9e0d9d7e800b1c3cebfc7adb2fef90b00cdd9e0d9d7e800ebdcd9e8dcd9e600ede3e900ebd5e2e800e8e300b1c1c3d0bfb2fe000000d5e200dde8d9e100e8e300e8dcd900cac9c51bc7c9c800e8e300dce3e0d8b8fe000000e3e600b1cebbc5bfb200d5e200dde8d9e100dde800dde700dce3e0d8dde2dbadfebb00cac9c51bc7c9c800d7d5e200dce3e0d800e2e300e1e3e6d900e8dcd5e200e3e2d9fedde8d9e1abff",
+    "sha256": "ce62b1ba2584d2ffd0449237b3da6bb87455de03f6a1191a10f282e78c7bf82e"
+  },
+  "Help_Text_HowToUseBag": {
+    "bytes": "f90a00cdd9e0d9d7e800b1bcbbc1b200e3e200e8dcd900c7bfc8cfadfef90b00cae6d9e7e700e0d9dae800e3e600e6dddbdce800e3e200e8dcd900f90400bde3e2e8e6e3e0fe000000cad5d800e8e300d7dcd9d7df00e8dcd900d8d5e8d500dcd9d5d8dde2dbe7f0fe000000b1c3cebfc7cdb2fe000000b1c5bfd300c3cebfc7cdb2fe000000b1cac9c51b00bcbbc6c6cdb2fe000000cae6d9e7e700e9e400e3e600d8e3ebe200e8e300e7d9e0d9d7e800d5e200dde8d9e1adff",
+    "sha256": "199fdd34f87033a582a467211520e5b8bcf9dd1d1c59328b4e72e1269506089d"
+  },
+  "Help_Text_HowToUseAnItem": {
+    "bytes": "f90a00cdd9e0d9d7e800e8dcd900b1c3cebfc7cdb200cac9bdc5bfceadfef90b00cae6d9e7e700e9e400e3e600d8e3ebe200e3e200e8dcd900f90400bde3e2e8e6e3e0fe000000cad5d800e8e300e7d9e0d9d7e800d5e200dde8d9e1adfef90c00cdd9e0d9d7e800b1cfcdbfb200e8e300e9e7d900e8dcd900e7d9e0d9d7e8d9d8fe000000dde8d9e1adfecde3e1d900dde8d9e1e700e1d5ed00e2e3e800d6d900e9e7d9d800d8d9e4d9e2d8dde2dbfee3e200e8dcd900e4e0d5d7d900d5e2d8bae3e600e7dde8e9d5e8dde3e2adff",
+    "sha256": "818cefccaf6417a917f4a2fd6f9a33e8530c58c1a1f629d55ac19d7fd9bbe001"
+  },
+  "Help_Text_HowToUseKeyItem": {
+    "bytes": "f90a00cdd9e0d9d7e800e8dcd900b1c5bfd300c3cebfc7cdb200cac9bdc5bfceadfef90b00cae6d9e7e700e9e400e3e600d8e3ebe200e3e200e8dcd900f90400bde3e2e8e6e3e0fe000000cad5d800e8e300e7d9e0d9d7e800d500dfd9ed00dde8d9e1adfef90c00cdd9e0d9d7e800b1cfcdbfb200e8e300e9e7d900e8dcd900e7d9e0d9d7e8d9d8fe000000dfd9ed00dde8d9e1adff",
+    "sha256": "3db183a77cefa779a457764eceadb2c630309db6d1dfeaae334b6bd28cf59774"
+  },
+  "Help_Text_HowToUsePokeBall": {
+    "bytes": "f90a00d1dcdde0d900d6d5e8e8e0dde2db00d500ebdde0d800cac9c51bc7c9c8b8fe000000e7d9e0d9d7e800e8dcd900bcbbc1b4e700b1cac9c51b00bcbbc6c6cdb2fe000000cac9bdc5bfceadfef90b00cae6d9e7e700e9e400e3e600d8e3ebe200e3e200e8dcd900f90400bde3e2e8e6e3e0fe000000cad5d800e8e300e7d9e0d9d7e800d500cac9c51b00bcbbc6c6adfef90c00cdd9e0d9d7e800b1cfcdbfb200e8e300e8dce6e3eb00e8dcd900e7d9e0d9d7e8d9d8fe000000cac9c51b00bcbbc6c6adff",
+    "sha256": "4e1f658e5b992c470506b0c335813bf86187431f4d985e686beffddd04aa1c98"
+  },
+  "Help_Text_HowToUsePlayer": {
+    "bytes": "f90a00cdd9e0d9d7e800b1fd01b200e3e200e8dcd900c7bfc8cfadfef90b00d3e3e9e600ceccbbc3c8bfcc00bdbbccbe00dde700d8dde7e4e0d5edd9d800dad5d7d9fe000000e9e400ebdde8dc00d6d5e7ddd700dde2dae3e6e1d5e8dde3e2ad00cae6d9e7e700e8dcd9fe000000bb00bce9e8e8e3e200e8e300e8e9e6e200e8dcd900bdbbccbe00e3ead9e6adfef90c00bb00ead5e6ddd9e8ed00e3da00d8d5e8d500d7d5e200d6d900dae3e9e2d800e3e2fe000000e8dcd900e6d9ead9e6e7d900e7ddd8d900e3da00e8dcd900bdbbccbeadff",
+    "sha256": "f5fbf305223fc8977ebb73f1feb3eb00426491bfd8a7e92c4e6af46a6b679af0"
+  },
+  "Help_Text_HowToUseSave": {
+    "bytes": "f90a00cdd9e0d9d7e800b1cdbbd0bfb200e3e200e8dcd900c7bfc8cfadfef90b00cdd9e0d9d7e800b1d3bfcdb200d5e2d800ede3e9e600e4e6e3dbe6d9e7e700dde7fe000000e6d9d7e3e6d8d9d800dde200e8dcd900e7d5ead900dadde0d9adfec9e2d7d900e8dcd900dbd5e1d900dde700e7d5ead9d8b800ede3e900e1d5ed00e8e9e6e2fee3dada00e8dcd900dbd5e1d9ad00d3e3e9e600dbd5e1d900d7d5e200d6d900e6d9e7e9e1d9d8fedae6e3e100ebdcd9e6d900ede3e900e7d5ead9d8adff",
+    "sha256": "2fabaffbced74d344c2cd783955f112df5d148691c57b3a3a5543d5fc8ee789f"
+  },
+  "Help_Text_HowToUseOption": {
+    "bytes": "f90a00cdd9e0d9d7e800b1c9cacec3c9c8b200e3e200e8dcd900c7bfc8cfadfef90b00cae6d9e7e700e9e400e3e600d8e3ebe200e3e200e8dcd900f90400bde3e2e8e6e3e0fe000000cad5d800e8e300e7d9e0d9d7e800d5e200e3e4e8dde3e2d5e000dde8d9e1b800e8dcd9e2fe000000e4e6d9e7e700e0d9dae800e3e600e6dddbdce800e8e300d5e0e8d9e600e8dcd9fe000000e7d9e8e8dde2dbe7adfef90c00cdd9e0d9d7e800b1bdbbc8bdbfc6b200e3e600e4e6d9e7e700e8dcd9fe000000bc00bce9e8e8e3e200d5dae8d9e600e1d5dfdde2db00d7dcd5e2dbd9e7adff",
+    "sha256": "7d106ea0026d2eda836fac701253f934f1b597bd568dd76b44152203fc71d003"
+  },
+  "Help_Text_HowToUsePotion": {
+    "bytes": "f90a00c9e4d9e200e8dcd900c7bfc8cfadfef90b00cae6d9e7e700e9e400e3e600d8e3ebe200e3e200e8dcd900f90400bde3e2e8e6e3e0fe000000cad5d800d5e2d800e7d9e0d9d7e800b1bcbbc1adb2fef90c00cdd9e0d9d7e800b1cac9cec3c9c8b200dde200e8dcd900b1c3cebfc7cdb2fe000000cac9bdc5bfceadfef90d00cdd9e0d9d7e800b1cfcdbfadb2fef90e00cdd9e0d9d7e800e8dcd900cac9c51bc7c9c800e8e300d6d900dcd9d5e0d9d8adff",
+    "sha256": "6deae2ab8e83f91ba2139aad928e4661f6a83bd2e69cfd2a10813b610c4068c9"
+  },
+  "Help_Text_HowToUseTownMap": {
+    "bytes": "f90a00c9e4d9e200e8dcd900c7bfc8cfadfef90b00cae6d9e7e700e9e400e3e600d8e3ebe200e3e200e8dcd900f90400bde3e2e8e6e3e0fe000000cad5d800d5e2d800e7d9e0d9d7e800b1bcbbc1adb2fef90c00cae6d9e7e700e0d9dae800e3e600e6dddbdce800e8e300e3e4d9e200e8dcd9fe000000b1c5bfd300c3cebfc7cdb200cac9bdc5bfceb800e8dcd9e200e4e6d9e7e7fe000000e9e400e3e600d8e3ebe200e8e300e7d9e0d9d7e800b1cec9d1c800c7bbcaadb200fef90d00cdd9e0d9d7e800b1cfcdbfb200e8e300e3e4d9e200e8dcd900cec9d1c800c7bbcaadff",
+    "sha256": "cdfced7fe70a8b17102754019c618e3584e13ab1b4219ec26b18842567d06fc4"
+  },
+  "Help_Text_HowToUseTM": {
+    "bytes": "f90a00c9e4d9e200e8dcd900c7bfc8cfadfef90b00c9e4d9e200e8dcd900b1c5bfd300c3cebfc7cdb200cac9bdc5bfce00dde200e8dcd9fe000000b1bcbbc1adb2fef90c00b1c9cabfc8b200e8dcd900cec700bdbbcdbfadfef90d00cdd9e0d9d7e800d5e2d800b1cfcdbfb200d500cec7adfef90e00cdd9e0d9d7e800d500cac9c51bc7c9c800e8dcd5e800d7d5e200e0d9d5e6e200e8dcd9fe000000e1e3ead900dde200e8dcd900cec7adff",
+    "sha256": "cc14316af57e2e0155fb501ac106466ce46a9f4dbec3a6db8c550aac32b82edb"
+  },
+  "Help_Text_HowToUseHM": {
+    "bytes": "f90a00c9e4d9e200e8dcd900c7bfc8cfadfef90b00c9e4d9e200e8dcd900b1c5bfd300c3cebfc7cdb200cac9bdc5bfce00dde200e8dcd9fe000000b1bcbbc1adb2fef90c00b1c9cabfc8b200e8dcd900cec700bdbbcdbfadfef90d00cdd9e0d9d7e800d5e2d800b1cfcdbfb200d5e200c2c7adfef90e00cdd9e0d9d7e800d500cac9c51bc7c9c800e8dcd5e800d7d5e200e0d9d5e6e200dde8adfec2c7e700d5e6d900dcd5e6d800e8e300e6d9e1e3ead9b800e7e300d6d900d7d5e6d9dae9e0abff",
+    "sha256": "c7b52de055672606cb04cc10f3a7967d9cd10f94ac0a7fe0872fde61df6aa28a"
+  },
+  "Help_Text_HowToUseMoveOutsideOfBattle": {
+    "bytes": "f90a00c9e4d9e200e8dcd900c7bfc8cfadfef90b00cdd9e0d9d7e800b1cac9c51bc7c9c8adb2fef90c00cdd9e0d9d7e800d500cac9c51bc7c9c800e8dcd5e800dfe2e3ebe700d5e2fe000000c2c700e1e3ead9ad00cedcd900e9e7d5d6e0d900c2c700e1e3ead95ce75dfe000000ebdde0e000d6d900e7dce3ebe200dde200d6e0e9d9ad00cdd9e0d9d7e800d5e2d8fe000000e9e7d900e8dcd900d8d9e7dde6d9d800e1e3ead900e8e300d8d9e7e8e6e3ed00d5e2fe000000e3d6e7e8d5d7e0d9b800dae0edb800e7e9e6dab800d9e8d7adff",
+    "sha256": "0ee59f39c3e4989c637438d960e69bbfc0d0960fa3ebefc3555d4b618dad2597"
+  },
+  "Help_Text_HowToRideBicycle": {
+    "bytes": "f90a00c9e4d9e200e8dcd900c7bfc8cfad00c9e4d9e200e8dcd9fe000000b1c5bfd300c3cebfc7cdb200cac9bdc5bfce00dde200e8dcd900b1bcbbc1b2fe000000d5e2d800e7d9e0d9d7e800e8dcd900b1bcc3bdd3bdc6bfadb2fef90b00cedcd900bcc3bdd3bdc6bf00d7d5e200d6d900e6ddd8d8d9e200d6edfe000000e7d9e0d9d7e8dde2db00b1cfcdbfadb200d3e3e900e1d5ed00d5e0e7e3fe000000b1ccbfc1c3cdcebfccb200dde800dae3e600dde2e7e8d5e2e800e9e7d900d6edfe000000e4e6d9e7e7dde2db00cdbfc6bfbdceadff",
+    "sha256": "b94bce652eb2e7bc61e5b4df66cb0a200e7fd1de8c260faa8904b19781254d0b"
+  },
+  "Help_Text_HowToEnterName": {
+    "bytes": "f90a00c7e3ead900e8dcd900d7e9e6e7e3e600e8e300e8dcd900e0d9e8e8d9e600ede3e9fe000000ebd5e2e800ebdde8dc00e8dcd900f90400bde3e2e8e6e3e000cad5d8b800e8dcd9e2fe000000e4e6d9e7e700e8dcd900bb00bce9e8e8e3e200e8e300d9e2e8d9e600dde8adfef90b00cae6d9e7e700e8dcd900bc00bce9e8e8e3e200e8e300d6d5d7df00e9e4adfef90c00cae6d9e7e700cdbfc6bfbdce00e8e300e7ebdde8d7dc00d6d9e8ebd9d9e2fe000000e9e4e4d9e6d7d5e7d900d5e2d800e0e3ebd9e6d7d5e7d900e0d9e8e8d9e6e7adfef90d00cae6d9e7e700e8dcd900bb00bce9e8e8e3e200e3e200b1c9c5adb2ff",
+    "sha256": "c4b369cbd1bf3571329d9c62bf8d7cd2ae8786ee408ec9f984c90bf193bccc79"
+  },
+  "Help_Text_HowToUsePC": {
+    "bytes": "f90a00c1e300e8e300d5e2ed00cac9c51bc7c9c800bdbfc8cebfccb800dbe300e9e4fe000000e8e300e8dcd900cabdb800e8dcd9e200e4e6d9e7e700e8dcd900bb00bce9e8e8e3e2adff",
+    "sha256": "bb2b6bd70aac394c80bae8fa5027bd5942eed6894bf659fbf5abd3725e4a7b46"
+  },
+  "Help_Text_HowToUseBillsPC": {
+    "bytes": "f90a00cdd9e0d9d7e800b1fd02b4cd00cabdb200e3e200e8dcd900cabdadfef90b00cdd9e0d9d7e800dae6e3e100e3e2d900e3da00e8dcd900e8e3e400e8dce6d9d9fe000000c7bfc8cf00dde8d9e1e700e8e300d5d7d7d9e7e700e8dcd900cac9c51bc7c9c8fe000000cde8e3e6d5dbd900cdede7e8d9e1adfec3da00ede3e900d7d5e8d7dc00d500cac9c51bc7c9c800ebdcd9e200ede3e900dcd5ead9fee7ddec00dde200ede3e9e600e4d5e6e8edb800e8dcd900cac9c51bc7c9c800dde700e7d9e2e8fed5e9e8e3e1d5e8ddd7d5e0e0ed00e8e300d500bcc9d200dde200e8dcd900cdede7e8d9e1abff",
+    "sha256": "43b1485f5280443029eda74d51a33130a1cac46ef4ec9d28f1e11a874584f71c"
+  },
+  "Help_Text_HowToUseWithdraw": {
+    "bytes": "f90a00cdd9e0d9d7e800d500cac9c51bc7c9c800dde200e8dcd900e3e4d9e200bcc9d2fe000000ebdde8dc00e8dcd900f90400bde3e2e8e6e3e000cad5d8adfef90b00cdd9e0d9d7e800b1d1c3cec2beccbbd1b200e8e300e6d9e1e3ead900e8dcd9fe000000cac9c51bc7c9c800dae6e3e100e8dcd900bcc9d200d5e2d800d5d8d800dde800e8e3fe000000ede3e9e600e4d5e6e8edadfed3e3e900e1d5ed00e2e3e800ebdde8dcd8e6d5eb00d500cac9c51bc7c9c800ddda00ede3e9fed5e0e6d9d5d8ed00dcd5ead900e7ddec00cac9c51bc7c9c800ebdde8dc00ede3e9abff",
+    "sha256": "66e513af03e6c73fe35b3c3f1483876d9e34123fbd00836dad62162caef0f0de"
+  },
+  "Help_Text_HowToUseDeposit": {
+    "bytes": "f90a00cdd9e0d9d7e800d500cac9c51bc7c9c800dde200ede3e9e600e4d5e6e8ed00ebdde8dcfe000000e8dcd900f90400bde3e2e8e6e3e000cad5d8adfef90b00cdd9e0d9d7e800b1bebfcac9cdc3ceadb2fef90c00cdd9e0d9d7e800e8dcd900bcc9d2b800e8dcd9e200e4e6d9e7e700e8dcd9fe000000bb00bce9e8e8e3e200e8e300e7e8e3e6d900e8dcd900cac9c51bc7c9c8adfec3da00ede3e900dcd5ead900e3e2e0ed00e3e2d900cac9c51bc7c9c800ebdde8dc00ede3e9b8fedde800e1d5ed00e2e3e800d6d900e7e8e3e6d9d8abff",
+    "sha256": "412c3b5a48527029487beb785cbe7cfbe9fdebf4ce9db6e5d52eb2679b5f0020"
+  },
+  "Help_Text_HowToUseMove": {
+    "bytes": "f90a00cdd9e0d9d7e800d500cac9c51bc7c9c800dde200e8dcd900e3e4d9e200bcc9d2adfef90b00caddd7df00e9e400e8dcd900cac9c51bc7c9c800d6ed00e7d9e0d9d7e8dde2dbfe000000b1c7c9d0bfb200d5e2d800e1e3ead900dde800d5e2edebdcd9e6d900ebdde8dcfe000000e8dcd900f90400bde3e2e8e6e3e000cad5d8adfef90c00c7e3ead900e8dcd900cac9c51bc7c9c800e8e300e8dcd900bcc9d200e2d5e1d9fe000000d5e2d800e4e6d9e7e700e0d9dae800e3e600e6dddbdce800e8e300e1e3ead900dde8fe000000e8e300d5e2e3e8dcd9e600bcc9d2adff",
+    "sha256": "d33632f7f77e3a4bb63ad17584cd959d1f05dcd082600b7f05fee22e7297abcd"
+  },
+  "Help_Text_HowToMoveItems": {
+    "bytes": "f90a00c0d5dde2e8e0ed00e7dce3ebe200cac9c51bc7c9c800d7d5e200d6d900e1d5d8d9fe000000e8e300dce3e0d800d5e200dde8d9e100d6ed00e7d9e0d9d7e8dde2db00dde800d5e2d8fe000000e4e6d9e7e7dde2db00e8dcd900bb00bce9e8e8e3e2adfef90b00bde0d9d5e6e0ed00e7dce3ebe200cac9c51bc7c9c800d7d5e200d6d900e1d5d8d9fe000000e8e300dbddead900e8dcd900dde8d9e100e8dcd9ed00d5e6d900dce3e0d8dde2db00e8e3fe000000d5e2e3e8dcd9e600cac9c51bc7c9c8b800e3e600e6d9e8e9e6e200e8dcd900dde8d9e1fe000000e8e300e8dcd900bcbbc100ebdde8dc00e8dcd900bb00bce9e8e8e3e2adff",
+    "sha256": "778bb7dbcb55f5110dff97d3fb397ac4f5abb706fc146ecec437d1bef7cb8496"
+  },
+  "Help_Text_HowToUsePlayersPC": {
+    "bytes": "f90a00cdd9e0d9d7e800b1fd01b4e700cabdb200e3e200e8dcd900cabdadfef90b00cdd9e0d9d7e800d9dde8dcd9e600b1c3cebfc700cdcec9ccbbc1bfb200e3e6fe000000b1c7bbc3c6bcc9d2adb2fed3e3e900e1d5ed00e7e8e3e6d900e8dcdde2dbe700dde200ede3e9e600e3ebe200cabdfeddda00ede3e9e600bcbbc100dde700dae9e0e0ad00d3e3e900e1d5ed00d5e0e7e3feebdde8dcd8e6d5eb00dde8d9e1e700e7e8e3e6d9d800dde200ede3e9e600cabdadff",
+    "sha256": "2a9f5852e1fbf672139efb034d3a8de0756ea8c1ebe171377b2679379deda2d4"
+  },
+  "Help_Text_HowToUseWithdrawItem": {
+    "bytes": "f90a00cdd9e0d9d7e800b1d1c3cec2beccbbd100c3cebfc7adb2fef90b00cdd9e0d9d7e800e8dcd900dde8d9e100e8e300d6d900ebdde8dcd8e6d5ebe2adfef90c00cedcd900dde8d9e100d7d5e200d6d900ebdde8dcd8e6d5ebe200d5e2d8fe000000e4e0d5d7d9d800dde200e8dcd900bcbbc1b4e700c3cebfc7cd00cac9bdc5bfceadfe000000c3e800e1d5ed00d5e0e7e300d6d900d8dde6d9d7e8e0ed00dbddead9e200e8e300d5fe000000cac9c51bc7c9c800e8e300dce3e0d8adff",
+    "sha256": "eb10165419a7a625a644b703d120eb03cc8066af6bb96855fa07fc905d32e631"
+  },
+  "Help_Text_HowToUseDepositItem": {
+    "bytes": "f90a00cdd9e0d9d7e800b1bebfcac9cdc3ce00c3cebfc7adb2fef90b00cdd9e0d9d7e800e8dcd900dde8d9e100dde200e8dcd900bcbbc100e8e300d6d9fe000000d8d9e4e3e7dde8d9d800e9e7dde2db00e8dcd900f90400bde3e2e8e6e3e000cad5d8adfef90c00c3da00e8dcd9e6d900dde700e1e3e6d900e8dcd5e200e3e2d900fe000000dde8d9e100e8e300d6d900d8d9e4e3e7dde8d9d8b800d9e2e8d9e600e8dcd9fe000000e5e9d5e2e8dde8ed00ebdde8dc00e8dcd900f90400bde3e2e8e6e3e000cad5d8b8fe000000e8dcd9e200e4e6d9e7e700e8dcd900bb00bce9e8e8e3e2adff",
+    "sha256": "f1f9edfc068beef1d5e84fc8b940c3d44f6ee5933b92f4aa017b5156bbc90b11"
+  },
+  "Help_Text_HowToUseMailbox": {
+    "bytes": "d1dcd9e200c7bbc3c600dde700e8d5dfd9e200dae6e3e100d500cac9c51bc7c9c8b8fedde800dde700e1e3ead9d800e8e300e8dcd900c7bbc3c6bcc9d2ad00c3da00dde800dcd5e7fee2e300c7bbc3c6b800e8dcd900c7bbc3c6bcc9d200d7d5e2b4e800d6d900e9e7d9d8adfef90a00cdd9e0d9d7e800b1fd01b4cd00cabdb200e3e200e8dcd900cabdadfef90b00cdd9e0d9d7e800b1c7bbc3c6bcc9d2b200e8e300e6d9d5d800c7bbc3c600e3e6fe000000e1d5dfd900d500cac9c51bc7c9c800dce3e0d800c7bbc3c6adff",
+    "sha256": "d5e481522ed01801929e2a14a217bc44411f4482190629af35512ec29a9c24b4"
+  },
+  "Help_Text_HowToUseProfOaksPC": {
+    "bytes": "f90a00cdd9e0d9d7e800b1caccc9c0ad00c9bbc5b4cd00cabdb200e3e200e8dcd900cabdadfef90b00caccc9c0ad00c9bbc500ebdde0e000d9ead5e0e9d5e8d900ede3e9e6fe000000cac9c51bbebfd2adfec2dde700d9ead5e0e9d5e8dde3e2e700e7dce3e9e0d800dbddead900ede3e900dcdde2e8e7fedae3e600d7d5e8d7dcdde2db00e1e3e6d900cac9c51bc7c9c8abff",
+    "sha256": "4d2a65c55fc6ca83f25c05f18da7b5aac7c5450f0cad9ac849be97e5acf97262"
+  },
+  "Help_Text_HowToOpenMenu": {
+    "bytes": "f90a00cae6d9e7e700cdcebbccceadfef90b00cedcd900c7bfc8cf00ebdde0e000e3e4d9e200e3e200e8dcd900e6dddbdce8adfef90c00bed9e4d9e2d8dde2db00e3e200e8dcd900e7dde8e9d5e8dde3e2b800e8dcd900c7bfc8cffe000000e1d5ed00dad9d5e8e9e6d900d8dddadad9e6d9e2e800dcd9d5d8dde2dbe7adfecedcd900c7bfc8cf00ebdde0e000e2e3e800e3e4d9e200dde200d7d9e6e8d5dde2fee7dde8e9d5e8dde3e2e700e7e9d7dc00d5e700ebdcd9e200e8d5e0dfdde2dbb800d8e3dde2dbfee7e3e1d9e8dcdde2dbb800d6d5e8e8e0dde2dbb800d9e8d7adff",
+    "sha256": "003e6f74f56073a09a28e51565e6265e3f4c8bfe59a445360d430b13264c7095"
+  },
+  "Help_Text_HowToUseFight": {
+    "bytes": "f90a00cdd9e0d9d7e800b1c0c3c1c2ceadb2fef90b00cdd9e0d9d7e800e3e2d900e3da00e8dcd900e1e3ead9e700e7dce3ebe2b8fed5e2d800e8dcd5e800e1e3ead900ebdde0e000d6d900e9e7d9d8abff",
+    "sha256": "b2dab22118bb4235b0b854050fbbc1d54c76ecc3847e30a773c0fe20021296de"
+  },
+  "Help_Text_HowToUsePokemon2": {
+    "bytes": "f90a00cdd9e0d9d7e800b1cac9c51bc7c9c8adb2fef90b00cdd9e0d9d7e800e8dcd900cac9c51bc7c9c800dde200ede3e9e600e4d5e6e8edfe000000e8dcd5e800ede3e900ebd5e2e800e8e300e9e7d9adfef90c00c3da00ede3e900dcd5ead900e8ebe300e3e600e1e3e6d900cac9c51bc7c9c8fe000000ebdde8dc00ede3e9b800e8dcd9ed00e1d5ed00d6d900e7ebdde8d7dcd9d800d6edfe000000e7d9e0d9d7e8dde2db00b1cdc2c3c0ceadb200bddcd9d7df00cac9c51bc7c9c8fe000000d8d5e8d500d6ed00e7d9e0d9d7e8dde2db00b1cdcfc7c7bbccd3adb2ff",
+    "sha256": "2676a2589f77827c7fe2ea5be7cd7c8e1d9456df2c0c47f9cdcb779c4245cad2"
+  },
+  "Help_Text_HowToUseShift": {
+    "bytes": "cedcdde700d7e3e1e1d5e2d800e7ebdde8d7dcd9e700e8dcd900cac9c51bc7c9c800dde2fed6d5e8e8e0d900ebdde8dc00d5e2e3e8dcd9e600e3e2d900dde200ede3e9e600e4d5e6e8edadfef90a00cdd9e0d9d7e800e8dcd900cac9c51bc7c9c800e8e300d6d900e7d9e2e800e3e9e8adfef90b00cdd9e0d9d7e800b1cdc2c3c0ceadb2fef90c00cedcd900e7d9e0d9d7e8d9d800cac9c51bc7c9c800ebdde0e000e7ebdde8d7dcfe000000e4e0d5d7d9e700ebdde8dc00e8dcd900cac9c51bc7c9c800dde200d6d5e8e8e0d9abff",
+    "sha256": "f8911c38a69392787a93e7ea0aacbea623753e8aae06cc806bd60b63f92132da"
+  },
+  "Help_Text_HowToUseSummary2": {
+    "bytes": "f90a00cdd9e0d9d7e800b1cdcfc7c7bbccd3adb2fef90b00cae6d9e7e700e0d9dae800e3e600e6dddbdce800e3e200e8dcd900f90400bde3e2e8e6e3e0fe000000cad5d800e8e300d7dcd9d7df00e8dcd900dde2dae3e6e1d5e8dde3e2f0fe000000b1cac9c51bc7c9c800c3c8c0c9b2fe000000b1cac9c51bc7c9c800cdc5c3c6c6cdb2fe000000b1c5c8c9d1c800c7c9d0bfcdb2ff",
+    "sha256": "b51a3a044059f3879985de2ef0937e99789426f16d40175009e8e3ce352a8bd5"
+  },
+  "Help_Text_HowToUseBag2": {
+    "bytes": "f90a00cdd9e0d9d7e800b1bcbbc1adb2fef90b00cae6d9e7e700e0d9dae800e3e600e6dddbdce800e3e200e8dcd900f90400bde3e2e8e6e3e0fe000000cad5d800e8e300d7dcd9d7df00e8dcd900d8d5e8d500dcd9d5d8dde2dbe7f0fe000000b1c3cebfc7cdb2fe000000b1c5bfd300c3cebfc7cdb2fe000000b1cac9c51b00bcbbc6c6cdb2fe000000cae6d9e7e700e9e400e3e600d8e3ebe200e8e300e7d9e0d9d7e800d5e200dde8d9e1adff",
+    "sha256": "2b7c7cd076cd192d36e0bbf231f4b93324c0b0a52dc233f8cdd1cc6e1e5676cc"
+  },
+  "Help_Text_HowToReadPokedex": {
+    "bytes": "f90a00cac9c51bc7c9c800e8dcd5e800ede3e900dcd5ead900d7d5e9dbdce800d5e6d9fe000000ddd8d9e2e8dddaddd9d800d6ed00d500cac9c51b00bcbbc6c600e1d5e6df00e3e2fe000000e8dcd900cac9c51bbebfd200e0dde7e8adfef90b00bb00d7d5e9dbdce800cac9c51bc7c9c800ebdde0e000e4e6e3eaddd8d900d5fe000000e0d5e6dbd900d5e1e3e9e2e800e3da00d8d5e8d5adfef90c00cdd9e0d9d7e800b1bbccbfbbb200e8e300d8dde7e4e0d5ed00e8dcd900cec9d1c8fe000000c7bbca00ebdde8dc00e8dcd900cac9c51bc7c9c8b4e700dcd5d6dde8d5e85ce75dadff",
+    "sha256": "01bc07f261adb11c41ae94416767100af746daa5676d8dac0daabfcfcc76d798"
+  },
+  "Help_Text_HowToUseHomePC": {
+    "bytes": "f90a00c1e300e9e400e8e300e8dcd900cabd00d5e800dce3e1d9b800e8dcd9e200e4e6d9e7e7fe000000e8dcd900bb00bce9e8e8e3e2adfef90b00cedcd900cabd00ebdde0e000e8e9e6e200e3e2adfef90c00cdd9e0d9d7e800d9dde8dcd9e600b1c3cebfc700cdcec9ccbbc1bfb200e3e6fe000000b1c7bbc3c6bcc9d2adb2ff",
+    "sha256": "522635978faf4c99fad9316715835bf438bcb7ed337645b273156b514deb1f6f"
+  },
+  "Help_Text_HowToUseItemStorage": {
+    "bytes": "f90a00cdd9e0d9d7e800b1d1c3cec2beccbbd100c3cebfc7b200e8e300ebdde8dcd8e6d5ebfe000000d5e200dde8d9e100e7e8e3e6d9d800e3e200ede3e9e600cabdadfef90b00cdd9e0d9d7e800b1bebfcac9cdc3ce00c3cebfc7b200e8e300e4e9e800fe000000d5e200dde8d9e100dae6e3e100ede3e9e600bcbbc100dde2e8e300ede3e9e600cabdadff",
+    "sha256": "edcf310bf7883a99692eb4649df0a8cc72a2614eebc09f42565861a434ba188c"
+  },
+  "Help_Text_HowToUseWithdrawItem2": {
+    "bytes": "f90a00cdd9e0d9d7e800b1d1c3cec2beccbbd100c3cebfc7adb2fef90b00cdd9e0d9d7e800e8dcd900dde8d9e100e8e300d6d900ebdde8dcd8e6d5ebe2adfef90c00cedcd900dde8d9e100d7d5e200d6d900ebdde8dcd8e6d5ebe200d5e2d8fe000000e4e0d5d7d9d800dde200e8dcd900bcbbc1b4e700c3cebfc7cd00cac9bdc5bfceadfe000000c3e800e1d5ed00d5e0e7e300d6d900d8dde6d9d7e8e0ed00dbddead9e200e8e300d5fe000000cac9c51bc7c9c800e8e300dce3e0d8adff",
+    "sha256": "eb10165419a7a625a644b703d120eb03cc8066af6bb96855fa07fc905d32e631"
+  },
+  "Help_Text_HowToUseDepositItem2": {
+    "bytes": "f90a00cdd9e0d9d7e800b1bebfcac9cdc3ce00c3cebfc7adb2fef90b00cdd9e0d9d7e800e8dcd900dde8d9e100dde200e8dcd900bcbbc100e8e300d6d9fe000000d8d9e4e3e7dde8d9d800e9e7dde2db00e8dcd900f90400bde3e2e8e6e3e000cad5d8adfef90c00c3da00e8dcd9e6d900dde700e2e3e8dcdde2db00dde200e8dcd900bcbbc1b800e8dcdde7fe000000d7e3e1e1d5e2d800d7d5e2b4e800d6d900e9e7d9d8abff",
+    "sha256": "709bf8b476b00e690b16472b9a81293cb827568fcc221d3483969487bd2416a6"
+  },
+  "Help_Text_HowToUseMailbox2": {
+    "bytes": "d1dcd9e200c7bbc3c600dde700e8d5dfd9e200dae6e3e100d500cac9c51bc7c9c8b8fedde800dde700e1e3ead9d800e8e300e8dcd900c7bbc3c6bcc9d2ad00c3da00dde800dcd5e7fee2e300c7bbc3c6b800e8dcd900c7bbc3c6bcc9d200d7d5e2b4e800d6d900e9e7d9d8adfef90a00cdd9e0d9d7e800c7bbc3c600d6ed00e2d5e1d900e8e300e6d9d5d800dde800e3e6fe000000e1d5dfd900d500cac9c51bc7c9c800dce3e0d800dde8adff",
+    "sha256": "3afd0579824d593b8a306e56e6caae31b8b91563bdc128934521b4e7b9994bb9"
+  },
+  "Help_Text_HowToUseRun": {
+    "bytes": "d3e3e900e1d5ed00e2e3e800b1cccfc8b200dae6e3e100d500ceccbbc3c8bfccfed6d5e8e8e0d9abfef90a00d3e3e900e1d5ed00b1cccfc8b200dae6e3e100d500ebdde0d800cac9c51bc7c9c8adfef90b00d3e3e9e600d7dcd5e2d7d900e3da00d9e7d7d5e4d900dde700dde1e4e6e3ead9d8fe000000ddda00ede3e9e600cac9c51bc7c9c800dde200d6d5e8e8e0d900dde700dad5e7e8adff",
+    "sha256": "7ab5c1044e75f0423f71348cb03aca313b1ab6886bc6db04a6de3bbd2e163c9d"
+  },
+  "Help_Text_HowToRegisterKeyItem": {
+    "bytes": "d3e3e900e1d5ed00b1ccbfc1c3cdcebfccb200d500dfd9ed00dde8d9e100dae3e6fedde2e7e8d5e2e800e9e7d900d6ed00e4e6d9e7e7dde2db00cdbfc6bfbdceabfef90a00c9e4d9e200e8dcd900b1c5bfd300c3cebfc7cdb200cac9bdc5bfceadfef90b00cdd9e0d9d7e800e8dcd900dfd9ed00dde8d9e1b800e8dcd9e200e7d9e0d9d7e8fe000000b1ccbfc1c3cdcebfccadb2ff",
+    "sha256": "ed17c00b31268e59d70e73cc85fa781affcef6caa0b8832e05db656af5d15bf2"
+  },
+  "Help_Text_HowToUseBall": {
+    "bytes": "f90a00cdd9e0d9d7e800e8e300e8dce6e3eb00e8dcd900e7e4d9d7ddd5e000cac9c51bfe000000bcbbc6c600e9e7d9d800e3e2e0ed00dde200e8dcd900cdbbc0bbccc300d4c9c8bfadfed1dcd9e200ebdde0d800cac9c51bc7c9c800d5e4e4d9d5e6b800e8dce6e3eb00e0e3e8e7fee3da00cdbbc0bbccc300bcbbc6c6cd00e8e300d7d5e8d7dc00e8dcd9e1abff",
+    "sha256": "91021fd2ec76965f33740716f6f6b98ecf9a8830acff3710a85b32ac41b1525f"
+  },
+  "Help_Text_HowToUseBait": {
+    "bytes": "f90a00cdd9e0d9d7e800e8e300e8dce6e3eb00e8dcd900e7e4d9d7ddd5e000dae3e3d8fe000000e9e7d9d800e3e2e0ed00dde200e8dcd900cdbbc0bbccc300d4c9c8bfadfec3e800dde700cac9c51bc7c9c800dae3e3d800e6e3e0e0d9d800e9e400dde2e8e3fed500d6d5e0e000dae3e600d9d5e7ed00d9d5e8dde2dbad00d1dcd9e200bcbbc3ce00dde7fee8dce6e3ebe2b800e8dcd900ebdde0d800cac9c51bc7c9c800e1d5ed00dbd9e8fed5e8e8e6d5d7e8d9d800d6ed00dde8b800d5e2d800e1d5ed00e2e3e800dae0d9d9abff",
+    "sha256": "afa9c7d2f1053bd89f67d7f4bc8bc8af16b30d04daac985896069725fefc9fc1"
+  },
+  "Help_Text_HowToUseRock": {
+    "bytes": "f90a00cdd9e0d9d7e800e8e300e8dce6e3eb00d500e6e3d7df00e0eddde2db00e3e2fe000000e8dcd900dbe6e3e9e2d800dde200e8dcd900cdbbc0bbccc300d4c9c8bfadfecedce6e3ebdde2db00d500e6e3d7df00d5e800d500cac9c51bc7c9c800e1d5ed00fee1d5dfd900dde800e6e9e200d5ebd5edb800d6e9e800dde800d6d9d7e3e1d9e700d9d5e7ddd9e6fee8e300d7d5e8d7dcabff",
+    "sha256": "bf71ba8f744719e535e7f64e127b8b64c5e3cdbc641cf01d9232b3ded836d0f9"
+  },
+  "Help_Text_HowToUseHallOfFame": {
+    "bytes": "f90a00cdd9e0d9d7e800b1c2bbc6c600c9c000c0bbc7bfb200e3e200e8dcd900cabdadfef90b00cedcd900cac9c51bc7c9c800e8dcd5e800dcd5ead900d9e2e8d9e6d9d800e8dcd9fe000000c2bbc6c600c9c000c0bbc7bf00d7d5e200d6d900d9ecd5e1dde2d9d8adff",
+    "sha256": "1b91287bd6f0ea9c6cff959429ea1106355f6fcc29f9c1b4bb6bf7f150cea463"
+  },
+  "Help_Text_HP": {
+    "bytes": "c2caff",
+    "sha256": "a76997a81ba2aee40b7f5bef9f3b142c1d5fbdbd06b79c16653e1880775607eb"
+  },
+  "Help_Text_EXP": {
+    "bytes": "bfd2caad00f913bfd2caad00cae3dde2e8e7f914ff",
+    "sha256": "277d06ee12c8fd4f3e24876f5d9104904d58b38297a0ca1288a38e3f8164003d"
+  },
+  "Help_Text_Moves": {
+    "bytes": "c7c9d0bfcdff",
+    "sha256": "8b3c3a23ced07603c3689a43c8ac4029f0584f0cfeaacab28bec79efd0b9ce15"
+  },
+  "Help_Text_Attack": {
+    "bytes": "bbcecebbbdc5ff",
+    "sha256": "00718d85922922e9d232de7c7e5fa4d816e66f0314665c5f3e4b7556fe079cfe"
+  },
+  "Help_Text_Defense": {
+    "bytes": "bebfc0bfc8cdbfff",
+    "sha256": "2388b34269e5ae684a27c390edaccc9399d119e2309c08f7f0da0de91eecd5b4"
+  },
+  "Help_Text_SpAtk": {
+    "bytes": "cdcaad00bbcec5ff",
+    "sha256": "7867eafe1289300f0fde3c30dd412350fac1f8cbfe8a2b5f35a21d640e141621"
+  },
+  "Help_Text_SpDef": {
+    "bytes": "cdcaad00bebfc0ff",
+    "sha256": "a7094edd72de7b42b606ae7e21d4cdb6f59d10506bb2da60ab09cd73e780d207"
+  },
+  "Help_Text_Speed": {
+    "bytes": "cdcabfbfbeff",
+    "sha256": "7c74bf03c921c9a698f5d324ea411f6002dd7171ef5bfa7bc842e526a1ea1213"
+  },
+  "Help_Text_Level": {
+    "bytes": "c6eaad00f913c6d9ead9e0f914ff",
+    "sha256": "b6a45465a66c6091ff9eb7a15b61a061c83c79f584d7decf0d9211540c195727"
+  },
+  "Help_Text_Type": {
+    "bytes": "ced3cabfff",
+    "sha256": "dad1571207a89fa6ab2ae3ef4524de8f599d8dd6e50e92f76852cae920c66549"
+  },
+  "Help_Text_OT": {
+    "bytes": "c9ceff",
+    "sha256": "7b49daaefc19f2eccaa52d4a2c3bdc96ad02230ea07c4112dfddc18f25fae623"
+  },
+  "Help_Text_Item": {
+    "bytes": "c3cebfc7ff",
+    "sha256": "c26ffb0473327d8df8ef2be75d1260fa8786361e7fb0a564f6e79dc32fb622aa"
+  },
+  "Help_Text_Ability": {
+    "bytes": "bbbcc3c6c3ced3ff",
+    "sha256": "958ce7c4a360b92d59984b8e5e14d8d7295c86ef8b1a2266a38b84bf1a20b7c8"
+  },
+  "Help_Text_Money": {
+    "bytes": "c7c9c8bfd3ff",
+    "sha256": "57c09b3e0a26867f713d2f4d10a8ad44d0fd239adc7a04f114addb61f4d07ba5"
+  },
+  "Help_Text_MoveType": {
+    "bytes": "c7c9d0bf00ced3cabfff",
+    "sha256": "ea9ad2d7ca417a55c88554309384f58d47efa02fbdc1fa25d48796cee896283a"
+  },
+  "Help_Text_Nature": {
+    "bytes": "c8bbcecfccbfff",
+    "sha256": "127b3c398f6c0a85cbdb1c25a96ecf670bef91cb345e64e214fccd3059d63061"
+  },
+  "Help_Text_IDNo": {
+    "bytes": "c3be00c8e3adff",
+    "sha256": "35612de112e600fde991ad752fdeb18fd908d4e693a3eb5a384cb343ece43493"
+  },
+  "Help_Text_PP": {
+    "bytes": "cacaff",
+    "sha256": "53f44c4765e395697f7a6953842c7127e8137aea7981d18a38302ea106e9b174"
+  },
+  "Help_Text_Power": {
+    "bytes": "cac9d1bfccff",
+    "sha256": "c75f2666b313c47d82743b93b011d33a44b072b935fc38c88fb15d3ec1ff4ec2"
+  },
+  "Help_Text_Accuracy": {
+    "bytes": "bbbdbdcfccbbbdd3ff",
+    "sha256": "ae598fe174adb7e6aa5e0ca078d9e93ba8f75c277de908e8e0be06b97af25bcc"
+  },
+  "Help_Text_FNT": {
+    "bytes": "c0c8ceff",
+    "sha256": "c93ddf33b4ff1e5db1818ff417c065260cce2d313af4a0104dc1a1136f018688"
+  },
+  "Help_Text_Items": {
+    "bytes": "c3cebfc7cdff",
+    "sha256": "4ccf927d425ded7e36981368d5beabe0fd63ee7230e650fefd9058065c2b8864"
+  },
+  "Help_Text_KeyItems": {
+    "bytes": "c5bfd300c3cebfc7cdff",
+    "sha256": "ba379d358422dc5726f15202be91f9e8f11da81cbf50afadd0c723efb42669c5"
+  },
+  "Help_Text_PokeBalls": {
+    "bytes": "cac9c51b00bcbbc6c6cdff",
+    "sha256": "8b4c735e8aac926dad2e90a9deea1be520a818c9327aa8afc88d3ad14d2d8833"
+  },
+  "Help_Text_Pokedex": {
+    "bytes": "cac9c51bbebfd2ff",
+    "sha256": "03dab1173ca032891c444829c3151bc057898bdf0ac821d0e9832537cdbac5e1"
+  },
+  "Help_Text_PlayTime": {
+    "bytes": "cac6bbd300cec3c7bfff",
+    "sha256": "0350b33c9483a93074ebdc9e3941c3289e49c4855c2e4e658c7197de57ac7072"
+  },
+  "Help_Text_Badges": {
+    "bytes": "bcbbbec1bfcdff",
+    "sha256": "fa4c2c8d7df86156ee2a0ecfa0f38a4ec0b06faf1087a212d98d01aaabae2019"
+  },
+  "Help_Text_TextSpeed": {
+    "bytes": "cebfd2ce00cdcabfbfbeff",
+    "sha256": "404618e9ecedcd225195544c911a54ab42ae1bc036c8c547c3130b00e582ab9b"
+  },
+  "Help_Text_BattleScene": {
+    "bytes": "bcbbcecec6bf00cdbdbfc8bfff",
+    "sha256": "fc5377a0270d507415f77a5225d76f6b223c886f7f4b993f88081b292dc5a94b"
+  },
+  "Help_Text_BattleStyle": {
+    "bytes": "bcbbcecec6bf00cdced3c6bfff",
+    "sha256": "2eebdc79a33f4348bb6f055c247d3b0d6d28d66838cc47341e419ae9f927de53"
+  },
+  "Help_Text_Sound": {
+    "bytes": "cdc9cfc8beff",
+    "sha256": "a98f8896e6d4dd27c52f35de5a7da0ac1ae5b849652ab5a4734c01c666606db1"
+  },
+  "Help_Text_ButtonMode": {
+    "bytes": "bccfcecec9c800c7c9bebfff",
+    "sha256": "6537ee9a1ff07969a70b22562dc51ff16643a6c210d35bf52242e9f6074062ab"
+  },
+  "Help_Text_Frame": {
+    "bytes": "c0ccbbc7bfff",
+    "sha256": "d2dc6ebe6dc2af86f7a7d522c1ef65ee259ac8fb4ee1c95e8a43f001719677e3"
+  },
+  "Help_Text_Cancel2": {
+    "bytes": "bdbbc8bdbfc6ff",
+    "sha256": "03ac9986464b5a7e02ee4512f7cbea16680e91c590f5ad20978095cf9457cbcd"
+  },
+  "Help_Text_TM": {
+    "bytes": "cec7ff",
+    "sha256": "81e6f987bb6f2c4f0a403a7513968225fcb33a43a2f9b8a3869e80e373c2a31d"
+  },
+  "Help_Text_HM": {
+    "bytes": "c2c7ff",
+    "sha256": "c10adc62e1475f45c31c1944726a9547823ab1ceb6488d63fc6f233296daf8b4"
+  },
+  "Help_Text_HMMove": {
+    "bytes": "c2c700c7c9d0bfff",
+    "sha256": "7b4b0cc1febd15b9cd0f5e76f6178f1ef1af27f0d5641bc32a5a5de6e04b94ee"
+  },
+  "Help_Text_Evolution": {
+    "bytes": "bfd0c9c6cfcec3c9c8ff",
+    "sha256": "d89e850c78e52cfcb2af49a537c9a0473464e62ef765a59c1c0152a2af490ce6"
+  },
+  "Help_Text_StatusProblem": {
+    "bytes": "cdcebbcecfcd00caccc9bcc6bfc7ff",
+    "sha256": "63d63b038f2372bd9399cb66d69357a0ff4ce55eae654d3c4a44722e96ad6be4"
+  },
+  "Help_Text_Pokemon": {
+    "bytes": "cac9c51bc7c9c8ff",
+    "sha256": "01368b7747bfbb0df174a47852cf99b346ec3c3263bda32e6cb52ff58fcb8c21"
+  },
+  "Help_Text_IDNo2": {
+    "bytes": "c3be00c8e3adff",
+    "sha256": "35612de112e600fde991ad752fdeb18fd908d4e693a3eb5a384cb343ece43493"
+  },
+  "Help_Text_Money2": {
+    "bytes": "c7c9c8bfd3ff",
+    "sha256": "57c09b3e0a26867f713d2f4d10a8ad44d0fd239adc7a04f114addb61f4d07ba5"
+  },
+  "Help_Text_Badges2": {
+    "bytes": "bcbbbec1bfcdff",
+    "sha256": "fa4c2c8d7df86156ee2a0ecfa0f38a4ec0b06faf1087a212d98d01aaabae2019"
+  },
+  "Help_Text_DefineHP": {
+    "bytes": "c2ca00dde2d8ddd7d5e8d9e700d500cac9c51bc7c9c8b4e700eadde8d5e0dde8edadfec3da00d500cac9c51bc7c9c8b4e700c2ca00d8e6e3e4e700e8e300eed9e6e3b800dde8fadad5dde2e8e700d5e2d800dde700e9e2d5d6e0d900e8e300d6d5e8e8e0d9adfacde3b800e8dcd900dfd9ed00dde200d6d5e8e8e0d900dde700e8e300e8e6ed00e8e3fae6d9d8e9d7d900e8dcd900dae3d9b4e700c2ca00e8e300eed9e6e3adfac3da00ede3e9e600cac9c51bc7c9c800d5e6d900dce9e6e8b800e6d9e7e8e3e6d900e8dcd9dde6fac2ca00d5e800d500cac9c51bc7c9c800bdbfc8cebfcc00e3e600e9e7d900dde8d9e1e7adff",
+    "sha256": "1fd3ef3dac104c69e424700cd8aaad513787c11fab2dbc4834f354eebd222273"
+  },
+  "Help_Text_DefineEXP": {
+    "bytes": "bfd2caad00cae3dde2e8e700e7e8d5e2d8e700dae3e600b1bfece4d9e6ddd9e2d7d9fecae3dde2e8e7adb200cac9c51bc7c9c800dbd5dde200bfd2caad00cae3dde2e8e700d6edfae4d5e6e8ddd7dde4d5e8dde2db00dde200ebdde2e2dde2db00d6d5e8e8e0d9e7adfad1dcd9e200d500cac9c51bc7c9c800d5d7d7e9e1e9e0d5e8d9e700e7e9dadaddd7ddd9e2e8fabfd2caad00cae3dde2e8e7b800dde800e0d9ead9e0e700e9e4ad00cedcd900bfd2caad00bcd5e6fadde2d8ddd7d5e8d9e700d5d7d7e9e1e9e0d5e8d9d800bfd2caad00cae3dde2e8e7adfac3e800e6d9e8e9e6e2e700e8e300eed9e6e300e9e4e3e200e0d9ead9e0dde2db00e9e4adff",
+    "sha256": "f635707b84ecc3e85fc0c3969f6e6e6a6c62e88dfc7b7a7a94c47120a77e23c4"
+  },
+  "Help_Text_DefineMoves": {
+    "bytes": "cac9c51bc7c9c800e1d5ed00e0d9d5e6e200e9e400e8e300dae3e9e600d8dddadad9e6d9e2e8fee1e3ead9e7ad00cedcd9e6d900d5e6d900e1d5e2ed00dfdde2d8e700e3da00e1e3ead9e7fadde2d7e0e9d8dde2db00d5e8e8d5d7dfe700d5e2d800e8dce3e7d900ebdde8dcfae7e4d9d7ddd5e000d9dadad9d7e8e7ad00cedcd900dfdde2d8e700e3da00e1e3ead9e7fae8dcd5e800d7d5e200d6d900e0d9d5e6e2d9d800ead5e6ed00dae3e600d9d5d7dcfacac9c51bc7c9c8ad00cde3e1d900e1e3ead9e700d7d5e200d6d900e0d9d5e6e2d9d8fadae6e3e100dde8d9e1e7adff",
+    "sha256": "01e544979177a05d4d32e6e7b1226baa04456aa63254a5d3d33ede88e79d8bcd"
+  },
+  "Help_Text_DefineAttack": {
+    "bytes": "bbcecebbbdc500dde2d8ddd7d5e8d9e700e8dcd900e4e3ebd9e600e3da00d5e2fee3dadad9e2e7ddead900e1e3ead9ad00cedcd900dcdddbdcd9e600e8dcdde700e7e8d5e8b8fae8dcd900e1e3e6d900e4e3ebd9e6dae9e000e8dcd900e1e3ead9adfac3e800dde700d5e4e4e0ddd9d800dae3e600e8dcd900dae3e0e0e3ebdde2db00e1e3ead9fae8ede4d9e7f000c8c9ccc7bbc6b800cac9c3cdc9c8b800c1ccc9cfc8beb8fac0c6d3c3c8c1b800bccfc1b800c0c3c1c2cec3c8c1b800ccc9bdc5b800c1c2c9cdceb8fad5e2d800cdcebfbfc6adff",
+    "sha256": "940f59621bfe9f612fe32790661371dfad17b1bcb9d2ca273b340ef86e1c9a16"
+  },
+  "Help_Text_DefineDefense": {
+    "bytes": "bebfc0bfc8cdbf00dde2d8ddd7d5e8d9e700e8dcd900e6d9e7dde7e8d5e2d7d900d5fecac9c51bc7c9c800dcd5e700d5dbd5dde2e7e800e4dcede7ddd7d5e000d5e8e8d5d7dfe7adfacedcd900dcdddbdcd9e600e8dcdde700e7e8d5e8b800e8dcd900e0d9e7e700d8d5e1d5dbd9fae7e9e7e8d5dde2d9d800dae6e3e100d500dae3d9b4e700e4dcede7ddd7d5e000dcdde8adff",
+    "sha256": "3212d740048f581d23ab9ed97adff60abae22581d5f2dd52f43d6c5046663132"
+  },
+  "Help_Text_DefineSpAtk": {
+    "bytes": "cdcaad00bbcec5005ccde4d9d7ddd5e000bbe8e8d5d7df5d00dde2d8ddd7d5e8d9e700e8dcd9fee4e3ebd9e600e3da00d500e7e4d9d7ddd5e000d5e8e8d5d7df00e1e3ead9adfacedcd900dcdddbdcd9e600e8dcdde700e7e8d5e8b800e8dcd900e1e3e6d900e4e3ebd9e6dae9e0fae8dcd900e7e4d9d7ddd5e000d5e8e8d5d7df00e1e3ead9adfac3e800dde700d5e4e4e0ddd9d800dae3e600e8dcd900dae3e0e0e3ebdde2db00e1e3ead9fae8ede4d9e7f000c0c3ccbfb800d1bbcebfccb800bfc6bfbdceccc3bdb800c1ccbbcdcdb8fac3bdbfb800cacdd3bdc2c3bdb800beccbbc1c9c8b800d5e2d800bebbccc5adff",
+    "sha256": "2ea3ff2a2ace15a5251bab8adc167e7bd999e0cedac0128ad45e6abd0ba2eb5f"
+  },
+  "Help_Text_DefineSpDef": {
+    "bytes": "cdcaad00bebfc0005ccde4d9d7ddd5e000bed9dad9e2e7d95d00dde2d8ddd7d5e8d9e7fee8dcd900e6d9e7dde7e8d5e2d7d900d500cac9c51bc7c9c800dcd5e700d5dbd5dde2e7e8fae7e4d9d7ddd5e000d5e8e8d5d7dfe7adfacedcd900dcdddbdcd9e600e8dcdde700e7e8d5e8b800e8dcd900e0d9e7e700d8d5e1d5dbd9fae7e9e7e8d5dde2d9d800dae6e3e100d500dae3d9b4e700e7e4d9d7ddd5e000d5e8e8d5d7dfadff",
+    "sha256": "de957e34ae7e5b3ad33da0251d83b084193579332062f1529769f0bfd0275083"
+  },
+  "Help_Text_DefineSpeed": {
+    "bytes": "cdcabfbfbe00dde2d8ddd7d5e8d9e700e8dcd900d5dbdde0dde8ed00e3da00d5fecac9c51bc7c9c8ad00c3da00e8dcdde700e7e8d5e800d9ecd7d9d9d8e700e8dcd900dae3d9b4e7fadde200d6d5e8e8e0d9b800e8dcd900cac9c51bc7c9c800d7d5e200e1d5dfd900d500e1e3ead9fad6d9dae3e6d900dde8e700e7e0e3ebd9e600e3e4e4e3e2d9e2e8adff",
+    "sha256": "9d92123e5b641f1e55058f09e7c69ae82add0b46012a42f095ea41bf8ca74a64"
+  },
+  "Help_Text_DefineLevel": {
+    "bytes": "c6eaad005cc6d9ead9e05d00dde2d8ddd7d5e8d9e700e8dcd900dbe6e3ebe8dc00d5e2d8fee7e8e6d9e2dbe8dc00e3da00d500cac9c51bc7c9c8adfac3e200dbd9e2d9e6d5e0b800ebdcd9e200d500cac9c51bc7c9c800e0d9ead9e0e700e9e4b8fadde8e700e7e8d5e8e700e7e9d7dc00d5e700c2cab800bbcecebbbdc5b800d5e2d8fabebfc0bfc8cdbf00e6dde7d9b800e1d5dfdde2db00dde800e7e8e6e3e2dbd9e6adfacac9c51bc7c9c800e1d5ed00e0d9d5e6e200d500e2d9eb00e1e3ead900e9e4e3e2fae0d9ead9e0dde2db00e9e4adff",
+    "sha256": "d93dbad5998a827258e9061c7705606f02f68c091f77409f15b0642a6134aa90"
+  },
+  "Help_Text_DefineType": {
+    "bytes": "cac9c51bc7c9c800d5e2d800e1e3ead9e700d5e6d900d7e0d5e7e7dddaddd9d800d6edfee8ede4d9ad00bfead9e6ed00e8ede4d900dcd5e700d5d8ead5e2e8d5dbd9e3e9e700d5e2d8fad8dde7d5d8ead5e2e8d5dbd9e3e9e700e1d5e8d7dce9e4e700d5dbd5dde2e7e8fae3e8dcd9e600e8ede4d9e7ad00c0e3e600d9ecd5e1e4e0d9b800e0dddfd900d500e6e3d7dfaefae4d5e4d9e6aee7d7dde7e7e3e6e700dbd5e1d9b800e8dcd900d1bbcebfcc00e8ede4d900dde7fae7e8e6e3e2db00d5dbd5dde2e7e800e8dcd900c0c3ccbf00e8ede4d900d5e2d800ebd9d5dffad5dbd5dde2e7e800e8dcd900c1ccbbcdcd00e8ede4d9adff",
+    "sha256": "8d0c3fb5c8229f8618ccbbb680eaa82e7f07c68bdf1e1dc184c2bdd0fb0d17f4"
+  },
+  "Help_Text_DefineOT": {
+    "bytes": "c9ce00e7e8d5e2d8e700dae3e600b1c9e6dddbdde2d5e000ceccbbc3c8bfccb8b2fee8dcd900dadde6e7e800ceccbbc3c8bfcc00e8e300dcd5ead900d7d5e9dbdce800e8dcd9fae7d9e0d9d7e8d9d800cac9c51bc7c9c8adfabfead9e200ddda00e8dcd900cac9c51bc7c9c800dde700e8e6d5d8d9d8b800e8dcd900c9cefae2d5e1d900ebdde0e000e6d9e1d5dde200e9e2d7dcd5e2dbd9d8adff",
+    "sha256": "28d2b555c2ca93a56a323a0ecde2dd5a8869a4b6c731bddfa11d6430b9979d16"
+  },
+  "Help_Text_DefineItem": {
+    "bytes": "bbe0e000cac9c51bc7c9c800d7d5e200d6d900e1d5d8d900e8e300dce3e0d800e3e2d9fedde8d9e100d9d5d7dcad00cde3e1d900dde8d9e1e700ebdde0e000d6d900e9e7d9d800d6edfae8dcd900cac9c51bc7c9c800d5e9e8e3e1d5e8ddd7d5e0e0ed00dde200d7d9e6e8d5dde2fae7dde8e9d5e8dde3e2e7ad00cee300e1d5dfd900d500cac9c51bc7c9c800dce3e0d800d5e2fadde8d9e1b800e7d9e0d9d7e800e8dcd900dde8d9e100dae6e3e100e8dcd900bcbbc100d5e2d8fab1c1c3d0bfb200dde800e8e300e8dcd900cac9c51bc7c9c8adff",
+    "sha256": "c4680f6a4dcbdec7f47b9a091972a78fa3cce1634d90a1760c48f919036676e4"
+  },
+  "Help_Text_DefineAbility": {
+    "bytes": "bbe0e000cac9c51bc7c9c800dcd5ead900d500e7e4d9d7ddd5e000bbbcc3c6c3ced3adfecedcd9e6d900d5e6d900e1d5e2ed00d8dddadad9e6d9e2e800dfdde2d8e700e3da00e8dcd9e7d9fad5d6dde0dde8ddd9e7b800e7e3e1d900e9e7d9d800dde200d6d5e8e8e0d9b800e7e3e1d9fad9e0e7d9ebdcd9e6d9ad00cedcd900d5d6dde0dde8ddd9e700d8dddadad9e600dae6e3e1fae7e4d9d7ddd9e700e8e300e7e4d9d7ddd9e7ad00cde3e1d900e7e4d9d7ddd9e700e1d5edfadcd5ead900e1e3e6d900e8dcd5e200e3e2d900dfdde2d800e3da00d5d6dde0dde8edadff",
+    "sha256": "861b80543a1ea0ad3635823a2de0b49ede4da66af21ab1210c65070a8c834695"
+  },
+  "Help_Text_DefineMoney": {
+    "bytes": "d1dcd9e2d9ead9e600ede3e900ebdde200d500d6d5e8e8e0d900d5dbd5dde2e7e800d5fececcbbc3c8bfccb800ede3e900d5e6d900dbddead9e200e4e6ddeed900e1e3e2d9edadfacdd5ead900e9e400ede3e9e600e4e6ddeed900e1e3e2d9ed00e7e300ede3e900d7d5e2fad9e2dee3ed00e7dce3e4e4dde2db00d5e800cac9c51bc7c9c800c7bbcccecdabff",
+    "sha256": "dd52bfcedcb38c6d8b0f97427f1a7044d088ee4dc83be59409ec81d8cbc85f40"
+  },
+  "Help_Text_DefineMoveType": {
+    "bytes": "c7e3ead9e700d5e6d900d5e0e7e300d7e0d5e7e7dddaddd9d800d6ed00e8ede4d9e7adfec3da00d500cac9c51bc7c9c800e3da00d500d7d9e6e8d5dde200e8ede4d900e9e7d9e7fad500e1e3ead900e3da00e8dcd900e7d5e1d900e8ede4d9b800e8dcd900e1e3ead9b4e7fae4e3ebd9e600dde700d6e3e3e7e8d9d8ad00c3da00e8dcd900e1e3ead9b4e700e8ede4d9fadcd5e700d500e1d5e8d7dce9e400d5d8ead5e2e8d5dbd900d5dbd5dde2e7e800e8dcd9fae8d5e6dbd9e8b800dde8e700d9dadad9d7e8ddead9e2d9e7e700dde700d5e0e7e3fad6e3e3e7e8d9d8adff",
+    "sha256": "ae65b6a1b6910cd8797d00d13ee8f0c0c166fa4b01b62ae9a8fe6f137228710a"
+  },
+  "Help_Text_DefineNature": {
+    "bytes": "bbe0e000cac9c51bc7c9c800dcd5ead900d500e4d9e6e7e3e2d5e0dde8edb8fee3e600b1c8bbcecfccbfadb200cedcd900cac9c51bc7c9c8b4e7fae2d5e8e9e6d900d5e4e4d9d5e6e700e8e300d5dadad9d7e800dce3eb00e8dcd9facac9c51bc7c9c800ebdde0e000dbe6e3eb00e9e4e3e200e0d9ead9e0dde2db00e9e4adff",
+    "sha256": "67ea2311053acca8c189016367c042b660a30d8720302600e009ef2c553abee2"
+  },
+  "Help_Text_DefineIDNo": {
+    "bytes": "cedcd900c3be00c8e3ad00dde700d500e7e4d9d7ddd5e000e2e9e1d6d9e600d5e7e7dddbe2d9d8fee7e4d9d7dddaddd7d5e0e0ed00e8e300ede3e900d5e700d500ceccbbc3c8bfccadfacee3dbd9e8dcd9e600ebdde8dc00e8dcd900c9ce00e2d5e1d9b800e8dcd900c3be00c8e3adfadde700e9e7d9d800e8e300e4e6d9d7dde7d9e0ed00ddd8d9e2e8dddaed00e8dcd9fac9e6dddbdde2d5e000ceccbbc3c8bfccadfacedcd900c3be00c8e3ad00d8e3d9e700e2e3e800d7dcd5e2dbd900d9ead9e200ddda00e8dcd9facac9c51bc7c9c800dde700e8e6d5d8d9d8adff",
+    "sha256": "0e4026fa75406b5ce80537cef601fc140c605e35cdff1fa39a410df0d7c4b57f"
+  },
+  "Help_Text_DefinePP": {
+    "bytes": "caca00e7e8d5e2d8e700dae3e600b1cae3ebd9e600cae3dde2e8e7adb2fec3e800dde2d8ddd7d5e8d9e700e8dcd900e2e9e1d6d9e600e3da00e8dde1d9e700d5fad7d9e6e8d5dde200e1e3ead900d7d5e200d6d900e9e7d9d800dde200d6d5e8e8e0d9adfac6dddfd900c2cab800caca00d7d5e200d6d900e6d9e7e8e3e6d9d800d6ed00eadde7dde8dde2dbfad500cac9c51bc7c9c800bdbfc8cebfcc00e3e600e9e7dde2db00d7d9e6e8d5dde2fadde8d9e1e7adff",
+    "sha256": "f1527b43c7389d5b98abd2f930cfa3258e98549d3e23cdf20f7e6366e3a03c1d"
+  },
+  "Help_Text_DefinePower": {
+    "bytes": "cac9d1bfcc00dde2d8ddd7d5e8d9e700e8dcd900e7e8e6d9e2dbe8dc00e3da00d5e2fed5e8e8d5d7dfad00cedcd900dcdddbdcd9e600e8dcdde700e2e9e1d6d9e6b800e8dcd9fadbe6d9d5e8d9e600e8dcd900d8d5e1d5dbd900e8dcd5e800d7d5e200d6d9fadde2dae0ddd7e8d9d800e3e200e8dcd900dae3d9abff",
+    "sha256": "c40faab9b76cb4fa61ed1343c70759f265bbe2e9928d1e445b63bf4a5af558c8"
+  },
+  "Help_Text_DefineAccuracy": {
+    "bytes": "bbbdbdcfccbbbdd300dde2d8ddd7d5e8d9e700e8dcd900e4e6e3d6d5d6dde0dde8ed00e3dafee8dcd900e1e3ead900dcdde8e8dde2db00e8dcd900dae3d9adfacedcd900dcdddbdcd9e600e8dcdde700e2e9e1d6d9e6b800e8dcd900e1e3e6d900e0dddfd9e0edfae8dcd900e1e3ead900ebdde0e000e7e8e6dddfd900e8dcd900e8d5e6dbd9e8adff",
+    "sha256": "57b2bd8790be561f786796accb870693749a3a1b51bcd925bb202b229f4d7ed9"
+  },
+  "Help_Text_DefineFNT": {
+    "bytes": "c0c8ce00e7e8d5e2d8e700dae3e600b1dad5dde2e8d9d8adb2febb00cac9c51bc7c9c800dad5dde2e8e700ddda00dde8e700c2ca00dde700e6d9d8e9d7d9d8fae8e300eed9e6e3ad00c3e800d6d9d7e3e1d9e700dde2d7d5e4d5d6e0d900e3da00e8d5dfdde2dbfae4d5e6e800dde200d6d5e8e8e0d9adfaccd9e7e8e3e6d900d500dad5dde2e8d9d800cac9c51bc7c9c800d5e800d500cac9c51bc7c9c8fabdbfc8cebfccb800e3e600e9e7d900d5e200dde8d9e1adff",
+    "sha256": "a93e0e12c118af317cf727f087905495475de189d8f952cec65ff6693ad2a0b4"
+  },
+  "Help_Text_DefineItems": {
+    "bytes": "c9e6d8dde2d5e6ed00dde8d9e1e700d6e3e9dbdce800d5e800d5e2ed00cac9c51bc7c9c8fec7bbccce00d5e6d900e4e0d5d7d9d800dde200e8dcd900c3cebfc7cd00cac9bdc5bfceadfac3e8d9e1e700e1d5ed00d6d900e9e7d9d8b800dbddead9e200e8e300d500cac9c51bc7c9c8fae8e300dce3e0d8b800e3e600e8e3e7e7d9d800e3e9e800d5e700dbd5e6d6d5dbd9adff",
+    "sha256": "1a944f89954789a4fd079cbb63ebbb17eb576bbd7dfa7aff97f5ee197029725d"
+  },
+  "Help_Text_DefineKeyItems": {
+    "bytes": "c3e1e4e3e6e8d5e2e800dde8d9e1e700e8dcd5e800ede3e900dadde2d800e3e600fee6d9d7d9ddead900dae6e3e100e4d9e3e4e0d900d5e6d900e4e0d5d7d9d800dde200e8dcd9fac5bfd300c3cebfc7cd00cac9bdc5bfceadfac5d9ed00dde8d9e1e700e1d5ed00d6d900e9e7d9d8b800e3e600e6d9dbdde7e8d9e6d9d8fadae3e600e9e7d900dde2e7e8d5e2e8e0ed00ebdde8dc00cdbfc6bfbdcead00c9e2d7d9fae6d9dbdde7e8d9e6d9d8b800e8dcd900dde8d9e100d7d5e200d6d900e9e7d9d8faebdde8dce3e9e800e3e4d9e2dde2db00e8dcd900c7bfc8cf00d5e2d800bcbbc1adff",
+    "sha256": "4c1ddff658c1cd03a17108d85afe90ede536669cbb17ba42c2a93e7b349329d6"
+  },
+  "Help_Text_DefinePokeBalls": {
+    "bytes": "cac9c51b00bcbbc6c6cdb800ebdcddd7dc00d5e6d900e9e7d9d800dae3e6fed7d5e8d7dcdde2db00ebdde0d800cac9c51bc7c9c8b800d5e6d900e4e0d5d7d9d800dde2fae8dcd900cac9c51b00bcbbc6c6cd00cac9bdc5bfceadfacac9c51b00bcbbc6c6cd00e1d5ed00d6d900d6e3e9dbdce800d5e800cac9c51bc7c9c8fac7bbcccecdad00cedcd9ed00e1d5ed00d6d900e9e7d9d8b800dbddead9e200e8e300d5facac9c51bc7c9c800e8e300dce3e0d8b800e3e600e8e3e7e7d9d800e3e9e800d5e7fadbd5e6d6d5dbd9adff",
+    "sha256": "dd77068a8d95219fcfaa96b294353fdbd8ea3e605d75d5a9f7c6c3824ea355ce"
+  },
+  "Help_Text_DefinePokedex": {
+    "bytes": "cedcdde700dde2d8ddd7d5e8d9e700e8dcd900e2e9e1d6d9e600e3da00e7e4d9d7ddd9e700e3dafecac9c51bc7c9c800ede3e900dcd5ead900d7d5e9dbdce800d5e2d8bae3e6fad9eae3e0ead9d800e8e300dadde0e000e8dcd900cac9c51bbebfd2adfacee6ed00dcd5e6d800e8e300d7d5e8d7dc00d5e0e000e7e3e6e8e700e3dafacac9c51bc7c9c8abff",
+    "sha256": "b1dd20f39a4e38fd02c20b41b14eeaa32477186b900adecb904e5a38aee940ac"
+  },
+  "Help_Text_DefinePlayTime": {
+    "bytes": "cedcdde700dde700e8dcd900e8e3e8d5e000d5e1e3e9e2e800e3da00e8dde1d900e8dcd5e8feede3e900dcd5ead900e4e0d5edd9d800e8dcdde700dbd5e1d9adff",
+    "sha256": "d6b2e7ad6f8e4f87232b4a57213aaa3aeec71eb3f20cf3a46756c36c362311db"
+  },
+  "Help_Text_DefineBadges": {
+    "bytes": "cedcd900cac9c51bc7c9c800c6bfbbc1cfbf00bcbbbec1bfcd00e8dcd5e800ede3e9fedcd5ead900ebe3e200d5e6d900e6d9dbdde7e8d9e6d9d800d5e2d800e7dce3ebe2adfabfd5e6e200bcbbbec1bfcd00d6ed00d8d9dad9d5e8dde2db00c1d3c700c6bfbbbebfcccdfadde200ead5e6dde3e9e700d7dde8ddd9e700d5e2d800e8e3ebe2e7adff",
+    "sha256": "bfce3b975768923ff5743ab46cd02a40ce70fa2f528999b54248bdea5fd043a2"
+  },
+  "Help_Text_DefineTextSpeed": {
+    "bytes": "d3e3e900d7d5e200d5d8dee9e7e800dce3eb00e5e9ddd7dfe0ed00e8dcd900e8d9ece800dde7fed8dde7e4e0d5edd9d8ad00bddce3e3e7d900e3e2d9f000cdc6c9d1b800c7c3beb8fae3e600c0bbcdceadff",
+    "sha256": "7ac7af21abddd89961a6e90ba1ce63769a4fa38c3640141f72ffe0a0bb3c5f68"
+  },
+  "Help_Text_DefineBattleScene": {
+    "bytes": "d3e3e900d7d5e200d7dce3e3e7d900e8e300e8e9e6e200e8dcd900d6d5e8e8e0d9fed5e2dde1d5e8dde3e200c9c800e3e600c9c0c0adff",
+    "sha256": "249889c70cc0febac73be26bea09e35b0b9f35ce01cac788a4e4ab0cd45b74f5"
+  },
+  "Help_Text_DefineBattleStyle": {
+    "bytes": "d3e3e900d7d5e200d7dce3e3e7d900ebdcd9e8dcd9e600e3e600e2e3e800d5fececcbbc3c8bfcc00d7d5e200e7ebdde8d7dc00d500cac9c51bc7c9c800d5dae8d9e6fadde800dcd5e700e1d5d8d900dde8e700dae3d900dad5dde2e8adfacdd9e800e8e300b1cdc2c3c0ceb200ddda00ede3e900ebe3e9e0d800e0dddfd900e8dcd9fad7dcd5e2d7d900e8e300e7ebdde8d7dc00d500cac9c51bc7c9c800d5dae8d9e600dde8fadcd5e700e1d5d8d900dde8e700dae3d900dad5dde2e8adff",
+    "sha256": "905b7b82df60bc6bd6fc4db8a47bd52d62ebe8d6f0abac7d7c76ada398f3cf85"
+  },
+  "Help_Text_DefineSound": {
+    "bytes": "d3e3e900d7d5e200d7dce3e3e7d900d6d9e8ebd9d9e200c7c9c8c900d5e2d8fecdcebfccbfc900e7e3e9e2d800e3e9e8e4e9e8adff",
+    "sha256": "79340496dccb24118015fc731b2f6c533333f53bd7c2ed5c64f38b3e1fde8103"
+  },
+  "Help_Text_DefineButtonMode": {
+    "bytes": "cdd9e800e8e300b1c2bfc6cab200e8e300d8dde7e4e0d5ed00dcd9e0e400e1d9e7e7d5dbd9e7fed6ed00e4e6d9e7e7dde2db00e8dcd900c600e3e600cc00bce9e8e8e3e2adfacdd9e800e8e300b1c6ccb200e8e300d9e2d5d6e0d900e8dcd900e7ebdde8d7dcdde2dbfae3da00e8dcd900cac9c51bbebfd200e4d5dbd9e700d5e2d800bcbbc100cac9bdc5bfcecdfae9e7dde2db00e8dcd900c600d5e2d800cc00bce9e8e8e3e2e7adfacdd9e800e8e300b1c635bbb200e8e300e1d5dfd900e8dcd900c600bce9e8e8e3e2faebe3e6df00e8dcd900e7d5e1d900d5e700e8dcd900bb00bce9e8e8e3e2adff",
+    "sha256": "1664d6d5119703cd9a19ff5f0887810a2dd9e17eb567e334fae0cd886ba2aa80"
+  },
+  "Help_Text_DefineFrame": {
+    "bytes": "d3e3e900e1d5ed00d7dce3e3e7d900e8dcd900d8d9e7dddbe200e3da00e8dcd900dae6d5e1d9fed5e6e3e9e2d800d7d9e6e8d5dde200e1d9e2e9e7ad00cee6ed00e8dcd9e100e3e9e800d5e2d8fae7d9d900ebdcd5e800ede3e900e0dddfd9adff",
+    "sha256": "543117955c5449fa6600556b4af7d550eb2c7881b66f6cad04cf708fb036155f"
+  },
+  "Help_Text_DefineCancel2": {
+    "bytes": "cedcd900e7d9e8e8dde2dbe700ebdde0e000d6d900d7dcd5e2dbd9d800e8e300e8dcd9fee7d9e0d9d7e8dde3e2e700e7dce3ebe200dde200e6d9d8b800d5e2d800ede3e900ebdde0e0fae6d9e8e9e6e200e8e300e8dcd900c7bfc8cfadff",
+    "sha256": "544c70e1c8b1830a84567d77d0f6db3a84b71d2cfb5bc27287a356b78b0a2c10"
+  },
+  "Help_Text_DefineTM": {
+    "bytes": "bb00cec7005cced9d7dce2ddd7d5e000c7d5d7dcdde2d95d00dde700d500d8d9eaddd7d9fee9e7d9d800e8e300e8d9d5d7dc00d500e1e3ead900e8e300d500cac9c51bc7c9c8adfacedcd9e6d900d5e6d900e1d5e2ed00d8dddadad9e6d9e2e800dfdde2d8e7adfac7e3ead9e700d7d5e200d6d900e8d5e9dbdce800e3e2e0ed00e8e300e8dce3e7d9facac9c51bc7c9c800d7d5e4d5d6e0d900e3da00e9e7dde2db00e8dcd9e1adfabb00cec700d6e6d9d5dfe700d5dae8d9e600d500e7dde2dbe0d900e9e7d9adff",
+    "sha256": "86e47d0893cf3e0124f7c6966529f79b61dc02dc53524de145dfcd421266279f"
+  },
+  "Help_Text_DefineHM": {
+    "bytes": "bbe200c2c7005cc2ddd8d8d9e200c7d5d7dcdde2d95d00dde700d500d8d9eaddd7d900e9e7d9d8fee8e300e8d9d5d7dc00d500c2c3bebebfc800e1e3ead900e8e300d500cac9c51bc7c9c8adfabb00c2c3bebebfc800e1e3ead900d7d5e200d6d900e8d5e9dbdce800e3e2e0ed00e8e3fae8dce3e7d900cac9c51bc7c9c800d7d5e4d5d6e0d900e3da00e9e7dde2db00dde8adfacfe2e0dddfd900d500cec7b800d5e200c2c700d7d5e200d6d900e9e7d9d800e3ead9e6fad5e2d800e3ead9e6ad00bb00c2c3bebebfc800e1e3ead900d7d5e200d6d900e8e3e9dbdcfadae3e600d500cac9c51bc7c9c800e8e300dae3e6dbd9e8adff",
+    "sha256": "7d63c7dd0b4255bd93840cb178f060369fddb4dea4da4c90db0f4dc6251badb3"
+  },
+  "Help_Text_DefineHMMove": {
+    "bytes": "c2c3bebebfc800e1e3ead9e700d5e6d900e8dce3e7d900e8dcd5e800d5e6d9fed9e7e4d9d7ddd5e0e0ed00dde1e4e3e6e8d5e2e800dae3e600ede3e9e6fad5d8ead9e2e8e9e6d9ad00cee300e9e7d900e7e9d7dc00d500e1e3ead900e3e9e8e7ddd8d9fae3da00d6d5e8e8e0d9b800e3e4d9e200e8dcd900b1cac9c51bc7c9c8b200c7bfc8cffad5e2d800e1d5dfd900e8dcd900cac9c51bc7c9c800e8dcd5e800dfe2e3ebe700e8dcd9fae1e3ead900e9e7d900dde8ad00bb00dad5dde2e8d9d800cac9c51bc7c9c800e1d5ed00e9e7d9fad500c2c3bebebfc800e1e3ead900e3e9e8e7ddd8d900e3da00d6d5e8e8e0d9adff",
+    "sha256": "677f1d3d5eb0d60892daf3accffc2689124c0ecddd452bec40ec74aad91c57e0"
+  },
+  "Help_Text_DefineEvolution": {
+    "bytes": "bbe1e3e2db00cac9c51bc7c9c8b800e8dcd9e6d900d5e6d900e7e3e1d900e8dcd5e8fee9e2d8d9e6dbe300e1d5dee3e600d7dcd5e2dbd9e7005cd9eae3e0e9e8dde3e25d00e9e4e3e2fadbe6e3ebdde2db00e8e300d7d9e6e8d5dde200e0d9ead9e0e7ad00bfeae3e0e9e8dde3e2fad7d5e9e7d9e700d500cac9c51bc7c9c800e8e300d5e0e8d9e600dae3e6e1b800d7dcd5e2dbd9fadde8e700e2d5e1d9b800d5e2d800e4d9e6dcd5e4e700d7dcd5e2dbd900e8dcd900e1e3ead9e7fadde800e1d5ed00e0d9d5e6e2ad00cde3e1d900cac9c51bc7c9c800d9eae3e0ead9fad8e9d900e8e300e6d9d5e7e3e2e700e3e8dcd9e600e8dcd5e200e0d9ead9e0dde2db00e9e4adff",
+    "sha256": "d3f29e0fb8de77277a4f86b03a7f2bb54e88b5f1ccc21805f812734e133d751f"
+  },
+  "Help_Text_DefineStatusProblem": {
+    "bytes": "cde8d5e8e9e700e4e6e3d6e0d9e1e700dde2d7e0e9d8d9f0fecde0d9d9e4f000bdd5e2b4e800e9e7d900e1e3ead9e7adfacae3dde7e3e2f000bdd5e9e7d9e700e7e8d9d5d8ed00c2ca00e0e3e7e7adfacad5e6d5e0ede7dde7f000c7d5ed00e4e6d9ead9e2e800e1e3ead9e7adfabce9e6e2f000c2ca00e0e3e7e700d5e2d800e0e3ebd9e6e700bbcecebbbdc5adfac0e6d9d9eed9f000bdd5e2b4e800e9e7d900e1e3ead9e7adfacedcd9e7d900d7d5e200d6d900dcd9d5e0d9d800ebdde8dc00dde8d9e1e7b800d9e8d7adff",
+    "sha256": "5be60b06186c91309dd0d5baa876b446f0eb713acd12e5d5c55508adfb09cd11"
+  },
+  "Help_Text_DefinePokemon": {
+    "bytes": "cac9c51bc7c9c800dde700d500e2d5e1d900dbddead9e200e8e300d8d9e7d7e6ddd6d9feebe3e2d8e6e3e9e700d7e6d9d5e8e9e6d9e700e8dcd5e800dde2dcd5d6dde800d5e0e0fad7e3e6e2d9e6e700e3da00e8dcdde700ebe3e6e0d8adfacad9e3e4e0d900e6d5dde7d900cac9c51bc7c9c800e8e300d6d900e8dcd9dde600e4d9e8e7b8fae9e7d900e8dcd9e100dae3e600d6d5e8e8e0dde2dbb800d5e2d800e7e300e3e2adff",
+    "sha256": "6cf21baa153067425c5fbabe0ad9601a9f904daf1c91c386d9176750524eabca"
+  },
+  "Help_Text_DefineIDNo2": {
+    "bytes": "cedcd900c3be00c8e3ad00dde700d500e7e4d9d7ddd5e000e2e9e1d6d9e600d5e7e7dddbe2d9d8fee7e4d9d7dddaddd7d5e0e0ed00e8e300ede3e900d5e700d500ceccbbc3c8bfccadfacee3dbd9e8dcd9e600ebdde8dc00e8dcd900c9ce00e2d5e1d9b800e8dcd900c3be00c8e3adfadde700e9e7d9d800e8e300e4e6d9d7dde7d9e0ed00ddd8d9e2e8dddaed00e8dcd9fac9e6dddbdde2d5e000ceccbbc3c8bfccadfacedcd900c3be00c8e3ad00d8e3d9e700e2e3e800d7dcd5e2dbd900d9ead9e200ddda00e8dcd9facac9c51bc7c9c800dde700e8e6d5d8d9d8adff",
+    "sha256": "0e4026fa75406b5ce80537cef601fc140c605e35cdff1fa39a410df0d7c4b57f"
+  },
+  "Help_Text_DefineMoney2": {
+    "bytes": "d1dcd9e2d9ead9e600ede3e900ebdde200d500d6d5e8e8e0d900d5dbd5dde2e7e800d5fececcbbc3c8bfccb800ede3e900d5e6d900dbddead9e200e4e6ddeed900e1e3e2d9edadfacdd5ead900e9e400ede3e9e600e4e6ddeed900e1e3e2d9ed00e7e300ede3e900d7d5e2fad9e2dee3ed00e7dce3e4e4dde2db00d5e800cac9c51bc7c9c800c7bbcccecdabff",
+    "sha256": "dd52bfcedcb38c6d8b0f97427f1a7044d088ee4dc83be59409ec81d8cbc85f40"
+  },
+  "Help_Text_DefineBadges2": {
+    "bytes": "cedcdde700dde2d8ddd7d5e8d9e700e8dcd900e2e9e1d6d9e600e3da00cac9c51bc7c9c8fec6bfbbc1cfbf00bcbbbec1bfcd00e8dcd5e800ede3e900dcd5ead900ebe3e2adfabfd5e6e200bcbbbec1bfcd00d6ed00d8d9dad9d5e8dde2db00c1d3c700c6bfbbbebfcccdfadde200ead5e6dde3e9e700d7dde8ddd9e700d5e2d800e8e3ebe2e7adff",
+    "sha256": "5bdf02036ba3e055dee15659f3d03b68df9f41f7713ca1dba7f292a41727c3fc"
+  },
+  "Help_Text_TheHelpSystem": {
+    "bytes": "cedcd900c2bfc6ca00cdede7e8d9e1ff",
+    "sha256": "c53f22b2e07f882082e0d3f9e1d536db7d9889bc0ee76c0b94a8f482366d7bad"
+  },
+  "Help_Text_TheGame": {
+    "bytes": "cedcd900dbd5e1d9ff",
+    "sha256": "964fb54c26e076dfbaa747349602b3683a23de393ca32e0fb338f545149b73fc"
+  },
+  "Help_Text_WirelessAdapter": {
+    "bytes": "d1dde6d9e0d9e7e700bbd8d5e4e8d9e6ff",
+    "sha256": "75d6410010e7c85a39d06ab77d4a37f046f9042669a20e8ece7a980e5707b7d5"
+  },
+  "Help_Text_GameFundamentals1": {
+    "bytes": "c1d5e1d900dae9e2d8d5e1d9e2e8d5e0e700a2ff",
+    "sha256": "3b0b7b742978caeb995f330db88a9b4962fb3795a6271f30e579613f397d73da"
+  },
+  "Help_Text_GameFundamentals2": {
+    "bytes": "c1d5e1d900dae9e2d8d5e1d9e2e8d5e0e700a3ff",
+    "sha256": "344302dc95ab6d8c356c23a72340f299c68ee366caf21938264d772b86bbfe82"
+  },
+  "Help_Text_GameFundamentals3": {
+    "bytes": "c1d5e1d900dae9e2d8d5e1d9e2e8d5e0e700a4ff",
+    "sha256": "98069c281c40a52caf16594400d6fc0489960e1f743602264526b354e5ef368d"
+  },
+  "Help_Text_WhatArePokemon": {
+    "bytes": "d1dcd5e800d5e6d900cac9c51bc7c9c8acff",
+    "sha256": "be93cc171e0161206585cff512b5cb8f455a146c9ff97f7d4d31694b2fb6a5bc"
+  },
+  "Help_Text_DescTheHelpSystem": {
+    "bytes": "cedcd900dcd9e0e400e1d9e7e7d5dbd9e700d7dcd5e2dbd900d8d9e4d9e2d8dde2db00e3e2fedce3eb00e1e9d7dc00ede3e900dcd5ead900e4e6e3dbe6d9e7e7d9d800dde200e8dcd9fadbd5e1d9ad00cedcd9ed00d5e6d900d8d9e7dddbe2d9d800e8e300e7e9e4e4e3e6e800ede3e9faebdcd9e200ede3e900e2d9d9d800e8dcd9e1ad00c3da00e8dcd9e6d900dde7fad5e2ede8dcdde2db00e8dcd5e800ede3e900d8e3e2b4e800e9e2d8d9e6e7e8d5e2d8b8fae4e0d9d5e7d900e0e3e3df00e9e400e8dcd900c2bfc6ca00cdede7e8d9e1abff",
+    "sha256": "0a840c2112966017715f29fc09a4519a554888a0e85299ffbf1781e68cbc0c12"
+  },
+  "Help_Text_DescTheGame": {
+    "bytes": "d3e3e900d6d9d7e3e1d900e8dcd900e1d5dde200d7dcd5e6d5d7e8d9e600e8e3fed9ece4e0e3e6d900e8dcd900ebe3e6e0d800e3da00cac9c51bc7c9c8abfabced00e8d5e0dfdde2db00e8e300e4d9e3e4e0d900d5e2d800e7e3e0eadde2dbfae1ede7e8d9e6ddd9e7b800e2d9eb00e4d5e8dce700ebdde0e000e3e4d9e200e8e300ede3e9adfacde8e6ddead900dae3e600e8dcd900dbe3d5e000e8e3dbd9e8dcd9e600ebdde8dc00ede3e9e6faebe3e2d8d9e6dae9e000cac9c51bc7c9c8abff",
+    "sha256": "a51e51097aa128f0609212d51e54b2877a5cd511f315bbb64c3e53446602d48e"
+  },
+  "Help_Text_DescWirelessAdapter": {
+    "bytes": "cedcdde700dbd5e1d900d7e3e1e1e9e2ddd7d5e8d9e700e3ead9e600d500ebdde6d9e0d9e7e7fee0dde2df00e9e7dde2db00e8dcd900d1dde6d9e0d9e7e700bbd8d5e4e8d9e6adfbc1e300ebdde6d9e0d9e7e700d5e2edebdcd9e6d9b800d5e2ede8dde1d9b800d5e2d8feebdde8dc00d5e2edd6e3d8edabfbcee6ed00e4e0d5eddde2db00ebdde8dc00e8dcd900d1dde6d9e0d9e7e700bbd8d5e4e8d9e6fed5e0ebd5ede700d5e8e8d5d7dcd9d8abff",
+    "sha256": "dd44678395c93bdd2f88ceba2d332ca6e3cd4a352f61a0ed137b9d0208e26201"
+  },
+  "Help_Text_DescGameFundamentals1": {
+    "bytes": "d0dde7dde800d9ead9e6ed00d7dde8ed00d5e2d800e8e3ebe2b800e8e6d5ead9e000d9ead9e6edfee6e3d5d8b800d9ece4e0e3e6d900d9ead9e6ed00d7d5ead9b800d5e2d800dad5d7d9fad9ead9e6ed00d7dcd5e0e0d9e2dbd900d5e700ede3e900e7e8e6ddead900e8e3fad6d9d7e3e1d900e8dcd900dbe6d9d5e8d9e7e800ceccbbc3c8bfcc00e3dafacac9c51bc7c9c8abff",
+    "sha256": "bf9c11e6820db66b949a6e2264a0fb62f0f23ce179a0371098a789334f568e43"
+  },
+  "Help_Text_DescGameFundamentals2": {
+    "bytes": "c9e200ede3e9e600d5d8ead9e2e8e9e6d9b800ede3e900ebdde0e000d6d900dad5d7d9d8feebdde8dc00e1d5e2ed00e3d6e7e8d5d7e0d9e7ad00bfead9e6ed00e3d6e7e8d5d7e0d9fad7d5e200d6d900e3ead9e6d7e3e1d900d6ed00d8e3dde2db00e7e3e1d9e8dcdde2dbfae3e600d6ed00e7e3e0eadde2db00e1ede7e8d9e6ddd9e7ad00cde3e1d900e3d6e7e8d5d7e0d9e7fad5e6d900d5dadad9d7e8d9d800d6ed00e7e3e1d9e8dcdde2db00e8dcd5e800dcd5e4e4d9e2e7fadad5e600d5ebd5edadff",
+    "sha256": "4ecab0360cecf159c75b3f2e8ab54b6ca2e80d901bd9ac1e113af1453bce45b8"
+  },
+  "Help_Text_DescGameFundamentals3": {
+    "bytes": "cde3e1d900e3da00e8dcd900e3d6e7e8d5d7e0d9e700dde200ede3e9e600ebd5ed00d7d5e2fed6d900e6d9e1e3ead9d800e3e2d7d900ede3e9e600cac9c51bc7c9c800e0d9d5e6e2fae7e4d9d7dddaddd700e1e3ead9e7adff",
+    "sha256": "36a2b47dda0fa4f4bbd60a82b72f743d8726b372a3a77a3431eb6d00e58402a7"
+  },
+  "Help_Text_DescWhatArePokemon": {
+    "bytes": "cac9c51bc7c9c800d5e6d900ebe3e2d8e6e3e9e700d7e6d9d5e8e9e6d9e700e8dcd5e8fed5e6d900e7dce6e3e9d8d9d800dde200e1ede7e8d9e6edad00d3e3e900e1d5ed00e1d9d9e8fae8dcd9e100d5e0e000e3ead9e600e8dcd900ebe3e6e0d8b0dde200e8d5e0e0fadbe6d5e7e7b800d7d5ead9e7b800e8dcd900e7d9d5b800d5e2d800e1e3e6d9adfacedcd9ed00d5e4e4d9d5e600e8e300dbe6e3eb00e3d6d9d8ddd9e2e800e8e300e8dcd9faceccbbc3c8bfcccd00e8dcd5e800d7d5e9dbdce800e8dcd9e1adff",
+    "sha256": "fd537a17bd12abdd4f0d2615261c77b83e772a6c186af4ccbe4ff5210b89b08f"
+  },
+  "Help_Text_UsingTypeMatchupList": {
+    "bytes": "cfe7dde2db00e8dcd900ceede4d900c7d5e8d7dce9e400c6dde7e8ff",
+    "sha256": "0917fc89c5a46cf56741cb9f20283be5343dad649e9a9dc8f99ec44b8de4d050"
+  },
+  "Help_Text_OwnMoveDark": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000bebbccc5ff",
+    "sha256": "49a162f628106ee48c3c6180a07a4770b7793375d5194407f71ea57e799e4466"
+  },
+  "Help_Text_OwnPokemonDark": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000bebbccc5ff",
+    "sha256": "0adba30f43218b0b448ccaada4d9613037a06ed851cc3cdcbf4677d22107b6ad"
+  },
+  "Help_Text_OwnMoveRock": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000ccc9bdc5ff",
+    "sha256": "248cecdbb6554f7de58d1f4780dfda486937274df0d2de3948cc8203fb75c3fe"
+  },
+  "Help_Text_OwnPokemonRock": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000ccc9bdc5ff",
+    "sha256": "26373af3b59eca5ce20461ddffbe2d418d905ceaa303c23ccf3a63767e3ce5d1"
+  },
+  "Help_Text_OwnMovePsychic": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000cacdd3bdc2c3bdff",
+    "sha256": "a40b7b082d30ce72906a77dffc85ded47d82ac15578a04f5d9ab13ec9fef39a5"
+  },
+  "Help_Text_OwnPokemonPsychic": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000cacdd3bdc2c3bdff",
+    "sha256": "a810fde942aa09208e7d8bb635a6d357dfdb6766f696ceece1c82d9a1519e520"
+  },
+  "Help_Text_OwnMoveFighting": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000c0c3c1c2cec3c8c1ff",
+    "sha256": "fdf43eb1d8722219d3a8e1a9ce69a4b4526ab21bb5f405dffd17ae4b728237be"
+  },
+  "Help_Text_OwnPokemonFighting": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000c0c3c1c2cec3c8c1ff",
+    "sha256": "d79f5d1b3951e5bde99ad6d8d7155ee44aaf3590a1caafc24f1a2722039267b9"
+  },
+  "Help_Text_OwnMoveGrass": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000c1ccbbcdcdff",
+    "sha256": "ec5f0a0f2a2fd9e6ed052207f8989053099cca10eb4ccc457338dc4f4a44902c"
+  },
+  "Help_Text_OwnPokemonGrass": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000c1ccbbcdcdff",
+    "sha256": "006475ab6c24c18e327c757c74449a4f3894ef48b1f217b2db999fab2041ba3e"
+  },
+  "Help_Text_OwnMoveGhost": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000c1c2c9cdceff",
+    "sha256": "5ff515f9d53dd78d777593f11a7209febfd4eef646d82de55184081bf9648da1"
+  },
+  "Help_Text_OwnPokemonGhost": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000c1c2c9cdceff",
+    "sha256": "5cefaff4aa0310293379ef47cda9678683e0faf7625f6b99c5f665e049d758c3"
+  },
+  "Help_Text_OwnMoveIce": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000c3bdbfff",
+    "sha256": "0984ea90c86c7949aede4f5557042d7bdb3653664f1396249f91e6d143b234ce"
+  },
+  "Help_Text_OwnPokemonIce": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000c3bdbfff",
+    "sha256": "7cf0b6cb7ad7545c354cc425ef18f6009cd12763a173d09401b79c2711f62c33"
+  },
+  "Help_Text_OwnMoveGround": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000c1ccc9cfc8beff",
+    "sha256": "8cef2f7e29a4bdfe6b9bb3062702d17371d7364e318ad88044bd73ac2ae0a621"
+  },
+  "Help_Text_OwnPokemonGround": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000c1ccc9cfc8beff",
+    "sha256": "b87367b178f56660a081c514c19be6295c40add6ba0815c54ab17a4060a76d41"
+  },
+  "Help_Text_OwnMoveElectric": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000bfc6bfbdceccc3bdff",
+    "sha256": "724a9034af304865997126e933f2063e93d030d50c28638c9d7722b802531c35"
+  },
+  "Help_Text_OwnPokemonElectric": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000bfc6bfbdceccc3bdff",
+    "sha256": "5f06681b3b57ff1ccd4730b8511ba3cb3c46def7b439e8cf060050bb08012e44"
+  },
+  "Help_Text_OwnMovePoison": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000cac9c3cdc9c8ff",
+    "sha256": "aba0651a3d55fbea3554406ce50c18d0074efdd3e5b7c58feffc4948719b99be"
+  },
+  "Help_Text_OwnPokemonPoison": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000cac9c3cdc9c8ff",
+    "sha256": "7dacc71b3250b2f8a5804e3afc41cc519a78886e0c25206fc01c7b785f4d8f5e"
+  },
+  "Help_Text_OwnMoveDragon": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000beccbbc1c9c8ff",
+    "sha256": "03bafe65060d526587b0d4d716816986622e3b1707b47beca6549b4c6a868cf9"
+  },
+  "Help_Text_OwnPokemonDragon": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000beccbbc1c9c8ff",
+    "sha256": "43cdc203ce68beea64bf4ab383d5af46e61be6f824336b4cba4d616d9f6df025"
+  },
+  "Help_Text_OwnMoveNormal": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000c8c9ccc7bbc6ff",
+    "sha256": "b760363d026c4b2bb7e11396c2362190dcc825454bba935f707f494fe15f0ad8"
+  },
+  "Help_Text_OwnPokemonNormal": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000c8c9ccc7bbc6ff",
+    "sha256": "6ee639c5fbfdd53f9de448fb5e12021cc11365923412b0aea8fe33c0c57e6811"
+  },
+  "Help_Text_OwnMoveSteel": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000cdcebfbfc6ff",
+    "sha256": "dcc08bdce1f27fb94cea6eb9b53f3cf2c720d81aa031509e4cd6edbafcc6ab92"
+  },
+  "Help_Text_OwnPokemonSteel": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000cdcebfbfc6ff",
+    "sha256": "707f3c2569f5476ebac4cbf996d34b48c6171a32e3410df790546ab794b9a1f6"
+  },
+  "Help_Text_OwnMoveFlying": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000c0c6d3c3c8c1ff",
+    "sha256": "1373464f7e00e0b61efa688cd492ce23d81e33f5c4dd3d1994591c4f54e8187c"
+  },
+  "Help_Text_OwnPokemonFlying": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000c0c6d3c3c8c1ff",
+    "sha256": "8ead26a71cbfbb9a92fccf0d954e47417d0d50bcbf094f7b44bea9387b8bf60d"
+  },
+  "Help_Text_OwnMoveFire": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000c0c3ccbfff",
+    "sha256": "3f4cfe9feb9b1ae7b7fd98fd551d0670c53c9c1b5f73d3bd854e272ea3c6b13d"
+  },
+  "Help_Text_OwnPokemonFire": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000c0c3ccbfff",
+    "sha256": "5b05ebdd5e44ce0383425f0b8ef3771305a997f35ffd1035cae54bcff35cc6c4"
+  },
+  "Help_Text_OwnMoveWater": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000d1bbcebfccff",
+    "sha256": "a94221e53fb040046e8cb7a53c256e1a14878862bc026eafdb3f0092ae7f8a2a"
+  },
+  "Help_Text_OwnPokemonWater": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000d1bbcebfccff",
+    "sha256": "63d301eab66059ad750183ed0c65449be23d4ee72414dd891516e7df6f4b8f97"
+  },
+  "Help_Text_OwnMoveBug": {
+    "bytes": "c9ebe200e1e3ead900e8ede4d9f000bccfc1ff",
+    "sha256": "0b1b9df4a30dc67c266a1abf11879375b2dd707b6822586784b196e3fa72616f"
+  },
+  "Help_Text_OwnPokemonBug": {
+    "bytes": "c9ebe200cac9c51bc7c9c800e8ede4d9f000bccfc1ff",
+    "sha256": "10c1b12fab0473acb377ac9d3313cd66a53008b82820d220af21f0f8ee2c160e"
+  },
+  "Help_Text_HowToUseTypeMatchupList": {
+    "bytes": "bed9e4d9e2d8dde2db00e3e200e8dcd900e1d5e8d7dce9e400e3da00e8dcd9fee1e3ead900e8ede4d900d5e2d800e8dcd900e8d5e6dbd9e800cac9c51bc7c9c8b4e7fae8ede4d9b800e8dcd900e1e3ead9b4e700d9dadad9d7e8ddead9e2d9e7e700ead5e6ddd9e7f0faf915f000cde9e4d9e600d9dadad9d7e8ddead9abfaf916f000c8e3e800ead9e6ed00d9dadad9d7e8ddead9faf917f000c8e3e800d9dadad9d7e8ddead900d5e800d5e0e0fa5cc8e300d7dcd5e2dbd9e700dae3e600e3e8dcd9e600e1d5e8d7dce9e4e7ad5dff",
+    "sha256": "74c8c8316b78443b81ae6165303455c40fa710b74d516ad07def50e2eaf824af"
+  },
+  "Help_Text_TypeMatchupOwnMoveDark": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f915f000cacdd3bdc2c3bdb800c1c2c9cdcefb000000f916f000c0c3c1c2cec3c8c1b800bebbccc5b800cdcebfbfc6ff",
+    "sha256": "5f774353d01ca8f3d78064a58884ddf51ce6b449c7e00c8857167b1ed45cbc3a"
+  },
+  "Help_Text_TypeMatchupOwnPokemonDark": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000c0c3c1c2cec3c8c1b800bccfc1fb000000f916f000c1c2c9cdceb800bebbccc5fb000000f917f000cacdd3bdc2c3bdff",
+    "sha256": "a0a2654cf55398f4cca7294f8a549c981c03ac5b288a5492aa64ff67c1a7f6e7"
+  },
+  "Help_Text_TypeMatchupOwnMoveRock": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f915f000c0c3ccbfb800c3bdbfb800c0c6d3c3c8c1b800bccfc1fb000000f916f000c0c3c1c2cec3c8c1b800c1ccc9cfc8beb800cdcebfbfc6ff",
+    "sha256": "e8df92502b1b40bfb0c8e3e83228f8b4d39ea0f1ecb4899a4d92a76d89b5209a"
+  },
+  "Help_Text_TypeMatchupOwnPokemonRock": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000d1bbcebfccb800c1ccbbcdcdb800c0c3c1c2cec3c8c1b8fe00000000000000c1ccc9cfc8beb800cdcebfbfc6fb000000f916f000c8c9ccc7bbc6b800c0c3ccbfb800cac9c3cdc9c8b800c0c6d3c3c8c1ff",
+    "sha256": "2668d0a614827670c810d032815fbbf5d0abe9c28194b0ed88c1d0db829c7c16"
+  },
+  "Help_Text_TypeMatchupOwnMovePsychic": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f915f000c0c3c1c2cec3c8c1b800cac9c3cdc9c8fb000000f916f000cacdd3bdc2c3bdb800cdcebfbfc6fb000000f917f000bebbccc5ff",
+    "sha256": "08570ad45b2673f046458f6be4735f2650a706f23f6e5dbdad1946a14e793aa3"
+  },
+  "Help_Text_TypeMatchupOwnPokemonPsychic": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000bccfc1b800c1c2c9cdceb800bebbccc5fb000000f916f000c0c3c1c2cec3c8c1b800cacdd3bdc2c3bdff",
+    "sha256": "c6f0ec66d33ed842994676bdcfc7ca2b844be75a9e206a6c2eb3d2b5be6c6550"
+  },
+  "Help_Text_TypeMatchupOwnMoveFighting": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f915f000c8c9ccc7bbc6b800c3bdbfb800ccc9bdc5b800bebbccc5b800cdcebfbfc6fb000000f916f000cac9c3cdc9c8b800c0c6d3c3c8c1b800cacdd3bdc2c3bdb800bccfc1fb000000f917f000c1c2c9cdceff",
+    "sha256": "25f632cc639461afc2c72baba34c3548f9dc4d7775d9a612115872666d015b57"
+  },
+  "Help_Text_TypeMatchupOwnPokemonFighting": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000c0c6d3c3c8c1b800cacdd3bdc2c3bdfb000000f916f000bccfc1b800ccc9bdc5b800bebbccc5ff",
+    "sha256": "59269553dc0d4d5ea6da0cf61e4f50874ce2741d7ed1051036fd3f21809c8875"
+  },
+  "Help_Text_TypeMatchupOwnMoveGrass": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f915f000d1bbcebfccb800c1ccc9cfc8beb800ccc9bdc5fb000000f916f000c0c3ccbfb800c1ccbbcdcdb800cac9c3cdc9c8b800c0c6d3c3c8c1b8fe00000000000000bccfc1b800beccbbc1c9c8b800cdcebfbfc6ff",
+    "sha256": "b8fb2a526297dabcf0a4ea64e1c4762053ea1682f677ae9b9b71eb626456eb35"
+  },
+  "Help_Text_TypeMatchupOwnPokemonGrass": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000c0c3ccbfb800c3bdbfb800cac9c3cdc9c8b800c0c6d3c3c8c1b800bccfc1fb000000f916f000d1bbcebfccb800bfc6bfbdceccc3bdb800c1ccbbcdcdb800c1ccc9cfc8beff",
+    "sha256": "dfadab0371c9e648983be40dca0b2adc73982cb78d6b480b303a292e55ed8195"
+  },
+  "Help_Text_TypeMatchupOwnMoveGhost": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f915f000cacdd3bdc2c3bdb800c1c2c9cdcefb000000f916f000bebbccc5b800cdcebfbfc6fb000000f917f000c8c9ccc7bbc6ff",
+    "sha256": "c433ef4286fdf4a6bf59a5237e4bd07cb793a533e8bd68c26a8577b5bd57bc5c"
+  },
+  "Help_Text_TypeMatchupOwnPokemonGhost": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000c1c2c9cdceb800bebbccc5fb000000f916f000cac9c3cdc9c8b800bccfc1fb000000f917f000c8c9ccc7bbc6b800c0c3c1c2cec3c8c1ff",
+    "sha256": "ecd1c543612bab20111cb81ab9231c031751b4a53b02821e518c045d56f694fd"
+  },
+  "Help_Text_TypeMatchupOwnMoveIce": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f915f000c1ccbbcdcdb800c1ccc9cfc8beb800c0c6d3c3c8c1b800beccbbc1c9c8fb000000f916f000c0c3ccbfb800d1bbcebfccb800c3bdbfb800cdcebfbfc6ff",
+    "sha256": "0da72a21ebcd40ebdc1be774fd712a8b08dd0af71886c9fa309a8e79242dd6cd"
+  },
+  "Help_Text_TypeMatchupOwnPokemonIce": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000c0c3ccbfb800c0c3c1c2cec3c8c1b800ccc9bdc5b800cdcebfbfc6fb000000f916f000c3bdbfff",
+    "sha256": "2acec839310036bb87a97848eebea8a12d7c330f392337cf53b3baa17debd627"
+  },
+  "Help_Text_TypeMatchupOwnMoveGround": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f915f000c0c3ccbfb800bfc6bfbdceccc3bdb800cac9c3cdc9c8b800ccc9bdc5b8fe00000000000000cdcebfbfc6fb000000f916f000c1ccbbcdcdb800bccfc1fe000000f917f000c0c6d3c3c8c1ff",
+    "sha256": "818c8d621eafda4cbb918ce3d07dd9f1e654248fd76fbbc1b71461f3c9c9567f"
+  },
+  "Help_Text_TypeMatchupOwnPokemonGround": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000d1bbcebfccb800c1ccbbcdcdb800c3bdbffb000000f916f000cac9c3cdc9c8b800ccc9bdc5fb000000f917f000bfc6bfbdceccc3bdff",
+    "sha256": "866676527bad876ae1ebaaa3f3a5d7d4025d919e44d3b589b8c3a2be2a4d045e"
+  },
+  "Help_Text_TypeMatchupOwnMoveElectric": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f915f000d1bbcebfccb800c0c6d3c3c8c1fb000000f916f000bfc6bfbdceccc3bdb800c1ccbbcdcdb800beccbbc1c9c8fb000000f917f000c1ccc9cfc8beff",
+    "sha256": "9f3544dbfc1c50d4d2090685bcb3d7817b6bf669e123403b69929d4f205228ab"
+  },
+  "Help_Text_TypeMatchupOwnPokemonElectric": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000c1ccc9cfc8befb000000f916f000bfc6bfbdceccc3bdb800c0c6d3c3c8c1b800cdcebfbfc6ff",
+    "sha256": "86ff61ad936461d6e9b868d42c19b7199e167f300d3e8fd6bd659b896dd771a0"
+  },
+  "Help_Text_TypeMatchupOwnMovePoison": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f915f000c1ccbbcdcdfb000000f916f000cac9c3cdc9c8b800c1ccc9cfc8beb800ccc9bdc5b800c1c2c9cdcefb000000f917f000cdcebfbfc6ff",
+    "sha256": "f6ab8a61af94b060d75ba21322f570a68bafc523f6e22fe13a3d0309f76cd4a9"
+  },
+  "Help_Text_TypeMatchupOwnPokemonPoison": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000c1ccc9cfc8beb800cacdd3bdc2c3bdfb000000f916f000c1ccbbcdcdb800c0c3c1c2cec3c8c1b800cac9c3cdc9c8b800bccfc1ff",
+    "sha256": "160a22507ce306db2cb784a8600843384b28dfecc57461d36187948ad59e1a66"
+  },
+  "Help_Text_TypeMatchupOwnMoveDragon": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f915f000beccbbc1c9c8fb000000f916f000cdcebfbfc6ff",
+    "sha256": "40c8039ffa7877bb6fc61f74c46d18c6ff116b18702bc1dc4b3ea6d0ad0393b9"
+  },
+  "Help_Text_TypeMatchupOwnPokemonDragon": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000c3bdbfb800beccbbc1c9c8fb000000f916f000c0c3ccbfb800d1bbcebfccb800bfc6bfbdceccc3bdb800c1ccbbcdcdff",
+    "sha256": "830e84d37dfc33f123adcbc9835fdb7695407eb70cd5091d1f7cd82c0dada42f"
+  },
+  "Help_Text_TypeMatchupOwnMoveNormal": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f916f000ccc9bdc5b800cdcebfbfc6fb000000f917f000c1c2c9cdceff",
+    "sha256": "a76365e5e0caeae74384c9fde7e34c97a5b55c50f06b5e7ae84383a425c11d57"
+  },
+  "Help_Text_TypeMatchupOwnPokemonNormal": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000c0c3c1c2cec3c8c1fb000000f917f000c1c2c9cdceff",
+    "sha256": "b383ba2f17f2071139452f979a3d34598ec8c4688224217ade7d52692cb0ec0c"
+  },
+  "Help_Text_TypeMatchupOwnMoveSteel": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f915f000c3bdbfb800ccc9bdc5fb000000f916f000c0c3ccbfb800d1bbcebfccb800bfc6bfbdceccc3bdb800cdcebfbfc6ff",
+    "sha256": "dde331eea0eaeee6c14ec8a7c883700963e243aeca939d73a81f12ea056bcfcd"
+  },
+  "Help_Text_TypeMatchupOwnPokemonSteel": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000c0c3ccbfb800c0c3c1c2cec3c8c1b800c1ccc9cfc8befe000000f916f000c8c9ccc7bbc6b800c1ccbbcdcdb800c3bdbfb800c0c6d3c3c8c1b8fa00000000000000cacdd3bdc2c3bdb800bccfc1b800ccc9bdc5b800c1c2c9cdceb8fa00000000000000beccbbc1c9c8b800bebbccc5b800cdcebfbfc6fa000000f917f000cac9c3cdc9c8ff",
+    "sha256": "be9e7b5b4dec31c19da177c4911526939dbcc466da32b59b310e51ecc3d25be4"
+  },
+  "Help_Text_TypeMatchupOwnMoveFlying": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f915f000c1ccbbcdcdb800c0c3c1c2cec3c8c1b800bccfc1fb000000f916f000bfc6bfbdceccc3bdb800ccc9bdc5b800cdcebfbfc6ff",
+    "sha256": "0fe62e811fe3213eba029d401398a9fe695c2034ef39e1cbf4f8c6595c7e22b0"
+  },
+  "Help_Text_TypeMatchupOwnPokemonFlying": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000bfc6bfbdceccc3bdb800c3bdbfb800ccc9bdc5fb000000f916f000c1ccbbcdcdb800c0c3c1c2cec3c8c1b800bccfc1fb000000f917f000c1ccc9cfc8beff",
+    "sha256": "e7d3740d4d186def5dfffe0a302f15680af975fd90b183ef1cb05bb7973d5b24"
+  },
+  "Help_Text_TypeMatchupOwnMoveFire": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f915f000c1ccbbcdcdb800c3bdbfb800bccfc1b800cdcebfbfc6fb000000f916f000c0c3ccbfb800d1bbcebfccb800ccc9bdc5b800beccbbc1c9c8ff",
+    "sha256": "fd21a56595d576062f3abc2459c2077c329ba85ab83ad62bd040a8e2d694490b"
+  },
+  "Help_Text_TypeMatchupOwnPokemonFire": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000d1bbcebfccb800c1ccc9cfc8beb800ccc9bdc5fb000000f916f000c0c3ccbfb800c1ccbbcdcdb800c3bdbfb800bccfc1b800cdcebfbfc6ff",
+    "sha256": "c3a3933e4a22d314ba3f7caa28076a1c45d80b53ce31461bb9d7a5c9f06c074f"
+  },
+  "Help_Text_TypeMatchupOwnMoveWater": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f915f000c0c3ccbfb800c1ccc9cfc8beb800ccc9bdc5fb000000f916f000d1bbcebfccb800c1ccbbcdcdb800beccbbc1c9c8ff",
+    "sha256": "4e92100b87917488316aab45dec49bb56aecafaab33e7d3f0a70f83fdc542667"
+  },
+  "Help_Text_TypeMatchupOwnPokemonWater": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000bfc6bfbdceccc3bdb800c1ccbbcdcdfb000000f916f000c0c3ccbfb800d1bbcebfccb800c3bdbfb800cdcebfbfc6ff",
+    "sha256": "17b4f74f6022cc9a06dca36a192636c265a5b030ff26c051dc084c638e6a481b"
+  },
+  "Help_Text_TypeMatchupOwnMoveBug": {
+    "bytes": "bfdadad9d7e800e3e200e8dcd900e3e4e4e3e7dde2db00cac9c51bc7c9c8f0fb000000f915f000c1ccbbcdcdb800cacdd3bdc2c3bdb800bebbccc5fb000000f916f000c0c3ccbfb800c0c3c1c2cec3c8c1b800cac9c3cdc9c8b8fe00000000000000c0c6d3c3c8c1b800c1c2c9cdceb800cdcebfbfc6ff",
+    "sha256": "0056c11c14f921f7b08f49bd0775b32819a77f3057257eea3c9dc013387412a6"
+  },
+  "Help_Text_TypeMatchupOwnPokemonBug": {
+    "bytes": "bfdadad9d7e800e3da00dae3d9b4e700e1e3ead900e3e200e3ebe200cac9c51bc7c9c8f0fb000000f915f000c0c3ccbfb800c0c6d3c3c8c1b800ccc9bdc5fb000000f916f000c1ccbbcdcdb800c0c3c1c2cec3c8c1b800c1ccc9cfc8beff",
+    "sha256": "0a2d59ac7c3830da693c699f28b7499d6387cc0c2471526e47a86d5ef24865cd"
+  },
+  "gString_Bill": {
+    "bytes": "bcc3c6c6ff",
+    "sha256": "bc03dbe1de01b6c60da932f667612e5e1c59e391e1ed9fd9bf051a00fb1bace9"
+  },
+  "gString_Help": {
+    "bytes": "c2bfc6caff",
+    "sha256": "2a801fefa0735dca27f7e00f379e6267418b164701932374329b817f7db813f1"
+  },
+  "gString_HelpSystem_ClearTo8": {
+    "bytes": "fc1308ff",
+    "sha256": "acf342032b0e239b8f9f6cfcc5666707c32528b420aeb0818c704b62ffa349fb"
+  },
+  "gString_Someone": {
+    "bytes": "cdc9c7bfc9c8bfff",
+    "sha256": "879b11a968eea8a5af406a527682f4f74d1caf4ea83f4059a0d3cce5771e3fc5"
+  },
+  "gText_HelpSystemControls_A_Next": {
+    "bytes": "f800c8bfd2ceff",
+    "sha256": "719669b521c9ee7102a6fe26a5d76b176e0e9ed47f5a401502953e83b9a855e0"
+  },
+  "gText_HelpSystemControls_AorBtoCancel": {
+    "bytes": "f800f801bdbbc8bdbfc6ff",
+    "sha256": "fb090c3e4732a31084157e7db49e12fc28abd0f490a3e848f5f5b834fc2ac82c"
+  },
+  "gText_HelpSystemControls_PickOkCancel": {
+    "bytes": "f80acac3bdc500f800c9c500f801bdbbc8bdbfc6ff",
+    "sha256": "db9fcc2fee3837735daf2115601aff867359c5281135e14f344f7182ef9278b1"
+  },
+  "gText_HelpSystemControls_PickOkEnd": {
+    "bytes": "f80acac3bdc500f800c9c500f801bfc8beff",
+    "sha256": "2da68cbbbfd82c9bed0bff60f0f039273c418c55241ef7fbbb80618dd627fc9d"
+  },
+  "gText_SelectorArrow2": {
+    "bytes": "efff",
+    "sha256": "817d3715415edceee161202f31a06722bebe3f58ce28dd5186806a7009ef60f3"
+  }
+}

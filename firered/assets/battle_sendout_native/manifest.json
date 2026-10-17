@@ -1,0 +1,4100 @@
+{
+  "schema": "sendout-indexed-source-001",
+  "sources": [
+    {
+      "path": "graphics/pokemon/abra/back.png",
+      "bytes": 578,
+      "sha256": "f35e34c2758b22cf4158b23d71838fcd8b38a8276cdf290cfd8832043b5fdc8d"
+    },
+    {
+      "path": "graphics/pokemon/absol/back.png",
+      "bytes": 673,
+      "sha256": "8836765bca972dd35cedadf8475271b53399874ce69d519e56aa8bb4ef3a46af"
+    },
+    {
+      "path": "graphics/pokemon/aerodactyl/back.png",
+      "bytes": 602,
+      "sha256": "a4a6225ddf5bbae27600640f46f0f7ec2b2db5349a5b6c8597e03442f0689ad3"
+    },
+    {
+      "path": "graphics/pokemon/aggron/back.png",
+      "bytes": 860,
+      "sha256": "f3e0c94b3b0fd66e19d70cbe81d637588ba1943a3bb7a608cf735a510577a860"
+    },
+    {
+      "path": "graphics/pokemon/aipom/back.png",
+      "bytes": 592,
+      "sha256": "7924a5070637ca4796cd2be32c6ebe827392eb3cab2698b1d1bdd5ae171091b1"
+    },
+    {
+      "path": "graphics/pokemon/alakazam/back.png",
+      "bytes": 729,
+      "sha256": "5f0618e8dd4b63f26719e86fc5b5e69646d6235ffb31f8ae95cc150d4933cdf8"
+    },
+    {
+      "path": "graphics/pokemon/altaria/back.png",
+      "bytes": 685,
+      "sha256": "6162d5cf3c3a97a900880aade6f4c46464aa4436f2f33ec1b5620886602f1715"
+    },
+    {
+      "path": "graphics/pokemon/ampharos/back.png",
+      "bytes": 714,
+      "sha256": "8de0bd1504d75d8779228e0cc385d3304f06c0ff94c1883612dd5b8eb23f3b88"
+    },
+    {
+      "path": "graphics/pokemon/anorith/back.png",
+      "bytes": 445,
+      "sha256": "8a65dc9c7fbf8455ab6acdabe775ab146c67c25683b1975564249749e2e4652a"
+    },
+    {
+      "path": "graphics/pokemon/arbok/back.png",
+      "bytes": 491,
+      "sha256": "2905cb1a5fb62f6a3b04d6d6264e90ace147ca3379af5dd6ceeaf81a54737e33"
+    },
+    {
+      "path": "graphics/pokemon/arcanine/back.png",
+      "bytes": 790,
+      "sha256": "ce3d6d904b8226e43f8588645fc0678927893e7de48273ad23b66224d068d45a"
+    },
+    {
+      "path": "graphics/pokemon/ariados/back.png",
+      "bytes": 706,
+      "sha256": "c9db116bfafc7911454af6eb5c27afa0fc2e00de9b6d83b6f7b612c6a14fd75c"
+    },
+    {
+      "path": "graphics/pokemon/armaldo/back.png",
+      "bytes": 898,
+      "sha256": "5ffb0ec793a5740230e584712ff550b61e79094db91e287062c66dc3ba93c6c5"
+    },
+    {
+      "path": "graphics/pokemon/aron/back.png",
+      "bytes": 437,
+      "sha256": "2383679905169f1393fa49034d304fdc5cdf905d9847149852d9bf5a8c4571f7"
+    },
+    {
+      "path": "graphics/pokemon/articuno/back.png",
+      "bytes": 504,
+      "sha256": "782c226e05c9b4716e0e294c76d5503c7dadb8c503ec8228ec273ba0d3c40214"
+    },
+    {
+      "path": "graphics/pokemon/azumarill/back.png",
+      "bytes": 541,
+      "sha256": "4f78439c6e99a905f6955736e43d34c0c3960f788d5fff2070159392cfc9f529"
+    },
+    {
+      "path": "graphics/pokemon/azurill/back.png",
+      "bytes": 601,
+      "sha256": "b621a28ca29c17365330bf98f2616c9d15cfb1c8961285204ceb746307eee700"
+    },
+    {
+      "path": "graphics/pokemon/bagon/back.png",
+      "bytes": 574,
+      "sha256": "0800e14dc1610b7d17b4efcb28dddea73743e7e60f91286984b919bcba2569e7"
+    },
+    {
+      "path": "graphics/pokemon/baltoy/back.png",
+      "bytes": 517,
+      "sha256": "f16add2cf7afaded89108cdda47264d4120098b497f23e8884cdf21a65203bc0"
+    },
+    {
+      "path": "graphics/pokemon/banette/back.png",
+      "bytes": 503,
+      "sha256": "c5c2c370a102ae001db76dc82157796617e9500d43e310454d19e29073583c54"
+    },
+    {
+      "path": "graphics/pokemon/barboach/back.png",
+      "bytes": 551,
+      "sha256": "b37c8ddad92ec86e81988218390612f6e526130457d84c533f341b4b70b820ec"
+    },
+    {
+      "path": "graphics/pokemon/bayleef/back.png",
+      "bytes": 737,
+      "sha256": "9c9715da3b082373eb0999ceed4d238ef5ceb887e211426ef30d749e239cd746"
+    },
+    {
+      "path": "graphics/pokemon/beautifly/back.png",
+      "bytes": 771,
+      "sha256": "e94067b74404deafde6a0b164c3f40211e2d61cae3508f654b33143308a11c27"
+    },
+    {
+      "path": "graphics/pokemon/beedrill/back.png",
+      "bytes": 734,
+      "sha256": "c480cbd951782f152df6a77041100b28166334ef82c704c2fa8d703ac651783d"
+    },
+    {
+      "path": "graphics/pokemon/beldum/back.png",
+      "bytes": 575,
+      "sha256": "93c4fd93ed140ff1e5a61fff0b114e5dd62324a359bc143d6fe6683a7e81c5e7"
+    },
+    {
+      "path": "graphics/pokemon/bellossom/back.png",
+      "bytes": 633,
+      "sha256": "548541d7818477ac08e387f1851ccf3ea6191482f9cba587af235c08bcf35430"
+    },
+    {
+      "path": "graphics/pokemon/bellsprout/back.png",
+      "bytes": 529,
+      "sha256": "faad97a068c20e931b728244d8f073f5c879587195e3878e6174f6efeaa18f61"
+    },
+    {
+      "path": "graphics/pokemon/blastoise/back.png",
+      "bytes": 842,
+      "sha256": "732e95e17378f25e3a9f301f193b9ec9df44187a116c92b1c36728cb7a60782b"
+    },
+    {
+      "path": "graphics/pokemon/blaziken/back.png",
+      "bytes": 835,
+      "sha256": "747200d4b5db0cc790926e918a8067ff844d4d3a08660581dbb4705fd23befcf"
+    },
+    {
+      "path": "graphics/pokemon/blissey/back.png",
+      "bytes": 566,
+      "sha256": "ffce46aaea16527fd8fc2323533130443e7a19faa338bda031a37d18ab244564"
+    },
+    {
+      "path": "graphics/pokemon/breloom/back.png",
+      "bytes": 825,
+      "sha256": "83566163ac0500ffc1f7e8bdb4949aa90a2b3287f3f3e619d8eb81d2ee9a2377"
+    },
+    {
+      "path": "graphics/pokemon/bulbasaur/back.png",
+      "bytes": 554,
+      "sha256": "86c9f369b71e831de04ce6964bc9b62a6b8a82cad5309c0fa0fdbd96c3acb805"
+    },
+    {
+      "path": "graphics/pokemon/butterfree/back.png",
+      "bytes": 868,
+      "sha256": "6f54ba8ca6bfacea143a230572021588072a2747f3d4d23bccf42471a698dedd"
+    },
+    {
+      "path": "graphics/pokemon/cacnea/back.png",
+      "bytes": 713,
+      "sha256": "5b570852586c3cd9c855623f57743404ee8b66092b47c7d73c4bc51c55950ccb"
+    },
+    {
+      "path": "graphics/pokemon/cacturne/back.png",
+      "bytes": 653,
+      "sha256": "881deea5385ef2ea0cf02704330b96e43039ac2076c39d82dfc2064e9954c215"
+    },
+    {
+      "path": "graphics/pokemon/camerupt/back.png",
+      "bytes": 527,
+      "sha256": "6b2b9094f8690ae0ed8d4dde823ee9221f2c9b58e95f0dd763e11ff080abea93"
+    },
+    {
+      "path": "graphics/pokemon/carvanha/back.png",
+      "bytes": 648,
+      "sha256": "4bf28b163be79d363a6f55e3daf7a1a14d337ae055baae9440013c21bb809ff5"
+    },
+    {
+      "path": "graphics/pokemon/cascoon/back.png",
+      "bytes": 404,
+      "sha256": "5f840f814b17bdccfeef525c1ef8bd725e90efc8581a9a3b961e05bbd9e1a7c4"
+    },
+    {
+      "path": "graphics/pokemon/castform/normal/back.png",
+      "bytes": 373,
+      "sha256": "919ecf97527e795379860599b3849e8bae8d864621453a94b5b2a431310a4ccd"
+    },
+    {
+      "path": "graphics/pokemon/castform/rainy/back.png",
+      "bytes": 495,
+      "sha256": "fe7961232b3e1b16934c61acd667ed74bcd77a0733f3350f0cd78e408de3fdb8"
+    },
+    {
+      "path": "graphics/pokemon/castform/snowy/back.png",
+      "bytes": 628,
+      "sha256": "d7030b8fdd73e1a09aba713c18e8c629d6eab9e4ad86866c127fce1e66675855"
+    },
+    {
+      "path": "graphics/pokemon/castform/sunny/back.png",
+      "bytes": 559,
+      "sha256": "d96ec5028ab70bde666a5036b22ac2ad1a0f38745816ee505dbcaca56ca8fcef"
+    },
+    {
+      "path": "graphics/pokemon/caterpie/back.png",
+      "bytes": 521,
+      "sha256": "0d8623a251019e770aae343fa19038618a599bb9c33e1931ca8684fb41e360c0"
+    },
+    {
+      "path": "graphics/pokemon/celebi/back.png",
+      "bytes": 757,
+      "sha256": "e0ec6a2084cc425824ed7741cf73a20759fcea7dea2c5c603510f06b61e76c5d"
+    },
+    {
+      "path": "graphics/pokemon/chansey/back.png",
+      "bytes": 453,
+      "sha256": "69d612c00990ff0bd91910c317703d0c6c6e807e76c8a37541e592c30542803b"
+    },
+    {
+      "path": "graphics/pokemon/charizard/back.png",
+      "bytes": 799,
+      "sha256": "dc97e1d1ec1e10e41945656c8fcfd316fc4c1f2ed67e8231c407b5859427d516"
+    },
+    {
+      "path": "graphics/pokemon/charmander/back.png",
+      "bytes": 543,
+      "sha256": "e5753a2daeb132a71971b93b1abf4efd653816825138b53fb866ec05fabfcaa1"
+    },
+    {
+      "path": "graphics/pokemon/charmeleon/back.png",
+      "bytes": 625,
+      "sha256": "b710f3f5b37c7e9fb9fe4acfad5478ea1d45637727909fcd74cc3a7b62ee1d40"
+    },
+    {
+      "path": "graphics/pokemon/chikorita/back.png",
+      "bytes": 569,
+      "sha256": "0b429588f9dcb36fed4d8c02420046bc8cd812b5ce390645108195622958353f"
+    },
+    {
+      "path": "graphics/pokemon/chimecho/back.png",
+      "bytes": 507,
+      "sha256": "f0f146e90328f4ec566b1e8b6e581ef92f669438efe958f0e83ff03d8576f459"
+    },
+    {
+      "path": "graphics/pokemon/chinchou/back.png",
+      "bytes": 637,
+      "sha256": "8a0b8c6275ac1adc2fc771a0dc822bf6342ca065f7145bb14e19bc5582134348"
+    },
+    {
+      "path": "graphics/pokemon/clamperl/back.png",
+      "bytes": 475,
+      "sha256": "647ded66c937a39ce03ef49ef1ec1edce4fedbdfadac337848bdb08f68597157"
+    },
+    {
+      "path": "graphics/pokemon/claydol/back.png",
+      "bytes": 774,
+      "sha256": "4f6174d8f04ab7b8177cd3b16263b91a883c9441ff7e78efe42b28eefb44bb70"
+    },
+    {
+      "path": "graphics/pokemon/clefable/back.png",
+      "bytes": 638,
+      "sha256": "c0dc8169db24a10e89ff21d5b042e9e608a3bac728aeea63660d052f96f13fbb"
+    },
+    {
+      "path": "graphics/pokemon/clefairy/back.png",
+      "bytes": 561,
+      "sha256": "e075589777d5730fedeb51fdaec8be76ef95d66b24347925e2078235479b2b21"
+    },
+    {
+      "path": "graphics/pokemon/cleffa/back.png",
+      "bytes": 461,
+      "sha256": "ca2a02c542f02c4f86efd8abbadf81d56217f3f5681c65f8150b2935c216619f"
+    },
+    {
+      "path": "graphics/pokemon/cloyster/back.png",
+      "bytes": 769,
+      "sha256": "a7abaf54fb6586a90102b00a7530253507403a4935c44708582fd1b1abeab2f3"
+    },
+    {
+      "path": "graphics/pokemon/combusken/back.png",
+      "bytes": 812,
+      "sha256": "0bc94541065463813d267ad2cee7d0906955ba1a8f2909f27860538f887e8136"
+    },
+    {
+      "path": "graphics/pokemon/corphish/back.png",
+      "bytes": 662,
+      "sha256": "133972a0dbe52b8e3dc82aacd27aa126cfcbfe4a0c72f129128bc7bedcaa4739"
+    },
+    {
+      "path": "graphics/pokemon/corsola/back.png",
+      "bytes": 525,
+      "sha256": "d467407b2b1114b26f9623d82187db9202010abb828ff5da4593aca0e6e026d1"
+    },
+    {
+      "path": "graphics/pokemon/cradily/back.png",
+      "bytes": 824,
+      "sha256": "ea99b81b3936fd019bd8c56bf6837dde28150f56d76dc2f922015d36435c20ea"
+    },
+    {
+      "path": "graphics/pokemon/crawdaunt/back.png",
+      "bytes": 787,
+      "sha256": "6b3e8b152a1ba1f22a2a8cab9aadf8e2d0cc821d520b0e4ff9eac2573096feba"
+    },
+    {
+      "path": "graphics/pokemon/crobat/back.png",
+      "bytes": 600,
+      "sha256": "b4ddc9a36af0993bf1a59a878030acd99bf6b1fcd62cc8f9019d47554112d159"
+    },
+    {
+      "path": "graphics/pokemon/croconaw/back.png",
+      "bytes": 709,
+      "sha256": "ea7d448ad58224d49c56e492a1f836e35803fe917487fa030bb967f150550aa9"
+    },
+    {
+      "path": "graphics/pokemon/cubone/back.png",
+      "bytes": 685,
+      "sha256": "05c50e7c9285953cfc1c06dca820aa027a385e231fca11ea1f1124b9fb1a1a7a"
+    },
+    {
+      "path": "graphics/pokemon/cyndaquil/back.png",
+      "bytes": 670,
+      "sha256": "720411bd4cafb67e377f3afa7ed350c1f5ed45cc9df4ab5eaf7d0803a4a7296e"
+    },
+    {
+      "path": "graphics/pokemon/delcatty/back.png",
+      "bytes": 737,
+      "sha256": "37f908e7568362d1fea38e9dcbb2d754452d4f5a1de6fd563365c8e6dc1e705d"
+    },
+    {
+      "path": "graphics/pokemon/delibird/back.png",
+      "bytes": 786,
+      "sha256": "deabff68bccb0f814b7ba0fba2ab5827d7eb9b7792510d75277a84222214c934"
+    },
+    {
+      "path": "graphics/pokemon/deoxys/back.png",
+      "bytes": 1146,
+      "sha256": "39975a7369b962c181b24d7f1bfd5292f88a3a50405cc2e37c62a7db3da8d59f"
+    },
+    {
+      "path": "graphics/pokemon/dewgong/back.png",
+      "bytes": 523,
+      "sha256": "c728d17d7f4a7d78544b3c441fab7bfecc38da059455be18d03f83997f4a40f0"
+    },
+    {
+      "path": "graphics/pokemon/diglett/back.png",
+      "bytes": 406,
+      "sha256": "6f4b563b62c0079d52ab0f8d7f4ab8a0b19f668a63934d599d18a62768332d86"
+    },
+    {
+      "path": "graphics/pokemon/ditto/back.png",
+      "bytes": 399,
+      "sha256": "d315d53f34583a2efd8c4d6ed58513869178ba330441b90504480cfd95b38535"
+    },
+    {
+      "path": "graphics/pokemon/dodrio/back.png",
+      "bytes": 910,
+      "sha256": "e372950c69b5c2f51f9b75301f98a799ac48e4bfe42fe09a17586f28d862c972"
+    },
+    {
+      "path": "graphics/pokemon/doduo/back.png",
+      "bytes": 651,
+      "sha256": "3959c27810128b321207f9058ee55cd9e2dafcda1ac519e0d6d66b26d8d201dc"
+    },
+    {
+      "path": "graphics/pokemon/donphan/back.png",
+      "bytes": 571,
+      "sha256": "1f4c31bc8cac92ee03396f18f1dd40b6cebd93b4463062810647a23974b7deb1"
+    },
+    {
+      "path": "graphics/pokemon/dragonair/back.png",
+      "bytes": 672,
+      "sha256": "679bce5d1c78f6ff771aead14cd0cf8accc360e8716682215a6eeec7ddbd4027"
+    },
+    {
+      "path": "graphics/pokemon/dragonite/back.png",
+      "bytes": 624,
+      "sha256": "c4bf3694c671105312da860b38fe0ebd799d0492d6af55da122b9e469a0f6013"
+    },
+    {
+      "path": "graphics/pokemon/dratini/back.png",
+      "bytes": 525,
+      "sha256": "57d723c305ffadb28dc0529e94a66714c5a87da78eded5a1b71b673577336cf3"
+    },
+    {
+      "path": "graphics/pokemon/drowzee/back.png",
+      "bytes": 440,
+      "sha256": "81158838e88e93928c4080d4517be40e11e36c43968cb9e75aed13f6448f66fa"
+    },
+    {
+      "path": "graphics/pokemon/dugtrio/back.png",
+      "bytes": 541,
+      "sha256": "addc7de5a33646bf2c52df328d078f5dd3f3dcf04b18935a1e0aa9a0a7c56374"
+    },
+    {
+      "path": "graphics/pokemon/dunsparce/back.png",
+      "bytes": 593,
+      "sha256": "254d4ee77651284223d743b63e2cf3c70f10bdeae7b7764e9f3a0bb974390f21"
+    },
+    {
+      "path": "graphics/pokemon/dusclops/back.png",
+      "bytes": 559,
+      "sha256": "18961ab4d941673fffe1263e91c83fe740d1768e3a9394b704f30edf86d8d8b9"
+    },
+    {
+      "path": "graphics/pokemon/duskull/back.png",
+      "bytes": 537,
+      "sha256": "117d51cd83eb06ed77f4c0414901ef3d52357b8e6205e0793cbf434252355468"
+    },
+    {
+      "path": "graphics/pokemon/dustox/back.png",
+      "bytes": 481,
+      "sha256": "073296d28a159c5bae567ad64d1beb6d034cfb8c0edcdf9b34a91ed28405bd19"
+    },
+    {
+      "path": "graphics/pokemon/eevee/back.png",
+      "bytes": 641,
+      "sha256": "b61e8bab52dab2c7bafc34ab7dc73bcb64d5667cc3fe75c1c123bc3e2d39b94b"
+    },
+    {
+      "path": "graphics/pokemon/ekans/back.png",
+      "bytes": 616,
+      "sha256": "1a6a057ad5b1ed50675711492e4cac7524f89b783d65d63fdb7a3edde7ba5cf4"
+    },
+    {
+      "path": "graphics/pokemon/electabuzz/back.png",
+      "bytes": 611,
+      "sha256": "cd330920c554b454bc2f22d5f945165dfb98792fa2ba2c534a4306c376d6dce1"
+    },
+    {
+      "path": "graphics/pokemon/electrike/back.png",
+      "bytes": 499,
+      "sha256": "2de2da4f0aa75d4bff4c3cce2ecc19fc54b1bea61054ee4b907658762f0be977"
+    },
+    {
+      "path": "graphics/pokemon/electrode/back.png",
+      "bytes": 477,
+      "sha256": "29e154909d0b7b0fca8093f6c0ffc0902eeb9b7b006b9831c587c4ec72044a0d"
+    },
+    {
+      "path": "graphics/pokemon/elekid/back.png",
+      "bytes": 660,
+      "sha256": "5982f77fa4250e830226e24a682705d9fc46e09200d41a9715302cf5353de025"
+    },
+    {
+      "path": "graphics/pokemon/entei/back.png",
+      "bytes": 859,
+      "sha256": "112cb6c60ef39b9b7e7ba9612880350ef1d29f1a1cab81f0000063d1cf68c2ee"
+    },
+    {
+      "path": "graphics/pokemon/espeon/back.png",
+      "bytes": 554,
+      "sha256": "1e414e580b37e812bd21c5ce512147826072712e7d0713e7eeb1fc7d60ba66ff"
+    },
+    {
+      "path": "graphics/pokemon/exeggcute/back.png",
+      "bytes": 597,
+      "sha256": "ce09bc549867d62ee03f5beb243adf70fc90ace128957edcbe6b288c7ad01359"
+    },
+    {
+      "path": "graphics/pokemon/exeggutor/back.png",
+      "bytes": 778,
+      "sha256": "1d807f73383ab5e373d203603cefd2b8d5f55092399aa98a8d502415fce88281"
+    },
+    {
+      "path": "graphics/pokemon/exploud/back.png",
+      "bytes": 838,
+      "sha256": "9a004ef153a02dd6c502e3684dd069d68e2f38fb4a7aa0994d12eef1d1bc0d22"
+    },
+    {
+      "path": "graphics/pokemon/farfetchd/back.png",
+      "bytes": 696,
+      "sha256": "37bf41dbfba2e94e0a50460941752b079d5cb98fae0c70922eeb763368e2a79f"
+    },
+    {
+      "path": "graphics/pokemon/fearow/back.png",
+      "bytes": 635,
+      "sha256": "4989dd55b7ec2874867e278f00b72e35a4693c676462a222ad6b11054986a173"
+    },
+    {
+      "path": "graphics/pokemon/feebas/back.png",
+      "bytes": 666,
+      "sha256": "e0af9e707b5b6f20fe0565a2d6de50ec07659665da29764e4463372dcbb5f19b"
+    },
+    {
+      "path": "graphics/pokemon/feraligatr/back.png",
+      "bytes": 999,
+      "sha256": "1febc9ed85fdaad7d1f5731ddbd0fffc6d0b31a8afc39d5196d9ebe3d450aebd"
+    },
+    {
+      "path": "graphics/pokemon/flaaffy/back.png",
+      "bytes": 663,
+      "sha256": "62406d8f1b2da32773b5e03c6c8e2f0a352ab275dc96127710dd9951ace713e4"
+    },
+    {
+      "path": "graphics/pokemon/flareon/back.png",
+      "bytes": 709,
+      "sha256": "6cd336eaa29b2d1a42611980b695d1818390faeff402c4428e6ae41414c1ea11"
+    },
+    {
+      "path": "graphics/pokemon/flygon/back.png",
+      "bytes": 888,
+      "sha256": "29842eafdbb8934cbdaaeac32130c81d582450e714e5e96e5b627339a300571d"
+    },
+    {
+      "path": "graphics/pokemon/forretress/back.png",
+      "bytes": 525,
+      "sha256": "b9982e5affe14d409499eb57a8e946caa093db3aeb15bc4f274bf0f5cf606efc"
+    },
+    {
+      "path": "graphics/pokemon/furret/back.png",
+      "bytes": 660,
+      "sha256": "7503c6ddb18b14090289e0da5758584b4564fcf7d0d3641e44433ad076d58601"
+    },
+    {
+      "path": "graphics/pokemon/gardevoir/back.png",
+      "bytes": 674,
+      "sha256": "a1ad572ac4f9f0dc22fd5e5381ca8c65772e50cca562be2fb5b3e7e42cdf1b54"
+    },
+    {
+      "path": "graphics/pokemon/gastly/back.png",
+      "bytes": 613,
+      "sha256": "9e2f46ef5b32d9acb8ec9fbfbec8a11ba60762f962e9fb7e6a44e2ddf750daed"
+    },
+    {
+      "path": "graphics/pokemon/gengar/back.png",
+      "bytes": 661,
+      "sha256": "9ac14961ad7d537177f249e24c3c6d1d04ab0cbf8e9181e0af656ae0fe803eb7"
+    },
+    {
+      "path": "graphics/pokemon/geodude/back.png",
+      "bytes": 506,
+      "sha256": "9a3647f2039fc0987aeabbf3b3e0d33839747cb9faba56b5eeb16fbcab73b0be"
+    },
+    {
+      "path": "graphics/pokemon/girafarig/back.png",
+      "bytes": 769,
+      "sha256": "17ffd3dbc1c86e71e246b4d3ca467bef144aba008605323c550f7381bff433c5"
+    },
+    {
+      "path": "graphics/pokemon/glalie/back.png",
+      "bytes": 701,
+      "sha256": "405e54260ba4d762effee48726ef50ed689e85faa49d0c40be4133f9000cb3d5"
+    },
+    {
+      "path": "graphics/pokemon/gligar/back.png",
+      "bytes": 768,
+      "sha256": "20ab7654a66440216a88f41b8b1fc1957af765e1ab0d473906383c028c869b8b"
+    },
+    {
+      "path": "graphics/pokemon/gloom/back.png",
+      "bytes": 709,
+      "sha256": "58e4dcdb5d8746463f199191a8d2f3b13cb876b9b544334a3b4003a446ae73f0"
+    },
+    {
+      "path": "graphics/pokemon/golbat/back.png",
+      "bytes": 561,
+      "sha256": "c0e1eddb8413d7e1c76ceb8200f4af6af339eff9533e859fd254cddb6f383a67"
+    },
+    {
+      "path": "graphics/pokemon/goldeen/back.png",
+      "bytes": 700,
+      "sha256": "23c28a5564656f4eb5f53feb673e15a34bd9d9ca13bee51a6aa01f825e644b9e"
+    },
+    {
+      "path": "graphics/pokemon/golduck/back.png",
+      "bytes": 630,
+      "sha256": "33a0465a129bb2b8f7857708cddd8e98c00da882f2f383d0464af2a1a04e8efb"
+    },
+    {
+      "path": "graphics/pokemon/golem/back.png",
+      "bytes": 510,
+      "sha256": "8475c9b48dc98464d5facb6174381091cc3b4eb1303948bd4503c010c16b46ea"
+    },
+    {
+      "path": "graphics/pokemon/gorebyss/back.png",
+      "bytes": 560,
+      "sha256": "a58ecd0e539bb1e6bd2dc3da959f2c612ec343789f637e1849eaf6c54606862a"
+    },
+    {
+      "path": "graphics/pokemon/granbull/back.png",
+      "bytes": 627,
+      "sha256": "c67f908825afdc861fe51382ceac3e983c8881507d86c19d35b1155980144146"
+    },
+    {
+      "path": "graphics/pokemon/graveler/back.png",
+      "bytes": 490,
+      "sha256": "1bc84bdc3723200cdb052f3cc2787c4e67a6b77a5700a5c5746d8997da94ed5b"
+    },
+    {
+      "path": "graphics/pokemon/grimer/back.png",
+      "bytes": 550,
+      "sha256": "c0f992df82f9c791c1eba264472a59bb63506a1c94d202430b949e8493cc6d8c"
+    },
+    {
+      "path": "graphics/pokemon/groudon/back.png",
+      "bytes": 890,
+      "sha256": "02a0ce4aa852d8947a908ba65a853910bedbf1b3628ad90f451388991b150502"
+    },
+    {
+      "path": "graphics/pokemon/grovyle/back.png",
+      "bytes": 657,
+      "sha256": "2837b375cea61ee9ce5cb49abd77fa40ff4c3b64bacee43108bd6507da47bdbc"
+    },
+    {
+      "path": "graphics/pokemon/growlithe/back.png",
+      "bytes": 650,
+      "sha256": "62a94e310d619add8ca8303a278d951c39c0a216223a0a996704d961956518f7"
+    },
+    {
+      "path": "graphics/pokemon/grumpig/back.png",
+      "bytes": 727,
+      "sha256": "220243de4ef5f7d01a276fe01b06ac84639969ebfc63f85fd382851abf2ee6f1"
+    },
+    {
+      "path": "graphics/pokemon/gulpin/back.png",
+      "bytes": 497,
+      "sha256": "26cc9999a41d7541fa67eeb624d8ac0d5ab024ae5344f5bf346ac5df0470c301"
+    },
+    {
+      "path": "graphics/pokemon/gyarados/back.png",
+      "bytes": 1010,
+      "sha256": "581c344548fd28376001ec62d138a42ed92c81407fab77904b2c8ab83c22ccfa"
+    },
+    {
+      "path": "graphics/pokemon/hariyama/back.png",
+      "bytes": 780,
+      "sha256": "12d4a246c041ba94c443991cfea76da4cd79a237b6e021ea5e359547c05ac4a2"
+    },
+    {
+      "path": "graphics/pokemon/haunter/back.png",
+      "bytes": 612,
+      "sha256": "baf9418cfd4bbc3845413ab73b3beedcbd34a96042ba0d8d771cb07bec824666"
+    },
+    {
+      "path": "graphics/pokemon/heracross/back.png",
+      "bytes": 690,
+      "sha256": "f3ef6f4495cd9e58b686166e7a79183bb193c2d4df4a94551474c2ff85919bf3"
+    },
+    {
+      "path": "graphics/pokemon/hitmonchan/back.png",
+      "bytes": 632,
+      "sha256": "506b52f281d36838a23552ea384ba8921cec65dc16b958dd68cdaabbf81a0378"
+    },
+    {
+      "path": "graphics/pokemon/hitmonlee/back.png",
+      "bytes": 534,
+      "sha256": "a6f4994bfc6af472dcc36611aabc2cc9f2934f60ce34047f87af6592e4022254"
+    },
+    {
+      "path": "graphics/pokemon/hitmontop/back.png",
+      "bytes": 892,
+      "sha256": "d03ff029a5da3c528885a5a2639273de37aaa58bb916aaa2c3cd820edc88d983"
+    },
+    {
+      "path": "graphics/pokemon/ho_oh/back.png",
+      "bytes": 831,
+      "sha256": "6219c104f368a4653998512a78caa97fa3c4fdf750abc5fda0d5863ec55a239b"
+    },
+    {
+      "path": "graphics/pokemon/hoothoot/back.png",
+      "bytes": 618,
+      "sha256": "9cf94700f17a5940d668eb72cbc71a9ebd323e58fe5f334cfcd2ffb5a6cd353b"
+    },
+    {
+      "path": "graphics/pokemon/hoppip/back.png",
+      "bytes": 582,
+      "sha256": "0afd265e167b1c89a90e5656dd58ffa389e975e64c6f6153ad8ee3cd19eb939f"
+    },
+    {
+      "path": "graphics/pokemon/horsea/back.png",
+      "bytes": 585,
+      "sha256": "42ab95da1d90fed25c9796608db8b14cd5cf6d52545953c189add517f8174dc6"
+    },
+    {
+      "path": "graphics/pokemon/houndoom/back.png",
+      "bytes": 626,
+      "sha256": "24298c1f8319479a9b5aaa746ff63805a91c7bf1a59ee5fb7db0734b1cba3d42"
+    },
+    {
+      "path": "graphics/pokemon/houndour/back.png",
+      "bytes": 508,
+      "sha256": "1c712aa8fdccd21976132c21dc442ca1e899b0ceffa988d0753dabdfaa2e6796"
+    },
+    {
+      "path": "graphics/pokemon/huntail/back.png",
+      "bytes": 688,
+      "sha256": "7fb6dbbbb4b03bb2c15acc8968375f4ea0fe245f6d5d4b8547f4476442dad261"
+    },
+    {
+      "path": "graphics/pokemon/hypno/back.png",
+      "bytes": 658,
+      "sha256": "3504e68a57af0eeae4dd0b7fdcaea6edda23c0aa3986c754c48bb102c388ad13"
+    },
+    {
+      "path": "graphics/pokemon/igglybuff/back.png",
+      "bytes": 443,
+      "sha256": "62ce2a20bfb6469f19f923a98104d29c41766ea54d3762182e037aaeb8e396b0"
+    },
+    {
+      "path": "graphics/pokemon/illumise/back.png",
+      "bytes": 663,
+      "sha256": "18e469b716ded85b5fc14d4285225bf0c4b96cb1c44a6420f09bc9f80ae761e4"
+    },
+    {
+      "path": "graphics/pokemon/ivysaur/back.png",
+      "bytes": 695,
+      "sha256": "1e87d4889d0da8c4dc2c12d50335e0b2831cfa04bc914846205f3217008a2510"
+    },
+    {
+      "path": "graphics/pokemon/jigglypuff/back.png",
+      "bytes": 451,
+      "sha256": "342a8910ae0d969f774f2ceee840b081de8b607dd8183788056a846298ac0e64"
+    },
+    {
+      "path": "graphics/pokemon/jirachi/back.png",
+      "bytes": 738,
+      "sha256": "cf82a9c31cbd5d514a3d813f1531ba142283615e8213ef12753228833deb41fb"
+    },
+    {
+      "path": "graphics/pokemon/jolteon/back.png",
+      "bytes": 754,
+      "sha256": "8d100871bb0e76541b2e6b6b49ce4df6842f336f7f102a1d98645bc110e79a4d"
+    },
+    {
+      "path": "graphics/pokemon/jumpluff/back.png",
+      "bytes": 809,
+      "sha256": "42df33739f73e71a7b4acae7ccdedbef2749a94592566986521649075775b86e"
+    },
+    {
+      "path": "graphics/pokemon/jynx/back.png",
+      "bytes": 610,
+      "sha256": "86914bf90d6c1aa578461eeb960eb4975b75432f77a84da8d735eb29df8b7a05"
+    },
+    {
+      "path": "graphics/pokemon/kabuto/back.png",
+      "bytes": 499,
+      "sha256": "384fcd7792ceb16babcc51a77bfd7146a01be1ad9e2c74171058416ca40afa27"
+    },
+    {
+      "path": "graphics/pokemon/kabutops/back.png",
+      "bytes": 753,
+      "sha256": "048c38950b23471c227847f42ac31e7b918f84f9dd7e542de61e83b06f50d167"
+    },
+    {
+      "path": "graphics/pokemon/kadabra/back.png",
+      "bytes": 754,
+      "sha256": "a6677a78bb4bbb2c9cbb3e516e62e894b76b16e1eca3cbdde73cc08ecce37efc"
+    },
+    {
+      "path": "graphics/pokemon/kakuna/back.png",
+      "bytes": 490,
+      "sha256": "494b7b37bf89766510fa42af727c470ddbad5c45b876c7cba739b02b6379f1d2"
+    },
+    {
+      "path": "graphics/pokemon/kangaskhan/back.png",
+      "bytes": 881,
+      "sha256": "21a33ca7fbb29262faf5f0fc729cc76e95ab4d8248b8b7b8d435b6743c83fbc1"
+    },
+    {
+      "path": "graphics/pokemon/kecleon/back.png",
+      "bytes": 818,
+      "sha256": "edc3b21551d459702e7b9e07a80e9e2b24f2990f62bc906de83121d9371dd89b"
+    },
+    {
+      "path": "graphics/pokemon/kingdra/back.png",
+      "bytes": 743,
+      "sha256": "cd03c1d089e1116e1bfea51e7eb3b4025f7b0ad5ab580ca5d8cc4f8473367812"
+    },
+    {
+      "path": "graphics/pokemon/kingler/back.png",
+      "bytes": 716,
+      "sha256": "7b4aa59c0eefb43e059507690bb4f39b1154b31408ce9db6bb38eb8c12da606a"
+    },
+    {
+      "path": "graphics/pokemon/kirlia/back.png",
+      "bytes": 723,
+      "sha256": "d1f88e2719831fe93f2967ef5194ee053c9b0066f3b6880834d9c7ad0a20b48b"
+    },
+    {
+      "path": "graphics/pokemon/koffing/back.png",
+      "bytes": 634,
+      "sha256": "a2c4e495194d01113feac3793a3ba19641da9a64b1c5e140fc52ad9078b47a76"
+    },
+    {
+      "path": "graphics/pokemon/krabby/back.png",
+      "bytes": 710,
+      "sha256": "5f50a1390a3787ebfe10f6273417d83320a05b1cca2d183f76f67ec94bbe90e1"
+    },
+    {
+      "path": "graphics/pokemon/kyogre/back.png",
+      "bytes": 497,
+      "sha256": "d4e980d9a07ffc01ab9b767513119109c4bff957a457b1100fd6ed9dca78345e"
+    },
+    {
+      "path": "graphics/pokemon/lairon/back.png",
+      "bytes": 575,
+      "sha256": "d25b25e7a6b955991bdcf009b1e9e0593d17f300ead2b5998188258ab960c70c"
+    },
+    {
+      "path": "graphics/pokemon/lanturn/back.png",
+      "bytes": 644,
+      "sha256": "0299c38f41b254e5d5e61690329169b5383c2338d3377b51737c97507d05ce80"
+    },
+    {
+      "path": "graphics/pokemon/lapras/back.png",
+      "bytes": 686,
+      "sha256": "a1fe6dbf4284104790fc297e87d33fa87bd742b9052b03b9327089713637cbe0"
+    },
+    {
+      "path": "graphics/pokemon/larvitar/back.png",
+      "bytes": 517,
+      "sha256": "47d5a0561f6b05e589c70614a2daa588b7b6f8038e7770447f09bd8755f4986f"
+    },
+    {
+      "path": "graphics/pokemon/latias/back.png",
+      "bytes": 619,
+      "sha256": "8e5a82f21b12dd62c8b1bf931310e16b2ddcd9dfddd7f8f781f9a9e3eae0eea5"
+    },
+    {
+      "path": "graphics/pokemon/latios/back.png",
+      "bytes": 672,
+      "sha256": "d3280d7501b8b8980ad7ecc799e6d636a12ffd3758078d8e2bd9577bd12dfa6a"
+    },
+    {
+      "path": "graphics/pokemon/ledian/back.png",
+      "bytes": 720,
+      "sha256": "60538f426e595cd579104cb1ff22ff1a8e273165e1d1128c5b866c95bf98dca3"
+    },
+    {
+      "path": "graphics/pokemon/ledyba/back.png",
+      "bytes": 642,
+      "sha256": "cc536d8179e86b0e249e1411c7caabcb841b762817a7483cba00b8777f8f70f5"
+    },
+    {
+      "path": "graphics/pokemon/lickitung/back.png",
+      "bytes": 517,
+      "sha256": "c89941a442f43cb55cbdb9afdcd0ee3a921049e6644766336c3fd191771debf6"
+    },
+    {
+      "path": "graphics/pokemon/lileep/back.png",
+      "bytes": 679,
+      "sha256": "dce449b6aedb8aba8190abba9a7087e1719d2ca38ce933e33734992d3280dd5d"
+    },
+    {
+      "path": "graphics/pokemon/linoone/back.png",
+      "bytes": 546,
+      "sha256": "a788f3ce4f1f452f464c07e36a38ab2d5748a9dc0b3d9d42de81bac80f926e82"
+    },
+    {
+      "path": "graphics/pokemon/lombre/back.png",
+      "bytes": 585,
+      "sha256": "06d3cf2a725b8db9f030c2a10bc264372cf2fbdb49701356a86a9b7ef039d0cc"
+    },
+    {
+      "path": "graphics/pokemon/lotad/back.png",
+      "bytes": 544,
+      "sha256": "cb8c80bc4ec739b9759cc501dd2c20f95bdcf988c6df5e16f9b549a010d648f0"
+    },
+    {
+      "path": "graphics/pokemon/loudred/back.png",
+      "bytes": 686,
+      "sha256": "a5e91dcb3b5dfb291c146861ca904ee52b7a98040821c1899f83d05df3d55f58"
+    },
+    {
+      "path": "graphics/pokemon/ludicolo/back.png",
+      "bytes": 604,
+      "sha256": "324cca711b7e6db5580dacf655e5b57e62a90a08f80d59d278912ecf18aee5d5"
+    },
+    {
+      "path": "graphics/pokemon/lugia/back.png",
+      "bytes": 783,
+      "sha256": "e12d7046e964c267c1b8dbd8111cdf074124050b62e311b4ce309de88311a98c"
+    },
+    {
+      "path": "graphics/pokemon/lunatone/back.png",
+      "bytes": 719,
+      "sha256": "d0129b89445cd78e350e78afee7f45dc97fea28396a375d936310b5c30b5c761"
+    },
+    {
+      "path": "graphics/pokemon/luvdisc/back.png",
+      "bytes": 357,
+      "sha256": "e3d8de84e26f106e2b65ea1c447ac4c45fb5eeb29323bcf05a095298aafc4bd9"
+    },
+    {
+      "path": "graphics/pokemon/machamp/back.png",
+      "bytes": 903,
+      "sha256": "2809b96b375cfc13c17cea7c0df56e747b42cf39d127f438305302831e83d028"
+    },
+    {
+      "path": "graphics/pokemon/machoke/back.png",
+      "bytes": 675,
+      "sha256": "28972c0493e4e374f31e67a90c7d6be2948687eeea6e1b03cf9e6a40983a441f"
+    },
+    {
+      "path": "graphics/pokemon/machop/back.png",
+      "bytes": 584,
+      "sha256": "8b1d9838caa6747746c9eb1164edbf5a21d252141b54fa00e99437b3ada11324"
+    },
+    {
+      "path": "graphics/pokemon/magby/back.png",
+      "bytes": 546,
+      "sha256": "c83cac687ceecef9026d0db8695ae0768540c2ad3f7b015ee19a9f1fb8db0e29"
+    },
+    {
+      "path": "graphics/pokemon/magcargo/back.png",
+      "bytes": 829,
+      "sha256": "905ac6888b655d07fd4c4ca40bb9700a8e160b5d84347077137f21b3b430d44d"
+    },
+    {
+      "path": "graphics/pokemon/magikarp/back.png",
+      "bytes": 673,
+      "sha256": "85bf3408fe2c700b76b52618a5c58ad9aac2cf8a154dcbe337852f85faf5b924"
+    },
+    {
+      "path": "graphics/pokemon/magmar/back.png",
+      "bytes": 689,
+      "sha256": "b2cd607ecb15b1782ca297a0d63f17f97119e8fa6e6017ba07131030da96474c"
+    },
+    {
+      "path": "graphics/pokemon/magnemite/back.png",
+      "bytes": 391,
+      "sha256": "7a2be8ee5694517e7bd5a3444fbc6c76e5920b9ec3a3a37b9a97f538c2db973d"
+    },
+    {
+      "path": "graphics/pokemon/magneton/back.png",
+      "bytes": 749,
+      "sha256": "e99f2adeb20e13e5228a9e34ebbd22549812e59d07b4b1017cedf1cd2e4c96ec"
+    },
+    {
+      "path": "graphics/pokemon/makuhita/back.png",
+      "bytes": 579,
+      "sha256": "2b4c2debad1313ec68aee780ed9d41e07031d4ba2c28263b65f5c2812dad16e6"
+    },
+    {
+      "path": "graphics/pokemon/manectric/back.png",
+      "bytes": 437,
+      "sha256": "09c5b698e0661e71b573ac586bef09439028bf705475a8ec8b3ca5848289290d"
+    },
+    {
+      "path": "graphics/pokemon/mankey/back.png",
+      "bytes": 697,
+      "sha256": "4bab91dc36e31ab46017a10c664f25e28f7e4faaf77ff69a3f50b36c8d025b03"
+    },
+    {
+      "path": "graphics/pokemon/mantine/back.png",
+      "bytes": 526,
+      "sha256": "5c8046682ec3121c80216354fdc1b96fad33ae14a4f3f77ab82abe057aae2138"
+    },
+    {
+      "path": "graphics/pokemon/mareep/back.png",
+      "bytes": 635,
+      "sha256": "791eee9686519dd4ebe1cb69b76e3658c6575bdf79cd9e7c6ffcd4e7dec5cd9f"
+    },
+    {
+      "path": "graphics/pokemon/marill/back.png",
+      "bytes": 514,
+      "sha256": "4140cdc87ed6b45014b23a2d3ca5976bf569e036a140cb72844d772d23bae1e4"
+    },
+    {
+      "path": "graphics/pokemon/marowak/back.png",
+      "bytes": 629,
+      "sha256": "ca42b2e4e4faf511b4ca53417620b148fc509c0f97d2d55485cd8325a591bafa"
+    },
+    {
+      "path": "graphics/pokemon/marshtomp/back.png",
+      "bytes": 748,
+      "sha256": "6537010ea17d2c1b9237a952d2b308e23f8ab51ab8239a0120d225f140570e46"
+    },
+    {
+      "path": "graphics/pokemon/masquerain/back.png",
+      "bytes": 697,
+      "sha256": "24829d78752f177a93626799b7cf0edd9ae762d29e89e85c6c5f27f76cff800b"
+    },
+    {
+      "path": "graphics/pokemon/mawile/back.png",
+      "bytes": 825,
+      "sha256": "87fd8069f48d6d9bc704dfb7495129fa6b04536f13fe6fe7783ac9d0f798547f"
+    },
+    {
+      "path": "graphics/pokemon/medicham/back.png",
+      "bytes": 696,
+      "sha256": "28707677829a4c3bb717d60211d6695f4619adab8d0deaffe0f7413ddd734973"
+    },
+    {
+      "path": "graphics/pokemon/meditite/back.png",
+      "bytes": 565,
+      "sha256": "1c6764a07682f537d47ce2d32e7f1b86db8aa6671e017d19a74aa426fd21aa7b"
+    },
+    {
+      "path": "graphics/pokemon/meganium/back.png",
+      "bytes": 736,
+      "sha256": "91b89c8a9d41a988d2e41925b2575a5223e4d630454a31583e2ae6ed8606b4c3"
+    },
+    {
+      "path": "graphics/pokemon/meowth/back.png",
+      "bytes": 576,
+      "sha256": "d7422f72e3d6b2dd289d2636600b96cb2d83dc9b5ad352c4973fa6e2f980fb26"
+    },
+    {
+      "path": "graphics/pokemon/metagross/back.png",
+      "bytes": 515,
+      "sha256": "c856f7d3319e46821001c7eafaef81c26074572758b46e460d9ba500abc43798"
+    },
+    {
+      "path": "graphics/pokemon/metang/back.png",
+      "bytes": 618,
+      "sha256": "68d6d2c8e4f6ab1c8e202cf2d2abd151d6cbade2c12904aa4739c0c547922526"
+    },
+    {
+      "path": "graphics/pokemon/metapod/back.png",
+      "bytes": 411,
+      "sha256": "cd77b69c2162823a26eea3a6f10210aa1ee73078fa113efeba6d51e60cb3d2ba"
+    },
+    {
+      "path": "graphics/pokemon/mew/back.png",
+      "bytes": 654,
+      "sha256": "e3d34ed7511b8019824e7511d523dea3bf2a2bceed18094698c9809a27234b73"
+    },
+    {
+      "path": "graphics/pokemon/mewtwo/back.png",
+      "bytes": 815,
+      "sha256": "26813bc96d10be4e1a4fbbf279937982edb2433a86a100b66c0997def38d3135"
+    },
+    {
+      "path": "graphics/pokemon/mightyena/back.png",
+      "bytes": 724,
+      "sha256": "1c94baeb0f8c9af9585d5355a8421f04dc62c77982cee9078f21556d9f91da2e"
+    },
+    {
+      "path": "graphics/pokemon/milotic/back.png",
+      "bytes": 588,
+      "sha256": "eb5fdb87cf78ae4849c7a38fe0a5f882541e976f4b2df281815fc775409ca68d"
+    },
+    {
+      "path": "graphics/pokemon/miltank/back.png",
+      "bytes": 731,
+      "sha256": "ea6bd7ccbf6ca9ca55f59d2254fd849f3ec9d8112a22db2bbffc89ce1c1837f6"
+    },
+    {
+      "path": "graphics/pokemon/minun/back.png",
+      "bytes": 575,
+      "sha256": "b0482d2a3a277aad6215b3980c8e49ad44385fdb118b697ad708b671896df085"
+    },
+    {
+      "path": "graphics/pokemon/misdreavus/back.png",
+      "bytes": 618,
+      "sha256": "45f68be088630f8f0e2db1569b878f02015029cbd95efc4894fbbba05c06b8aa"
+    },
+    {
+      "path": "graphics/pokemon/moltres/back.png",
+      "bytes": 682,
+      "sha256": "ae32457c718db91d171d152a74c6dd83ab3f7ccb4a147495d51d77768dbece07"
+    },
+    {
+      "path": "graphics/pokemon/mr_mime/back.png",
+      "bytes": 677,
+      "sha256": "40555530b2eee457fbde332edd5c98b3bc80f5a1498b9dbf754b5d8d9c04cea3"
+    },
+    {
+      "path": "graphics/pokemon/mudkip/back.png",
+      "bytes": 627,
+      "sha256": "2776c12f4eab6771f60ce983d010861e27aaf630ded80fad5442decded298c90"
+    },
+    {
+      "path": "graphics/pokemon/muk/back.png",
+      "bytes": 582,
+      "sha256": "7122cf69d3d1c9d9ebec3fb65cf2cbdb5da9ed2319762968f503b5aeef55386b"
+    },
+    {
+      "path": "graphics/pokemon/murkrow/back.png",
+      "bytes": 640,
+      "sha256": "4e4a40357e7291f19c2c89995f792de7d28a4b3b79052388c6d8943dda6ef972"
+    },
+    {
+      "path": "graphics/pokemon/natu/back.png",
+      "bytes": 401,
+      "sha256": "07294badf2790d0af56dd1e7e291849d74e5d090336188402ac4367e138fc33f"
+    },
+    {
+      "path": "graphics/pokemon/nidoking/back.png",
+      "bytes": 849,
+      "sha256": "7a25a5e08cdf2b35eca9122ed46b9f46ec22763656b0a1fae065a9ad6af4e856"
+    },
+    {
+      "path": "graphics/pokemon/nidoqueen/back.png",
+      "bytes": 761,
+      "sha256": "64d03f4852abe6f004f38ec33f24924f941aceed2fe9b5d9d3bc00d2f4cba9ba"
+    },
+    {
+      "path": "graphics/pokemon/nidoran_f/back.png",
+      "bytes": 587,
+      "sha256": "877a96d757ccf23f318cf0ecb87215c84fe2510ba9e79c1fc4f4409f5b268e2a"
+    },
+    {
+      "path": "graphics/pokemon/nidoran_m/back.png",
+      "bytes": 630,
+      "sha256": "814d2a2e3a4e2f4f55dcaf2b749b7f26a6cf95e29c295b09621f8ad085b2cb29"
+    },
+    {
+      "path": "graphics/pokemon/nidorina/back.png",
+      "bytes": 693,
+      "sha256": "235f31df6c879126d82c942a31aa3e68e7a8d9b7908999243664753ecb94ed8d"
+    },
+    {
+      "path": "graphics/pokemon/nidorino/back.png",
+      "bytes": 741,
+      "sha256": "93f772970d3f8c739462fc405e7bb96359a1b450476fb33aa4446f8408c87f28"
+    },
+    {
+      "path": "graphics/pokemon/nincada/back.png",
+      "bytes": 576,
+      "sha256": "f89a9803bace154987b0ed6266f1e5412a41f960ad06cc0e5257fe29dbcf8fcc"
+    },
+    {
+      "path": "graphics/pokemon/ninetales/back.png",
+      "bytes": 770,
+      "sha256": "54d97fb39bcd54f7a77e8651e337d46af8e0ce4cfdab8789dd28b8a8e9fb7ef7"
+    },
+    {
+      "path": "graphics/pokemon/ninjask/back.png",
+      "bytes": 797,
+      "sha256": "22f41b29b70e88ffbe9c5d876838f06dde80815c938dac368adce7a64cb06f82"
+    },
+    {
+      "path": "graphics/pokemon/noctowl/back.png",
+      "bytes": 659,
+      "sha256": "0793cf3566ff28843a515c492771bff31e00c492aed1fa7aabe6ee04282c37e8"
+    },
+    {
+      "path": "graphics/pokemon/nosepass/back.png",
+      "bytes": 517,
+      "sha256": "f96cef9789b35ca5c3aaa60b7d692b174fc333c387df5b0382f92bd76f3a365d"
+    },
+    {
+      "path": "graphics/pokemon/numel/back.png",
+      "bytes": 573,
+      "sha256": "1c93dad6057fae9946f1ed3a72ffe2987f45029c2fc9c4078f76d8f82605d589"
+    },
+    {
+      "path": "graphics/pokemon/nuzleaf/back.png",
+      "bytes": 583,
+      "sha256": "7622058b288e96c3ffdd53be30c32c703655b988e3dab4b8b840a69e9b8f7672"
+    },
+    {
+      "path": "graphics/pokemon/octillery/back.png",
+      "bytes": 558,
+      "sha256": "36f0e10c651ce8ffd05dff9486beeeea1ca9e48b79e7a1e5e4ba1650af6aa7f3"
+    },
+    {
+      "path": "graphics/pokemon/oddish/back.png",
+      "bytes": 548,
+      "sha256": "5729b51805600bd0907d37ae8f8c132b9de932ac49429a6d6a72a73d31a82c92"
+    },
+    {
+      "path": "graphics/pokemon/omanyte/back.png",
+      "bytes": 661,
+      "sha256": "c5454749ba33b249f6ad322f7d3557d2cce0fe44ba570aa730247f7b9a16f9e3"
+    },
+    {
+      "path": "graphics/pokemon/omastar/back.png",
+      "bytes": 634,
+      "sha256": "ad9a9e4b4d4334acf809b292c4f3b567358b08b29ff9e2ff2b09517958176a8b"
+    },
+    {
+      "path": "graphics/pokemon/onix/back.png",
+      "bytes": 696,
+      "sha256": "de9a8c4d80799714a1a7ef0659ee2179fae489d87129744bca343039efe7ad49"
+    },
+    {
+      "path": "graphics/pokemon/paras/back.png",
+      "bytes": 509,
+      "sha256": "fde12a5acd50f82661de5e689fecb4af64ac484111464fc3df63aa0fe20fe289"
+    },
+    {
+      "path": "graphics/pokemon/parasect/back.png",
+      "bytes": 602,
+      "sha256": "c039d3dbc4755e858dc9a1c0ad0209895e4cad2bbda26695eb241a9137f093b2"
+    },
+    {
+      "path": "graphics/pokemon/pelipper/back.png",
+      "bytes": 737,
+      "sha256": "eca8c699e236e271da43101f44791b879f196e632028356ed3f482ed0acf7de2"
+    },
+    {
+      "path": "graphics/pokemon/persian/back.png",
+      "bytes": 663,
+      "sha256": "9fd75a52e8bb4a40df4e971c5bea1b76ecbf59496e037cded4479dd6a32c4d3d"
+    },
+    {
+      "path": "graphics/pokemon/phanpy/back.png",
+      "bytes": 541,
+      "sha256": "efe3209775c749e459a5d7f188e7f6d3f7ca49611a3db6a2d5529c1c060d5de2"
+    },
+    {
+      "path": "graphics/pokemon/pichu/back.png",
+      "bytes": 495,
+      "sha256": "46978a556db6bd1c91cfb320f6ee68b55cc5aebd4b028b68dfb9797293245005"
+    },
+    {
+      "path": "graphics/pokemon/pidgeot/back.png",
+      "bytes": 800,
+      "sha256": "9be05e2cb8804420f83944f02314095c485e8d44c0a00713c87c12fb756bc004"
+    },
+    {
+      "path": "graphics/pokemon/pidgeotto/back.png",
+      "bytes": 673,
+      "sha256": "a71865ae0ac3fc06ab1f5754b039aeec619fa4ad8defac2acb1ba5d371788aa4"
+    },
+    {
+      "path": "graphics/pokemon/pidgey/back.png",
+      "bytes": 702,
+      "sha256": "a1e32daefe49a980119ee20af55965998013e80f686be5717864fd0fdb6cdf59"
+    },
+    {
+      "path": "graphics/pokemon/pikachu/back.png",
+      "bytes": 587,
+      "sha256": "0c0f50a5be4074b7fffbc04359449a264b4700f27160db8a013dd6153a22cecc"
+    },
+    {
+      "path": "graphics/pokemon/piloswine/back.png",
+      "bytes": 436,
+      "sha256": "a8b65de60e95939f2e96c84c957f248307eb2b9c3011a48532832a13a3705958"
+    },
+    {
+      "path": "graphics/pokemon/pineco/back.png",
+      "bytes": 520,
+      "sha256": "cf26cf3f6687b1b6dacae2cd84fe7ff59b28195bb0ca8ad61946072945d81964"
+    },
+    {
+      "path": "graphics/pokemon/pinsir/back.png",
+      "bytes": 657,
+      "sha256": "00b854fe83dc749fa2ff9ca01aebf4171335a064d0095c8df7b01681880f30b6"
+    },
+    {
+      "path": "graphics/pokemon/plusle/back.png",
+      "bytes": 568,
+      "sha256": "d25fe6d6c340abfb887600b0b6063a8d5988c772ea3d62d1478300158e734b43"
+    },
+    {
+      "path": "graphics/pokemon/politoed/back.png",
+      "bytes": 565,
+      "sha256": "56210d70a2d14afc2bb0d8cd0280fb0163d0f4943c30460e9745f02368cac6c9"
+    },
+    {
+      "path": "graphics/pokemon/poliwag/back.png",
+      "bytes": 465,
+      "sha256": "d9c53cbd7c157963918a873d54c44be185ced199e87c2c68e001980414f7cd0f"
+    },
+    {
+      "path": "graphics/pokemon/poliwhirl/back.png",
+      "bytes": 487,
+      "sha256": "faae11ecdc0ee32c69896c52b3e1aad9e24cc78a2e5aa112d19e2b0d094e41a0"
+    },
+    {
+      "path": "graphics/pokemon/poliwrath/back.png",
+      "bytes": 615,
+      "sha256": "181c82dea8a767f376dcadf68b522fa5e316b35846e9784bd9aaa300b111d4da"
+    },
+    {
+      "path": "graphics/pokemon/ponyta/back.png",
+      "bytes": 680,
+      "sha256": "189800ee68b59579e42bbd04b69bfc3cccc216cd788534befada35cc99b777aa"
+    },
+    {
+      "path": "graphics/pokemon/poochyena/back.png",
+      "bytes": 676,
+      "sha256": "530aad312a8906af9fcf455749c0c7a9deb3b5dd344fd105df673bd4b5a40e2f"
+    },
+    {
+      "path": "graphics/pokemon/porygon/back.png",
+      "bytes": 537,
+      "sha256": "922bd271a9cb435ddbcbc4f0519291252d3c2111da64db7b3d1ce04ff888c41e"
+    },
+    {
+      "path": "graphics/pokemon/porygon2/back.png",
+      "bytes": 656,
+      "sha256": "3cd45f3215dc18c377cb744a71a129a4ea87aeba81d2414b001a0fafacf82d5d"
+    },
+    {
+      "path": "graphics/pokemon/primeape/back.png",
+      "bytes": 714,
+      "sha256": "5cff074844f277d266d498e4e5c704aaba8e3d480d20ed65a4b0af3c112f4331"
+    },
+    {
+      "path": "graphics/pokemon/psyduck/back.png",
+      "bytes": 534,
+      "sha256": "b23a9b1b6d442d9c3434ccb3fdf69169ec5556d5f6f845aa1c941244a38dcaf1"
+    },
+    {
+      "path": "graphics/pokemon/pupitar/back.png",
+      "bytes": 642,
+      "sha256": "b92594859e909bb01c7490b2c42c9f023820341a731cf6e0488103a8f222fd9c"
+    },
+    {
+      "path": "graphics/pokemon/quagsire/back.png",
+      "bytes": 602,
+      "sha256": "225544ab3a1bb9345b51e724e0ed37d5c537c2eabf2f4c2d7d02bcbf12abda9c"
+    },
+    {
+      "path": "graphics/pokemon/question_mark/circled/back.png",
+      "bytes": 383,
+      "sha256": "cfa760ddcbd853b66b5fe03b19885c44631f95b944a733af2b487f92b1f0ecc1"
+    },
+    {
+      "path": "graphics/pokemon/question_mark/double/back.png",
+      "bytes": 307,
+      "sha256": "fb436de2b96812a05f58e624932f1bd55b753ade465cefd61c431cafcf9ef2d0"
+    },
+    {
+      "path": "graphics/pokemon/quilava/back.png",
+      "bytes": 746,
+      "sha256": "e5206b9fe92577ce07bfc0587761b44bbfdeccd15192b964de52a24f0cfcc7a2"
+    },
+    {
+      "path": "graphics/pokemon/qwilfish/back.png",
+      "bytes": 572,
+      "sha256": "276481561682aaf46e2a2e1a951fa4f04650dc55647f9f7f6474e560bddd5f0e"
+    },
+    {
+      "path": "graphics/pokemon/raichu/back.png",
+      "bytes": 625,
+      "sha256": "25315fde913cb3e35e981d2651ca8fe9b86fcebae2b911d028b70c82569c2161"
+    },
+    {
+      "path": "graphics/pokemon/raikou/back.png",
+      "bytes": 745,
+      "sha256": "cefa3e489330cfd08b626a920b76695c295f1ff9cd1f38b218aa80fef07386fe"
+    },
+    {
+      "path": "graphics/pokemon/ralts/back.png",
+      "bytes": 451,
+      "sha256": "d696b5a3486cafd13596fd2aa82c7220456d0f8e32362e4061af765ccc8e9be0"
+    },
+    {
+      "path": "graphics/pokemon/rapidash/back.png",
+      "bytes": 840,
+      "sha256": "ecca2c49c2a24ed668594deb22df6af1df81d6739eec796da803f2eb3864abc6"
+    },
+    {
+      "path": "graphics/pokemon/raticate/back.png",
+      "bytes": 643,
+      "sha256": "272a13e8d0dd985fb1a3f66100e9d84b1775cd9ba6e339e61f02879322b4d46d"
+    },
+    {
+      "path": "graphics/pokemon/rattata/back.png",
+      "bytes": 566,
+      "sha256": "7b954b8373e6a042c23674550ce640c325b563f65794f285b799369639cd390a"
+    },
+    {
+      "path": "graphics/pokemon/rayquaza/back.png",
+      "bytes": 666,
+      "sha256": "38d0defbbef70c9148735a3fc8062a9bee977bebbb1a086cdc0214a99fa843b3"
+    },
+    {
+      "path": "graphics/pokemon/regice/back.png",
+      "bytes": 551,
+      "sha256": "b7ebfb297d36a2a353eabbb4bac33a749365115e28a6c3e4ea5834490a8213da"
+    },
+    {
+      "path": "graphics/pokemon/regirock/back.png",
+      "bytes": 859,
+      "sha256": "63f592ff5feffd406326f818cd3fb4f723d397f97c9478b898fe802c0c07fa12"
+    },
+    {
+      "path": "graphics/pokemon/registeel/back.png",
+      "bytes": 615,
+      "sha256": "3fd9fed37a680d754d5d4f3831b9dc0a2a621e82079bd184aacbe0813a9055f1"
+    },
+    {
+      "path": "graphics/pokemon/relicanth/back.png",
+      "bytes": 704,
+      "sha256": "b9515febea98e0b6a62e7592c640f480fb021c11ed099ce2ed71439604eb926c"
+    },
+    {
+      "path": "graphics/pokemon/remoraid/back.png",
+      "bytes": 596,
+      "sha256": "af87096c57ee23602912ca6e95c3af8232eac2cc2a573c96de00b75ab7796622"
+    },
+    {
+      "path": "graphics/pokemon/rhydon/back.png",
+      "bytes": 880,
+      "sha256": "8af73038fec5599e65f57e5071acdea20c94117404bc8e1837179fcd3d321cbf"
+    },
+    {
+      "path": "graphics/pokemon/rhyhorn/back.png",
+      "bytes": 633,
+      "sha256": "e7255685e433af464d84f6238a54f74114700829304f12aae13d76c356862ead"
+    },
+    {
+      "path": "graphics/pokemon/roselia/back.png",
+      "bytes": 774,
+      "sha256": "bb1faf4f79134cb92b300e47556d362ba9408eaf3ea4132d02951781f96d752a"
+    },
+    {
+      "path": "graphics/pokemon/sableye/back.png",
+      "bytes": 654,
+      "sha256": "07658a916ac9d980bf2276dbd435db2b2a36991e66d0c2f9ae985a7aa6b27383"
+    },
+    {
+      "path": "graphics/pokemon/salamence/back.png",
+      "bytes": 578,
+      "sha256": "2081cea46e30df4aeaacec9a2542dd324a1692d2745ff1815a3c31f951647ebf"
+    },
+    {
+      "path": "graphics/pokemon/sandshrew/back.png",
+      "bytes": 606,
+      "sha256": "027be41c192c1f27509b2bd247221296c26a8699ad002d7378d00ca76884e9fb"
+    },
+    {
+      "path": "graphics/pokemon/sandslash/back.png",
+      "bytes": 837,
+      "sha256": "612610055bfe283d1d896af6f531a8b6e8bf907609dfabb6bbb9db5d8873c4dd"
+    },
+    {
+      "path": "graphics/pokemon/sceptile/back.png",
+      "bytes": 838,
+      "sha256": "308a4aad2b9c0b3684537cf0b157d3138d78d97a8ed0c0716f0f4742589a0dde"
+    },
+    {
+      "path": "graphics/pokemon/scizor/back.png",
+      "bytes": 739,
+      "sha256": "c066f1347c90085e62367042d193b418ef4cc2f27d1b18d4b7a6148a4f4c1d1d"
+    },
+    {
+      "path": "graphics/pokemon/scyther/back.png",
+      "bytes": 854,
+      "sha256": "0bca1031651883a6f3ac3091b1807c79a5a42d6a6a341ab9695950e6f9ea5b1f"
+    },
+    {
+      "path": "graphics/pokemon/seadra/back.png",
+      "bytes": 727,
+      "sha256": "e40005aecb49b9bba3a87cbc54bff0ffa5d37ef8d737b7474b73f9661e4b6024"
+    },
+    {
+      "path": "graphics/pokemon/seaking/back.png",
+      "bytes": 693,
+      "sha256": "0d55af5f78b3324403bb3778e156d7a70248eb638211e9810f10d67ea28330bb"
+    },
+    {
+      "path": "graphics/pokemon/sealeo/back.png",
+      "bytes": 503,
+      "sha256": "ac652256465a1c883de63b0391ecc0701abb3006ca1b8d2f27ea5c325de2a3f9"
+    },
+    {
+      "path": "graphics/pokemon/seedot/back.png",
+      "bytes": 561,
+      "sha256": "231b02d24295624eee60bf32dd731d0ab49e95ffdbf286636f6bcecf1a03b5eb"
+    },
+    {
+      "path": "graphics/pokemon/seel/back.png",
+      "bytes": 581,
+      "sha256": "b12723e18a4b447e1890e84e3fdc2cf0c1088d08d8c6edbda1ab94a5dceed54f"
+    },
+    {
+      "path": "graphics/pokemon/sentret/back.png",
+      "bytes": 549,
+      "sha256": "51c1dca4066a012e1885f9e440274ce720a3aa49beca9e9b17e6acca485fc676"
+    },
+    {
+      "path": "graphics/pokemon/seviper/back.png",
+      "bytes": 934,
+      "sha256": "10014f059c5a0d213fceb17169e0910718fce793331c86764999c056776a3e46"
+    },
+    {
+      "path": "graphics/pokemon/sharpedo/back.png",
+      "bytes": 676,
+      "sha256": "e2bb13c3fc2894cfdde8a5b9d44a3a96c6b6fedf5a288d9f4a2775f52b268942"
+    },
+    {
+      "path": "graphics/pokemon/shedinja/back.png",
+      "bytes": 763,
+      "sha256": "53e77c17e560a4eb140c36b68384d07dfd453689ffd9aa87688725d1c4afaf34"
+    },
+    {
+      "path": "graphics/pokemon/shelgon/back.png",
+      "bytes": 549,
+      "sha256": "a97a6620cef3d7edb889abc5e785a4851df42a67f1328af9754f0dd05c399c9d"
+    },
+    {
+      "path": "graphics/pokemon/shellder/back.png",
+      "bytes": 586,
+      "sha256": "93c79b2bbca1760addb6c3c3285bd510e16d718dbe61feb053dc683ad5436692"
+    },
+    {
+      "path": "graphics/pokemon/shiftry/back.png",
+      "bytes": 580,
+      "sha256": "ae3ede22209fa209db579d1883e226e51eecf2ecb77f970a25751e351355bd68"
+    },
+    {
+      "path": "graphics/pokemon/shroomish/back.png",
+      "bytes": 540,
+      "sha256": "23034c75aeeadb49aa6a52e09a7e5fc9a8cc6abd6682e0db515b27cf70d89104"
+    },
+    {
+      "path": "graphics/pokemon/shuckle/back.png",
+      "bytes": 483,
+      "sha256": "7bf363ca8b94882e67ec54f0a3778df9b6fed804b0417cb7f8aeb9e5791df127"
+    },
+    {
+      "path": "graphics/pokemon/shuppet/back.png",
+      "bytes": 485,
+      "sha256": "e2f414f17f7fbd3f322c3164708eb46f0d09e14f06e1f57fab1421c6886e655d"
+    },
+    {
+      "path": "graphics/pokemon/silcoon/back.png",
+      "bytes": 396,
+      "sha256": "fed3e46ebc3e9f56422a7fab9a4c08cf3f3df135bc2da122659a9826bf4ed127"
+    },
+    {
+      "path": "graphics/pokemon/skarmory/back.png",
+      "bytes": 577,
+      "sha256": "e5d9b766bd806184175620438881bd0d2696245239efe19db1a716c41088af02"
+    },
+    {
+      "path": "graphics/pokemon/skiploom/back.png",
+      "bytes": 575,
+      "sha256": "7fddf6ecdaa4af68af6eef1bb5b328bd08ef4ffc698ec73140ddb232afbd17aa"
+    },
+    {
+      "path": "graphics/pokemon/skitty/back.png",
+      "bytes": 677,
+      "sha256": "451a24adca4c09bb9ffa4ff33203b4fbac850eb1b0092ae3506eaa62317a89a8"
+    },
+    {
+      "path": "graphics/pokemon/slaking/back.png",
+      "bytes": 788,
+      "sha256": "682f192e919dec1efbc5bdaadd2f372fcb6d256e2a74def64da1be79cb6c62ab"
+    },
+    {
+      "path": "graphics/pokemon/slakoth/back.png",
+      "bytes": 583,
+      "sha256": "dc37bead1956c79d010042a76172464fedf488ad39e488ef127dae16e89b2103"
+    },
+    {
+      "path": "graphics/pokemon/slowbro/back.png",
+      "bytes": 737,
+      "sha256": "46676964409d8535552b888f3bb0a9032b81346b209a2bf028ea922b3ef1dc36"
+    },
+    {
+      "path": "graphics/pokemon/slowking/back.png",
+      "bytes": 712,
+      "sha256": "06b44827b48033ab21b9fe85e7ca9754af4837eca24c9a95e4ba81828f393049"
+    },
+    {
+      "path": "graphics/pokemon/slowpoke/back.png",
+      "bytes": 494,
+      "sha256": "2a8a7af2ac514e64196ed3ff5203b3116f620d893ed0c55f10c162058e7af1c0"
+    },
+    {
+      "path": "graphics/pokemon/slugma/back.png",
+      "bytes": 584,
+      "sha256": "81bcfa740e3d69eb8631cafb71fa1702e874a6ccc6bf49c5540f74180a2f64bc"
+    },
+    {
+      "path": "graphics/pokemon/smeargle/back.png",
+      "bytes": 648,
+      "sha256": "16d3df2fcccc678da517395d610b2f649827939804457d0e9a07f59624e6d81a"
+    },
+    {
+      "path": "graphics/pokemon/smoochum/back.png",
+      "bytes": 507,
+      "sha256": "84c8270b5bd90f54aef0a701bcfa85fb6c148a73b4feac3d2a876b62002b6962"
+    },
+    {
+      "path": "graphics/pokemon/sneasel/back.png",
+      "bytes": 664,
+      "sha256": "deb5ebb678c106aed5a7de8d45faed470f33fcc0ecbb17335dd1488d044ddbcf"
+    },
+    {
+      "path": "graphics/pokemon/snorlax/back.png",
+      "bytes": 419,
+      "sha256": "5f713201d0922a99d00cd7260625f8a6348369579ed642fd3ea432dde6379fda"
+    },
+    {
+      "path": "graphics/pokemon/snorunt/back.png",
+      "bytes": 557,
+      "sha256": "9912c8cc9735e1f474527fab9e9eb044aefce000db39eeff6ff50a829692a611"
+    },
+    {
+      "path": "graphics/pokemon/snubbull/back.png",
+      "bytes": 627,
+      "sha256": "c4bfe2cb4fce124ac53f74164b69aed3b48eef722fb831b6bddb8b2bacb57a2b"
+    },
+    {
+      "path": "graphics/pokemon/solrock/back.png",
+      "bytes": 802,
+      "sha256": "145f4c4cd27367773a832973c45dc5e197146947713124819d62b8a285441c77"
+    },
+    {
+      "path": "graphics/pokemon/spearow/back.png",
+      "bytes": 601,
+      "sha256": "499e42b85a80e2df4b56908dd9a3ef0aceb63e0ffe6f4a1f12325e34b91d3393"
+    },
+    {
+      "path": "graphics/pokemon/spheal/back.png",
+      "bytes": 405,
+      "sha256": "a6d78cc0bb5531e7499fdc9cac33c18cdd6e94fe8400e43a2fab248feee620f3"
+    },
+    {
+      "path": "graphics/pokemon/spinarak/back.png",
+      "bytes": 465,
+      "sha256": "fefa0ba2c3f99535e9ef2d7fe353f5a3d8c427545c347cf3738b846b53279ed0"
+    },
+    {
+      "path": "graphics/pokemon/spinda/back.png",
+      "bytes": 684,
+      "sha256": "1163a5015932402d3fa4d558cb41bc7b6d6de83cd960289a3b7e924de9373d00"
+    },
+    {
+      "path": "graphics/pokemon/spoink/back.png",
+      "bytes": 453,
+      "sha256": "9b5d762826c90186c6f1e8d22386bd7f9c62e65d9531aff8c88f97e024144f48"
+    },
+    {
+      "path": "graphics/pokemon/squirtle/back.png",
+      "bytes": 484,
+      "sha256": "97d8ea70ffad0a9d189388c600f1c3f979cc6733ee5d03672b95f860c2976d1b"
+    },
+    {
+      "path": "graphics/pokemon/stantler/back.png",
+      "bytes": 680,
+      "sha256": "40f48aee210cf59e7161e51ef7c191048b56c032f24d05ae539c7e934bfed28d"
+    },
+    {
+      "path": "graphics/pokemon/starmie/back.png",
+      "bytes": 501,
+      "sha256": "224c796859f3f1f3c5e5d2a46d7ec30cf1418ffe17dd5735dd2941712fe5b95e"
+    },
+    {
+      "path": "graphics/pokemon/staryu/back.png",
+      "bytes": 446,
+      "sha256": "bf1c5fee9aac4ea7f54fe9572152fbeb6cd5d8e0fd4025257adbbe00dffbeee9"
+    },
+    {
+      "path": "graphics/pokemon/steelix/back.png",
+      "bytes": 819,
+      "sha256": "a5fab7182a4903a098b61db332cd9221c813d224e03e7fb91fbf19fd1042e547"
+    },
+    {
+      "path": "graphics/pokemon/sudowoodo/back.png",
+      "bytes": 696,
+      "sha256": "b64d91e5aab2ee80ec5fd452530315ac6abe4702e8c0e5bdd3587fbf883b4c71"
+    },
+    {
+      "path": "graphics/pokemon/suicune/back.png",
+      "bytes": 975,
+      "sha256": "872e5b8f588088f597ac5b5efe7bc8b4dff50c915513e210de838bc694150b18"
+    },
+    {
+      "path": "graphics/pokemon/sunflora/back.png",
+      "bytes": 749,
+      "sha256": "0c55082733b614aff7aebd6eaeaf4fb3a2b64ad94dace36ca93d1d04e36bb1fb"
+    },
+    {
+      "path": "graphics/pokemon/sunkern/back.png",
+      "bytes": 555,
+      "sha256": "b1bb84c892837261bb359adf645ef728bb674f03f11637e5e90ce7f82979bef8"
+    },
+    {
+      "path": "graphics/pokemon/surskit/back.png",
+      "bytes": 459,
+      "sha256": "d0c596058399e02d6495c37a326a4237fe7484cd9e7a5117fbfe55161b514957"
+    },
+    {
+      "path": "graphics/pokemon/swablu/back.png",
+      "bytes": 740,
+      "sha256": "851ddb8819221406fce9790a46ff0835c3ee331712b07c6fb6e035c8d5f2eb98"
+    },
+    {
+      "path": "graphics/pokemon/swalot/back.png",
+      "bytes": 687,
+      "sha256": "f086234c953bf0225ace8edb2a6d8c763a7f5caec796522a00cb416bf4a4a49d"
+    },
+    {
+      "path": "graphics/pokemon/swampert/back.png",
+      "bytes": 768,
+      "sha256": "bcf3a605c8acdd7c33f835a074de6c560641b01f987e22b8cfae203657ccbe81"
+    },
+    {
+      "path": "graphics/pokemon/swellow/back.png",
+      "bytes": 669,
+      "sha256": "7fe573cb06487c8f9b4db9dd2c0901e4aedb46a63e3a316dbf712fd15f53e36f"
+    },
+    {
+      "path": "graphics/pokemon/swinub/back.png",
+      "bytes": 382,
+      "sha256": "fe0fc8760f740b8ceb8f541c601f2de422a33252845fde3eb2ee783b25aeca8c"
+    },
+    {
+      "path": "graphics/pokemon/taillow/back.png",
+      "bytes": 446,
+      "sha256": "6170f77c1dd24ce22e9c49851013ce09f46cf5b0a5b9d404105c74e449d1fe06"
+    },
+    {
+      "path": "graphics/pokemon/tangela/back.png",
+      "bytes": 676,
+      "sha256": "cc4fd167f26affdb5f6945a07536b8a6d9f9f65215a13eb9680a35b1c7825c62"
+    },
+    {
+      "path": "graphics/pokemon/tauros/back.png",
+      "bytes": 561,
+      "sha256": "f9fef0482ba359b3510733c864e3689e34ee0690ce10af4eaaf62b2c0572bc92"
+    },
+    {
+      "path": "graphics/pokemon/teddiursa/back.png",
+      "bytes": 512,
+      "sha256": "5d47ccf284a777f55902b001f8166de95bd6686cb004e2f35ac044a2b618adea"
+    },
+    {
+      "path": "graphics/pokemon/tentacool/back.png",
+      "bytes": 556,
+      "sha256": "721b9ec3f982fcb506e26f7c4f5b6448d23f939a5695e6776d2fc18e451c29dd"
+    },
+    {
+      "path": "graphics/pokemon/tentacruel/back.png",
+      "bytes": 736,
+      "sha256": "105ae045f4038f5438e8f3ff07f8983426dfb2f3bc2b83a142844402c2aef48e"
+    },
+    {
+      "path": "graphics/pokemon/togepi/back.png",
+      "bytes": 514,
+      "sha256": "1363a46d94fcafaa8d2b73368c64d69971381c43873b2fa568a1d7244ac8593c"
+    },
+    {
+      "path": "graphics/pokemon/togetic/back.png",
+      "bytes": 630,
+      "sha256": "cc00c1c4f146a0371cc4a8a8a4db974bcee8ef85b2f8e40d0424a30139a09443"
+    },
+    {
+      "path": "graphics/pokemon/torchic/back.png",
+      "bytes": 576,
+      "sha256": "08bd75c10a27c77783e517c923f65e4bcbbc960f1af87e1778f3558453038ea8"
+    },
+    {
+      "path": "graphics/pokemon/torkoal/back.png",
+      "bytes": 569,
+      "sha256": "c7e18c6ba7e2442096b405bead29e7381f5e09a3d9fff17a8236d160f931245b"
+    },
+    {
+      "path": "graphics/pokemon/totodile/back.png",
+      "bytes": 599,
+      "sha256": "fb9878f4464cb48c38efc6806e4188ef91faa6bd340915b82f7e1b7caaae02cd"
+    },
+    {
+      "path": "graphics/pokemon/trapinch/back.png",
+      "bytes": 437,
+      "sha256": "0d125a6f776802bb2e0d0897bf3e6f83134befcc9fdb2aaf8ca33f881d4529bc"
+    },
+    {
+      "path": "graphics/pokemon/treecko/back.png",
+      "bytes": 636,
+      "sha256": "770d68581e19f3b256a3de76b83dedcaecc9296312f285137844cb98f11d2235"
+    },
+    {
+      "path": "graphics/pokemon/tropius/back.png",
+      "bytes": 632,
+      "sha256": "0e0ccd01354d3b5bfabc63f3c27d2b60be0b5280bd372b0c64978fb6c8b6b576"
+    },
+    {
+      "path": "graphics/pokemon/typhlosion/back.png",
+      "bytes": 849,
+      "sha256": "c9738c770d046d7d9a0438fd0ba2d922e2ff647549869ea4acc2543b9af9605a"
+    },
+    {
+      "path": "graphics/pokemon/tyranitar/back.png",
+      "bytes": 776,
+      "sha256": "2df551c2db67570e09e4e43e8a115dabb9a57fca931c4cc084b668a2b1a4ce07"
+    },
+    {
+      "path": "graphics/pokemon/tyrogue/back.png",
+      "bytes": 618,
+      "sha256": "805ecfd506231b716e7dd51da3db01908b2442a543224c4e8195bca2f6bb9502"
+    },
+    {
+      "path": "graphics/pokemon/umbreon/back.png",
+      "bytes": 638,
+      "sha256": "1fdb5ac5522a4b679aca18408a0e7f6e4f24eaac2a67f1db3f05066f583a389a"
+    },
+    {
+      "path": "graphics/pokemon/unown/a/back.png",
+      "bytes": 376,
+      "sha256": "0f0db85a23e4670001f3c0069ce9d81fea29f08ddb12c160aba5907ba03c4d31"
+    },
+    {
+      "path": "graphics/pokemon/unown/b/back.png",
+      "bytes": 394,
+      "sha256": "cd7935b10d443e8a3d73177796523ac746f48ac90351a8fb3385969ecb0f0c33"
+    },
+    {
+      "path": "graphics/pokemon/unown/c/back.png",
+      "bytes": 505,
+      "sha256": "2193baf6ee6fab46427de3e3b66d151c81d44fea8057f01de044ba41b1f18d1e"
+    },
+    {
+      "path": "graphics/pokemon/unown/d/back.png",
+      "bytes": 451,
+      "sha256": "540af651735c4731ccc8191a862466c1d206dc093a9e27e5d351f1f97e0fad4d"
+    },
+    {
+      "path": "graphics/pokemon/unown/e/back.png",
+      "bytes": 400,
+      "sha256": "ca2ed1856e5afba184380f4e2e5f04ba1bb75377a91a7e533a99271bd2b22e44"
+    },
+    {
+      "path": "graphics/pokemon/unown/exclamation_mark/back.png",
+      "bytes": 312,
+      "sha256": "9308cb1373b3a61ca346d0ebebeaef9a1180b04ccad5acbdee85e7baeea6572a"
+    },
+    {
+      "path": "graphics/pokemon/unown/f/back.png",
+      "bytes": 417,
+      "sha256": "76afc644c44187681b96dd8ab4923aeb9140441d65ba4b9e02a1d6946f9052a6"
+    },
+    {
+      "path": "graphics/pokemon/unown/g/back.png",
+      "bytes": 431,
+      "sha256": "326e47b0ff52d418a0cd0d005f52d143e94a67727d7533a41fa4fafecf02ee1b"
+    },
+    {
+      "path": "graphics/pokemon/unown/h/back.png",
+      "bytes": 534,
+      "sha256": "04352d50f9e6687f31437ee1ed3453174dbb08f121dec4393b4e8c101b49b0cc"
+    },
+    {
+      "path": "graphics/pokemon/unown/i/back.png",
+      "bytes": 328,
+      "sha256": "79d9b5623c5857d70e3d26da87bd1a9f38f68c3bf0f89a6597e2733f8dc5f8ed"
+    },
+    {
+      "path": "graphics/pokemon/unown/j/back.png",
+      "bytes": 370,
+      "sha256": "a841fb88a31db297b82e8186c1c3f11fc4b7ae2c4b37e457e0bb0015e3092f6b"
+    },
+    {
+      "path": "graphics/pokemon/unown/k/back.png",
+      "bytes": 388,
+      "sha256": "cc7b471455804421f0192eb44fac5db76558e3409be105f280adcad597fdab1c"
+    },
+    {
+      "path": "graphics/pokemon/unown/l/back.png",
+      "bytes": 356,
+      "sha256": "c9b8baea88bc6f464d4a71f7e53342a089a74cd84030f9272bdcaff77a417a69"
+    },
+    {
+      "path": "graphics/pokemon/unown/m/back.png",
+      "bytes": 499,
+      "sha256": "1b7237277869c4861ef03304600b23c77e034c854c2e556c123844c06ed184a0"
+    },
+    {
+      "path": "graphics/pokemon/unown/n/back.png",
+      "bytes": 474,
+      "sha256": "5a8f48699caa89d63def001d48f106e6c3976fcc9881c83eb9860662ee82f8d9"
+    },
+    {
+      "path": "graphics/pokemon/unown/o/back.png",
+      "bytes": 517,
+      "sha256": "682dd4113fd848b7fe4bdb8cf12ea7ce685e842556e0bc0f63fa95fc8d871bc9"
+    },
+    {
+      "path": "graphics/pokemon/unown/p/back.png",
+      "bytes": 333,
+      "sha256": "5aa01f231711810542e6e37799c8b64ebb2484fd7b08b0653f1711cf8769c26f"
+    },
+    {
+      "path": "graphics/pokemon/unown/q/back.png",
+      "bytes": 335,
+      "sha256": "1f3aa0ad1b5f7a5400a10f28c3312ff202fbc5880cc2c1d061bfef6dbd3b1668"
+    },
+    {
+      "path": "graphics/pokemon/unown/question_mark/back.png",
+      "bytes": 382,
+      "sha256": "5811730cc2c51f031c4861e5cff6fcc20cb28eae28653d13c1ed6545e8ce7d58"
+    },
+    {
+      "path": "graphics/pokemon/unown/r/back.png",
+      "bytes": 337,
+      "sha256": "8e498cf598884f2ece287524f40a63704ee4f28adbe60d5d9109c3f821dcdf6f"
+    },
+    {
+      "path": "graphics/pokemon/unown/s/back.png",
+      "bytes": 439,
+      "sha256": "386a1b83a69c795cc986a0c7be5593a1a89bf9dd8b0682402efd7f5767067170"
+    },
+    {
+      "path": "graphics/pokemon/unown/t/back.png",
+      "bytes": 324,
+      "sha256": "78672ea862faadd66de5730d8d02ddcfed93441c5444c0800b7cdd6e32b18c4a"
+    },
+    {
+      "path": "graphics/pokemon/unown/u/back.png",
+      "bytes": 454,
+      "sha256": "efd961862f3b7b37d28b95bfe7c6b09943f311cb35dac0228263df43b4f51fb7"
+    },
+    {
+      "path": "graphics/pokemon/unown/v/back.png",
+      "bytes": 416,
+      "sha256": "46410a813f2b98717c3b1006669cb0161089ea9e9b81a3c945e6e02c25976227"
+    },
+    {
+      "path": "graphics/pokemon/unown/w/back.png",
+      "bytes": 378,
+      "sha256": "79643d12701201001ab333113c91e8a84c9bb829754fbd180d55aae6f2da4561"
+    },
+    {
+      "path": "graphics/pokemon/unown/x/back.png",
+      "bytes": 376,
+      "sha256": "40b35018cbf32adebd736370de2371996912682d897ee4e12cdd6cd36b29bea0"
+    },
+    {
+      "path": "graphics/pokemon/unown/y/back.png",
+      "bytes": 404,
+      "sha256": "4874fb18c9290d7b064d2bd19e227522080a5ca40ebf7d02ca0d99a1c94e9f7d"
+    },
+    {
+      "path": "graphics/pokemon/unown/z/back.png",
+      "bytes": 348,
+      "sha256": "36039200a4d80e5797762a0bd5bae29c82a17ef560aaa776a749e6587f87a970"
+    },
+    {
+      "path": "graphics/pokemon/ursaring/back.png",
+      "bytes": 718,
+      "sha256": "ebf32d91fdb5da037237a2e593f4a2813f2ef92f2b05cffc21f4a03f2cad453b"
+    },
+    {
+      "path": "graphics/pokemon/vaporeon/back.png",
+      "bytes": 572,
+      "sha256": "41d98e175d5d3e29fe69094ae39f7c42cdae07d38118b12438e42b0585d4a2c5"
+    },
+    {
+      "path": "graphics/pokemon/venomoth/back.png",
+      "bytes": 769,
+      "sha256": "cb1886b2ac307f2ca70850b134b460727fc7452a75cbd4bf7f9aa009e7a0437d"
+    },
+    {
+      "path": "graphics/pokemon/venonat/back.png",
+      "bytes": 678,
+      "sha256": "517c8e768e00af88abb412596db3c1717147ba34d2a9d44ae9c778c47d56f474"
+    },
+    {
+      "path": "graphics/pokemon/venusaur/back.png",
+      "bytes": 948,
+      "sha256": "9f9d24f450871168912d56d4c10ebda586df29ec6cf1a0fcddd5b85f8bb909f2"
+    },
+    {
+      "path": "graphics/pokemon/vibrava/back.png",
+      "bytes": 518,
+      "sha256": "b6c49d5bbf1fc3cce30c435a81c62571fea12ff65e713bebb9b42b58ceecfe53"
+    },
+    {
+      "path": "graphics/pokemon/victreebel/back.png",
+      "bytes": 752,
+      "sha256": "6b3a439589d4a1ee9a32987f3ac09ea7ecbb9d0aaea9a0312a6d3d6eab10622b"
+    },
+    {
+      "path": "graphics/pokemon/vigoroth/back.png",
+      "bytes": 589,
+      "sha256": "9c1f63cafdc0d71bbd669dc9f33b176b69792073d0a74715ba99b58feb334cb6"
+    },
+    {
+      "path": "graphics/pokemon/vileplume/back.png",
+      "bytes": 860,
+      "sha256": "8f71b6f0f0255b34e807c4e1904f4c357daf0920622bcad16a989836b0fc562b"
+    },
+    {
+      "path": "graphics/pokemon/volbeat/back.png",
+      "bytes": 702,
+      "sha256": "0edff39e7f246563f9eb4e88377de0551d53b86e806844c0338ddf48cc50196b"
+    },
+    {
+      "path": "graphics/pokemon/voltorb/back.png",
+      "bytes": 475,
+      "sha256": "19c39d2fba977b029d2b567d853943514034e07c513a426326ba5eb8e48dbb9e"
+    },
+    {
+      "path": "graphics/pokemon/vulpix/back.png",
+      "bytes": 656,
+      "sha256": "afaf7e3c561de9cf6b58f5eb1aa36b11470d1493939152def7aca4018f432643"
+    },
+    {
+      "path": "graphics/pokemon/wailmer/back.png",
+      "bytes": 347,
+      "sha256": "546e60fad90bfbf1d738d5cb9d7a7cad33591255c57e127a262018852c727ce5"
+    },
+    {
+      "path": "graphics/pokemon/wailord/back.png",
+      "bytes": 368,
+      "sha256": "ff18fc798f80a1ea273bd34a05c582df54064b8c8173aee5488a797df9593267"
+    },
+    {
+      "path": "graphics/pokemon/walrein/back.png",
+      "bytes": 727,
+      "sha256": "4d6142c2e86db5a54ec3c146315b5fe25f7b4b7ea6f6d8014c40456fd2189780"
+    },
+    {
+      "path": "graphics/pokemon/wartortle/back.png",
+      "bytes": 689,
+      "sha256": "0f5e7c9581f2374602c2ef56a9917a3b65b88550a7e477cb3c875350f289b254"
+    },
+    {
+      "path": "graphics/pokemon/weedle/back.png",
+      "bytes": 502,
+      "sha256": "8d50dbe8b44165219278bce83d684868de605968a9b8ec0172261e302dc46cd5"
+    },
+    {
+      "path": "graphics/pokemon/weepinbell/back.png",
+      "bytes": 625,
+      "sha256": "0d608bb2aa793d3993885afe0b425cbeb76a281434c4dee27d72daf2fc34adcc"
+    },
+    {
+      "path": "graphics/pokemon/weezing/back.png",
+      "bytes": 687,
+      "sha256": "c6d087f3a374ca3b361d1c814bddb04cf1607650bee65cde5cd3a4ee51746525"
+    },
+    {
+      "path": "graphics/pokemon/whiscash/back.png",
+      "bytes": 690,
+      "sha256": "8f40d0be29fa8a63e220b5264bfb00ab0fb30aa98739edff8a756a7ec1cac7ea"
+    },
+    {
+      "path": "graphics/pokemon/whismur/back.png",
+      "bytes": 493,
+      "sha256": "5bd2f25fa0cab977c153f4f1cc59490c7facee3143cf7cf5c9e2cba3050752b6"
+    },
+    {
+      "path": "graphics/pokemon/wigglytuff/back.png",
+      "bytes": 538,
+      "sha256": "1bcab8aab027122525a6656eb352d3675db3ea5cd4af3b7e1c519a1e87c8a88f"
+    },
+    {
+      "path": "graphics/pokemon/wingull/back.png",
+      "bytes": 684,
+      "sha256": "7664a898daad55d27c5ae22806ed20376f00c47a0af2d8209e2426065656a18b"
+    },
+    {
+      "path": "graphics/pokemon/wobbuffet/back.png",
+      "bytes": 433,
+      "sha256": "45ef6ecaeaf1674ac772a105cd8cb25b15713e8cb7c68ef2606679e390ab4ba6"
+    },
+    {
+      "path": "graphics/pokemon/wooper/back.png",
+      "bytes": 533,
+      "sha256": "a743c0ee766d295a34323379cd088f32b9193b4013ccdb908aa7b6e13e57f4cc"
+    },
+    {
+      "path": "graphics/pokemon/wurmple/back.png",
+      "bytes": 488,
+      "sha256": "706f7281f59fd755009878b7f6498e385f3fe5c12b4df9ff0f405d437f92459b"
+    },
+    {
+      "path": "graphics/pokemon/wynaut/back.png",
+      "bytes": 498,
+      "sha256": "aa878c75fe3cc0e1d9c8aee4b10f3a9243ad4a46496fcca2dc3f523d4dc08ec2"
+    },
+    {
+      "path": "graphics/pokemon/xatu/back.png",
+      "bytes": 716,
+      "sha256": "89c44e3ab291cab9a29d39d529d2a956ae7aff2b948597e5ac754fce2dcc8d72"
+    },
+    {
+      "path": "graphics/pokemon/yanma/back.png",
+      "bytes": 796,
+      "sha256": "3673b581a27d1ee8cac65e92dc8da40d4a6c8ef89d659398db3ad6b0b593cc0b"
+    },
+    {
+      "path": "graphics/pokemon/zangoose/back.png",
+      "bytes": 734,
+      "sha256": "5f2f6cc1a08f9d52d32e5ef4faeaa906fe308390c6dbff4c87150427ade6d8d8"
+    },
+    {
+      "path": "graphics/pokemon/zapdos/back.png",
+      "bytes": 652,
+      "sha256": "0375518a53994ee499ccdd9c51f48cf0ea66140471d408fd35cd2c8d642e9817"
+    },
+    {
+      "path": "graphics/pokemon/zigzagoon/back.png",
+      "bytes": 683,
+      "sha256": "536e649ada9031e560dbeefc441b7fe043bee64c9d08d10a385d6cad9e9efa69"
+    },
+    {
+      "path": "graphics/pokemon/zubat/back.png",
+      "bytes": 526,
+      "sha256": "35a036858427b97a0ebe65a4f8c1f4eb51c15fc5ce3aea2ad4e6cd974aced6e1"
+    },
+    {
+      "path": "graphics/trainers/back_pics/red_back_pic.png",
+      "bytes": 2270,
+      "sha256": "cd56e9c887a82cf0f95e357eacf9fc7bbeace7f4635e8fe2da2da037830287e9"
+    },
+    {
+      "path": "graphics/trainers/palettes/red_back_pic.pal",
+      "bytes": 209,
+      "sha256": "b5d96e9ab6ce63ddd15be03fae61b1942cf13b234f79ffe877b43b2fdb6b8025"
+    },
+    {
+      "path": "graphics/trainers/back_pics/leaf_back_pic.png",
+      "bytes": 2352,
+      "sha256": "122b170c9823b4d66f5bf41bd05ce5c242ccca124abb2d474987b11435801da5"
+    },
+    {
+      "path": "graphics/trainers/palettes/leaf_back_pic.pal",
+      "bytes": 209,
+      "sha256": "b5d96e9ab6ce63ddd15be03fae61b1942cf13b234f79ffe877b43b2fdb6b8025"
+    },
+    {
+      "path": "graphics/trainers/front_pics/aqua_admin_f_front_pic.png",
+      "bytes": 838,
+      "sha256": "93886164bde124c3b7fbaa264c428416abd924e3215f96737884ad70701198e8"
+    },
+    {
+      "path": "graphics/trainers/palettes/aqua_admin_f.pal",
+      "bytes": 208,
+      "sha256": "ed92af8f329e26c882b2f8cb99abd0548f961935f5c75f12642e2f27241378cc"
+    },
+    {
+      "path": "graphics/trainers/front_pics/aqua_admin_m_front_pic.png",
+      "bytes": 800,
+      "sha256": "321efff8b05063e94529ad7d68ac80e11b53cb61c39f654990da1a67d308edb2"
+    },
+    {
+      "path": "graphics/trainers/palettes/aqua_admin_m.pal",
+      "bytes": 208,
+      "sha256": "e553820e38457478a76fcee54c687b4ac1e968b979bba900b8ea69e79bc1e85a"
+    },
+    {
+      "path": "graphics/trainers/front_pics/aqua_grunt_f_front_pic.png",
+      "bytes": 722,
+      "sha256": "aa365fde12c153174d05a26f9558e916a999cf1f2c8838b3e51073bced3a9b9b"
+    },
+    {
+      "path": "graphics/trainers/palettes/aqua_grunt_f.pal",
+      "bytes": 208,
+      "sha256": "20cfdb758f0435403c7e4679c2dfa44ad617e6387d79dd732231f40687463dc8"
+    },
+    {
+      "path": "graphics/trainers/front_pics/aqua_grunt_m_front_pic.png",
+      "bytes": 726,
+      "sha256": "8d1885cb0ea0f226b40e62971cc9b3352418b1d07d122c88ea4d6736bad06650"
+    },
+    {
+      "path": "graphics/trainers/palettes/aqua_grunt_m.pal",
+      "bytes": 212,
+      "sha256": "e868afef4b8ec0adf689aa212897cb701f79d4d21e60163311304a7877d64094"
+    },
+    {
+      "path": "graphics/trainers/front_pics/aqua_leader_archie_front_pic.png",
+      "bytes": 684,
+      "sha256": "fd222755a526afbc7199fdff03ff4f00ee0a9b566e977b586b27f75f8e4c945d"
+    },
+    {
+      "path": "graphics/trainers/palettes/aqua_leader_archie.pal",
+      "bytes": 210,
+      "sha256": "7930105e7fa9e5751eed2632a76a53131f4a8ba4262b9d6478dacca7e95f6228"
+    },
+    {
+      "path": "graphics/trainers/front_pics/aroma_lady_front_pic.png",
+      "bytes": 769,
+      "sha256": "061ef9b7308829ea4646f65c89341688d565c5bd1e16b053e06724793697a895"
+    },
+    {
+      "path": "graphics/trainers/palettes/aroma_lady.pal",
+      "bytes": 221,
+      "sha256": "0e9f4e7e152e7aada0ca8c94c8427b302820156507c9aca9fa98ae01bf036b53"
+    },
+    {
+      "path": "graphics/trainers/front_pics/battle_girl_front_pic.png",
+      "bytes": 702,
+      "sha256": "b55383a511a00e63ad10cc22eaae54f62565e612b4e9081a0b875a682b2889fb"
+    },
+    {
+      "path": "graphics/trainers/palettes/battle_girl.pal",
+      "bytes": 204,
+      "sha256": "bd2577b8a16888e4175bea158e52ba03d090a409bb1536672f82f11d0e39998d"
+    },
+    {
+      "path": "graphics/trainers/front_pics/beauty_front_pic.png",
+      "bytes": 738,
+      "sha256": "1c22fa5f9d3b437ba55edec0ed16833c074218488791089e2d8692b72c19a9d6"
+    },
+    {
+      "path": "graphics/trainers/palettes/beauty.pal",
+      "bytes": 213,
+      "sha256": "697c90161cd3f57e606b4dda4d63de523eed657890da3867e9419b06ddb2805d"
+    },
+    {
+      "path": "graphics/trainers/front_pics/biker_front_pic.png",
+      "bytes": 1179,
+      "sha256": "a676b6b30fe7479f52313a95afb1e05c904c34c7ec972c7cf755f2c711ba1644"
+    },
+    {
+      "path": "graphics/trainers/palettes/biker.pal",
+      "bytes": 210,
+      "sha256": "9e4e821c55622103d98264d40db07d8bfd57810d8dd07e57c3ab5f364ee94974"
+    },
+    {
+      "path": "graphics/trainers/front_pics/bird_keeper_front_pic.png",
+      "bytes": 829,
+      "sha256": "534ce64571c8e071f738c7a4710a892e281ff565c78f857961067b5cda83c1ff"
+    },
+    {
+      "path": "graphics/trainers/palettes/bird_keeper.pal",
+      "bytes": 212,
+      "sha256": "687c82a6289fd5c15f42fd229474ed9532f0197c4d9f8f30d88486b3673f87a2"
+    },
+    {
+      "path": "graphics/trainers/front_pics/black_belt_front_pic.png",
+      "bytes": 888,
+      "sha256": "dfb5a74143e3cc0a54e0cc6fd39c5e5cf32d1351bf7886d3dda0667309b02b96"
+    },
+    {
+      "path": "graphics/trainers/palettes/black_belt.pal",
+      "bytes": 208,
+      "sha256": "532e604fa46a398aabc8e9f754ca315d73fecb54e6009c57e55f74cd6fb7e4fe"
+    },
+    {
+      "path": "graphics/trainers/front_pics/bug_catcher_front_pic.png",
+      "bytes": 747,
+      "sha256": "d4fde22863bf180ae3ab808d1cc1a2680e828b66fa2ce12c55bfe96cad097243"
+    },
+    {
+      "path": "graphics/trainers/palettes/bug_catcher.pal",
+      "bytes": 214,
+      "sha256": "3924bcde02e15f70c6ace1128460b63875f570b54b731946f4d237682f038b2d"
+    },
+    {
+      "path": "graphics/trainers/front_pics/bug_maniac_front_pic.png",
+      "bytes": 932,
+      "sha256": "6edef42db7adad17de4cf1e8a413be3ebd899648ad890407ece41760f93fa308"
+    },
+    {
+      "path": "graphics/trainers/palettes/bug_maniac.pal",
+      "bytes": 211,
+      "sha256": "8cfcd43c7de81a943166930e7a60c5b0c47434ff08f5720aca225e0f9825b749"
+    },
+    {
+      "path": "graphics/trainers/front_pics/burglar_front_pic.png",
+      "bytes": 726,
+      "sha256": "57a067eb9c02f2504e460bd0ad1a2f5b47bf2d4dc477b6aa23e0267b61345cd5"
+    },
+    {
+      "path": "graphics/trainers/palettes/burglar.pal",
+      "bytes": 217,
+      "sha256": "d39b6e4ba49a57a87dacefbc931ac6918b2cfe475aaf63827485b4c3e088bfc4"
+    },
+    {
+      "path": "graphics/trainers/front_pics/camper_front_pic.png",
+      "bytes": 614,
+      "sha256": "d9897dfb2105df1ebf2d4fdcc250bf4e5380361c1439826e26c201a40738ae9b"
+    },
+    {
+      "path": "graphics/trainers/palettes/camper.pal",
+      "bytes": 211,
+      "sha256": "57aa397ebdbc3596cbcf1b9e2eab1ff7d3d17001d04e3b2830fa96201569cdb8"
+    },
+    {
+      "path": "graphics/trainers/front_pics/champion_rival_front_pic.png",
+      "bytes": 644,
+      "sha256": "18b577f656358a48b59111fbcf88e22c90c431f0a2b32f9550a9228cf46517ce"
+    },
+    {
+      "path": "graphics/trainers/palettes/champion_rival.pal",
+      "bytes": 211,
+      "sha256": "91ae16535812d2a4f4612185be4d6975cf7034f7d7d9f486331a57340b1f58de"
+    },
+    {
+      "path": "graphics/trainers/front_pics/champion_steven_front_pic.png",
+      "bytes": 703,
+      "sha256": "951c975cab346e579f0c7c96cf63596dac9c881a76a15385cafc1368a04d171a"
+    },
+    {
+      "path": "graphics/trainers/palettes/champion_steven.pal",
+      "bytes": 209,
+      "sha256": "27da96c150054a4290418b759811fd237137453d87fcafbaa5c859c915d7713b"
+    },
+    {
+      "path": "graphics/trainers/front_pics/channeler_front_pic.png",
+      "bytes": 834,
+      "sha256": "138d565d374659853fe3626ae274dc8468a90890a2d25c8e430ffe892b051856"
+    },
+    {
+      "path": "graphics/trainers/palettes/channeler.pal",
+      "bytes": 205,
+      "sha256": "7f82113aeca64990ad990d164c614352d75a6d744e9daea61bb9f8b867942ce4"
+    },
+    {
+      "path": "graphics/trainers/front_pics/collector_front_pic.png",
+      "bytes": 852,
+      "sha256": "6f3b7fd6f8fcde683c1578e585faff345a0c1fbf2c696f51b44c318f42ce6016"
+    },
+    {
+      "path": "graphics/trainers/palettes/collector.pal",
+      "bytes": 210,
+      "sha256": "7161a2037393f7ebb0f2d9319bfe82c74b3e833d0319465328501d5ecc865c77"
+    },
+    {
+      "path": "graphics/trainers/front_pics/cool_couple_front_pic.png",
+      "bytes": 1072,
+      "sha256": "0dc95c07084ea8e6a26c5d0d6187c4ba0cdcab410fc7caba18808bea73dca52b"
+    },
+    {
+      "path": "graphics/trainers/palettes/cool_couple.pal",
+      "bytes": 212,
+      "sha256": "6c41f60ed2563e12eaa8c29b5fd2e11311c4e9fb14afaa1ce7873e21b00e1a21"
+    },
+    {
+      "path": "graphics/trainers/front_pics/cool_trainer_f_front_pic.png",
+      "bytes": 715,
+      "sha256": "72b166d0fa89fcbcffe36f10c3a4f7cb7793bd03f11a2a55bd745873c1913f80"
+    },
+    {
+      "path": "graphics/trainers/palettes/cool_trainer_f.pal",
+      "bytes": 212,
+      "sha256": "6c41f60ed2563e12eaa8c29b5fd2e11311c4e9fb14afaa1ce7873e21b00e1a21"
+    },
+    {
+      "path": "graphics/trainers/front_pics/cool_trainer_m_front_pic.png",
+      "bytes": 598,
+      "sha256": "864f400db9c8fcca461ccb36c705d738975a74be20258aae2fdf342a37ab1e99"
+    },
+    {
+      "path": "graphics/trainers/palettes/cool_trainer_m.pal",
+      "bytes": 212,
+      "sha256": "6c41f60ed2563e12eaa8c29b5fd2e11311c4e9fb14afaa1ce7873e21b00e1a21"
+    },
+    {
+      "path": "graphics/trainers/front_pics/crush_girl_front_pic.png",
+      "bytes": 669,
+      "sha256": "d3495c84d65dca6e9ea8bc8424af1f3d8c433423294ff7e477c18d9de96f2c4a"
+    },
+    {
+      "path": "graphics/trainers/palettes/crush_girl.pal",
+      "bytes": 207,
+      "sha256": "f506f030a1d956704db41c19210cb21722615b4564f5505a002535217dd5992c"
+    },
+    {
+      "path": "graphics/trainers/front_pics/crush_kin_front_pic.png",
+      "bytes": 1227,
+      "sha256": "448c510ccc474d3c4fc3bbeeef825ab69107222fd9686c979733a2c7c725e077"
+    },
+    {
+      "path": "graphics/trainers/palettes/crush_kin.pal",
+      "bytes": 208,
+      "sha256": "8e41e7690f9b6bc330bc96d4e626691026d76367e56a3e361c064842fb7c7c4a"
+    },
+    {
+      "path": "graphics/trainers/front_pics/cue_ball_front_pic.png",
+      "bytes": 1225,
+      "sha256": "b38fa93535f4043e963a429b7cbaaae57c6c50c833df017ecf8b1deaa402bd92"
+    },
+    {
+      "path": "graphics/trainers/palettes/cue_ball.pal",
+      "bytes": 214,
+      "sha256": "a9f080854ffae27d5f6e6c3acf8a3e4c39caf6ac5110fe8581816fa7373b983b"
+    },
+    {
+      "path": "graphics/trainers/front_pics/cycling_triathlete_f_front_pic.png",
+      "bytes": 890,
+      "sha256": "6a1866af61ca33665f1f7fccc56741183349cd81d8fb765bab8fd3a60f71fcb1"
+    },
+    {
+      "path": "graphics/trainers/palettes/cycling_triathlete_f.pal",
+      "bytes": 211,
+      "sha256": "03e2415d0bb0e0784b73c2f56e20e32a0ce8b6e9492528eb1a0db76716c7d538"
+    },
+    {
+      "path": "graphics/trainers/front_pics/cycling_triathlete_m_front_pic.png",
+      "bytes": 900,
+      "sha256": "1857bfb882ee641268a32c0011d7f419fd0f439f4cb1c8a8bcd15cb7d188c5b4"
+    },
+    {
+      "path": "graphics/trainers/palettes/cycling_triathlete_m.pal",
+      "bytes": 211,
+      "sha256": "39ea7d4ac9e069f0b284f01b2ce168ab214e334b6db1f1df4b2a0baed6a6fa03"
+    },
+    {
+      "path": "graphics/trainers/front_pics/dragon_tamer_front_pic.png",
+      "bytes": 710,
+      "sha256": "26270187f138bf899be0c9d696402a91ab7ca6c2edd4fd4d96879993144b4ee6"
+    },
+    {
+      "path": "graphics/trainers/palettes/dragon_tamer.pal",
+      "bytes": 209,
+      "sha256": "6992f8db07b4380eefca2c5bf37a3763a03e0e66549fe100fb86a151f168b8f0"
+    },
+    {
+      "path": "graphics/trainers/front_pics/elite_four_agatha_front_pic.png",
+      "bytes": 692,
+      "sha256": "060ba8803315842bf3df92435685b838c23e77fa8c8acfa573ea39768fb12012"
+    },
+    {
+      "path": "graphics/trainers/palettes/elite_four_agatha.pal",
+      "bytes": 212,
+      "sha256": "224d4d2016df32fa16f16d2916dd52a1cace0c6c4ff990783eedda520146d008"
+    },
+    {
+      "path": "graphics/trainers/front_pics/elite_four_bruno_front_pic.png",
+      "bytes": 916,
+      "sha256": "b4d1742c1ced243640dc155164171462fea742f29b29daf1fe798520ada2a040"
+    },
+    {
+      "path": "graphics/trainers/palettes/elite_four_bruno.pal",
+      "bytes": 209,
+      "sha256": "771941ba86264d221069702e301c875e500b48cebee9cc5cef94d6b39221cbce"
+    },
+    {
+      "path": "graphics/trainers/front_pics/elite_four_drake_front_pic.png",
+      "bytes": 828,
+      "sha256": "eb403ab395981ac76b6e79961d101f63a9c7a71186dae721abb72018be973520"
+    },
+    {
+      "path": "graphics/trainers/palettes/elite_four_drake.pal",
+      "bytes": 210,
+      "sha256": "548f7fc4a2d5d4344fd18be8c18769a00369f171ece033b351f10cdf60d8d7ff"
+    },
+    {
+      "path": "graphics/trainers/front_pics/elite_four_glacia_front_pic.png",
+      "bytes": 797,
+      "sha256": "a9d4a861305d47674f449b88acfefd30c34f8dfa48fce3c851c2e89c33fdf417"
+    },
+    {
+      "path": "graphics/trainers/palettes/elite_four_glacia.pal",
+      "bytes": 213,
+      "sha256": "d68151cc82d617679fef08e38fe896d8e443c8f511398dd10a055d7eddafb50f"
+    },
+    {
+      "path": "graphics/trainers/front_pics/elite_four_lance_front_pic.png",
+      "bytes": 834,
+      "sha256": "0eb0d2493078d71bef3cbffd5097607910fbe36a5161d26ffc010e54c5f4e2ec"
+    },
+    {
+      "path": "graphics/trainers/palettes/elite_four_lance.pal",
+      "bytes": 209,
+      "sha256": "d31d9d83e4052a35e9f40db73bc2c740b6e2af2258261a1cad1858013cbd688e"
+    },
+    {
+      "path": "graphics/trainers/front_pics/elite_four_lorelei_front_pic.png",
+      "bytes": 709,
+      "sha256": "ee287707cb5a597decdec962ad5546fb25130cb71bff248bcaf95d96fd14db46"
+    },
+    {
+      "path": "graphics/trainers/palettes/elite_four_lorelei.pal",
+      "bytes": 211,
+      "sha256": "6be1c361f626a458f80a0afd30dba4ecb792b870f1f629e8b177f1fa9ff78374"
+    },
+    {
+      "path": "graphics/trainers/front_pics/elite_four_phoebe_front_pic.png",
+      "bytes": 661,
+      "sha256": "aef6fcde41a004bbbd49033559138b81ad194c7ab2bba79d997a6befdd7889fe"
+    },
+    {
+      "path": "graphics/trainers/palettes/elite_four_phoebe.pal",
+      "bytes": 207,
+      "sha256": "175f00d8e4a868636ec23ad6ba0c8e8111a5f7970eab4443aed9dfc148d54c65"
+    },
+    {
+      "path": "graphics/trainers/front_pics/elite_four_sidney_front_pic.png",
+      "bytes": 696,
+      "sha256": "a4143314d665fad6ad9314b5853001c4a2eba88a7e896bc2121619917bc323f5"
+    },
+    {
+      "path": "graphics/trainers/palettes/elite_four_sidney.pal",
+      "bytes": 207,
+      "sha256": "becdae7044025347fa15b7e62b7125e6382ce4a44566185cababbbe9271dc0f6"
+    },
+    {
+      "path": "graphics/trainers/front_pics/engineer_front_pic.png",
+      "bytes": 897,
+      "sha256": "dac2b5c785735958af6c96c9687aace57a0255ee13bd4a6ef55c830095eda6de"
+    },
+    {
+      "path": "graphics/trainers/palettes/engineer.pal",
+      "bytes": 213,
+      "sha256": "6698893dd0b3c179c77a471aec194fa2364b6a3656f4d62a15f6f53973428869"
+    },
+    {
+      "path": "graphics/trainers/front_pics/expert_f_front_pic.png",
+      "bytes": 670,
+      "sha256": "36ecbfbf870109b5ea6aa55301afc7ea62a0894600d753951a7fe575a760a2ba"
+    },
+    {
+      "path": "graphics/trainers/palettes/expert_f.pal",
+      "bytes": 209,
+      "sha256": "ec68f119a5d7f527a03eabeeed6aaaeb1208c4ca37c0c181267e4c5d362a94a4"
+    },
+    {
+      "path": "graphics/trainers/front_pics/expert_m_front_pic.png",
+      "bytes": 706,
+      "sha256": "f0f5331874bf68187c220f504ddf92b2ea5d3ce90f1c5e8626b0aea499132921"
+    },
+    {
+      "path": "graphics/trainers/palettes/expert_m.pal",
+      "bytes": 209,
+      "sha256": "ec68f119a5d7f527a03eabeeed6aaaeb1208c4ca37c0c181267e4c5d362a94a4"
+    },
+    {
+      "path": "graphics/trainers/front_pics/fisherman_front_pic.png",
+      "bytes": 841,
+      "sha256": "a401f48a32aaf05381ba17530312b985bd6f154709a3a5b8d93c65f2548a4075"
+    },
+    {
+      "path": "graphics/trainers/palettes/fisherman.pal",
+      "bytes": 210,
+      "sha256": "19ee0220f6bb2da2fbbe3baae2b99f49a4097b7429ff1730c74f34181ea85e64"
+    },
+    {
+      "path": "graphics/trainers/front_pics/gamer_front_pic.png",
+      "bytes": 754,
+      "sha256": "2f36f1521f48a067a92adeedc75f3c867e59b1312c28795928efda9f1e40ca08"
+    },
+    {
+      "path": "graphics/trainers/palettes/gamer.pal",
+      "bytes": 213,
+      "sha256": "b5148889dd437ba64c337d0a297db32f6fa3c79556d91e675168e019e377f45d"
+    },
+    {
+      "path": "graphics/trainers/front_pics/gentleman_front_pic.png",
+      "bytes": 691,
+      "sha256": "6c293ec4e38bd30711e757db385fd12dcfc27dabc87d8670fb877334385f3821"
+    },
+    {
+      "path": "graphics/trainers/palettes/gentleman.pal",
+      "bytes": 210,
+      "sha256": "7d8f4d672d1d5a4f146fcf56bebc2e42e5423a288ac1b0769d42757804bf2fc1"
+    },
+    {
+      "path": "graphics/trainers/front_pics/guitarist_front_pic.png",
+      "bytes": 765,
+      "sha256": "3ea93eefa6201c3b5f4189f1170d0d6d53ee623c45f9c2ffd60017e6e6794fb8"
+    },
+    {
+      "path": "graphics/trainers/palettes/guitarist.pal",
+      "bytes": 209,
+      "sha256": "cc59f386344336b793e3eac212613b8fe7562013fe9dfbdfe4722b4b9bebbdde"
+    },
+    {
+      "path": "graphics/trainers/front_pics/hex_maniac_front_pic.png",
+      "bytes": 719,
+      "sha256": "f017c92b1d96e3f386c3f44eda3a36f7005baf38a6bf7fcf853b5a0c60318f16"
+    },
+    {
+      "path": "graphics/trainers/palettes/hex_maniac.pal",
+      "bytes": 209,
+      "sha256": "2b09c3816aebfe2cc42c9b13724a1861c462def2d8022a337bdecd9e3194a105"
+    },
+    {
+      "path": "graphics/trainers/front_pics/hiker_front_pic.png",
+      "bytes": 939,
+      "sha256": "3d9dd9533f6727cf5616197614276b77d7eac80a859d80852ece15a24298dc7b"
+    },
+    {
+      "path": "graphics/trainers/palettes/hiker.pal",
+      "bytes": 213,
+      "sha256": "7498c3652f7abc358e49dad5e7ead63a31a3fd6dda3886d68cb79faf61245f48"
+    },
+    {
+      "path": "graphics/trainers/front_pics/interviewer_front_pic.png",
+      "bytes": 1032,
+      "sha256": "0e143a0bf82f777fbf59cca99e119edba2da08a20904bb2016b9cb4323a1705e"
+    },
+    {
+      "path": "graphics/trainers/palettes/interviewer.pal",
+      "bytes": 205,
+      "sha256": "e43548acb0ed533674adf89d6cd6b02c299c7defa34d95254382a73b7e706cc6"
+    },
+    {
+      "path": "graphics/trainers/front_pics/juggler_front_pic.png",
+      "bytes": 921,
+      "sha256": "9e784e92218b9f188a3fc34b340b9d0726f62556aaa94d66c70a528242057ae1"
+    },
+    {
+      "path": "graphics/trainers/palettes/juggler.pal",
+      "bytes": 211,
+      "sha256": "16b042634978af357dfc48cd3dfe987f899ca5aa7703b9441656d7555249be02"
+    },
+    {
+      "path": "graphics/trainers/front_pics/kindler_front_pic.png",
+      "bytes": 745,
+      "sha256": "d6e3001005eacef01afe9678c5416b6669ffcc21d15242e374814947a65f001b"
+    },
+    {
+      "path": "graphics/trainers/palettes/kindler.pal",
+      "bytes": 215,
+      "sha256": "e816ea8056c6ed55cf29c8d3cf4b4a10081f453421e91f028e5bb1c01592ee23"
+    },
+    {
+      "path": "graphics/trainers/front_pics/lady_front_pic.png",
+      "bytes": 717,
+      "sha256": "acd7a8266395dd33b444e352cdb063d4e1405628c1e7d324b8041be51795fb19"
+    },
+    {
+      "path": "graphics/trainers/palettes/lady.pal",
+      "bytes": 213,
+      "sha256": "b2a79cb5d2802222445021d4a1a398afe54abaf2675e685cafaff1b2d8771606"
+    },
+    {
+      "path": "graphics/trainers/front_pics/lass_front_pic.png",
+      "bytes": 662,
+      "sha256": "69e2ffea592401d14c1b1828a280b1bfff5f01be743a337a9659c6b00d30f342"
+    },
+    {
+      "path": "graphics/trainers/palettes/lass.pal",
+      "bytes": 208,
+      "sha256": "a5f7b55f06e3988a448424899b2532deeb941c5c601baea551207f863a07037c"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leader_blaine_front_pic.png",
+      "bytes": 849,
+      "sha256": "32f4bc7e2376297fcd23ed29c6060b9d18f1162bd007ab051ab8ca2b773dc310"
+    },
+    {
+      "path": "graphics/trainers/palettes/leader_blaine.pal",
+      "bytes": 211,
+      "sha256": "2137e5a5f93cd7fe0d11b36dda979cf2af7f80fd8033b5a09092908e3a3862af"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leader_brawly_front_pic.png",
+      "bytes": 799,
+      "sha256": "3202ac48b8d6dde7fa63f281f07cbc33179b622740d8ea5e1c76921df5001bd1"
+    },
+    {
+      "path": "graphics/trainers/palettes/leader_brawly.pal",
+      "bytes": 211,
+      "sha256": "d7fdf455890b8d36223c6eee1f9fac6270f2d9c3343c80d274b7b3656f6b1319"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leader_brock_front_pic.png",
+      "bytes": 713,
+      "sha256": "3972bbf25feefb2f254201dfd9f04064c631cfb25876f424af077600eceff7ea"
+    },
+    {
+      "path": "graphics/trainers/palettes/leader_brock.pal",
+      "bytes": 212,
+      "sha256": "64f6dca6ddd00181c935f8ea72c8f0b4868183bf48dbf32d67456d34ade5aeb4"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leader_erika_front_pic.png",
+      "bytes": 645,
+      "sha256": "0d11c7e56c527902d01c217212e91a2410d98be243030fcb3963774441b49ba6"
+    },
+    {
+      "path": "graphics/trainers/palettes/leader_erika.pal",
+      "bytes": 213,
+      "sha256": "9b6c87cc2b034ca59d240b98813bb8921c651e0851bd23f035c3ec8c28e54cae"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leader_flannery_front_pic.png",
+      "bytes": 770,
+      "sha256": "7e49748c8e0839541212724504246096f6a7f81b429b0fc9c49d7f1a7f38a480"
+    },
+    {
+      "path": "graphics/trainers/palettes/leader_flannery.pal",
+      "bytes": 210,
+      "sha256": "ecb76ebc26d85a1f9f89ccf00ec121d10cfb929392e01923780cca47b23cdf8b"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leader_giovanni_front_pic.png",
+      "bytes": 653,
+      "sha256": "c5859fac3adcc6c789434bfd52253f04958533dc07235ce751064eeef6b77409"
+    },
+    {
+      "path": "graphics/trainers/palettes/leader_giovanni.pal",
+      "bytes": 210,
+      "sha256": "b34860281cd66e13089d2dfb6fb5dd75ec9502f5b534427a6389430e011545cc"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leader_koga_front_pic.png",
+      "bytes": 726,
+      "sha256": "ff76be1f341d6827643a5dcf019c0b620105b373aa1692e23231d9cdc71a3e29"
+    },
+    {
+      "path": "graphics/trainers/palettes/leader_koga.pal",
+      "bytes": 209,
+      "sha256": "3464087c02aa57983d7a67f9e2e36fd8a6939629cefffec7aa995ec95abf21c3"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leader_lt_surge_front_pic.png",
+      "bytes": 770,
+      "sha256": "8146442d7c2cde6abd2c9ac317d0fd5249db7fdd68925f1a0404c896523a4843"
+    },
+    {
+      "path": "graphics/trainers/palettes/leader_lt_surge.pal",
+      "bytes": 207,
+      "sha256": "c655e2c1ae0eb7edf339dba642c071cc94445c061f5f9941f361aa1cd3eda736"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leader_misty_front_pic.png",
+      "bytes": 659,
+      "sha256": "d05c808ba42fbcb036c3e2789d3876d7ca1c5f3733aeb71cc596a2a42a59a77b"
+    },
+    {
+      "path": "graphics/trainers/palettes/leader_misty.pal",
+      "bytes": 209,
+      "sha256": "83b2ca49ffec5c048dcf5b01a01a154872150dca68c693585dc6c62f1b1ede62"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leader_norman_front_pic.png",
+      "bytes": 692,
+      "sha256": "89dc293e389191a2f38679a6a08e82f8b1407b2f94d835c56cb5447fbce18be0"
+    },
+    {
+      "path": "graphics/trainers/palettes/leader_norman.pal",
+      "bytes": 209,
+      "sha256": "6a955bd49d995d018260d8517b985496fb4f149ff4c6e4882129269c04cbcb29"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leader_roxanne_front_pic.png",
+      "bytes": 631,
+      "sha256": "23d2d27488b1181bc343a2e66ae8e604ba1f0a02c910e7d62820ea05647459c0"
+    },
+    {
+      "path": "graphics/trainers/palettes/leader_roxanne.pal",
+      "bytes": 212,
+      "sha256": "e868afef4b8ec0adf689aa212897cb701f79d4d21e60163311304a7877d64094"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leader_sabrina_front_pic.png",
+      "bytes": 703,
+      "sha256": "10ab8f1a43886c45d489f13a0de6f1f7e91aa11a82d440d7d9a7ecb0cbd2967b"
+    },
+    {
+      "path": "graphics/trainers/palettes/leader_sabrina.pal",
+      "bytes": 218,
+      "sha256": "a95eff3ef36314b005bce549b2c919096a2825a3302aba8b6e6f0471acd712e2"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leader_tate_and_liza_front_pic.png",
+      "bytes": 936,
+      "sha256": "f965d2d1ef55ecde6c69ac837df9004f0873720c24e70923f46530fd868be048"
+    },
+    {
+      "path": "graphics/trainers/palettes/leader_tate_and_liza.pal",
+      "bytes": 207,
+      "sha256": "e04cee0efe2793eee878c2e498ac29d5998405bb282799e8c64e94cb56d2257e"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leader_wallace_front_pic.png",
+      "bytes": 791,
+      "sha256": "04f37d53753eeac1fcf2b630aaa871dffb2b3abb93858750662088ad6a40ad98"
+    },
+    {
+      "path": "graphics/trainers/palettes/leader_wallace.pal",
+      "bytes": 210,
+      "sha256": "30de697ff540d6dda1b942a74315f06c2ba24151d773d310eeccc01c272eaee7"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leader_wattson_front_pic.png",
+      "bytes": 720,
+      "sha256": "de0a667cf2afa7cc534f92eb0e2812e6f1a803302a49081f9261e4c15b4905ad"
+    },
+    {
+      "path": "graphics/trainers/palettes/leader_wattson.pal",
+      "bytes": 210,
+      "sha256": "1a334acf67bc96fe5230269f72f623a24ec30eecc1dfbb6fa97d052e0f1c046f"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leader_winona_front_pic.png",
+      "bytes": 784,
+      "sha256": "57686dcb8b325bb1166ea4f272ee4047c6897cf772569aa522769c818b336094"
+    },
+    {
+      "path": "graphics/trainers/palettes/leader_winona.pal",
+      "bytes": 212,
+      "sha256": "0a8a690ef5225ab71ca08e1995bac65a3eb87d8d14394f002c06fb553b43fbe6"
+    },
+    {
+      "path": "graphics/trainers/front_pics/leaf_front_pic.png",
+      "bytes": 722,
+      "sha256": "54dc10d0408c2e064b4f192891a32e499dafa611875f875ba41f51ad45deec71"
+    },
+    {
+      "path": "graphics/trainers/palettes/leaf.pal",
+      "bytes": 209,
+      "sha256": "7ba1dc744566262c0488d9f7bc3853be67171d504d44f6e08e80932b923343fd"
+    },
+    {
+      "path": "graphics/trainers/front_pics/magma_admin_f_front_pic.png",
+      "bytes": 782,
+      "sha256": "0be36e8a4de54916a52d16b325d39b5fa36812d2ff36d77b78ce7c1722497950"
+    },
+    {
+      "path": "graphics/trainers/palettes/magma_admin_f.pal",
+      "bytes": 204,
+      "sha256": "6078c85a5fd06ec636bf5b37d45860917c16099afc3d10a90c4f5d821fe005b0"
+    },
+    {
+      "path": "graphics/trainers/front_pics/magma_admin_m_front_pic.png",
+      "bytes": 841,
+      "sha256": "ef7ca95bfba7c0f01480aa4d692688d8d8ec839c657c7218321ed34386171834"
+    },
+    {
+      "path": "graphics/trainers/palettes/magma_admin_m.pal",
+      "bytes": 204,
+      "sha256": "6078c85a5fd06ec636bf5b37d45860917c16099afc3d10a90c4f5d821fe005b0"
+    },
+    {
+      "path": "graphics/trainers/front_pics/magma_grunt_f_front_pic.png",
+      "bytes": 789,
+      "sha256": "f99daec689863489ec5a2470a4123db96a13daa456e4db1c16a790f253f455cf"
+    },
+    {
+      "path": "graphics/trainers/palettes/magma_grunt_f.pal",
+      "bytes": 204,
+      "sha256": "6078c85a5fd06ec636bf5b37d45860917c16099afc3d10a90c4f5d821fe005b0"
+    },
+    {
+      "path": "graphics/trainers/front_pics/magma_grunt_m_front_pic.png",
+      "bytes": 751,
+      "sha256": "162d5f7edeebaad163dbf4179902f531d480a228b8433965417667120fa95c79"
+    },
+    {
+      "path": "graphics/trainers/palettes/magma_grunt_m.pal",
+      "bytes": 204,
+      "sha256": "6078c85a5fd06ec636bf5b37d45860917c16099afc3d10a90c4f5d821fe005b0"
+    },
+    {
+      "path": "graphics/trainers/front_pics/magma_leader_maxie_front_pic.png",
+      "bytes": 649,
+      "sha256": "8819bccbaf61bf162087fd2d117e374a2d63ab9334471ce7ba3ecc91089fccb3"
+    },
+    {
+      "path": "graphics/trainers/palettes/magma_leader_maxie.pal",
+      "bytes": 205,
+      "sha256": "7e9a0e3f8ac0dfcffa562e8c223b9bf818bd28e72b7fc6f9e84e80c3a6a28360"
+    },
+    {
+      "path": "graphics/trainers/front_pics/ninja_boy_front_pic.png",
+      "bytes": 632,
+      "sha256": "3e66516179cd766db84c696d8567eb08f224de1a243fa5537aefe0c4ca84276d"
+    },
+    {
+      "path": "graphics/trainers/palettes/ninja_boy.pal",
+      "bytes": 208,
+      "sha256": "ddac61c911e54cc63bd4606939ab4b793c2f28c9afa4c2f3cd438c85d9fe603e"
+    },
+    {
+      "path": "graphics/trainers/front_pics/old_couple_front_pic.png",
+      "bytes": 1097,
+      "sha256": "fc4eb26a126b067d2ccb27d64b1aa23393e1bcc37eef88033da8b843dbb7357e"
+    },
+    {
+      "path": "graphics/trainers/palettes/old_couple.pal",
+      "bytes": 209,
+      "sha256": "ec68f119a5d7f527a03eabeeed6aaaeb1208c4ca37c0c181267e4c5d362a94a4"
+    },
+    {
+      "path": "graphics/trainers/front_pics/painter_front_pic.png",
+      "bytes": 630,
+      "sha256": "7b9e54d0e62c20e400fedac908cbda79012a3fedce6821efd82defffb8e5547f"
+    },
+    {
+      "path": "graphics/trainers/palettes/painter.pal",
+      "bytes": 207,
+      "sha256": "6ccc2f41bf3f0f3466a780e1e42bf3a8d6c8bde9dee359e5183654b56d0c3234"
+    },
+    {
+      "path": "graphics/trainers/front_pics/parasol_lady_front_pic.png",
+      "bytes": 710,
+      "sha256": "6008de72d7ae5a988cddaa6edb8b66cd8802610435211d7c89d4e0054cc00bf1"
+    },
+    {
+      "path": "graphics/trainers/palettes/parasol_lady.pal",
+      "bytes": 207,
+      "sha256": "598cdd75a6030baa41ca7c6befd253d7cbb498040646354bb2efa5db73c50cd2"
+    },
+    {
+      "path": "graphics/trainers/front_pics/picnicker_front_pic.png",
+      "bytes": 626,
+      "sha256": "14239b7899f3ed92405448ee9b1377d98633d294ea4205f7ac20ca6758fceb0b"
+    },
+    {
+      "path": "graphics/trainers/palettes/picnicker.pal",
+      "bytes": 211,
+      "sha256": "4031dad99855f04f2c22aed17db30389052239441203f3da551e6698b50994e2"
+    },
+    {
+      "path": "graphics/trainers/front_pics/pokefan_f_front_pic.png",
+      "bytes": 849,
+      "sha256": "26e3a65acb4bea71c47d0d68d8f891f1c493e2227767158281b4a89ea135b459"
+    },
+    {
+      "path": "graphics/trainers/palettes/pokefan_f.pal",
+      "bytes": 205,
+      "sha256": "0df54d7e373fb902881ed476174dadc4e924965cf3c1768d2ce7a53be6470560"
+    },
+    {
+      "path": "graphics/trainers/front_pics/pokefan_m_front_pic.png",
+      "bytes": 786,
+      "sha256": "60b1e0d35dee9b94dc893ea63831820e31527654339d84842fa724a3db8aacde"
+    },
+    {
+      "path": "graphics/trainers/palettes/pokefan_m.pal",
+      "bytes": 208,
+      "sha256": "97a228e7aedb5fbfdf9ac672da55ad322f8c30d7ea11812c3f4390aef359d2ea"
+    },
+    {
+      "path": "graphics/trainers/front_pics/pokemaniac_front_pic.png",
+      "bytes": 821,
+      "sha256": "edf55aa598cca80b928327cc7a05eee78774ca6c8584972025c1ae1c77f1ff0b"
+    },
+    {
+      "path": "graphics/trainers/palettes/pokemaniac.pal",
+      "bytes": 211,
+      "sha256": "6184b170c80737a86f175e7df7e0faa0bdf926f4d7df2505be3068376da40ab9"
+    },
+    {
+      "path": "graphics/trainers/front_pics/pokemon_breeder_front_pic.png",
+      "bytes": 699,
+      "sha256": "e2e9b86dfce37d0d986c0c36f20c99ddbac777b3348e915318c9ae053091b1e4"
+    },
+    {
+      "path": "graphics/trainers/palettes/pokemon_breeder.pal",
+      "bytes": 211,
+      "sha256": "fc544cf035508e1e06337f1118b332d18040b3c87ad37db5d26d2e951b51c8a9"
+    },
+    {
+      "path": "graphics/trainers/front_pics/pokemon_ranger_f_front_pic.png",
+      "bytes": 709,
+      "sha256": "285e6c27b03a83a75f05ceb155caa0a9915ad998c946d6f5c717e70b4f4768da"
+    },
+    {
+      "path": "graphics/trainers/palettes/pokemon_ranger_f.pal",
+      "bytes": 209,
+      "sha256": "0715557b1397aca0fd28750ec830c37c200ffff691d700819cf08d2ea22f0581"
+    },
+    {
+      "path": "graphics/trainers/front_pics/pokemon_ranger_m_front_pic.png",
+      "bytes": 746,
+      "sha256": "aaccd299ea90bb223678adc5d2e66e9d5fb92b6e61e4722a124726d386bc858d"
+    },
+    {
+      "path": "graphics/trainers/palettes/pokemon_ranger_m.pal",
+      "bytes": 209,
+      "sha256": "0715557b1397aca0fd28750ec830c37c200ffff691d700819cf08d2ea22f0581"
+    },
+    {
+      "path": "graphics/trainers/front_pics/professor_oak_front_pic.png",
+      "bytes": 761,
+      "sha256": "d4472ea06cc41f9c23eb730c5caca4380faa7706e70cdb968b137157f74c2da6"
+    },
+    {
+      "path": "graphics/trainers/palettes/professor_oak.pal",
+      "bytes": 215,
+      "sha256": "a74feafacd643b982c6e592f3f64a684049651ed840ded807a91ff21682d874f"
+    },
+    {
+      "path": "graphics/trainers/front_pics/psychic_f_front_pic.png",
+      "bytes": 811,
+      "sha256": "ea468752843d4be3df11942c856c4e2710ca48f8f3653c173e6314e895d91f9b"
+    },
+    {
+      "path": "graphics/trainers/palettes/psychic_f.pal",
+      "bytes": 212,
+      "sha256": "e047db27fc736d2c67c1667a9140e297c9bb6570aa43b43ac4fb7965d2da2739"
+    },
+    {
+      "path": "graphics/trainers/front_pics/psychic_m_front_pic.png",
+      "bytes": 754,
+      "sha256": "20aab3bb1b95d1f694b82e0926836e1c738a27742e164f511d58042b04d2238a"
+    },
+    {
+      "path": "graphics/trainers/palettes/psychic_m.pal",
+      "bytes": 212,
+      "sha256": "e047db27fc736d2c67c1667a9140e297c9bb6570aa43b43ac4fb7965d2da2739"
+    },
+    {
+      "path": "graphics/trainers/front_pics/red_front_pic.png",
+      "bytes": 691,
+      "sha256": "4442795842373b5045041f7207619799160edcc9e0124e19996e46401ed149f0"
+    },
+    {
+      "path": "graphics/trainers/palettes/red.pal",
+      "bytes": 209,
+      "sha256": "7ba1dc744566262c0488d9f7bc3853be67171d504d44f6e08e80932b923343fd"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rich_boy_front_pic.png",
+      "bytes": 580,
+      "sha256": "8b31cfab1b7b06d9ee8d1d3323c61863289f4d835464ed80056687f8bca030a1"
+    },
+    {
+      "path": "graphics/trainers/palettes/rich_boy.pal",
+      "bytes": 207,
+      "sha256": "5ff84de0ace2f636e095e494adeb6464c2fe74c2bce842e92bb3723fc74e1dea"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rival_early_front_pic.png",
+      "bytes": 598,
+      "sha256": "424526f6e14152c89d4bf45f527f02b4b73802d716e2b23bba80ae124a9fd137"
+    },
+    {
+      "path": "graphics/trainers/palettes/rival_early.pal",
+      "bytes": 211,
+      "sha256": "91ae16535812d2a4f4612185be4d6975cf7034f7d7d9f486331a57340b1f58de"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rival_late_front_pic.png",
+      "bytes": 646,
+      "sha256": "d93fbdd519ad959f6f24201567e04748d37d9095b366eacb9039f521ef4dba5a"
+    },
+    {
+      "path": "graphics/trainers/palettes/rival_late.pal",
+      "bytes": 211,
+      "sha256": "91ae16535812d2a4f4612185be4d6975cf7034f7d7d9f486331a57340b1f58de"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rocker_front_pic.png",
+      "bytes": 953,
+      "sha256": "2fac2e7a42704b85388d3c30afa159a945888984c6a81891e5391472b1b1fe7f"
+    },
+    {
+      "path": "graphics/trainers/palettes/rocker.pal",
+      "bytes": 212,
+      "sha256": "31afa0f50bd1343498f010570dcd77e10408e927527297432fcb1542797fee23"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rocket_grunt_f_front_pic.png",
+      "bytes": 675,
+      "sha256": "247224708d6b29c31fb7cfebbcc2321f5512ed2ef638175f4237eead8ef82b52"
+    },
+    {
+      "path": "graphics/trainers/palettes/rocket_grunt_f.pal",
+      "bytes": 210,
+      "sha256": "4fcb2655c4780b621793d69b39e46263e6d41d6e7d90f7f8575a67bc3494c9c7"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rocket_grunt_m_front_pic.png",
+      "bytes": 673,
+      "sha256": "a608eae43c47031e25af52e3bf238814b65258bf7e7b9a38053edee188a43d04"
+    },
+    {
+      "path": "graphics/trainers/palettes/rocket_grunt_m.pal",
+      "bytes": 210,
+      "sha256": "4fcb2655c4780b621793d69b39e46263e6d41d6e7d90f7f8575a67bc3494c9c7"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_aroma_lady_front_pic.png",
+      "bytes": 619,
+      "sha256": "58f104514bae0e741cc9568a3272164ca04dbc7406dac52a26d484f1d9f3d3e6"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_aroma_lady.pal",
+      "bytes": 212,
+      "sha256": "3ac9d38fe56e5d3b65941c064d4ca2de6beee894a6318df31c52a4a3d0abc660"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_beauty_front_pic.png",
+      "bytes": 662,
+      "sha256": "b4488ef26c605308d2af793f038c1767c16d73556997c0b366de1052959d7bb5"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_beauty.pal",
+      "bytes": 209,
+      "sha256": "c6e7adff424a6be0dd6a1c7465c854afaf7c1670a3cc3106be059675e9c389ac"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_bird_keeper_front_pic.png",
+      "bytes": 698,
+      "sha256": "70cec658bd63256f9629db6ea12417979ec3d4e7f9167be9ecf8ce7a80fd686a"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_bird_keeper.pal",
+      "bytes": 206,
+      "sha256": "68a0663bdbf25737903f860408635b7b9024d71c63112d6e27b3c2587a5a51d4"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_black_belt_front_pic.png",
+      "bytes": 735,
+      "sha256": "0c11a9c716648a8a4c8d790a61afd47e2c514e32904cc08dc8572af48d2f2c43"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_black_belt.pal",
+      "bytes": 208,
+      "sha256": "532e604fa46a398aabc8e9f754ca315d73fecb54e6009c57e55f74cd6fb7e4fe"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_bug_catcher_front_pic.png",
+      "bytes": 682,
+      "sha256": "9ea5366083f1f04334fe97354ff946da2f03019394847aba066e9969f470d4c3"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_bug_catcher.pal",
+      "bytes": 212,
+      "sha256": "cce242d1c19387be49de2e350b7a2205f1f86bb5f6ba66dfd1bd5e43a9e7ffbc"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_camper_front_pic.png",
+      "bytes": 629,
+      "sha256": "5f2e08ebe006e252bf30eb92db521d5e02abbec2cbe72dae8b198395f08334fe"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_camper.pal",
+      "bytes": 206,
+      "sha256": "155386d005f4dde323a72f195201fedb974ca4700e5d67482ac09ad9cb406e34"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_cool_trainer_f_front_pic.png",
+      "bytes": 681,
+      "sha256": "96364d324925244106ea4a5427f342561d843dba5f6a955041c07462be130e00"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_cool_trainer_f.pal",
+      "bytes": 210,
+      "sha256": "6e5adac6ca17233b54bc4cb3ff361215af174ac095b43a6dc83acc829da48316"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_cool_trainer_m_front_pic.png",
+      "bytes": 627,
+      "sha256": "53b8ebdce59c249c87fbb0829628d613a0e43a8fef054d4506444f7bde271113"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_cool_trainer_m.pal",
+      "bytes": 209,
+      "sha256": "c163d0ad8290c4458a2c109885d5426e0d86e42de930c63c3f01b5bf020af99d"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_fisherman_front_pic.png",
+      "bytes": 889,
+      "sha256": "f9f5fd8d35601c078480dd94d2a10e2b29440aa698c38523ee6ef49f13675048"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_fisherman.pal",
+      "bytes": 208,
+      "sha256": "ae40ff70797abb1cd4dfb8291d3e2d6dd3e4bbe420ffad984d7cdd82769c784d"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_gentleman_front_pic.png",
+      "bytes": 647,
+      "sha256": "f550da0379a451490275d043525aa769afe56242f147fccea0421b6af7017518"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_gentleman.pal",
+      "bytes": 210,
+      "sha256": "0695aee5ed25d0fde2fef1432342f76313aa33a5353dbf678b2c97a360b7d998"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_hiker_front_pic.png",
+      "bytes": 952,
+      "sha256": "5f27a6416e5bd2f5c27fc9b8c3297ccaa2d7a3d59f27ec3a9116e4aefbac3097"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_hiker.pal",
+      "bytes": 211,
+      "sha256": "6a75f62acfe9679612852d661ddb8863937bc58ab68fb989fd92ef7b2d10b62a"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_lady_front_pic.png",
+      "bytes": 825,
+      "sha256": "c490ef9c0a40a6720d74522cb99ff543c879d9c39e2917710812a4e1112e309f"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_lady.pal",
+      "bytes": 215,
+      "sha256": "2deb427f7a749a6cba9182e452992d03030dbe553431a16452870446b4d724cf"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_lass_front_pic.png",
+      "bytes": 617,
+      "sha256": "06203a877f9a19d94f31b85c5c287a10dbb3c327888c10686bee03ebf95e9081"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_lass.pal",
+      "bytes": 206,
+      "sha256": "8c72e7710e3f64b54717be048e51538434bfe526b99794f7ad281b99ba6cb0fd"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_picnicker_front_pic.png",
+      "bytes": 633,
+      "sha256": "34c267770f157830720e65085a37ea07258bd3e56af76b6225fd935c11903998"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_picnicker.pal",
+      "bytes": 206,
+      "sha256": "3b62f500dd5251a85e6546af009f1852b83aa952e82eaa0ae1d41965a1a4a57b"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_pokemaniac_front_pic.png",
+      "bytes": 793,
+      "sha256": "6243d708ae787744521c6cfc5f86ad8c8ed4d3aad6789f24013f389003d2afb8"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_pokemaniac.pal",
+      "bytes": 208,
+      "sha256": "57cef2657d00abc80112b6f992c70fb399fea2bd254f08f6d213766009cac3a4"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_pokemon_breeder_f_front_pic.png",
+      "bytes": 742,
+      "sha256": "b4d2316b38b1fe679a364210509d92d6766efb53e34857cfd67c772bcda6c8bc"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_pokemon_breeder_f.pal",
+      "bytes": 208,
+      "sha256": "350dcda161be455e09296cee19b42d9dc471de0f7fe3f7a84db5ab0392a6f5cc"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_pokemon_breeder_m_front_pic.png",
+      "bytes": 709,
+      "sha256": "397f466e439f5895f71b9eed27d18e62c19806e4cc849e865b65e25402765120"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_pokemon_breeder_m.pal",
+      "bytes": 208,
+      "sha256": "37b5c0317d20c706dc0d3d2d4455ae5af257683afc89054196b6255ae6d09391"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_pokemon_ranger_f_front_pic.png",
+      "bytes": 710,
+      "sha256": "57f4c1f97788e06e6af92d31afef568b7ff0225eaa2c0fd7f2a954ea898a4b80"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_pokemon_ranger_f.pal",
+      "bytes": 206,
+      "sha256": "a0d86e7fa2eb0f9dbe6677c9e5d734b9c6e958d39a07ba1a85ebf32218de2b86"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_pokemon_ranger_m_front_pic.png",
+      "bytes": 709,
+      "sha256": "e7be81fda77b3f156ee6c9552286940bd80463dd337f9d85abb599539ec00b38"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_pokemon_ranger_m.pal",
+      "bytes": 207,
+      "sha256": "b956b1dbab50e9bef9cb584cf86754029f017aca94befef9b21cab443639c865"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_psychic_f_front_pic.png",
+      "bytes": 668,
+      "sha256": "90018e603e63e6122999ea8af5de72dc9bc0e49e30d215728c207b847c2e8204"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_psychic_f.pal",
+      "bytes": 208,
+      "sha256": "9d3c7f248dd5636ba570893b83d6ebd9fc7e7fc737316acabb8c1b29e975aa62"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_psychic_m_front_pic.png",
+      "bytes": 690,
+      "sha256": "16f13246b0738f419fe44bdd603a956054322db45a15dd2ec109d9eb52a73305"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_psychic_m.pal",
+      "bytes": 205,
+      "sha256": "e3e1a3d20f65818b0b17495c025ac39063632b98dfedefe92f94327dc59a3c24"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_ruin_maniac_front_pic.png",
+      "bytes": 782,
+      "sha256": "13b9bbe902b51dd31cc9e02f85f66bffd1ca4f29646860bfdaa2fd5aa7054ab6"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_ruin_maniac.pal",
+      "bytes": 217,
+      "sha256": "c548f4c7b9031d345a61add2d9c0328350f4bf6931819655a31fa72d9ffc3136"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_sailor_front_pic.png",
+      "bytes": 801,
+      "sha256": "c160321961779feef641d99503a041587f6c1f593fe6450e4164b1a2425f6228"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_sailor.pal",
+      "bytes": 210,
+      "sha256": "025f5c03b7339a4f7cf4fad66a35f69fc369151aca26275307c11c2407d695e6"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_sis_and_bro_front_pic.png",
+      "bytes": 934,
+      "sha256": "33da5d9d7a6cd1b13e01aa43962efba542adcefd873468bc25bc032057d83881"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_sis_and_bro.pal",
+      "bytes": 207,
+      "sha256": "ee51b180031dfe546a78d0d964e0c150c1da73954110dec8ce51b59c435859e2"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_swimmer_f_front_pic.png",
+      "bytes": 617,
+      "sha256": "01533ee7e4ea2bd05a9566f159ff0e25c973d06dd86a12d0333852f483809548"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_swimmer_f.pal",
+      "bytes": 207,
+      "sha256": "ee51b180031dfe546a78d0d964e0c150c1da73954110dec8ce51b59c435859e2"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_swimmer_m_front_pic.png",
+      "bytes": 584,
+      "sha256": "9eaa5c2ec7fe05f65de9b0775d588509fd1598342f25a10c6fbde8b3853ca58c"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_swimmer_m.pal",
+      "bytes": 207,
+      "sha256": "4e97a0e493aa59ad39e13f4bf8262a34d4b760ffaff60ffbb8c666516e666cc2"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_tuber_f_front_pic.png",
+      "bytes": 557,
+      "sha256": "3695357dcfc745cadfb508c35af1472cc928cce6c7a633416cca7c222b88007c"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_tuber_f.pal",
+      "bytes": 209,
+      "sha256": "bd5ee0121bcb72ddb9323125e3ee78d57d71efcbc978bcdef21ac5b2305454a8"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_twins_front_pic.png",
+      "bytes": 829,
+      "sha256": "c1c047fe41fe91e277257d26d5ffca19f6f961eb028f0868463c626e7d8be254"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_twins.pal",
+      "bytes": 209,
+      "sha256": "201152016ad2185ef3e48b3d485a9e0d3b0807336a3d0f57d484910f497b2ed5"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_young_couple_front_pic.png",
+      "bytes": 805,
+      "sha256": "0df8adc478178e57a3da60bf1e79eb9add11bf02e93b6cec4730e75b5b285c23"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_young_couple.pal",
+      "bytes": 208,
+      "sha256": "795ea7ae141ab2a209f514adc0f8dc50b01cb1465b235e6325e8667263856ebb"
+    },
+    {
+      "path": "graphics/trainers/front_pics/rs_youngster_front_pic.png",
+      "bytes": 564,
+      "sha256": "97d89133554b538953d65f806da5d0dc9ef3d07d6bb150b743c321171f756f88"
+    },
+    {
+      "path": "graphics/trainers/palettes/rs_youngster.pal",
+      "bytes": 208,
+      "sha256": "25b80e4f311cf91c3b5142db24a426a1999007b77450b4621574c217bc612faa"
+    },
+    {
+      "path": "graphics/trainers/front_pics/ruby_sapphire_brendan_front_pic.png",
+      "bytes": 688,
+      "sha256": "ce15a7cfa7bc3f4fe6525f04fcbf976e3f84760dd7adf7e7585cda77788666af"
+    },
+    {
+      "path": "graphics/trainers/palettes/ruby_sapphire_brendan.pal",
+      "bytes": 206,
+      "sha256": "e9901aba6978363f0ee7a16afdcfdee61ed9fd7d3151e3960eab505c036f7f65"
+    },
+    {
+      "path": "graphics/trainers/front_pics/ruby_sapphire_may_front_pic.png",
+      "bytes": 683,
+      "sha256": "ad3ac42fc4ce7db87c4496e4dae31d5597dc9c6ba1422085966252357e6c72ca"
+    },
+    {
+      "path": "graphics/trainers/palettes/ruby_sapphire_may.pal",
+      "bytes": 205,
+      "sha256": "cac95285726c6a200ba974c8cc9334454ec04877330a40c0fc6ec37553b2c7d6"
+    },
+    {
+      "path": "graphics/trainers/front_pics/ruin_maniac_front_pic.png",
+      "bytes": 870,
+      "sha256": "c252eb91e3a07bdfd8ac85650aeed31076e178d422d9e87e70656e007ac3deea"
+    },
+    {
+      "path": "graphics/trainers/palettes/ruin_maniac.pal",
+      "bytes": 212,
+      "sha256": "de4465eecceb98c395a3d5d74ab35a4fe3dfa8f3af77f3f3f2380d4ced471b80"
+    },
+    {
+      "path": "graphics/trainers/front_pics/running_triathlete_f_front_pic.png",
+      "bytes": 585,
+      "sha256": "8c502b1557c542ea799add10574785aabf587a2c034875cd1389c77de08472f9"
+    },
+    {
+      "path": "graphics/trainers/palettes/running_triathlete_f.pal",
+      "bytes": 203,
+      "sha256": "501b558aa58bd1678af44f951dd54725e98d9caae0d48aa91e0cff39b90ff95b"
+    },
+    {
+      "path": "graphics/trainers/front_pics/running_triathlete_m_front_pic.png",
+      "bytes": 586,
+      "sha256": "38d3457c4974ea56edc027e6c8a03f493499a4fd03770689f02c9bf92b8a37ef"
+    },
+    {
+      "path": "graphics/trainers/palettes/running_triathlete_m.pal",
+      "bytes": 204,
+      "sha256": "9c0d3e2cb79b60a55b182ec3836a1ae416cdacc689e5f8f3150e28186608908b"
+    },
+    {
+      "path": "graphics/trainers/front_pics/sailor_front_pic.png",
+      "bytes": 685,
+      "sha256": "975f66fcf50ac654db7cabca35242c3defd65fc9f67ad24b18bca1f6ad3ea3f9"
+    },
+    {
+      "path": "graphics/trainers/palettes/sailor.pal",
+      "bytes": 209,
+      "sha256": "57cddb8b6ecede21d2a518d2454af3d9b230f1c63bc365a518508b7a76ee141f"
+    },
+    {
+      "path": "graphics/trainers/front_pics/school_kid_f_front_pic.png",
+      "bytes": 548,
+      "sha256": "9361985712db647ab587b8c0ec47d12b707ee779faadf85e2e024c6abd270045"
+    },
+    {
+      "path": "graphics/trainers/palettes/school_kid_f.pal",
+      "bytes": 211,
+      "sha256": "58c316352315f5bf534855bf929aec2e7d2e13409cee67f9fe2f243e2151d073"
+    },
+    {
+      "path": "graphics/trainers/front_pics/school_kid_m_front_pic.png",
+      "bytes": 606,
+      "sha256": "f14ec7c1f2c8e43b4e0dbcad828247e036fd42521aaae948193207a37a5d6430"
+    },
+    {
+      "path": "graphics/trainers/palettes/school_kid_m.pal",
+      "bytes": 211,
+      "sha256": "f2a6634a24ab8952808544d00fac78b67e0f37ae795ad9e838e520678a64ed49"
+    },
+    {
+      "path": "graphics/trainers/front_pics/scientist_front_pic.png",
+      "bytes": 866,
+      "sha256": "b4f3a6f097037dce237c3f2b88a473f47404e4705f28020790eadf444214737a"
+    },
+    {
+      "path": "graphics/trainers/palettes/scientist.pal",
+      "bytes": 213,
+      "sha256": "292e55e15d7d0f72d6bf7db77ba89f1924f2ac8ed12d59418cb51b222efe4b1d"
+    },
+    {
+      "path": "graphics/trainers/front_pics/sis_and_bro_front_pic.png",
+      "bytes": 958,
+      "sha256": "e211b21f2157ed324e08e25c497e654ac30ad4d0c592af49ca6900925f6ae09a"
+    },
+    {
+      "path": "graphics/trainers/palettes/sis_and_bro.pal",
+      "bytes": 213,
+      "sha256": "d2ebaf35d75683a00bfdb1a63da1a30a4aec92e351a3f1f7f92c8acbc17109e0"
+    },
+    {
+      "path": "graphics/trainers/front_pics/sr_and_jr_front_pic.png",
+      "bytes": 1005,
+      "sha256": "0788432ca89ee9c913a96ca23b2235c3dce84188bcabb259d967c20f121316bc"
+    },
+    {
+      "path": "graphics/trainers/palettes/sr_and_jr.pal",
+      "bytes": 203,
+      "sha256": "5c0d7f29c5a951221a8ea27fed576f804500abf54128dd6d6a17d60ed491fda1"
+    },
+    {
+      "path": "graphics/trainers/front_pics/super_nerd_front_pic.png",
+      "bytes": 672,
+      "sha256": "4440978cb7a157aa403cf3f9d10e58238a60b8db3f42829623fdbe39c780f5e8"
+    },
+    {
+      "path": "graphics/trainers/palettes/super_nerd.pal",
+      "bytes": 207,
+      "sha256": "0b86c6e754c3c8d147b4c1111b8f6f4fc4a4ba1c636fe10f89c0060df6b606fc"
+    },
+    {
+      "path": "graphics/trainers/front_pics/swimmer_f_front_pic.png",
+      "bytes": 646,
+      "sha256": "b0e9c6490586435b3e0df2720f15b480c8a67b283bcea24861f333d11efae887"
+    },
+    {
+      "path": "graphics/trainers/palettes/swimmer_f.pal",
+      "bytes": 215,
+      "sha256": "0d61dddd105ac5e3188194900edd78259b55d643bb551ff4c22a5bb7c2b62a23"
+    },
+    {
+      "path": "graphics/trainers/front_pics/swimmer_m_front_pic.png",
+      "bytes": 602,
+      "sha256": "5ccbf8e4e1c7f8fb9adcfd82b58b50ebb447590c644f134cec31aa5af3857a9e"
+    },
+    {
+      "path": "graphics/trainers/palettes/swimmer_m.pal",
+      "bytes": 218,
+      "sha256": "1fd28d285cc90ed8cd938dac9b16c60d5e518dd0f53c289b8a70e38987336114"
+    },
+    {
+      "path": "graphics/trainers/front_pics/swimming_triathlete_f_front_pic.png",
+      "bytes": 624,
+      "sha256": "1545e7a8a8dacbbd2707ff9fde223975cbc7ebddea276713df8ee6e2e03e72b9"
+    },
+    {
+      "path": "graphics/trainers/palettes/swimming_triathlete_f.pal",
+      "bytes": 203,
+      "sha256": "501b558aa58bd1678af44f951dd54725e98d9caae0d48aa91e0cff39b90ff95b"
+    },
+    {
+      "path": "graphics/trainers/front_pics/swimming_triathlete_m_front_pic.png",
+      "bytes": 675,
+      "sha256": "15acdf46ad6ba8762f8df24e0a771a5945f7bb2b45cf41ed784fe1a202eb3175"
+    },
+    {
+      "path": "graphics/trainers/palettes/swimming_triathlete_m.pal",
+      "bytes": 203,
+      "sha256": "501b558aa58bd1678af44f951dd54725e98d9caae0d48aa91e0cff39b90ff95b"
+    },
+    {
+      "path": "graphics/trainers/front_pics/tamer_front_pic.png",
+      "bytes": 848,
+      "sha256": "800ca2c3847446d988bf6d0c194856f25f94b5b83933a5bb5cdc7653c42c240b"
+    },
+    {
+      "path": "graphics/trainers/palettes/tamer.pal",
+      "bytes": 210,
+      "sha256": "33fc5fc5e91dc8f06d03156ccf4d4ededfff3bd8dd7fed98e8c69441a01a98d8"
+    },
+    {
+      "path": "graphics/trainers/front_pics/tuber_f_front_pic.png",
+      "bytes": 651,
+      "sha256": "147db3a253719e7a0d15557a8c725fe5961023bf8d1e72edd6b31b0a9f1668c7"
+    },
+    {
+      "path": "graphics/trainers/palettes/tuber_f.pal",
+      "bytes": 211,
+      "sha256": "81f9609e17dccce225b6cb651a2294477d0bec63a1163a9ef6b1f93cb6265d0f"
+    },
+    {
+      "path": "graphics/trainers/front_pics/tuber_m_front_pic.png",
+      "bytes": 548,
+      "sha256": "90a920ec767992960c939316610a94e53bd16426fc2b69d017ba88401ff81f40"
+    },
+    {
+      "path": "graphics/trainers/palettes/tuber_m.pal",
+      "bytes": 209,
+      "sha256": "bd5ee0121bcb72ddb9323125e3ee78d57d71efcbc978bcdef21ac5b2305454a8"
+    },
+    {
+      "path": "graphics/trainers/front_pics/twins_front_pic.png",
+      "bytes": 726,
+      "sha256": "cd9912d68ab432430e1a11db56c1a059ce9bd329faeb122205c723fa3c8a5a84"
+    },
+    {
+      "path": "graphics/trainers/palettes/twins.pal",
+      "bytes": 208,
+      "sha256": "d7d9214cf0ce41b2bfe7b6865a7ca6d430990f69c42838525eef873137e84502"
+    },
+    {
+      "path": "graphics/trainers/front_pics/wally_front_pic.png",
+      "bytes": 616,
+      "sha256": "3a12db1dfb7802b6d4d73c85991f52c14b72daf73bf06c593106423fa04e09b4"
+    },
+    {
+      "path": "graphics/trainers/palettes/wally.pal",
+      "bytes": 213,
+      "sha256": "88b8d0fe0a154515e7a5eed3e6c3822f5fb2e4bd819befbeb9680648f84fa08a"
+    },
+    {
+      "path": "graphics/trainers/front_pics/young_couple_front_pic.png",
+      "bytes": 959,
+      "sha256": "4362f032ada25445aae4f4b1cd257ae1c92caa20c3501b4df6ee88e6810c57d5"
+    },
+    {
+      "path": "graphics/trainers/palettes/young_couple.pal",
+      "bytes": 209,
+      "sha256": "7a6afaef0e912013f656ae60bfa18db38cc0747e4680921247714eda80fea0fd"
+    },
+    {
+      "path": "graphics/trainers/front_pics/youngster_front_pic.png",
+      "bytes": 579,
+      "sha256": "60dbe142a269771c9a8926fa04ab9ec96ee0ec1dfba422847563cc776bd466bd"
+    },
+    {
+      "path": "graphics/trainers/palettes/youngster.pal",
+      "bytes": 210,
+      "sha256": "57e13fbda47f4136ceee3fd97395baf12d4618d346ee39f42096dd5f13d8e9c6"
+    },
+    {
+      "path": "graphics/battle_interface/healthbox_singles_player.png",
+      "bytes": 462,
+      "sha256": "5e08c8035550da77ee5483626b809e6f4882046da85733dad968827828ae5d88"
+    },
+    {
+      "path": "graphics/battle_interface/healthbox_singles_opponent.png",
+      "bytes": 377,
+      "sha256": "a85530180001b93c0ba861480393a0caca97799159b068a0ee544341bbb1794d"
+    },
+    {
+      "path": "graphics/battle_interface/healthbox_doubles_player.png",
+      "bytes": 377,
+      "sha256": "a849f1f25df3b82e756dd3e69d14284cd8e33e46a6f9e85aaf5628bf3668f17f"
+    },
+    {
+      "path": "graphics/battle_interface/healthbox_doubles_opponent.png",
+      "bytes": 371,
+      "sha256": "326ddfaccf4b6007f0a236c1daa516fec2f27777da30f738eb7227b7616215bf"
+    },
+    {
+      "path": "graphics/battle_interface/healthbox_safari.png",
+      "bytes": 297,
+      "sha256": "37c2462d125318a9a9cc041f93623b0f86916694a8be744ea80580dc3ea7de3c"
+    },
+    {
+      "path": "graphics/battle_interface/healthbox_elements.png",
+      "bytes": 5416,
+      "sha256": "e241f49b8a8f89f68a49f7d2dd73845693f981fee798117e67d93aa6d19bbfff"
+    },
+    {
+      "path": "graphics/battle_interface/enemy_mon_shadow.png",
+      "bytes": 154,
+      "sha256": "ad1f187d3e762bf40aa400bcf777ddc6298870ad930f682f66eb70ddf5ad248b"
+    },
+    {
+      "path": "graphics/battle_interface/healthbox.pal",
+      "bytes": 195,
+      "sha256": "07b8c0e58390537bb828a801d22b5a1ccf9ff9616c27b742f6394803044cfc1c"
+    },
+    {
+      "path": "graphics/battle_interface/healthbar.pal",
+      "bytes": 203,
+      "sha256": "053b620779570be7cadc66e84d4f08afc678bdfe8f8f2047e9d4c51db4b7d6e2"
+    },
+    {
+      "path": "graphics/battle_interface/textbox1.pal",
+      "bytes": 202,
+      "sha256": "9cd7e2b15a861d988ee5089400282d5cb329391124f1a2b754b98c21962cc7bd"
+    },
+    {
+      "path": "graphics/battle_anims/sprites/gold_stars.png",
+      "bytes": 213,
+      "sha256": "655852bde12164204d6934ea4065a6005700c2cbc7d3f921edeb82e9f6199949"
+    },
+    {
+      "path": "graphics/battle_anims/sprites/gold_stars.png",
+      "bytes": 213,
+      "sha256": "655852bde12164204d6934ea4065a6005700c2cbc7d3f921edeb82e9f6199949"
+    },
+    {
+      "path": "graphics/battle_anims/sprites/particles.png",
+      "bytes": 277,
+      "sha256": "5a9aa7143de93fd5a55bc6efeb47afee3707e4b4b1052cc81693429433bf2427"
+    },
+    {
+      "path": "graphics/battle_anims/sprites/circle_impact.png",
+      "bytes": 150,
+      "sha256": "be74aa90719571aeec45d1ca6bbbcda44f2277c8739d470b1d05075664f5dc57"
+    },
+    {
+      "path": "graphics/interface/ball/poke.png",
+      "bytes": 249,
+      "sha256": "7e8e78babd958f24d282a647f0ea9dfe41b20b6cd49800c7a7b2cffa8bd01450"
+    },
+    {
+      "path": "graphics/interface/ball/poke.png",
+      "bytes": 249,
+      "sha256": "7e8e78babd958f24d282a647f0ea9dfe41b20b6cd49800c7a7b2cffa8bd01450"
+    },
+    {
+      "path": "graphics/interface/ball/great.png",
+      "bytes": 257,
+      "sha256": "f26dcd3a1a3d98248d2005887ffb681832b8ea5fd765b7835c24126d9ba31843"
+    },
+    {
+      "path": "graphics/interface/ball/great.png",
+      "bytes": 257,
+      "sha256": "f26dcd3a1a3d98248d2005887ffb681832b8ea5fd765b7835c24126d9ba31843"
+    },
+    {
+      "path": "graphics/interface/ball/safari.png",
+      "bytes": 259,
+      "sha256": "50ec94a370c0d89f2be6b14a04803717a0b0db87d8947048cdd2e0c88433bc57"
+    },
+    {
+      "path": "graphics/interface/ball/safari.png",
+      "bytes": 259,
+      "sha256": "50ec94a370c0d89f2be6b14a04803717a0b0db87d8947048cdd2e0c88433bc57"
+    },
+    {
+      "path": "graphics/interface/ball/ultra.png",
+      "bytes": 245,
+      "sha256": "8442efe603aad83b193fd5633ea5958d1136e26ce5398d3a36d9800debb2f8fa"
+    },
+    {
+      "path": "graphics/interface/ball/ultra.png",
+      "bytes": 245,
+      "sha256": "8442efe603aad83b193fd5633ea5958d1136e26ce5398d3a36d9800debb2f8fa"
+    },
+    {
+      "path": "graphics/interface/ball/master.png",
+      "bytes": 260,
+      "sha256": "30d59915711139adcb3fc43ae01e993367c9f332fea2649a42d0cc0000540521"
+    },
+    {
+      "path": "graphics/interface/ball/master.png",
+      "bytes": 260,
+      "sha256": "30d59915711139adcb3fc43ae01e993367c9f332fea2649a42d0cc0000540521"
+    },
+    {
+      "path": "graphics/interface/ball/net.png",
+      "bytes": 246,
+      "sha256": "bfded953145856d9f71ee64db66d38a108f254ab7963f8d6ee377d08becfad29"
+    },
+    {
+      "path": "graphics/interface/ball/net.png",
+      "bytes": 246,
+      "sha256": "bfded953145856d9f71ee64db66d38a108f254ab7963f8d6ee377d08becfad29"
+    },
+    {
+      "path": "graphics/interface/ball/dive.png",
+      "bytes": 326,
+      "sha256": "758681f7fecdb5525238aec41445fe8a1b35fc93adac2eb59fcd88023b3f79dc"
+    },
+    {
+      "path": "graphics/interface/ball/dive.png",
+      "bytes": 326,
+      "sha256": "758681f7fecdb5525238aec41445fe8a1b35fc93adac2eb59fcd88023b3f79dc"
+    },
+    {
+      "path": "graphics/interface/ball/nest.png",
+      "bytes": 266,
+      "sha256": "3ff994b7b4b78be481582173f6063e7f1f818c72183b7bf1df1856b7cb189988"
+    },
+    {
+      "path": "graphics/interface/ball/nest.png",
+      "bytes": 266,
+      "sha256": "3ff994b7b4b78be481582173f6063e7f1f818c72183b7bf1df1856b7cb189988"
+    },
+    {
+      "path": "graphics/interface/ball/repeat.png",
+      "bytes": 257,
+      "sha256": "6a02d1e55005cfdf877eadca717c1bb7689aa7d6dffe482b3ac42a53e22b7ddb"
+    },
+    {
+      "path": "graphics/interface/ball/repeat.png",
+      "bytes": 257,
+      "sha256": "6a02d1e55005cfdf877eadca717c1bb7689aa7d6dffe482b3ac42a53e22b7ddb"
+    },
+    {
+      "path": "graphics/interface/ball/timer.png",
+      "bytes": 296,
+      "sha256": "5752bfc60f55a4dd0b0b1e1981be4fa4eea5d1765cdbf5d71b050e028dbe0fb3"
+    },
+    {
+      "path": "graphics/interface/ball/timer.png",
+      "bytes": 296,
+      "sha256": "5752bfc60f55a4dd0b0b1e1981be4fa4eea5d1765cdbf5d71b050e028dbe0fb3"
+    },
+    {
+      "path": "graphics/interface/ball/luxury.png",
+      "bytes": 350,
+      "sha256": "819f3ce368ee4617f57e2b4cca5140528f342240327dca34ce8e3ebcb3b302ba"
+    },
+    {
+      "path": "graphics/interface/ball/luxury.png",
+      "bytes": 350,
+      "sha256": "819f3ce368ee4617f57e2b4cca5140528f342240327dca34ce8e3ebcb3b302ba"
+    },
+    {
+      "path": "graphics/interface/ball/premier.png",
+      "bytes": 289,
+      "sha256": "fa318258aa03178e9d280fb0a9b370d8ec25f15bf76f6fbbf3256c5fafc8ccd9"
+    },
+    {
+      "path": "graphics/interface/ball/premier.png",
+      "bytes": 289,
+      "sha256": "fa318258aa03178e9d280fb0a9b370d8ec25f15bf76f6fbbf3256c5fafc8ccd9"
+    },
+    {
+      "path": "graphics/interface/ball_open.png",
+      "bytes": 215,
+      "sha256": "b987127a398492a7a19bcda5b11dcd26c7cb89086cfce4fdadefd1f7cd511cd0"
+    },
+    {
+      "path": "graphics/pokemon/ghost/front.png",
+      "bytes": 701,
+      "sha256": "cd210b361ef0dbed14a8ecd3ee61cf4bc83407e8280096100d8eab234d4a1871"
+    },
+    {
+      "path": "graphics/pokemon/ghost/front.png",
+      "bytes": 701,
+      "sha256": "cd210b361ef0dbed14a8ecd3ee61cf4bc83407e8280096100d8eab234d4a1871"
+    },
+    {
+      "path": "src/battle_bg.c",
+      "bytes": 39359,
+      "sha256": "9e608837b0f13ba6782d8f3d4f2590ee273b5c7fb8b6275514c89cd780b474f0"
+    },
+    {
+      "path": "graphics/battle_terrain/grass/terrain.png",
+      "bytes": 1213,
+      "sha256": "42aac42dfdec2a1546b2d20d6ec6034bac9b15046a69a8d7417b8f175bb1c5e3"
+    },
+    {
+      "path": "graphics/battle_terrain/grass/terrain.bin",
+      "bytes": 4096,
+      "sha256": "52313ec6a4ff47ff805c69a4cbd05a5fd38dc4459998f84c5d10a045e0daf451"
+    },
+    {
+      "path": "graphics/battle_terrain/grass/terrain.pal",
+      "bytes": 547,
+      "sha256": "abffabd3ed74bcecd439332c86608bd61e327b3cc6c7fec52917fe1824af9181"
+    },
+    {
+      "path": "graphics/battle_terrain/longgrass/terrain.png",
+      "bytes": 1213,
+      "sha256": "9fdae290a458cf04b8eb7320a062726c494b427934197ddb2df6e9000c56f60c"
+    },
+    {
+      "path": "graphics/battle_terrain/longgrass/terrain.bin",
+      "bytes": 4096,
+      "sha256": "71cba2ad6bfa08928f6b11062b85dc20515baf8f5ede70a2eba7c4ff58c73039"
+    },
+    {
+      "path": "graphics/battle_terrain/longgrass/terrain.pal",
+      "bytes": 536,
+      "sha256": "60aaf22120c274f2738580a8f39da85a3d434358262ad1ca5474a46f897eaab3"
+    },
+    {
+      "path": "graphics/battle_terrain/sand/terrain.png",
+      "bytes": 829,
+      "sha256": "f14dca79dbf94af22afbe42f3eb69e81a018eebb100fb80b25ec085d1fbff1fc"
+    },
+    {
+      "path": "graphics/battle_terrain/sand/terrain.bin",
+      "bytes": 4096,
+      "sha256": "f9f7ec974de4431a9199858fd61149703e1aeca99e82021859c6b1e7efb26650"
+    },
+    {
+      "path": "graphics/battle_terrain/sand/terrain.pal",
+      "bytes": 550,
+      "sha256": "3002f8b70972785a81a1dc2fb9abad5e6de8f21d81b18e87685cd03ff4f35eb8"
+    },
+    {
+      "path": "graphics/battle_terrain/underwater/terrain.png",
+      "bytes": 763,
+      "sha256": "21313fde76a4b5f1d38703f04129ccad220f7a6fde7af9893730d65049a1ccb2"
+    },
+    {
+      "path": "graphics/battle_terrain/underwater/terrain.bin",
+      "bytes": 4096,
+      "sha256": "85fc7a51a8c4645e9174fff65df18959b6c63285707861682e664fbe3523f04a"
+    },
+    {
+      "path": "graphics/battle_terrain/underwater/terrain.pal",
+      "bytes": 587,
+      "sha256": "c213ff364a3f0d91edb521e62a099145b892acf58e915f677f6122eb3b8efdcf"
+    },
+    {
+      "path": "graphics/battle_terrain/water/terrain.png",
+      "bytes": 959,
+      "sha256": "2384103b3270e43716a580edc822494ea7ed150d2d1e8b571cae75853a6f2f72"
+    },
+    {
+      "path": "graphics/battle_terrain/water/terrain.bin",
+      "bytes": 4096,
+      "sha256": "3c527aef8e4a1a7f66e95dff2a5dd0f21254af0ff8968d249f8a251d5594ab87"
+    },
+    {
+      "path": "graphics/battle_terrain/water/terrain.pal",
+      "bytes": 565,
+      "sha256": "bf3e0a943439cab9f204196cdce4ba80777ab4fca31ea531764fb14caf92929e"
+    },
+    {
+      "path": "graphics/battle_terrain/pond/terrain.png",
+      "bytes": 739,
+      "sha256": "c4d704315af5cc4710b797de25bf9f202e9b7fc8ed927085bb5fa1825756bea0"
+    },
+    {
+      "path": "graphics/battle_terrain/pond/terrain.bin",
+      "bytes": 4096,
+      "sha256": "66dab23a8ad15e806940833879f0597097c56a99d14afe3d65e7bf3ebce63f36"
+    },
+    {
+      "path": "graphics/battle_terrain/pond/terrain.pal",
+      "bytes": 566,
+      "sha256": "91e52b026895d374b5f10f0c7738046b112b528d9843ce578a28364775e11a09"
+    },
+    {
+      "path": "graphics/battle_terrain/mountain/terrain.png",
+      "bytes": 750,
+      "sha256": "8ae4bd2eed26460f2cfdc7c7595cfbcb352bbb033603dc8c74aa18db0cefab6f"
+    },
+    {
+      "path": "graphics/battle_terrain/mountain/terrain.bin",
+      "bytes": 4096,
+      "sha256": "cda112209df8e35c04d6446e3a91d5bd704be0294df3bc61b1c052cfa988aad9"
+    },
+    {
+      "path": "graphics/battle_terrain/mountain/terrain.pal",
+      "bytes": 563,
+      "sha256": "88201fda6755271aa7abc04d9f68b51171cab9e4f1c1f69bc6d193e6d2275821"
+    },
+    {
+      "path": "graphics/battle_terrain/cave/terrain.png",
+      "bytes": 901,
+      "sha256": "f72dc9d51c65404c563ef2d10da3c0c61de361e7fd941100ab24a98e22779471"
+    },
+    {
+      "path": "graphics/battle_terrain/cave/terrain.bin",
+      "bytes": 4096,
+      "sha256": "4afb4e7d002688afa9893491698f9d7f58549539d1d004b08483f322180cbb88"
+    },
+    {
+      "path": "graphics/battle_terrain/cave/terrain.pal",
+      "bytes": 575,
+      "sha256": "abb1d6cd30bdf36dd33f5647daf5aac065f35561f06437c5694fe40466661d2b"
+    },
+    {
+      "path": "graphics/battle_terrain/building/terrain.png",
+      "bytes": 706,
+      "sha256": "af7a79f684b7f656926ba7727f1b48e30af2bf196131a0805db6fdc37beb2d42"
+    },
+    {
+      "path": "graphics/battle_terrain/building/terrain.bin",
+      "bytes": 4096,
+      "sha256": "b3aa7db1dd6d4973b20f4934dc1215b7c442228414b145fe5de7014778d5aef0"
+    },
+    {
+      "path": "graphics/battle_terrain/building/terrain.pal",
+      "bytes": 566,
+      "sha256": "8f03e2e8c98f395e663da413e606298bc66b812811d77c7d6937e6785eef8cdb"
+    },
+    {
+      "path": "graphics/battle_terrain/building/terrain.png",
+      "bytes": 706,
+      "sha256": "af7a79f684b7f656926ba7727f1b48e30af2bf196131a0805db6fdc37beb2d42"
+    },
+    {
+      "path": "graphics/battle_terrain/building/terrain.bin",
+      "bytes": 4096,
+      "sha256": "b3aa7db1dd6d4973b20f4934dc1215b7c442228414b145fe5de7014778d5aef0"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/plain.pal",
+      "bytes": 566,
+      "sha256": "3d07a8b92ae1a81f50a40a9321ca61a9bdd15706dbbb9b178d522ada36df915b"
+    },
+    {
+      "path": "graphics/battle_terrain/building/terrain.png",
+      "bytes": 706,
+      "sha256": "af7a79f684b7f656926ba7727f1b48e30af2bf196131a0805db6fdc37beb2d42"
+    },
+    {
+      "path": "graphics/battle_terrain/building/terrain.bin",
+      "bytes": 4096,
+      "sha256": "b3aa7db1dd6d4973b20f4934dc1215b7c442228414b145fe5de7014778d5aef0"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/link.pal",
+      "bytes": 566,
+      "sha256": "bbba5fe04637aaebb5a5da22f9ac7808197a5272bde8eb59467bc88fc02b3336"
+    },
+    {
+      "path": "graphics/battle_terrain/building/terrain.png",
+      "bytes": 706,
+      "sha256": "af7a79f684b7f656926ba7727f1b48e30af2bf196131a0805db6fdc37beb2d42"
+    },
+    {
+      "path": "graphics/battle_terrain/building/terrain.bin",
+      "bytes": 4096,
+      "sha256": "b3aa7db1dd6d4973b20f4934dc1215b7c442228414b145fe5de7014778d5aef0"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/gym.pal",
+      "bytes": 566,
+      "sha256": "9d5a5fb43357ef14023d03da9542b51a46bd3ea7d9bf4c5c8690d673aa380ef7"
+    },
+    {
+      "path": "graphics/battle_terrain/building/terrain.png",
+      "bytes": 706,
+      "sha256": "af7a79f684b7f656926ba7727f1b48e30af2bf196131a0805db6fdc37beb2d42"
+    },
+    {
+      "path": "graphics/battle_terrain/building/terrain.bin",
+      "bytes": 4096,
+      "sha256": "b3aa7db1dd6d4973b20f4934dc1215b7c442228414b145fe5de7014778d5aef0"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/leader.pal",
+      "bytes": 566,
+      "sha256": "d69e505c2ed5ee3ccda26c42577fa58d54cbdf649e816495b624267df6d7bd5a"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/terrain.png",
+      "bytes": 706,
+      "sha256": "f14b6d4e136a611193f1f644107f7227df7a0e7d6eeb1378d7cf8385928e5389"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/terrain.bin",
+      "bytes": 4096,
+      "sha256": "b3aa7db1dd6d4973b20f4934dc1215b7c442228414b145fe5de7014778d5aef0"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/2.pal",
+      "bytes": 566,
+      "sha256": "706cb770e681f184f4a59968c8567de192fd806135fae7a429655ab8e45365da"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/terrain.png",
+      "bytes": 706,
+      "sha256": "f14b6d4e136a611193f1f644107f7227df7a0e7d6eeb1378d7cf8385928e5389"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/terrain.bin",
+      "bytes": 4096,
+      "sha256": "b3aa7db1dd6d4973b20f4934dc1215b7c442228414b145fe5de7014778d5aef0"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/1.pal",
+      "bytes": 566,
+      "sha256": "b9a49e4c86bce1e30131475ee615d094c79f6877cf3657d6d8913992b5f9fe3d"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/terrain.png",
+      "bytes": 706,
+      "sha256": "f14b6d4e136a611193f1f644107f7227df7a0e7d6eeb1378d7cf8385928e5389"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/terrain.bin",
+      "bytes": 4096,
+      "sha256": "b3aa7db1dd6d4973b20f4934dc1215b7c442228414b145fe5de7014778d5aef0"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/lorelei.pal",
+      "bytes": 566,
+      "sha256": "627aa3566bcce7017ec5c56740a866810c256c6a9fe0ee9bf2ea56a7b4da2f9a"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/terrain.png",
+      "bytes": 706,
+      "sha256": "f14b6d4e136a611193f1f644107f7227df7a0e7d6eeb1378d7cf8385928e5389"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/terrain.bin",
+      "bytes": 4096,
+      "sha256": "b3aa7db1dd6d4973b20f4934dc1215b7c442228414b145fe5de7014778d5aef0"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/bruno.pal",
+      "bytes": 565,
+      "sha256": "57d0ff24c53a599424f29537ffe069de65c2add61d990b4b6417e988454a47fd"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/terrain.png",
+      "bytes": 706,
+      "sha256": "f14b6d4e136a611193f1f644107f7227df7a0e7d6eeb1378d7cf8385928e5389"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/terrain.bin",
+      "bytes": 4096,
+      "sha256": "b3aa7db1dd6d4973b20f4934dc1215b7c442228414b145fe5de7014778d5aef0"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/agatha.pal",
+      "bytes": 566,
+      "sha256": "47fbb3f553480e07a215fade4b868e6a39d29fd894f28484cd3bce0eec4cca37"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/terrain.png",
+      "bytes": 706,
+      "sha256": "f14b6d4e136a611193f1f644107f7227df7a0e7d6eeb1378d7cf8385928e5389"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/terrain.bin",
+      "bytes": 4096,
+      "sha256": "b3aa7db1dd6d4973b20f4934dc1215b7c442228414b145fe5de7014778d5aef0"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/lance.pal",
+      "bytes": 566,
+      "sha256": "40fd5910c31b6ee6afdf6c69b64248499125691d764f763521c72ba999dc14ad"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/terrain.png",
+      "bytes": 706,
+      "sha256": "f14b6d4e136a611193f1f644107f7227df7a0e7d6eeb1378d7cf8385928e5389"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/terrain.bin",
+      "bytes": 4096,
+      "sha256": "b3aa7db1dd6d4973b20f4934dc1215b7c442228414b145fe5de7014778d5aef0"
+    },
+    {
+      "path": "graphics/battle_terrain/indoor/champion.pal",
+      "bytes": 566,
+      "sha256": "8273a843cf2c5fd1f8b1878df1be6040d520c96ccbf0ed786f303521e8f01ddc"
+    }
+  ],
+  "outputs": {
+    "graphics.4bpp": {
+      "bytes": 1338816,
+      "sha256": "3656c5a52b7e41422cf115792c124793e3c39e5001395c633ec5b6bd0159f23e"
+    },
+    "palettes.u16le": {
+      "bytes": 7232,
+      "sha256": "5c534b836691d2c014c698aafb9a3e11a5ea1564c4fbc7bbc8d757bcee2e8fff"
+    },
+    "catalog.json": {
+      "bytes": 79720,
+      "sha256": "04cf806e9363a71c9da37930c6f4f0fcfa5644502ff90bcf323465b454fc3e1f"
+    }
+  },
+  "scope": "Source PNG indices/JASC palette words; no RGBA quantization, no ROM address assertion, no runtime execution."
+}

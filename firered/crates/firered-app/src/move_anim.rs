@@ -111,6 +111,18 @@ pub fn createsprite_subpriority(offset: i32, target: bool, attacker_sub: i32, ta
     (base + delta).max(3)
 }
 
+/// TryHandleLaunchBattleTableAnimation / ShouldAnimBeDoneRegardlessOfSubsitute
+/// (battle_gfx_sfx_util.c:208-263). This gate belongs to the controller named
+/// by playanimation, before a general script can redirect its target.
+pub(crate) fn general_animation_skipped_behind_substitute(label: &str, behind: bool) -> bool {
+    behind && label.starts_with("General_") && !matches!(label,
+        "General_SubstituteFade" | "General_Rain" | "General_Sun" |
+        "General_Sandstorm" | "General_Hail" | "General_SnatchMove")
+}
+
+/// AnimTask_GetTrappedMoveAnimId: original MOVE_* and TRAP_ANIM_* IDs.
+fn trapped_move_animation_id(id:u16)->i32 {match id {83=>1,250=>2,128=>3,328=>4,_=>0}}
+
 /// `DOUBLE_CRY_ROAR` / `DOUBLE_CRY_GROWL` (include/constants/sound.h:34-35):
 /// `SoundTask_PlayDoubleCry`'s second argument picks the mode pair.
 const DOUBLE_CRY_ROAR: i32 = 2;
@@ -411,6 +423,9 @@ impl AffineAnim {
         self.cmd_index -= 1;
     }
 
+    /// Advance the actual sprite matrix owner during AnimateSprite.
+    pub(crate) fn native_tick(&mut self) { self.tick(); }
+
     fn tick(&mut self) {
         if self.beginning {
             self.begin();
@@ -603,6 +618,7 @@ pub struct ScriptFade {
     target5: [i32; 3],
     /// The `F_PAL_*` selector itself, for the debug state and the notes.
     pub selector: i32,
+    pending_initial: Option<crate::fade::FadePass>,
 }
 
 impl ScriptFade {
@@ -613,9 +629,10 @@ impl ScriptFade {
         target: i32,
         color: i32,
         obj_first: bool,
-        attacker_is_player: bool,
+        attacker: u8,
+        target_battler: u8,
+        double: bool,
     ) -> ScriptFade {
-        let attacker = if attacker_is_player { 0 } else { 1 };
         let target5 = rgb555_target(color);
         ScriptFade {
             walk: crate::fade::PaletteFade::begin_target5(
@@ -625,9 +642,14 @@ impl ScriptFade {
                 target5,
                 obj_first,
             ),
-            mask: unpack_selected_palettes(selector, attacker, 1 - attacker),
+            mask: unpack_selected_palettes(selector, attacker, target_battler)
+                | if double {
+                    (if selector & F_PAL_ATK_PARTNER != 0 {1 << (16 + (attacker ^ 2))} else {0})
+                    | (if selector & F_PAL_DEF_PARTNER != 0 {1 << (16 + (target_battler ^ 2))} else {0})
+                } else {0},
             target5,
             selector,
+            pending_initial: Some((if obj_first {crate::fade::FadeBank::Obj}else{crate::fade::FadeBank::Bg},start.clamp(0,16) as u8)),
         }
     }
 
@@ -665,16 +687,49 @@ impl ScriptFade {
         }
     }
 
+    pub(crate) fn palette_coeff(&self,palette:usize)->u8 {
+        if self.mask & (1<<palette)!=0 {self.walk.bg_coeff()} else {0}
+    }
+
     /// The 5-bit colour the fade mixes toward.
     pub fn target5(&self) -> [i32; 3] {
         self.target5
     }
 }
 
-/// The scripts' `BeginNormalPaletteFade` (M875): the ROM's own
-/// `gPaletteFade` singleton, so a begin while one is already active is a
-/// no-op — `palette.c:151-190` returns `FALSE` and whoever asked keeps
-/// waiting on the fade that is already running.
+type RawBgPalettes = [Option<[u16;16]>;16];
+fn sync_raw_palette(bank:usize,value:Option<(u8,[i32;3])>,base:&RawBgPalettes,faded:&mut RawBgPalettes) {
+    if let Some(palette)=base[bank] {
+        faded[bank]=Some(palette.map(|color| {
+            let Some((amount,target))=value else {return color;};
+            let mut result=0;
+            for shift in [0,5,10] {
+                let channel=((color>>shift)&31) as i32;
+                let goal=target[shift/5];
+                let channel=channel+(((goal-channel)*amount as i32)>>4);
+                result|=(channel as u16&31)<<shift;
+            }
+            result
+        }));
+    }
+}
+
+fn apply_fade_pass(fade:ScriptFade,pass:crate::fade::FadePass,
+    mon:&mut [Option<(u8,[i32;3])>;4],bg:&mut [Option<(u8,[i32;3])>;16],base:&RawBgPalettes,faded:&mut RawBgPalettes) {
+    let (bank,amount)=pass;
+    let value=Some((amount,fade.target5));
+    match bank {
+        crate::fade::FadeBank::Bg=>{for index in 0..16 {if fade.mask&(1<<index)!=0 {bg[index]=value;sync_raw_palette(index,value,base,faded);}}}
+        crate::fade::FadeBank::Obj=>{for index in 0..4 {if fade.mask&(1<<(16+index))!=0 {mon[index]=value;}}}
+    }
+}
+
+/// Script roles resolve to native battler ids; bit 1 selects the partner.
+fn role_slot(role: i32, attacker: usize, target: usize) -> usize {
+    match role { 1 => target, 2 => attacker ^ 2, 3 => target ^ 2, _ => attacker }
+}
+
+/// The scripts' `BeginNormalPaletteFade`: an active singleton rejects a new fade.
 fn begin_script_fade(
     slot: &mut Option<ScriptFade>,
     selector: i32,
@@ -682,7 +737,9 @@ fn begin_script_fade(
     start: i32,
     target: i32,
     color: i32,
-    attacker_is_player: bool,
+    attacker: usize,
+    target_battler: usize,
+    double: bool,
 ) {
     if slot.as_ref().is_some_and(|f| f.active()) {
         return;
@@ -700,7 +757,9 @@ fn begin_script_fade(
         target,
         color,
         obj_first,
-        attacker_is_player,
+        attacker as u8,
+        target_battler as u8,
+        double,
     ));
 }
 
@@ -712,6 +771,8 @@ fn begin_script_fade(
 struct BgFade {
     out_done: u32,
     in_done: u32,
+    target: Option<u8>,
+    loaded: bool,
 }
 
 /// The hardware fade (`gPaletteFade` with `mode == HARDWARE_FADE`,
@@ -722,7 +783,7 @@ struct BgFade {
 /// `active` (UpdateBlendRegisters runs from TransferPlttBuffer in VBlank,
 /// ahead of the frame's UpdatePaletteFade).
 #[derive(Debug, Clone, Copy)]
-struct HwFade {
+pub(crate) struct HwFade {
     delay: i32,
     delay_counter: i32,
     y: i32,
@@ -737,7 +798,7 @@ struct HwFade {
 impl HwFade {
     /// BeginHardwarePaletteFade (palette.c:684-699); the `blendCnt` and
     /// `shouldResetBlendRegisters` operands only touch BLDCNT/BLDY.
-    fn begin(delay: i32, y: i32, target: i32) -> HwFade {
+    pub(crate) fn begin(delay: i32, y: i32, target: i32) -> HwFade {
         HwFade {
             delay,
             delay_counter: delay,
@@ -749,10 +810,13 @@ impl HwFade {
         }
     }
 
+    pub(crate) fn coefficient(&self)->u8 {self.y.clamp(0,16) as u8}
+    pub(crate) fn active(&self)->bool {self.active}
+
     /// One frame: TransferPlttBuffer's UpdateBlendRegisters (VBlank, ahead
     /// of the callback), then UpdatePaletteFade's
     /// UpdateHardwarePaletteFade.
-    fn tick(&mut self) {
+    pub(crate) fn tick(&mut self) {
         if self.finishing {
             self.finishing = false;
             self.y = 0;
@@ -878,25 +942,55 @@ impl BattlerAnchor {
 /// What a callback may touch besides its own data: the palette-fade
 /// singleton, the two battler anchors, and the sprite list a task creates
 /// into (decomp tasks call `CreateSprite` mid-life).
+#[derive(Clone, Debug)]
+pub(crate) struct MonBgCopy {
+    pub id: usize, pub bank: usize, pub x: i32, pub y: i32,
+    pub follow: bool, palette: Option<(u8,[i32;3])>, task_serial: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct RolePlaySilhouette {
+    pub species: String, pub back: bool, pub x: i32, pub y: i32,
+    pub priority: i32, pub alpha: u8, pub x_scale: i32, pub y_scale: i32,
+    pub double_size: bool,
+}
+
 struct AnimCtx<'a> {
     fade: &'a mut Option<ScriptFade>,
     /// The hardware fade singleton (a second slot: no animation drives both
     /// at once, and the decomp's `mode` field would be the only difference).
     hw_fade: &'a mut Option<HwFade>,
     battlers: &'a mut [BattlerAnchor; 4],
-    /// The two battler sprites' `x2`/`y2` as the `ShakeMon` family leaves
-    /// them — `[slot][axis]`, slot 0 the player's sprite and 1 the enemy's.
+    /// Per-battler `x2`/`y2` as the `ShakeMon` family leaves them.
+    /// Native ids interleave the player and enemy at each flank.
     /// The ROM keeps one field per sprite (`gSprites[].x2`) and every shake
     /// task reads-modifies-writes *that*, which is what makes
     /// `ShakeMonInPlace`'s relative walk and two tasks on one mon compose.
-    shakes: &'a mut [[i32; 2]],
+    shakes: &'a mut [[i32; 2]; 4],
     /// The rotation each battler sprite's own matrix holds — the port's
     /// `gOamMatrices`, the field `SetSpriteRotScale` leaves behind and the one
     /// the picture is drawn through a frame later ([`MoveAnim::sprite_rot`]).
     /// A property of the *sprite* rather than of the task that wrote it: a
     /// `RotateMon*` task that destroys itself without resetting (mode 0) hands
     /// the tilt to whoever reads it next.
-    sprite_rot: &'a mut [Option<i32>],
+    sprite_rot: &'a mut [Option<i32>; 4],
+    substitute_picture: &'a mut [Option<bool>; 4],
+    picture_alpha: &'a mut [u8;4],
+    picture_matrix: &'a mut [Option<(i32,i32,i32,i32)>;4],
+    mon_palette_blend: &'a mut [Option<(u8, [i32; 3])>; 4],
+    role_play: &'a mut Option<RolePlaySilhouette>,
+    bg_palette_blend: &'a mut [Option<(u8,[i32;3])>;16],
+    mon_bg_copies: &'a mut [Option<MonBgCopy>;2],
+    drawn_mon_palette_blend: &'a mut [Option<(u8,[i32;3])>;4],
+    drawn_bg_palette_blend: &'a mut [Option<(u8,[i32;3])>;16],
+    raw_bg_base: &'a mut RawBgPalettes, raw_bg_faded: &'a mut RawBgPalettes, drawn_raw_bg: &'a mut RawBgPalettes,
+    minimize:&'a mut Option<MinimizeAnimation>,
+    stat_change: &'a mut Option<StatChangeMask>,
+    frame:u32,sfx: &'a mut Vec<SfxEvent>,
+    arg7: i32,
+    bg_scroll: &'a mut [i16;2],
+    bg_small_screen: &'a mut bool,
+    blend_eva: &'a mut Option<u8>, blend_evb: &'a mut Option<u8>,
     spawned: &'a mut Vec<AnimSprite>,
     /// The rank of the sprite whose callback is running (`sprite->subpriority`)
     /// — the value `AnimWishStar_Step` reads to make its starlets at
@@ -911,37 +1005,49 @@ struct AnimCtx<'a> {
     /// Where the script's attacker / target live in `battlers`.
     attacker_slot: usize,
     target_slot: usize,
+    battler_count: usize,
     /// The global `Random()` stream, shared with the script side: a sprite
     /// callback that draws random numbers moves the same LCG the scripts do.
     rng: &'a mut u32,
+    rng_calls: &'a mut u64,
 }
 
 impl AnimCtx<'_> {
+    fn flush_initial_fade(&mut self) {
+        let pending=self.fade.as_mut().and_then(|f|f.pending_initial.take().map(|pass|(*f,pass)));
+        if let Some((fade,pass))=pending {
+            apply_fade_pass(fade,pass,self.mon_palette_blend,self.bg_palette_blend,self.raw_bg_base,self.raw_bg_faded);
+            // BeginNormalPaletteFade immediately CpuCopy32s the entire faded
+            // palette buffer to PLTT, including other pending palette writes.
+            *self.drawn_mon_palette_blend=*self.mon_palette_blend;
+            *self.drawn_bg_palette_blend=*self.bg_palette_blend;
+            *self.drawn_raw_bg=*self.raw_bg_faded;
+        }
+    }
+    fn update_fade(&mut self) {
+        let update=self.fade.as_mut().and_then(|f|f.walk.tick().map(|pass|(*f,pass)));
+        if let Some((fade,pass))=update {apply_fade_pass(fade,pass,self.mon_palette_blend,self.bg_palette_blend,self.raw_bg_base,self.raw_bg_faded);}
+        if let Some(f)=self.hw_fade.as_mut() {f.tick();}
+    }
+
     fn fade_active(&self) -> bool {
         self.fade.as_ref().is_some_and(|f| f.active())
     }
 
     /// `Random()` — see `lcg_random`.
     fn random(&mut self) -> i32 {
+        *self.rng_calls+=1;
         lcg_random(self.rng)
     }
 
     /// The anchor a script-side id names (ANIM_ATTACKER / ANIM_TARGET).
     fn anchor_mut(&mut self, side: i32) -> &mut BattlerAnchor {
-        let slot = if side == ANIM_TARGET {
-            self.target_slot
-        } else {
-            self.attacker_slot
-        };
+        let slot = role_slot(side, self.attacker_slot, self.target_slot);
         &mut self.battlers[slot]
     }
 
     fn anchor(&self, side: i32) -> &BattlerAnchor {
-        let slot = if side == ANIM_TARGET {
-            self.target_slot
-        } else {
-            self.attacker_slot
-        };
+        let slot = role_slot(side, self.attacker_slot, self.target_slot);
         &self.battlers[slot]
     }
 }
@@ -1287,6 +1393,7 @@ enum SlideEnd {
 /// `immediate` machines one first step on the spawn frame itself).
 #[derive(Debug, Clone)]
 enum SpriteMachine {
+    ConstrictBinding {released:bool,repeats:i32,restart:bool,init:(i16,i16)},
     /// Countdown in data[0]: WaitAnimForDuration (BasicFistOrFoot,
     /// Electricity), TranslateSpriteLinear* (FireSpread),
     /// StartAnimLinearTranslation (DirtScatter, TealAlert,
@@ -1326,6 +1433,8 @@ enum SpriteMachine {
     /// the screen (battle_anim_fire.c:862-970).  EruptionLaunchRocks spawns
     /// these from its task.
     EruptionRock(EruptionRock),
+    /// Task-created Skill Swap orb: no init-time translation callback.
+    SkillSwapOrb(ArcFlight),
     /// AnimVoltTackleBolt (battle_anim_electric.c:1078-1086): the bolt lives
     /// thirteen callbacks and then frees its slot in the task's live count.
     VoltBolt { left: u32 },
@@ -2100,6 +2209,12 @@ impl SpriteMachine {
                 *age <= 60
             }
             SpriteMachine::RedX { timer, age, hidden } => red_x_step(timer, age, hidden),
+            SpriteMachine::ConstrictBinding {released,repeats,restart,..} => {
+                *restart=false;
+                if !*released {if ctx.arg7 as u16==0xffff {*released=true;}return true;}
+                if affine_ended {*repeats-=1;if *repeats<=0 {return false;}*restart=true;}
+                true
+            }
             SpriteMachine::Fixed { total, age } => {
                 *age += 1;
                 *age < *total
@@ -2179,7 +2294,7 @@ impl SpriteMachine {
                 }
             }
             SpriteMachine::LinearFlight(flight) => flight.step(),
-            SpriteMachine::ArcFlight(arc) => arc.step(),
+            SpriteMachine::ArcFlight(arc) | SpriteMachine::SkillSwapOrb(arc) => arc.step(),
             // AnimSlidingKick_Step's own walk: unlike `LinearFlight`'s, the
             // call that finds `data[0]` empty is the `DestroyAnimSprite` one
             // itself (there is no stored callback to install first).
@@ -2277,6 +2392,7 @@ impl SpriteMachine {
     /// None = the argv already are the placement.
     fn init_offsets(&self) -> Option<(i16, i16)> {
         match self {
+            SpriteMachine::ConstrictBinding {init,..}=>Some(*init),
             SpriteMachine::LinearFlight(flight) => Some(flight.init),
             SpriteMachine::ArcFlight(arc) => Some(arc.flight.init),
             // `InitSpritePosToAnimTarget(sprite, TRUE)` leaves the foot on the
@@ -2381,7 +2497,7 @@ impl ShakeMon {
         kind: ShakeKind,
         slot: Option<usize>,
         args: &[i32],
-        off: &mut [[i32; 2]],
+        off: &mut [[i32; 2]; 4],
     ) -> ShakeMon {
         let g = |i: usize| args.get(i).copied().unwrap_or(0);
         let (amp_x, amp_y) = (g(1), g(2));
@@ -2430,7 +2546,7 @@ impl ShakeMon {
     }
 
     /// One `_Step` call; returns true while still alive.
-    fn step(&mut self, shakes: &mut [[i32; 2]]) -> bool {
+    fn step(&mut self, shakes: &mut [[i32; 2]; 4]) -> bool {
         if self.dead {
             return false;
         }
@@ -2582,11 +2698,11 @@ impl SplashMon {
     }
 
     /// One `AnimTask_Splash_Step`; false once the task destroyed itself.
-    fn step(&mut self, shakes: &mut [[i32; 2]]) -> bool {
+    fn step(&mut self, shakes: &mut [[i32; 2]; 4]) -> bool {
         if self.out {
             return false;
         }
-        let write = |shakes: &mut [[i32; 2]], slot: Option<usize>, y: i32| {
+        let write = |shakes: &mut [[i32; 2]; 4], slot: Option<usize>, y: i32| {
             if let Some(slot) = slot {
                 shakes[slot][1] = y;
             }
@@ -2692,7 +2808,7 @@ impl Elliptical {
     /// The init, followed by the decomp's own immediate `func(taskId)` call.
     /// `args` is the script's operand list starting at the anim battler:
     /// `[side, width, height, laps, speed]`.
-    fn new(slot: Option<usize>, args: &[i32], off: &mut [[i32; 2]]) -> Elliptical {
+    fn new(slot: Option<usize>, args: &[i32], off: &mut [[i32; 2]; 4]) -> Elliptical {
         let g = |i: usize| args.get(i).copied().unwrap_or(0);
         let period = 1 << g(4).clamp(0, 5);
         let mut e = Elliptical {
@@ -2710,7 +2826,7 @@ impl Elliptical {
     }
 
     /// One `_Step` call; returns true while still alive.
-    fn step(&mut self, shakes: &mut [[i32; 2]]) -> bool {
+    fn step(&mut self, shakes: &mut [[i32; 2]; 4]) -> bool {
         if self.dead {
             return false;
         }
@@ -3092,7 +3208,7 @@ impl HorizontalShake {
             HShakeKind::Battlers { all, side } => {
                 let x = self.battler_offset() as i16;
                 if all {
-                    for slot in 0..ctx.battlers.len() {
+                    for slot in 0..ctx.battler_count {
                         ctx.battlers[slot].x2 = x as i32;
                     }
                 } else {
@@ -3107,7 +3223,7 @@ impl HorizontalShake {
             HShakeKind::Terrain => self.bg3_x = self.initial_x,
             HShakeKind::Battlers { all, side } => {
                 if all {
-                    for slot in 0..ctx.battlers.len() {
+                    for slot in 0..ctx.battler_count {
                         ctx.battlers[slot].x2 = 0;
                     }
                 } else {
@@ -3347,7 +3463,7 @@ impl RotateMonToSide {
     /// One `AnimTask_RotateMonSpriteToSide_Step`; false once the task
     /// destroyed itself.  `rots` is the port's `gOamMatrices`: the sprite's own
     /// matrix, which a mode 0 leg leaves standing for whoever writes it next.
-    fn step(&mut self, shakes: &mut [[i32; 2]], rots: &mut [Option<i32>]) -> bool {
+    fn step(&mut self, shakes: &mut [[i32; 2]; 4], rots: &mut [Option<i32>; 4]) -> bool {
         if self.out {
             return false;
         }
@@ -3460,7 +3576,52 @@ impl ElectricBolt {
 /// life is known at spawn (BlendBattleAnimPal, ScaleMonAndRestore, SwayMon,
 /// RotateMonSpriteToSide, BlendMonInAndOut) plus the
 /// fallback default; `ColorCycle` drives the fade singleton per cycle.
+#[derive(Clone,Debug)]
+pub(crate) struct MinimizeClone {pub matrix:i32,pub offset:[i32;2],pub subpriority:i32,pub remaining:u8,pub serial:u32}
+#[derive(Clone,Debug)]
+pub(crate) struct MinimizeAnimation {pub actor:usize,pub matrix:i32,pub clones:Vec<MinimizeClone>,pub phase:u8,pub counter:u8,pub cycles:u8,pub born:u32,height:i32,base_subpriority:i32}
+impl MinimizeAnimation {
+    fn children(&mut self) {self.clones.retain_mut(|c|{c.remaining-=1;c.remaining!=0});}
+    fn scale(&mut self,b:&mut BattlerAnchor,value:i32) {self.matrix=value;let displayed=((self.height<<8)/value).min(128);b.y2=(self.height-displayed)/2;}
+    fn step(&mut self,b:&mut BattlerAnchor)->bool {
+        match self.phase {
+            0=>{
+                if matches!(self.counter,0|3|6) {
+                    self.clones.push(MinimizeClone {matrix:self.matrix,offset:[b.x2,b.y2],subpriority:self.base_subpriority-(self.counter/3) as i32,remaining:16,serial:self.born});self.born+=1;
+                }
+                self.counter+=1;self.scale(b,self.matrix+40);
+                if self.counter==32 {self.cycles+=1;self.phase=1;}
+            }
+            1=>{if self.clones.is_empty() {self.counter=0;if self.cycles==3 {self.phase=3;}else{self.scale(b,256);self.phase=2;}}},
+            2=>self.phase=0,
+            3=>{self.counter+=1;if self.counter>32 {self.counter=0;self.phase=4;}},
+            4=>{self.counter+=2;self.scale(b,self.matrix-80);if self.counter==32 {self.counter=0;self.phase=5;}},
+            _=>return false,
+        }
+        true
+    }
+}
+
+#[derive(Clone,Copy,Debug)]
+pub(crate) struct StatChangeMask {pub actor:usize,pub higher_partner:Option<usize>,pub down:bool,pub stat:u8,pub sharp:bool,pub enabled:bool,pub scroll:[i16;2],pub alpha:u8}
+
 enum TaskMachine {
+    Minimize,
+    StatsChange {phase:u8,counter:u16,held:u16},
+    PsychicPalette { counter:u8, rotate_base:bool },
+    SlidingBg { velocity:[i16;2], accumulator:[i16;2], stop:i16 },
+    BattlePal { mask: u32, delay: u16, counter: u16, amount: i16, target: i16, color: [i32;3] },
+    RolePlay { phase: u8, counter: u16, distortions: u8 },
+    /// battle_anim_psychic.c:847: twelve emissions, seven callbacks apart;
+    /// then eighteen callbacks holding the last orb's uncounted sprite life.
+    SkillSwap { counter: i16, emitted: usize, tail: bool, role: i32,
+        start: (i32, i32), dest: (i32, i32), origin: (i32, i32), amplitude: i32 },
+    /// battle_anim_mons.c:1628: ++counter >= delay (not delay+1).
+    BlendMon { slot: usize, color: [i32; 3], amount: i16, target: i16,
+        counter: i16, delay: i16, descending: bool, repetitions: i16 },
+    SubstituteFade {state:u8,counter:u8,amount:u8},
+    SubstituteSwap {state:u8,load_mon:bool,player:bool},
+    MonToSubstitute {phase:u8,count:u8,xscale:i32,yscale:i32,velocity:i32},
     Shake(ShakeMon),
     /// `AnimTask_Splash`: the MUD_SPORT hop (see [`SplashMon`]).
     Splash(SplashMon),
@@ -3536,6 +3697,181 @@ impl TaskMachine {
     /// One task run; returns false when DestroyAnimVisualTask fired.
     fn step(&mut self, ctx: &mut AnimCtx) -> bool {
         match self {
+            TaskMachine::Minimize=>{
+                let view=ctx.minimize.as_mut().expect("minimize owner");let actor=view.actor;
+                if !view.step(&mut ctx.battlers[actor]) {*ctx.minimize=None;return false;}true
+            }
+            TaskMachine::StatsChange {phase,counter,held} => {
+                let mask=ctx.stat_change.as_mut().expect("stat change mask owner");
+                if *phase==1 {*phase=2;return true;}
+                if *phase==2 {
+                    mask.enabled=true;mask.scroll=[if mask.down {64}else{0},0];
+                    let palette=firered_data::battle_bg::stat_change_mask_palette(mask.stat);
+                    ctx.raw_bg_base[8]=Some(palette);ctx.raw_bg_faded[8]=Some(palette);ctx.bg_palette_blend[8]=None;
+                    ctx.sfx.push(SfxEvent {frame:ctx.frame,song:if mask.down {238}else{232},pan:if mask.actor&1==0 {-64}else{64}});
+                    *phase=3;return true;
+                }
+                mask.scroll[1]=mask.scroll[1].wrapping_add(if mask.down {-3}else{3});
+                match *phase {
+                    3=>{let old=*counter;*counter+=1;if old>0 {*counter=0;mask.alpha+=1;if mask.alpha==if mask.sharp {13}else{10} {*phase=4;}}},
+                    4=>{*held+=1;if *held==if mask.sharp {30}else{20} {*phase=5;}},
+                    5=>{let old=*counter;*counter+=1;if old>0 {*counter=0;mask.alpha-=1;if mask.alpha==0 {mask.enabled=false;*phase=6;}}},
+                    _=>{*ctx.stat_change=None;return false;}
+                }
+                true
+            }
+            TaskMachine::SlidingBg {velocity,accumulator,stop} => {
+                for axis in 0..2 {
+                    accumulator[axis]=accumulator[axis].wrapping_add(velocity[axis]);
+                    ctx.bg_scroll[axis]=ctx.bg_scroll[axis].wrapping_add(accumulator[axis]>>8);
+                    accumulator[axis]&=0xFF;
+                }
+                if ctx.arg7 as i16==*stop {
+                    *ctx.bg_scroll=[0;2];*ctx.bg_small_screen=false;return false;
+                }
+                true
+            }
+            TaskMachine::PsychicPalette {counter,rotate_base} => {
+                *counter+=1;
+                if *counter==4 {
+                    *counter=0;
+                    if let Some(palette)=ctx.raw_bg_faded[2].as_mut() {palette[1..12].rotate_right(1);}
+                    if *rotate_base {if let Some(palette)=ctx.raw_bg_base[2].as_mut() {palette[1..12].rotate_right(1);}}
+                }
+                (ctx.arg7 as u16)!=0xFFFF
+            }
+            TaskMachine::BattlePal { mask, delay, counter, amount, target, color } => {
+                if *counter == *delay {
+                    *counter = 0;
+                    for pal in 0..32 {
+                        if *mask & (1<<pal) == 0 {continue;}
+                        let value=Some(((*amount as u8).min(16),*color));
+                        if pal<16 {ctx.bg_palette_blend[pal]=value;sync_raw_palette(pal,value,ctx.raw_bg_base,ctx.raw_bg_faded);}
+                        else if pal<20 {ctx.mon_palette_blend[pal-16]=value;}
+                    }
+                    if *amount==*target {return false;}
+                    *amount += if *amount<*target {1} else {-1};
+                } else {*counter=counter.wrapping_add(1);}
+                true
+            }
+            TaskMachine::RolePlay { phase, counter, distortions } => {
+                if *phase == 2 {
+                    *ctx.role_play = None; *ctx.blend_eva = None; *ctx.blend_evb = None;
+                    return false;
+                }
+                if let Some(picture) = ctx.role_play.as_mut() {
+                    if *phase == 0 {
+                        let old = *counter; *counter += 1;
+                        if old > 1 {
+                            *counter = 0; picture.alpha += 1;
+                            *ctx.blend_eva = Some(picture.alpha); *ctx.blend_evb = Some(16-picture.alpha);
+                            if picture.alpha == 10 { *phase = 1; }
+                        }
+                    } else {
+                        picture.x_scale -= 16; picture.y_scale += 128;
+                        picture.double_size = true; *distortions += 1;
+                        if *distortions == 9 { *ctx.role_play = None; *phase = 2; }
+                    }
+                }
+                true
+            }
+            TaskMachine::SkillSwap { counter, emitted, tail, role, start, dest, origin, amplitude } => {
+                *counter = counter.wrapping_add(1);
+                if *tail { return *counter <= 17; }
+                if *counter > 6 {
+                    *counter = 0;
+                    let variant = *emitted & 3;
+                    let template = "sSkillSwapOrbSpriteTemplate";
+        let affine = firered_data::move_anim_gfx::MoveAnimGfx::shared()
+                        .template(template).and_then(|t| t.affine.as_ref())
+                        .and_then(|table| table.variants.get(variant))
+                        .map(|ops| AffineAnim::new_variant(ops.clone(), variant));
+                    ctx.spawned.push(AnimSprite {
+                        template: template.into(), kind: SpriteKind::Particle, side: *role,
+                        x: (start.0-origin.0) as i16, y: (start.1-origin.1) as i16,
+                        anchor_override: None, tag: 0, variant: 0, flip: (false, false),
+                        subpriority: 0, oam_priority: ANIM_OAM_PRIORITY, age: 0,
+                        machine: SpriteMachine::SkillSwapOrb(ArcFlight {
+                            flight: LinearFlight::new(16, *start, *dest),
+                            amplitude: *amplitude, angle_step: 0x8000/16, angle: 0,
+                        }),
+                        default_lifetime: false, affine, counted: false,
+                    });
+                    *emitted += 1;
+                    if *emitted == 12 { *tail = true; }
+                }
+                true
+            }
+            TaskMachine::BlendMon { slot, color, amount, target, counter, delay, descending, repetitions } => {
+                *counter = counter.wrapping_add(1);
+                if *counter >= *delay {
+                    *counter = 0;
+                    *amount = if *descending { amount.wrapping_sub(1) } else { amount.wrapping_add(1) };
+                    ctx.mon_palette_blend[*slot] = Some(((*amount as u8).min(16), *color));
+                    if !*descending && *amount == *target { *descending = true; }
+                    else if *descending && *amount == 0 {
+                        *repetitions = repetitions.wrapping_sub(1);
+                        if *repetitions == 0 { return false; }
+                        *descending = false;
+                    }
+                }
+                true
+            }
+            TaskMachine::MonToSubstitute {phase,count,xscale,yscale,velocity}=>{
+                let id=ctx.attacker_slot;let a=&mut ctx.battlers[id];
+                match *phase {
+                    0=>{*xscale=256;*yscale=256;*phase=1;}
+                    1=>{
+                        *xscale+=0x60;*yscale-=0xD;ctx.picture_matrix[id]=Some((*xscale,0,0,*yscale));
+                        *count+=1;if *count==9 {ctx.picture_matrix[id]=None;ctx.picture_alpha[id]=0;*phase=2;}
+                    }
+                    2=>{ctx.substitute_picture[id]=Some(true);*velocity=0;*phase=3;}
+                    3=>{a.y2=-200;a.x2=200;ctx.picture_alpha[id]=16;*phase=4;}
+                    4=>{
+                        *velocity+=112;a.y2+=*velocity>>8;
+                        if a.y+if id&1==0 {17}else{16}+a.y2>=-32 {a.x2=0;}
+                        a.y2=a.y2.min(0);
+                        if a.y2==0 {
+                            ctx.sfx.push(SfxEvent {frame:ctx.frame,song:118,pan:if id&1==0 {-64}else{63}});
+                            *velocity-=0x800;*phase=5;
+                        }
+                    }
+                    5=>{*velocity=(*velocity-112).max(0);a.y2-=*velocity>>8;if *velocity==0 {*phase=6;}}
+                    _=>{
+                        *velocity+=112;a.y2=(a.y2+(*velocity>>8)).min(0);
+                        if a.y2==0 {ctx.sfx.push(SfxEvent {frame:ctx.frame,song:118,pan:if id&1==0 {-64}else{63}});return false;}
+                    }
+                }
+                true
+            }
+            TaskMachine::SubstituteFade {state,counter,amount}=>{
+                let id=ctx.attacker_slot;
+                match *state {
+                    0=>{ctx.picture_alpha[id]=16;*state=1;true}
+                    1=>{
+                        let old=*counter;*counter+=1;
+                        if old>1 {*counter=0;*amount+=1;ctx.picture_alpha[id]=16-*amount;if *amount==16 {*state=2;}}
+                        true
+                    }
+                    _=>{ctx.picture_alpha[id]=0;false}
+                }
+            }
+            TaskMachine::SubstituteSwap {state,load_mon,player} => {
+                let id=ctx.attacker_slot;
+                match *state {
+                    0=>{
+                        let a=&mut ctx.battlers[id];a.x2+=if *player {-5} else {5};
+                        // Native x is u32: the negative player boundary wraps.
+                        if (a.x+a.x2+32) as u32>304 {*state=1;}
+                        true
+                    }
+                    1=>{ctx.substitute_picture[id]=Some(!*load_mon);ctx.picture_alpha[id]=16;*state=2;true}
+                    _=>{
+                        let a=&mut ctx.battlers[id];a.x2+=if *player {5} else {-5};
+                        if (*player && a.x2>=0) || (!*player && a.x2<=0) {a.x2=0;false} else {true}
+                    }
+                }
+            }
             TaskMachine::Shake(shake) => shake.step(ctx.shakes),
             TaskMachine::Splash(splash) => splash.step(ctx.shakes),
             TaskMachine::Elliptical(ellipse) => ellipse.step(ctx.shakes),
@@ -3680,7 +4016,9 @@ impl TaskMachine {
                     from,
                     to,
                     *color,
-                    ctx.attacker_slot == 0,
+                    ctx.attacker_slot,
+                    ctx.target_slot,
+                    ctx.battler_count == 4,
                 );
                 *restore = !*restore;
                 *cycles_left -= 1;
@@ -3691,6 +4029,9 @@ impl TaskMachine {
 }
 
 struct LiveTask {
+    counted: bool,
+    priority: u8,
+    serial: u64,
     machine: TaskMachine,
     /// Counted lifetime estimate (observability; `Fixed` machines only).
     lifetime: u32,
@@ -3765,18 +4106,12 @@ pub struct MoveAnim<'a> {
     args: [i32; 16],
     /// gAnimMoveTurn (choosetwoturnanim / jumpifmoveturn).
     turn: u32,
-    /// `Random()`'s own stream (src/random.c:1103515245 * gRngValue + 24691,
-    /// returning the high halfword).  The port cannot sit where the ROM's
-    /// stream sits — that depends on the whole play history — so this is the
-    /// same *shape* of stream from a fixed per-move seed: the two things a
-    /// port can be faithful about are the ranges (`Random() % 48 - 24`) and
-    /// the low bits (`Random() & 3`), which is what `AnimHitSplatRandom`'s
-    /// variant choice and jitter draw need.
+    /// Active Random state: live battle callbacks adopt their owner via
+    /// tick_shared; standalone animation fixtures retain a fixed script seed.
     rng: u32,
+    rng_calls: u64,
     attacker_is_player: bool,
     target_is_player: bool,
-    double_roles: Option<[usize; 2]>,
-    double_species: Option<[String; 4]>,
     /// Most recent loadspritegfx tag (sprite colour keying).
     cur_tag: i32,
     /// The gPaletteFade singleton; software blends bind to it (and, from
@@ -3787,7 +4122,6 @@ pub struct MoveAnim<'a> {
     /// The battler sprite offsets as the screen shows them — see
     /// [`MoveAnim::drawn_mon_sprite_offsets`].
     drawn_offsets: (i32, i32, i32, i32),
-    drawn_battler_positions: [(i32, i32); 4],
     /// The two battler sprites' own `x2`/`y2` as the `ShakeMon` family leaves
     /// them, `[slot][axis]` — one shared field per sprite, like the ROM's
     /// `gSprites[gBattlerSpriteIds[..]].x2` — read by
@@ -3797,6 +4131,22 @@ pub struct MoveAnim<'a> {
     /// frame after the write, so a shake's offset lands one frame late (the
     /// `drawn_offsets` above, for the tasks' own channel).
     drawn_shakes: [[i32; 2]; 4],
+    drawn_battler_offsets: [[i32; 2]; 4],
+    substitute_picture: [Option<bool>;4],
+    drawn_substitute_picture: [Option<bool>;4],
+    picture_alpha:[u8;4],drawn_picture_alpha:[u8;4],
+    picture_matrix:[Option<(i32,i32,i32,i32)>;4],drawn_picture_matrix:[Option<(i32,i32,i32,i32)>;4],
+    mon_palette_blend: [Option<(u8, [i32; 3])>; 4],
+    drawn_mon_palette_blend: [Option<(u8, [i32; 3])>; 4],
+    role_play: Option<RolePlaySilhouette>, drawn_role_play: Option<RolePlaySilhouette>,
+    bg_palette_blend: [Option<(u8,[i32;3])>;16], drawn_bg_palette_blend: [Option<(u8,[i32;3])>;16],
+    mon_bg_copies: [Option<MonBgCopy>;2], drawn_mon_bg_copies: [Option<MonBgCopy>;2],
+    mon_bg_hidden: [bool;4], drawn_mon_bg_hidden: [bool;4],
+    next_task_serial: u64, current_task_priority: u8,
+    minimize:Option<MinimizeAnimation>,drawn_minimize:Option<MinimizeAnimation>,
+    battle_animation_arg:u16,battler_visible:[bool;4],stat_change:Option<StatChangeMask>,drawn_stat_change:Option<StatChangeMask>,
+    bg_scroll:[i16;2], drawn_bg_scroll:[i16;2], bg_small_screen:bool, drawn_bg_small_screen:bool,
+    raw_bg_base: Box<RawBgPalettes>, raw_bg_faded: Box<RawBgPalettes>, drawn_raw_bg: Box<RawBgPalettes>,
     /// Each battler sprite's own rotation, `[slot]` indexed 0 the player's
     /// sprite and 1 the enemy's — the `RotateMon*` tasks' `SetSpriteRotScale`
     /// writes, which the picture samples through (see
@@ -3814,6 +4164,7 @@ pub struct MoveAnim<'a> {
     /// picture offsets need (`GetBattlerSpriteFinal_Y`'s `GetBattlerYDelta`).
     /// Empty until the battle tells us (M583).
     pub species: [String; 2],
+    double_participants: Option<(usize, usize, [String; 4])>,
     /// `gAnimMovePower`: the running move's own power, which
     /// `AnimTask_HorizontalShake` falls back to for its amplitude when a
     /// script passes 0 (battle_anim_ground.c:560-563).  The battle fills it in
@@ -3843,8 +4194,7 @@ pub struct MoveAnim<'a> {
     /// `invisible`/`visible` on a battler's own sprite, indexed
     /// [enemy, player] (the script names ANIM_ATTACKER/ANIM_TARGET and the
     /// battle's target side factors in).
-    hidden: [bool; 2],
-    double_hidden: [bool; 4],
+    hidden: [bool; 4],
     /// M572 anchor model: the two battler sprites' geometry, indexed
     /// [player, enemy].  Single-battle `sBattlerCoords` only.
     pub battlers: [BattlerAnchor; 4],
@@ -3993,6 +4343,147 @@ impl<'a> MoveAnim<'a> {
         ))
     }
 
+    /// Native battler ids: player left, enemy left, player right, enemy right.
+    /// Bind before the first callback; roles can also name a same-side target.
+    pub(crate) fn bind_double_participants(&mut self, attacker: usize, target: usize, species: [String; 4]) {
+        assert!(attacker < 4 && target < 4);
+        self.attacker_is_player = attacker & 1 == 0;
+        self.target_is_player = target & 1 == 0;
+        self.double_participants = Some((attacker, target, species));
+        for (anchor, (x, y)) in self.battlers.iter_mut().zip([(32,80),(200,40),(90,88),(152,32)]) {
+            anchor.x = x; anchor.y = y;
+        }
+    }
+
+    #[cfg(test)]
+    fn bind_double_pair(&mut self, player_right: bool, enemy_right: bool) {
+        let player = usize::from(player_right) * 2;
+        let enemy = usize::from(enemy_right) * 2 + 1;
+        let attacker = if self.attacker_is_player { player } else { enemy };
+        let target = if self.target_is_player { player } else { enemy };
+        self.bind_double_participants(attacker, target, std::array::from_fn(|id| self.species[id & 1].clone()));
+    }
+
+    pub(crate) fn bind_substitute_pictures(&mut self,pictures:[bool;4]) {
+        self.substitute_picture=pictures.map(Some);self.drawn_substitute_picture=self.substitute_picture;
+    }
+    /// OBJ palette entries 1..15 are tinted; index 0 stays transparent.
+    pub(crate) fn mon_palette_pixel(&self, color: dotzuki_engine::render::Rgba, id: usize) -> dotzuki_engine::render::Rgba {
+        self.drawn_mon_palette_blend[id].map_or(color, |(amount, target)|
+            crate::fade::blend_rgb_target(color, target, amount))
+    }
+    pub(crate) fn drawn_role_play(&self) -> Option<&RolePlaySilhouette> { self.drawn_role_play.as_ref() }
+    pub(crate) fn drawn_picture_matrix(&self,id:usize)->Option<(i32,i32,i32,i32)> {self.drawn_picture_matrix[id]}
+    pub(crate) fn drawn_picture_alpha(&self,id:usize)->u8 {self.drawn_picture_alpha[id]}
+    pub(crate) fn drawn_substitute_picture(&self,id:usize)->Option<bool> {self.drawn_substitute_picture[id]}
+
+    pub(crate) fn battler_hidden(&self, id: usize) -> bool { self.hidden[id] || self.drawn_mon_bg_hidden[id] }
+    pub(crate) fn drawn_mon_bg_copies(&self) -> impl Iterator<Item=&MonBgCopy> {
+        self.drawn_mon_bg_copies.iter().flatten()
+    }
+    pub(crate) fn mon_bg_pixel(&self,color:dotzuki_engine::render::Rgba,copy:&MonBgCopy)->dotzuki_engine::render::Rgba {
+        // This is one shared faded BG bank: the last writer wins, including
+        // a copy callback that restores the source's unblended colours.
+        let value=self.drawn_bg_palette_blend[copy.bank];
+        value.map_or(color,|(a,c)|crate::fade::blend_rgb_target(color,c,a))
+    }
+    fn flush_initial_fade(&mut self) -> bool {
+        let pending=self.palette_fade.as_mut().and_then(|f|f.pending_initial.take().map(|pass|(*f,pass)));
+        if let Some((fade,pass))=pending {
+            apply_fade_pass(fade,pass,&mut self.mon_palette_blend,&mut self.bg_palette_blend,&self.raw_bg_base,&mut self.raw_bg_faded);
+            self.drawn_mon_palette_blend=self.mon_palette_blend;
+            self.drawn_bg_palette_blend=self.bg_palette_blend;
+            *self.drawn_raw_bg=*self.raw_bg_faded;
+            return true;
+        }
+        false
+    }
+    fn flush_command_fade(&mut self) {
+        if self.flush_initial_fade() {
+            // CB1 creates the fade before CB2's UpdatePaletteFade on the same
+            // frame. The script stream is normalized after callbacks here,
+            // like the shake factories: account for that birth-frame pass.
+            let update=self.palette_fade.as_mut().and_then(|f|f.walk.tick().map(|pass|(*f,pass)));
+            if let Some((fade,pass))=update {apply_fade_pass(fade,pass,&mut self.mon_palette_blend,&mut self.bg_palette_blend,&self.raw_bg_base,&mut self.raw_bg_faded);}
+        }
+    }
+    pub(crate) fn drawn_minimize(&self)->Option<&MinimizeAnimation> {self.drawn_minimize.as_ref()}
+    pub(crate) fn drawn_battler_matrix(&self,id:usize)->i32 {self.drawn_minimize.as_ref().filter(|m|m.actor==id).map_or(256,|m|m.matrix)}
+    pub(crate) fn bind_battle_animation_arg(&mut self,arg:u16) {self.battle_animation_arg=arg;}
+    pub(crate) fn bind_battler_visibility(&mut self,visible:[bool;4]) {self.battler_visible=visible;}
+    pub(crate) fn drawn_stat_change(&self)->Option<&StatChangeMask> {self.drawn_stat_change.as_ref()}
+    pub(crate) fn stat_mask_color(&self,mask:&StatChangeMask,x:i32,y:i32)->Option<dotzuki_engine::render::Rgba> {
+        let index=firered_data::battle_bg::stat_change_mask_index(mask.down,(x+mask.scroll[0] as i32).rem_euclid(256) as usize,(y+mask.scroll[1] as i32).rem_euclid(256) as usize);
+        if index==0 {return None;}
+        let palette=self.drawn_raw_bg[8].unwrap_or_else(||firered_data::battle_bg::stat_change_mask_palette(mask.stat));let c=palette[index as usize];
+        let ch=|shift:u32|{let v=((c>>shift)&31u16) as u8;(v<<3)|(v>>2)};
+        Some(dotzuki_engine::render::Rgba::rgb(ch(0),ch(5),ch(10)))
+    }
+    pub(crate) fn drawn_bg_scroll_state(&self)->([i16;2],bool) {(self.drawn_bg_scroll,self.drawn_bg_small_screen)}
+    pub(crate) fn effect_background_pixel(&self,image:&firered_data::battle_bg::MoveAnimBg,x:usize,y:usize)->Option<dotzuki_engine::render::Rgba> {
+        let offset=y*image.width+x;
+        let (index,bank)=if self.drawn_bg_small_screen && !image.screen.is_empty() {
+            let sx=(x as i32+self.drawn_bg_scroll[0] as i32).rem_euclid(256) as usize;
+            let sy=(y as i32+self.drawn_bg_scroll[1] as i32).rem_euclid(256) as usize;
+            let pixel=image.screen[sy*256+sx];((pixel&15) as usize,pixel>>4)
+        } else {(image.indices[offset] as usize,image.palette_bank)};
+        if index==0 {return None;}
+        // Native sliding scripts only expose bank 2: the other bank cells
+        // are padding below the horizontal-only backgrounds' playfield.
+        if bank!=image.palette_bank {return None;}
+        if let Some(palette)=self.drawn_raw_bg[image.palette_bank as usize] {
+            let color=palette[index];let channel=|shift:u32|{let c=((color>>shift)&31u16) as u8;(c<<3)|(c>>2)};
+            Some(dotzuki_engine::render::Rgba::rgb(channel(0),channel(5),channel(10)))
+        } else {
+            let p=offset*4;Some(self.bg_palette_pixel(dotzuki_engine::render::Rgba::rgb(image.pixels[p],image.pixels[p+1],image.pixels[p+2]),image.palette_bank))
+        }
+    }
+    pub(crate) fn bg_palette_pixel(&self,color:dotzuki_engine::render::Rgba,bank:u8)->dotzuki_engine::render::Rgba {
+        self.drawn_bg_palette_blend[bank as usize].map_or(color,|(a,c)|crate::fade::blend_rgb_target(color,c,a))
+    }
+    fn load_background(&mut self,id:Option<u8>) {
+        self.bg=id;
+        // LoadCompressedPalette writes both buffers; LoadDefaultBg reloads
+        // the normal field banks instead of inheriting an earlier blend.
+        if let Some(id)=id {
+            self.bg_palette_blend[2]=None;
+            let palette=firered_data::battle_bg::move_anim_bg(id).map(|image|image.palette);
+            self.raw_bg_base[2]=palette;self.raw_bg_faded[2]=palette;
+        } else {for bank in 1..=3 {self.bg_palette_blend[bank]=None;self.raw_bg_base[bank]=None;self.raw_bg_faded[bank]=None;}}
+    }
+    pub(crate) fn field_palette_pixel(&self,color:dotzuki_engine::render::Rgba)->dotzuki_engine::render::Rgba {
+        self.drawn_bg_palette_blend[1].map_or(color,|(a,c)|crate::fade::blend_rgb_target(color,c,a))
+    }
+    fn install_mon_bg(&mut self,role:i32,follow:bool) {
+        let attacker=role==0||role==2;
+        let primary=self.battler_slot_of(if attacker {0}else{1});
+        for (slot,id) in [primary,primary^2].into_iter().enumerate() {
+            if (self.double_participants.is_none() && id>=2) || self.hidden[id] {continue;}
+            let (coords,_)=firered_data::battle_bg::mon_coords(self.species_at(id));
+            let y=self.battlers[id].y+if id&1==0 {coords.back_y as i32}else{coords.front_y as i32};
+            let bank=if id==1||id==2 {8}else{9};
+            self.next_task_serial+=1;
+            self.mon_bg_copies[slot]=Some(MonBgCopy {id,bank,
+                x:self.battlers[id].x,y,follow,palette:None,task_serial:self.next_task_serial});
+            // MoveBattlerSpriteToBG loads the unfaded OBJ palette initially.
+            self.bg_palette_blend[bank]=None;
+            self.mon_bg_hidden[id]=true;
+            self.mon_bg_task[slot]=follow;
+        }
+    }
+
+
+
+    pub(crate) fn drawn_battler_offset(&self, id: usize) -> (i32, i32) {
+        self.drawn_battler_offsets.get(id).zip(self.drawn_shakes.get(id))
+            .map_or((0, 0), |(offset, shake)| (offset[0] + shake[0], offset[1] + shake[1]))
+    }
+
+    pub(crate) fn set_table_arguments(&mut self, args: &[i32]) {
+        self.args.fill(0);
+        for (slot,value) in self.args.iter_mut().zip(args) {*slot=*value;}
+    }
+
     /// Shared body of `new`/`from_label`; `seed_src` is what the RNG seed
     /// hashes (the move's name, or the label for a table animation).
     fn from_entry(
@@ -4028,20 +4519,31 @@ impl<'a> MoveAnim<'a> {
                 }
                 seed
             },
+            rng_calls: 0,
             attacker_is_player,
             target_is_player,
             cur_tag: 0,
             palette_fade: None,
             hw_fade: None,
             drawn_offsets: (0, 0, 0, 0),
-            drawn_battler_positions: [(0, 0); 4],
             shakes: [[0, 0]; 4],
             drawn_shakes: [[0, 0]; 4],
+            drawn_battler_offsets: [[0, 0]; 4],
+            substitute_picture:[None;4],drawn_substitute_picture:[None;4],picture_alpha:[16;4],drawn_picture_alpha:[16;4],picture_matrix:[None;4],drawn_picture_matrix:[None;4],
+            mon_palette_blend: [None; 4], drawn_mon_palette_blend: [None; 4],
+            role_play: None, drawn_role_play: None,
+            bg_palette_blend: [None;16], drawn_bg_palette_blend: [None;16],
+            mon_bg_copies: [None,None], drawn_mon_bg_copies: [None,None],
+            mon_bg_hidden: [false;4], drawn_mon_bg_hidden: [false;4],
+            next_task_serial: 0, current_task_priority: 0,
+            minimize:None,drawn_minimize:None,
+            battle_animation_arg:0,battler_visible:[true;4],stat_change:None,drawn_stat_change:None,
+            bg_scroll:[0;2],drawn_bg_scroll:[0;2],bg_small_screen:false,drawn_bg_small_screen:false,
+            raw_bg_base:Box::new([None;16]),raw_bg_faded:Box::new([None;16]),drawn_raw_bg:Box::new([None;16]),
             sprite_rot: [None; 4],
             drawn_rotation: [None; 4],
             species: [String::new(), String::new()],
-            double_roles: None,
-            double_species: None,
+            double_participants: None,
             move_power: 0,
             bg_fade: None,
             frame: 0,
@@ -4051,8 +4553,7 @@ impl<'a> MoveAnim<'a> {
             fx_log: Vec::new(),
             blend_eva: None,
             blend_evb: None,
-            hidden: [false, false],
-            double_hidden: [false; 4],
+            hidden: [false; 4],
             battlers: [
                 BattlerAnchor {
                     x: firered_data::battle_bg::PLAYER_LEFT_CENTER.0,
@@ -4064,8 +4565,8 @@ impl<'a> MoveAnim<'a> {
                     y: firered_data::battle_bg::OPPONENT_LEFT_CENTER.1,
                     ..Default::default()
                 },
-                BattlerAnchor::default(),
-                BattlerAnchor::default(),
+                BattlerAnchor { x: 48, y: 40, ..Default::default() },
+                BattlerAnchor { x: 112, y: 80, ..Default::default() },
             ],
             bg: None,
             awaited: 0,
@@ -4199,27 +4700,17 @@ impl<'a> MoveAnim<'a> {
 
     /// `invisible`/`visible` state per battler: (enemy, player).
     pub fn mon_hidden(&self) -> (bool, bool) {
-        (self.hidden[0], self.hidden[1])
+        (self.battler_hidden(1), self.battler_hidden(0))
     }
 
-    pub fn battler_hidden(&self, position: usize) -> bool {
-        if self.double_roles.is_some() { self.double_hidden.get(position).copied().unwrap_or(true) }
-        else { match position { 0 => self.hidden[1], 1 => self.hidden[0], _ => true } }
-    }
+
 
     pub fn drawn_battler_rotation(&self, position: usize) -> Option<i32> {
         self.drawn_rotation.get(position).copied().flatten()
     }
 
-    fn set_battler_hidden(&mut self, role: i32, hidden: bool) {
-        if let Some(roles) = self.double_roles {
-            if (0..4).contains(&role) {
-                let position = roles[(role & 1) as usize] ^ if role >= 2 { 2 } else { 0 };
-                self.double_hidden[position] = hidden;
-            }
-        } else {
-            self.hidden[self.anim_side_is_player(role) as usize] = hidden;
-        }
+    fn set_battler_hidden(&mut self,role:i32,hidden:bool) {
+        let slot=self.battler_slot_of(role);self.hidden[slot]=hidden;
     }
 
     /// The animation's own palette fade while a script has one up (M875):
@@ -4230,7 +4721,7 @@ impl<'a> MoveAnim<'a> {
     /// does in the ROM.
     pub fn script_fade(&self) -> Option<ScriptFade> {
         self.palette_fade.map(|mut fade| {
-            if let Some([attacker, target]) = self.double_roles {
+            if let Some([attacker, target]) = self.double_participants.as_ref().map(|(a,t,_)| [*a,*t]) {
                 fade.mask = unpack_selected_palettes(fade.selector, attacker as u8, target as u8);
                 if fade.selector & F_PAL_ATK_PARTNER != 0 {
                     fade.mask |= 1 << (16 + (attacker ^ 2));
@@ -4304,10 +4795,6 @@ impl<'a> MoveAnim<'a> {
 
     /// Whether an `invisible`/`visible` argument (ANIM_ATTACKER/ANIM_TARGET)
     /// names the player's side.
-    fn anim_side_is_player(&self, side: i32) -> bool {
-        (side == ANIM_TARGET) == self.target_is_player
-    }
-
     /// The shake tasks' displacement of the two battler sprites **as this
     /// frame draws it** — `(enemy_dx, enemy_dy, player_dx, player_dy)`, one
     /// frame behind the tasks' own writes (the ROM's OAM lag; M1017 pinned it
@@ -4325,11 +4812,7 @@ impl<'a> MoveAnim<'a> {
 
     /// Per-position displacement for the doubles renderer, including the
     /// same one-frame OAM delay as the legacy single-battle accessors.
-    pub fn drawn_battler_offset(&self, position: usize) -> Option<(i32, i32)> {
-        let (x,y) = *self.drawn_battler_positions.get(position)?;
-        let [sx,sy] = self.drawn_shakes[position];
-        Some((x+sx,y+sy))
-    }
+
 
     /// The tasks' own offset this frame, before the OAM lag — what a probe
     /// compares against the ROM's `gSprites[].x2` dump (M1017's `monsprites`).
@@ -4388,65 +4871,38 @@ impl<'a> MoveAnim<'a> {
     /// species' own picture offset (the anim callbacks' `respectMonPicOffsets`
     /// path).
     pub fn pic_offset_y_side(&self, side: i32) -> i32 {
-        let a = self.anchor(side);
-        if side == ANIM_TARGET {
-            a.pic_offset_y_of(self.species_at(self.battler_slot_of(side)), self.target_is_player)
-        } else {
-            a.pic_offset_y_of(self.species_at(self.attacker_slot()), self.attacker_is_player)
-        }
+        let slot=self.battler_slot_of(side);
+        self.battlers[slot].pic_offset_y_of(self.species_at(slot),slot & 1==0)
     }
 
-    /// `GetBattlerSpriteCoordAttr(battler, BATTLER_COORD_ATTR_WIDTH/HEIGHT)`
-    /// (battle_anim_mons.c:2054-2060): the mon's own picture size — the back
-    /// picture's for the player's side, the front one's for the foe's.
-    /// `AnimFistOrFootRandomPos` draws its random spot inside it.
+    /// Native picture attributes come from the named battler, including
+    /// self-targeted animations whose target is on the attacker's side.
     pub fn mon_pic_size_side(&self, side: i32) -> (i32, i32) {
-        let (species, is_player) = if side == ANIM_TARGET {
-            (
-                self.species_at(self.battler_slot_of(side)),
-                self.target_is_player,
-            )
-        } else {
-            (self.species_at(self.attacker_slot()), self.attacker_is_player)
-        };
-        let c = firered_data::battle_bg::mon_coords(species).0;
-        if is_player {
-            (c.back_w as i32, c.back_h as i32)
-        } else {
-            (c.front_w as i32, c.front_h as i32)
-        }
+        let slot=self.battler_slot_of(side);
+        let (c,_)=firered_data::battle_bg::mon_coords(self.species_at(slot));
+        if slot & 1==0 {(c.back_w as i32,c.back_h as i32)} else {(c.front_w as i32,c.front_h as i32)}
     }
 
-    /// 0 while the script's attacker is the player, 1 otherwise (the index
-    /// into `species` for the two script sides).
+    /// The native id of the script attacker.
     fn attacker_slot(&self) -> usize {
-        if let Some(roles) = self.double_roles { return roles[0]; }
-        if self.attacker_is_player {
-            0
-        } else {
-            1
-        }
+        self.double_participants.as_ref().map_or(usize::from(!self.attacker_is_player), |p| p.0)
     }
 
     /// Configure real doubles positions before executing any commands. IDs
     /// follow the native order: player left, enemy left, player right, enemy right.
-    pub fn configure_doubles(&mut self, attacker: usize, target: usize, species: [String; 4]) -> Result<(), &'static str> {
+    pub fn configure_doubles(&mut self, attacker:usize,target:usize,species:[String;4])->Result<(),&'static str> {
         if self.frame != 0 || attacker >= 4 || target >= 4 {
             return Err("doubles participants must be valid and configured before playback");
         }
-        use firered_data::battle_bg::*;
-        let centers = [PLAYER_LEFT_CENTER_DOUBLES, OPPONENT_LEFT_CENTER_DOUBLES,
-                       PLAYER_RIGHT_CENTER_DOUBLES, OPPONENT_RIGHT_CENTER_DOUBLES];
-        self.battlers = centers.map(|(x,y)| BattlerAnchor { x, y, ..Default::default() });
-        self.attacker_is_player = attacker % 2 == 0;
-        self.target_is_player = target % 2 == 0;
-        self.double_roles = Some([attacker, target]);
-        self.double_species = Some(species);
+        self.bind_double_participants(attacker,target,species);
         Ok(())
     }
 
-    fn species_at(&self, slot: usize) -> &str {
-        let species=if let Some(species)=&self.double_species{species[slot].as_str()}else{self.species[slot].as_str()};
+    fn species_at(&self,slot:usize)->&str {
+        let species=match &self.double_participants {
+            Some((_,_,species))=>species[slot].as_str(),
+            None=>self.species[slot & 1].as_str(),
+        };
         self.preview_icons.as_ref().map_or(species,|icons|icons.graphics_source(species))
     }
 
@@ -4455,23 +4911,17 @@ impl<'a> MoveAnim<'a> {
         &self.battlers[self.battler_slot_of(side)]
     }
 
-    /// Which `battlers` entry a script side names: 0 the player's own mon
-    /// sprite, 1 the enemy's.
+    /// Resolve attacker, target, and their partners into native positions.
     fn battler_slot_of(&self, side: i32) -> usize {
-        if let Some(roles) = self.double_roles {
-            return roles[usize::from(side == ANIM_TARGET)];
-        }
-        if side == ANIM_TARGET {
-            if self.target_is_player {
-                0
-            } else {
-                1
-            }
-        } else if self.attacker_is_player {
-            0
-        } else {
-            1
-        }
+        let attacker = self.attacker_slot();
+        let target = self.double_participants.as_ref().map_or(usize::from(!self.target_is_player), |p| p.1);
+        role_slot(side, attacker, target)
+    }
+
+    fn picture_subpriority(&self, role:i32)->i32 {
+        let id=self.battler_slot_of(role);
+        if self.double_participants.is_some() {[30,40,20,50][id]}
+        else if id&1==0 {PLAYER_PIC_SUBPRIORITY} else {FOE_PIC_SUBPRIORITY}
     }
 
     /// The first `_Step` call of a `SlideMon` sprite, run at creation.
@@ -4515,6 +4965,7 @@ impl<'a> MoveAnim<'a> {
     fn anchor_side_of(&self, arg: i32) -> Option<i32> {
         match arg {
             ANIM_ATTACKER | ANIM_TARGET => Some(arg),
+            2 | 3 if self.double_participants.is_some() => Some(arg),
             _ => None,
         }
     }
@@ -4534,28 +4985,15 @@ impl<'a> MoveAnim<'a> {
     /// GROWL's second `ShakeMon2` (side 3 then, 5 in a double battle) does
     /// nothing on the ROM's single battle.
     fn shake_slot(&self, kind: ShakeKind, anim_battler: i32) -> Option<usize> {
-        let atk = self.attacker_slot();
-        let tgt = self.battler_slot_of(ANIM_TARGET);
-        match kind {
-            ShakeKind::Mon2 => match anim_battler {
-                0 => Some(atk),
-                1 => Some(tgt),
-                2 => self.double_roles.map(|_| atk ^ 2),
-                3 => self.double_roles.map(|_| tgt ^ 2),
-                4 => Some(0),
-                5 => self.double_roles.map(|_| 2),
-                6 => Some(1),
-                7 => self.double_roles.map(|_| 3),
-                8 => Some(atk),
-                _ => None,
-            },
-            _ => match anim_battler {
-                0 => Some(atk),
-                1 => Some(tgt),
-                2 => self.double_roles.map(|_| atk ^ 2),
-                3 => self.double_roles.map(|_| tgt ^ 2),
-                _ => None,
-            },
+        match anim_battler {
+            0 | 1 => Some(self.battler_slot_of(anim_battler)),
+            2 | 3 if self.double_participants.is_some() => Some(self.battler_slot_of(anim_battler)),
+            4 if matches!(kind, ShakeKind::Mon2) => Some(0),
+            5 if matches!(kind, ShakeKind::Mon2) && self.double_participants.is_some() => Some(2),
+            6 if matches!(kind, ShakeKind::Mon2) => Some(1),
+            7 if matches!(kind, ShakeKind::Mon2) && self.double_participants.is_some() => Some(3),
+            8 if matches!(kind, ShakeKind::Mon2) => Some(self.attacker_slot()),
+            _ => None,
         }
     }
 
@@ -4597,7 +5035,7 @@ impl<'a> MoveAnim<'a> {
     /// must not see yet (see [`MoveAnim::deferred_deaths`]).
     fn gate_view(&self) -> GateCounters {
         GateCounters {
-            visual_tasks: self.visual_tasks.len() + self.deferred_deaths.visual_tasks,
+            visual_tasks: self.visual_tasks.iter().filter(|t|t.counted).count() + self.deferred_deaths.visual_tasks,
             counted_sprites: self
                 .sprites
                 .iter()
@@ -4639,7 +5077,8 @@ impl<'a> MoveAnim<'a> {
             SpriteMachine::YawnCloud { x, y, y2, start, .. } => {
                 (*x - start.0 as i32, *y - start.1 as i32 + *y2)
             }
-            SpriteMachine::LinearFlight(flight) | SpriteMachine::ArcFlight(ArcFlight { flight, .. }) => {
+            SpriteMachine::LinearFlight(flight) | SpriteMachine::ArcFlight(ArcFlight { flight, .. })
+            | SpriteMachine::SkillSwapOrb(ArcFlight { flight, .. }) => {
                 (flight.x2, flight.y2)
             }
             // The walk's own `y2` (0 here — its y delta is empty) plus the
@@ -4687,11 +5126,32 @@ impl<'a> MoveAnim<'a> {
     }
 
     /// Advance exactly one display frame; returns false once `end` passed.
+    /// Live animation callbacks consume the current battle/field Random.
+    /// The standalone tick retains its fixed fixture stream.
+    pub(crate) fn tick_shared(&mut self, rng: &mut firered_data::EncounterRng) -> bool {
+        self.rng=rng.state();
+        let before=self.rng_calls;
+        let active=self.tick();
+        for _ in before..self.rng_calls {rng.next(65536);}
+        debug_assert_eq!(self.rng,rng.state(),"all animation Random paths must enter the shared audit");
+        active
+    }
+
     pub fn tick(&mut self) -> bool {
         if !self.active {
             return false;
         }
         self.frame += 1;
+        // AnimateSprites decrements the cloned sprites before BuildOamBuffer
+        // and RunTasks. Task-created copies first appear on the next frame.
+        if let Some(view)=self.minimize.as_mut() {view.children();}
+        self.drawn_minimize=self.minimize.clone();
+        // Task_FadeToBg loads only after the out leg has completed. Palette
+        // upload then reaches the next display frame while the field is black.
+        let load=self.bg_fade.as_mut().and_then(|f| {
+            if !f.loaded && self.frame>f.out_done {f.loaded=true;Some(f.target)}else{None}
+        });
+        if let Some(id)=load {self.load_background(id);}
         // The battlers' `x2`/`y2` *as the screen shows them*: the write lands
         // in the sprite's own state and the OAM buffer is built a frame later
         // (M881's Earthquake oracle pins both halves against the ROM).  The
@@ -4704,13 +5164,23 @@ impl<'a> MoveAnim<'a> {
             self.battlers[0].x2,
             self.battlers[0].y2,
         );
-        self.drawn_battler_positions = self.battlers.map(|b| (b.x2,b.y2));
         self.drawn_shakes = self.shakes;
         // The rotation rides the very same channel: `SetSpriteRotScale` writes
         // the matrix behind the sprite's OAM entry and the frame that samples
         // through it is the next one, so what this frame draws is the value
         // the tasks left on the previous frame.
         self.drawn_rotation = self.sprite_rot;
+        self.drawn_battler_offsets = self.battlers.map(|b| [b.x2, b.y2]);
+        self.drawn_substitute_picture=self.substitute_picture;self.drawn_picture_alpha=self.picture_alpha;self.drawn_picture_matrix=self.picture_matrix;
+        self.drawn_mon_palette_blend = self.mon_palette_blend;
+        self.drawn_role_play = self.role_play.clone();
+        self.drawn_stat_change=self.stat_change;
+        self.drawn_bg_palette_blend = self.bg_palette_blend;
+        *self.drawn_raw_bg=*self.raw_bg_faded;
+        self.drawn_bg_scroll=self.bg_scroll;self.drawn_bg_small_screen=self.bg_small_screen;
+        self.drawn_mon_bg_copies = self.mon_bg_copies.clone();
+        self.drawn_mon_bg_hidden = self.mon_bg_hidden;
+
 
         // Cries the double-cry / echo tasks scheduled for a later frame.
         let frame = self.frame;
@@ -4739,6 +5209,7 @@ impl<'a> MoveAnim<'a> {
             *runs += 1;
             if *runs >= CLEAR_MON_BG_RUNS {
                 self.mon_bg_task = [false, false];
+                self.mon_bg_copies = [None,None];
                 self.clear_mon_bg = None;
             }
         }
@@ -4770,20 +5241,14 @@ impl<'a> MoveAnim<'a> {
     }
 
     fn tick_tasks(&mut self) {
-        // gPaletteFade singleton (UpdatePaletteFade, once per frame).
-        if let Some(f) = &mut self.palette_fade {
-            f.walk.tick();
-        }
-        // The hardware fade advances on its own schedule (see HwFade::tick).
-        if let Some(f) = &mut self.hw_fade {
-            f.tick();
-        }
+        // BattleMainCB2: AnimateSprites, BuildOamBuffer, RunTextPrinters,
+        // UpdatePaletteFade, then priority-ordered RunTasks.
         // Sprite callbacks: DestroyAnimSprite frees the visual-task count.
         // They run before the tasks (AnimateSprites before RunTasks) and both
         // may touch the fade singleton, the battler anchors and the sprite
         // list a task creates into — hence the ctx.
         let frame = self.frame;
-        let attacker_slot = self.attacker_slot();
+        let attacker_slot = self.battler_slot_of(ANIM_ATTACKER);
         let target_slot = self.battler_slot_of(ANIM_TARGET);
         let mut fade = self.palette_fade.take();
         let mut hw_fade = self.hw_fade;
@@ -4793,6 +5258,18 @@ impl<'a> MoveAnim<'a> {
         let mut spawned: Vec<AnimSprite> = Vec::new();
         let mut awaited = self.awaited;
         let mut rng = self.rng;
+        let mut rng_calls=self.rng_calls;
+        // InsertTask keeps lower numerical priority first and appends equal
+        // priority in creation order, independent of reused native task ids.
+        // BG copy tasks are normal priority-10 tasks, not a pre-task pass.
+        let mut schedule:Vec<(u8,u64,bool,usize)>=self.visual_tasks.iter().enumerate()
+            .map(|(index,t)|(t.priority,t.serial,false,index)).collect();
+        for (index,copy) in self.mon_bg_copies.iter().enumerate() {
+            if let Some(copy)=copy.as_ref().filter(|c|c.follow) {
+                schedule.push((10,copy.task_serial,true,index));
+            }
+        }
+        schedule.sort_by_key(|(priority,serial,_,_)|(*priority,*serial));
         {
             let mut ctx = AnimCtx {
                 fade: &mut fade,
@@ -4800,12 +5277,27 @@ impl<'a> MoveAnim<'a> {
                 battlers: &mut battlers,
                 shakes: &mut shakes,
                 sprite_rot: &mut sprite_rot,
+                substitute_picture: &mut self.substitute_picture,
+                picture_alpha: &mut self.picture_alpha,
+                picture_matrix: &mut self.picture_matrix,
+                mon_palette_blend: &mut self.mon_palette_blend,
+                role_play: &mut self.role_play, blend_eva: &mut self.blend_eva, blend_evb: &mut self.blend_evb,
+                bg_palette_blend: &mut self.bg_palette_blend,
+                mon_bg_copies: &mut self.mon_bg_copies,
+                drawn_mon_palette_blend: &mut self.drawn_mon_palette_blend,
+                drawn_bg_palette_blend: &mut self.drawn_bg_palette_blend,
+                raw_bg_base:&mut self.raw_bg_base,raw_bg_faded:&mut self.raw_bg_faded,drawn_raw_bg:&mut self.drawn_raw_bg,
+                minimize:&mut self.minimize,
+                stat_change:&mut self.stat_change,frame,sfx:&mut self.sfx_log,
+                arg7:self.args[7],bg_scroll:&mut self.bg_scroll,bg_small_screen:&mut self.bg_small_screen,
                 spawned: &mut spawned,
                 awaited: &mut awaited,
                 sprite_subpriority: 0,
                 attacker_slot,
                 target_slot,
+                battler_count: if self.double_participants.is_some() {4} else {2},
                 rng: &mut rng,
+                rng_calls: &mut rng_calls,
             };
             let mut dead_sprites = 0usize;
             self.sprites.retain_mut(|s| {
@@ -4815,12 +5307,17 @@ impl<'a> MoveAnim<'a> {
                 let affine_ended = s.affine.as_ref().is_some_and(|a| a.ended);
                 ctx.sprite_subpriority = s.subpriority;
                 let alive = s.machine.step(&mut ctx, affine_ended);
+                ctx.flush_initial_fade();
                 if alive {
                     // `AnimateSprites` runs the sprite's callback and then
                     // `AnimateSprite` — the frame walk *and* the affine
                     // runner — in the same frame (src/sprite.c:304-318,
                     // 897-903).
                     if let Some(affine) = s.affine.as_mut() {
+                        if let SpriteMachine::ConstrictBinding {released,restart,..}=&s.machine {
+                            if *restart {affine.start(affine.ops.clone(),affine.anim_num);}
+                            affine.paused=!*released;
+                        }
                         affine.tick();
                     }
                     s.age += 1;
@@ -4833,13 +5330,25 @@ impl<'a> MoveAnim<'a> {
                 alive
             });
             self.deferred_deaths.counted_sprites += dead_sprites;
+            ctx.update_fade();
 
             // Visual tasks: a shake task that is still alive this frame is
             // logged with the offset it left on its sprite.
             let mut shake_events: Vec<FxEvent> = Vec::new();
             let mut dead_tasks = 0usize;
-            self.visual_tasks.retain_mut(|t| {
+            let mut live=vec![true;self.visual_tasks.len()];
+            for (_,_,background,index) in schedule {
+                if background {
+                    if let Some(copy)=ctx.mon_bg_copies[index].as_mut() {
+                        let value=ctx.mon_palette_blend[copy.id];
+                        copy.palette=value;
+                        ctx.bg_palette_blend[copy.bank]=value;
+                    }
+                    continue;
+                }
+                let t=&mut self.visual_tasks[index];
                 let alive = t.machine.step(&mut ctx);
+                ctx.flush_initial_fade();
                 if alive {
                     if let TaskMachine::Shake(shake) = &t.machine {
                         if let Some(slot) = shake.slot {
@@ -4855,10 +5364,14 @@ impl<'a> MoveAnim<'a> {
                         }
                     }
                 } else {
-                    dead_tasks += 1;
+                    // The priority-10 General script sees this priority-5
+                    // task's death in the same RunTasks traversal.
+                    if t.counted && !matches!(t.machine,TaskMachine::StatsChange {..}) {dead_tasks += 1;}
                 }
-                alive
-            });
+                live[index]=alive;
+            }
+            let mut index=0;
+            self.visual_tasks.retain(|_| {let keep=live[index];index+=1;keep});
             self.deferred_deaths.visual_tasks += dead_tasks;
             self.fx_log.extend(shake_events);
         }
@@ -4869,6 +5382,7 @@ impl<'a> MoveAnim<'a> {
         self.battlers = battlers;
         self.awaited = awaited;
         self.rng = rng;
+        self.rng_calls=rng_calls;
         // Sprites a task created this frame first step next frame.
         self.sprites.append(&mut spawned);
 
@@ -4931,8 +5445,8 @@ impl<'a> MoveAnim<'a> {
                 self.callback = Callback::WaitFrames;
             }
             "unloadspritegfx" => self.pc += 1,
-            "createsprite" => self.cmd_createsprite(&cmd),
-            "createvisualtask" => self.cmd_createvisualtask(&cmd),
+            "createsprite" => {self.cmd_createsprite(&cmd);self.flush_command_fade();}
+            "createvisualtask" => {self.cmd_createvisualtask(&cmd);self.flush_command_fade();}
             "delay" => {
                 let n = cmd.arg(0);
                 self.wait = if n == 0 { -1 } else { n };
@@ -5145,22 +5659,25 @@ impl<'a> MoveAnim<'a> {
                 // battle has not got (`IsBattlerSpriteVisible` is false), so
                 // only the first slot is ever set here.
                 self.fx(FxKind::MonBg(cmd.arg(0)));
-                self.mon_bg_task[0] = true;
+                self.install_mon_bg(cmd.arg(0),true);
                 self.pc += 1;
             }
             "monbg_static" => {
                 // Cmd_monbg_static (:816): the very same BG copy, but it
                 // creates no task, so `Cmd_end` has nothing to wait for.
                 self.fx(FxKind::MonBg(cmd.arg(0)));
+                self.install_mon_bg(cmd.arg(0),false);
                 self.pc += 1;
             }
             "clearmonbg" => {
                 self.fx(FxKind::ClearMonBg(cmd.arg(0)));
+                self.mon_bg_hidden=[false;4];
                 self.clear_mon_bg = Some(0);
                 self.pc += 1;
             }
             "clearmonbg_static" => {
                 self.fx(FxKind::ClearMonBg(cmd.arg(0)));
+                self.mon_bg_hidden=[false;4]; self.mon_bg_copies=[None,None];
                 self.pc += 1;
             }
             "setalpha" => {
@@ -5181,7 +5698,6 @@ impl<'a> MoveAnim<'a> {
             "fadetobg" | "fadetobgfromset" | "restorebg" => {
                 if cmd.op() == "restorebg" {
                     self.fx(FxKind::RestoreBg);
-                    self.bg = None;
                 } else {
                     // fadetobgfromset carries three ids and picks by the
                     // target's side: bg2 when the target is the player, bg1
@@ -5197,33 +5713,36 @@ impl<'a> MoveAnim<'a> {
                         cmd.arg(0)
                     };
                     self.fx(FxKind::FadeToBg(id));
-                    self.bg = Some(id as u8);
                 }
                 // Task_FadeToBg: 16-unit hardware fade out, the bg swap,
                 // 16-unit fade back (1 unit per frame + finishing/state
                 // frames; single battles take the opponent-side bg for
                 // fadetobgfromset).
                 let t = self.frame;
+                let target=if cmd.op()=="restorebg" {None}
+                    else if cmd.op()=="fadetobgfromset" {Some(if self.target_is_player {cmd.arg(1)}else{cmd.arg(0)} as u8)}
+                    else {Some(cmd.arg(0) as u8)};
                 self.bg_fade = Some(BgFade {
                     out_done: t + 18,
                     in_done: t + 36,
+                    target, loaded:false,
                 });
                 self.pc += 1;
             }
             "changebg" => {
                 // `changebg` swaps the background outright (no fade), while
                 // `fadetobg` runs Task_FadeToBg around its swap.
-                self.bg = Some(cmd.arg(0) as u8);
+                self.load_background(Some(cmd.arg(0) as u8));
                 self.fx(FxKind::FadeToBg(cmd.arg(0)));
                 self.pc += 1;
             }
             "invisible" => {
-                self.set_battler_hidden(cmd.arg(0), true);
+                self.hidden[self.battler_slot_of(cmd.arg(0))] = true;
                 self.fx(FxKind::Invisible(cmd.arg(0)));
                 self.pc += 1;
             }
             "visible" => {
-                self.set_battler_hidden(cmd.arg(0), false);
+                self.hidden[self.battler_slot_of(cmd.arg(0))] = false;
                 self.fx(FxKind::Visible(cmd.arg(0)));
                 self.pc += 1;
             }
@@ -5277,7 +5796,10 @@ impl<'a> MoveAnim<'a> {
             name: name.to_string(),
             default_lifetime,
         });
+        self.next_task_serial+=1;
         self.visual_tasks.push(LiveTask {
+            counted:true,
+            priority:self.current_task_priority, serial:self.next_task_serial,
             machine: task.0,
             lifetime: task.1,
             name: name.to_string(),
@@ -5326,8 +5848,8 @@ impl<'a> MoveAnim<'a> {
         // `Cmd_createsprite` reads the base picture off *that* bit — not off
         // the operand's own bit 6, which is the delta's sign (battle_anim.c:
         // 372-393).
-        let attacker_pic = if self.attacker_is_player { PLAYER_PIC_SUBPRIORITY } else { FOE_PIC_SUBPRIORITY };
-        let target_pic = if self.target_is_player { PLAYER_PIC_SUBPRIORITY } else { FOE_PIC_SUBPRIORITY };
+        let attacker_pic=self.picture_subpriority(ANIM_ATTACKER);
+        let target_pic=self.picture_subpriority(ANIM_TARGET);
         let subpriority = createsprite_subpriority(
             cmd.arg(2),
             side == ANIM_TARGET,
@@ -5395,7 +5917,7 @@ impl<'a> MoveAnim<'a> {
             // `AnimCrossChopHand` places the hand on the *target* whatever side
             // the script's createsprite named (`InitSpritePosToAnimTarget`,
             // battle_anim_fight.c:514).
-            "gCrossChopHandSpriteTemplate" => Some(ANIM_TARGET),
+            "gCrossChopHandSpriteTemplate" | "gConstrictBindingSpriteTemplate" => Some(ANIM_TARGET),
             // `AnimSlidingKick` does the same (`InitSpritePosToAnimTarget`,
             // :550) — ROLLING KICK's createsprite names the attacker for the
             // subpriority, but the foot still lands on the target.
@@ -5477,20 +5999,20 @@ impl<'a> MoveAnim<'a> {
         } else {
             argv.get(3).copied().unwrap_or(0).max(0) as usize
         };
+        let constrict=template=="gConstrictBindingSpriteTemplate";
         let affine = firered_data::move_anim_gfx::MoveAnimGfx::shared()
             .template(&template)
             .and_then(|t| t.affine.as_ref())
             .and_then(|a| {
-                let index = if splat || init_variant {
+                let index = if constrict {argv.get(2).copied().unwrap_or(0).max(0) as usize % a.variants.len().max(1)} else if splat || init_variant {
                     splat_index.min(a.variants.len().saturating_sub(1))
                 } else {
                     0
                 };
                 let ops = a.variants.get(index).or_else(|| a.variants.first())?.clone();
                 let mut anim = AffineAnim::new_variant(ops, index);
-                if splat {
-                    anim.tick();
-                }
+                if constrict {anim.paused=true;anim.tick();}
+                else if splat {anim.tick();}
                 Some(anim)
             });
         self.sprites.push(AnimSprite {
@@ -5524,6 +6046,7 @@ impl<'a> MoveAnim<'a> {
     /// `Random() % 48 - 24` land in `[-24, 23]` (`AnimHitSplatRandom`'s own
     /// jitter).
     fn random(&mut self) -> i32 {
+        self.rng_calls+=1;
         lcg_random(&mut self.rng)
     }
 
@@ -5555,6 +6078,7 @@ impl<'a> MoveAnim<'a> {
         self.last_sprite_flip = (false, false);
         match template {
             name if name.starts_with("StudioSprite:") => SpriteMachine::Fixed {total:arg(2).clamp(1,600) as u32,age:0},
+            "gConstrictBindingSpriteTemplate"=>SpriteMachine::ConstrictBinding {released:false,repeats:arg(3),restart:false,init:(self.initial_x_offset(arg(0)) as i16,(arg(1)+self.anchor(ANIM_TARGET).coord_y()-self.pic_offset_y_side(ANIM_TARGET)) as i16)},
             // AnimHitSplatBasic / AnimHitSplatHandleInvert
             // (battle_anim_normal.c:911-941): the affine variant came from
             // args[3] at creation, the placement is `args[2]`'s battler through
@@ -5696,6 +6220,8 @@ impl<'a> MoveAnim<'a> {
             "gSimplePaletteBlendSpriteTemplate" => {
                 // BeginNormalPaletteFade (returns FALSE when busy — the
                 // sprite then binds to the ongoing fade).
+                let attacker = self.battler_slot_of(ANIM_ATTACKER);
+                let target = self.battler_slot_of(ANIM_TARGET);
                 begin_script_fade(
                     &mut self.palette_fade,
                     arg(0),
@@ -5703,7 +6229,9 @@ impl<'a> MoveAnim<'a> {
                     arg(2),
                     arg(3),
                     arg(4),
-                    self.attacker_is_player,
+                    attacker,
+                    target,
+                    self.double_participants.is_some(),
                 );
                 SpriteMachine::FadeBound
             }
@@ -6509,9 +7037,109 @@ impl<'a> MoveAnim<'a> {
     }
 
     fn cmd_createvisualtask(&mut self, cmd: &AnimCmd) {
+        self.current_task_priority=cmd.arg(1) as u8;
         let name = cmd.args()[0].sym().unwrap_or("").to_string();
         let argv: Vec<i32> = cmd.args()[2..].iter().map(|o| o.num()).collect();
         let arg = |i: usize| argv.get(i).copied().unwrap_or(0);
+        if name=="AnimTask_Minimize" {
+            let actor=self.attacker_slot();let (coords,_)=firered_data::battle_bg::mon_coords(self.species_at(actor));
+            let delta=if actor&1==0 {coords.back_y}else{coords.front_y} as i32;
+            let mut view=MinimizeAnimation {actor,matrix:256,clones:Vec::new(),phase:0,counter:0,cycles:0,born:0,height:64-delta*2,base_subpriority:[30,40,20,50][actor]};
+            // Ordinary move controller (CB1) creates it before CB2 RunTasks.
+            view.step(&mut self.battlers[actor]);self.minimize=Some(view);
+            self.push_task(&name,(TaskMachine::Minimize,0),false);self.pc+=1;return;
+        }
+        if name=="AnimTask_StatsChange" {
+            let arg=self.battle_animation_arg;
+            let (down,sharp,stat)=match arg {
+                55..=58=>(matches!(arg,57|58),matches!(arg,56|58),255),
+                15..=21|22..=28|39..=45|46..=52=>{
+                    let (down,sharp,start)=if arg>=46 {(true,true,46)} else if arg>=39 {(false,true,39)} else if arg>=22 {(true,false,22)} else {(false,false,15)};
+                    let stat=match arg-start {0=>0,1=>1,2=>3,3=>5,4=>6,5=>2,_=>4};(down,sharp,stat)
+                }
+                _=>{self.pc+=1;return;},
+            };
+            self.args[0]=i32::from(down);self.args[1]=stat as i32;self.args[2]=0;self.args[3]=0;self.args[4]=i32::from(sharp);
+            let actor=self.attacker_slot();let partner=actor^2;
+            let higher_partner=(self.double_participants.is_some() && matches!(actor,0|3) && self.battler_visible[partner]).then_some(partner);
+            self.stat_change=Some(StatChangeMask {actor,higher_partner,down,stat,sharp,enabled:false,scroll:[0,0],alpha:0});
+            // General scripts run in priority-10 Task_ClearBitWhenBattleTableAnimDone.
+            // The new priority-5 task was inserted before that task, so Step1
+            // first runs on the following frame (after immediate Init).
+            self.push_task(&name,(TaskMachine::StatsChange {phase:1,counter:0,held:0},0),false);
+            self.pc+=1;return;
+        }
+        if name=="AnimTask_StartSlidingBg" {
+            let reverse=arg(2)!=0 && self.attacker_slot()&1!=0;
+            let mut velocity=[arg(0) as i16,arg(1) as i16];
+            if reverse {velocity=velocity.map(i16::wrapping_neg);}
+            for i in 0..4 {self.args[i]=arg(i);}
+            self.args[0]=velocity[0] as i32;self.args[1]=velocity[1] as i32;
+            self.bg_small_screen=true;
+            // Init creates a normal priority-5 task; both scripts' init
+            // priorities (2/5) insert its first callback later in RunTasks.
+            let mut accumulator=[0i16;2];
+            for axis in 0..2 {accumulator[axis]=velocity[axis]&255;self.bg_scroll[axis]=self.bg_scroll[axis].wrapping_add(velocity[axis]>>8);}
+            if self.args[7] as i16==arg(3) as i16 {self.bg_scroll=[0;2];self.bg_small_screen=false;}
+            else {
+                self.current_task_priority=5;
+                self.push_task(&name,(TaskMachine::SlidingBg {velocity,accumulator,stop:arg(3) as i16},0),false);
+                self.visual_tasks.last_mut().unwrap().counted=false;
+            }
+            self.pc+=1;return;
+        }
+        if name=="AnimTask_SetPsychicBackground" || name=="AnimTask_FadeScreenToWhite" {
+            // Init removes the visual count, but the normal priority task
+            // survives. Account for its first RunTasks callback on birth.
+            if (self.args[7] as u16)!=0xFFFF {
+                self.push_task(&name,(TaskMachine::PsychicPalette {counter:1,rotate_base:name=="AnimTask_FadeScreenToWhite"},0),false);
+                self.visual_tasks.last_mut().unwrap().counted=false;
+            }
+            self.pc+=1;return;
+        }
+        if name == "AnimTask_RolePlaySilhouette" {
+            let id = self.attacker_slot();
+            let species = self.species_at(self.battler_slot_of(ANIM_TARGET)).to_string();
+            let back = id & 1 == 0;
+            let (coords, _) = firered_data::battle_bg::mon_coords(&species);
+            self.role_play = Some(RolePlaySilhouette { species, back,
+                x: self.battlers[id].coord_x() + if back { -20 } else { 20 },
+                y: self.battlers[id].coord_y() + if back {coords.back_y as i32} else {coords.front_y as i32},
+                priority: if self.mon_bg_copies.iter().flatten().any(|copy|copy.id==id) || id == 0 || id == 3 {2} else {1}, alpha: 0,
+                x_scale: 256, y_scale: 256, double_size: false });
+            self.blend_eva = Some(0); self.blend_evb = Some(16);
+            self.push_task(&name,(TaskMachine::RolePlay {phase:0,counter:0,distortions:0},0),false);
+            self.pc += 1; return;
+        }
+        if name == "AnimTask_SkillSwap" {
+            let role = if arg(0) == 1 { ANIM_TARGET } else { ANIM_ATTACKER };
+            let destination = if role == ANIM_TARGET { ANIM_ATTACKER } else { ANIM_TARGET };
+            let edge = |side| {
+                let (width, height) = self.mon_pic_size_side(side);
+                let anchor = self.anchor(side);
+                let y = self.pic_offset_y_side(side);
+                if role == ANIM_TARGET { (anchor.coord_x()-width/2+8, y-height/2+8) }
+                else { (anchor.coord_x()+width/2-8, y+height/2-8) }
+            };
+            let origin = (self.anchor(role).coord_x(), self.pic_offset_y_side(role));
+            self.push_task(&name, (TaskMachine::SkillSwap { counter: 6, emitted: 0, tail: false,
+                role, start: edge(role), dest: edge(destination), origin,
+                amplitude: if role == ANIM_TARGET { -10 } else { 10 } }, 0), false);
+            self.pc += 1;
+            return;
+        }
+        if name=="AnimTask_MonToSubstitute" {
+            self.push_task(&name,(TaskMachine::MonToSubstitute {phase:0,count:0,xscale:256,yscale:256,velocity:0},0),false);
+            self.pc+=1;return;
+        }
+        if name=="AnimTask_SubstituteFadeToInvisible" {
+            self.push_task(&name,(TaskMachine::SubstituteFade {state:0,counter:0,amount:0},0),false);
+            self.pc+=1;return;
+        }
+        if name=="AnimTask_SwapMonSpriteToFromSubstitute" {
+            self.push_task(&name,(TaskMachine::SubstituteSwap {state:0,load_mon:arg(0)!=0,player:self.attacker_is_player},0),false);
+            self.pc+=1;return;
+        }
         // ── the animations' own cries (M554, src/battle_anim_sound_tasks.c) ──
         let cry = |this: &mut Self, mode: firered_data::cries::CryMode, side: i32| {
             let cue = CryCue { frame: this.frame, mode, side };
@@ -6762,6 +7390,8 @@ impl<'a> MoveAnim<'a> {
             // args[1]/args[3]/args[4]/args[5] over as the fade's own
             // (battle_anim_normal.c:434-445).
             let cycles = arg(2).max(0) as u32;
+            let attacker = self.battler_slot_of(ANIM_ATTACKER);
+            let target = self.battler_slot_of(ANIM_TARGET);
             begin_script_fade(
                 &mut self.palette_fade,
                 arg(0),
@@ -6769,7 +7399,9 @@ impl<'a> MoveAnim<'a> {
                 0,
                 arg(4),
                 arg(5),
-                self.attacker_is_player,
+                attacker,
+                target,
+                self.double_participants.is_some(),
             );
             (
                 TaskMachine::ColorCycle {
@@ -6783,8 +7415,26 @@ impl<'a> MoveAnim<'a> {
                 },
                 0,
             )
-        } else if name == "AnimTask_BlendBattleAnimPal"
-            || name == "AnimTask_BlendBattleAnimPalExclude"
+        } else if name == "AnimTask_BlendBattleAnimPal" {
+            let attacker=self.battler_slot_of(0);let target=self.battler_slot_of(1);
+            let mut mask=unpack_selected_palettes(arg(0),attacker as u8,target as u8);
+            let count=if self.double_participants.is_some() {4}else{2};
+            for (bit,id) in [(3,attacker^2),(4,target^2),(7,0),(8,2),(9,1),(10,3)] {
+                if id<count && !self.hidden[id] && arg(0)&(1<<bit)!=0 {mask|=1<<(16+id);}
+            }
+            // StartBlendAnimSpriteColor chains the first step at init.
+            let delay=arg(1) as u16;
+            let mut amount=arg(2) as i16;let target=arg(3) as i16;let color=rgb555_target(arg(4));
+            let counter=if delay==0 {
+                for pal in 0..32 {if mask&(1<<pal)!=0 {
+                    if pal<16 {self.bg_palette_blend[pal]=Some((amount as u8,color));sync_raw_palette(pal,self.bg_palette_blend[pal],&self.raw_bg_base,&mut self.raw_bg_faded);}
+                    else if pal<20 {self.mon_palette_blend[pal-16]=Some((amount as u8,color));}
+                }}
+                if amount==target {self.pc+=1;return;}
+                amount+=if amount<target {1}else{-1};0
+            } else {1};
+            (TaskMachine::BattlePal {mask,delay,counter,amount,target,color},0)
+        } else if name == "AnimTask_BlendBattleAnimPalExclude"
             || name == "AnimTask_BlendParticle"
         {
             // AnimTask_BlendSpriteColor_Step2: one blendY step per
@@ -6991,13 +7641,15 @@ impl<'a> MoveAnim<'a> {
             let lifetime = ellipse.lifetime();
             (TaskMachine::Elliptical(ellipse), lifetime)
         } else if name == "AnimTask_BlendMonInAndOut" {
-            // Blend up args[2] steps then down, each step delay args[3]+1
-            // frames, args[4] repetitions.
-            let reps = arg(4).max(0) as u32;
-            let steps = arg(2).max(0) as u32;
-            let per = arg(3).max(0) as u32 + 1;
-            let total = 2 * steps * per * reps + 1;
-            (TaskMachine::Fixed { total, age: 0 }, total)
+            let slot = self.battler_slot_of(arg(0));
+            // GetAnimBattlerSpriteId rejects a partner absent in singles.
+            if self.double_participants.is_none() && slot >= 2 {
+                self.pc += 1;
+                return;
+            }
+            (TaskMachine::BlendMon { slot, color: rgb555_target(arg(1)), amount: 0,
+                target: arg(2) as i16, counter: 0, delay: arg(3) as i16,
+                descending: false, repetitions: arg(4) as i16 }, 0)
         } else if name == "AnimTask_CreateSpotlight" {
             // `AnimTask_CreateSpotlight` (src/battle_anim_effects_3.c:1653-1682):
             // ENCORE's and FLATTER's spotlight.  It is the `RemoveSpotlight`
@@ -7012,9 +7664,7 @@ impl<'a> MoveAnim<'a> {
             // any more.
             self.pc += 1;
             return;
-        } else if name == "AnimTask_SetPsychicBackground"
-            || name == "AnimTask_StartSlidingBg"
-            || name == "AnimTask_SetGrayscaleOrOriginalPal"
+        } else if name == "AnimTask_SetGrayscaleOrOriginalPal"
             || name == "AnimTask_MusicNotesRainbowBlend"
             || name == "AnimTask_MusicNotesClearRainbowBlend"
             || name == "AnimTask_RemoveSpotlight"
@@ -7047,6 +7697,10 @@ impl<'a> MoveAnim<'a> {
             self.args[15] = i32::from(self.move_power > 99);
             self.pc += 1;
             return;
+        } else if name == "AnimTask_GetTrappedMoveAnimId" {
+            // Original self-destroying query, before General_TurnTrap branches.
+            self.args[0]=trapped_move_animation_id(self.battle_animation_arg);
+            self.pc+=1;return;
         } else if name == "AnimTask_SetAnimTargetToBattlerTarget" {
             // One line in the ROM — `gBattleAnimTarget = gBattlerTarget;` — then
             // `DestroyAnimVisualTask` in the same callback (src/battle_anim_
@@ -7187,6 +7841,597 @@ fn sprite_lifetime(template: &str) -> u32 {
 mod tests {
     use super::*;
     use firered_data::move_anims::MoveAnimsDb;
+
+    #[test]
+    fn native_mon_blend_callback_walk_and_palette_transfer_all_roles() {
+        use dotzuki_engine::render::Rgba;
+        for attacker in 0..4 { for role in 0..4 { for delay in [0, 1, 2, 3, 5] {
+            let target = attacker ^ 1;
+            let selected = role_slot(role, attacker, target);
+            let d = db(&format!(r#"{{"E":[["createvisualtask","AnimTask_BlendMonInAndOut",5,{role},32767,12,{delay},2],["waitforvisualfinish"],["end"]]}}"#));
+            let mut a = MoveAnim::new(&d, "TEST", attacker & 1 == 0, target & 1 == 0, 0).unwrap();
+            a.bind_double_participants(attacker, target, std::array::from_fn(|_| "PORYGON".into()));
+            let mut callbacks = 0;
+            let mut saw_peak = false;
+            for _ in 0..500 {
+                if a.is_done() { break; }
+                let active = a.visual_tasks.iter().any(|t| matches!(t.machine, TaskMachine::BlendMon { .. }));
+                let previous = a.mon_palette_blend;
+                if active { callbacks += 1; }
+                a.tick();
+                assert_eq!(a.drawn_mon_palette_blend, previous, "VBlank transfers previous callback palette");
+                let steps = callbacks / delay.max(1);
+                let phase = steps % 24;
+                let coefficient = if phase <= 12 { phase } else { 24 - phase };
+                if callbacks > 0 {
+                    assert_eq!(a.mon_palette_blend[selected], if steps == 0 { None } else { Some((coefficient as u8, [31; 3])) });
+                    saw_peak |= coefficient == 12;
+                }
+                for other in 0..4 { if other != selected { assert_eq!(a.mon_palette_blend[other], None); } }
+                let base = Rgba::rgb(32, 64, 96);
+                let expected = previous[selected].map_or(base, |(v, c)| crate::fade::blend_rgb_target(base, c, v));
+                let got = a.mon_palette_pixel(base, selected);
+                assert_eq!((got.r,got.g,got.b,got.a), (expected.r,expected.g,expected.b,expected.a));
+                assert_eq!(a.rng_calls, 0);
+            }
+            assert!(a.is_done() && saw_peak);
+            assert_eq!(callbacks, 48 * delay.max(1));
+            assert!(a.spawn_log.iter().all(|row| !row.default_lifetime));
+        } } }
+    }
+
+    #[test]
+    fn native_mon_blend_absent_single_partner_destroys_in_init() {
+        let d = db(r#"{"E":[["createvisualtask","AnimTask_BlendMonInAndOut",5,2,31,12,3,1],["waitforvisualfinish"],["end"]]}"#);
+        let mut a = MoveAnim::new(&d,"TEST",true,false,0).unwrap();
+        a.tick();
+        assert!(a.visual_tasks.is_empty());
+        assert_eq!(a.mon_palette_blend, [None; 4]);
+        for _ in 0..5 { a.tick(); }
+        assert!(a.is_done());
+    }
+
+    #[test]
+    fn native_skill_swap_twelve_uncounted_orbs_arc_and_four_affine_sequences() {
+        for attacker in 0..4 { for target in 0..4 { for role in [0, 1] {
+            let d = db(&format!(r#"{{"E":[["createvisualtask","AnimTask_SkillSwap",3,{role}],["waitforvisualfinish"],["end"]]}}"#));
+            let mut a = MoveAnim::new(&d, "TEST", attacker&1==0, target&1==0,0).unwrap();
+            a.bind_double_participants(attacker,target,["PORYGON".into(),"CHARIZARD".into(),"ODDISH".into(),"SNORLAX".into()]);
+            let source = if role==1 {target} else {attacker};
+            let receiver = if role==1 {attacker} else {target};
+            let edge = |anim: &MoveAnim, id: usize| {
+                let (coords, _) = firered_data::battle_bg::mon_coords(anim.species_at(id));
+                let (width,height) = if id&1==0 {(coords.back_w,coords.back_h)} else {(coords.front_w,coords.front_h)};
+                let y=anim.battlers[id].pic_offset_y_of(anim.species_at(id),id&1==0);
+                if role==1 {(anim.battlers[id].x-width as i32/2+8,y-height as i32/2+8)}
+                else {(anim.battlers[id].x+width as i32/2-8,y+height as i32/2-8)}
+            };
+            let start=edge(&a,source);let end=edge(&a,receiver);
+            let mut calls=0;let mut born=Vec::new();let mut max_age=0;
+            for _ in 0..200 {
+                if a.is_done(){break;}
+                if a.visual_tasks.iter().any(|t|matches!(t.machine,TaskMachine::SkillSwap {..})){calls+=1;}
+                a.tick();
+                for orb in a.sprites() {
+                    assert_eq!(orb.template,"sSkillSwapOrbSpriteTemplate");
+                    assert!(!orb.counted && !orb.default_lifetime);
+                    assert_eq!((orb.rank(),orb.subpriority),(512,0));
+                    let affine=orb.affine.as_ref().expect("all four original affine tables extracted");
+                    if orb.age==0 {born.push((calls,affine.anim_num));}
+                    let age=orb.age as i32;max_age=max_age.max(age);assert!(age<=16);
+                    let delta=|distance:i32| {
+                        let v=((distance.abs()<<8)&65535)/16;
+                        let v=if distance<0 {v|1} else {v&!1};
+                        let x=((v*age)&65535)>>8;
+                        if distance<0 {-x} else {x}
+                    };
+                    let x=delta(end.0-start.0);
+                    let y=delta(end.1-start.1)+firered_data::trig::sin_scaled((age*8) as u8,if role==1 {-10} else {10});
+                    assert_eq!(MoveAnim::offset(orb),(x,y));
+                    assert_eq!((a.anchor(role).coord_x()+orb.x as i32,a.pic_offset_y_side(role)+orb.y as i32),start);
+                    let expected_scale=if age==0 {256} else if affine.anim_num==0 {
+                        if age<=8 {256-8*age} else {192+8*(age-8)}
+                    } else {
+                        let v=affine.anim_num as i32;
+                        let down=8-2*v;let elapsed=age-1;
+                        let down_steps=elapsed.min(down);let up_steps=(elapsed-down).clamp(0,8);let final_steps=(elapsed-down-8).max(0);
+                        (272-32*v)-8*down_steps+8*up_steps-8*final_steps
+                    };
+                    assert_eq!((affine.x_scale,affine.y_scale,affine.rotation),(expected_scale,expected_scale,0));
+                }
+                assert_eq!(a.rng_calls,0);
+            }
+            assert!(a.is_done() && a.sprites().is_empty());
+            assert_eq!(calls,96);assert_eq!(max_age,16);
+            assert_eq!(born,(0..12).map(|i|(1+7*i,i as usize&3)).collect::<Vec<_>>());
+            assert!(a.spawn_log.iter().all(|r|!r.default_lifetime));
+        } } }
+    }
+
+    #[test]
+    fn native_role_play_silhouette_thirty_fade_nine_matrix_and_cleanup_callbacks() {
+        for actor in 0..4 { for target in 0..4 {
+            let d=db(r#"{"E":[["createvisualtask","AnimTask_RolePlaySilhouette",2],["waitforvisualfinish"],["end"]]}"#);
+            let mut a=MoveAnim::new(&d,"TEST",actor&1==0,target&1==0,0).unwrap();
+            a.bind_double_participants(actor,target,["PORYGON".into(),"CHARIZARD".into(),"SEAKING".into(),"SQUIRTLE".into()]);
+            let expected_species=a.species_at(target).to_string();
+            let (coords,_)=firered_data::battle_bg::mon_coords(&expected_species);
+            let back=actor&1==0;
+            let x=a.battlers[actor].x+if back {-20} else {20};
+            // Additional sprite uses raw Y+source picture offset; no elevation, +8 or cap104.
+            let y=a.battlers[actor].y+if back {coords.back_y as i32} else {coords.front_y as i32};
+            let mut callbacks=0;
+            for _ in 0..100 {
+                if a.is_done(){break;}
+                let previous=a.role_play.clone();
+                if a.visual_tasks.iter().any(|t|matches!(t.machine,TaskMachine::RolePlay {..})){callbacks+=1;}
+                a.tick();
+                assert_eq!(a.drawn_role_play,previous);
+                if callbacks<39 {
+                    let p=a.role_play.as_ref().expect("sprite remains until ninth matrix update");
+                    assert_eq!((&p.species,p.back,p.x,p.y,p.priority),(&expected_species,back,x,y,if actor==0||actor==3 {2}else{1}));
+                    assert_eq!(p.alpha,(callbacks/3).min(10) as u8);
+                    let matrix=(callbacks-30).max(0);
+                    assert_eq!((p.x_scale,p.y_scale,p.double_size),(256-16*matrix,256+128*matrix,matrix>0));
+                    assert_eq!(a.alpha_blend(),Some((p.alpha,16-p.alpha)));
+                } else {
+                    assert!(a.role_play.is_none());
+                    assert_eq!(a.alpha_blend(),if callbacks==39 {Some((10,6))}else{None});
+                }
+                assert_eq!(a.rng_calls,0);
+            }
+            assert!(a.is_done() && a.drawn_role_play().is_none());
+            assert_eq!(callbacks,40);assert!(a.spawn_log.iter().all(|s|!s.default_lifetime));
+        } }
+    }
+
+    #[test]
+    fn native_battle_palette_controller_writes_each_coefficient_and_retains_target() {
+        for actor in 0..4 { for target in 0..4 { for (start,end) in [(0,16),(16,0)] {
+            let d=db(&format!(r#"{{"E":[["createvisualtask","AnimTask_BlendBattleAnimPal",10,4,2,{start},{end},32767],["waitforvisualfinish"],["end"]]}}"#));
+            let mut a=MoveAnim::new(&d,"TEST",actor&1==0,target&1==0,0).unwrap();
+            a.bind_double_participants(actor,target,std::array::from_fn(|_|"PORYGON".into()));
+            let mut callbacks=0;
+            for _ in 0..100 {
+                if a.is_done(){break;}
+                if a.visual_tasks.iter().any(|t|matches!(t.machine,TaskMachine::BattlePal {..})){callbacks+=1;}
+                let previous=a.mon_palette_blend;a.tick();assert_eq!(a.drawn_mon_palette_blend,previous);
+                let expected=if callbacks<2 {None} else {let n=((callbacks-2)/3).min(16);Some((if start==0 {n}else{16-n} as u8,[31;3]))};
+                assert_eq!(a.mon_palette_blend[target],expected);
+                for other in 0..4 {if other!=target {assert_eq!(a.mon_palette_blend[other],None);}}
+                assert_eq!(a.rng_calls,0);
+            }
+            assert!(a.is_done());assert_eq!(callbacks,50);
+            assert_eq!(a.drawn_mon_palette_blend[target],Some((end as u8,[31;3])));
+            assert!(a.spawn_log.iter().all(|r|!r.default_lifetime));
+        } } }
+        // delay=0 chains the initial write and deletes immediately if already at target.
+        let d=db(r#"{"E":[["createvisualtask","AnimTask_BlendBattleAnimPal",10,4,0,7,7,31],["waitforvisualfinish"],["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();a.tick();
+        assert_eq!(a.mon_palette_blend[1],Some((7,[31,0,0])));assert!(a.visual_tasks.is_empty());
+    }
+
+    #[test]
+    fn native_monbg_maps_actual_partner_banks_and_releases_obj_before_bg_tasks() {
+        for actor in 0..4 {for target in 0..4 {for role in 0..4 {
+            let d=db(&format!(r#"{{"E":[["monbg",{role}],["delay",10],["clearmonbg",{role}],["end"]]}}"#));
+            let mut a=MoveAnim::new(&d,"TEST",actor&1==0,target&1==0,0).unwrap();
+            a.bind_double_participants(actor,target,std::array::from_fn(|_|"PORYGON".into()));
+            let primary=if role==0||role==2 {actor}else{target};
+            a.tick();assert_eq!(a.mon_bg_task,[true,true]);
+            let mut restored_with_bg=false;
+            for _ in 0..40 {
+                if a.is_done(){break;}
+                a.tick();
+                let copies:Vec<_>=a.drawn_mon_bg_copies().collect();
+                for copy in copies {
+                    assert!(copy.id==primary||copy.id==primary^2);
+                    assert_eq!(copy.bank,if copy.id==1||copy.id==2 {8}else{9});
+                    if !a.battler_hidden(copy.id) {restored_with_bg=true;}
+                }
+            }
+            assert!(a.is_done() && restored_with_bg);
+            assert!(a.mon_bg_copies.iter().all(Option::is_none));assert_eq!(a.mon_bg_hidden,[false;4]);
+        } } }
+    }
+
+    #[test]
+    fn native_monbg_copies_faded_obj_palette_one_callback_before_display() {
+        let d=db(r#"{"E":[["monbg",2],["createvisualtask","AnimTask_BlendBattleAnimPal",10,4,2,0,16,32767],["waitforvisualfinish"],["clearmonbg",2],["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,true,0).unwrap();
+        a.bind_double_participants(0,2,std::array::from_fn(|_|"PORYGON".into()));
+        let mut last=None;let mut saw_white=false;
+        for _ in 0..100 {
+            if a.is_done(){break;}
+            let before=a.mon_palette_blend[2];a.tick();
+            if let Some(copy)=a.drawn_mon_bg_copies().find(|p|p.id==2) {
+                assert_eq!(copy.palette,last);
+                saw_white|=copy.palette==Some((16,[31;3]));
+                if a.battler_hidden(2) {assert!(copy.follow);}
+            }
+            last=before;assert_eq!(a.rng_calls,0);
+        }
+        assert!(a.is_done() && saw_white);
+    }
+
+    #[test]
+    fn native_role_play_reads_priority_reset_by_monbg_for_all_actual_positions() {
+        for actor in 0..4 {for target in 0..4 {
+            let d=db(r#"{"E":[["monbg",2],["createvisualtask","AnimTask_RolePlaySilhouette",2],["waitforvisualfinish"],["clearmonbg",2],["end"]]}"#);
+            let mut a=MoveAnim::new(&d,"TEST",actor&1==0,target&1==0,0).unwrap();
+            a.bind_double_participants(actor,target,std::array::from_fn(|_|"PORYGON".into()));
+            a.tick();assert_eq!(a.role_play.as_ref().unwrap().priority,2);
+            for _ in 0..100 {if a.is_done(){break;}a.tick();}
+            assert!(a.is_done());
+        } }
+    }
+
+    #[test]
+    fn native_task_priorities_override_creation_order_and_equal_priority_is_stable() {
+        for actor in 0..4 {for (first,second,expected) in [(20,2,[31,0,0]),(2,20,[0,31,0]),(10,10,[0,31,0])] {
+            let d=db(&format!(r#"{{"E":[["createvisualtask","AnimTask_BlendBattleAnimPal",{first},2,1,16,16,31],["createvisualtask","AnimTask_BlendBattleAnimPal",{second},2,1,16,16,992],["waitforvisualfinish"],["end"]]}}"#));
+            let mut a=MoveAnim::new(&d,"TEST",actor&1==0,actor&1!=0,0).unwrap();
+            a.bind_double_participants(actor,actor^1,std::array::from_fn(|_|"PORYGON".into()));
+            a.tick();assert_eq!(a.visual_tasks.len(),2);a.tick();
+            assert_eq!(a.mon_palette_blend[actor],Some((16,expected)));
+            assert!(a.visual_tasks.is_empty());assert_eq!(a.rng_calls,0);
+        } }
+    }
+
+    #[test]
+    fn native_monbg_priority_ten_observes_lower_priority_palette_before_later_writer() {
+        let d=db(r#"{"E":[["monbg",2],["createvisualtask","AnimTask_BlendBattleAnimPal",20,2,1,16,16,31],["createvisualtask","AnimTask_BlendBattleAnimPal",2,2,1,16,16,992],["waitforvisualfinish"],["clearmonbg",2],["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();
+        a.bind_double_participants(0,1,std::array::from_fn(|_|"PORYGON".into()));a.tick();a.tick();
+        assert_eq!(a.mon_palette_blend[0],Some((16,[31,0,0])));
+        assert_eq!(a.bg_palette_blend[9],Some((16,[0,31,0])));
+        assert_eq!(a.mon_bg_copies[0].as_ref().unwrap().palette,Some((16,[0,31,0])));
+        a.tick();assert_eq!(a.drawn_bg_palette_blend[9],Some((16,[0,31,0])));
+        assert_eq!(a.bg_palette_blend[9],Some((16,[31,0,0])));
+    }
+
+    #[test]
+    fn native_monbg_equal_priority_reads_by_creation_and_later_bg_write_is_not_sticky() {
+        for before in [true,false] {
+            let palette=r#"["createvisualtask","AnimTask_BlendBattleAnimPal",10,2,1,16,16,31]"#;
+            let monbg=r#"["monbg",2]"#;
+            let commands=if before {format!("{palette},{monbg}")}else{format!("{monbg},{palette}")};
+            let d=db(&format!(r#"{{"E":[{commands},["waitforvisualfinish"],["clearmonbg",2],["end"]]}}"#));
+            let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();a.tick();a.tick();
+            assert_eq!(a.bg_palette_blend[9],if before {Some((16,[31,0,0]))}else{None});
+        }
+        let d=db(r#"{"E":[["monbg",2],["createvisualtask","AnimTask_BlendBattleAnimPal",2,2,1,16,16,992],["createvisualtask","AnimTask_BlendBattleAnimPal",20,64,1,16,16,31744],["waitforvisualfinish"],["clearmonbg",2],["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();a.tick();a.tick();
+        assert_eq!(a.bg_palette_blend[9],Some((16,[0,0,31])));
+        a.tick();assert_eq!(a.drawn_bg_palette_blend[9],Some((16,[0,0,31])));
+        assert_eq!(a.bg_palette_blend[9],Some((16,[0,31,0])),"next copy replaces the finished BG blend task's colour");
+    }
+
+    #[test]
+    fn native_monbg_initial_copy_uses_unfaded_palette_and_static_has_no_copy_task() {
+        for dynamic in [true,false] {
+            let command=if dynamic {"monbg"}else{"monbg_static"};
+            let clear=if dynamic {"clearmonbg"}else{"clearmonbg_static"};
+            let d=db(&format!(r#"{{"E":[["createvisualtask","AnimTask_BlendBattleAnimPal",2,2,0,16,16,31],["{command}",2],["delay",5],["{clear}",2],["end"]]}}"#));
+            let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();a.tick();
+            assert_eq!(a.mon_palette_blend[0],Some((16,[31,0,0])));assert_eq!(a.bg_palette_blend[9],None);
+            a.tick();assert_eq!(a.drawn_bg_palette_blend[9],None);
+            assert_eq!(a.bg_palette_blend[9],if dynamic {Some((16,[31,0,0]))}else{None});
+            assert_eq!(a.rng_calls,0);
+        }
+    }
+
+    #[test]
+    fn shared_palette_fade_initial_upload_writes_only_its_bank_and_uploads_other_pending_colours() {
+        for obj_first in [false,true] {
+            let d=db(r#"{"E":[["delay",30],["end"]]}"#);
+            let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();
+            a.mon_palette_blend[0]=Some((16,[31,0,0]));
+            a.bg_palette_blend[1]=Some((16,[0,31,0]));
+            a.palette_fade=Some(ScriptFade::begin(F_PAL_BG|F_PAL_ATTACKER,0,8,8,32767,obj_first,0,1,false));
+            a.flush_initial_fade();
+            assert_eq!(a.drawn_mon_palette_blend[0],if obj_first {Some((8,[31;3]))}else{Some((16,[31,0,0]))});
+            assert_eq!(a.drawn_bg_palette_blend[1],if obj_first {Some((16,[0,31,0]))}else{Some((8,[31;3]))});
+            assert_eq!(a.palette_fade.unwrap().pending_initial,None);
+        }
+    }
+
+    #[test]
+    fn shared_palette_task_after_fade_replaces_it_without_layered_tint() {
+        use dotzuki_engine::render::Rgba;
+        for actor in 0..4 {
+            let d=db(r#"{"E":[["createvisualtask","AnimTask_BlendBattleAnimPal",2,2,1,16,16,992],["waitforvisualfinish"],["end"]]}"#);
+            let mut a=MoveAnim::new(&d,"TEST",actor&1==0,actor&1!=0,0).unwrap();
+            a.bind_double_participants(actor,actor^1,std::array::from_fn(|_|"PORYGON".into()));a.tick();
+            a.palette_fade=Some(ScriptFade::begin(F_PAL_ATTACKER,0,8,8,32767,false,actor as u8,(actor^1) as u8,true));a.flush_initial_fade();
+            a.tick(); // fade's OBJ pass writes white 8; later task writes green 16.
+            assert_eq!(a.mon_palette_blend[actor],Some((16,[0,31,0])));
+            a.tick();let pixel=a.mon_palette_pixel(Rgba::rgb(64,96,128),actor);
+            assert_eq!((pixel.r,pixel.g,pixel.b),(0,255,0),"task wins; never green blended again with white");
+            assert_eq!(a.rng_calls,0);
+        }
+    }
+
+    #[test]
+    fn shared_palette_fade_uses_original_colours_and_later_bg_copy_overwrites_fade() {
+        for dynamic in [true,false] {
+            let monbg=if dynamic {"monbg"}else{"monbg_static"};
+            let clear=if dynamic {"clearmonbg"}else{"clearmonbg_static"};
+            let d=db(&format!(r#"{{"E":[["{monbg}",2],["delay",10],["{clear}",2],["end"]]}}"#));
+            let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();a.tick();
+            a.mon_palette_blend[0]=Some((16,[31,0,0]));
+            a.palette_fade=Some(ScriptFade::begin(F_PAL_ANIM_2,0,6,8,32767,true,0,1,false));a.flush_initial_fade();
+            a.tick(); // main BG pass, then priority-10 copy if dynamic.
+            assert_eq!(a.bg_palette_blend[9],if dynamic {Some((16,[31,0,0]))}else{Some((8,[31;3]))});
+            a.tick();let copy=a.drawn_mon_bg_copies().next().unwrap();
+            let c=dotzuki_engine::render::Rgba::rgb(64,96,128);let got=a.mon_bg_pixel(c,copy);
+            let expected=if dynamic {dotzuki_engine::render::Rgba::rgb(255,0,0)}else{crate::fade::blend_rgb_target(c,[31;3],8)};
+            assert_eq!((got.r,got.g,got.b),(expected.r,expected.g,expected.b));
+        }
+        // A normal fade writes from unfaded base, not the task's red source.
+        let d=db(r#"{"E":[["delay",10],["end"]]}"#);let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();
+        a.mon_palette_blend[0]=Some((16,[31,0,0]));
+        a.palette_fade=Some(ScriptFade::begin(F_PAL_ATTACKER,0,8,8,32767,false,0,1,false));a.flush_initial_fade();a.tick();
+        assert_eq!(a.mon_palette_blend[0],Some((8,[31;3])));
+    }
+
+    #[test]
+    fn shared_palette_sprite_reads_active_before_main_fade_finishes() {
+        let d=db(r#"{"E":[["createsprite","gSimplePaletteBlendSpriteTemplate",0,0,4,0,0,0,32767],["waitforvisualfinish"],["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();let mut caught=false;
+        for _ in 0..100 {
+            a.tick();
+            if a.palette_fade.as_ref().is_some_and(|f|!f.active()) && !a.sprites.is_empty() {
+                caught=true;a.tick();assert!(a.sprites.is_empty());break;
+            }
+            if a.is_done(){break;}
+        }
+        assert!(caught,"AnimateSprites must observe old active before UpdatePaletteFade clears it");
+        assert_eq!(a.rng_calls,0);
+    }
+
+    #[test]
+    fn effect_background_reads_native_palette_two_and_ignores_mon_copy_banks() {
+        let d=db(r#"{"E":[["delay",100],["end"]]}"#);let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();
+        for id in 0..27 {
+            let image=firered_data::battle_bg::move_anim_bg(id).unwrap();assert_eq!(image.palette_bank,2);
+            let c=dotzuki_engine::render::Rgba::rgb(image.pixels[0],image.pixels[1],image.pixels[2]);
+            a.drawn_bg_palette_blend[2]=None;a.drawn_bg_palette_blend[8]=Some((16,[31;3]));a.drawn_bg_palette_blend[9]=Some((16,[31;3]));
+            let got=a.bg_palette_pixel(c,image.palette_bank);assert_eq!((got.r,got.g,got.b),(c.r,c.g,c.b));
+            a.drawn_bg_palette_blend[2]=Some((16,[0;3]));let got=a.bg_palette_pixel(c,image.palette_bank);
+            assert_eq!((got.r,got.g,got.b),(0,0,0));
+        }
+    }
+
+    #[test]
+    fn effect_background_swaps_only_after_black_and_reloads_its_palette() {
+        let d=db(r#"{"E":[["changebg",1],["fadetobg",3],["waitbgfadein"],["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();a.tick();
+        let out=a.bg_fade.as_ref().unwrap().out_done;
+        a.bg_palette_blend[2]=Some((16,[31,0,0]));a.bg_palette_blend[8]=Some((16,[0,31,0]));
+        while a.frame<out {a.tick();assert_eq!(a.bg_state().0,Some(1));assert_eq!(a.bg_palette_blend[2],Some((16,[31,0,0])));}
+        assert_eq!(a.bg_state().1,16);a.tick();assert_eq!(a.bg_state(),(Some(3),16));
+        assert_eq!(a.bg_palette_blend[2],None);assert_eq!(a.bg_palette_blend[8],Some((16,[0,31,0])));
+        for _ in 0..50 {if a.is_done(){break;}a.tick();}
+        assert!(a.is_done());assert_eq!(a.bg_state(),(Some(3),0));assert_eq!(a.rng_calls,0);
+    }
+
+    #[test]
+    fn effect_background_restore_reloads_field_banks_after_out_leg() {
+        let d=db(r#"{"E":[["changebg",3],["restorebg"],["waitbgfadein"],["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();a.tick();let out=a.bg_fade.as_ref().unwrap().out_done;
+        for bank in [1,2,3,8] {a.bg_palette_blend[bank]=Some((16,[31;3]));}
+        while a.frame<out {a.tick();assert_eq!(a.bg_state().0,Some(3));}
+        a.tick();assert_eq!(a.bg_state().0,None);
+        for bank in [1,2,3] {assert_eq!(a.bg_palette_blend[bank],None);}
+        assert_eq!(a.bg_palette_blend[8],Some((16,[31;3])));
+    }
+
+    #[test]
+    fn psychic_palette_cycle_keeps_task_alive_without_visual_count_and_rotates_only_faded() {
+        let d=db(r#"{"E":[["changebg",3],["createvisualtask","AnimTask_SetPsychicBackground",2],["delay",10],["setarg",7,65535],["delay",1],["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();a.tick();let base=a.raw_bg_base[2].unwrap();
+        assert_eq!(a.gate_view().visual_tasks,0);assert_eq!(a.visual_tasks.len(),1);assert!(!a.visual_tasks[0].counted);
+        for _ in 0..2 {a.tick();assert_eq!(a.raw_bg_faded[2],Some(base));}
+        a.tick();let mut rotated=base;rotated[1..12].rotate_right(1);
+        assert_eq!(a.raw_bg_faded[2],Some(rotated));assert_eq!(a.raw_bg_base[2],Some(base));
+        assert_eq!(a.drawn_raw_bg[2],Some(base));a.tick();assert_eq!(a.drawn_raw_bg[2],Some(rotated));
+        for _ in 0..100 {if a.is_done(){break;}a.tick();}
+        assert!(a.is_done());assert!(a.visual_tasks.is_empty());assert_eq!(a.rng_calls,0);
+    }
+
+    #[test]
+    fn psychic_palette_cycle_stops_after_its_last_rotation_and_white_variant_rotates_base() {
+        for white in [false,true] {
+            let task=if white {"AnimTask_FadeScreenToWhite"}else{"AnimTask_SetPsychicBackground"};
+            let d=db(&format!(r#"{{"E":[["changebg",3],["createvisualtask","{task}",2],["delay",100],["end"]]}}"#));
+            let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();a.tick();let base=a.raw_bg_base[2].unwrap();
+            a.tick();a.tick();a.args[7]=65535;a.tick();let mut rotated=base;rotated[1..12].rotate_right(1);
+            assert!(a.visual_tasks.is_empty());assert_eq!(a.raw_bg_faded[2],Some(rotated));
+            assert_eq!(a.raw_bg_base[2],Some(if white {rotated}else{base}));
+            for i in [0,12,13,14,15] {assert_eq!(rotated[i],base[i]);}
+            assert_eq!(a.gate_view().visual_tasks,0);assert_eq!(a.rng_calls,0);
+        }
+    }
+
+    #[test]
+    fn psychic_palette_fade_rewrites_the_cycle_from_unfaded_base_and_rejects_rgb_inference() {
+        let d=db(r#"{"E":[["changebg",3],["createvisualtask","AnimTask_SetPsychicBackground",2],["delay",100],["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();for _ in 0..4 {a.tick();}
+        let base=a.raw_bg_base[2].unwrap();assert_ne!(a.raw_bg_faded[2],Some(base));
+        a.palette_fade=Some(ScriptFade::begin(F_PAL_BG,0,6,8,32767,true,0,1,false));a.flush_initial_fade();a.tick();
+        let expected=base.map(|c|{let r=((c&31)+31)/2;let g=(((c>>5)&31)+31)/2;let b=(((c>>10)&31)+31)/2;r|(g<<5)|(b<<10)});
+        assert_eq!(a.raw_bg_faded[2],Some(expected));assert_eq!(a.raw_bg_base[2],Some(base));
+        // Distinct indices with the same initial RGB must still select their
+        // own cycled entries; a colour-to-index map would merge these.
+        let mut image=firered_data::battle_bg::move_anim_bg(3).unwrap();image.indices=&[1,2];image.pixels=&[40,40,40,255,40,40,40,255];image.width=2;image.height=1;
+        let mut palette=[0;16];palette[1]=31;palette[2]=31<<10;a.drawn_raw_bg[2]=Some(palette);
+        let r=a.effect_background_pixel(&image,0,0).unwrap();let b=a.effect_background_pixel(&image,1,0).unwrap();
+        assert_eq!((r.r,r.g,r.b),(255,0,0));assert_eq!((b.r,b.g,b.b),(0,0,255));
+    }
+
+    #[test]
+    fn sliding_bg_matches_original_c_signed_q8_all_roles_and_stop() {
+        let text=include_str!("../tests/fixtures/sliding_bg_original.csv");
+        let rows:Vec<Vec<i32>>=text.lines().skip(1).map(|row|row.split(',').map(|c|c.parse().unwrap()).collect()).collect();
+        for case in rows.chunks(301) {
+                let v=&case[0];
+                let script=format!(r#"{{"E":[["changebg",18],["createvisualtask","AnimTask_StartSlidingBg",2,{},{},{},-1],["delay",1000],["end"]]}}"#,v[3],v[4],v[2]);
+                let d=db(&script);let mut a=MoveAnim::new(&d,"TEST",v[1]&1==0,false,0).unwrap();
+                a.double_participants=Some((v[1] as usize,(v[1] as usize)^1,["CHARMANDER".into(),"SQUIRTLE".into(),"BULBASAUR".into(),"PIKACHU".into()]));
+            for v in case {
+            let old_scroll=a.bg_scroll;
+            if v[5]==301 {a.args[7]=65535;}
+            a.tick();
+            assert_eq!(a.bg_scroll,[v[6] as i16,v[7] as i16],"original C row {v:?}");
+            assert_eq!(a.bg_small_screen,v[11]!=0);assert_eq!(a.drawn_bg_scroll,old_scroll);
+            assert_eq!(a.visual_tasks.len(),v[10] as usize);
+            if let Some(task)=a.visual_tasks.first() {
+                assert_eq!(task.priority,v[12] as u8);assert!(!task.counted);
+                if let TaskMachine::SlidingBg {accumulator,..}=task.machine {assert_eq!(accumulator,[v[8] as i16,v[9] as i16]);}
+                else {panic!("wrong task");}
+            }
+            assert_eq!(a.gate_view().visual_tasks,v[13] as usize);assert_eq!(a.rng_calls,0);
+            }
+        }
+    }
+
+    #[test]
+    fn sliding_bg_uses_full_native_screen_and_restores_on_stop() {
+        let d=db(r#"{"E":[["changebg",18],["createvisualtask","AnimTask_StartSlidingBg",5,-2304,768,1,-1],["delay",1000],["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();let image=firered_data::battle_bg::move_anim_bg(18).unwrap();assert_eq!(image.screen.len(),65536);
+        for _ in 0..100 {
+            a.tick();let (scroll,small)=a.drawn_bg_scroll_state();
+            if !small {continue;}
+            for (x,y) in [(0,0),(239,0),(0,111),(239,111),(137,58)] {
+                let sx=(x as i32+scroll[0] as i32).rem_euclid(256) as usize;
+                let sy=(y as i32+scroll[1] as i32).rem_euclid(256) as usize;
+                let pixel=image.screen[sy*256+sx];assert_eq!(pixel>>4,2);
+                let expected=image.palette[(pixel&15) as usize];
+                let got=a.effect_background_pixel(&image,x,y);
+                if pixel&15==0 {assert!(got.is_none());}
+                else {let c=got.unwrap();assert_eq!((c.r>>3) as u16|((c.g>>3) as u16)<<5|((c.b>>3) as u16)<<10,expected);}
+            }
+        }
+        a.args[7]=-1;a.tick();assert_eq!(a.bg_scroll,[0,0]);assert!(!a.bg_small_screen && a.visual_tasks.is_empty());
+        a.tick();assert_eq!(a.drawn_bg_scroll_state(),([0,0],false));
+        assert_eq!(a.rng_calls,0);
+    }
+
+    #[test]
+    fn sliding_bg_initial_stop_is_uncounted_and_end_never_waits_on_child() {
+        let d=db(r#"{"E":[["setarg",7,65535],["createvisualtask","AnimTask_StartSlidingBg",2,0,128,0,-1],["waitforvisualfinish"],["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();a.tick();assert!(a.is_done());assert!(a.visual_tasks.is_empty());assert_eq!(a.bg_scroll,[0,0]);assert!(!a.bg_small_screen);
+        let d=db(r#"{"E":[["createvisualtask","AnimTask_StartSlidingBg",5,-2304,768,0,-1],["waitforvisualfinish"],["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();a.tick();assert!(a.is_done());assert_eq!(a.gate_view().visual_tasks,0);assert_eq!(a.visual_tasks.len(),1);
+    }
+
+    #[test]
+    fn stat_change_mask_selectors_match_original_c_all_ids_and_roles() {
+        let d=db(r#"{"E":[["createvisualtask","AnimTask_StatsChange",5],["waitforvisualfinish"],["end"]]}"#);
+        for row in include_str!("../tests/fixtures/stat_change_selector_original.csv").lines().skip(1) {
+            let v:Vec<i32>=row.split(',').map(|x|x.parse().unwrap()).collect();
+            for actor in 0..4 {for visible in [false,true] {
+                let mut a=MoveAnim::new(&d,"TEST",actor&1==0,actor&1==0,0).unwrap();
+                a.bind_double_participants(actor,actor,["CHARIZARD".into(),"SQUIRTLE".into(),"ODDISH".into(),"PIKACHU".into()]);
+                a.bind_battle_animation_arg(v[0] as u16);let mut visibility=[true;4];visibility[actor^2]=visible;a.bind_battler_visibility(visibility);a.tick();
+                if v[4]==0 {assert!(a.is_done() && a.stat_change.is_none() && a.visual_tasks.is_empty());assert!(a.sfx_log.is_empty());continue;}
+                let mask=a.stat_change.unwrap();assert_eq!((mask.down as i32,mask.stat as i32,mask.sharp as i32),(v[1],v[2],v[3]),"original selector {row}");
+                assert_eq!(mask.higher_partner,if matches!(actor,0|3)&&visible {Some(actor^2)}else{None});assert!(!mask.enabled);
+                assert_eq!(a.gate_view().visual_tasks,1);assert!(a.drawn_stat_change().is_none());assert_eq!(a.rng_calls,0);
+                a.tick();assert!(!a.stat_change.unwrap().enabled);a.tick();assert!(a.stat_change.unwrap().enabled);assert_eq!(a.raw_bg_faded[8],Some(firered_data::battle_bg::stat_change_mask_palette(v[2] as u8)));
+                assert_eq!(a.sfx_log.last().map(|s|(s.frame,s.song,s.pan)),Some((3,if v[1]==1 {238}else{232},if actor&1==0 {-64}else{64})));
+                assert_eq!(a.stat_change.unwrap().scroll,[if v[1]==1 {64}else{0},0]);
+            }}
+        }
+    }
+
+    #[test]
+    fn stat_change_mask_step_matches_original_c_fade_hold_scroll_cleanup() {
+        let d=db(r#"{"E":[["createvisualtask","AnimTask_StatsChange",5],["waitforvisualfinish"],["end"]]}"#);
+        let rows:Vec<Vec<i32>>=include_str!("../tests/fixtures/stat_change_step_original.csv").lines().skip(1).map(|row|row.split(',').map(|x|x.parse().unwrap()).collect()).collect();
+        let mut start=0;
+        for (sharp,down) in [(false,false),(false,true),(true,false),(true,true)] {
+            let length=if sharp {83}else{61};let case=&rows[start..start+length];start+=length;
+            let mut a=MoveAnim::new(&d,"TEST",true,true,0).unwrap();a.bind_battle_animation_arg(match (sharp,down) {(false,false)=>55,(false,true)=>57,(true,false)=>56,(true,true)=>58});a.tick();a.tick();a.tick();
+            for v in case {
+                let old=a.stat_change.unwrap();a.tick();assert_eq!(a.drawn_stat_change().unwrap().scroll,old.scroll);assert_eq!(a.drawn_stat_change().unwrap().alpha,old.alpha);
+                if v[6]!=0 {
+                    let mask=a.stat_change.unwrap();assert_eq!(mask.scroll[1] as i32,v[3]);assert_eq!(mask.alpha as i32,v[4]);assert_eq!(!mask.enabled,v[5]!=0);
+                    match a.visual_tasks[0].machine {TaskMachine::StatsChange {phase,counter,held}=>assert_eq!((phase as i32,counter as i32,held as i32),(v[7]+3,v[8],v[9])),_=>panic!("wrong stats task")}
+                } else {assert!(a.stat_change.is_none() && a.visual_tasks.is_empty());assert_eq!(old.scroll[1]+if down {-3}else{3},v[3] as i16);}
+                assert_eq!(a.rng_calls,0);
+            }
+            assert!(a.is_done() && !a.drawn_stat_change().unwrap().enabled);assert_eq!(a.frame,if sharp {86}else{64});
+        }
+    }
+
+    #[test]
+    fn minimize_callback_and_clones_match_original_c_all_roles_and_y_offsets() {
+        let rows:Vec<Vec<&str>>=include_str!("../tests/fixtures/minimize_original.csv").lines().skip(1).map(|r|r.split(',').collect()).collect();
+        let clones=|text:&str|->Vec<Vec<i32>> {if text.is_empty(){Vec::new()}else{text.split('|').map(|r|r.split(':').map(|x|x.parse().unwrap()).collect()).collect()}};
+        for case in rows.chunks(151) {
+            let actor:usize=case[0][0].parse().unwrap();let delta:i32=case[0][1].parse().unwrap();let mut b=BattlerAnchor{x:0,y:0,x2:0,y2:0};
+            let mut m=MinimizeAnimation {actor,matrix:256,clones:Vec::new(),phase:0,counter:0,cycles:0,born:0,height:64-delta*2,base_subpriority:[30,40,20,50][actor]};
+            let list=|m:&MinimizeAnimation|m.clones.iter().map(|c|vec![c.matrix,c.offset[1],c.remaining as i32,c.subpriority,c.serial as i32]).collect::<Vec<_>>();
+            for v in case {
+                if v[2]!="1" {m.children();}
+                assert_eq!(m.matrix,v[10].parse::<i32>().unwrap());assert_eq!(b.y2,v[11].parse::<i32>().unwrap());assert_eq!(list(&m),clones(v[12]));
+                let alive=m.step(&mut b);assert_eq!(alive,v[8]=="1");
+                assert_eq!((m.phase as i32,m.counter as i32,m.cycles as i32,m.matrix,b.y2),(v[3].parse().unwrap(),v[4].parse().unwrap(),v[5].parse().unwrap(),v[6].parse().unwrap(),v[7].parse().unwrap()));
+                assert_eq!(list(&m),clones(v[9]));
+            }
+            assert_eq!(m.born,9);assert!(m.clones.is_empty());assert_eq!((m.matrix,b.y2),(256,0));
+        }
+    }
+
+    #[test]
+    fn minimize_interpreter_birth_snapshot_and_last_visual_gate_are_native() {
+        let d=db(r#"{"E":[["setalpha",10,8],["createvisualtask","AnimTask_Minimize",2],["waitforvisualfinish"],["blendoff"],["end"]]}"#);
+        for actor in 0..4 {
+            let mut a=MoveAnim::new(&d,"TEST",actor&1==0,actor&1==0,0).unwrap();a.bind_double_participants(actor,actor,["CHARIZARD".into(),"SQUIRTLE".into(),"ODDISH".into(),"PIKACHU".into()]);
+            a.tick();assert!(a.drawn_minimize().is_none());assert_eq!(a.minimize.as_ref().unwrap().matrix,296);assert_eq!(a.minimize.as_ref().unwrap().clones[0].remaining,16);
+            a.tick();let drawn=a.drawn_minimize().unwrap();assert_eq!(drawn.matrix,296);assert_eq!(drawn.clones[0].remaining,15);
+            while a.frame<151 {a.tick();assert_eq!(a.rng_calls,0);}
+            assert!(a.minimize.is_none() && !a.is_done());assert_eq!(a.battlers[actor].y2,0);a.tick();assert!(a.is_done());assert_eq!(a.frame,152);assert_eq!(a.gate_view().visual_tasks,0);
+        }
+    }
+
+    #[test]
+    fn minimize_clones_use_top_obj_priority_direct_matrix_and_bg_only_blending() {
+        use crate::battle::{draw_minimize_clones,MinimizeOccluder};
+        use dotzuki_engine::{render::{FrameBuffer,Rgba},render_config::RenderConfig};
+        let d=db(r#"{"E":[["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,true,0).unwrap();
+        let art:Vec<u8>=(0..4096).flat_map(|_|[248,0,0,255]).collect();
+        let bg=FrameBuffer::new(RenderConfig::new(240,160),Rgba::rgb(0,0,248)).data;
+        for actor in 0..4 {
+            let sub=[30,40,20,50][actor];
+            a.drawn_minimize=Some(MinimizeAnimation {actor,matrix:512,clones:vec![
+                MinimizeClone {matrix:256,offset:[0,0],subpriority:sub,remaining:15,serial:1},
+                MinimizeClone {matrix:512,offset:[0,0],subpriority:sub-1,remaining:12,serial:2}],
+                phase:0,counter:7,cycles:0,born:2,height:64,base_subpriority:sub});
+            let make_fb=||FrameBuffer::new(RenderConfig::new(240,160),Rgba::rgb(0,248,0));
+            let mut fb=make_fb();draw_minimize_clones(&mut fb,&a,(20,20),&art,&bg,&[]);
+            // Both clones overlap here: only the frontmost OBJ blends with BG.
+            assert_eq!(fb.get_pixel(52,52),Some(Rgba::rgb(154,0,123)));
+            assert_eq!(fb.get_pixel(21,21),Some(Rgba::rgb(154,0,123)));
+            assert_eq!(fb.get_pixel(19,19),Some(Rgba::rgb(0,248,0)));
+            let mut fb=make_fb();let parent=MinimizeOccluder {rank:512+sub,origin:(20,20),matrix:512,art:&art};
+            draw_minimize_clones(&mut fb,&a,(20,20),&art,&bg,&[parent]);
+            // A newer clone has higher priority than its shrinking parent.
+            assert_eq!(fb.get_pixel(52,52),Some(Rgba::rgb(154,0,123)));
+            a.drawn_minimize.as_mut().unwrap().clones.truncate(1);
+            let mut fb=make_fb();let parent=MinimizeOccluder {rank:512+sub,origin:(20,20),matrix:512,art:&art};
+            draw_minimize_clones(&mut fb,&a,(20,20),&art,&bg,&[parent]);
+            // The older parent wins the subpriority tie; its transparent edge does not.
+            assert_eq!(fb.get_pixel(52,52),Some(Rgba::rgb(0,248,0)));
+            assert_eq!(fb.get_pixel(21,21),Some(Rgba::rgb(154,0,123)));
+            let mut fb=make_fb();let front=MinimizeOccluder {rank:512+sub-2,origin:(20,20),matrix:256,art:&art};
+            draw_minimize_clones(&mut fb,&a,(20,20),&art,&bg,&[front]);
+            assert_eq!(fb.get_pixel(21,21),Some(Rgba::rgb(0,248,0)));
+        }
+    }
 
     fn db(labels_json: &str) -> MoveAnimsDb {
         let text =
@@ -7341,13 +8586,15 @@ mod tests {
     #[test]
     fn bg_switch_and_fade_are_live_state() {
         let d = db(r#"{"E":[["fadetobg",3],["waitbgfadeout"],["delay",2],
-                     ["restorebg"],["end"]]}"#);
+                     ["restorebg"],["waitbgfadein"],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         a.tick();
         let (bg, level) = a.bg_state();
-        assert_eq!(bg, Some(3), "fadetobg 3 switches the effect background");
+        assert_eq!(bg, None, "out leg retains the previous field until the load");
+        assert_eq!(a.bg_fade.as_ref().unwrap().target,Some(3));
         assert!(level < 16, "the fade starts dark-ish ({level})");
-        for _ in 0..40 {
+        for _ in 0..100 {
+            if a.is_done(){break;}
             a.tick();
         }
         let (bg, level) = a.bg_state();
@@ -7366,12 +8613,17 @@ mod tests {
     /// uses `c`).
     #[test]
     fn fadetobgfromset_picks_by_target_side() {
-        let d = db(r#"{"E":[["fadetobgfromset",1,2,3],["delay",2],["end"]]}"#);
+        let d = db(r#"{"E":[["fadetobgfromset",1,2,3],["waitbgfadein"],["end"]]}"#);
         let mut a = MoveAnim::new(&d, "TEST", true, true, 0).unwrap();
         a.tick();
+        assert_eq!(a.bg_state().0,None,"out leg has not swapped yet");
+        assert_eq!(a.bg_fade.as_ref().unwrap().target,Some(2));
+        for _ in 0..40 {a.tick();}
         assert_eq!(a.bg_state().0, Some(2), "the player's side takes bg2");
         let mut b = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         b.tick();
+        assert_eq!(b.bg_fade.as_ref().unwrap().target,Some(1));
+        for _ in 0..40 {b.tick();}
         assert_eq!(b.bg_state().0, Some(1), "the other side takes bg1");
     }
 
@@ -7674,6 +8926,146 @@ mod tests {
     /// `x2`/`y2`: `Random() % 48 - 24` ∈ [-24, 23] and `% 24 - 12` ∈ [-12, 11]
     /// (`Random()` never returns a negative, so the modulo is the plain
     /// non-negative one — `% n` on a negative would have flipped the range).
+    #[test]
+    fn double_pair_anchors_match_all_native_flank_centers() {
+        let d=db(r#"{"E":[["end"]]}"#);
+        for (player_right,player) in [(false,(32,80)),(true,(90,88))] {
+            for (enemy_right,enemy) in [(false,(200,40)),(true,(152,32))] {
+                for player_attacks in [false,true] {
+                    let mut a=MoveAnim::new(&d,"TEST",player_attacks,!player_attacks,0).unwrap();
+                    a.bind_double_pair(player_right,enemy_right);
+                    let (attacker,target)=if player_attacks {(player,enemy)} else {(enemy,player)};
+                    assert_eq!((a.anchor(ANIM_ATTACKER).coord_x(),a.anchor(ANIM_ATTACKER).coord_y()),attacker);
+                    assert_eq!((a.anchor(ANIM_TARGET).coord_x(),a.anchor(ANIM_TARGET).coord_y()),target);
+                }
+            }
+        }
+    }
+    #[test]
+    fn self_target_picture_attributes_use_the_named_side_species() {
+        let d=db(r#"{"E":[["end"]]}"#);
+        for player in [false,true] {
+            let mut a=MoveAnim::new(&d,"TEST",player,player,0).unwrap();
+            a.species=["NIDORAN_F".into(),"WAILORD".into()];a.bind_double_pair(true,true);
+            let slot=usize::from(!player);let (c,_)=firered_data::battle_bg::mon_coords(&a.species[slot]);
+            assert_eq!(a.pic_offset_y_side(ANIM_TARGET),a.battlers[slot+2].pic_offset_y_of(&a.species[slot],player));
+            assert_eq!(a.mon_pic_size_side(ANIM_TARGET),if player {(c.back_w as i32,c.back_h as i32)} else {(c.front_w as i32,c.front_h as i32)});
+        }
+    }
+
+    #[test]
+    fn double_four_roles_preserve_partner_identity_species_and_motion() {
+        let d=db(r#"{"E":[["createvisualtask","AnimTask_ShakeMon",2,2,4,0,6,1],["waitforvisualfinish"],["end"]]}"#);
+        let species=["NIDORAN_F","WAILORD","CHARIZARD","ODDISH"].map(str::to_string);
+        for attacker in 0..4 { for target in 0..4 {
+            let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();
+            a.bind_double_participants(attacker,target,species.clone());
+            for (role,id) in [(0,attacker),(1,target),(2,attacker^2),(3,target^2)] {
+                assert_eq!(a.battler_slot_of(role),id);
+                let (coords,_)=firered_data::battle_bg::mon_coords(&species[id]);
+                assert_eq!(a.mon_pic_size_side(role),if id&1==0 {(coords.back_w as i32,coords.back_h as i32)} else {(coords.front_w as i32,coords.front_h as i32)});
+                assert_eq!(a.shake_slot(ShakeKind::Mon,role),Some(id));
+            }
+            let mut saw_partner=false;
+            for _ in 0..20 {
+                a.tick();
+                for id in 0..4 { if id!=attacker^2 {assert_eq!(a.shakes[id],[0,0]);} }
+                saw_partner |= a.shakes[attacker^2]!=[0,0];
+            }
+            assert!(saw_partner);
+        }}
+    }
+
+    #[test]
+    fn double_palette_fade_uses_native_attacker_and_ally_target_ids() {
+        let d=db(r#"{"E":[["createsprite","gSimplePaletteBlendSpriteTemplate",0,0,6,0,0,16,32767],["waitforvisualfinish"],["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,true,0).unwrap();
+        a.bind_double_participants(2,0,std::array::from_fn(|_|"ODDISH".into()));
+        for _ in 0..12 {a.tick();}
+        let f=a.script_fade().unwrap();
+        assert!(f.battler_coeff(0)>0 && f.battler_coeff(2)>0);
+        assert_eq!((f.battler_coeff(1),f.battler_coeff(3)),(0,0));
+    }
+
+    #[test]
+    fn double_sprite_priority_uses_actual_attacker_and_target_including_allies() {
+        let d=db(r#"{"E":[["createsprite","gBasicHitSplatSpriteTemplate",1,3,0,0,1,0],["waitforvisualfinish"],["end"]]}"#);
+        for attacker in 0..4 {for target in 0..4 {
+            let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();
+            a.bind_double_participants(attacker,target,std::array::from_fn(|_|"ODDISH".into()));a.tick();
+            assert_eq!(a.sprites()[0].subpriority,[30,40,20,50][target]-3);
+            assert_eq!(a.picture_subpriority(ANIM_ATTACKER),[30,40,20,50][attacker]);
+        }}
+        let mut self_target=MoveAnim::new(&d,"TEST",true,true,0).unwrap();self_target.tick();
+        assert_eq!(self_target.sprites()[0].subpriority,PLAYER_PIC_SUBPRIORITY-3);
+    }
+
+    #[test]
+    fn double_partner_slide_callback_writes_the_named_anchor_only() {
+        let d=db(r#"{"E":[["createvisualtask","AnimTask_SlideOffScreen",2,3,4],["waitforvisualfinish"],["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();
+        a.bind_double_participants(2,1,std::array::from_fn(|_|"ODDISH".into()));
+        a.tick(); a.tick(); a.tick();
+        assert!(a.battlers[3].x2>0);
+        for id in 0..3 {assert_eq!(a.battlers[id].x2,0);}
+        assert!(a.drawn_battler_offset(3).0>0);
+    }
+
+    #[test]
+    fn double_partner_palette_selectors_leave_other_pictures_untouched() {
+        let d=db(r#"{"E":[["createsprite","gSimplePaletteBlendSpriteTemplate",0,0,24,0,0,16,32767],["waitforvisualfinish"],["end"]]}"#);
+        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();
+        a.bind_double_participants(2,1,std::array::from_fn(|_|"ODDISH".into()));
+        for _ in 0..12 {a.tick();}
+        let f=a.script_fade().unwrap();
+        assert!(f.battler_coeff(0)>0 && f.battler_coeff(3)>0);
+        assert_eq!((f.battler_coeff(1),f.battler_coeff(2)),(0,0));
+    }
+
+    #[test]
+    fn shared_animation_script_random_uses_current_owner_and_original_draw_order() {
+        let d=db(r#"{"E":[["createsprite","gRandomPosHitSplatSpriteTemplate",0,3,0,-1],["waitforvisualfinish"],["end"]]}"#);
+        for seed in [0,1,0x1234,0xffffffff] {
+            let mut rng=firered_data::EncounterRng::from_native_state(seed);
+            let mut expected=rng.clone();let variant=expected.next(65536)&3;
+            let x=expected.next(65536) as i32%48-24;let y=expected.next(65536) as i32%24-12;
+            let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();a.tick_shared(&mut rng);
+            assert_eq!((rng.state(),rng.calls()),(expected.state(),3));
+            let sp=a.sprites().first().unwrap();
+            assert_eq!(sp.affine.as_ref().unwrap().anim_num,variant as usize);
+            assert_eq!(MoveAnim::offset(sp),(x,y));
+        }
+    }
+    #[test]
+    fn shared_animation_sprite_callback_random_commits_two_starlet_draws() {
+        let d=db(r#"{"E":[["createsprite","gWishStarSpriteTemplate",0,40],["waitforvisualfinish"],["end"]]}"#);
+        let mut rng=firered_data::EncounterRng::from_native_state(1);
+        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();
+        a.tick_shared(&mut rng);a.tick_shared(&mut rng);assert_eq!(rng.calls(),0);
+        let mut expected=rng.clone();expected.next(65536);expected.next(65536);
+        a.tick_shared(&mut rng);
+        assert_eq!((rng.state(),rng.calls()),(expected.state(),2));
+        assert!(a.sprites().iter().any(|s|s.template=="gMiniTwinklingStarSpriteTemplate"));
+    }
+    #[test]
+    fn shared_animation_rejoins_vblanks_and_external_random_after_a_pause() {
+        let d=db(r#"{"E":[["createsprite","gRandomPosHitSplatSpriteTemplate",0,3,0,-1],["delay",5],["createsprite","gRandomPosHitSplatSpriteTemplate",0,3,0,-1],["waitforvisualfinish"],["end"]]}"#);
+        let mut rng=firered_data::EncounterRng::from_native_state(0x1234);
+        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();a.tick_shared(&mut rng);
+        assert_eq!(rng.calls(),3);
+        for _ in 0..7 {rng.next(65536);}
+        let mut callbacks=0;let mut drew=false;
+        for _ in 0..20 {
+            rng.next(65536);callbacks+=1;
+            let mut expected=rng.clone();let before=rng.calls();a.tick_shared(&mut rng);
+            if rng.calls()>before {
+                for _ in 0..3 {expected.next(65536);}
+                assert_eq!((rng.state(),rng.calls()),(expected.state(),expected.calls()));drew=true;break;
+            }
+        }
+        assert!(drew);assert_eq!(rng.calls(),3+7+callbacks+3);
+    }
+
     #[test]
     fn random_pos_splat_variant_anchor_and_jitter() {
         // A script with six splats: the draws land on different values, so
@@ -8439,7 +9831,7 @@ mod tests {
                     let mut a = MoveAnim::new(&d,"TEST",true,false,0).unwrap();
                     a.configure_doubles(attacker,target,std::array::from_fn(|_|"PIKACHU".into())).unwrap();
                     a.palette_fade = Some(ScriptFade::begin(selector|F_PAL_BG|F_PAL_ANIM_1,
-                        0,16,16,31,true,true));
+                        0,16,16,31,true,attacker as u8,target as u8,true));
                     let raw = a.palette_fade.unwrap().mask;
                     let fade = a.script_fade().unwrap();
                     assert_eq!(fade.mask, (1 << (16 + selected)) | 0xE | (1 << BG_ANIM_PAL_1));
@@ -8496,7 +9888,11 @@ mod tests {
         while !a.is_done() && a.frame < 200 {
             a.tick();
             if let Some(f) = a.script_fade() {
-                series.push((a.frame, f.field_coeff(), f.battler_coeff(1)));
+                // The fade's walk is writer metadata; displayed palettes are
+                // the transferred shared buffer, including the birth upload.
+                series.push((a.frame,
+                    a.drawn_bg_palette_blend[1].map_or(0,|p|p.0),
+                    a.drawn_mon_palette_blend[1].map_or(0,|p|p.0)));
             }
         }
         // Every coefficient change of the BG bank, relative to the first one.
@@ -10127,7 +11523,7 @@ mod tests {
         }
         let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
         assert!(a.configure_doubles(4,0,names.map(str::to_string)).is_err());
-        assert!(a.double_roles.is_none());
+        assert!(a.double_participants.is_none());
     }
 
     #[test]
@@ -10143,9 +11539,9 @@ mod tests {
         for _ in 0..100 {
             let previous = a.shakes[2];
             a.tick();
-            assert_eq!(a.drawn_battler_offset(2),Some((previous[0],previous[1])));
-            for other in [0,1,3] { assert_eq!(a.drawn_battler_offset(other),Some((0,0))); }
-            assert_eq!(a.drawn_battler_offset(4),None);
+            assert_eq!(a.drawn_battler_offset(2),(previous[0],previous[1]));
+            for other in [0,1,3] { assert_eq!(a.drawn_battler_offset(other),(0,0)); }
+            assert_eq!(a.drawn_battler_offset(4),(0,0));
             moved |= a.shakes[2] != [0,0];
             for other in [0,1,3] { assert_eq!(a.shakes[other],[0,0]); }
             if a.is_done() { break; }
@@ -11601,5 +12997,154 @@ mod tests {
             ],
             "SOUND_PAN_ATTACKER / SOUND_PAN_TARGET resolve the other way round"
         );
+    }
+}
+
+#[cfg(test)]
+mod substitute_swap_tests {
+    use super::*;
+    #[test]
+    fn substitute_swap_matches_native_unsigned_boundary_reload_and_return_for_four_roles() {
+        for id in 0..4 {for load_mon in [true,false] {
+            let label=if load_mon {"Special_SubstituteToMon"} else {"Special_MonToSubstitute"};
+            let mut anim=MoveAnim::from_label(MoveAnimsDb::shared(),label,id%2==0,id%2==0,0).unwrap();
+            anim.bind_double_participants(id,id,std::array::from_fn(|_|"PORYGON".into()));
+            anim.bind_substitute_pictures([load_mon;4]);
+            let x=[32,200,90,152][id];let sign=if id%2==0 {-1} else {1};
+            let mut native_x2=0;let mut state=0;let mut native_picture=load_mon;let mut callbacks=0;
+            for _ in 0..200 {
+                if anim.is_done() {break;}
+                let task=anim.visual_tasks.iter().any(|t|matches!(t.machine,TaskMachine::SubstituteSwap {..}));
+                if task {
+                    callbacks+=1;
+                    match state {
+                        0=>{native_x2+=5*sign;if (x+native_x2+32) as u32>304 {state=1;}}
+                        1=>{native_picture=!load_mon;state=2;}
+                        _=>{native_x2-=5*sign;if native_x2*sign<=0 {native_x2=0;state=3;}}
+                    }
+                }
+                anim.tick();
+                assert_eq!(anim.battlers[id].x2,native_x2);
+                assert_eq!(anim.substitute_picture[id],Some(native_picture));
+                assert_eq!(anim.rng_calls,0);
+                for partner in 0..4 {if partner!=id {assert_eq!(anim.battlers[partner].x2,0);}}
+            }
+            assert!(anim.is_done());assert_eq!(state,3);
+            assert_eq!(callbacks,if id==0 {27} else if id==1 {31} else {51});
+            assert_eq!(anim.drawn_substitute_picture(id),Some(!load_mon));
+            assert!(anim.spawn_log.iter().all(|r|!r.default_lifetime));
+        }}
+    }
+}
+
+#[cfg(test)]
+mod substitute_fade_tests {
+    use super::*;
+    #[test]
+    fn substitute_fade_uses_three_callback_steps_and_reload_restores_only_its_picture() {
+        for id in 0..4 {
+            let mut a=MoveAnim::from_label(MoveAnimsDb::shared(),"General_SubstituteFade",id&1==0,id&1==0,0).unwrap();
+            a.bind_double_participants(id,id,std::array::from_fn(|_|"PORYGON".into()));a.bind_substitute_pictures([true;4]);
+            let mut callbacks:u32=0;let mut partial=false;let mut cleared=false;let mut body=false;
+            for _ in 0..500 {
+                if a.is_done() {break;}
+                if a.visual_tasks.iter().any(|t|matches!(t.machine,TaskMachine::SubstituteFade {..})) {callbacks+=1;}
+                let expected=if callbacks==0 {16} else {16-((callbacks.saturating_sub(1)/3).min(16)) as u8};
+                a.tick();
+                if callbacks>0 && callbacks<50 && a.visual_tasks.iter().any(|t|matches!(t.machine,TaskMachine::SubstituteFade {..})) {assert_eq!(a.picture_alpha[id],expected);}
+                partial|=a.drawn_picture_alpha(id)>0 && a.drawn_picture_alpha(id)<16;cleared|=a.drawn_picture_alpha(id)==0;
+                body|=a.drawn_substitute_picture(id)==Some(false);assert_eq!(a.rng_calls,0);
+                for partner in 0..4 {if partner!=id {assert_eq!(a.drawn_picture_alpha(partner),16);assert_eq!(a.drawn_substitute_picture(partner),Some(true));}}
+            }
+            assert!(a.is_done() && partial && cleared && body);assert_eq!(callbacks,50);assert_eq!(a.drawn_picture_alpha(id),16);
+            assert!(a.spawn_log.iter().filter(|s|s.name=="AnimTask_SubstituteFadeToInvisible").all(|s|!s.default_lifetime));
+        }
+    }
+}
+
+#[cfg(test)]
+mod substitute_creation_original_tests {
+    use super::*;
+    #[test]
+    fn substitute_creation_matches_original_c_affine_drop_bounce_picture_and_sounds() {
+        let rows:Vec<Vec<i32>>=include_str!("../tests/fixtures/single_substitute_create_original.csv").lines().skip(1).map(|line|line.split(',').map(|v|v.parse().unwrap()).collect()).collect();
+        for player in [true,false] {
+            let id=usize::from(!player);let mut a=MoveAnim::new(MoveAnimsDb::shared(),"SUBSTITUTE",player,!player,0).unwrap();a.species=["PORYGON".into(),"PORYGON".into()];a.bind_substitute_pictures([false;4]);
+            for _ in 0..10 {if !a.visual_tasks.is_empty(){break;}a.tick();}
+            let initial_sounds=a.sfx_log.len();let mut old_x=0;let mut old_y=0;let mut old_picture=false;let mut old_alpha=16;let mut old_matrix=None;let mut callbacks=0;
+            for r in rows.iter().filter(|r|r[0]==id as i32) {
+                assert!(a.visual_tasks.iter().any(|t|matches!(t.machine,TaskMachine::MonToSubstitute {..})));
+                a.tick();callbacks+=1;
+                assert_eq!((a.battlers[id].x2,a.battlers[id].y2),(r[2],r[3]));assert_eq!(a.substitute_picture[id],Some(r[4]!=0));assert_eq!(a.picture_alpha[id]==0,r[5]!=0);
+                let matrix=if r[6]==256 && r[7]==256 {None}else{Some((r[6],0,0,r[7]))};assert_eq!(a.picture_matrix[id],matrix);
+                assert_eq!((a.drawn_battler_offset(id).0,a.drawn_battler_offset(id).1),(old_x,old_y));assert_eq!(a.drawn_substitute_picture(id),Some(old_picture));assert_eq!(a.drawn_picture_alpha(id),old_alpha);assert_eq!(a.drawn_picture_matrix(id),old_matrix);
+                assert_eq!(a.sfx_log.len()-initial_sounds,r[8] as usize);assert_eq!(a.rng_calls,0);
+                old_x=r[2];old_y=r[3];old_picture=r[4]!=0;old_alpha=if r[5]!=0 {0}else{16};old_matrix=matrix;
+            }
+            assert!(callbacks>50);for _ in 0..20 {if a.is_done(){break;}a.tick();}assert!(a.is_done());assert_eq!(a.sfx_log.iter().filter(|s|s.song==118).count(),2);
+            assert!(a.spawn_log.iter().filter(|s|s.name=="AnimTask_MonToSubstitute").all(|s|!s.default_lifetime));
+        }
+    }
+}
+
+#[cfg(test)]
+mod wrap_selector_original_tests {
+    use super::*;
+    #[test]
+    fn trap_selector_matches_all_original_u16_rows_and_destroys_in_same_vm_callback() {
+        let rows=include_str!("../tests/fixtures/wrap_selector_original.csv");
+        for line in rows.lines() {let v:Vec<i32>=line.split(',').map(|s|s.parse().unwrap()).collect();assert_eq!(trapped_move_animation_id(v[0] as u16),v[1]);assert_eq!(v[2],1);}
+        let d:MoveAnimsDb=serde_json::from_str(r#"{"moves":{"TEST":{"id":1,"entry":"E"}},"labels":{"E":[["createvisualtask","AnimTask_GetTrappedMoveAnimId",5],["waitforvisualfinish"],["end"]]}}"#).unwrap();
+        for id in [20,35,83,128,250,328,0,65535] {
+            let mut a=MoveAnim::new(&d,"TEST",true,true,0).unwrap();a.bind_battle_animation_arg(id);a.tick();
+            assert!(a.is_done());assert!(a.visual_tasks.is_empty());assert_eq!(a.args[0],trapped_move_animation_id(id));assert_eq!(a.rng_calls,0);
+        }
+    }
+}
+
+#[cfg(test)]
+mod constrict_binding_tests {
+    use super::*;
+    #[test]
+    fn binding_holds_affine_until_signal_then_squeezes_exactly_requested_cycles() {
+        let gfx=firered_data::move_anim_gfx::MoveAnimGfx::shared();let template=gfx.template("gConstrictBindingSpriteTemplate").unwrap();
+        for variant in [0,1] {for repeats in [1,2,3] {
+            let text=format!(r#"{{"moves":{{"TEST":{{"id":1,"entry":"E"}}}},"labels":{{"E":[["loadspritegfx",10000],["createsprite","gConstrictBindingSpriteTemplate",1,4,0,16,{variant},{repeats}],["delay",1000],["end"]]}}}}"#);
+            let d:MoveAnimsDb=serde_json::from_str(&text).unwrap();let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();a.species=["DRATINI".into(),"PIDGEY".into()];for _ in 0..10 {if !a.sprites.is_empty() {break;}a.tick();}
+            for _ in 0..30 {assert_eq!(a.sprites.len(),1);let sp=&a.sprites[0];assert!(!sp.default_lifetime);assert_eq!(sp.anchor_override,Some(ANIM_TARGET));let aff=sp.affine.as_ref().unwrap();assert!(aff.paused);assert_eq!((aff.x_scale,aff.y_scale),(if variant==0 {256}else {-256},256));a.tick();}
+            a.args[7]=0xffff;let mut frames=0;let mut cycles=0;let mut last_end=false;
+            while !a.sprites.is_empty() && frames<100 {let aff=a.sprites[0].affine.as_ref().unwrap();if aff.ended && !last_end {cycles+=1;}last_end=aff.ended;a.tick();frames+=1;}
+            assert!(a.sprites.is_empty());assert_eq!(cycles,repeats);assert!(frames>=repeats*12 && frames<=repeats*16+1);assert_eq!(a.rng_calls,0);
+            assert_eq!(template.affine.as_ref().unwrap().variants[variant as usize].len(),4);
+        }}
+    }
+    #[test]
+    fn actual_turn_trap_keeps_visible_binding_frames_past_frame_animation_end() {
+        let mut a=MoveAnim::from_label(MoveAnimsDb::shared(),"General_TurnTrap",false,false,0).unwrap();a.species=["DRATINI".into(),"PIDGEY".into()];a.bind_battle_animation_arg(35);
+        for _ in 0..18 {a.tick();}assert!(!a.sprites.is_empty());assert!(a.sprites.iter().all(|s|s.template=="gConstrictBindingSpriteTemplate" && !s.default_lifetime));
+        for sp in &a.sprites {let aff=sp.affine.as_ref().unwrap();assert!(aff.paused);assert_eq!(aff.y_scale,256);}
+        for _ in 0..100 {if a.is_done() {break;}a.tick();}assert!(a.is_done());
+    }
+}
+
+#[cfg(test)]
+mod constrict_binding_original_tests {
+    use super::*;
+    #[test]
+    fn binding_pause_repeat_and_destroy_match_original_callbacks_with_external_affine_flags() {
+        let rows:Vec<Vec<i32>>=include_str!("../tests/fixtures/constrict_binding_original.csv").lines().map(|l|l.split(',').map(|v|v.parse().unwrap()).collect()).collect();
+        for id in 0..18 {
+            let case:Vec<_>=rows.iter().filter(|v|v[0]==id).collect();let variant=case[0][1];let repeats=case[0][2];
+            let text=format!(r#"{{"moves":{{"TEST":{{"id":1,"entry":"E"}}}},"labels":{{"E":[["createsprite","gConstrictBindingSpriteTemplate",1,4,0,16,{variant},{repeats}],["delay",1000],["end"]]}}}}"#);
+            let d:MoveAnimsDb=serde_json::from_str(&text).unwrap();let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();a.tick();
+            // Creation includes the native init and this frame's callback;
+            // start the injected flag sequence with Step1 awaiting its signal.
+            for v in case {
+                a.args[7]=if v[5]>0 {-1}else {0};
+                if let Some(sp)=a.sprites.first_mut() {sp.affine.as_mut().unwrap().ended=v[6]>0;}
+                a.tick();assert_eq!(!a.sprites.is_empty(),v[7]>0,"case{id} frame{}",v[4]);
+                if let Some(sp)=a.sprites.first() {let aff=sp.affine.as_ref().unwrap();assert_eq!(aff.paused,v[8]>0);assert_eq!(aff.anim_num as i32,v[10]);let SpriteMachine::ConstrictBinding {repeats,..}=&sp.machine else {panic!("ported binding callback");};assert_eq!(*repeats,v[9]);}
+            }
+        }
     }
 }

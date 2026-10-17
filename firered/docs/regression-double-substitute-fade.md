@@ -1,0 +1,21 @@
+# 双打替身破裂渐隐与本体出现回归
+
+2026-10-12，证据 `assets/recreation-double-substitute-fade/`。最终结果如下。
+
+原Cmd_healthbarupdate替身分支显示SubstituteDamaged而非移动本体血条；Cmd_datahpupdate扣substituteHP，归零立即push BattleScript_SubstituteFade；该脚本playanimation/printstring/return，没有waitmessage64。其后原Hit脚本才critmessage/resultmessage/seteffectwithchance/tryfaintmon/moveend。
+
+live已有单目标非多段链新增SubstituteDamageCaption（打印完成后DataHp）、SubstituteFadeAnimation/Controller/Caption。保留原commit_strike_hp的atomic messages API，在live按已知substitute typed branch消费已展示的damage/faded消息，避免重复且不从文本推断事件。真实body HP保持；sub HP在DataHp一次扣除，General_SubstituteFade以真正defender作self四位置binding，逻辑sub0时仍显示原替身图片直到任务清像素/换回本体，动画controller完成才开始消失caption，随后CriticalRegister。caption按原两行文本及\p确认控制；确认前暂停DataHp/下一指令，确认后的清窗交由已有printer处理。
+
+MoveAnim实现原AnimTask_SubstituteFadeToInvisible：初始16/0，一次state0，之后data[1]++>1每三回调alpha降低1，共16级，再一次state2清OBJ像素；50任务callback。图片opacity有OAM一帧延迟，clear后保持0直到既有Swap task屏外reload本体并恢复16。新blit_affine_mon_alpha在当前图层背景上以5bit GBA分量混合（eva/evb和为16）；原blit API仍16保持原行为。其他角色opacity不受影响。monbg/调色脚本继续用现有执行器，不据此宣称全硬件monbg差分成立。
+
+2新tests：原General脚本四位置50回调渐隐/清像素/reload、其他角色不变、无Random/默认lifetime；四target×未破裂/破裂检查damage提示先于sub提交、破裂fade先于crit、body HP/后续PP/接触状态保持。旧broken-subguard test不再期待重复result消息，但继续检查sub上下文和contact保护。新增300无输入callbacks分别证明damage caption不会扣sub HP、faded caption不会提前进入crit；测试helper仅在这两种caption真正等待确认时提供A。最终live_double_24通过0失败1.07s。初live_double_22通过1失败为该旧重复消息断言；新测试编译曾因counter数值类型不明确失败，修test类型后substitute_34通过0失败24.31s。
+
+尚缺多目标/多段逐段fade、普通Substitute建立动画、status主技能控制器、特殊形态/friendship/独立镜面记录、NoAnimations以及原CPU/framebuffer/完整monbg差分。完整剧情/活动/全部平台目标继续，无提交/部署/原档修改。
+
+原battle_message.c替身两字符串按\n断行，末尾\p；非link普通battle autoScroll=FALSE。第一次通过的full/native仍暴露单行文字溢出，截图后修正原两行。进一步确认\p后，显式终止已确认live的子测试845276并保留linebreak-before-paragraph-control终态-15；自动结束版本的full/native在before-native-caption-linebreak-fix保留但不作最终验收。
+
+第一次native使用sp_atk1000人为fixture，在battle.rs:325既有badge multiplication溢出导致debug channel断开。日志保留native-game-first.log及first-native-overrange-stats。修验证fixture为maxHP20/HP6形成5HP替身、partner sp_atk200，仍可稳定打破，不改生产逻辑或原存档。
+
+最终完整监督884090 exit0：2592通过/0失败/11忽略215.93s（监督221.61s），9源码hash一致；Linux build10.04s/Web wasm check12.40s exit0；最终focused24通过0失败1.07s。
+
+Native私有v57经原Route14 Twins交互/菜单，受控lead Substitute/maxHP20/HP6/速度、partner WaterGun/sp_atk200，并经原目标环手选player ally。582观测callback，damage两行\p等待前sub5、确认后DataHp sub0，87fade callbacks从原替身渐隐→清像素→屏外reload本体→回程，faded两行\p后确认才CriticalRegister；body HP1、双方PP保持、逐步LCG核对，无确认callback的sub流程仅VBlank。五张PNG实际查看，断行/红确认箭头正确，确认后原清窗流程使fade期间message为空。binary 619414016695e5a5fa15e0728188c7874ba31e5bd3e53fba3d80d95b8945a204，原checkpoint 9561a58ad406daa469795c39b7ed226a94b4b22184bce7fc0470a86ac87aa120未变，独立native关闭。受控非法招式/属性fixture非自然获得或通关证明。

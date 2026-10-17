@@ -8,10 +8,13 @@
    "height": 9,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_LINK",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "BattleColosseum_4P",
@@ -21,10 +24,13 @@
    "height": 9,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_LINK",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "BirthIsland_Exterior",
@@ -34,10 +40,13 @@
    "height": 30,
    "music": "MUS_NONE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "BirthIsland_Harbor",
@@ -47,10 +56,13 @@
    "height": 13,
    "music": "MUS_NONE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity",
@@ -60,10 +72,13 @@
    "height": 40,
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_Condominiums_1F",
@@ -73,10 +88,13 @@
    "height": 20,
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_Condominiums_2F",
@@ -86,10 +104,13 @@
    "height": 20,
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_Condominiums_3F",
@@ -99,10 +120,13 @@
    "height": 20,
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_Condominiums_Roof",
@@ -112,10 +136,13 @@
    "height": 23,
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_Condominiums_RoofRoom",
@@ -125,10 +152,13 @@
    "height": 9,
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_DepartmentStore_1F",
@@ -138,10 +168,13 @@
    "height": 16,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 1,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_DepartmentStore_2F",
@@ -151,10 +184,13 @@
    "height": 15,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 2,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_DepartmentStore_3F",
@@ -164,10 +200,13 @@
    "height": 15,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 3,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_DepartmentStore_4F",
@@ -177,10 +216,13 @@
    "height": 15,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 4,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_DepartmentStore_5F",
@@ -190,10 +232,13 @@
    "height": 15,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 5,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_DepartmentStore_Elevator",
@@ -203,10 +248,13 @@
    "height": 7,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_DepartmentStore_Roof",
@@ -216,10 +264,13 @@
    "height": 14,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 127,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_GameCorner",
@@ -229,10 +280,13 @@
    "height": 15,
    "music": "MUS_GAME_CORNER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_GameCorner_PrizeRoom",
@@ -242,10 +296,13 @@
    "height": 10,
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_Gym",
@@ -255,10 +312,13 @@
    "height": 20,
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_Hotel",
@@ -268,10 +328,13 @@
    "height": 11,
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_House1",
@@ -281,10 +344,13 @@
    "height": 9,
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_PokemonCenter_1F",
@@ -294,10 +360,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_PokemonCenter_2F",
@@ -307,10 +376,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeladonCity_Restaurant",
@@ -320,10 +392,13 @@
    "height": 11,
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeruleanCave_1F",
@@ -333,10 +408,13 @@
    "height": 23,
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "CeruleanCave_2F",
@@ -346,10 +424,13 @@
    "height": 23,
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "CeruleanCave_B1F",
@@ -359,10 +440,13 @@
    "height": 23,
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "CeruleanCity",
@@ -372,10 +456,13 @@
    "height": 40,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "CeruleanCity_BikeShop",
@@ -385,10 +472,13 @@
    "height": 10,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeruleanCity_Gym",
@@ -398,10 +488,13 @@
    "height": 20,
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeruleanCity_House1",
@@ -411,10 +504,13 @@
    "height": 10,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeruleanCity_House2",
@@ -424,10 +520,13 @@
    "height": 9,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeruleanCity_House3",
@@ -437,10 +536,13 @@
    "height": 9,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeruleanCity_House4",
@@ -450,10 +552,13 @@
    "height": 9,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeruleanCity_House5",
@@ -463,10 +568,13 @@
    "height": 9,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeruleanCity_Mart",
@@ -476,10 +584,13 @@
    "height": 9,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeruleanCity_PokemonCenter_1F",
@@ -489,10 +600,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CeruleanCity_PokemonCenter_2F",
@@ -502,10 +616,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CinnabarIsland",
@@ -515,10 +632,13 @@
    "height": 20,
    "music": "MUS_CINNABAR",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "CinnabarIsland_Gym",
@@ -528,10 +648,13 @@
    "height": 25,
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CinnabarIsland_Mart",
@@ -541,10 +664,13 @@
    "height": 9,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CinnabarIsland_PokemonCenter_1F",
@@ -554,10 +680,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CinnabarIsland_PokemonCenter_2F",
@@ -567,10 +696,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CinnabarIsland_PokemonLab_Entrance",
@@ -580,10 +712,13 @@
    "height": 11,
    "music": "MUS_CINNABAR",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CinnabarIsland_PokemonLab_ExperimentRoom",
@@ -593,10 +728,13 @@
    "height": 11,
    "music": "MUS_CINNABAR",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CinnabarIsland_PokemonLab_Lounge",
@@ -606,10 +744,13 @@
    "height": 11,
    "music": "MUS_CINNABAR",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "CinnabarIsland_PokemonLab_ResearchRoom",
@@ -619,10 +760,13 @@
    "height": 11,
    "music": "MUS_CINNABAR",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "DiglettsCave_B1F",
@@ -632,10 +776,13 @@
    "height": 80,
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "DiglettsCave_NorthEntrance",
@@ -645,10 +792,13 @@
    "height": 8,
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "DiglettsCave_SouthEntrance",
@@ -658,10 +808,13 @@
    "height": 8,
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland",
@@ -671,10 +824,13 @@
    "height": 20,
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "FiveIsland_Harbor",
@@ -684,10 +840,13 @@
    "height": 13,
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FiveIsland_House1",
@@ -697,10 +856,13 @@
    "height": 9,
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FiveIsland_House2",
@@ -710,10 +872,13 @@
    "height": 9,
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FiveIsland_LostCave_Entrance",
@@ -723,10 +888,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland_LostCave_Room1",
@@ -736,10 +904,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland_LostCave_Room10",
@@ -749,10 +920,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland_LostCave_Room11",
@@ -762,10 +936,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland_LostCave_Room12",
@@ -775,10 +952,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland_LostCave_Room13",
@@ -788,10 +968,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland_LostCave_Room14",
@@ -801,10 +984,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland_LostCave_Room2",
@@ -814,10 +1000,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland_LostCave_Room3",
@@ -827,10 +1016,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland_LostCave_Room4",
@@ -840,10 +1032,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland_LostCave_Room5",
@@ -853,10 +1048,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland_LostCave_Room6",
@@ -866,10 +1064,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland_LostCave_Room7",
@@ -879,10 +1080,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland_LostCave_Room8",
@@ -892,10 +1096,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland_LostCave_Room9",
@@ -905,10 +1112,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland_Meadow",
@@ -918,10 +1128,13 @@
    "height": 40,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "FiveIsland_MemorialPillar",
@@ -931,10 +1144,13 @@
    "height": 60,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "FiveIsland_PokemonCenter_1F",
@@ -944,10 +1160,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FiveIsland_PokemonCenter_2F",
@@ -957,10 +1176,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FiveIsland_ResortGorgeous",
@@ -970,10 +1192,13 @@
    "height": 20,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "FiveIsland_ResortGorgeous_House",
@@ -983,10 +1208,13 @@
    "height": 9,
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FiveIsland_RocketWarehouse",
@@ -996,10 +1224,13 @@
    "height": 27,
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "FiveIsland_WaterLabyrinth",
@@ -1009,10 +1240,13 @@
    "height": 20,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "FourIsland",
@@ -1022,10 +1256,13 @@
    "height": 40,
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "FourIsland_Harbor",
@@ -1035,10 +1272,13 @@
    "height": 13,
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FourIsland_House1",
@@ -1048,10 +1288,13 @@
    "height": 9,
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FourIsland_House2",
@@ -1061,10 +1304,13 @@
    "height": 9,
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FourIsland_IcefallCave_1F",
@@ -1074,10 +1320,13 @@
    "height": 20,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FourIsland_IcefallCave_B1F",
@@ -1087,10 +1336,13 @@
    "height": 20,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FourIsland_IcefallCave_Back",
@@ -1100,10 +1352,13 @@
    "height": 26,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FourIsland_IcefallCave_Entrance",
@@ -1113,10 +1368,13 @@
    "height": 36,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "FourIsland_LoreleisHouse",
@@ -1126,10 +1384,13 @@
    "height": 9,
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FourIsland_Mart",
@@ -1139,10 +1400,13 @@
    "height": 9,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FourIsland_PokemonCenter_1F",
@@ -1152,10 +1416,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FourIsland_PokemonCenter_2F",
@@ -1165,10 +1432,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FourIsland_PokemonDayCare",
@@ -1178,10 +1448,13 @@
    "height": 9,
    "music": "MUS_SEVII_45",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FuchsiaCity",
@@ -1191,10 +1464,13 @@
    "height": 40,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "FuchsiaCity_Gym",
@@ -1204,10 +1480,13 @@
    "height": 23,
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FuchsiaCity_House1",
@@ -1217,10 +1496,13 @@
    "height": 9,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FuchsiaCity_House2",
@@ -1230,10 +1512,13 @@
    "height": 10,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FuchsiaCity_House3",
@@ -1243,10 +1528,13 @@
    "height": 9,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FuchsiaCity_Mart",
@@ -1256,10 +1544,13 @@
    "height": 9,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FuchsiaCity_PokemonCenter_1F",
@@ -1269,10 +1560,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FuchsiaCity_PokemonCenter_2F",
@@ -1282,10 +1576,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FuchsiaCity_SafariZone_Entrance",
@@ -1295,10 +1592,13 @@
    "height": 9,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FuchsiaCity_SafariZone_Office",
@@ -1308,10 +1608,13 @@
    "height": 11,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "FuchsiaCity_WardensHouse",
@@ -1321,10 +1624,13 @@
    "height": 11,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "IndigoPlateau_Exterior",
@@ -1334,10 +1640,13 @@
    "height": 20,
    "music": "MUS_VICTORY_ROAD",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "IndigoPlateau_PokemonCenter_1F",
@@ -1347,10 +1656,13 @@
    "height": 18,
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "IndigoPlateau_PokemonCenter_2F",
@@ -1360,10 +1672,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "LavenderTown",
@@ -1373,10 +1688,13 @@
    "height": 20,
    "music": "MUS_LAVENDER",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "LavenderTown_House1",
@@ -1386,10 +1704,13 @@
    "height": 9,
    "music": "MUS_LAVENDER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "LavenderTown_House2",
@@ -1399,10 +1720,13 @@
    "height": 9,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "LavenderTown_Mart",
@@ -1412,10 +1736,13 @@
    "height": 9,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "LavenderTown_PokemonCenter_1F",
@@ -1425,10 +1752,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "LavenderTown_PokemonCenter_2F",
@@ -1438,10 +1768,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "LavenderTown_VolunteerPokemonHouse",
@@ -1451,10 +1784,13 @@
    "height": 9,
    "music": "MUS_LAVENDER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "MtEmber_Exterior",
@@ -1464,10 +1800,13 @@
    "height": 54,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "MtEmber_RubyPath_1F",
@@ -1477,10 +1816,13 @@
    "height": 19,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "MtEmber_RubyPath_B1F",
@@ -1490,10 +1832,13 @@
    "height": 23,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "MtEmber_RubyPath_B1F_Stairs",
@@ -1503,10 +1848,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "MtEmber_RubyPath_B2F",
@@ -1516,10 +1864,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "MtEmber_RubyPath_B2F_Stairs",
@@ -1529,10 +1880,13 @@
    "height": 6,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "MtEmber_RubyPath_B3F",
@@ -1542,10 +1896,13 @@
    "height": 23,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "MtEmber_RubyPath_B4F",
@@ -1555,10 +1912,13 @@
    "height": 16,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "MtEmber_RubyPath_B5F",
@@ -1568,10 +1928,13 @@
    "height": 15,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "MtEmber_Summit",
@@ -1581,10 +1944,13 @@
    "height": 22,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "MtEmber_SummitPath_1F",
@@ -1594,10 +1960,13 @@
    "height": 18,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "MtEmber_SummitPath_2F",
@@ -1607,10 +1976,13 @@
    "height": 46,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "MtEmber_SummitPath_3F",
@@ -1620,10 +1992,13 @@
    "height": 11,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "MtMoon_1F",
@@ -1633,10 +2008,13 @@
    "height": 40,
    "music": "MUS_MT_MOON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "MtMoon_B1F",
@@ -1646,10 +2024,13 @@
    "height": 40,
    "music": "MUS_MT_MOON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "MtMoon_B2F",
@@ -1659,10 +2040,13 @@
    "height": 40,
    "music": "MUS_MT_MOON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "NavelRock_1F",
@@ -1672,10 +2056,13 @@
    "height": 26,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_B1F",
@@ -1685,10 +2072,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_Base",
@@ -1698,10 +2088,13 @@
    "height": 23,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_BasePath_B10F",
@@ -1711,10 +2104,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_BasePath_B11F",
@@ -1724,10 +2120,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_BasePath_B1F",
@@ -1737,10 +2136,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_BasePath_B2F",
@@ -1750,10 +2152,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_BasePath_B3F",
@@ -1763,10 +2168,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_BasePath_B4F",
@@ -1776,10 +2184,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_BasePath_B5F",
@@ -1789,10 +2200,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_BasePath_B6F",
@@ -1802,10 +2216,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_BasePath_B7F",
@@ -1815,10 +2232,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_BasePath_B8F",
@@ -1828,10 +2248,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_BasePath_B9F",
@@ -1841,10 +2264,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_Exterior",
@@ -1854,10 +2280,13 @@
    "height": 23,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_Fork",
@@ -1867,10 +2296,13 @@
    "height": 100,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_Harbor",
@@ -1880,10 +2312,13 @@
    "height": 13,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_Summit",
@@ -1893,10 +2328,13 @@
    "height": 25,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_SHADE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_SummitPath_2F",
@@ -1906,10 +2344,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_SummitPath_3F",
@@ -1919,10 +2360,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_SummitPath_4F",
@@ -1932,10 +2376,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "NavelRock_SummitPath_5F",
@@ -1945,10 +2392,13 @@
    "height": 7,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "OneIsland",
@@ -1958,10 +2408,13 @@
    "height": 20,
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "OneIsland_Harbor",
@@ -1971,10 +2424,13 @@
    "height": 13,
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "OneIsland_House1",
@@ -1984,10 +2440,13 @@
    "height": 9,
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "OneIsland_House2",
@@ -1997,10 +2456,13 @@
    "height": 9,
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "OneIsland_KindleRoad",
@@ -2010,10 +2472,13 @@
    "height": 140,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "OneIsland_KindleRoad_EmberSpa",
@@ -2023,10 +2488,13 @@
    "height": 39,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "OneIsland_PokemonCenter_1F",
@@ -2036,10 +2504,13 @@
    "height": 11,
    "music": "MUS_NET_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "OneIsland_PokemonCenter_2F",
@@ -2049,10 +2520,13 @@
    "height": 10,
    "music": "MUS_NET_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "OneIsland_TreasureBeach",
@@ -2062,10 +2536,13 @@
    "height": 40,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "PalletTown",
@@ -2075,10 +2552,13 @@
    "height": 20,
    "music": "MUS_PALLET",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "PalletTown_PlayersHouse_1F",
@@ -2088,10 +2568,13 @@
    "height": 10,
    "music": "MUS_PALLET",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PalletTown_PlayersHouse_2F",
@@ -2101,10 +2584,13 @@
    "height": 9,
    "music": "MUS_PALLET",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PalletTown_ProfessorOaksLab",
@@ -2114,10 +2600,13 @@
    "height": 14,
    "music": "MUS_OAK_LAB",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PalletTown_RivalsHouse",
@@ -2127,10 +2616,13 @@
    "height": 10,
    "music": "MUS_PALLET",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PewterCity",
@@ -2140,10 +2632,13 @@
    "height": 40,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "PewterCity_Gym",
@@ -2153,10 +2648,13 @@
    "height": 16,
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PewterCity_House1",
@@ -2166,10 +2664,13 @@
    "height": 9,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PewterCity_House2",
@@ -2179,10 +2680,13 @@
    "height": 9,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PewterCity_Mart",
@@ -2192,10 +2696,13 @@
    "height": 9,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PewterCity_Museum_1F",
@@ -2205,10 +2712,13 @@
    "height": 11,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PewterCity_Museum_2F",
@@ -2218,10 +2728,13 @@
    "height": 10,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PewterCity_PokemonCenter_1F",
@@ -2231,10 +2744,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PewterCity_PokemonCenter_2F",
@@ -2244,10 +2760,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PokemonLeague_AgathasRoom",
@@ -2257,10 +2776,13 @@
    "height": 13,
    "music": "MUS_POKE_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_AGATHA",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PokemonLeague_BrunosRoom",
@@ -2270,10 +2792,13 @@
    "height": 13,
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_BRUNO",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PokemonLeague_ChampionsRoom",
@@ -2283,10 +2808,13 @@
    "height": 20,
    "music": "MUS_VICTORY_ROAD",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PokemonLeague_HallOfFame",
@@ -2296,10 +2824,13 @@
    "height": 13,
    "music": "MUS_SLOW_PALLET",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PokemonLeague_LancesRoom",
@@ -2309,10 +2840,13 @@
    "height": 24,
    "music": "MUS_VICTORY_ROAD",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_LANCE",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PokemonLeague_LoreleisRoom",
@@ -2322,10 +2856,13 @@
    "height": 13,
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_LORELEI",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "PokemonMansion_1F",
@@ -2335,10 +2872,13 @@
    "height": 35,
    "music": "MUS_POKE_MANSION",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_SHADE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "PokemonMansion_2F",
@@ -2348,10 +2888,13 @@
    "height": 38,
    "music": "MUS_POKE_MANSION",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_SHADE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "PokemonMansion_3F",
@@ -2361,10 +2904,13 @@
    "height": 35,
    "music": "MUS_POKE_MANSION",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_SHADE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "PokemonMansion_B1F",
@@ -2374,10 +2920,13 @@
    "height": 35,
    "music": "MUS_POKE_MANSION",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_SHADE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "PokemonTower_1F",
@@ -2387,10 +2936,13 @@
    "height": 20,
    "music": "MUS_POKE_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "PokemonTower_2F",
@@ -2400,10 +2952,13 @@
    "height": 20,
    "music": "MUS_POKE_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "PokemonTower_3F",
@@ -2413,10 +2968,13 @@
    "height": 20,
    "music": "MUS_POKE_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "PokemonTower_4F",
@@ -2426,10 +2984,13 @@
    "height": 20,
    "music": "MUS_POKE_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "PokemonTower_5F",
@@ -2439,10 +3000,13 @@
    "height": 20,
    "music": "MUS_POKE_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "PokemonTower_6F",
@@ -2452,10 +3016,13 @@
    "height": 20,
    "music": "MUS_POKE_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "PokemonTower_7F",
@@ -2465,10 +3032,13 @@
    "height": 20,
    "music": "MUS_POKE_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_FOG_HORIZONTAL",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "PowerPlant",
@@ -2478,10 +3048,13 @@
    "height": 40,
    "music": "MUS_POKE_MANSION",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "Prototype_SeviiIsle_6",
@@ -2491,10 +3064,13 @@
    "height": 1,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Prototype_SeviiIsle_7",
@@ -2504,10 +3080,13 @@
    "height": 1,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Prototype_SeviiIsle_8",
@@ -2517,10 +3096,13 @@
    "height": 20,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Prototype_SeviiIsle_9",
@@ -2530,10 +3112,13 @@
    "height": 60,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "RecordCorner",
@@ -2543,10 +3128,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "RockTunnel_1F",
@@ -2556,10 +3144,13 @@
    "height": 40,
    "music": "MUS_MT_MOON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "RockTunnel_B1F",
@@ -2569,10 +3160,13 @@
    "height": 40,
    "music": "MUS_MT_MOON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "RocketHideout_B1F",
@@ -2582,10 +3176,13 @@
    "height": 34,
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
    "show_map_name": true,
+   "floor_number": -1,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "RocketHideout_B2F",
@@ -2595,10 +3192,13 @@
    "height": 22,
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
    "show_map_name": true,
+   "floor_number": -2,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "RocketHideout_B3F",
@@ -2608,10 +3208,13 @@
    "height": 27,
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
    "show_map_name": true,
+   "floor_number": -3,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "RocketHideout_B4F",
@@ -2621,10 +3224,13 @@
    "height": 26,
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
    "show_map_name": true,
+   "floor_number": -4,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "RocketHideout_Elevator",
@@ -2634,10 +3240,13 @@
    "height": 7,
    "music": "MUS_ROCKET_HIDEOUT",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_2",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route1",
@@ -2647,10 +3256,13 @@
    "height": 40,
    "music": "MUS_ROUTE1",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route10",
@@ -2660,10 +3272,13 @@
    "height": 80,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route10_PokemonCenter_1F",
@@ -2673,10 +3288,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route10_PokemonCenter_2F",
@@ -2686,10 +3304,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route11",
@@ -2699,10 +3320,13 @@
    "height": 20,
    "music": "MUS_ROUTE11",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route11_EastEntrance_1F",
@@ -2712,10 +3336,13 @@
    "height": 12,
    "music": "MUS_VERMILLION",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route11_EastEntrance_2F",
@@ -2725,10 +3352,13 @@
    "height": 11,
    "music": "MUS_VERMILLION",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route12",
@@ -2738,10 +3368,13 @@
    "height": 120,
    "music": "MUS_ROUTE11",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route12_FishingHouse",
@@ -2751,10 +3384,13 @@
    "height": 9,
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route12_NorthEntrance_1F",
@@ -2764,10 +3400,13 @@
    "height": 13,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route12_NorthEntrance_2F",
@@ -2777,10 +3416,13 @@
    "height": 11,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route13",
@@ -2790,10 +3432,13 @@
    "height": 20,
    "music": "MUS_ROUTE11",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route14",
@@ -2803,10 +3448,13 @@
    "height": 60,
    "music": "MUS_ROUTE11",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route15",
@@ -2816,10 +3464,13 @@
    "height": 20,
    "music": "MUS_ROUTE11",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route15_WestEntrance_1F",
@@ -2829,10 +3480,13 @@
    "height": 12,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route15_WestEntrance_2F",
@@ -2842,10 +3496,13 @@
    "height": 11,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route16",
@@ -2855,10 +3512,13 @@
    "height": 20,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route16_House",
@@ -2868,10 +3528,13 @@
    "height": 9,
    "music": "MUS_CELADON",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route16_NorthEntrance_1F",
@@ -2881,10 +3544,13 @@
    "height": 18,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route16_NorthEntrance_2F",
@@ -2894,10 +3560,13 @@
    "height": 11,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route17",
@@ -2907,10 +3576,13 @@
    "height": 160,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route18",
@@ -2920,10 +3592,13 @@
    "height": 20,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route18_EastEntrance_1F",
@@ -2933,10 +3608,13 @@
    "height": 12,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route18_EastEntrance_2F",
@@ -2946,10 +3624,13 @@
    "height": 11,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route19",
@@ -2959,10 +3640,13 @@
    "height": 60,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route19_UnusedHouse",
@@ -2972,10 +3656,13 @@
    "height": 9,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route2",
@@ -2985,10 +3672,13 @@
    "height": 80,
    "music": "MUS_ROUTE1",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route20",
@@ -2998,10 +3688,13 @@
    "height": 20,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route21_North",
@@ -3011,10 +3704,13 @@
    "height": 50,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route21_South",
@@ -3024,10 +3720,13 @@
    "height": 50,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route22",
@@ -3037,10 +3736,13 @@
    "height": 24,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route22_NorthEntrance",
@@ -3050,10 +3752,13 @@
    "height": 12,
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route23",
@@ -3063,10 +3768,13 @@
    "height": 160,
    "music": "MUS_VICTORY_ROAD",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route23_UnusedHouse",
@@ -3076,10 +3784,13 @@
    "height": 9,
    "music": "MUS_VICTORY_ROAD",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route24",
@@ -3089,10 +3800,13 @@
    "height": 40,
    "music": "MUS_ROUTE24",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route25",
@@ -3102,10 +3816,13 @@
    "height": 20,
    "music": "MUS_ROUTE24",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route25_SeaCottage",
@@ -3115,10 +3832,13 @@
    "height": 11,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route2_EastBuilding",
@@ -3128,10 +3848,13 @@
    "height": 12,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route2_House",
@@ -3141,10 +3864,13 @@
    "height": 9,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route2_ViridianForest_NorthEntrance",
@@ -3154,10 +3880,13 @@
    "height": 12,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route2_ViridianForest_SouthEntrance",
@@ -3167,10 +3896,13 @@
    "height": 12,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route3",
@@ -3180,10 +3912,13 @@
    "height": 20,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route4",
@@ -3193,10 +3928,13 @@
    "height": 20,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route4_PokemonCenter_1F",
@@ -3206,10 +3944,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route4_PokemonCenter_2F",
@@ -3219,10 +3960,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route5",
@@ -3232,10 +3976,13 @@
    "height": 40,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route5_PokemonDayCare",
@@ -3245,10 +3992,13 @@
    "height": 9,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route5_SouthEntrance",
@@ -3258,10 +4008,13 @@
    "height": 11,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route6",
@@ -3271,10 +4024,13 @@
    "height": 40,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route6_NorthEntrance",
@@ -3284,10 +4040,13 @@
    "height": 11,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route6_UnusedHouse",
@@ -3297,10 +4056,13 @@
    "height": 9,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "Route7",
@@ -3310,10 +4072,13 @@
    "height": 20,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route7_EastEntrance",
@@ -3323,10 +4088,13 @@
    "height": 9,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route8",
@@ -3336,10 +4104,13 @@
    "height": 20,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route8_WestEntrance",
@@ -3349,10 +4120,13 @@
    "height": 9,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "Route9",
@@ -3362,10 +4136,13 @@
    "height": 20,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_1F_Corridor",
@@ -3375,10 +4152,13 @@
    "height": 21,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_1F_Room1",
@@ -3388,10 +4168,13 @@
    "height": 8,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_1F_Room2",
@@ -3401,10 +4184,13 @@
    "height": 8,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_1F_Room3",
@@ -3414,10 +4200,13 @@
    "height": 8,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_1F_Room4",
@@ -3427,10 +4216,13 @@
    "height": 8,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_1F_Room5",
@@ -3440,10 +4232,13 @@
    "height": 8,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_1F_Room6",
@@ -3453,10 +4248,13 @@
    "height": 8,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_1F_Room7",
@@ -3466,10 +4264,13 @@
    "height": 8,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_2F_Corridor",
@@ -3479,10 +4280,13 @@
    "height": 16,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_2F_Room1",
@@ -3492,10 +4296,13 @@
    "height": 9,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_2F_Room2",
@@ -3505,10 +4312,13 @@
    "height": 9,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_2F_Room3",
@@ -3518,10 +4328,13 @@
    "height": 9,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_2F_Room4",
@@ -3531,10 +4344,13 @@
    "height": 9,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_2F_Room5",
@@ -3544,10 +4360,13 @@
    "height": 9,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_2F_Room6",
@@ -3557,10 +4376,13 @@
    "height": 9,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_3F_Corridor",
@@ -3570,10 +4392,13 @@
    "height": 7,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_B1F_Corridor",
@@ -3583,10 +4408,13 @@
    "height": 7,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_B1F_Room1",
@@ -3596,10 +4424,13 @@
    "height": 9,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_B1F_Room2",
@@ -3609,10 +4440,13 @@
    "height": 9,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_B1F_Room3",
@@ -3622,10 +4456,13 @@
    "height": 9,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_B1F_Room4",
@@ -3635,10 +4472,13 @@
    "height": 9,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_B1F_Room5",
@@ -3648,10 +4488,13 @@
    "height": 9,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_CaptainsOffice",
@@ -3661,10 +4504,13 @@
    "height": 10,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_Deck",
@@ -3674,10 +4520,13 @@
    "height": 19,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_Exterior",
@@ -3687,10 +4536,13 @@
    "height": 32,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SSAnne_Kitchen",
@@ -3700,10 +4552,13 @@
    "height": 14,
    "music": "MUS_SS_ANNE",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SafariZone_Center",
@@ -3713,10 +4568,13 @@
    "height": 36,
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SafariZone_Center_RestHouse",
@@ -3726,10 +4584,13 @@
    "height": 11,
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SafariZone_East",
@@ -3739,10 +4600,13 @@
    "height": 35,
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SafariZone_East_RestHouse",
@@ -3752,10 +4616,13 @@
    "height": 11,
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SafariZone_North",
@@ -3765,10 +4632,13 @@
    "height": 40,
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SafariZone_North_RestHouse",
@@ -3778,10 +4648,13 @@
    "height": 11,
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SafariZone_SecretHouse",
@@ -3791,10 +4664,13 @@
    "height": 11,
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SafariZone_West",
@@ -3804,10 +4680,13 @@
    "height": 36,
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SafariZone_West_RestHouse",
@@ -3817,10 +4696,13 @@
    "height": 11,
    "music": "MUS_EVOLUTION",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SaffronCity",
@@ -3830,10 +4712,13 @@
    "height": 55,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SaffronCity_Connection",
@@ -3843,10 +4728,13 @@
    "height": 40,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SaffronCity_CopycatsHouse_1F",
@@ -3856,10 +4744,13 @@
    "height": 10,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SaffronCity_CopycatsHouse_2F",
@@ -3869,10 +4760,13 @@
    "height": 9,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SaffronCity_Dojo",
@@ -3882,10 +4776,13 @@
    "height": 16,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SaffronCity_Gym",
@@ -3895,10 +4792,13 @@
    "height": 25,
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "SaffronCity_House",
@@ -3908,10 +4808,13 @@
    "height": 9,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SaffronCity_Mart",
@@ -3921,10 +4824,13 @@
    "height": 9,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SaffronCity_MrPsychicsHouse",
@@ -3934,10 +4840,13 @@
    "height": 9,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SaffronCity_PokemonCenter_1F",
@@ -3947,10 +4856,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SaffronCity_PokemonCenter_2F",
@@ -3960,10 +4872,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SaffronCity_PokemonTrainerFanClub",
@@ -3973,10 +4888,13 @@
    "height": 17,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SeafoamIslands_1F",
@@ -3986,10 +4904,13 @@
    "height": 24,
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SeafoamIslands_B1F",
@@ -3999,10 +4920,13 @@
    "height": 23,
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SeafoamIslands_B2F",
@@ -4012,10 +4936,13 @@
    "height": 24,
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SeafoamIslands_B3F",
@@ -4025,10 +4952,13 @@
    "height": 24,
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SeafoamIslands_B4F",
@@ -4038,10 +4968,13 @@
    "height": 24,
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SevenIsland",
@@ -4051,10 +4984,13 @@
    "height": 20,
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SevenIsland_Harbor",
@@ -4064,10 +5000,13 @@
    "height": 13,
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SevenIsland_House_Room1",
@@ -4077,10 +5016,13 @@
    "height": 9,
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SevenIsland_House_Room2",
@@ -4090,10 +5032,13 @@
    "height": 9,
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SevenIsland_Mart",
@@ -4103,10 +5048,13 @@
    "height": 9,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SevenIsland_PokemonCenter_1F",
@@ -4116,10 +5064,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SevenIsland_PokemonCenter_2F",
@@ -4129,10 +5080,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SevenIsland_SevaultCanyon",
@@ -4142,10 +5096,13 @@
    "height": 80,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SevenIsland_SevaultCanyon_Entrance",
@@ -4155,10 +5112,13 @@
    "height": 40,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SevenIsland_SevaultCanyon_House",
@@ -4168,10 +5128,13 @@
    "height": 9,
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SevenIsland_SevaultCanyon_TanobyKey",
@@ -4181,10 +5144,13 @@
    "height": 16,
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SevenIsland_TanobyRuins",
@@ -4194,10 +5160,13 @@
    "height": 20,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SevenIsland_TanobyRuins_DilfordChamber",
@@ -4207,10 +5176,13 @@
    "height": 17,
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SevenIsland_TanobyRuins_LiptooChamber",
@@ -4220,10 +5192,13 @@
    "height": 17,
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SevenIsland_TanobyRuins_MoneanChamber",
@@ -4233,10 +5208,13 @@
    "height": 17,
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SevenIsland_TanobyRuins_RixyChamber",
@@ -4246,10 +5224,13 @@
    "height": 17,
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SevenIsland_TanobyRuins_ScufibChamber",
@@ -4259,10 +5240,13 @@
    "height": 17,
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SevenIsland_TanobyRuins_ViapoisChamber",
@@ -4272,10 +5256,13 @@
    "height": 17,
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SevenIsland_TanobyRuins_WeepthChamber",
@@ -4285,10 +5272,13 @@
    "height": 17,
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_INDOOR_1",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SevenIsland_TrainerTower",
@@ -4298,10 +5288,13 @@
    "height": 40,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SevenIsland_UnusedHouse",
@@ -4311,10 +5304,13 @@
    "height": 9,
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SilphCo_10F",
@@ -4324,10 +5320,13 @@
    "height": 19,
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 10,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "SilphCo_11F",
@@ -4337,10 +5336,13 @@
    "height": 20,
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 11,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "SilphCo_1F",
@@ -4350,10 +5352,13 @@
    "height": 22,
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 1,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "SilphCo_2F",
@@ -4363,10 +5368,13 @@
    "height": 22,
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 2,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "SilphCo_3F",
@@ -4376,10 +5384,13 @@
    "height": 22,
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 3,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "SilphCo_4F",
@@ -4389,10 +5400,13 @@
    "height": 22,
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 4,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "SilphCo_5F",
@@ -4402,10 +5416,13 @@
    "height": 22,
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 5,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "SilphCo_6F",
@@ -4415,10 +5432,13 @@
    "height": 19,
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 6,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "SilphCo_7F",
@@ -4428,10 +5448,13 @@
    "height": 19,
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 7,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "SilphCo_8F",
@@ -4441,10 +5464,13 @@
    "height": 19,
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 8,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "SilphCo_9F",
@@ -4454,10 +5480,13 @@
    "height": 19,
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 9,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": true
   },
   {
    "name": "SilphCo_Elevator",
@@ -4467,10 +5496,13 @@
    "height": 7,
    "music": "MUS_SILPH",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SixIsland",
@@ -4480,10 +5512,13 @@
    "height": 30,
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SixIsland_AlteringCave",
@@ -4493,10 +5528,13 @@
    "height": 24,
    "music": "MUS_SEVII_CAVE",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SixIsland_DottedHole_1F",
@@ -4506,10 +5544,13 @@
    "height": 11,
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SixIsland_DottedHole_B1F",
@@ -4519,10 +5560,13 @@
    "height": 11,
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SixIsland_DottedHole_B2F",
@@ -4532,10 +5576,13 @@
    "height": 11,
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SixIsland_DottedHole_B3F",
@@ -4545,10 +5592,13 @@
    "height": 11,
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SixIsland_DottedHole_B4F",
@@ -4558,10 +5608,13 @@
    "height": 11,
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SixIsland_DottedHole_SapphireRoom",
@@ -4571,10 +5624,13 @@
    "height": 15,
    "music": "MUS_SEVII_DUNGEON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SixIsland_GreenPath",
@@ -4584,10 +5640,13 @@
    "height": 20,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SixIsland_Harbor",
@@ -4597,10 +5656,13 @@
    "height": 13,
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SixIsland_House",
@@ -4610,10 +5672,13 @@
    "height": 9,
    "music": "MUS_SEVII_67",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SixIsland_Mart",
@@ -4623,10 +5688,13 @@
    "height": 9,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SixIsland_OutcastIsland",
@@ -4636,10 +5704,13 @@
    "height": 80,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SixIsland_PatternBush",
@@ -4649,10 +5720,13 @@
    "height": 32,
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "SixIsland_PokemonCenter_1F",
@@ -4662,10 +5736,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SixIsland_PokemonCenter_2F",
@@ -4675,10 +5752,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SixIsland_RuinValley",
@@ -4688,10 +5768,13 @@
    "height": 40,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SixIsland_WaterPath",
@@ -4701,10 +5784,13 @@
    "height": 100,
    "music": "MUS_SEVII_ROUTE",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "SixIsland_WaterPath_House1",
@@ -4714,10 +5800,13 @@
    "height": 9,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "SixIsland_WaterPath_House2",
@@ -4727,10 +5816,13 @@
    "height": 9,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "ThreeIsland",
@@ -4740,10 +5832,13 @@
    "height": 40,
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "ThreeIsland_BerryForest",
@@ -4753,10 +5848,13 @@
    "height": 47,
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SHADE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "ThreeIsland_BondBridge",
@@ -4766,10 +5864,13 @@
    "height": 20,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "ThreeIsland_DunsparceTunnel",
@@ -4779,10 +5880,13 @@
    "height": 7,
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "ThreeIsland_Harbor",
@@ -4792,10 +5896,13 @@
    "height": 13,
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "ThreeIsland_House1",
@@ -4805,10 +5912,13 @@
    "height": 9,
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "ThreeIsland_House2",
@@ -4818,10 +5928,13 @@
    "height": 9,
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "ThreeIsland_House3",
@@ -4831,10 +5944,13 @@
    "height": 9,
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "ThreeIsland_House4",
@@ -4844,10 +5960,13 @@
    "height": 9,
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "ThreeIsland_House5",
@@ -4857,10 +5976,13 @@
    "height": 9,
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "ThreeIsland_Mart",
@@ -4870,10 +5992,13 @@
    "height": 9,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "ThreeIsland_PokemonCenter_1F",
@@ -4883,10 +6008,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "ThreeIsland_PokemonCenter_2F",
@@ -4896,10 +6024,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "ThreeIsland_Port",
@@ -4909,10 +6040,13 @@
    "height": 20,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "TradeCenter",
@@ -4922,10 +6056,13 @@
    "height": 9,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TrainerTower_1F",
@@ -4935,10 +6072,13 @@
    "height": 17,
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TrainerTower_2F",
@@ -4948,10 +6088,13 @@
    "height": 17,
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TrainerTower_3F",
@@ -4961,10 +6104,13 @@
    "height": 17,
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TrainerTower_4F",
@@ -4974,10 +6120,13 @@
    "height": 17,
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TrainerTower_5F",
@@ -4987,10 +6136,13 @@
    "height": 17,
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TrainerTower_6F",
@@ -5000,10 +6152,13 @@
    "height": 17,
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TrainerTower_7F",
@@ -5013,10 +6168,13 @@
    "height": 17,
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TrainerTower_8F",
@@ -5026,10 +6184,13 @@
    "height": 17,
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TrainerTower_Elevator",
@@ -5039,10 +6200,13 @@
    "height": 7,
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TrainerTower_Lobby",
@@ -5052,10 +6216,13 @@
    "height": 17,
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TrainerTower_Roof",
@@ -5065,10 +6232,13 @@
    "height": 16,
    "music": "MUS_TRAINER_TOWER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TwoIsland",
@@ -5078,10 +6248,13 @@
    "height": 20,
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "TwoIsland_CapeBrink",
@@ -5091,10 +6264,13 @@
    "height": 40,
    "music": "MUS_ROUTE3",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "TwoIsland_CapeBrink_House",
@@ -5104,10 +6280,13 @@
    "height": 9,
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TwoIsland_Harbor",
@@ -5117,10 +6296,13 @@
    "height": 13,
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TwoIsland_House",
@@ -5130,10 +6312,13 @@
    "height": 9,
    "music": "MUS_SEVII_123",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TwoIsland_JoyfulGameCorner",
@@ -5143,10 +6328,13 @@
    "height": 10,
    "music": "MUS_GAME_CORNER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TwoIsland_PokemonCenter_1F",
@@ -5156,10 +6344,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "TwoIsland_PokemonCenter_2F",
@@ -5169,10 +6360,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "UndergroundPath_EastEntrance",
@@ -5182,10 +6376,13 @@
    "height": 10,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "UndergroundPath_EastWestTunnel",
@@ -5195,10 +6392,13 @@
    "height": 7,
    "music": "MUS_ROUTE1",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "UndergroundPath_NorthEntrance",
@@ -5208,10 +6408,13 @@
    "height": 10,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "UndergroundPath_NorthSouthTunnel",
@@ -5221,10 +6424,13 @@
    "height": 63,
    "music": "MUS_ROUTE1",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "UndergroundPath_SouthEntrance",
@@ -5234,10 +6440,13 @@
    "height": 10,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "UndergroundPath_WestEntrance",
@@ -5247,10 +6456,13 @@
    "height": 10,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "UnionRoom",
@@ -5260,10 +6472,13 @@
    "height": 12,
    "music": "MUS_UNION_ROOM",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_LINK",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "VermilionCity",
@@ -5273,10 +6488,13 @@
    "height": 40,
    "music": "MUS_VERMILLION",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "VermilionCity_Gym",
@@ -5286,10 +6504,13 @@
    "height": 21,
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "VermilionCity_House1",
@@ -5299,10 +6520,13 @@
    "height": 9,
    "music": "MUS_FUCHSIA",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "VermilionCity_House2",
@@ -5312,10 +6536,13 @@
    "height": 9,
    "music": "MUS_VERMILLION",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "VermilionCity_House3",
@@ -5325,10 +6552,13 @@
    "height": 9,
    "music": "MUS_VERMILLION",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "VermilionCity_Mart",
@@ -5338,10 +6568,13 @@
    "height": 9,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "VermilionCity_PokemonCenter_1F",
@@ -5351,10 +6584,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "VermilionCity_PokemonCenter_2F",
@@ -5364,10 +6600,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "VermilionCity_PokemonFanClub",
@@ -5377,10 +6616,13 @@
    "height": 12,
    "music": "MUS_VERMILLION",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "VictoryRoad_1F",
@@ -5390,10 +6632,13 @@
    "height": 22,
    "music": "MUS_MT_MOON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "VictoryRoad_2F",
@@ -5403,10 +6648,13 @@
    "height": 22,
    "music": "MUS_MT_MOON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "VictoryRoad_3F",
@@ -5416,10 +6664,13 @@
    "height": 22,
    "music": "MUS_MT_MOON",
    "map_type": "MAP_TYPE_UNDERGROUND",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   },
   {
    "name": "ViridianCity",
@@ -5429,10 +6680,13 @@
    "height": 40,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_TOWN",
+   "weather": "WEATHER_SUNNY",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": false
   },
   {
    "name": "ViridianCity_Gym",
@@ -5442,10 +6696,13 @@
    "height": 24,
    "music": "MUS_GYM",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_GYM",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "ViridianCity_House",
@@ -5455,10 +6712,13 @@
    "height": 9,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "ViridianCity_Mart",
@@ -5468,10 +6728,13 @@
    "height": 9,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "ViridianCity_PokemonCenter_1F",
@@ -5481,10 +6744,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "ViridianCity_PokemonCenter_2F",
@@ -5494,10 +6760,13 @@
    "height": 10,
    "music": "MUS_POKE_CENTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "ViridianCity_School",
@@ -5507,10 +6776,13 @@
    "height": 9,
    "music": "MUS_PEWTER",
    "map_type": "MAP_TYPE_INDOOR",
+   "weather": "WEATHER_NONE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": false,
+   "floor_number": 0,
    "allow_running": false,
-   "allow_cycling": false
+   "allow_cycling": false,
+   "allow_escaping": false
   },
   {
    "name": "ViridianForest",
@@ -5520,10 +6792,13 @@
    "height": 69,
    "music": "MUS_VIRIDIAN_FOREST",
    "map_type": "MAP_TYPE_ROUTE",
+   "weather": "WEATHER_SHADE",
    "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
    "show_map_name": true,
+   "floor_number": 0,
    "allow_running": true,
-   "allow_cycling": true
+   "allow_cycling": true,
+   "allow_escaping": true
   }
  ]
 }

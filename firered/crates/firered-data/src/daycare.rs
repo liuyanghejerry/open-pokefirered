@@ -233,6 +233,10 @@ pub fn make_egg(
     build_egg_moveset(&mut egg, a, b, dex, growth);
     egg.is_egg = true;
     egg.egg_steps = s.egg_cycles;
+    egg.friendship = s.egg_cycles as u8;
+    egg.language = 1;
+    egg.nickname = "タマゴ".into();
+    egg.met_level = 0;
     Some(egg)
 }
 
@@ -240,14 +244,16 @@ pub fn make_egg(
 /// egg hatches this tick (the caller re-derives the level-5 body — the
 /// egg already carries the species/IVs, so only the shell drops).
 pub fn hatch_tick(egg: &mut Mon) -> bool {
-    if !egg.is_egg || egg.egg_steps == 0 {
+    if !egg.is_egg {
         return false;
     }
-    egg.egg_steps -= 1;
+    // TryProduceOrHatchEgg tests zero before decrementing the cycle count.
     if egg.egg_steps == 0 {
         egg.is_egg = false;
         return true;
     }
+    egg.egg_steps -= 1;
+    egg.friendship = egg.egg_steps as u8;
     false
 }
 
@@ -515,6 +521,8 @@ mod tests {
         egg.egg_steps = 2;
         assert!(!hatch_tick(&mut egg));
         assert!(egg.is_egg, "one tick left");
+        assert!(!hatch_tick(&mut egg));
+        assert!(egg.is_egg, "zero cycles waits for the next counter tick");
         assert!(hatch_tick(&mut egg));
         assert!(!egg.is_egg, "hatched");
         assert_eq!(egg.species, "RATTATA");

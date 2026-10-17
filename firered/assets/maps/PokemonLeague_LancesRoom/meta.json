@@ -20,5 +20,7 @@
  "battle_scene": "MAP_BATTLE_SCENE_LANCE",
  "allow_running": false,
  "allow_cycling": false,
- "show_map_name": false
+ "show_map_name": false,
+ "floor_number": 0,
+ "allow_escaping": false
 }

@@ -3,9 +3,9 @@
 //! The decomp asks for a sound with `PlaySE` / `PlaySE1WithPanning` /
 //! `PlayBGM` / `PlayFanfare` and the m4a engine starts it on one of the four
 //! `gMPlayTable` players (`src/sound.c`, `src/m4a.c`:
-//! `m4aSongNumStart` → `MPlayStart`). The port has no audio backend — the GBA
-//! mixer, the voicegroups and the sequences are all absent (see
-//! docs/regression-m510/notes.md) — so a call site *records* the request:
+//! `m4aSongNumStart` → `MPlayStart`). Call sites record requests and forward
+//! accepted commands to the shared PCM mixer through optional native or
+//! browser output:
 //!
 //! ```text
 //! game.sfx.play(SE_SELECT)                       // PlaySE(SE_SELECT)
@@ -90,6 +90,17 @@ pub enum SfxSource {
     /// `PlayCry_Normal` / `PlayCry_ByMode` — a species' cry (M529). The id
     /// is `SpeciesToCryId`, not a song id.
     Cry,
+    /// `PlayCry_NormalNoDucking(..., CRY_VOLUME_RS, CRY_PRIORITY_NORMAL)`.
+    /// Credits keep the BGM untouched and use the original R/S volume125.
+    CryNoDuckingRs,
+    /// PlayCry_ReleaseDouble: volume120, original mode, no restore task.
+    CryReleaseDouble,
+    /// PlayCry_Script always ducks, including CRY_MODE_DOUBLES.
+    ScriptCry,
+    /// StopCryAndClearCrySongs, on the latest cry player only.
+    CryStopClear,
+    /// IsCryPlayingOrClearCrySongs then conditional StopCryAndClearCrySongs.
+    CryPollStopClear,
     /// `m4aMPlayStop(&gMPlayInfo_BGM)` — `EXT_CTRL_CODE_PAUSE_MUSIC`
     /// (src/text.c:751-753): the BGM player goes quiet where it is.
     BgmPause,
@@ -116,6 +127,11 @@ impl SfxSource {
             SfxSource::BallAnim => "ball-anim",
             SfxSource::Battle => "battle",
             SfxSource::Cry => "cry",
+            SfxSource::CryNoDuckingRs => "cry-no-ducking-rs",
+            SfxSource::CryReleaseDouble => "cry-release-double",
+            SfxSource::ScriptCry => "cry-script",
+            SfxSource::CryStopClear => "cry-stop-clear",
+            SfxSource::CryPollStopClear => "cry-poll-stop-clear",
             SfxSource::BgmPause => "bgm-pause",
             SfxSource::BgmResume => "bgm-resume",
             SfxSource::LoopSe => "loop-se",
@@ -172,6 +188,44 @@ impl SfxRequest {
     pub fn cry(cry_id: u16, mode: firered_data::cries::CryMode, pan: i8) -> Self {
         Self { id: cry_id, pan: Some(pan), source: SfxSource::Cry, cry_mode: Some(mode) }
     }
+    pub fn cry_no_ducking_rs(cry_id: u16, pan: i8) -> Self {
+        Self { id: cry_id, pan: Some(pan), source: SfxSource::CryNoDuckingRs,
+            cry_mode: Some(firered_data::cries::CryMode::Normal) }
+    }
+    /// Shared event/mixer parameters for the original no-ducking caller.
+    /// Keep Normal's pitch, held length, release and chorus; only its caller's
+    /// explicit CRY_VOLUME_RS125 differs from sound.c's ordinary volume120.
+    pub fn cry_params(self) -> firered_data::cries::CryParams {
+        if self.source == SfxSource::CryNoDuckingRs {
+            let mut params = firered_data::cries::CryMode::Normal.params();
+            params.volume = 125;
+            params
+        } else { self.cry_mode.unwrap_or(firered_data::cries::CryMode::Normal).params() }
+    }
+    pub fn cry_ducks_bgm(self) -> bool {
+        self.source != SfxSource::CryNoDuckingRs && self.source != SfxSource::CryReleaseDouble && (self.source == SfxSource::ScriptCry
+            || self.cry_mode.unwrap_or(firered_data::cries::CryMode::Normal) != firered_data::cries::CryMode::Doubles)
+    }
+    pub fn stop_cry_and_clear(only_if_playing:bool)->Self {
+        Self {id:NO_CRY,pan:None,source:if only_if_playing {SfxSource::CryPollStopClear}else{SfxSource::CryStopClear},cry_mode:None}
+    }
+    pub fn script_cry(cry_id: u16, mode: firered_data::cries::CryMode) -> Self {
+        Self { id: cry_id, pan: Some(0), source: SfxSource::ScriptCry, cry_mode: Some(mode) }
+    }
+}
+
+/// Accepted output commands, independent of the native/browser device.
+#[derive(Debug, Clone)]
+pub enum AudioCommand {
+    Request(SfxRequest), Fade { speed: u8, up: bool }, Pause, Resume, StopAll,
+    ClearCrySongs,
+    StopCryAndClearSongs,
+    StopPlayer(u8),
+    BgmVolume(u16),
+    SuspendTasks(bool),
+    PreviewMusic { samples: std::sync::Arc<[i16]>, rate: u32, channels: u16, volume: u8, loop_start: u32, id: u16 },
+    PreviewSound { samples: std::sync::Arc<[i16]>, rate: u32, volume: u8, pan: i8, id: u16 },
+    PreviewCry { samples: std::sync::Arc<[i16]>, rate: u32, params: firered_data::cries::CryParams, pan: i8, duck: bool },
 }
 
 /// One sound event: which id fired, on which frame, and how the ROM's gates
@@ -255,23 +309,61 @@ pub struct SfxBus {
     frame: u32,
     total: u32,
     recent: VecDeque<SfxEvent>,
+    external_audio: bool,
+    audio_commands: Vec<AudioCommand>,
     players: [PlayerSlot; NUM_PLAYERS],
     /// `gDisableMusic` (src/sound.c:66): `PlayBGM` asks for `mus_dummy`
     /// instead of the song while set.
     music_disabled: bool,
-    /// Frame the last cry finishes at (`IsCryFinished`'s own clock, M585).
+    /// Current m4a BGM volume control. None is the initial full-volume 256.
+    bgm_control_volume: Option<u16>,
+    /// Original gDisableHelpSystemVolumeReduce, owned by Pokédex open/close.
+    help_volume_reduction_disabled: bool,
+    tasks_suspended: bool,
+    /// Legacy bare-sample endpoint used by calibrated opening/evolution gates.
     cry_free_at: u32,
+    /// Logical Task_DuckBGMForPokemonCry and latest primary-channel endpoint.
+    cry_task_counter: Option<u8>,
+    cry_primary_end: u32,
+    /// Field script polling precedes RunTasks; observe a stopped task next frame.
+    cry_task_stopped_at: Option<u32>,
     /// `{PAUSE_MUSIC}` stopped the BGM player (`m4aMPlayStop`): the song is
     /// still loaded, just silent (`{RESUME_MUSIC}` continues it).
     music_paused: bool,
     /// The song the last BGM request started (`GetCurrentMapMusic`'s own
     /// reading for `Overworld_ChangeMusicTo`, src/overworld.c:1098).
     current_bgm: Option<u16>,
+    /// FadeOutMapMusic's state5 is separate from whether a loop is audible.
+    map_music: firered_data::map_music::MapMusic,
+    bgm_tracks_active: bool,
+    fanfare_task_counter: Option<u16>,
+    bgm_fade: BgmFade,
     /// The output backend (M512). `None` in every build without the `audio`
     /// feature, and until [`Self::enable_audio`] opens a device — the bus
     /// itself works identically either way.
     #[cfg(feature = "audio")]
     audio: Option<crate::audio::AudioOut>,
+}
+
+/// FadeOutBody's sound-tick arithmetic, independent of the output device.
+#[derive(Debug, Default, Clone, Copy)]
+struct BgmFade { interval: u8, counter: u8, volume: u8, up: bool }
+impl BgmFade {
+    fn new(speed: u8) -> Self { Self { interval: speed, counter: speed, volume: 64, up:false } }
+    fn tick(&mut self) -> bool {
+        if self.interval == 0 { return false; }
+        self.counter = self.counter.wrapping_sub(1);
+        if self.counter != 0 { return false; }
+        self.counter = self.interval;
+        if self.up {
+            self.volume=(self.volume+4).min(64);
+            if self.volume==64 {self.interval=0;}
+        } else {
+            self.volume = self.volume.saturating_sub(4);
+            if self.volume == 0 { self.interval = 0; return true; }
+        }
+        false
+    }
 }
 
 // Only `request` / `frame_tick` / `json` and the themed helpers are used by
@@ -282,6 +374,30 @@ impl SfxBus {
     pub fn new() -> Self {
         Self::default()
     }
+    /// Register an external output device before the first game frame.
+    pub fn enable_external_audio(&mut self) {
+        if self.external_audio { return; }
+        #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
+        for id in self.players.iter().filter_map(|player| player.current.map(|(id, _)| id)) {
+            crate::web_audio::stop(id);
+        }
+        self.external_audio = true;
+        if let Some((id, _)) = self.players[0].current {
+            if let Some(track) = self.preview_music.get_by_id(id) {
+                self.output(AudioCommand::PreviewMusic { samples: track.samples.clone(), rate: track.rate, channels: track.channels, volume: track.volume, loop_start: track.loop_start, id: track.id });
+            } else {
+                self.output(AudioCommand::Request(SfxRequest::bgm(id)));
+            }
+            if self.music_paused { self.output(AudioCommand::Pause); }
+        }
+    }
+    pub fn take_audio_commands(&mut self) -> Vec<AudioCommand> { std::mem::take(&mut self.audio_commands) }
+    fn output(&mut self, command: AudioCommand) {
+        if self.external_audio { self.audio_commands.push(command.clone()); }
+        #[cfg(feature = "audio")]
+        if let Some(audio) = &self.audio { audio.command(command); }
+    }
+
 
     /// Frames of play so far — one per `update`.
     pub fn frame(&self) -> u32 {
@@ -294,11 +410,66 @@ impl SfxBus {
         self.total
     }
 
-    /// One frame passes. The game calls this once at the top of `update`, so
-    /// everything a screen does during that call shares the frame number.
-    pub fn frame_tick(&mut self) {
+    /// Standalone complete sound frame for probes and screens.
+    pub fn frame_tick(&mut self) {self.begin_frame();self.finish_frame();}
+    /// Timestamp events before callbacks; cry timing retains its own owner.
+    pub fn begin_frame(&mut self) {
+        self.frame=self.frame.wrapping_add(1);
+        if let Some(counter) = &mut self.cry_task_counter {
+            if *counter > 0 { *counter -= 1; }
+            else if self.frame >= self.cry_primary_end {
+                self.cry_task_counter = None;
+                self.cry_task_stopped_at = Some(self.frame);
+                self.bgm_control_volume = Some(256);
+            }
+        }
+    }
+    /// HELP replaces the game callbacks: RunTasks does not run, while the
+    /// global SoundMain clock and event timestamp still advance.
+    pub fn begin_suspended_frame(&mut self) {
         self.frame = self.frame.wrapping_add(1);
     }
+    /// main.c polls MapMusicMain after game callbacks/RunTasks, before
+    /// VBlank SoundMain. Keeping this at the frame end also starts state1
+    /// requests issued by the current script/evolution callback this frame.
+    pub fn finish_frame(&mut self) {
+        if let Some(counter)=self.fanfare_task_counter.as_mut() {
+            if *counter>0 {*counter-=1;}else{self.fanfare_task_counter=None;}
+        }
+        self.finish_sound_frame();
+    }
+    /// MapMusicMain is outside CallCallbacks in main.c. SoundMain fades also
+    /// continue; Task_Fanfare retains its counter while HELP owns callbacks.
+    pub fn finish_suspended_frame(&mut self) {
+        self.finish_sound_frame();
+    }
+    fn finish_sound_frame(&mut self) {
+        let fanfare_active=self.fanfare_task_counter.is_some();
+        if let Some(action)=self.map_music.tick(self.bgm_tracks_active,fanfare_active) {
+            use firered_data::map_music::Action;
+            match action {
+                Action::Play(song)=>{self.start_bgm(song);},
+                Action::FadeIn(song,speed)=>{
+                    self.start_bgm(song);
+                    self.bgm_fade=BgmFade {interval:speed,counter:speed,volume:0,up:true};
+                    self.output(AudioCommand::Fade {speed,up:true});
+                },
+            }
+            self.current_bgm=Some(self.map_music.current);
+        }
+        if self.bgm_fade.tick() {
+            self.bgm_tracks_active = false;
+            self.players[0].current = None;
+        }
+    }
+    /// IsCryFinished checks the ducking task, not the raw sample duration.
+    pub fn script_cry_finished(&mut self) -> bool {
+        let finished = self.cry_task_counter.is_none()
+            && self.cry_task_stopped_at.is_none_or(|stopped| self.frame > stopped);
+        if finished { self.output(AudioCommand::ClearCrySongs); }
+        finished
+    }
+
 
     /// `IsSEPlaying` (src/sound.c:612-619): an SE is still on one of the SE
     /// players. Returns the frame it frees at — what `waitse` waits out
@@ -316,6 +487,12 @@ impl SfxBus {
     /// `IsFanfareTaskInactive` (src/scrcmd.c:909-918): the fanfare player.
     pub fn fanfare_busy_until(&self) -> Option<u32> {
         self.busy_until(|src| matches!(src, SfxSource::PlayFanfare))
+    }
+
+    /// IsFanfareTaskInactive observes Task_Fanfare's lifetime. A player may
+    /// finish its notes before this task's zero-counter destruction callback.
+    pub(crate) fn fanfare_task_active(&self) -> bool {
+        self.fanfare_task_counter.is_some()
     }
 
     /// `IsCryFinished` (src/scrcmd.c:2097-2101): the cry's own length
@@ -341,6 +518,12 @@ impl SfxBus {
                 Some(SfxSource::PlaySe | SfxSource::PannedSe | SfxSource::LoopSe)
             ) && slot.free_at.saturating_add(release) > self.frame
         })
+    }
+
+    /// Original IsSEPlaying tests both m4a SE players, independent of which
+    /// host caller logged the sound. Cries and BGM have separate players.
+    pub(crate) fn native_se_playing(&self)->bool {
+        [1usize,2].into_iter().any(|i|self.players[i].free_at>self.frame)
     }
 
     /// The latest `free_at` among the players whose last request matches
@@ -394,7 +577,7 @@ impl SfxBus {
     /// ROM's call happens either way (`started` says whether it cut a voice).
     pub fn stop_se(&mut self, id: u16) -> SfxEvent {
         #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
-        crate::web_audio::stop(id);
+        if !self.external_audio { crate::web_audio::stop(id); }
         let song = sfx::lookup(id);
         let player = song.map(|s| s.player as usize).unwrap_or(1).min(NUM_PLAYERS - 1);
         let was_playing = self.players[player].current.map(|(cur, _)| cur) == Some(id);
@@ -402,12 +585,7 @@ impl SfxBus {
             self.players[player].current = None;
             self.players[player].free_at = self.frame;
         }
-        #[cfg(feature = "audio")]
-        if let Some(audio) = &self.audio {
-            audio.stop_id(id);
-        }
-        #[cfg(not(feature = "audio"))]
-        let _ = player;
+        self.output(AudioCommand::Request(SfxRequest::stop_loop_se(id)));
         let event = SfxEvent {
             frame: self.frame,
             id,
@@ -425,6 +603,66 @@ impl SfxBus {
         }
         event
     }
+
+    /// m4aMPlayAllStop: keep the loaded BGM silent and stop active SE players.
+    pub fn stop_all(&mut self) {
+        self.pause_bgm();
+        self.output(AudioCommand::StopAll);
+        let ids:Vec<_>=self.players.iter().skip(1).filter_map(|p|p.current.map(|(id,_)|id)).collect();
+        for id in ids {self.stop_se(id);}
+        self.cry_free_at=self.frame;
+        self.cry_primary_end=self.frame;
+    }
+
+    /// Reset the game's sound globals while retaining the platform's open
+    /// output device. A cartridge reset stops all players; recreating only
+    /// the game state must also keep browser audio connected to the new bus.
+    pub(crate) fn take_after_soft_reset(&mut self) -> Self {
+        self.stop_all();
+        let mut fresh = Self::new();
+        fresh.external_audio = self.external_audio;
+        fresh.audio_commands = std::mem::take(&mut self.audio_commands);
+        #[cfg(feature = "audio")]
+        { fresh.audio = self.audio.take(); }
+        fresh
+    }
+
+    /// m4aMPlayStop on one selected player. HELP invokes this only for SE1/2;
+    /// it leaves BGM, SE3/fanfare and the separate cry players alone.
+    pub fn stop_player(&mut self, player: u8) {
+        let Some(slot) = self.players.get_mut(usize::from(player)) else { return; };
+        if player == 0 {
+            self.music_paused = true;
+        } else {
+            slot.current = None;
+            slot.free_at = self.frame;
+            slot.source = None;
+        }
+        self.output(AudioCommand::StopPlayer(player));
+    }
+
+    /// Direct track volume control, not an extra multiplier and not a cry task.
+    pub fn set_bgm_volume(&mut self, volume: u16) {
+        self.bgm_control_volume = Some(volume);
+        self.output(AudioCommand::BgmVolume(volume));
+    }
+    pub fn bgm_volume(&self) -> u16 { self.bgm_control_volume.unwrap_or(256) }
+    pub fn help_volume_reduction_disabled(&self) -> bool { self.help_volume_reduction_disabled }
+    pub fn set_bgm_volume_suppress_help_system_reduction(&mut self, volume: u16) {
+        self.help_volume_reduction_disabled = true;
+        self.set_bgm_volume(volume);
+    }
+    pub fn bgm_volume_max_enable_help_system_reduction(&mut self) {
+        self.help_volume_reduction_disabled = false;
+        self.set_bgm_volume(256);
+    }
+    pub fn suspend_tasks(&mut self, suspended: bool) {
+        if self.tasks_suspended != suspended {
+            self.tasks_suspended = suspended;
+            self.output(AudioCommand::SuspendTasks(suspended));
+        }
+    }
+    pub fn tasks_suspended(&self) -> bool { self.tasks_suspended }
 
     /// The song the last BGM request named (`None` before any request).
     pub fn current_bgm(&self) -> Option<u16> {
@@ -446,6 +684,15 @@ impl SfxBus {
     pub fn bgm_request(&mut self, id: u16) -> SfxEvent {
         let id = if id == sfx::MUS_NONE { sfx::MUS_DUMMY } else { id };
         self.current_bgm = Some(id);
+        self.map_music.current=id;self.map_music.next=0;self.map_music.state=2;
+        self.start_bgm(id)
+    }
+
+    /// Hardware PlayBGM, without changing MapMusicMain's control storage.
+    fn start_bgm(&mut self,id:u16)->SfxEvent {
+        let id=if self.music_disabled || id==sfx::MUS_NONE {sfx::MUS_DUMMY}else{id};
+        self.bgm_tracks_active = id != sfx::MUS_DUMMY;
+        self.bgm_fade = BgmFade::default();
         // A new song replaces the stopped one (`MPlayStart` on the same
         // player), so the pause no longer applies.
         self.music_paused = false;
@@ -474,6 +721,7 @@ impl SfxBus {
         }
         let (id, _) = self.players[0].current?;
         self.music_paused = true;
+        self.output(AudioCommand::Pause);
         Some(self.log_bgm_control(SfxSource::BgmPause, id))
     }
 
@@ -484,6 +732,7 @@ impl SfxBus {
             return None;
         }
         self.music_paused = false;
+        self.output(AudioCommand::Resume);
         let id = self.players[0].current.map(|(id, _)| id).unwrap_or(sfx::MUS_NONE);
         Some(self.log_bgm_control(SfxSource::BgmResume, id))
     }
@@ -498,7 +747,7 @@ impl SfxBus {
     /// does not clear what it was playing).
     fn log_bgm_control(&mut self, source: SfxSource, id: u16) -> SfxEvent {
         #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
-        crate::web_audio::pause(source == SfxSource::BgmPause);
+        if !self.external_audio { crate::web_audio::pause(source == SfxSource::BgmPause); }
         let event = SfxEvent {
             frame: self.frame,
             id,
@@ -559,16 +808,42 @@ impl SfxBus {
     /// default one just has no backend to forward to).
     pub fn fade_music(&mut self, speed: u8, up: bool) {
         #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
-        crate::web_audio::fade(speed, up);
-        #[cfg(feature = "audio")]
-        if let Some(audio) = &self.audio {
-            audio.fade_music(speed, up);
+        if !self.external_audio { crate::web_audio::fade(speed, up); }
+        // Only an owned map-stop task consumes tracks here. Existing raw
+        // fades include temporary fades which retain the loaded song.
+        if !self.map_music.ready() {
+            self.bgm_fade = if up { BgmFade::default() } else { BgmFade::new(speed) };
         }
-        #[cfg(not(feature = "audio"))]
-        {
-            let _ = (speed, up);
-        }
+        self.output(AudioCommand::Fade { speed, up });
     }
+
+    /// Native MapMusicMain state1 defers hardware playback to the next poll.
+    pub fn play_new_map_music(&mut self,song:u16) {
+        self.map_music.play_new(song);self.current_bgm=Some(song);
+    }
+    pub fn stop_map_music(&mut self) {
+        self.map_music.stop();self.current_bgm=Some(0);
+    }
+    pub fn reset_map_music(&mut self) {
+        self.map_music.reset();self.current_bgm=Some(0);
+    }
+    pub fn fade_out_map_music(&mut self, speed:u8) {
+        let start=self.map_music.fade_out();
+        if start {self.fade_music(speed,false);self.bgm_fade=BgmFade::new(speed);}
+        self.current_bgm=Some(0);
+    }
+    pub fn fade_out_and_play_new_map_music(&mut self,song:u16,speed:u8) {
+        let start=self.map_music.fade_to(song,None);
+        if start {self.fade_music(speed,false);self.bgm_fade=BgmFade::new(speed);}
+        self.current_bgm=Some(0);
+    }
+    pub fn fade_out_and_fade_in_new_map_music(&mut self,song:u16,out:u8,input:u8) {
+        let start=self.map_music.fade_to(song,Some(input));
+        if start {self.fade_music(out,false);self.bgm_fade=BgmFade::new(out);}
+        self.current_bgm=Some(0);
+    }
+    /// IsNotWaitingForBGMStop: active ordinary music is ready too.
+    pub fn map_music_stopped(&self)->bool {self.map_music.ready()}
 
     /// Whether a rendered BGM loop is playing (the backend's own view).
     #[cfg(feature = "audio")]
@@ -584,7 +859,17 @@ impl SfxBus {
     /// 1660-1700), so it never goes through the priority gate and never cuts
     /// the BGM or an SE.
     pub fn request(&mut self, req: SfxRequest) -> SfxEvent {
-        if req.source == SfxSource::Cry {
+        if matches!(req.source,SfxSource::CryStopClear|SfxSource::CryPollStopClear) {
+            let playing=self.frame<self.cry_primary_end;
+            if req.source==SfxSource::CryStopClear || playing {
+                self.cry_primary_end=self.frame;self.cry_free_at=self.frame;
+                self.output(AudioCommand::StopCryAndClearSongs);
+            } else {self.output(AudioCommand::ClearCrySongs);}
+            let event=SfxEvent {frame:self.frame,id:NO_CRY,name:"CRY_STOP_CLEAR".into(),pan:0,volume:0,source:req.source,started:playing,cry_mode:None};
+            self.total=self.total.wrapping_add(1);self.recent.push_back(event.clone());while self.recent.len()>RECENT_CAP {self.recent.pop_front();}
+            return event;
+        }
+        if matches!(req.source, SfxSource::Cry | SfxSource::ScriptCry | SfxSource::CryNoDuckingRs | SfxSource::CryReleaseDouble) {
             return self.log_cry(req);
         }
         // A stop is not a start: `m4aSongNumStop` frees the player instead of
@@ -611,11 +896,17 @@ impl SfxBus {
         } else {
             music.map(|m|(u64::from(m.frames)*60).div_ceil(u64::from(m.rate)) as u32).or_else(||preview.map(|s|s.ticks)).or_else(||song.map(|s|s.frames)).unwrap_or(0)
         };
+        if req.source==SfxSource::PlayFanfare {
+            // Ordinary field creation occurs before this frame's RunTasks.
+            self.fanfare_task_counter=Some(hold as u16);
+        }
         let pan = req.pan.unwrap_or(0);
         let started = self.gate(player, priority);
         if started {
             #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
-            if let Some(track)=music {let retain=self.preview_music_buffers.insert(track.cache_key.clone());crate::web_audio::preview_music(track,retain);}else if let Some(sound)=preview {let retain=self.preview_sound_buffers.insert(sound.cache_key.clone());crate::web_audio::preview_sound(sound,volume,pan,retain);}else{crate::web_audio::play(req.id, req.source, volume, pan);}
+            if !self.external_audio {
+                if let Some(track)=music {let retain=self.preview_music_buffers.insert(track.cache_key.clone());crate::web_audio::preview_music(track,retain);}else if let Some(sound)=preview {let retain=self.preview_sound_buffers.insert(sound.cache_key.clone());crate::web_audio::preview_sound(sound,volume,pan,retain);}else{crate::web_audio::play(req.id, req.source, volume, pan);}
+            }
             let slot = &mut self.players[player];
             slot.current = Some((req.id, priority));
             slot.free_at = self.frame.saturating_add(hold);
@@ -625,19 +916,12 @@ impl SfxBus {
             // Ids without a rendered WAV stay silent; `PlayBGM` requests
             // whose id has a rendered loop (M528) start it on the BGM player,
             // replacing whatever was playing (`MPlayStart`).
-            #[cfg(feature = "audio")]
-            if let Some(audio) = &self.audio {
-                if let Some(track)=music{audio.play_preview_music(track);}else if let Some(sound)=preview{audio.play_preview_sound(sound,volume,pan);}else{match req.source {
-                    SfxSource::PlayBgm if audio.play_music_id(req.id) => {}
-                    // A looping cue rewinds on the device until it is stopped
-                    // (`m4aSongNumStop`), the one-shot path ends on its own.
-                    SfxSource::LoopSe => {
-                        audio.play_loop_id(req.id, volume, pan);
-                    }
-                    _ => {
-                        audio.play_id(req.id, volume, pan);
-                    }
-                }}
+            if let Some(track) = music {
+                self.output(AudioCommand::PreviewMusic { samples: track.samples.clone(), rate: track.rate, channels: track.channels, volume: track.volume, loop_start: track.loop_start, id: track.id });
+            } else if let Some(sound) = preview {
+                self.output(AudioCommand::PreviewSound { samples: sound.samples.clone(), rate: sound.rate, volume, pan, id: sound.id });
+            } else {
+                self.output(AudioCommand::Request(req));
             }
         }
         let event = SfxEvent {
@@ -662,16 +946,24 @@ impl SfxBus {
     /// parameters, and (with the backend) the sample.
     fn log_cry(&mut self, req: SfxRequest) -> SfxEvent {
         let mode = req.cry_mode.unwrap_or(firered_data::cries::CryMode::Normal);
-        let params = mode.params();
-        #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
-        if let Some(clip)=self.preview_cries.clip_by_id(req.id){
-            let retain=clip.cache_key.is_some_and(|key|self.preview_buffers.insert(key.to_string()));
-            crate::web_audio::cry_view(clip,mode,req.pan.unwrap_or(0),retain);
-        }
+        let params = req.cry_params();
         let pan = req.pan.unwrap_or(0);
-        #[cfg(feature = "audio")]
-        if let Some(audio) = &self.audio {
-            if let Some(clip)=self.preview_cries.clip_by_id(req.id){audio.play_cry_view(clip,mode,pan);}
+        let catalog = self.preview_cries.clone();
+        let clip = catalog.clip_by_id(req.id);
+        #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
+        if !self.external_audio {
+            if let Some(clip) = clip {
+                let retain = clip.cache_key.is_some_and(|key| self.preview_buffers.insert(key.to_string()));
+                crate::web_audio::cry_view(clip, mode, pan, retain);
+            }
+        }
+        if let Some(clip) = clip.filter(|clip| clip.cache_key.is_some()) {
+            if let Some(wav) = firered_data::sfx::parse_wav(clip.wav) {
+                let samples = wav.pcm.chunks_exact(2).map(|bytes| i16::from_le_bytes([bytes[0], bytes[1]])).collect();
+                self.output(AudioCommand::PreviewCry { samples, rate: clip.rate, params, pan, duck: req.cry_ducks_bgm() });
+            }
+        } else {
+            self.output(AudioCommand::Request(req));
         }
         let event = SfxEvent {
             frame: self.frame,
@@ -679,26 +971,56 @@ impl SfxBus {
             name: self.preview_cries.get_by_id(req.id).map(|c|std::borrow::Cow::Owned(c.view().species.to_string())).unwrap_or_else(||firered_data::cries::species_of_id(req.id).unwrap_or("UNKNOWN_SPECIES").into()),
             pan,
             volume: params.volume,
-            source: SfxSource::Cry,
+            source: if req.source == SfxSource::CryNoDuckingRs { req.source } else { SfxSource::Cry },
             // A cry always starts: its own player set is separate from the
             // song players the gate guards (MAX_POKEMON_CRIES = 2, handled by
             // the backend).
             started: true,
             cry_mode: Some(mode.name()),
         };
-        // `IsCryFinished` (src/scrcmd.c:2097-2101) reads the cry's own length:
-        // the rendered cry's *seconds* (the asset's `frames` is its sample
-        // count, not a 60 fps clock) at the GBA's 60 fps (M585).
+        // Retain the legacy bare-sample endpoint for calibrated scene gates.
+        // Script IsCryFinished now polls the separate ducking task below,
+        // whose endpoint is the linked primary, independently of release tails.
         let cry_frames = self.preview_cries.clip_by_id(req.id)
             .map(|c| (c.seconds() * 60.0).round() as u32)
             .unwrap_or(DEFAULT_CRY_FRAMES);
         self.cry_free_at = self.frame.saturating_add(cry_frames);
+        let primary_frames = firered_data::cries::cry_of_id(req.id)
+            .map_or(0, |cry| params.primary_link_frames(cry));
+        self.cry_primary_end = self.frame.saturating_add(primary_frames);
+        if req.cry_ducks_bgm() {
+            // Script play precedes this frame's RunTasks, which already
+            // decrements the native initial counter of two once.
+            self.cry_task_counter = Some(if req.source == SfxSource::ScriptCry && !self.tasks_suspended { 1 } else { 2 });
+            self.cry_task_stopped_at = None;
+            self.bgm_control_volume = Some(85);
+        }
         self.total = self.total.wrapping_add(1);
         self.recent.push_back(event.clone());
         while self.recent.len() > RECENT_CAP {
             self.recent.pop_front();
         }
         event
+    }
+
+    /// Primary linked cry status, independent of chorus/release tails. Native
+    /// IsCryPlayingOrClearCrySongs does NOT stop a cry that is still playing.
+    pub(crate) fn native_cry_playing_or_clear_songs(&mut self) -> bool {
+        let playing = self.native_cry_primary_active();
+        if !playing { self.output(AudioCommand::ClearCrySongs); }
+        playing
+    }
+    pub(crate) fn native_cry_primary_active(&self) -> bool { self.frame < self.cry_primary_end }
+    pub(crate) fn native_cry_release_double(&mut self, species: &str,
+        mode: firered_data::cries::CryMode, pan: i8) -> SfxEvent {
+        let id = firered_data::cries::cry(species).map_or(NO_CRY, |cry| cry.cry_id);
+        self.request(SfxRequest { id, pan: Some(pan), source: SfxSource::CryReleaseDouble,
+            cry_mode: Some(mode) })
+    }
+    /// IsBGMPlaying reads the logical m4a BGM tracks/pause owner on every
+    /// platform, including builds with no native CPAL output device.
+    pub(crate) fn native_bgm_playing(&self) -> bool {
+        self.bgm_tracks_active && !self.music_paused
     }
 
     /// `PlayCry_Normal` / `PlayCry_ByMode` (src/sound.c:319-338): the call
@@ -721,6 +1043,17 @@ impl SfxBus {
             .unwrap_or(NO_CRY);
         self.request(SfxRequest::cry(id, mode, pan))
     }
+    /// Original credits.c's PlayCry_NormalNoDucking call, normal priority and
+    /// CRY_VOLUME_RS125. It does not create/reset or cancel an existing duck task.
+    pub fn cry_no_ducking_rs(&mut self, species: &str, pan: i8) -> SfxEvent {
+        let id = firered_data::cries::cry(species).map_or(NO_CRY, |cry| cry.cry_id);
+        self.request(SfxRequest::cry_no_ducking_rs(id, pan))
+    }
+    pub fn script_cry(&mut self, species: &str, mode: firered_data::cries::CryMode) -> SfxEvent {
+        let id = firered_data::cries::cry(species).map_or(NO_CRY, |cry| cry.cry_id);
+        self.request(SfxRequest::script_cry(id, mode))
+    }
+
 
     /// `MPlayStart`'s gate (src/m4a.c:611-666): a request starts when the
     /// player is free, or when the player does not gate at all (`unk_B` 0 —
@@ -841,6 +1174,100 @@ mod tests {
     }
 
     #[test]
+    fn map_music_transitions_wait_for_tracks_and_fanfare_task_then_emit_new_song() {
+        let mut bus=SfxBus::new();bus.enable_external_audio();bus.bgm(sfx::MUS_PALLET);
+        bus.fanfare_num(0);bus.take_audio_commands();
+        bus.fade_out_and_play_new_map_music(sfx::MUS_SURF,4);
+        for _ in 0..80 {bus.frame_tick();assert!(!bus.map_music_stopped());}
+        assert_eq!(bus.current_bgm(),Some(0));assert!(!bus.bgm_tracks_active);
+        assert!(!bus.take_audio_commands().iter().any(|c|matches!(c,AudioCommand::Request(_))));
+        bus.frame_tick();assert!(bus.map_music_stopped());assert_eq!(bus.current_bgm(),Some(sfx::MUS_SURF));
+        let commands=bus.take_audio_commands();assert_eq!(commands.iter().filter(|c|matches!(c,AudioCommand::Request(_))).count(),1);
+        bus.fade_out_and_fade_in_new_map_music(sfx::MUS_PALLET,2,4);
+        for _ in 0..32 {bus.frame_tick();assert!(!bus.map_music_stopped());}
+        bus.frame_tick();assert!(bus.map_music_stopped());assert_eq!(bus.current_bgm(),Some(sfx::MUS_PALLET));
+        assert!(bus.take_audio_commands().iter().any(|c|matches!(c,AudioCommand::Fade {speed:4,up:true})));
+        assert_eq!(bus.bgm_fade.volume,0);assert!(bus.bgm_tracks_active);
+        for _ in 0..63 {bus.frame_tick();}
+        assert_eq!(bus.bgm_fade.volume,64);assert!(bus.bgm_tracks_active);
+    }
+
+    #[test]
+    fn map_music_state_one_defers_playback_and_replacement_keeps_existing_fade() {
+        let mut bus=SfxBus::new();bus.enable_external_audio();bus.play_new_map_music(sfx::MUS_PALLET);
+        assert!(bus.take_audio_commands().is_empty());assert_eq!(bus.current_bgm(),Some(sfx::MUS_PALLET));
+        bus.frame_tick();assert_eq!(bus.map_music.state,2);assert_eq!(bus.take_audio_commands().len(),1);
+        bus.fade_out_and_play_new_map_music(sfx::MUS_SURF,4);
+        for _ in 0..32 {bus.frame_tick();}
+        let fade=bus.bgm_fade;
+        bus.fade_out_and_fade_in_new_map_music(sfx::MUS_PALLET,8,0);
+        assert_eq!((bus.bgm_fade.interval,bus.bgm_fade.counter,bus.bgm_fade.volume),(fade.interval,fade.counter,fade.volume));
+        for _ in 0..33 {bus.frame_tick();}
+        assert_eq!(bus.map_music.state,2);assert_eq!(bus.current_bgm(),Some(sfx::MUS_PALLET));
+        for _ in 0..100 {bus.frame_tick();}
+        assert_eq!(bus.bgm_fade.volume,0);assert!(bus.bgm_tracks_active);
+        bus.stop_map_music();assert_eq!(bus.map_music.state,1);bus.frame_tick();assert!(!bus.bgm_tracks_active);
+    }
+
+    #[test]
+    fn map_music_stop_matches_original_cpu_fade_and_poll_records() {
+        let mut bus = SfxBus::new();
+        let mut key = None;
+        let mut count = 0;
+        for line in include_str!("../../../docs/regression-map-music-stop-rom/trace.csv").lines().skip(1) {
+            let v: Vec<u16> = line.split(',').map(|x| x.parse().unwrap()).collect();
+            if key != Some((v[0], v[1])) {
+                bus = SfxBus::new();
+                bus.bgm_tracks_active = v[0] != 0;
+                bus.fade_out_map_music(v[1] as u8);
+                key = Some((v[0], v[1]));
+            } else { bus.frame_tick(); }
+            assert_eq!(bus.frame, u32::from(v[2]), "{line}");
+            assert_eq!(u16::from(bus.map_music.state), v[3], "{line}");
+            assert_eq!(bus.map_music_stopped(), v[4] != 0, "{line}");
+            assert_eq!([u16::from(bus.bgm_fade.interval), u16::from(bus.bgm_fade.counter),
+                u16::from(bus.bgm_fade.volume)], v[5..8], "{line}");
+            assert_eq!(bus.bgm_tracks_active, v[8] != 0, "{line}");
+            count += 1;
+        }
+        assert_eq!(count, 510);
+    }
+
+    #[test]
+    fn map_music_stop_keeps_existing_fade_and_does_not_wait_for_a_playing_loop() {
+        let mut bus = SfxBus::new();
+        bus.enable_external_audio();
+        bus.bgm(sfx::MUS_EVOLUTION);
+        assert!(bus.map_music_stopped(), "playing music without a transition is ready");
+        bus.take_audio_commands();
+        bus.fade_out_map_music(4);
+        for _ in 0..32 { bus.frame_tick(); }
+        assert!(!bus.map_music_stopped());
+        bus.fade_out_map_music(8);
+        let commands = bus.take_audio_commands();
+        assert_eq!(commands.iter().filter(|c| matches!(c, AudioCommand::Fade {..})).count(), 1);
+        for _ in 0..32 { bus.frame_tick(); }
+        assert!(!bus.map_music_stopped(), "MapMusicMain has not observed the final SoundMain yet");
+        bus.frame_tick();
+        assert!(bus.map_music_stopped());
+        let mut zero = SfxBus::new();
+        zero.bgm(sfx::MUS_EVOLUTION); zero.fade_out_map_music(0);
+        for _ in 0..256 { zero.frame_tick(); }
+        assert!(!zero.map_music_stopped(), "native fadeOI=0 does not fade an active song");
+    }
+
+    #[test]
+    fn map_music_stop_does_not_consume_loaded_tracks_of_unowned_raw_fades() {
+        let mut bus = SfxBus::new();
+        bus.bgm(sfx::MUS_EVOLUTION);
+        let loaded = bus.players[0].current;
+        bus.fade_music(4, false);
+        for _ in 0..100 {bus.frame_tick();}
+        assert_eq!(bus.players[0].current, loaded);
+        assert!(bus.map_music_stopped());
+    }
+
+    #[test]
     fn play_stamps_the_current_frame_and_names_the_id() {
         let mut bus = SfxBus::new();
         assert_eq!(bus.frame(), 0, "no frames played yet");
@@ -877,6 +1304,18 @@ mod tests {
     /// stops where it is and carries on from there — so the player keeps its
     /// slot, the log names the song both ways, and a new `PlayBGM` clears the
     /// pause.
+    #[test]
+    fn evolution_stop_all_silences_music_and_se_without_starting_dummy() {
+        let mut bus=SfxBus::new();bus.bgm(sfx::MUS_EVOLUTION);bus.play(sfx::SE_SELECT);
+        assert!(bus.se_busy_until().is_some());
+        let total=bus.total();bus.stop_all();
+        assert!(bus.music_paused());assert_eq!(bus.current_bgm(),Some(sfx::MUS_EVOLUTION));
+        assert!(bus.se_busy_until().is_none());
+        assert!(bus.total()>total);
+        assert!(!bus.recent().iter().any(|e|e.source==SfxSource::PlayBgm && e.id==sfx::MUS_DUMMY));
+        bus.bgm(sfx::MUS_PALLET);assert!(!bus.music_paused());
+    }
+
     #[test]
     fn pausing_the_bgm_stops_the_song_in_place() {
         let mut bus = SfxBus::new();
@@ -1280,4 +1719,149 @@ mod tests {
 #[cfg(all(target_arch="wasm32",feature="web-audio"))]
 impl Drop for SfxBus {
     fn drop(&mut self){for key in self.preview_buffers.drain().chain(self.preview_sound_buffers.drain()).chain(self.preview_music_buffers.drain()){crate::web_audio::release_buffer(&key);}}
+}
+
+#[cfg(test)]
+mod tests_external_output {
+    use super::*;
+    #[test]
+    fn external_output_preserves_controls_and_emits_only_accepted_starts() {
+        let mut bus = SfxBus::new(); bus.play(sfx::SE_SELECT); assert!(bus.take_audio_commands().is_empty());
+        bus.enable_external_audio(); bus.bgm(sfx::MUS_PALLET); bus.pause_bgm(); bus.resume_bgm(); bus.fade_music(4,false);
+        let commands = bus.take_audio_commands();
+        assert!(matches!(commands.as_slice(),[AudioCommand::Request(SfxRequest {source:SfxSource::PlayBgm,..}),AudioCommand::Pause,AudioCommand::Resume,AudioCommand::Fade {speed:4,up:false}]));
+        let high = sfx::songs().iter().filter(|song|song.player==1 && song.id>0 && song.frames>0).max_by_key(|s|s.priority).unwrap();
+        let low = sfx::songs().iter().find(|song|song.player==1 && song.id>0 && song.priority<high.priority).unwrap();
+        assert!(bus.play(high.id).started); assert!(!bus.play(low.id).started);
+        assert_eq!(bus.take_audio_commands().len(),1,"priority rejection never reaches either audio backend");
+        bus.stop_se(high.id); assert!(matches!(bus.take_audio_commands().as_slice(),[AudioCommand::Request(SfxRequest {source:SfxSource::LoopSeStop,..})]));
+        bus.fanfare(sfx::MUS_POKE_FLUTE); assert!(matches!(bus.take_audio_commands().as_slice(),[AudioCommand::Request(SfxRequest {source:SfxSource::PlayFanfare,..})]));
+    }
+    #[test]
+    fn external_output_is_lossless_beyond_the_recent_event_window_and_drains_once() {
+        let mut bus = SfxBus::new(); bus.enable_external_audio();
+        for _ in 0..100 {bus.play(sfx::SE_SELECT);}
+        assert_eq!(bus.recent().len(),RECENT_CAP); assert_eq!(bus.take_audio_commands().len(),100);
+        assert!(bus.take_audio_commands().is_empty());
+    }
+}
+
+#[cfg(test)]
+#[path = "../../../../assets/recreation-help-system/effects/sfx_tests.rs"]
+mod help_effects_sfx_tests;
+
+#[cfg(test)]
+mod tests_script_cry {
+    use super::*;
+    use firered_data::cries::{CryMode,cry};
+    #[test]
+    fn successful_native_poll_outputs_sequence_clear_without_a_sound_event() {
+        let mut bus=SfxBus::new(); bus.enable_external_audio();
+        bus.script_cry("CHARIZARD",CryMode::Roar1);
+        bus.take_audio_commands();
+        for _ in 0..11 {
+            bus.frame_tick();assert!(!bus.script_cry_finished());
+        }
+        assert!(bus.take_audio_commands().is_empty());
+        bus.frame_tick();assert!(bus.script_cry_finished());
+        assert!(matches!(bus.take_audio_commands().as_slice(),[AudioCommand::ClearCrySongs]));
+        assert_eq!(bus.total(),1,"template clearing is not a sound request");
+    }
+    #[test]
+    fn field_poll_matches_retail_task_phase_for_all_modes() {
+        for (species, finished) in [
+            ("BULBASAUR", [49,22,47,45,27,58,48,12,46,17,50,54,22]),
+            ("CHARIZARD", [57,22,54,52,27,68,55,12,54,17,57,63,22]),
+        ] {
+            for (mode, end) in finished.into_iter().enumerate() {
+                let mut bus=SfxBus::new();
+                bus.script_cry(species,CryMode::from_id(mode as u8));
+                for frame in 0..=end {
+                    assert_eq!(bus.script_cry_finished(),frame==end,"{species} {mode} frame {frame}");
+                    bus.frame_tick();
+                }
+            }
+        }
+    }
+    #[test]
+    fn script_task_waits_for_link_cleanup_and_next_field_poll() {
+        for mode in [CryMode::Encounter,CryMode::Faint,CryMode::Roar1,CryMode::Doubles] {
+            let mut bus=SfxBus::new(); bus.enable_external_audio();
+            let c=cry("BULBASAUR").unwrap();
+            let event=bus.script_cry("BULBASAUR",mode);
+            assert_eq!(event.cry_mode,Some(mode.name()));
+            assert_eq!(event.pan,0); assert_eq!(event.source,SfxSource::Cry);
+            let commands=bus.take_audio_commands();
+            assert!(matches!(commands.as_slice(),[AudioCommand::Request(req)] if req.source==SfxSource::ScriptCry));
+            let expected=(mode.params().primary_link_frames(c)+1).max(3);
+            for _ in 1..expected {bus.frame_tick();assert!(!bus.script_cry_finished());}
+            bus.frame_tick(); assert!(bus.script_cry_finished());
+        }
+        assert_eq!(CryMode::Roar1.params().primary_game_frames(cry("BULBASAUR").unwrap()),15);
+    }
+    #[test]
+    fn script_task_minimum_wait_and_latest_pointer_are_live() {
+        let mut bus=SfxBus::new();
+        bus.script_cry("MISSINGNO",CryMode::Normal);
+        bus.frame_tick();assert!(!bus.script_cry_finished());
+        bus.frame_tick();assert!(!bus.script_cry_finished());
+        bus.frame_tick();assert!(bus.script_cry_finished());
+        let mut bus=SfxBus::new();
+        bus.cry("BULBASAUR",CryMode::Doubles,0);
+        assert!(bus.script_cry_finished(),"ByMode Doubles creates no ducking task");
+        bus.script_cry("BULBASAUR",CryMode::Roar1);
+        for _ in 0..10 {bus.frame_tick();}
+        bus.script_cry("CHARIZARD",CryMode::Faint);
+        let target=bus.frame()+CryMode::Faint.params().primary_link_frames(cry("CHARIZARD").unwrap())+1;
+        while bus.frame()<target-1 {bus.frame_tick();assert!(!bus.script_cry_finished());}
+        bus.frame_tick();assert!(bus.script_cry_finished());
+    }
+}
+
+#[cfg(test)]
+mod tests_cry_stop {
+    use super::*;
+    #[test]
+    fn conditional_and_unconditional_cry_cleanup_preserve_music_se_and_duck_task() {
+        let mut bus=SfxBus::new();bus.enable_external_audio();bus.bgm(sfx::MUS_PALLET);bus.play(sfx::SE_SELECT);bus.cry("CHARIZARD",firered_data::cries::CryMode::Normal,0);bus.take_audio_commands();
+        let music=bus.players[0];let se=bus.players[1];let task=bus.cry_task_counter;
+        let event=bus.request(SfxRequest::stop_cry_and_clear(true));assert!(event.started);assert_eq!(event.volume,0);assert_eq!(event.source,SfxSource::CryPollStopClear);
+        assert!(matches!(bus.take_audio_commands().as_slice(),[AudioCommand::StopCryAndClearSongs]));
+        assert_eq!(bus.players[0].current,music.current);assert_eq!(bus.players[1].current,se.current);assert_eq!(bus.cry_task_counter,task,"stop does not destroy DuckBGM task");assert_eq!(bus.cry_busy_until(),None);
+        let event=bus.request(SfxRequest::stop_cry_and_clear(true));assert!(!event.started);assert!(matches!(bus.take_audio_commands().as_slice(),[AudioCommand::ClearCrySongs]));
+        let event=bus.request(SfxRequest::stop_cry_and_clear(false));assert!(!event.started);assert!(matches!(bus.take_audio_commands().as_slice(),[AudioCommand::StopCryAndClearSongs]));
+        assert_eq!(bus.current_bgm(),Some(sfx::MUS_PALLET));
+        let mut ended=SfxBus::new();ended.enable_external_audio();ended.cry("CHARIZARD",firered_data::cries::CryMode::Normal,0);let end=ended.cry_primary_end;ended.take_audio_commands();
+        while ended.frame<end {ended.frame_tick();}
+        let event=ended.request(SfxRequest::stop_cry_and_clear(true));assert!(!event.started);assert!(matches!(ended.take_audio_commands().as_slice(),[AudioCommand::ClearCrySongs]));
+    }
+}
+
+#[cfg(test)]
+#[path = "credits_cry_bus_tests.rs"]
+mod credits_cry_bus_tests;
+
+#[cfg(test)]
+mod tests_owned_external_output {
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn owned_sound_emits_one_portable_pcm_start_and_keeps_catalog_instance_private() {
+        let catalog = Arc::new(firered_data::studio_audio::PreviewSounds::from_json(
+            &serde_json::json!({"AUDIO_EXTERNAL_EFFECT": {
+                "name": "Effect", "kind": "sfx", "rate": 8000,
+                "samples": [1000, 2000, 3000]
+            }}).to_string(),
+        ).unwrap());
+        let mut bus = SfxBus::new();
+        bus.enable_external_audio();
+        bus.set_preview_sounds(catalog);
+        let id = bus.sound_id("AUDIO_EXTERNAL_EFFECT").unwrap();
+        assert!(bus.play(id).started);
+        let commands = bus.take_audio_commands();
+        assert!(matches!(commands.as_slice(), [AudioCommand::PreviewSound { id: output_id, .. }] if *output_id == id));
+        assert!(bus.take_audio_commands().is_empty());
+        assert!(firered_data::sfx::lookup(id).is_none());
+    }
 }

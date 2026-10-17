@@ -1,0 +1,210 @@
+{
+  "schema": 1,
+  "created_utc": "2026-10-15T22:19:37.561048+00:00",
+  "status": "draft_metadata_source_and_retail_rom_cross_checked_not_integrated",
+  "production_edits": false,
+  "build_started": false,
+  "original_rebuilt": false,
+  "reference_elf_used": false,
+  "rom_path": "/home/jerry/develop/open-pokefirered-main/assets/Pokemon - Fire Red.GBA",
+  "rom_sha256": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+  "candidate_selection": "Scan encoded MASTER BALL name; require itemId1..12 at stride44; unique candidate; then verify all375 records against original source fields.",
+  "candidate_count": 1,
+  "gitems_rom_offset": 4042792,
+  "gitems_rom_address": "0x83db028",
+  "item_record_size": 44,
+  "importance_offset": 24,
+  "item_count": 375,
+  "source_rom_field_checks_per_row": [
+    "name_field_hex",
+    "itemId",
+    "price",
+    "holdEffectParam",
+    "importance",
+    "registrability",
+    "pocket",
+    "type",
+    "battleUsage"
+  ],
+  "all_375_source_rom_and_product_canonical_names_match": true,
+  "prior_existing_manifest_address_independently_agrees": true,
+  "important_non_key_items": [
+    "HM01",
+    "HM02",
+    "HM03",
+    "HM04",
+    "HM05",
+    "HM06",
+    "HM07",
+    "HM08"
+  ],
+  "importance_histogram": {
+    "0": 312,
+    "1": 58,
+    "2": 5
+  },
+  "outputs": {
+    "gitems-retail-records.bin": {
+      "bytes": 16500,
+      "sha256": "ffeee13463087eed416967051f8a1be68721173b0d3880b3f8bd017f51289bd4"
+    },
+    "importance.bin": {
+      "bytes": 375,
+      "sha256": "fa388ff91e60ba03ed160157b618316edc02a621924b60c5f495b4fa0d49efef"
+    },
+    "items-importance.json": {
+      "bytes": 259985,
+      "sha256": "7f4cbc8dd4809db3976fd31bb2ad47f61fb0698b92021178a34e53c07b9d0f5f"
+    },
+    "items.with-importance.json": {
+      "bytes": 111019,
+      "sha256": "c89af94f492524ed3a31109efc5526d5f22611caf00c9f33030e7ab261867da1"
+    },
+    "source-proof.json": {
+      "bytes": 29949,
+      "sha256": "c22c3d742951e3d4b60e07ebc33be483f17131b8aceb127e3295d6551d74e26f"
+    }
+  },
+  "inputs_stable_during_capture": true,
+  "inputs": [
+    {
+      "kind": "original",
+      "path": "/tmp/open-pokefirered-audit-reference/src/data/items.json",
+      "bytes": 194280,
+      "sha256": "d962ec3ea31391f9a30fa7d12bfb47f6519407bc2aad395c99baec52430c1489"
+    },
+    {
+      "kind": "original",
+      "path": "/tmp/open-pokefirered-audit-reference/src/data/items.json.txt",
+      "bytes": 1170,
+      "sha256": "dfdcaaec0169aee61a443304ed3b19be5880caa39f98259cac87d1d24d7ed1a9"
+    },
+    {
+      "kind": "original",
+      "path": "/tmp/open-pokefirered-audit-reference/include/item.h",
+      "bytes": 2873,
+      "sha256": "a2cf9f23cfcd63067550c722f4cacf72491b9a614cf1587f7898b347b6a412a4"
+    },
+    {
+      "kind": "original",
+      "path": "/tmp/open-pokefirered-audit-reference/include/constants/global.h",
+      "bytes": 3785,
+      "sha256": "7ecf4a63c7be65328135a75f8620786e40343bbe7688e7017e6d780526fd6a0c"
+    },
+    {
+      "kind": "original",
+      "path": "/tmp/open-pokefirered-audit-reference/include/constants/items.h",
+      "bytes": 12436,
+      "sha256": "af17276346eaecc5a10ac60f14b22c33332ec8c6fb0ec82895bdc3649b678138"
+    },
+    {
+      "kind": "original",
+      "path": "/tmp/open-pokefirered-audit-reference/src/item.c",
+      "bytes": 17534,
+      "sha256": "117c3d29617bd779db7c32332ab75fe5859f02ee6165a047508558977a88d01a"
+    },
+    {
+      "kind": "original",
+      "path": "/tmp/open-pokefirered-audit-reference/src/item_menu.c",
+      "bytes": 79276,
+      "sha256": "155bd6b0943e8df179cbc9892e573cee52fd8f67a1d0dd39b962bdbec2e3546a"
+    },
+    {
+      "kind": "original",
+      "path": "/tmp/open-pokefirered-audit-reference/src/bag.c",
+      "bytes": 7711,
+      "sha256": "7507548dbf1e432ed8de207955f6dc6a725aa64acb173be85e2bbc4542382b09"
+    },
+    {
+      "kind": "original",
+      "path": "/tmp/open-pokefirered-audit-reference/src/list_menu.c",
+      "bytes": 25630,
+      "sha256": "065fd44e600802f3e988b559f5fb834070d4132897a24917b3f375213a8f4a31"
+    },
+    {
+      "kind": "original",
+      "path": "/tmp/open-pokefirered-audit-reference/src/string_util.c",
+      "bytes": 14320,
+      "sha256": "ed9519d4eaf51ed660a522915366dc0ebf2916d592a91a1d7fc2a012e4f3f17e"
+    },
+    {
+      "kind": "original",
+      "path": "/tmp/open-pokefirered-audit-reference/src/strings.c",
+      "bytes": 96631,
+      "sha256": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1"
+    },
+    {
+      "kind": "original",
+      "path": "/tmp/open-pokefirered-audit-reference/src/text.c",
+      "bytes": 63210,
+      "sha256": "5696f49443eeaaac74b530421ac7f0cbfc71996c557399583788111c322dd80c"
+    },
+    {
+      "kind": "original",
+      "path": "/tmp/open-pokefirered-audit-reference/src/tm_case.c",
+      "bytes": 56461,
+      "sha256": "3dad9224df99f5432f37ca80b752da0f41a0d60dabeddc839309588c188a324c"
+    },
+    {
+      "kind": "original",
+      "path": "/tmp/open-pokefirered-audit-reference/src/berry_pouch.c",
+      "bytes": 48102,
+      "sha256": "5f2342a22627549c6554a5df7ced1d966bfe61f53038ccc26540304036cad094"
+    },
+    {
+      "kind": "original",
+      "path": "/tmp/open-pokefirered-audit-reference/charmap.txt",
+      "bytes": 21853,
+      "sha256": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061"
+    },
+    {
+      "kind": "product",
+      "path": "/home/jerry/develop/open-pokefirered-main/firered/crates/firered-app/src/battle.rs",
+      "bytes": 2815882,
+      "sha256": "64f33fa01aefbad0e46bc153ce00e1d087653be8a26f7f960b9d8520263ebfc7"
+    },
+    {
+      "kind": "product",
+      "path": "/home/jerry/develop/open-pokefirered-main/firered/crates/firered-data/src/items.rs",
+      "bytes": 36275,
+      "sha256": "855479919c46795faa174816331e0df8ffeca24231af23f9940734fa57a10210"
+    },
+    {
+      "kind": "product",
+      "path": "/home/jerry/develop/open-pokefirered-main/firered/crates/firered-data/src/font.rs",
+      "bytes": 44870,
+      "sha256": "4ca4bb2a8badda27aa8bc6d20f048e5850acf9b462d4980dad6a449a5132117b"
+    },
+    {
+      "kind": "product",
+      "path": "/home/jerry/develop/open-pokefirered-main/firered/scripts/gen_items_json.py",
+      "bytes": 6402,
+      "sha256": "7537e8ebffcc361b5699acf07b760be39440d761fa3b39df26361d176ba80dcd"
+    },
+    {
+      "kind": "product",
+      "path": "/home/jerry/develop/open-pokefirered-main/firered/scripts/extract_teachy_tm_descriptions.py",
+      "bytes": 3129,
+      "sha256": "3078237266b89b13aa0b1dc0bb3c14e7b743ea892a70ed27b248f960fb727a7f"
+    },
+    {
+      "kind": "product",
+      "path": "/home/jerry/develop/open-pokefirered-main/firered/assets/items.json",
+      "bytes": 103894,
+      "sha256": "8dc81269d3c8e96b4d115ef14757f78614c05548f308263eca3b78ec880befaa"
+    },
+    {
+      "kind": "product",
+      "path": "/home/jerry/develop/open-pokefirered-main/firered/assets/teachy_tv_native/tm_descriptions.manifest.json",
+      "bytes": 27657,
+      "sha256": "a4384c4b9769a70a5f5def7b3b20d21002da627e6d97c9b311299e550ecc7b25"
+    }
+  ],
+  "readme_sha256": "c57a2db91c1854202acae2d5945ac2e54ee002398151ecf1918e6a944797ecd7",
+  "capture_script_sha256": "c2c0d9cf52f4b2e2330862ea56bbfccf2855b2ab72e46d86d29954dcbcce056c",
+  "limitations": [
+    "No new compiler/original C replay.",
+    "No runtime or screenshot acceptance.",
+    "Only listed gItems fields were compared; executable pointers were not resolved."
+  ]
+}

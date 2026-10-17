@@ -1,0 +1,575 @@
+//! Native FONT_NORMAL message printer shared by the field Mailbox and party.
+//! Scheduling/acknowledgement belongs to the caller, not the rasterizer.
+use dotzuki_renderer::input::{GbButton, InputState};
+use firered_data::TextWindow;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Error {
+    MissingTerminator,
+    Truncated,
+    Unsupported(u8),
+    Font(crate::mailbox_render::FontError),
+    PrinterStillActive,
+    WindowGeometry,
+    PrinterAlreadyStarted,
+}
+impl From<crate::mailbox_render::FontError> for Error {
+    fn from(error: crate::mailbox_render::FontError) -> Self {
+        Self::Font(error)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum State {
+    Glyph,
+    Pause,
+    Wait,
+    WaitSe,
+    Clear,
+    ScrollStart,
+    Scroll,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Sound {
+    Bgm(u16),
+    Se(u16),
+    PauseMusic,
+    ResumeMusic,
+}
+
+pub(crate) struct MailMessage {
+    raw: Vec<u8>,
+    at: usize,
+    /// Diagnostic glyph/control observations, never used to redraw pixels.
+    /// The complete original encoded stream remains in raw.
+    painted: Vec<u8>,
+    buffer: TextWindow,
+    pending_copy: bool,
+    visible: Option<TextWindow>,
+    speed: u8,
+    delay: u8,
+    sped_up: bool,
+    state: State,
+    active: bool,
+    pen: (u8, u8),
+    copies: u64,
+    colors: [u8; 3],
+    japanese: bool,
+    glyph_font:u8,
+    minimum: u8,
+    sounds: Vec<Sound>,
+    arrow_delay: u8,
+    arrow_phase: u8,
+    scroll_distance: u8,
+    scroll_speed: u8,
+    // BattlePutTextOnWindow's policy is distinct from the party helper.
+    origin: (u8, u8),
+    line_height: u8,
+    letter_spacing: u8,
+    can_ab_speed_up: bool,
+    auto_scroll: Option<u8>,
+    auto_scroll_delay: u8,
+    alternate_arrow: bool,
+    quest_log_playback: bool,
+}
+
+impl MailMessage {
+    pub(crate) fn new(raw: Vec<u8>, font: u8, option: u8) -> Result<Self, Error> {
+        Self::with_width(raw, font, option, 208, true)
+    }
+    pub(crate) fn party(raw: Vec<u8>, option: u8) -> Result<Self, Error> {
+        Self::with_width(raw, 2, option, 224, false)
+    }
+    /// B_WIN_MSG: the original window is 28x4 tiles at (1,15), with
+    /// FONT_NORMAL at (2,2), lineSpacing2 and colors15/1/6.
+    pub(crate) fn battle(raw: Vec<u8>, option: u8, link: bool, pokedude: bool,
+        quest_log_playback: bool) -> Result<Self, Error> {
+        let mut printer=Self::with_width(raw,2,option,224,false)?;
+        printer.buffer.fill(15);
+        printer.origin=(2,2); printer.pen=printer.origin;
+        printer.line_height=16; printer.letter_spacing=0; printer.colors=[15,1,6];
+        printer.alternate_arrow=true;
+        printer.auto_scroll=(link || pokedude).then_some(if quest_log_playback {50} else {120});
+        printer.quest_log_playback=quest_log_playback;
+        if link {printer.speed=0;} // AddTextPrinter(speed1) subtracts one.
+        printer.copy();
+        Ok(printer)
+    }
+
+    /// Register a field printer without drawing/clearing window0. The actual
+    /// Task_DrawFieldMessageBox state1 performs that later. Pending requests
+    /// still read this SAME CPU window, including replacement before VBlank.
+    pub(crate) fn field_register(raw:Vec<u8>,font:u8,option:u8,fg:u8,
+        previous:Option<&Self>)->Result<Self,Error> {
+        if !matches!(font,2|4|5) {return Err(Error::Unsupported(font));}
+        let mut p=Self::with_width(raw,2,option,208,false)?;
+        p.glyph_font=font;p.colors=[1,fg,3];
+        if let Some(previous)=previous {
+            if (previous.buffer.width(),previous.buffer.height())!=(208,32) {return Err(Error::WindowGeometry);}
+            p.buffer=previous.buffer.clone();p.pending_copy=previous.pending_copy;
+            p.visible=previous.visible.clone();
+        } else {p.buffer.fill(0);}
+        Ok(p)
+    }
+    pub(crate) fn field_auto_scroll(&mut self,enabled:bool,quest_log:bool) {
+        self.auto_scroll=enabled.then_some(if quest_log {50}else {120});
+        self.quest_log_playback=quest_log;
+    }
+    pub(crate) fn field_draw_window(&mut self) {self.buffer.fill(1);self.copy();}
+    pub(crate) fn field_clear_window(&mut self) {self.buffer.fill(1);self.copy();}
+    pub(crate) fn field_copy_window(&mut self) {self.copy();}
+
+    /// Reuse the SAME engine window when replacing its text printer. Drawing
+    /// the new frame already filled the new CPU buffer. A field TRUE copy has
+    /// also replaced its queue; a party FALSE draw must retain the old queue.
+    /// Neither operation replaces already visible pixels before VBlank.
+    /// Tilemap visibility/copy scheduling remains the caller's window service.
+    pub(crate) fn reuse_window(&mut self, previous: &Self) -> Result<(), Error> {
+        if self.at != 0 || !self.active || self.state != State::Glyph {
+            return Err(Error::PrinterAlreadyStarted);
+        }
+        if (self.buffer.width(), self.buffer.height())
+            != (previous.buffer.width(), previous.buffer.height())
+        {
+            return Err(Error::WindowGeometry);
+        }
+        self.pending_copy |= previous.pending_copy;
+        self.visible = previous.visible.clone();
+        Ok(())
+    }
+    fn with_width(
+        raw: Vec<u8>,
+        font: u8,
+        option: u8,
+        width: usize,
+        initial_copy: bool,
+    ) -> Result<Self, Error> {
+        if font != 2 {
+            return Err(Error::Unsupported(font));
+        }
+        if !raw.contains(&255) {
+            return Err(Error::MissingTerminator);
+        }
+        let buffer = TextWindow::new(width, 32, 1);
+        Ok(Self {
+            raw,
+            at: 0,
+            painted: Vec::new(),
+            pending_copy: initial_copy,
+            buffer,
+            visible: None,
+            speed: match option {
+                0 => 7,
+                2 => 0,
+                _ => 3,
+            },
+            delay: 0,
+            sped_up: false,
+            state: State::Glyph,
+            active: true,
+            pen: (0, 1),
+            copies: u64::from(initial_copy),
+            sounds: Vec::new(),
+            colors: [1, 2, 3],
+            japanese: false,
+            glyph_font:2,
+            minimum: 0,
+            arrow_delay: 0,
+            arrow_phase: 0,
+            scroll_distance: 0,
+            origin: (0,1), line_height:15, letter_spacing:1, can_ab_speed_up:true,
+            auto_scroll:None, auto_scroll_delay:0, alternate_arrow:false,
+            quest_log_playback:false,
+            scroll_speed: match option {
+                0 => 1,
+                2 => 4,
+                _ => 2,
+            },
+        })
+    }
+    fn byte(&mut self) -> Result<u8, Error> {
+        let value = *self.raw.get(self.at).ok_or(Error::Truncated)?;
+        self.at += 1;
+        Ok(value)
+    }
+    fn copy(&mut self) {
+        self.pending_copy = true;
+        self.copies += 1;
+    }
+    fn clear_arrow(&mut self) {
+        for y in 0..12 {
+            for x in 0..10 {
+                self.buffer.set(
+                    i32::from(self.pen.0) + x,
+                    i32::from(self.pen.1) + y,
+                    self.colors[0],
+                );
+            }
+        }
+        self.copy();
+    }
+    fn draw_arrow(&mut self) {
+        if self.arrow_delay != 0 {
+            self.arrow_delay -= 1;
+            return;
+        }
+        const ARROWS: &[u8] = include_bytes!("../../../assets/teachy_tv_native/down_arrows.shades");
+        let left = [0, 16, 32, 16][usize::from(self.arrow_phase)] + if self.alternate_arrow {64} else {0};
+        for y in 0..12 {
+            for x in 0..10 {
+                // Original BlitBitmapRectToWindow color-keys zero after clearing
+                // this rectangle to the current printer's background.
+                let value = ARROWS[y * 128 + left + x];
+                self.buffer.set(
+                    i32::from(self.pen.0) + x as i32,
+                    i32::from(self.pen.1) + y as i32,
+                    if value == 0 { self.colors[0] } else { value },
+                );
+            }
+        }
+        self.copy();
+        self.arrow_delay = 8;
+        self.arrow_phase = (self.arrow_phase + 1) & 3;
+    }
+    /// CopyGlyphToWindow with FONT_NORMAL's original transparent-zero OR copy.
+    /// The glyph byte is literal here, so FC0C can draw FE/FC/FF before that
+    /// same raw byte is interpreted normally by the following printer call.
+    fn glyph(&mut self, code: u16) -> Result<(), Error> {
+        let glyph = crate::native_field_text::glyph(self.glyph_font,code,self.japanese,self.colors)?;
+        for y in 0..usize::from(glyph.height) {
+            for x in 0..usize::from(glyph.width) {
+                let at = y / 8 * 64 + x / 8 * 32 + y % 8 * 4 + x % 8 / 2;
+                let value = (glyph.pixels[at] >> ((x & 1) * 4)) & 15;
+                if value != 0 {
+                    self.buffer.set(
+                        i32::from(self.pen.0) + x as i32,
+                        i32::from(self.pen.1) + y as i32,
+                        value,
+                    );
+                }
+            }
+        }
+        self.pen.0 = self.pen.0.wrapping_add(if self.minimum != 0 {
+            glyph.width.max(self.minimum)
+        } else {
+            glyph.width.wrapping_add(if self.japanese {self.letter_spacing} else {0})
+        });
+        self.copy();
+        Ok(())
+    }
+    /// RenderText CHAR_KEYPAD_ICON -> DrawKeypadIcon / BlitBitmapRectToWindow.
+    /// The encoded id selects a raw indexed bitmap. Palette indices are not
+    /// remapped through text colors; zero is the original blit's color key.
+    fn keypad_icon(&mut self, id: u8) -> Result<(), Error> {
+        let (_, width, height) = *firered_data::font::KEYPAD_ICON_SIZES
+            .get(usize::from(id)).ok_or(Error::Unsupported(id))?;
+        for y in 0..usize::from(height) {
+            for x in 0..usize::from(width) {
+                let pixel = firered_data::font::keypad_icon_pixel(usize::from(id), x, y)
+                    .expect("validated original keypad icon rectangle");
+                if pixel != 0 {
+                    self.buffer.set(i32::from(self.pen.0) + x as i32,
+                        i32::from(self.pen.1) + y as i32, pixel);
+                }
+            }
+        }
+        // Unlike CopyGlyphToWindow, keypad width ignores minLetterSpacing
+        // and always adds printerTemplate.letterSpacing, including English.
+        self.pen.0 = self.pen.0.wrapping_add(width).wrapping_add(self.letter_spacing);
+        self.copy();
+        Ok(())
+    }
+    /// Original priority-one Task_PrintAndWaitForText leaf after EOS. The
+    /// caller separately owns the helper's lifetime and next-frame owner gate.
+    /// Clearing CPU pixels here does not queue a copy, exactly as FALSE does.
+    pub(crate) fn finish_party_helper(&mut self, keep_open: bool) -> Result<(), Error> {
+        if self.active {
+            return Err(Error::PrinterStillActive);
+        }
+        if !keep_open {
+            self.buffer.fill(0);
+        }
+        Ok(())
+    }
+    fn prompt_released(&mut self, fresh_ab:bool)->bool {
+        if let Some(delay)=self.auto_scroll {
+            if self.auto_scroll_delay==delay {true}
+            else {self.auto_scroll_delay=self.auto_scroll_delay.wrapping_add(1);false}
+        } else if fresh_ab {self.sounds.push(Sound::Se(5));true} else {false}
+    }
+
+    /// One RunTextPrinters call. RenderFont loops only on RENDER_REPEAT;
+    /// fresh A/B during a delay clears it but still returns RENDER_UPDATE.
+    /// EOS deactivates without an additional CopyWindowToVram.
+    pub(crate) fn run(&mut self, input: &InputState, se_playing: bool) -> Result<bool, Error> {
+        if !self.active {
+            return Ok(true);
+        }
+        let fresh_ab = input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B);
+        let held_ab = input.is_held(GbButton::A) || input.is_held(GbButton::B);
+        loop {
+            match self.state {
+                State::Clear | State::ScrollStart => {
+                    if self.auto_scroll.is_none() {self.draw_arrow();}
+                    if self.prompt_released(fresh_ab) {
+                        if self.state == State::Clear {
+                            // DrawDownArrow queued its old page before this
+                            // CPU-only clear. The next glyph queues the new page.
+                            self.buffer.fill(self.colors[0]);
+                            self.pen = self.origin;
+                            self.state = State::Glyph;
+                        } else {
+                            self.clear_arrow();
+                            self.scroll_distance = self.line_height;
+                            self.pen.0 = self.origin.0;
+                            self.state = State::Scroll;
+                        }
+                    }
+                    return Ok(false);
+                }
+                State::Scroll => {
+                    if self.scroll_distance != 0 {
+                        let amount = self.scroll_distance.min(self.scroll_speed);
+                        let old = self.buffer.clone();
+                        for y in 0..self.buffer.height() {
+                            for x in 0..self.buffer.width() {
+                                let from = y + usize::from(amount);
+                                let value = if from < old.height() {
+                                    old.at(x, from)
+                                } else {
+                                    self.colors[0]
+                                };
+                                self.buffer.set(x as i32, y as i32, value);
+                            }
+                        }
+                        self.scroll_distance -= amount;
+                        self.copy();
+                    } else {
+                        self.state = State::Glyph;
+                    }
+                    return Ok(false);
+                }
+                State::Wait => {
+                    if self.prompt_released(fresh_ab) {
+                        self.state = State::Glyph;
+                    }
+                    return Ok(false);
+                }
+                State::WaitSe => {
+                    if !se_playing {
+                        self.state = State::Glyph;
+                    }
+                    return Ok(false);
+                }
+                State::Pause => {
+                    if self.delay != 0 {
+                        self.delay -= 1;
+                    } else {
+                        self.state = State::Glyph;
+                    }
+                    return Ok(false);
+                }
+                State::Glyph => {}
+            }
+            if held_ab && self.sped_up {
+                self.delay = 0;
+            }
+            if self.delay != 0 && self.speed != 0 {
+                self.delay -= 1;
+                if self.can_ab_speed_up && fresh_ab {
+                    self.sped_up = true;
+                    self.delay = 0;
+                }
+                return Ok(false);
+            }
+            self.delay = if self.auto_scroll.is_some() {1} else {self.speed};
+            let code = self.byte()?;
+            match code {
+                255 => {
+                    self.active = false;
+                    return Ok(true);
+                }
+                254 => {
+                    self.painted.push(code);
+                    self.pen = (self.origin.0, self.pen.1.wrapping_add(self.line_height));
+                }
+                0xfd => {
+                    self.byte()?;
+                } // unexpanded placeholder is skipped by RenderText
+                0xf9 => {
+                    let glyph = self.byte()?;
+                    self.painted.extend([code, glyph]);
+                    self.glyph(u16::from(glyph) | 0x100)?;
+                    return Ok(false);
+                }
+                0xfc => {
+                    let control = self.byte()?;
+                    match control {
+                        8 => {
+                            self.delay = self.byte()?;
+                            self.state = State::Pause;
+                        }
+                        9 => {
+                            self.state = State::Wait;
+                            self.auto_scroll_delay=0;
+                            return Ok(false);
+                        }
+                        10 => {
+                            self.state = State::WaitSe;
+                            return Ok(false);
+                        }
+                        11 | 16 => {
+                            let lo = self.byte()?;
+                            let hi = self.byte()?;
+                            let song = u16::from_le_bytes([lo, hi]);
+                            if control!=11 || !self.quest_log_playback {
+                                self.sounds.push(if control==11 {Sound::Bgm(song)} else {Sound::Se(song)});
+                            }
+                        }
+                        12 => {
+                            let skipped = self.byte()?; // original escape skips its parameter
+                            let glyph = *self.raw.get(self.at).ok_or(Error::Truncated)?;
+                            // It reads the following byte without consuming it.
+                            // Render exactly this glyph now; the next call reads
+                            // that same byte again from the original raw stream.
+                            self.painted.extend([0xfc, control, skipped]);
+                            self.glyph(u16::from(glyph))?;
+                            return Ok(false);
+                        }
+                        23 => self.sounds.push(Sound::PauseMusic),
+                        24 => self.sounds.push(Sound::ResumeMusic),
+                        1 => self.colors[1] = self.byte()? & 15,
+                        2 => self.colors[0] = self.byte()? & 15,
+                        3 => self.colors[2] = self.byte()? & 15,
+                        4 => {
+                            let fg = self.byte()? & 15;
+                            let bg = self.byte()? & 15;
+                            let shadow = self.byte()? & 15;
+                            self.colors = [bg, fg, shadow];
+                        }
+                        5 => {
+                            self.byte()?;
+                        }
+                        6 => {
+                            let font = self.byte()?;
+                            if font>5 {return Err(Error::Unsupported(font));}
+                            self.glyph_font=font;
+                        }
+                        7 => {}
+                        13 => self.pen.0 = self.origin.0.wrapping_add(self.byte()?),
+                        18 => self.pen.0 = self.byte()?,
+                        14 => self.pen.1 = self.origin.1.wrapping_add(self.byte()?),
+                        15 => self.buffer.fill(self.colors[0]),
+                        17 => {
+                            let width = self.byte()?;
+                            if width != 0 {
+                                // Original ClearTextSpan is empty; only pen/copy change.
+                                self.pen.0 = self.pen.0.wrapping_add(width);
+                                self.copy();
+                                return Ok(false);
+                            }
+                        }
+                        19 => {
+                            let target = self.byte()?;
+                            if target > self.pen.0 {
+                                self.pen.0 = target;
+                                self.copy();
+                                return Ok(false);
+                            }
+                        }
+                        20 => self.minimum = self.byte()?,
+                        21 => self.japanese = true,
+                        22 => self.japanese = false,
+                        _ => return Err(Error::Unsupported(control)),
+                    }
+                }
+                0xfa | 0xfb => {
+                    self.state = if code == 0xfb {
+                        State::Clear
+                    } else {
+                        State::ScrollStart
+                    };
+                    self.arrow_delay = 0;
+                    self.arrow_phase = 0;
+                    self.auto_scroll_delay = 0;
+                    return Ok(false);
+                }
+                0xf8 => {
+                    let id = self.byte()?;
+                    self.painted.extend([code, id]);
+                    self.keypad_icon(id)?;
+                    return Ok(false);
+                }
+                _ => {
+                    self.painted.push(code);
+                    self.glyph(u16::from(code))?;
+                    return Ok(false);
+                }
+            }
+        }
+    }
+    pub(crate) fn active(&self) -> bool {
+        self.active
+    }
+    pub(crate) fn take_sounds(&mut self) -> Vec<Sound> {
+        std::mem::take(&mut self.sounds)
+    }
+    pub(crate) fn vblank(&mut self) {
+        // All native CopyWindowToVram requests retain a live CPU source.
+        // FALSE draw/reuse carries the request without adding a new copy.
+        if std::mem::take(&mut self.pending_copy) {self.visible=Some(self.buffer.clone());}
+    }
+    #[cfg(test)]
+    pub(crate) fn battle_window_hashes(&self)->(u32,u32) {
+        let hash=|window:Option<&TextWindow>| {let mut h=2166136261u32;
+            for y in 0..self.buffer.height() {for x in 0..self.buffer.width() {
+                h=(h^u32::from(window.map_or(0,|w|w.at(x,y)))).wrapping_mul(16777619);
+            }}h};
+        (hash(Some(&self.buffer)),hash(self.visible.as_ref()))
+    }
+    pub(crate) fn battle_projection(&self)->serde_json::Value {
+        let state=match self.state {State::Glyph=>0,State::Wait=>1,State::Clear=>2,
+            State::ScrollStart=>3,State::Scroll=>4,State::WaitSe=>5,State::Pause=>6};
+        serde_json::json!({"state":state,"offset":self.at,"active":self.active,
+            "waiting_new_ab":self.active && self.auto_scroll.is_none()
+                && matches!(self.state,State::Wait|State::Clear|State::ScrollStart),
+            "delay_counter":self.delay,"sped_up":self.sped_up,"pen":[self.pen.0,self.pen.1],
+            "auto_scroll_delay":self.auto_scroll_delay,"scroll_distance":self.scroll_distance,
+            "copies":self.copies,"queued":self.pending_copy,
+            "text_speed":self.speed,"origin":[self.origin.0,self.origin.1],"colors":self.colors,
+            "line_spacing":self.line_height-14,"font":2,"can_ab":self.can_ab_speed_up,
+            "auto_scroll":self.auto_scroll.is_some(),"alternate_arrow":self.alternate_arrow,
+            "arrow_delay":self.arrow_delay,"arrow_y":self.arrow_phase})
+    }
+    pub(crate) fn visible(&self) -> Option<&TextWindow> {
+        self.visible.as_ref()
+    }
+    pub(crate) fn debug_snapshot(&self) -> serde_json::Value {
+        serde_json::json!({"active":self.active,"offset":self.at,"speed":self.speed,
+            "delay":self.delay,"sped_up":self.sped_up,"state":format!("{:?}",self.state),
+            "pen":[self.pen.0,self.pen.1],"copies":self.copies,"visible":self.visible.is_some(),
+            "raw":self.raw,"painted":self.painted,"glyph_font":self.glyph_font,
+            "arrow_delay":self.arrow_delay,"arrow_phase":self.arrow_phase,"scroll_distance":self.scroll_distance})
+    }
+}
+
+#[cfg(test)]
+#[path = "../../../../assets/recreation-mailbox/tests/field_message_original.rs"]
+mod original_replay;
+
+#[cfg(test)]
+#[path = "../../../../assets/recreation-mailbox/tests/message_replacement_original.rs"]
+mod replacement_original_replay;
+
+#[cfg(test)]
+#[path = "../../../../assets/recreation-mailbox/tests/field_message_paragraph_original.rs"]
+mod paragraph_original_replay;
+
+#[cfg(test)]
+#[path = "../../../../assets/recreation-navel-rock/tests/mail_live_window_001.rs"]
+mod live_window_original;
+
+#[cfg(test)]
+#[path = "../../../../assets/recreation-navel-rock/drafts/region-map-printer-fix-next-001/tests.rs"]
+mod keypad_icon_original;

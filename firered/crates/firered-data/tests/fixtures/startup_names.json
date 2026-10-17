@@ -1,0 +1,268 @@
+[
+  {
+    "gender": 0,
+    "index": 0,
+    "name": "RED",
+    "initial_rng": 171270561,
+    "final_rng": 0
+  },
+  {
+    "gender": 0,
+    "index": 1,
+    "name": "FIRE",
+    "initial_rng": 4120535457,
+    "final_rng": 65536
+  },
+  {
+    "gender": 0,
+    "index": 2,
+    "name": "ASH",
+    "initial_rng": 3774833057,
+    "final_rng": 131072
+  },
+  {
+    "gender": 0,
+    "index": 3,
+    "name": "KENE",
+    "initial_rng": 3429130657,
+    "final_rng": 196608
+  },
+  {
+    "gender": 0,
+    "index": 4,
+    "name": "GEKI",
+    "initial_rng": 3083428257,
+    "final_rng": 262144
+  },
+  {
+    "gender": 0,
+    "index": 5,
+    "name": "JAK",
+    "initial_rng": 2737725857,
+    "final_rng": 327680
+  },
+  {
+    "gender": 0,
+    "index": 6,
+    "name": "JANNE",
+    "initial_rng": 2392023457,
+    "final_rng": 393216
+  },
+  {
+    "gender": 0,
+    "index": 7,
+    "name": "JONN",
+    "initial_rng": 2046321057,
+    "final_rng": 458752
+  },
+  {
+    "gender": 0,
+    "index": 8,
+    "name": "KAMON",
+    "initial_rng": 1700618657,
+    "final_rng": 524288
+  },
+  {
+    "gender": 0,
+    "index": 9,
+    "name": "KARL",
+    "initial_rng": 1354916257,
+    "final_rng": 589824
+  },
+  {
+    "gender": 0,
+    "index": 10,
+    "name": "TAYLOR",
+    "initial_rng": 1009213857,
+    "final_rng": 655360
+  },
+  {
+    "gender": 0,
+    "index": 11,
+    "name": "OSCAR",
+    "initial_rng": 663511457,
+    "final_rng": 720896
+  },
+  {
+    "gender": 0,
+    "index": 12,
+    "name": "HIRO",
+    "initial_rng": 317809057,
+    "final_rng": 786432
+  },
+  {
+    "gender": 0,
+    "index": 13,
+    "name": "MAX",
+    "initial_rng": 4267073953,
+    "final_rng": 851968
+  },
+  {
+    "gender": 0,
+    "index": 14,
+    "name": "JON",
+    "initial_rng": 3921371553,
+    "final_rng": 917504
+  },
+  {
+    "gender": 0,
+    "index": 15,
+    "name": "RALPH",
+    "initial_rng": 3575669153,
+    "final_rng": 983040
+  },
+  {
+    "gender": 0,
+    "index": 16,
+    "name": "KAY",
+    "initial_rng": 3229966753,
+    "final_rng": 1048576
+  },
+  {
+    "gender": 0,
+    "index": 17,
+    "name": "TOSH",
+    "initial_rng": 2884264353,
+    "final_rng": 1114112
+  },
+  {
+    "gender": 0,
+    "index": 18,
+    "name": "ROAK",
+    "initial_rng": 2538561953,
+    "final_rng": 1179648
+  },
+  {
+    "gender": 1,
+    "index": 0,
+    "name": "RED",
+    "initial_rng": 171270561,
+    "final_rng": 0
+  },
+  {
+    "gender": 1,
+    "index": 1,
+    "name": "FIRE",
+    "initial_rng": 4120535457,
+    "final_rng": 65536
+  },
+  {
+    "gender": 1,
+    "index": 2,
+    "name": "OMI",
+    "initial_rng": 3774833057,
+    "final_rng": 131072
+  },
+  {
+    "gender": 1,
+    "index": 3,
+    "name": "JODI",
+    "initial_rng": 3429130657,
+    "final_rng": 196608
+  },
+  {
+    "gender": 1,
+    "index": 4,
+    "name": "AMANDA",
+    "initial_rng": 3083428257,
+    "final_rng": 262144
+  },
+  {
+    "gender": 1,
+    "index": 5,
+    "name": "HILLARY",
+    "initial_rng": 2737725857,
+    "final_rng": 327680
+  },
+  {
+    "gender": 1,
+    "index": 6,
+    "name": "MAKEY",
+    "initial_rng": 2392023457,
+    "final_rng": 393216
+  },
+  {
+    "gender": 1,
+    "index": 7,
+    "name": "MICHI",
+    "initial_rng": 2046321057,
+    "final_rng": 458752
+  },
+  {
+    "gender": 1,
+    "index": 8,
+    "name": "PAULA",
+    "initial_rng": 1700618657,
+    "final_rng": 524288
+  },
+  {
+    "gender": 1,
+    "index": 9,
+    "name": "JUNE",
+    "initial_rng": 1354916257,
+    "final_rng": 589824
+  },
+  {
+    "gender": 1,
+    "index": 10,
+    "name": "CASSIE",
+    "initial_rng": 1009213857,
+    "final_rng": 655360
+  },
+  {
+    "gender": 1,
+    "index": 11,
+    "name": "REY",
+    "initial_rng": 663511457,
+    "final_rng": 720896
+  },
+  {
+    "gender": 1,
+    "index": 12,
+    "name": "SEDA",
+    "initial_rng": 317809057,
+    "final_rng": 786432
+  },
+  {
+    "gender": 1,
+    "index": 13,
+    "name": "KIKO",
+    "initial_rng": 4267073953,
+    "final_rng": 851968
+  },
+  {
+    "gender": 1,
+    "index": 14,
+    "name": "MINA",
+    "initial_rng": 3921371553,
+    "final_rng": 917504
+  },
+  {
+    "gender": 1,
+    "index": 15,
+    "name": "NORIE",
+    "initial_rng": 3575669153,
+    "final_rng": 983040
+  },
+  {
+    "gender": 1,
+    "index": 16,
+    "name": "SAI",
+    "initial_rng": 3229966753,
+    "final_rng": 1048576
+  },
+  {
+    "gender": 1,
+    "index": 17,
+    "name": "MOMO",
+    "initial_rng": 2884264353,
+    "final_rng": 1114112
+  },
+  {
+    "gender": 1,
+    "index": 18,
+    "name": "SUZI",
+    "initial_rng": 2538561953,
+    "final_rng": 1179648
+  }
+]

@@ -49,6 +49,15 @@ impl JohtoTrial {
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen(inline_js = "export function fireRedObservationEnabled() { return new URLSearchParams(location.search).get('debug') === '1'; } export function fireRedPublishObservation(json) { Object.defineProperty(window, '__fireredState', {value: JSON.parse(json), writable: false, configurable: true}); }")]
+extern "C" {
+    #[wasm_bindgen(js_name = fireRedObservationEnabled)]
+    fn observation_enabled()->bool;
+    #[wasm_bindgen(js_name = fireRedPublishObservation)]
+    fn publish_observation(json:&str);
+}
+
 /// Window scale for the initial canvas size (GBA resolution × 3, like the
 /// native default).
 const SCALE: u32 = 3;
@@ -60,7 +69,7 @@ const SCALE: u32 = 3;
 /// but the ROM's `TITLESCREENSCENE_RESTART` — the screen's 2700-frame timer —
 /// hands the callback back to `CB2_InitCopyrightScreenAfterTitleScreen`
 /// (`SetUpCopyrightScreen`), so from there on the boot chain runs here too.
-enum WebGame {
+enum WebScene {
     Title(TitleScreen),
     Boot(firered_app::boot::BootScreens),
     Johto(Box<JohtoTrial>),
@@ -111,10 +120,10 @@ impl WebGame {
             let raw = studio_debug_take();
             if raw.is_empty() { break; }
             let result = serde_json::from_str::<serde_json::Value>(&raw)
-                .map_err(|e| e.to_string()).and_then(|request| match self {
-                    Self::Johto(trial) => trial.demo.game.studio_script_debug(&request),
-                    Self::Title(title) => title.studio_script_debug(&request),
-                    Self::Boot(_) => Err("Game is booting; retry shortly".into()),
+                .map_err(|e| e.to_string()).and_then(|request| match &mut self.scene {
+                    WebScene::Johto(trial) => trial.demo.game.studio_script_debug(&request),
+                    WebScene::Title(title) => title.studio_script_debug(&request),
+                    WebScene::Boot(_) => Err("Game is booting; retry shortly".into()),
                 });
             let response = match result {
                 Ok(data) => serde_json::json!({"data":data}),
@@ -125,39 +134,73 @@ impl WebGame {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
+mod audio;
+
+struct WebGame {
+    scene: WebScene,
+    #[cfg(target_arch = "wasm32")]
+    audio: Option<audio::WebAudio>,
+    #[cfg(target_arch = "wasm32")]
+    observation_enabled:bool,
+}
+
 impl GameLoop for WebGame {
     type Fb = FrameBuffer;
 
     fn update(&mut self, input: &InputState) {
         #[cfg(target_arch = "wasm32")]
         self.service_studio_debug();
-        match self {
-            WebGame::Johto(demo) => demo.update(input),
-            WebGame::Title(t) => {
+        match &mut self.scene {
+            WebScene::Johto(trial) => trial.update(input),
+            WebScene::Title(t) => {
                 t.update(input);
-                if let Some(game) = t.take_boot_restart() {
-                    *self = WebGame::Boot(firered_app::boot::BootScreens::after_title(game));
+                if let Some(game) = t.take_soft_reset() {
+                    self.scene = WebScene::Boot(firered_app::boot::BootScreens::new(game));
+                } else if let Some(game) = t.take_boot_restart() {
+                    self.scene = WebScene::Boot(firered_app::boot::BootScreens::after_title(game));
                 }
             }
-            WebGame::Boot(b) => {
+            WebScene::Boot(b) => {
                 if let Some(game) = b.update(input) {
-                    *self = WebGame::Title(TitleScreen::new(game));
+                    self.scene = WebScene::Title(TitleScreen::new(game));
                 }
             }
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let bus = match &mut self.scene {
+                WebScene::Title(t) => t.sound_bus_mut(),
+                WebScene::Boot(b) => b.sound_bus_mut(),
+                WebScene::Johto(trial) => &mut trial.demo.game.sfx,
+            };
+            if let Some(audio) = &mut self.audio { audio.update(bus); }
+            else { bus.take_audio_commands(); }
         }
     }
 
     fn draw(&mut self, fb: &mut FrameBuffer) {
-        match self {
-            WebGame::Johto(trial) => trial.demo.draw(fb),
-            WebGame::Title(t) => t.draw(fb),
-            WebGame::Boot(b) => b.draw(fb),
+        match &mut self.scene {
+            WebScene::Johto(trial) => trial.demo.draw(fb),
+            WebScene::Title(t) => t.draw(fb),
+            WebScene::Boot(b) => b.draw(fb),
+        }
+        #[cfg(target_arch = "wasm32")]
+        if self.observation_enabled {
+            match &self.scene {
+                WebScene::Johto(_) => publish_observation("{\"scene\":\"johto\"}"),
+                WebScene::Title(title) => publish_observation(&title.runtime_debug_snapshot_json()),
+                WebScene::Boot(_) => publish_observation("{\"scene\":\"boot\"}"),
+            }
         }
     }
 
     fn on_user_gesture(&self) {
         #[cfg(target_arch = "wasm32")]
-        firered_app::web_audio::unlock();
+        {
+            firered_app::web_audio::unlock();
+            if let Some(audio) = &self.audio { audio.resume(); }
+        }
     }
 }
 
@@ -230,15 +273,33 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         {
             demo.restore_review_checkpoint(&saved);
         }
-        WebGame::Johto(Box::new(JohtoTrial {
+        #[cfg(target_arch = "wasm32")]
+        demo.game.sfx.enable_external_audio();
+        WebScene::Johto(Box::new(JohtoTrial {
             demo,
             #[cfg(target_arch = "wasm32")]
             last_checkpoint: None,
         }))
     } else {
-        WebGame::Title(TitleScreen::new(FireRedGame::new("PalletTown")?))
+        let game = FireRedGame::new("PalletTown")?;
+        #[cfg(target_arch = "wasm32")]
+        let mut game = game;
+        #[cfg(target_arch = "wasm32")]
+        game.sfx.enable_external_audio();
+        WebScene::Title(TitleScreen::new(game))
     };
-    let game = Rc::new(RefCell::new(mode));
+    #[cfg(target_arch = "wasm32")]
+    let audio = match audio::WebAudio::new() {
+        Ok(audio) => Some(audio),
+        Err(error) => { web_sys::console::warn_1(&error); None }
+    };
+    let game = Rc::new(RefCell::new(WebGame {
+        scene: mode,
+        #[cfg(target_arch = "wasm32")]
+        audio,
+        #[cfg(target_arch = "wasm32")]
+        observation_enabled: observation_enabled(),
+    }));
 
     run_game(config, game).await?;
     Ok(())

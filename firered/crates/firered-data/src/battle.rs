@@ -591,7 +591,8 @@ pub fn move_effect(mv: &MoveData) -> MoveEffect {
         "EFFECT_SPEED_UP_2" => MoveEffect::StatStage { stat: StatKind::Speed, stages: 2 },
         "EFFECT_SPECIAL_ATTACK_UP_2" => MoveEffect::StatStage { stat: StatKind::SpAtk, stages: 2 },
         "EFFECT_SPECIAL_DEFENSE_UP_2" => MoveEffect::StatStage { stat: StatKind::SpDef, stages: 2 },
-        "EFFECT_DEFENSE_CURL" | "EFFECT_MINIMIZE" | "EFFECT_SCREENS" => {
+        "EFFECT_MINIMIZE" => MoveEffect::StatStage { stat: StatKind::Evasion, stages: 1 },
+        "EFFECT_DEFENSE_CURL" | "EFFECT_SCREENS" => {
             MoveEffect::StatStage { stat: StatKind::Defense, stages: 1 }
         },
         "EFFECT_FOCUS_ENERGY" => MoveEffect::FocusEnergy,
@@ -972,6 +973,22 @@ impl TypeChart {
             .or(Some(10))
     }
 
+    /// Cmd_typecalc walks the ROM's type table, not the defender's type
+    /// slot order. Each entry truncates damage separately and floors a
+    /// nonimmune hit at one; a combined x10 summary cannot represent 1/4.
+    fn modulate_damage(&self, dex: &crate::pokedex::Pokedex,
+        move_type_id: u8, defender: &Mon, mut damage: u32) -> u32
+    {
+        let Some(atk) = dex.type_name(move_type_id) else { return damage };
+        for (a, d, multiplier) in &self.triples {
+            if a == atk && defender.type_ids.iter().any(|t| dex.type_name(*t) == Some(d.as_str())) {
+                damage = damage * *multiplier as u32 / 10;
+                if *multiplier != 0 { damage = damage.max(1); }
+            }
+        }
+        damage
+    }
+
     /// Combined ×10 multiplier of a move type against a mon (both type slots).
     /// LEVITATE makes the defender immune to Ground moves entirely.
     pub fn effectiveness(
@@ -1040,9 +1057,33 @@ pub fn calc_base_damage_ctx(
     defender_stages: &StatStages,
     mv: &MoveData,
 ) -> (u32, u16) {
+    calc_base_damage_with_power(dex, chart, attacker, attacker_stages, attacker_status,
+        defender, defender_stages, mv, mv.power as u16)
+}
+
+fn calc_base_damage_with_power(
+    dex: &crate::pokedex::Pokedex, chart: &TypeChart, attacker: &Mon,
+    attacker_stages: &StatStages, attacker_status: StatusCondition,
+    defender: &Mon, defender_stages: &StatStages, mv: &MoveData, power: u16,
+) -> (u32, u16) {
     let eff_x10 = chart.effectiveness(dex, mv.type_id, defender);
     if eff_x10 == 0 {
         return (0, 0);
+    }
+
+    let mut power = power;
+    // CalculateBaseDamage modifies gBattleMovePower before the formula.
+    if attacker.hp <= attacker.max_hp / 3 {
+        let pinch = matches!(
+            (attacker.ability.as_deref(), mv.move_type.as_str()),
+            (Some("OVERGROW"), "TYPE_GRASS")
+                | (Some("BLAZE"), "TYPE_FIRE")
+                | (Some("TORRENT"), "TYPE_WATER")
+                | (Some("SWARM"), "TYPE_BUG")
+        );
+        if pinch {
+            power = (power as u32 * 150 / 100) as u16;
+        }
     }
 
     // Physical vs special split: Gen III physical types are
@@ -1064,22 +1105,24 @@ pub fn calc_base_damage_ctx(
         // stage modifier (`CalculateBaseDamage`, src/pokemon.c:2463-2464:
         // `attack = (150 * attack) / 100` — the special branch reads spAttack,
         // so only physical moves are boosted).
-        let raw_attack = if attacker.held_item.as_deref() == Some("CHOICE_BAND") {
-            attacker.attack * 150 / 100
+        let mut raw_attack = if attacker.held_item.as_deref() == Some("CHOICE_BAND") {
+            (attacker.attack as u32 * 150 / 100) as u16
         } else {
             attacker.attack
         };
-        let mut a = attacker_stages.apply(StatKind::Attack, raw_attack);
-        if matches!(attacker_status, StatusCondition::Burn) {
-            a /= 2; // burn halves physical attack
-        }
-        // GUTS: a statused attacker's physical strike is boosted ×1.5.
+        // CalculateBaseDamage boosts raw Attack for GUTS before stages;
+        // its burn damage division below explicitly excludes GUTS.
         if attacker.ability.as_deref() == Some("GUTS")
             && !matches!(attacker_status, StatusCondition::None)
         {
-            a = a * 15 / 10;
+            raw_attack = (raw_attack as u32 * 150 / 100) as u16;
         }
-        (a as u32, defender_stages.apply(StatKind::Defense, defender.defense) as u32)
+        let a = attacker_stages.apply(StatKind::Attack, raw_attack);
+        // CalculateBaseDamage halves the raw Defense for explosion before
+        // applying its stat stages; doubling the finished hit changes floors
+        // and incorrectly doubles the trailing +2.
+        let raw_defense = if mv.effect == "EFFECT_EXPLOSION" { defender.defense / 2 } else { defender.defense };
+        (a as u32, defender_stages.apply(StatKind::Defense, raw_defense) as u32)
     } else {
         (
             attacker_stages.apply(StatKind::SpAtk, attacker.sp_atk) as u32,
@@ -1089,10 +1132,17 @@ pub fn calc_base_damage_ctx(
 
     // Base damage: every intermediate step is integer division (like the C).
     let level_term = 2 * attacker.level as u32 / 5 + 2;
-    let mut dmg = atk * mv.power as u32;
+    let mut dmg = atk * power as u32;
     dmg *= level_term;
-    dmg /= def;
+    // agbcc's ARM __divsi3 returns zero on a zero divisor. Very small
+    // Defense with explosion/negative stages can reach that path.
+    dmg = dmg.checked_div(def).unwrap_or(0);
     dmg /= 50;
+    if physical && matches!(attacker_status, StatusCondition::Burn)
+        && attacker.ability.as_deref() != Some("GUTS")
+    {
+        dmg /= 2;
+    }
     if dmg == 0 && physical {
         dmg = 1;
     }
@@ -1101,8 +1151,7 @@ pub fn calc_base_damage_ctx(
 }
 
 /// One damage calculation: [`calc_base_damage_ctx`] followed by the move
-/// script's `typecalc` — the type matchup via `TypeCalc`, then STAB — and the
-/// pinch family.  Returns `(damage, effectiveness_x10)`; damage is 0 when the
+/// script's `typecalc` — STAB then the type table via `TypeCalc`.  Returns `(damage, effectiveness_x10)`; damage is 0 when the
 /// move is immune.  This is the ordinary strike's number (`Cmd_damagecalc`,
 /// battle_script_commands.c:1209-1223); a script that stops at
 /// `CalculateBaseDamage` reads [`calc_base_damage_ctx`] directly.
@@ -1116,7 +1165,18 @@ pub fn calc_damage_ctx(
     defender_stages: &StatStages,
     mv: &MoveData,
 ) -> (u16, u16) {
-    let (base, eff_x10) = calc_base_damage_ctx(
+    calc_damage_ctx_with_power(dex, chart, attacker, attacker_stages, attacker_status,
+        defender, defender_stages, mv, mv.power as u16)
+}
+
+/// Script-computed 16-bit base power (gDynamicBasePower), before integer
+/// damage division and the trailing +2. The ROM move table remains 8-bit.
+pub fn calc_damage_ctx_with_power(
+    dex: &crate::pokedex::Pokedex, chart: &TypeChart, attacker: &Mon,
+    attacker_stages: &StatStages, attacker_status: StatusCondition,
+    defender: &Mon, defender_stages: &StatStages, mv: &MoveData, power: u16,
+) -> (u16, u16) {
+    let (base, eff_x10) = calc_base_damage_with_power(
         dex,
         chart,
         attacker,
@@ -1125,29 +1185,17 @@ pub fn calc_damage_ctx(
         defender,
         defender_stages,
         mv,
+        power,
     );
     if eff_x10 == 0 {
         return (0, 0);
     }
     let mut dmg = base;
-    // TypeCalc: effectiveness then STAB.
-    dmg = dmg * eff_x10 as u32 / 10;
+    // Cmd_typecalc applies STAB first, then each matching table entry.
     if attacker.type_ids.contains(&mv.type_id) {
         dmg = dmg * 15 / 10;
     }
-    // Pinch abilities (Gen3): OVERGROW/BLAZE/TORRENT/SWARM boost at 1/3 HP.
-    if attacker.hp as u32 * 3 <= attacker.max_hp as u32 {
-        let pinch = matches!(
-            (attacker.ability.as_deref(), mv.move_type.as_str()),
-            (Some("OVERGROW"), "TYPE_GRASS")
-                | (Some("BLAZE"), "TYPE_FIRE")
-                | (Some("TORRENT"), "TYPE_WATER")
-                | (Some("SWARM"), "TYPE_BUG")
-        );
-        if pinch {
-            dmg = dmg * 15 / 10;
-        }
-    }
+    dmg = chart.modulate_damage(dex, mv.type_id, defender, dmg);
     (dmg.min(u16::MAX as u32) as u16, eff_x10)
 }
 
@@ -1426,6 +1474,46 @@ pub fn exp_awards(
     out
 }
 
+/// Cmd_accuracycheck for TRICK / LOCK_ON / MIND_READER (100 accuracy, Normal type). Ability and
+/// item multipliers truncate separately; HUSTLE applies even at zero power
+/// because the native check tests the move's physical type, not damage.
+pub fn normal_status_accuracy(actor:&Mon,acc:i8,target:&Mon,evasion:i8,foresight:bool,weather:u8)->u32 {
+    status_accuracy(actor,acc,target,evasion,foresight,weather,100,true)
+}
+
+/// Native status accuracy after protection/sure-hit gates. The caller supplies
+/// the listed base and Gen III physical type classification; zero power alone
+/// does not exempt a physical type from HUSTLE. Thunder's weather override and
+/// custom ENIGMA hold effects are outside this fixed-status calculation.
+pub fn status_accuracy(actor:&Mon,acc:i8,target:&Mon,evasion:i8,foresight:bool,weather:u8,base:u8,physical:bool)->u32 {
+    let mut calc=accuracy_eff(base,acc,if foresight {0} else {evasion});
+    if actor.ability.as_deref()==Some("COMPOUND_EYES") {calc=calc*130/100;}
+    if target.ability.as_deref()==Some("SAND_VEIL") && weather==3 {calc=calc*80/100;}
+    if physical && actor.ability.as_deref()==Some("HUSTLE") {calc=calc*80/100;}
+    match target.held_item.as_deref() {
+        Some("BRIGHT_POWDER")=>calc*90/100,
+        Some("LAX_INCENSE")=>calc*95/100,
+        _=>calc,
+    }
+}
+
+/// Cmd_tryswapitems' item/ability gates, after battle-type and knocked-off
+/// checks. The ability check belongs only to the target, and runs after
+/// forbidden items so mail/ENIGMA never display a STICKY HOLD activation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrickItemCheck { Allowed, Failed, StickyHold }
+
+pub fn trick_item_check(actor:&Mon,target:&Mon)->TrickItemCheck {
+    let forbidden=|item:Option<&str>| item.is_some_and(|name|
+        name=="ENIGMA_BERRY" || crate::mail::index_of(name).is_some());
+    if (actor.held_item.is_none() && target.held_item.is_none())
+        || forbidden(actor.held_item.as_deref()) || forbidden(target.held_item.as_deref()) {
+        TrickItemCheck::Failed
+    } else if target.ability.as_deref()==Some("STICKY_HOLD") {
+        TrickItemCheck::StickyHold
+    } else {TrickItemCheck::Allowed}
+}
+
 /// WONDER_GUARD (battle_main.c IsTypesWonderGuardImmune): only SUPER
 /// EFFECTIVE hits land. Everything else — including status moves and
 /// weather — is blocked (the decomp checks the type effectiveness of the
@@ -1607,6 +1695,57 @@ pub fn hp_bar_level(hp: u16, max_hp: u16) -> HpBarLevel {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn leech_seed_accuracy_keeps_special_type_and_integer_modifier_order() {
+        let d=crate::Pokedex::load();let mut actor=Mon::new(&d,"SNORLAX",30,&["LEECH_SEED"]);
+        let mut target=Mon::new(&d,"SNORLAX",30,&["SPLASH"]);
+        actor.ability=Some("HUSTLE".into());target.ability=None;target.held_item=None;
+        assert_eq!(status_accuracy(&actor,0,&target,6,false,0,90,false),29);
+        assert_eq!(status_accuracy(&actor,0,&target,6,false,0,90,true),23);
+        assert_eq!(status_accuracy(&actor,0,&target,6,true,0,90,false),90);
+        actor.ability=Some("COMPOUND_EYES".into());target.ability=Some("SAND_VEIL".into());target.held_item=Some("BRIGHT_POWDER".into());
+        assert_eq!(status_accuracy(&actor,0,&target,6,false,3,90,false),26,"29 -> 37 -> 29 -> 26");
+    }
+
+    #[test]
+    fn trick_accuracy_uses_native_stages_and_separate_integer_modifiers() {
+        let d=crate::Pokedex::load();
+        let mut actor=Mon::new(&d,"SNORLAX",30,&["TRICK"]);
+        let mut target=Mon::new(&d,"SNORLAX",30,&["SPLASH"]);
+        actor.ability=None;target.ability=None;
+        assert_eq!(normal_status_accuracy(&actor,0,&target,6,false,0),33);
+        assert_eq!(normal_status_accuracy(&actor,0,&target,6,true,0),100);
+        actor.ability=Some("COMPOUND_EYES".into());target.ability=Some("SAND_VEIL".into());
+        assert_eq!(normal_status_accuracy(&actor,0,&target,6,false,3),33,"33 -> 42 -> 33, not 34");
+        target.held_item=Some("BRIGHT_POWDER".into());
+        assert_eq!(normal_status_accuracy(&actor,0,&target,6,false,3),29);
+        actor.ability=Some("HUSTLE".into());target.held_item=Some("LAX_INCENSE".into());
+        assert_eq!(normal_status_accuracy(&actor,0,&target,6,false,3),19,"zero power does not exempt Normal TRICK from HUSTLE");
+        actor.ability=None;target.ability=None;target.held_item=None;
+        assert_eq!(normal_status_accuracy(&actor,6,&target,-6,false,0),300);
+    }
+
+    #[test]
+    fn trick_forbidden_items_precede_target_sticky_hold() {
+        let d=crate::Pokedex::load();
+        let mut actor=Mon::new(&d,"SNORLAX",30,&["TRICK"]);
+        let mut target=Mon::new(&d,"SNORLAX",30,&["SPLASH"]);
+        actor.held_item=Some("CHARCOAL".into());target.held_item=Some("SILK_SCARF".into());
+        actor.ability=Some("STICKY_HOLD".into());target.ability=None;
+        assert_eq!(trick_item_check(&actor,&target),TrickItemCheck::Allowed);
+        target.ability=Some("STICKY_HOLD".into());
+        assert_eq!(trick_item_check(&actor,&target),TrickItemCheck::StickyHold);
+        for item in crate::mail::MAIL_ITEMS.into_iter().chain(["ENIGMA_BERRY"]) {
+            for actor_holds in [false,true] {
+                actor.held_item=Some(if actor_holds {item} else {"CHARCOAL"}.into());
+                target.held_item=Some(if actor_holds {"SILK_SCARF"} else {item}.into());
+                assert_eq!(trick_item_check(&actor,&target),TrickItemCheck::Failed,"{item}, actor={actor_holds}");
+            }
+        }
+        actor.held_item=None;target.held_item=None;
+        assert_eq!(trick_item_check(&actor,&target),TrickItemCheck::Failed);
+    }
+
     use super::*;
 
     /// M1076: the held-item tables the two engines now share. The flavor
@@ -1652,7 +1791,37 @@ mod tests {
     /// script's `typecalc` — the split `Cmd_trysetfutureattack` reads (its
     /// `futureSightDmg` stops at `CalculateBaseDamage`, and
     /// `BattleScript_MonTookFutureAttack` never runs `typecalc`). The whole
-    /// hit must not move: it is still base × effectiveness / 10 × STAB.
+    /// hit applies STAB first, then the matching type-table entries.
+    #[test]
+    fn typecalc_uses_stab_then_table_order_and_exact_quarter_damage() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        let fire = d.type_id("TYPE_FIRE").unwrap();
+        let water = d.type_id("TYPE_WATER").unwrap();
+        let dragon = d.type_id("TYPE_DRAGON").unwrap();
+        let grass = d.type_id("TYPE_GRASS").unwrap();
+        let bug = d.type_id("TYPE_BUG").unwrap();
+        let mut target = Mon::new(&d, "SQUIRTLE", 10, &[]); target.ability = None;
+        target.type_ids = vec![water, dragon];
+        assert_eq!(c.modulate_damage(&d, fire, &target, 20), 5, "quarter, not one fifth");
+        assert_eq!(c.modulate_damage(&d, fire, &target, 1), 1, "each nonimmune step floors at one");
+        for types in [vec![water, grass], vec![grass, water]] {
+            target.type_ids = types;
+            assert_eq!(c.modulate_damage(&d, fire, &target, 15), 14, "water precedes grass in ROM table");
+        }
+        target.type_ids = vec![water, water];
+        assert_eq!(c.modulate_damage(&d, fire, &target, 20), 10, "duplicate type applies once");
+        let mut actor = Mon::new(&d, "CHARMANDER", 10, &[]);
+        actor.sp_atk = 50; actor.ability = None; target.sp_def = 50;
+        let mut mv = d.move_("EMBER").unwrap().clone(); mv.power = 45;
+        let stages = StatStages::default();
+        assert_eq!(calc_base_damage_ctx(&d, &c, &actor, &stages, StatusCondition::None, &target, &stages, &mv).0, 7);
+        assert_eq!(calc_damage_ctx(&d, &c, &actor, &stages, StatusCondition::None, &target, &stages, &mv), (5, 5), "7 -> STAB 10 -> half 5");
+        target.type_ids = vec![water, dragon];
+        assert_eq!(calc_damage_ctx(&d, &c, &actor, &stages, StatusCondition::None, &target, &stages, &mv), (2, 2), "7 -> 10 -> 5 -> 2, summary remains truncated x10");
+        target.type_ids = vec![grass, bug];
+        assert_eq!(calc_damage_ctx(&d, &c, &actor, &stages, StatusCondition::None, &target, &stages, &mv), (40, 40));
+    }
+
     #[test]
     fn the_typecalc_split_leaves_the_whole_hit_alone() {
         let d = Pokedex::load();
@@ -1666,11 +1835,10 @@ mod tests {
         let (whole, whole_eff) =
             calc_damage_ctx(&d, &c, &ala, &st, StatusCondition::None, &lax, &st, &mv);
         assert_eq!(eff, whole_eff);
-        assert_eq!(whole as u32, base * eff as u32 / 10 * 15 / 10, "base × type × STAB");
+        assert_eq!(whole as u32, base * 15 / 10 * eff as u32 / 10, "base × STAB × type");
         assert!(whole > base as u16, "STAB and the matchup are the tail's");
-        // The pinch family sits after the tail in the whole hit and is not in
-        // the base half at all — a 1/3-HP attacker's split would need the
-        // power arm, which the future-attack helper supplies.
+        // Pinch abilities are already applied to power in the base half;
+        // this full-health Psychic example does not activate any of them.
         assert_eq!(
             calc_base_damage_ctx(&d, &c, &ala, &st, StatusCondition::None, &lax, &st, &mv).0,
             base,
@@ -2045,6 +2213,56 @@ mod tests {
     }
 
     #[test]
+    fn explosion_halves_raw_defense_before_stages_and_handles_zero_divisor() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        let mut actor = Mon::new(&d, "RATTATA", 10, &[]);
+        actor.attack = 50; actor.type_ids.clear(); actor.ability = None;
+        let mut target = Mon::new(&d, "RATTATA", 10, &[]); target.ability = None;
+        let stages = StatStages::default(); let mut def_stages = StatStages::default();
+        for name in ["SELF_DESTRUCT", "EXPLOSION"] {
+            let mut mv = d.move_(name).unwrap().clone(); mv.power = 100;
+            target.defense = 51;
+            assert_eq!(calc_base_damage_ctx(&d, &c, &actor, &stages, StatusCondition::None, &target, &def_stages, &mv).0, 26, "Defense 51 -> 25, then formula +2");
+            def_stages.defense = 1;
+            assert_eq!(calc_damage_ctx(&d, &c, &actor, &stages, StatusCondition::None, &target, &def_stages, &mv).0, 18, "raw 25 -> stage 37, not stage 76 -> half 38");
+            def_stages.defense = 0; target.defense = 1;
+            assert_eq!(calc_damage_ctx(&d, &c, &actor, &stages, StatusCondition::None, &target, &def_stages, &mv).0, 3, "ARM divide by zero returns 0, physical minimum 1 then +2");
+            target.defense = 3; def_stages.defense = -6;
+            assert_eq!(calc_damage_ctx(&d, &c, &actor, &stages, StatusCondition::None, &target, &def_stages, &mv).0, 3);
+            def_stages.defense = 0;
+        }
+    }
+
+    #[test]
+    fn burn_divides_base_damage_and_guts_boosts_raw_attack_before_stages() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        let mut actor = Mon::new(&d, "RATTATA", 10, &[]);
+        actor.attack = 17; actor.sp_atk = 50; actor.type_ids.clear(); actor.ability = None;
+        let mut target = Mon::new(&d, "RATTATA", 10, &[]);
+        target.defense = 5; target.sp_def = 50; target.ability = None;
+        let mut mv = d.move_("TACKLE").unwrap().clone(); mv.power = 250;
+        let mut stages = StatStages::default(); let def_stages = StatStages::default();
+        let damage = |actor: &Mon, stages: &StatStages, status, mv: &MoveData| {
+            let base = calc_base_damage_ctx(&d, &c, actor, stages, status, &target, &def_stages, mv).0;
+            assert_eq!(calc_damage_ctx(&d, &c, actor, stages, status, &target, &def_stages, mv).0 as u32, base);
+            base
+        };
+        assert_eq!(damage(&actor, &stages, StatusCondition::None, &mv), 104);
+        assert_eq!(damage(&actor, &stages, StatusCondition::Burn, &mv), 53, "102 / 2 + 2, not halving Attack 17");
+        stages.attack = -3;
+        actor.ability = Some("GUTS".into());
+        assert_eq!(damage(&actor, &stages, StatusCondition::None, &mv), 38);
+        for status in [StatusCondition::Burn, StatusCondition::Poison, StatusCondition::Paralysis,
+            StatusCondition::Sleep(2), StatusCondition::Freeze] {
+            assert_eq!(damage(&actor, &stages, status, &mv), 62, "Attack 17 -> GUTS 25 -> stage 10; burn exempt");
+        }
+        actor.held_item = Some("CHOICE_BAND".into());
+        assert_eq!(damage(&actor, &stages, StatusCondition::Burn, &mv), 86, "Choice 25 -> GUTS 37 -> stage 14");
+        let mut special = d.move_("EMBER").unwrap().clone(); special.power = 250;
+        assert_eq!(damage(&actor, &stages, StatusCondition::Burn, &special), 32, "special ignores burn and GUTS Attack");
+    }
+
+    #[test]
     fn damage_responds_to_stages_and_burn() {
         let d = Pokedex::load();
         let c = TypeChart::load();
@@ -2063,7 +2281,7 @@ mod tests {
                             &def_mon, &StatStages::default(), &scratch).0;
         assert!(lowered < neutral);
 
-        // Burn halves the (staged) physical attack.
+        // Burn halves physical base damage before the trailing +2.
         let burned =
             calc_damage_ctx(&d, &c, &atk_mon, &StatStages::default(), StatusCondition::Burn,
                             &def_mon, &StatStages::default(), &scratch).0;
@@ -2202,8 +2420,37 @@ mod tests {
         assert_eq!(move_effect(&scratch), MoveEffect::Hit);
     }
 
-    /// Pinch abilities: OVERGROW at 1/3 HP boosts Grass moves ×1.5; full
+    /// Pinch abilities: OVERGROW at 1/3 HP boosts Grass power ×1.5; full
     /// HP gets no boost. FLASH_FIRE makes its bearer immune to Fire.
+    #[test]
+    fn pinch_abilities_boost_power_before_division_and_plus_two() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let stages = StatStages::default();
+        for (ability, move_type) in [("OVERGROW", "TYPE_GRASS"), ("BLAZE", "TYPE_FIRE"),
+            ("TORRENT", "TYPE_WATER"), ("SWARM", "TYPE_BUG")] {
+            let mut actor = Mon::new(&d, "RATTATA", 10, &[]);
+            actor.attack = 50; actor.sp_atk = 50; actor.max_hp = 10; actor.type_ids.clear();
+            actor.ability = Some(ability.into());
+            let mut target = Mon::new(&d, "RATTATA", 10, &[]);
+            target.defense = 50; target.sp_def = 50; target.ability = None;
+            let mut mv = d.move_("EMBER").unwrap().clone();
+            mv.power = 35; mv.move_type = move_type.into(); mv.type_id = d.type_id(move_type).unwrap();
+            for (hp, expected) in [(4, 6), (3, 8)] {
+                actor.hp = hp;
+                assert_eq!(calc_base_damage_ctx(&d, &c, &actor, &stages, StatusCondition::None, &target, &stages, &mv).0,
+                    expected, "{ability}: power 35 -> 52 before division, then +2");
+                assert_eq!(calc_damage_ctx(&d, &c, &actor, &stages, StatusCondition::None, &target, &stages, &mv).0 as u32,
+                    expected, "no tail damage boost");
+            }
+            actor.type_ids = vec![mv.type_id];
+            assert_eq!(calc_damage_ctx(&d, &c, &actor, &stages, StatusCondition::None, &target, &stages, &mv).0, 12, "8 then STAB 12");
+            actor.type_ids.clear();
+            assert_eq!(calc_damage_ctx_with_power(&d, &c, &actor, &stages, StatusCondition::None, &target, &stages, &mv, 300).0,
+                56, "dynamic 16-bit power 300 -> 450, no 8-bit clamp");
+            mv.move_type = "TYPE_NORMAL".into(); mv.type_id = d.type_id("TYPE_NORMAL").unwrap();
+            assert_eq!(calc_damage_ctx(&d, &c, &actor, &stages, StatusCondition::None, &target, &stages, &mv).0, 6, "other type gets no boost");
+        }
+    }
+
     #[test]
     fn pinch_abilities_and_flash_fire() {
         let d = Pokedex::load();
@@ -2222,10 +2469,7 @@ mod tests {
             &d, &c, &bulb, &stages, StatusCondition::None,
             &target, &stages, &vine,
         );
-        assert!(
-            dmg_low > dmg_full && dmg_low >= dmg_full * 15 / 10 - 1,
-            "pinch boosts (full {dmg_full} low {dmg_low})"
-        );
+        assert_eq!((dmg_full, dmg_low), (21, 28), "VINE_WHIP power 35 -> 52 before base +2 and STAB");
         // FLASH_FIRE (VULPIX) blocks Fire moves outright.
         let vulpix = Mon::new(&d, "VULPIX", 15, &["EMBER"]);
         assert_eq!(vulpix.ability.as_deref(), Some("FLASH_FIRE"));

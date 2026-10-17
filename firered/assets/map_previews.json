@@ -1,0 +1,282 @@
+[
+  {
+    "map_section": "MAPSEC_VIRIDIAN_FOREST",
+    "section_id": 126,
+    "type": 1,
+    "flag": "FLAG_WORLD_MAP_VIRIDIAN_FOREST",
+    "flag_id": 2212,
+    "tiles": 138540308,
+    "tilemap": 138546584,
+    "palette": 138540244
+  },
+  {
+    "map_section": "MAPSEC_MT_MOON",
+    "section_id": 127,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_MT_MOON_1F",
+    "flag_id": 2213,
+    "tiles": 138580284,
+    "tilemap": 138586728,
+    "palette": 138580220
+  },
+  {
+    "map_section": "MAPSEC_DIGLETTS_CAVE",
+    "section_id": 131,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_DIGLETTS_CAVE_B1F",
+    "flag_id": 2217,
+    "tiles": 138635348,
+    "tilemap": 138641280,
+    "palette": 138635284
+  },
+  {
+    "map_section": "MAPSEC_ROCK_TUNNEL",
+    "section_id": 138,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_ROCK_TUNNEL_1F",
+    "flag_id": 2224,
+    "tiles": 138547632,
+    "tilemap": 138553172,
+    "palette": 138547568
+  },
+  {
+    "map_section": "MAPSEC_POKEMON_TOWER",
+    "section_id": 140,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_POKEMON_TOWER_1F",
+    "flag_id": 2226,
+    "tiles": 138569960,
+    "tilemap": 138573868,
+    "palette": 138569896
+  },
+  {
+    "map_section": "MAPSEC_KANTO_SAFARI_ZONE",
+    "section_id": 136,
+    "type": 1,
+    "flag": "FLAG_WORLD_MAP_SAFARI_ZONE_CENTER",
+    "flag_id": 2222,
+    "tiles": 138611036,
+    "tilemap": 138616428,
+    "palette": 138610972
+  },
+  {
+    "map_section": "MAPSEC_SEAFOAM_ISLANDS",
+    "section_id": 139,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_SEAFOAM_ISLANDS_1F",
+    "flag_id": 2225,
+    "tiles": 138587712,
+    "tilemap": 138593128,
+    "palette": 138587648
+  },
+  {
+    "map_section": "MAPSEC_POKEMON_MANSION",
+    "section_id": 135,
+    "type": 1,
+    "flag": "FLAG_WORLD_MAP_POKEMON_MANSION_1F",
+    "flag_id": 2221,
+    "tiles": 138562500,
+    "tilemap": 138568908,
+    "palette": 138562436
+  },
+  {
+    "map_section": "MAPSEC_ROCKET_HIDEOUT",
+    "section_id": 133,
+    "type": 1,
+    "flag": "FLAG_WORLD_MAP_ROCKET_HIDEOUT_B1F",
+    "flag_id": 2219,
+    "tiles": 138554244,
+    "tilemap": 138556252,
+    "palette": 138554180
+  },
+  {
+    "map_section": "MAPSEC_SILPH_CO",
+    "section_id": 134,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_SILPH_CO_1F",
+    "flag_id": 2220,
+    "tiles": 138574720,
+    "tilemap": 138579292,
+    "palette": 138574656
+  },
+  {
+    "map_section": "MAPSEC_KANTO_VICTORY_ROAD",
+    "section_id": 132,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_VICTORY_ROAD_1F",
+    "flag_id": 2218,
+    "tiles": 138597316,
+    "tilemap": 138603232,
+    "palette": 138597252
+  },
+  {
+    "map_section": "MAPSEC_CERULEAN_CAVE",
+    "section_id": 141,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_CERULEAN_CAVE_1F",
+    "flag_id": 2227,
+    "tiles": 138629192,
+    "tilemap": 138634264,
+    "palette": 138629128
+  },
+  {
+    "map_section": "MAPSEC_POWER_PLANT",
+    "section_id": 142,
+    "type": 1,
+    "flag": "FLAG_WORLD_MAP_POWER_PLANT",
+    "flag_id": 2228,
+    "tiles": 138556920,
+    "tilemap": 138561488,
+    "palette": 138556856
+  },
+  {
+    "map_section": "MAPSEC_MT_EMBER",
+    "section_id": 175,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_MT_EMBER_EXTERIOR",
+    "flag_id": 2230,
+    "tiles": 138604252,
+    "tilemap": 138610064,
+    "palette": 138604188
+  },
+  {
+    "map_section": "MAPSEC_ROCKET_WAREHOUSE",
+    "section_id": 178,
+    "type": 1,
+    "flag": "FLAG_WORLD_MAP_THREE_ISLAND_BERRY_FOREST",
+    "flag_id": 2231,
+    "tiles": 138594208,
+    "tilemap": 138596552,
+    "palette": 138594144
+  },
+  {
+    "map_section": "MAPSEC_MONEAN_CHAMBER",
+    "section_id": 188,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER",
+    "flag_id": 2239,
+    "tiles": 138617356,
+    "tilemap": 138622664,
+    "palette": 138617292
+  },
+  {
+    "map_section": "MAPSEC_DOTTED_HOLE",
+    "section_id": 180,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_SIX_ISLAND_DOTTED_HOLE_1F",
+    "flag_id": 2235,
+    "tiles": 138623588,
+    "tilemap": 138628292,
+    "palette": 138623524
+  },
+  {
+    "map_section": "MAPSEC_BERRY_FOREST",
+    "section_id": 176,
+    "type": 1,
+    "flag": "FLAG_WORLD_MAP_THREE_ISLAND_BERRY_FOREST",
+    "flag_id": 2231,
+    "tiles": 138648088,
+    "tilemap": 138654756,
+    "palette": 138648024
+  },
+  {
+    "map_section": "MAPSEC_ICEFALL_CAVE",
+    "section_id": 177,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_FOUR_ISLAND_ICEFALL_CAVE_ENTRANCE",
+    "flag_id": 2232,
+    "tiles": 138655812,
+    "tilemap": 138661700,
+    "palette": 138655748
+  },
+  {
+    "map_section": "MAPSEC_LOST_CAVE",
+    "section_id": 181,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_FIVE_ISLAND_LOST_CAVE_ENTRANCE",
+    "flag_id": 2236,
+    "tiles": 138642340,
+    "tilemap": 138647024,
+    "palette": 138642276
+  },
+  {
+    "map_section": "MAPSEC_ALTERING_CAVE",
+    "section_id": 183,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_SIX_ISLAND_ALTERING_CAVE",
+    "flag_id": 2238,
+    "tiles": 138662756,
+    "tilemap": 138667544,
+    "palette": 138662692
+  },
+  {
+    "map_section": "MAPSEC_PATTERN_BUSH",
+    "section_id": 182,
+    "type": 1,
+    "flag": "FLAG_WORLD_MAP_SIX_ISLAND_PATTERN_BUSH",
+    "flag_id": 2237,
+    "tiles": 138540308,
+    "tilemap": 138546584,
+    "palette": 138540244
+  },
+  {
+    "map_section": "MAPSEC_LIPTOO_CHAMBER",
+    "section_id": 189,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER",
+    "flag_id": 2239,
+    "tiles": 138617356,
+    "tilemap": 138622664,
+    "palette": 138617292
+  },
+  {
+    "map_section": "MAPSEC_WEEPTH_CHAMBER",
+    "section_id": 190,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER",
+    "flag_id": 2239,
+    "tiles": 138617356,
+    "tilemap": 138622664,
+    "palette": 138617292
+  },
+  {
+    "map_section": "MAPSEC_DILFORD_CHAMBER",
+    "section_id": 191,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER",
+    "flag_id": 2239,
+    "tiles": 138617356,
+    "tilemap": 138622664,
+    "palette": 138617292
+  },
+  {
+    "map_section": "MAPSEC_SCUFIB_CHAMBER",
+    "section_id": 192,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER",
+    "flag_id": 2239,
+    "tiles": 138617356,
+    "tilemap": 138622664,
+    "palette": 138617292
+  },
+  {
+    "map_section": "MAPSEC_RIXY_CHAMBER",
+    "section_id": 193,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER",
+    "flag_id": 2239,
+    "tiles": 138617356,
+    "tilemap": 138622664,
+    "palette": 138617292
+  },
+  {
+    "map_section": "MAPSEC_VIAPOIS_CHAMBER",
+    "section_id": 194,
+    "type": 0,
+    "flag": "FLAG_WORLD_MAP_SEVEN_ISLAND_TANOBY_RUINS_MONEAN_CHAMBER",
+    "flag_id": 2239,
+    "tiles": 138617356,
+    "tilemap": 138622664,
+    "palette": 138617292
+  }
+]

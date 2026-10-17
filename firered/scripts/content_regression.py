@@ -3363,6 +3363,249 @@ WAREHOUSE_MAZE = [
 ]
 
 
+@case("birth-island-deoxys-puzzle")
+def birth_island_deoxys_puzzle(s):
+    """Only the landing and party are fixtures: walk the eleven original
+    approaches under their caps, then capture the level-30 event mon."""
+    g = s.g
+    g.cmd(cmd="give_pokemon", species="MEWTWO", level=100, moves=["PSYCHIC"])
+    g.cmd(cmd="give_item", item="MASTER_BALL", qty=1)
+    g.cmd(cmd="warp", map="BirthIsland_Exterior", x=15, y=13)
+    g.step(20)
+    approaches = [((15, 13), "up"), ((12, 14), "left"), ((15, 9), "up"),
+                  ((19, 13), "down"), ((13, 11), "left"), ((17, 11), "right"),
+                  ((15, 13), "down"), ((12, 14), "left"), ((18, 14), "right"),
+                  ((15, 14), "down"), ((15, 11), "up")]
+    coords = [(15, 12), (11, 14), (15, 8), (19, 14), (12, 11), (18, 11),
+              (15, 14), (11, 14), (19, 14), (15, 15), (15, 10)]
+    for stage, (approach, direction) in enumerate(approaches):
+        g.nav_to(*approach)
+        g.face(direction)
+        g.tap("a")
+        if stage < 10:
+            g.step(24)
+            require(g_saved_var(g, s, "VAR_DEOXYS_INTERACTION_NUM") == stage + 1,
+                    f"stage {stage + 1} advances with actual walking steps")
+            rock = g.npc_at(*coords[stage + 1])
+            require(rock and rock["script"] == "BirthIsland_Exterior_EventScript_Triangle",
+                    "the rock moves to its original destination")
+    for _ in range(250):
+        if g.st()["mode"] == "battle":
+            break
+        g.step(8)
+    require(g.st()["mode"] == "battle", "the destruction and approach start the encounter")
+    s.observe("eleven-touch route completed through normal walking")
+    g.catch_mon(ball="MASTER_BALL", weaken=False)
+    for _ in range(600):
+        st = g.st()
+        if st.get("dtext") or st.get("script") or st.get("locked"):
+            g.tap("a")
+            g.step(8)
+        else:
+            break
+    g.save()
+    saved = json.loads(s.save.read_text())
+    deoxys = next((m for m in saved["party"] if m["species"] == "DEOXYS"), None)
+    require(deoxys and deoxys["level"] == 30 and deoxys["modern_fateful_encounter"],
+            "the actual capture preserves the level and event metadata")
+    require("FLAG_FOUGHT_DEOXYS" in saved["flags"], "capture takes the original fought branch")
+    require("FLAG_DEOXYS_FLEW_AWAY" not in saved["flags"], "capture is distinct from knocking it out")
+    s.observe("original event mon captured")
+
+
+@case("mt-ember-password-and-ruby-path")
+def mt_ember_password_and_ruby_path(s):
+    """Celio's request is the fixture. Hearing the password, fighting both
+    digging grunts, their departure and entering the cave use normal input."""
+    g = s.g
+    g.cmd(cmd="give_pokemon", species="MEWTWO", level=100, moves=["PSYCHIC"])
+    g.cmd(cmd="set_var", name="VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F", value=4)
+    g.cmd(cmd="set_var", name="VAR_MAP_SCENE_MT_EMBER_EXTERIOR", value=1)
+    g.cmd(cmd="warp", map="MtEmber_Exterior", x=38, y=44)
+    g.step(20)
+    g.face("up")
+    g.d.press("up")
+    g.step(20)
+    require(g.st().get("script") == "MtEmber_Exterior_EventScript_RocketPasswordScene",
+            "walking onto the row starts the original password scene")
+
+    def settle():
+        texts = []
+        for _ in range(3000):
+            st = g.st()
+            texts.extend(t for t in (st.get("dtext") or []) if t not in texts)
+            if g.in_battle_chain(st):
+                g.tap("a")
+                g.step(12)
+            elif st.get("dtext") or st.get("script") or st.get("locked"):
+                g.tap("a")
+                g.step(6)
+            else:
+                return " ".join(texts)
+        raise AssertionError("the Mt. Ember scene never returned the field")
+
+    require("GOLDEEN" in settle(), "the first password is actually spoken")
+    require(g_saved_var(g, s, "VAR_MAP_SCENE_MT_EMBER_EXTERIOR") == 2,
+            "the password scene finishes before recording it")
+    s.observe("first password heard through the original scene")
+    for x, tid in [(41, "TEAM_ROCKET_GRUNT_43"), (42, "TEAM_ROCKET_GRUNT_44")]:
+        g.nav_to(x, 41)
+        g.face("up")
+        g.tap("a")
+        settle()
+        g.save()
+        require(tid in json.loads(s.save.read_text())["defeated_trainers"],
+                f"{tid}'s actual battle was won")
+    require(g.npc_at(41, 40) is None and g.npc_at(42, 40) is None,
+            "both grunts depart after the second battle")
+    g.nav_to(42, 40)
+    g.face("up")
+    g.d.press("up")
+    g.step(120)
+    require(g.st()["map"] == "MtEmber_RubyPath_1F", "the cave can now be entered")
+    s.observe("both battles finished and the Ruby Path entered")
+
+
+@case("selphy-rescue-and-request")
+def selphy_rescue_and_request(s):
+    """Original Lost Cave rescue, escort home, then her original request and
+    butler reward. Setup supplies a battle-ready lead and the cave landing;
+    scene progression, battles and conversations use normal input."""
+    g = s.g
+    g.cmd(cmd="give_pokemon", species="MEWTWO", level=100, moves=["PSYCHIC"])
+    g.cmd(cmd="warp", map="FiveIsland_ResortGorgeous_House", x=4, y=5)
+    g.step(20)
+    require(g.npc_at(4, 4) is None, "entering her house cannot rescue Selphy")
+    g.save()
+    require("FLAG_HIDE_RESORT_GORGEOUS_INSIDE_SELPHY" in json.loads(s.save.read_text())["flags"],
+            "she is still lost")
+    g.cmd(cmd="warp", map="FiveIsland_LostCave_Room10", x=5, y=8)
+    g.step(20)
+    saw_battle = False
+
+    def settle(rescue=False):
+        nonlocal saw_battle
+        for _ in range(3000):
+            st = g.st()
+            if g.in_battle_chain(st):
+                saw_battle = True
+                g.tap("a")
+                g.step(12)
+            elif st.get("dtext") or st.get("script") or st.get("locked"):
+                g.tap("a")
+                g.step(6)
+            elif st["mode"] == "warp":
+                g.step(8)
+            elif not rescue or (st["map"] == "FiveIsland_ResortGorgeous"
+                                and "FLAG_HIDE_RESORT_GORGEOUS_INSIDE_SELPHY" not in st["flags"]):
+                return st
+            else:
+                g.step(8)
+        raise AssertionError("Selphy's scene never returned the field")
+
+    settle(rescue=True)
+    g.save()
+    saved = json.loads(s.save.read_text())
+    require(saw_battle and "LADY_SELPHY" in saved["defeated_trainers"], "the rescue battle was played")
+    require("FLAG_HIDE_RESORT_GORGEOUS_INSIDE_SELPHY" not in saved["flags"], "she is now home")
+    require(dict(saved["vars"]).get("VAR_MAP_SCENE_FIVE_ISLAND_RESORT_GORGEOUS") == 2,
+            "the escort and door animation finished")
+    require((g.st()["x"], g.st()["y"]) == (39, 10), "her original warp landing")
+    s.observe("Selphy rescued through battle and escorted home")
+    g.cmd(cmd="warp", map="FiveIsland_ResortGorgeous_House", x=4, y=5)
+    g.step(20)
+    require(g.npc_at(4, 4) is not None, "now she is home")
+    g.face("up")
+    g.tap("a")
+    settle()
+    g.save()
+    saved = json.loads(s.save.read_text())
+    wanted = dict(saved["vars"]).get("VAR_RESORT_GORGEOUS_REQUESTED_MON", 0)
+    require(0 < wanted < 387, "the original special sampled a seen species")
+    names = json.loads((ROOT / "assets" / "pokedex.json").read_text())["species"]
+    species = names[wanted]["name"]
+    g.cmd(cmd="give_pokemon", species=species, level=5, moves=["TACKLE"])
+    before = sum(int(slot.rpartition("x")[2]) for slot in g.st()["bag"])
+    g.face("up")
+    g.tap("a")
+    settle()
+    g.save()
+    saved = json.loads(s.save.read_text())
+    after = sum(int(slot.rpartition("x")[2]) for slot in g.st()["bag"])
+    require(after == before + 1, "the butler gave exactly one preselected reward")
+    require(dict(saved["vars"]).get("VAR_RESORT_GORGEOUS_REQUESTED_MON") == 0,
+            "the request was fulfilled")
+    g.face("up")
+    g.tap("a")
+    settle()
+    require(sum(int(slot.rpartition("x")[2]) for slot in g.st()["bag"]) == after,
+            "this visit cannot repeat the reward")
+    s.observe("original request fulfilled and butler rewarded once")
+
+
+@case("five-island-togepi-egg")
+def five_island_togepi_egg(s):
+    """Original egg gentleman scene: max friendship, party space, return
+    promise and a real unhatched gift. Save seeding supplies only the initial
+    friendship fixture; all conversations and receipt use normal inputs."""
+    g = s.g
+    g.cmd(cmd="give_pokemon", species="RATTATA", level=5, moves=["TACKLE"])
+    g.cmd(cmd="warp", map="FiveIsland_WaterLabyrinth", x=14, y=12)
+    g.step(20)
+    g.wait("control_ready", 400)
+
+    def friendship_fixture(value):
+        nonlocal g
+        g.save()
+        saved = json.loads(s.save.read_text())
+        s.stop_game()
+        saved["party"][0]["friendship"] = value
+        s.save.write_text(json.dumps(saved))
+        s.boot(reload=True)
+        g = s.g
+
+    def talk():
+        g.face("up")
+        g.tap("a")
+        for _ in range(600):
+            st = g.st()
+            if st.get("dtext") or st.get("script") or st.get("locked"):
+                g.tap("a")
+                g.step(6)
+            else:
+                return st
+        raise AssertionError("the egg gentleman's scene never ended")
+
+    friendship_fixture(254)
+    talk()
+    require("FLAG_GOT_TOGEPI_EGG" not in g.st()["flags"], "254 friendship cannot receive the egg")
+    friendship_fixture(255)
+    while len(g.st()["party"]) < 6:
+        g.cmd(cmd="give_pokemon", species="RATTATA", level=5, moves=["TACKLE"])
+    talk()
+    require("FLAG_NO_ROOM_FOR_TOGEPI_EGG" in g.st()["flags"], "full party records the return promise")
+    g.save()
+    saved = json.loads(s.save.read_text())
+    s.stop_game()
+    saved["party"] = saved["party"][:1]
+    saved["party"][0]["friendship"] = 0  # returning does not recheck friendship
+    s.save.write_text(json.dumps(saved))
+    s.boot(reload=True)
+    g = s.g
+    talk()
+    g.save()
+    saved = json.loads(s.save.read_text())
+    eggs = [m for m in saved["party"] if m["species"] == "TOGEPI"]
+    require(len(eggs) == 1 and eggs[0]["is_egg"], "the gift is a real TOGEPI egg")
+    require(eggs[0]["met_level"] == 0 and eggs[0]["language"] == 1, "original CreateEgg metadata")
+    require("TOGEPI" not in saved["dex_caught"], "the egg does not register as caught")
+    talk()
+    g.save()
+    saved = json.loads(s.save.read_text())
+    require(sum(m["species"] == "TOGEPI" for m in saved["party"]) == 1, "the gift cannot repeat")
+    s.observe("original friendship and room gates, then a single saved TOGEPI egg")
+
+
 @case("m35-sapphire-and-machine")
 def m35_sapphire_and_machine(s):
     """M1089: the post-game's second gem — DOTTED HOLE's SAPPHIRE, GIDEON's
@@ -3403,29 +3646,21 @@ def m35_sapphire_and_machine(s):
         machine scene, and ends on `special SetPostgameFlags` +
         `FLAG_SYS_CAN_LINK_WITH_RS` + `FLAG_HIDE_CERULEAN_CAVE_GUARD` +
         `FLAG_HIDE_LORELEI_IN_HER_HOUSE` + the scene var 6 + `special
-        InitRoamer` (the beast: RAIKOU for this save's CHARIZARD starter).
+        InitRoamer` (the beast follows VAR_STARTER_MON; CHARMANDER means SUICUNE).
       * **The payoff**: Cerulean City's cave mouth — the walk that M1087's
         `cerulean-cave-guard` case cannot make until this flag is up.
 
     Documented setup, and where the port is not the cartridge yet (M1089's
     notes carry these):
 
-      * `FLAG_HIDE_RUIN_VALLEY_SCIENTIST` is raised by **walking the icefall
-        chamber**, the port's own `hidden_on_entry` rule now does it exactly
-        where the ROM's scene does (`FourIsland_IcefallCave_Back/scripts.inc:84`,
-        right beside `FLAG_HIDE_LORELEI_IN_HER_HOUSE`, which the port's
-        `revealed_on_entry` already mirrored): the scientist stands on (24,25),
-        the braille door's only approach tile, so this step is what makes the
-        door reachable at all.
-      * the door's own scene is the port's hand-written branch (game.rs:82578):
-        it folds the ROM's `…_EventScript_DottedHoleDoor` (the YES/NO ask and
-        the `braillemessage Braille_Text_Cut` page) and the CUT **field move**
-        that follows it into one A press, so the case pins the gate (CUT) and
-        the flag it raises rather than that scene's boxes.
-      * the SAPPHIRE count is read as "the chain's own", not the cartridge's
-        one: the port's hand-written Gideon block (game.rs:79427-79441) adds a
-        gem *and* the data-driven `…_DefeatedGideon` gives one, so the bag
-        carries two where the ROM's `giveitem` leaves one.
+      * The Icefall chamber is entered at its approach tile; ordinary walking
+        starts Lorelei's original poacher scene and TRAINER_TEAM_ROCKET_GRUNT_45.
+        Only the last dialogue after the battle and departures may set
+        FLAG_HIDE_RUIN_VALLEY_SCIENTIST and reveal Lorelei at home.
+      * The door runs its original YES/NO and braille page; the badge-gated
+        CUT action is selected separately from the cutter's party menu.
+      * GIDEON gives exactly one SAPPHIRE through his original defeat script.
+
 
     Everything else is real input: sixty-odd maze steps, the fights, and
     CELIO's boxes."""
@@ -3437,12 +3672,10 @@ def m35_sapphire_and_machine(s):
     # party that *cannot* cut it first.
     g.cmd(cmd="give_pokemon", species="MEWTWO", level=100,
           moves=["PSYCHIC", "ICE_BEAM", "THUNDERBOLT", "FLAMETHROWER"])
-    # …and the scientist's own departure is the chamber's, walked rather than
-    # set (game.rs's `hidden_on_entry`; M1089's G2 was exactly this missing).
-    g.cmd(cmd="warp", map="FourIsland_IcefallCave_Back", x=20, y=10)
+    g.cmd(cmd="warp", map="FourIsland_IcefallCave_Back", x=12, y=19)
     g.step(16)
-    require("FLAG_HIDE_RUIN_VALLEY_SCIENTIST" in g.st()["flags"],
-            "the icefall chamber's own line raises the scientist's flag")
+    require("FLAG_HIDE_RUIN_VALLEY_SCIENTIST" not in g.st()["flags"],
+            "entering the chamber must not skip Lorelei's scene")
     g.cmd(cmd="set_var", name="VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F",
           value=5)
 
@@ -3459,11 +3692,12 @@ def m35_sapphire_and_machine(s):
                 g.d.press("b")
                 g.step(6)
                 continue
-            if st.get("script") or st.get("locked"):
-                g.step(6)
-                continue
             if g.in_battle_chain(st):
                 fight()
+                continue
+            if st.get("script") or st.get("locked"):
+                g.tap("a")  # waitbuttonpress may have no dialogue box
+                g.step(6)
                 continue
             return st
         raise AssertionError(f"the field never came back: {g.pos()}")
@@ -3497,6 +3731,16 @@ def m35_sapphire_and_machine(s):
                 if mode != "credits":
                     g.wait("control_ready", 600, must=False)
                 return
+
+    # Walk the scene trigger, play its battle and finish the rocket exits.
+    g.nav_to(12, 18)
+    settle()
+    st = g.st()
+    g.save()
+    require("TEAM_ROCKET_GRUNT_45" in json.loads(s.save.read_text()).get("defeated_trainers", []),
+            "the poacher battle was played")
+    require("FLAG_HIDE_RUIN_VALLEY_SCIENTIST" in st["flags"], "the scene's final line unlocks Ruin Valley")
+    require(dict(json.loads(s.save.read_text()).get("vars", [])).get("VAR_MAP_SCENE_ICEFALL_CAVE_BACK") == 1, "Lorelei's scene finished")
 
     def walk_to(x, y, tries=90, avoid_grass=False):
         """The port's own planner, for the stretches that are plain floor."""
@@ -3583,12 +3827,7 @@ def m35_sapphire_and_machine(s):
             "the setup's own flag cleared the door's approach tile")
 
     def knock_on_the_door(budget=900):
-        """Stand on the door's only approach tile, face it and press A; page
-        whatever box comes back.  (The braille door's own scene: the port runs
-        it as one hand-written branch — the CUT gate, the cut's flag and the
-        `setmetatable` are its work, where the cartridge shows
-        `…_EventScript_DottedHoleDoor`'s YES/NO + `braillemessage Braille_Text_
-        Cut` page and waits for the CUT field move; M1089's §遗留 has it.)"""
+        """Examine the door's dots through its original YES/NO and braille scene."""
         walk_to(24, 25)
         g.face("up")
         g.d.press("a")
@@ -3608,7 +3847,10 @@ def m35_sapphire_and_machine(s):
                 continue
             if st["mode"] == "overworld" and not st.get("script") and not st.get("locked"):
                 break
+            if st.get("script") or st.get("locked"):
+                g.tap("a")
             g.step(6)
+        require(not st.get("script") and not st.get("locked"), "door scene did not finish")
         return " ".join(" ".join(texts).split()), st
 
     # ①a the gate is CUT: the party that does not know it gets the refusal and
@@ -3616,7 +3858,7 @@ def m35_sapphire_and_machine(s):
     door_text, _ = knock_on_the_door()
     g.save()
     saved = json.loads(s.save.read_text())
-    require("ruin_braille_cut" not in saved.get("story_flags", []),
+    require("FLAG_USED_CUT_ON_RUIN_VALLEY_BRAILLE" not in g.st()["flags"],
             f"the door cannot open without CUT: {door_text[:200]!r}")
     for _ in range(8):
         if g.st()["map"] != "SixIsland_RuinValley":
@@ -3632,12 +3874,18 @@ def m35_sapphire_and_machine(s):
     # is a fighter and a cutter).
     g.cmd(cmd="give_pokemon", species="SENTRET", level=5, moves=["CUT"])
     door_text, _ = knock_on_the_door()
-    g.save()
-    require("ruin_braille_cut"
-            in json.loads(s.save.read_text()).get("story_flags", []),
-            f"the door is cut (`FLAG_USED_CUT_ON_RUIN_VALLEY_BRAILLE`): "
-            f"{door_text[:200]!r}")
-    s.observe("the braille door cut open by a party that knows CUT")
+    require("FLAG_USED_CUT_ON_RUIN_VALLEY_BRAILLE" not in g.st()["flags"],
+            "examining the dots never cuts the door, even with CUT in the party")
+    g.cmd(cmd="set_flag", name="FLAG_BADGE02_GET", value=True)
+    g.party_lead(1)
+    g.face("up")
+    pick_field_move(g, "CUT")
+    g.step(240)
+    g.wait("control_ready", 400)
+    require("FLAG_USED_CUT_ON_RUIN_VALLEY_BRAILLE" in g.st()["flags"],
+            "the CUT field move opens the door after its show-mon effect")
+    g.party_lead(1)  # restore the fighter for the warehouse
+    s.observe("the original braille scene followed by the party-menu CUT action")
 
     for _ in range(20):
         if g.st()["map"] == "SixIsland_DottedHole_1F":
@@ -3693,8 +3941,8 @@ def m35_sapphire_and_machine(s):
     require(s.qty("SAPPHIRE") == 0, "the gem never reaches the bag")
     g.save()
     saved = json.loads(s.save.read_text())
-    for flag in ("sapphire_stolen", "learned_warehouse_password"):
-        require(flag in saved.get("story_flags", []),
+    for flag in ("FLAG_HIDE_SAPPHIRE", "FLAG_LEARNED_YES_NAH_CHANSEY"):
+        require(flag in saved.get("flags", []),
                 f"the scene's own write: {flag}")
     require(not any(n.get("script") == "SixIsland_DottedHole_SapphireRoom_"
                     "EventScript_Sapphire" for n in g.d.npcs()),
@@ -3780,13 +4028,7 @@ def m35_sapphire_and_machine(s):
     require("FLAG_RECOVERED_SAPPHIRE" in st["flags"],
             "`…_EventScript_DefeatedGideon`'s own `setflag "
             "FLAG_RECOVERED_SAPPHIRE`")
-    # The gem's own count is the one place the port is not the cartridge yet:
-    # `giveitem ITEM_SAPPHIRE` (the compiled defeat scene) *and* the port's
-    # hand-written block (game.rs:79427-79441) both hand one over, so the bag
-    # reads two where the ROM's `giveitem` leaves one.  M1089's §遗留 has it
-    # (G4); the count here is the chain's own, and the hand-over below is read
-    # as the delta its own `removeitem` makes.
-    require(s.qty("SAPPHIRE") >= 1, "the SAPPHIRE is the bag's now")
+    require(s.qty("SAPPHIRE") == 1, "GIDEON gives one SAPPHIRE, once")
     s.observe("GIDEON down, the SAPPHIRE in the bag")
 
     # ── ⑥ CELIO and the Network Machine ────────────────────────────────

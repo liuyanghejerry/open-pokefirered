@@ -83,7 +83,7 @@ fn create(path: PathBuf, mode: u32) -> Option<Engine> {
                     let mut input = InputState::new();
                     ready_tx.send(()).map_err(|e| e.to_string())?;
                     while let Ok(req) = receiver.recv() {
-                        input.set_from_bitmask(req.mask);
+                        input.set_from_bitmask(u16::from(req.mask));
                         game.update(&input);
                         input.begin_frame();
                         game.draw(&mut fb);

@@ -1,0 +1,22 @@
+# Minimize 标记、闪避提升与 Stomp 倍率
+
+2026-10-13，证据 assets/recreation-minimize-volatile/。原BattleScript_EffectMinimize先attackcanceler/setminimize，再Evasion+1、attackstring/PP/StatUp；Cmd_setminimize仅在HITMARKER_OBEYS时设置STATUS3_MINIMIZED，即便能力已满也保留标记。原EffectStomp仅当目标有该标记才设置sDMG_MULTIPLIER2，Cmd_damagecalc在crit与该script multiplier阶段相乘，没有命中绕过或后世对BodySlam等的加成。
+
+新增DoubleBattler.minimized，switch_in默认false，濒死命名清理显式清false；Haze只清能力不清标记，BatonPass原status3 mask不包含Minimized，不传给接收者。新动作重置服从上下文，RandomMove不服从保留false，内部called/rebound/obedience_checked路径继承它，使Cmd_setminimize条件适用于被调用招式。测试为受控服从上下文及已有正常动作规则，尚不证明全部原CPU不服从/调用链组合。
+
+正常live Minimize接入单能力precommit控制器，Text结束时Evasion+1、后续招式/GeneralStats/64wait保持新值，cap6标记仍设置但跳过两个movie并pause32/上限提示。**AnimTask_Minimize实际缩小/三轮复制残影仍是既有fallback，没有在此验收为原动画**；下一阶段需要移植battle_anim_effects_2.c:2033–2170的matrix/clone/lifetime/priority/y-offset控制器。
+
+专项发现共享move_effect把EFFECT_MINIMIZE与DEFENSE_CURL/SCREENS合并映射Defense+1，导致nonlive Minimize闪避未改变。共享data映射拆为Evasion+1，修正单打/双打的能力值映射；单打Minimized标记/Stomp特殊处理尚未移植，不能据此称两引擎该机制完成；DEFENSE_CURL/SCREENS原分支保持。初次专项被此错误否定，失败日志保留，修正后3test通过0失败24.16s。既有12单项moves×4roles×4旧值192组合通过0失败16.31s。
+
+专项覆盖4roles×未满/满值的marker与live controller、called non-obey继承false仍提升Evasion/普通下一动作重置true、Haze保留、Baton/普通switch/faint不保留；Stomp/BodySlam×4roles×32seeds=256组伤害/RNG对照，marked Stomp原base100与unmarked base200经同一原后续流水线一致，BodySlam无倍率，RNG state/calls完全相同。未为Stomp加入必中，不绕开原match阶段accuracy/evasion、Protection/Substitute/type gates。
+
+源Minimize/Stomp脚本与Cmd_setminimize逐字摘录/hash、Baton status3 mask与damagecalc源码审计保留。完整回归、存档副本实机和验证记录见下方最终验收。还需实际Minimize图形、原CPU全部命中/服从组合、其它状态controller、完整moveend/items、自然剧情活动及所有平台；完整复刻goal未完成。无提交/合并/发布/原档修改。
+
+
+最终完整监督2050106/子2050112 exit0：2642通过/0失败/11忽略264.97s（监督265.48s），23源码/素材/fixture/提取工具hash当前一致。Linux build31.50s/Web wasm check44.27s通过。没有用回归通过覆盖Minimize图形占位的事实。
+
+独立原v57存档正常Twins菜单：Minimized/obeyed在Text前已true，Evasion在Text后0→1；GeneralEvasion原arg21→stat4，正常alpha峰10、64callbacks/62drawn mask观察，typed EVASION/rose提示65callbacks（wait64加交接）。HP177/47、actorPP9/partnerPP40保持。move127观察仅是当前fallback+脚本声音/gates运行，未验收为原縮小/复制残影时长。原checkpoint SHA2569561a58ad406daa469795c39b7ed226a94b4b22184bce7fc0470a86ac87aa120未变，native driver2067239正常结束，binary 72128f17bd52e7dca55785628f9c38248e5cdb81b77fb79236f8ec1520891f22。
+
+10色带采样帧每26880field pixels（2147mask pixels）从原Charizard/Oddish PNG、back coordinates、stat tilemap/gfx/stat6.pal独立复算，mask内外和更前伙伴区域全零差异；实际查看alpha10及恢复后的EVASION提示。456个单帧协议步进LCG/rng_calls一致，只一次VBlank draw，无额外状态数据Random。比较采用既有mGBA32位混色域，不宣称原GBA硬件RGB555/ARM绝对帧或整个GPU。
+
+source.diff/acceptance、原脚本/标记源码摘录与hash、初次失败与修正专项日志、完整/build日志、native协议PNG和pixel/RNG检查保存。新共享data映射修正单打能力数值，单打marker/Stomp与实际Minimize动画尚未完成，下一阶段继续这些缺口及其它状态控制器/剧情活动平台验证。完整复刻goal仍活动，无提交/合并/部署/原档修改。

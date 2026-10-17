@@ -5,6 +5,8 @@
 use serde::Deserialize;
 
 const POKEDEX_JSON: &str = include_str!("../../../assets/pokedex.json");
+#[path = "species_numbers.rs"]
+pub mod species_numbers;
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct SpeciesData {
@@ -162,6 +164,7 @@ fn default_true() -> bool {
 }
 
 /// Full imported dataset (species by name, moves by name, type name -> id).
+#[derive(Clone)]
 pub struct Pokedex {
     preview_held_items:std::sync::Arc<crate::studio_items::PreviewHeldItems>,
     preview_items:Option<std::sync::Arc<crate::ItemDb>>,
@@ -243,8 +246,36 @@ impl Pokedex {
     pub fn preview_species_names(&self)->Vec<String>{self.presentations.keys().cloned().collect()}
     pub fn species_label<'a>(&'a self,name:&'a str)->&'a str{self.presentations.get(name).and_then(|p|p.display_name.as_deref()).unwrap_or_else(||species_display_name(name))}
 
+    /// Original National number for an imported statistics record (including
+    /// NONE at 0). Hoenn's imported vector uses native order, not National
+    /// order. Egg, old Unown placeholders and graphics forms have no imported
+    /// statistics record, so this method does not promote them to normal mons.
     pub fn national_no(&self, name: &str) -> Option<u16> {
-        self.species.iter().position(|s| s.name == name).map(|i| i as u16)
+        // Retired authored records keep their reserved numeric identity.
+        self.species.iter().find(|species| species.name == name)?;
+        match species_numbers::native_species_id(name) {
+            Some(id) => species_numbers::native_to_national(id),
+            None => self.species.iter().position(|s| s.name == name).and_then(|i| u16::try_from(i).ok()),
+        }
+    }
+
+    /// Original SPECIES_* constant, including Egg/old Unown/graphics forms.
+    /// A successful constant lookup alone does not imply imported statistics.
+    pub fn native_species_id(&self, name: &str) -> Option<u16> {
+        species_numbers::native_species_id(name)
+    }
+
+    /// Original native constant label, without the SPECIES_ prefix.
+    pub fn native_species_name(&self, species: u16) -> Option<&'static str> {
+        species_numbers::native_species_name(species)
+    }
+
+    /// Statistics species by National number. Rejects old Unown placeholder
+    /// indices as well as Egg/forms, which have no imported normal mon stats.
+    pub fn national_species_name(&self, national: u16) -> Option<&'static str> {
+        let name = species_numbers::national_species_name(national)?;
+        self.species(name)?;
+        Some(name)
     }
 
     /// CanMonLearnTMHM (pokemon.c:5722): the species' 64-bit learnset
@@ -371,15 +402,23 @@ impl Pokedex {
 /// are the `SPECIES_*` constants (`NIDORAN_F` / `NIDORAN_M`), so the draw path
 /// maps them back. `UpdateNickInHealthbox` skips the *separate* gender symbol
 /// when the nickname is one of these two names (battle_interface.c:1503), so a
-/// box prints the glyph exactly once.
+/// box prints the glyph exactly once. The same original table also preserves
+/// the punctuation in FARFETCH'D, MR. MIME and HO-OH instead of their keys.
 pub fn species_display_name(species: &str) -> &str {
     if let Some(label)=crate::studio_species::display_name(species) { return label; }
     match species {
         "NIDORAN_M" => "NIDORAN♂",
         "NIDORAN_F" => "NIDORAN♀",
+        "FARFETCHD" => "FARFETCH'D",
+        "MR_MIME" => "MR. MIME",
+        "HO_OH" => "HO-OH",
         other => other,
     }
 }
+
+#[cfg(test)]
+#[path = "../../../../assets/recreation-navel-rock/drafts/species-display-names-next-001/names_data_original_001.rs"]
+mod original_species_display_names_001;
 
 /// `GetGenderFromSpeciesAndPersonality` (pokemon.c:2733) against the cached
 /// species table — the draw path cannot afford a full `Pokedex::load()`.
@@ -479,6 +518,14 @@ pub struct Mon {
     /// Old saves without the field load as false.
     #[serde(default)]
     pub shiny: bool,
+    /// Raw MON_DATA_MARKINGS byte. The PC editor uses its four low bits;
+    /// save/clone preserve the complete byte, including imported high bits.
+    #[serde(default)]
+    pub markings: u8,
+    /// Raw MON_DATA_POKERUS byte. FireRed retains received data but its
+    /// random infection, time update and spread functions are empty stubs.
+    #[serde(default)]
+    pub pokerus: u8,
     /// Active ability (first non-NONE slot; "NONE" when absent). Old saves
     /// without the field load as None.
     #[serde(default)]
@@ -490,6 +537,10 @@ pub struct Mon {
     /// Held item (hold-items simplified: only auto-berries are wired).
     #[serde(default)]
     pub held_item: Option<String>,
+    /// Original MON_DATA_POKEBALL item ID (1..12 for the twelve Gen III balls).
+    /// Legacy JSON omitted it; those mons retain the historical Poké Ball.
+    #[serde(default = "default_mon_pokeball", skip_serializing_if = "is_default_mon_pokeball")]
+    pub pokeball: u8,
     /// The Champion Ribbon (`MON_DATA_CHAMPION_RIBBON`): every healthy party
     /// mon gets one the moment the player enters the Hall of Fame
     /// (`EnterHallOfFame`, src/post_battle_event_funcs.c:33-52). Old saves
@@ -537,6 +588,21 @@ pub struct Mon {
     /// constructor builds leave it that way.
     #[serde(default)]
     pub nickname: String,
+    /// MON_DATA_LANGUAGE. Old saves belong to the English game (2).
+    #[serde(default = "default_mon_language")]
+    pub language: u8,
+    /// MON_DATA_MODERN_FATEFUL_ENCOUNTER, set by CreateEventMon.
+    #[serde(default)]
+    pub modern_fateful_encounter: bool,
+    /// MON_DATA_MET_GAME. Legacy saves belong to this FireRed runtime.
+    #[serde(default = "default_mon_met_game")]
+    pub met_game: u8,
+    /// Raw MON_DATA_MET_LOCATION when known; legacy readable labels remain.
+    #[serde(default)]
+    pub met_location: Option<u8>,
+    /// Explicit original bad-egg marker; no GBA checksum inference from JSON.
+    #[serde(default)]
+    pub is_bad_egg: bool,
     /// Where the mon was met (decomp MON_DATA_MET_LOCATION) — the summary's
     /// trainer memo prints it as a place name plus the level met
     /// (MON_DATA_MET_LEVEL). Empty/0 on constructor builds.
@@ -544,9 +610,6 @@ pub struct Mon {
     pub met_place: String,
     #[serde(default)]
     pub met_level: u8,
-    /// Native MON_DATA_MODERN_FATEFUL_ENCOUNTER; absent in older saves.
-    #[serde(default)]
-    pub modern_fateful_encounter: bool,
     /// Item identity of the capture ball. Old saves default to a Poke Ball.
     #[serde(default = "default_capture_ball")]
     pub capture_ball: String,
@@ -579,21 +642,31 @@ pub struct Mon {
     /// at build time; old saves load as HARDY.
     #[serde(default)]
     pub nature: u8,
-    /// MAIL (decomp MON_DATA_MAIL + `gSaveBlock1Ptr->mail[id]`): the nine
-    /// easy-chat words the mail's message spells out, in slot order. None =
-    /// the mon holds no mail (MON_DATA_MAIL 0xFF). The stationery itself is
-    /// the mon's held item (`ItemIsMail`). Old saves load as None.
+    /// Raw MON_DATA_MAIL reference, independent of legacy inline words.
+    /// None means a legacy save did not retain this identity; Some(0xFF)
+    /// explicitly means native no-mail. Other raw bytes are preserved even
+    /// when out of bank range, so the owner can report invalid references.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mail_id: Option<u8>,
+    /// Unresolved legacy inline mail, retained without guessing sender,
+    /// trainer ID, native Easy Chat IDs or a bank slot. It may coexist with
+    /// a known native reference and is never implicitly erased on load/save.
     #[serde(default)]
     pub mail: Option<MonMail>,
 }
 
-/// One written MAIL (decomp `struct Mail`'s `words[]`): the nine easy-chat
-/// words, as the strings the read screen prints. A freshly given mail starts
-/// empty — the port has no EASY CHAT writer yet (`DoEasyChatScreen`), so
-/// `words` stays empty until something writes it (docs/regression-m506).
+/// Legacy text-only mail. Spelling cannot recover sender identity or
+/// distinguish duplicate native Easy Chat words. Preserve every position,
+/// including empty/unknown strings and excess legacy entries, until an
+/// explicit migration can account for them.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub struct MonMail {
     pub words: Vec<String>,
+    /// Identity retained by explicit editor selections. None at a position
+    /// means its legacy spelling has not been resolved; never infer an ID
+    /// from text because native Easy Chat includes duplicate spellings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub native_word_hints: Option<[Option<u16>; 9]>,
 }
 
 impl MonMail {
@@ -601,14 +674,33 @@ impl MonMail {
     /// one on the last (`sLayout_5x2`).
     pub const WORDS: usize = 9;
 
+    /// Retain unresolved legacy content verbatim. The native writer validates
+    /// its own nine-ID shape; this constructor must not discard legacy extras.
     pub fn new(words: Vec<String>) -> Self {
-        let mut words = words;
-        words.truncate(Self::WORDS);
-        Self { words }
+        Self { words, native_word_hints: None }
     }
 }
 
+fn default_mon_language() -> u8 { 2 }
+
+#[cfg(test)]
+#[path = "../../../../assets/recreation-storage-roundtrip/tests/data-mon-ball-tests.rs"]
+mod storage_roundtrip_mon_ball_tests;
+fn default_mon_met_game() -> u8 { crate::summary_egg::VERSION_FIRE_RED }
+fn default_mon_pokeball() -> u8 { 4 }
+fn is_default_mon_pokeball(value: &u8) -> bool { *value == default_mon_pokeball() }
+
 impl Mon {
+    /// CheckPartyPokerus(mon, 0): the low nibble distinguishes active PKRS.
+    pub fn pokerus_active(&self) -> bool {
+        self.pokerus & 0x0f != 0
+    }
+
+    /// CheckPartyHasHadPokerus(mon, 0): active and cured data both qualify.
+    pub fn had_pokerus(&self) -> bool {
+        self.pokerus != 0
+    }
+
     /// The mon's gender as the game derives it (`GetGenderFromSpeciesAndPersonality`,
     /// pokemon.c:2733): the species' gender ratio picks the fixed cases
     /// (MON_MALE 0 / MON_FEMALE 254 / MON_GENDERLESS 255) and otherwise the
@@ -620,19 +712,42 @@ impl Mon {
         gender_of(&self.species, self.personality)
     }
 
-    /// The name the game prints (`GetMonNickname`, pokemon.c): the nickname
-    /// when the mon has one, else the species name. Every message that names
-    /// a mon ("Go! X!", "X used …", the summary's name row) goes through
-    /// this.
+    /// MON_DATA_NICKNAME: bad and normal eggs override the stored nickname
+    /// before the language branch. CreateEgg's raw Japanese name is retained
+    /// in the save, while the English game prints EGG (or Bad EGG).
     pub fn display_name(&self) -> &str {
-        if self.nickname.is_empty() {
-            if let Some(p)=self.presentation.as_ref().filter(|p|p.species==self.species){
-                return p.display_name.as_deref().unwrap_or(match self.species.as_str(){"NIDORAN_M"=>"NIDORAN♂","NIDORAN_F"=>"NIDORAN♀",other=>other});
+        if self.is_bad_egg {
+            "Bad EGG"
+        } else if self.is_egg {
+            "EGG"
+        } else if self.nickname.is_empty() {
+            if let Some(p)=self.presentation.as_ref().filter(|p|p.species==self.species) {
+                return p.display_name.as_deref().unwrap_or_else(|| species_display_name(&self.species));
             }
             species_display_name(&self.species)
         } else {
             &self.nickname
         }
+    }
+
+    /// SUMMARY explicitly forces its screen's isEgg when isBadEgg is set.
+    /// This does not replace the raw MON_DATA_IS_EGG branch used by party.
+    pub fn summary_is_egg(&self) -> bool {
+        self.is_egg || self.is_bad_egg
+    }
+
+    /// MON_DATA_SPECIES (pokemon.c:3083): Bad Egg masks the stored species,
+    /// while an ordinary Egg still returns its underlying species here.
+    pub fn species_data(&self) -> &str {
+        if self.is_bad_egg { "EGG" } else { &self.species }
+    }
+
+    /// MON_DATA_SPECIES_OR_EGG preserves SPECIES_NONE, otherwise egg or bad
+    /// flags select the generic egg icon instead of the underlying species.
+    pub fn species_or_egg(&self) -> &str {
+        if !self.species.is_empty() && self.species != "NONE" && self.summary_is_egg() {
+            "EGG"
+        } else { &self.species }
     }
 
     /// [`Self::gender`] against an already-loaded table (kept for callers
@@ -696,7 +811,12 @@ impl Mon {
             preview_held_items:dex.preview_held_items.clone(),
             ot_name: String::new(),
             nickname: String::new(),
+            language: 2,
             modern_fateful_encounter: false,
+            met_game: default_mon_met_game(),
+            pokeball: default_mon_pokeball(),
+            met_location: None,
+            is_bad_egg: false,
             met_place: String::new(),
             met_level: 0,
             capture_ball: default_capture_ball(),
@@ -721,6 +841,8 @@ impl Mon {
                 .exp_for_level(&s.name, level),
             known_moves: moves.iter().map(|n| n.to_string()).collect(),
             shiny: false,
+            markings: 0,
+            pokerus: 0,
             ability: s.abilities.iter().find(|a| a.as_str() != "NONE").cloned(),
             female: if s.gender_ratio == 255 {
                 None
@@ -739,6 +861,7 @@ impl Mon {
             evs: [0; 6],
             nature,
             mail: None,
+            mail_id: Some(crate::native_mail::NO_MAIL),
         }
     }
 
@@ -798,6 +921,16 @@ impl Mon {
         (v >> 16) ^ (v & 0xFFFF)
     }
 
+    /// Forget a move and shift its PP Up bonuses with the remaining slots
+    /// (MoveDeleterForgetMove / ShiftMoveSlot in the original).
+    pub fn remove_move_slot(&mut self, slot: usize) -> Option<(String, u8)> {
+        if slot >= self.moves.len() || slot >= self.pp_ups.len() { return None; }
+        let removed = self.moves.remove(slot);
+        self.pp_ups[slot..].rotate_left(1);
+        self.pp_ups[3] = 0;
+        Some(removed)
+    }
+
     pub fn is_fainted(&self) -> bool {
         self.hp == 0
     }
@@ -843,6 +976,18 @@ mod tests {
         assert_eq!(dex.all_moves().nth(index+1).unwrap().name,next);
     }
 
+
+    #[test]
+    fn binary_species_ids_keep_original_unown_gap_and_egg_constant() {
+        let dex = Pokedex::shared();
+        for (name, expected) in [("CHARMANDER", 4), ("CELEBI", 251),
+            ("TREECKO", 277), ("JIRACHI", 409), ("DEOXYS", 410),
+            ("CHIMECHO", 411), ("EGG", 412)] {
+            assert_eq!(dex.native_species_id(name), Some(expected), "{name}");
+        }
+        assert_ne!(dex.national_no("DEOXYS"), dex.native_species_id("DEOXYS"));
+        assert_eq!(dex.native_species_id("NOT_A_SPECIES"), None);
+    }
 
     /// The mode-select top menu's category icons: [`mode_icon`] slices the
     /// `sTopMenuIconTiles_*` blob by name, and each slice is a whole 64x48
@@ -1144,5 +1289,66 @@ mod owned_presentation_tests {
         assert!(dex.set_species_display_name("MISSING",Some("NO".into())).is_err());assert!(dex.set_species_display_name("CHARMANDER",Some(" TOO LONG LABEL ".into())).is_err());
         let weak=std::sync::Arc::downgrade(mon.presentation.as_ref().unwrap());drop(dex);assert_eq!(mon.display_name(),"DRAFT");drop(mon);assert!(weak.upgrade().is_none());
         assert_eq!(Mon::new(Pokedex::shared(),"CHARMANDER",8,&["EMBER"]).display_name(),"CHARMANDER");
+    }
+}
+
+#[cfg(test)]
+mod raw_summary_indicator_tests {
+    use super::{Mon, Pokedex};
+
+    // Actual CheckPartyPokerus / CheckPartyHasHadPokerus outputs from the
+    // verbatim original-C numeric host, all 256 raw bytes (selection zero).
+    // Host 7a932b6e..., trace 1c938d9c...; receipt and complete host in
+    // assets/recreation-summary-indicators/oracle/raw-getters-audit.md.
+    const ACTIVE_BITS: [u8; 32] = [254, 255, 254, 255, 254, 255, 254, 255, 254, 255, 254, 255, 254, 255, 254, 255, 254, 255, 254, 255, 254, 255, 254, 255, 254, 255, 254, 255, 254, 255, 254, 255];
+    const HAD_BITS: [u8; 32] = [254, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255];
+
+    #[test]
+    fn raw_pokerus_predicates_match_original_c_for_every_byte() {
+        let dex = Pokedex::load();
+        let mut mon = Mon::new(&dex, "CHARMANDER", 5, &["SCRATCH"]);
+        for raw in 0u16..=255 {
+            mon.pokerus = raw as u8;
+            let byte = raw as usize / 8;
+            let bit = 1 << (raw % 8);
+            assert_eq!(mon.pokerus_active(), ACTIVE_BITS[byte] & bit != 0, "active {raw}");
+            assert_eq!(mon.had_pokerus(), HAD_BITS[byte] & bit != 0, "had {raw}");
+        }
+    }
+
+    #[test]
+    fn raw_indicator_bytes_survive_clone_and_json_without_truncation() {
+        let dex = Pokedex::load();
+        let mut mon = Mon::new(&dex, "CHARMANDER", 5, &["SCRATCH"]);
+        assert_eq!((mon.markings, mon.pokerus), (0, 0));
+        for raw in 0u16..=255 {
+            mon.markings = raw as u8;
+            mon.pokerus = 255 - raw as u8;
+            let cloned = mon.clone();
+            assert_eq!(cloned, mon);
+            let json = serde_json::to_string(&mon).unwrap();
+            let restored: Mon = serde_json::from_str(&json).unwrap();
+            assert_eq!(restored, mon, "byte {raw}");
+        }
+    }
+
+    #[test]
+    fn legacy_indicator_fields_default_zero_and_invalid_bytes_are_rejected() {
+        let dex = Pokedex::load();
+        let mon = Mon::new(&dex, "CHARMANDER", 5, &["SCRATCH"]);
+        let mut legacy = serde_json::to_value(&mon).unwrap();
+        for field in ["markings", "pokerus"] {
+            legacy.as_object_mut().unwrap().remove(field);
+        }
+        let restored: Mon = serde_json::from_value(legacy.clone()).unwrap();
+        assert_eq!((restored.markings, restored.pokerus), (0, 0));
+        for field in ["markings", "pokerus"] {
+            for invalid in [serde_json::json!(-1), serde_json::json!(256),
+                serde_json::json!(true), serde_json::json!("16")] {
+                let mut bad = legacy.clone();
+                bad[field] = invalid;
+                assert!(serde_json::from_value::<Mon>(bad).is_err(), "{field}");
+            }
+        }
     }
 }

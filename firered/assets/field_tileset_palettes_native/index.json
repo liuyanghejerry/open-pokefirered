@@ -1,0 +1,548 @@
+{
+  "sets": [
+    {
+      "symbol": "gTileset_General",
+      "key": "general",
+      "secondary": false,
+      "palette_symbol": "gTilesetPalettes_General",
+      "offset": 12288,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_PalletTown",
+      "key": "pallettown",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_PalletTown",
+      "offset": 18944,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_ViridianCity",
+      "key": "viridiancity",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_ViridianCity",
+      "offset": 32768,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_PewterCity",
+      "key": "pewtercity",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_PewterCity",
+      "offset": 19456,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_CeruleanCity",
+      "key": "ceruleancity",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_CeruleanCity",
+      "offset": 4608,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_LavenderTown",
+      "key": "lavendertown",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_LavenderTown",
+      "offset": 16384,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_VermilionCity",
+      "key": "vermilioncity",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_VermilionCity",
+      "offset": 31744,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_CeladonCity",
+      "key": "celadoncity",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_CeladonCity",
+      "offset": 3072,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_FuchsiaCity",
+      "key": "fuchsiacity",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_FuchsiaCity",
+      "offset": 10752,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_CinnabarIsland",
+      "key": "cinnabarisland",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_CinnabarIsland",
+      "offset": 6144,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_IndigoPlateau",
+      "key": "indigoplateau",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_IndigoPlateau",
+      "offset": 14848,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_SaffronCity",
+      "key": "saffroncity",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_SaffronCity",
+      "offset": 25088,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_Building",
+      "key": "building",
+      "secondary": false,
+      "palette_symbol": "gTilesetPalettes_Building",
+      "offset": 1024,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_Mart",
+      "key": "mart",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_Mart",
+      "offset": 16896,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_PokemonCenter",
+      "key": "pokemoncenter",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_PokemonCenter",
+      "offset": 20480,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_Cave",
+      "key": "cave",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_Cave",
+      "offset": 2560,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_Dummy1",
+      "key": "dummy1",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_Dummy1",
+      "offset": 8192,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_Museum",
+      "key": "museum",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_Museum",
+      "offset": 17920,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_CableClub",
+      "key": "cableclub",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_CableClub",
+      "offset": 2048,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_BikeShop",
+      "key": "bikeshop",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_BikeShop",
+      "offset": 512,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_GenericBuilding1",
+      "key": "genericbuilding1",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_GenericBuilding1",
+      "offset": 12800,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_Lab",
+      "key": "lab",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_Lab",
+      "offset": 15872,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_FuchsiaGym",
+      "key": "fuchsiagym",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_FuchsiaGym",
+      "offset": 11264,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_ViridianGym",
+      "key": "viridiangym",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_ViridianGym",
+      "offset": 33792,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_HoennBuilding",
+      "key": "hoennbuilding",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_HoennBuilding",
+      "offset": 14336,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_GameCorner",
+      "key": "gamecorner",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_GameCorner",
+      "offset": 11776,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_PewterGym",
+      "key": "pewtergym",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_PewterGym",
+      "offset": 19968,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_CeruleanGym",
+      "key": "ceruleangym",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_CeruleanGym",
+      "offset": 5120,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_VermilionGym",
+      "key": "vermiliongym",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_VermilionGym",
+      "offset": 32256,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_CeladonGym",
+      "key": "celadongym",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_CeladonGym",
+      "offset": 3584,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_SaffronGym",
+      "key": "saffrongym",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_SaffronGym",
+      "offset": 25600,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_CinnabarGym",
+      "key": "cinnabargym",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_CinnabarGym",
+      "offset": 5632,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_SSAnne",
+      "key": "ssanne",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_SSAnne",
+      "offset": 24064,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_Dummy2",
+      "key": "dummy2",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_Dummy2",
+      "offset": 8704,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_ViridianForest",
+      "key": "viridianforest",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_ViridianForest",
+      "offset": 33280,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_UnusedGatehouse1",
+      "key": "unusedgatehouse1",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_UnusedGatehouse1",
+      "offset": 30720,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_RockTunnel",
+      "key": "rocktunnel",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_RockTunnel",
+      "offset": 23552,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_DiglettsCave",
+      "key": "diglettscave",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_DiglettsCave",
+      "offset": 7680,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_SeafoamIslands",
+      "key": "seafoamislands",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_SeafoamIslands",
+      "offset": 27136,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_UnusedGatehouse2",
+      "key": "unusedgatehouse2",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_UnusedGatehouse2",
+      "offset": 31232,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_CeruleanCave",
+      "key": "ceruleancave",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_CeruleanCave",
+      "offset": 4096,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_DepartmentStore",
+      "key": "departmentstore",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_DepartmentStore",
+      "offset": 7168,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_GenericBuilding2",
+      "key": "genericbuilding2",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_GenericBuilding2",
+      "offset": 13312,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_PowerPlant",
+      "key": "powerplant",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_PowerPlant",
+      "offset": 22528,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_SeaCottage",
+      "key": "seacottage",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_SeaCottage",
+      "offset": 26624,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_SilphCo",
+      "key": "silphco",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_Condominiums",
+      "offset": 6656,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_UndergroundPath",
+      "key": "undergroundpath",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_UndergroundPath",
+      "offset": 30208,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_PokemonTower",
+      "key": "pokemontower",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_PokemonTower",
+      "offset": 22016,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_SafariZoneBuilding",
+      "key": "safarizonebuilding",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_SafariZoneBuilding",
+      "offset": 24576,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_PokemonMansion",
+      "key": "pokemonmansion",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_PokemonMansion",
+      "offset": 21504,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_RestaurantHotel",
+      "key": "restauranthotel",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_RestaurantHotel",
+      "offset": 23040,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_School",
+      "key": "school",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_School",
+      "offset": 26112,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_FanClubDaycare",
+      "key": "fanclubdaycare",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_FanClubDaycare",
+      "offset": 10240,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_Condominiums",
+      "key": "condominiums",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_Condominiums",
+      "offset": 6656,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_BurgledHouse",
+      "key": "burgledhouse",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_BurgledHouse",
+      "offset": 1536,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_Dummy3",
+      "key": "dummy3",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_Dummy3",
+      "offset": 9216,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_Dummy4",
+      "key": "dummy4",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_Dummy4",
+      "offset": 9728,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_MtEmber",
+      "key": "mtember",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_MtEmber",
+      "offset": 17408,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_BerryForest",
+      "key": "berryforest",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_BerryForest",
+      "offset": 0,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_NavelRock",
+      "key": "navelrock",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_NavelRock",
+      "offset": 18432,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_TanobyRuins",
+      "key": "tanobyruins",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_TanobyRuins",
+      "offset": 29184,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_SeviiIslands123",
+      "key": "seviiislands123",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_SeviiIslands123",
+      "offset": 27648,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_SeviiIslands45",
+      "key": "seviiislands45",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_SeviiIslands45",
+      "offset": 28160,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_SeviiIslands67",
+      "key": "seviiislands67",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_SeviiIslands67",
+      "offset": 28672,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_TrainerTower",
+      "key": "trainertower",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_TrainerTower",
+      "offset": 29696,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_IslandHarbor",
+      "key": "islandharbor",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_IslandHarbor",
+      "offset": 15360,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_PokemonLeague",
+      "key": "pokemonleague",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_PokemonLeague",
+      "offset": 20992,
+      "words": 256
+    },
+    {
+      "symbol": "gTileset_HallOfFame",
+      "key": "halloffame",
+      "secondary": true,
+      "palette_symbol": "gTilesetPalettes_HallOfFame",
+      "offset": 13824,
+      "words": 256
+    }
+  ]
+}

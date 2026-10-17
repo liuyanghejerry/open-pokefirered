@@ -1,0 +1,508 @@
+{
+  "status": "source_indexed_png_and_ROM_qualified_native_reference_inputs",
+  "producer_sha256": "4ee18f96244cf7922b36297a2894869973c9a96c3f811ba1d598e51e9edd998b",
+  "reference_manifest_sha256": "c755a5acfd6635dcce9b1c7c9ba1420f673eba34e3392af4595aea5891c01c87",
+  "records": [
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/frame.4bpp",
+      "source_sha256": "61f180efbd002db08d84409d5ad5051022a489eb7b66751a7db28ad25918fa1b",
+      "file": "frame.4bpp",
+      "sha256": "61f180efbd002db08d84409d5ad5051022a489eb7b66751a7db28ad25918fa1b"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/text_input_frame_orange.gbapal",
+      "source_sha256": "0fc1a22f10b925e57f6878baf503105409ab708eb6e84a2452edadcbcdc7da72",
+      "file": "text_input_frame_orange.gbapal",
+      "sha256": "0fc1a22f10b925e57f6878baf503105409ab708eb6e84a2452edadcbcdc7da72"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/text_input_frame_green.gbapal",
+      "source_sha256": "3d85b2c5ad90373f6bccc78f807b9737b7913cb004cdce8e4c0600343c48249e",
+      "file": "text_input_frame_green.gbapal",
+      "sha256": "3d85b2c5ad90373f6bccc78f807b9737b7913cb004cdce8e4c0600343c48249e"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/title_text.gbapal",
+      "source_sha256": "4529364d177d57c7ff36be6be8173d1bcc0c499030a5cb4468200eb36b94224c",
+      "file": "title_text.gbapal",
+      "sha256": "4529364d177d57c7ff36be6be8173d1bcc0c499030a5cb4468200eb36b94224c"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/text.gbapal",
+      "source_sha256": "84e0f9763578a481df2995a5bfaec52502442a9ff4a45f8c8b53503570f26185",
+      "file": "text.gbapal",
+      "sha256": "84e0f9763578a481df2995a5bfaec52502442a9ff4a45f8c8b53503570f26185"
+    },
+    {
+      "source": "/tmp/open-pokefirered-audit-reference/graphics/easy_chat/triangle_cursor.png",
+      "source_sha256": "43043000b6f25d5f6233ba84ca0e0b2c35ea7d3767d25d56933d4a6227ca4170",
+      "file": "triangle_cursor.4bpp",
+      "bytes": 32,
+      "dimensions": [
+        8,
+        8
+      ],
+      "sha256": "072dbffa98bce68565cf4f85d1a04d5a208510fc0cfc6934f4333091a9626bb8",
+      "palette_file": "triangle_cursor.gbapal",
+      "palette_sha256": "c6fff93fcdb119094cd4eb68f0a3578fdd4b1686c51cafe47caa7959ae804307"
+    },
+    {
+      "source": "/tmp/open-pokefirered-audit-reference/graphics/easy_chat/rectangle_cursor.png",
+      "source_sha256": "a728e03829440584708f8a58fb05fca49217872b5375951a70416414a47b1c96",
+      "file": "rectangle_cursor.4bpp",
+      "bytes": 4096,
+      "dimensions": [
+        64,
+        128
+      ],
+      "sha256": "a54794b6dba0634519d70a48f21f768d0fc120159017e64c1e85017829ed6944",
+      "palette_file": "rectangle_cursor.gbapal",
+      "palette_sha256": "3b334a98b932ade58abd2045d68b0ab6da5dce1434e50ec11861d120ae0b0c18"
+    },
+    {
+      "source": "/tmp/open-pokefirered-audit-reference/graphics/easy_chat/button_window.png",
+      "source_sha256": "4a6e15a2d180d602d57e2ab62ec4744fce1f25a58517de60ac71bb37e48d542e",
+      "file": "button_window.4bpp",
+      "bytes": 2048,
+      "dimensions": [
+        64,
+        64
+      ],
+      "sha256": "5aa373ba87b2a474d50f5c0b532a3399d5e489a759df6b7a1a536ac4b4ba0fa5",
+      "palette_file": "button_window.gbapal",
+      "palette_sha256": "3d85b2c5ad90373f6bccc78f807b9737b7913cb004cdce8e4c0600343c48249e"
+    },
+    {
+      "source": "/tmp/open-pokefirered-audit-reference/graphics/easy_chat/interview_frame.png",
+      "source_sha256": "5ec55e80f6efe47d7cb6e6e7ad1dcae8120cec6d52bdb28bb0aa27dc0d70f13a",
+      "file": "interview_frame.4bpp",
+      "bytes": 2048,
+      "dimensions": [
+        64,
+        64
+      ],
+      "sha256": "edb8972120dc402e7a94eb829c2302e5453289da9f42aba852c7346447ae5b5e",
+      "palette_file": "interview_frame.gbapal",
+      "palette_sha256": "3e489ef30acedad7201e0f9a9b3e23bff0e2ecfd2bd757e45b8fd91761ade339"
+    },
+    {
+      "source": "/tmp/open-pokefirered-audit-reference/graphics/easy_chat/mode.png",
+      "source_sha256": "4e8bd288c40eec25a9eeb0594bb0414c7ffe524af63fe939bdaefd280d7bd1f8",
+      "file": "mode.4bpp",
+      "bytes": 4096,
+      "dimensions": [
+        64,
+        128
+      ],
+      "sha256": "69320c0170630110265c943dc8fdbf7142804fd8e73b76ee6f9a7acc0f8c7e72",
+      "palette_file": "mode.gbapal",
+      "palette_sha256": "3d85b2c5ad90373f6bccc78f807b9737b7913cb004cdce8e4c0600343c48249e"
+    },
+    {
+      "source": "/tmp/open-pokefirered-audit-reference/graphics/easy_chat/scroll_indicator.png",
+      "source_sha256": "a61c10ecc92304aea2a01c6fd1d254275004810ba8d59d2f0332083201bb2efd",
+      "file": "scroll_indicator.4bpp",
+      "bytes": 256,
+      "dimensions": [
+        16,
+        32
+      ],
+      "sha256": "b4ed13158d7d49ab50503026bc2357777de34fb98d2c57091a98814e5cb6e64f",
+      "palette_file": "scroll_indicator.gbapal",
+      "palette_sha256": "3d85b2c5ad90373f6bccc78f807b9737b7913cb004cdce8e4c0600343c48249e"
+    },
+    {
+      "source": "/tmp/open-pokefirered-audit-reference/graphics/easy_chat/start_select_buttons.png",
+      "source_sha256": "f16b809af697b4b2a99a10321502c241f7ff8cee026e45ec44e619b0cfdd588d",
+      "file": "start_select_buttons.4bpp",
+      "bytes": 256,
+      "dimensions": [
+        32,
+        16
+      ],
+      "sha256": "3765fa079fe546cc06e87b8e07b0f65edd4e13693a182b48acd978fd58582783",
+      "palette_file": "start_select_buttons.gbapal",
+      "palette_sha256": "3d85b2c5ad90373f6bccc78f807b9737b7913cb004cdce8e4c0600343c48249e"
+    },
+    {
+      "source": "/tmp/open-pokefirered-audit-reference/graphics/easy_chat/window.png",
+      "source_sha256": "38f0601b0677ea4225e32a3cb5f7043fc5ee1a7de01b6f603fd271ba2552ece0",
+      "file": "window.4bpp",
+      "bytes": 352,
+      "dimensions": [
+        8,
+        88
+      ],
+      "sha256": "b5779de15cd15f1f8dcd87659c12c45c5f039bb9b175d585cc39abea52bd212a",
+      "palette_file": "window.gbapal",
+      "palette_sha256": "850737b53b10d0663cef8fd140f861b36f50e232cc54a7c698f7f4b9895c0e48"
+    },
+    {
+      "source": "/tmp/open-pokefirered-audit-reference/graphics/easy_chat/window.bin",
+      "source_sha256": "28f0d9bd5ae4318812d7e0cf46ec2760ba2e9e23cda245639f07eea76b6f5ca6",
+      "file": "window.map",
+      "sha256": "28f0d9bd5ae4318812d7e0cf46ec2760ba2e9e23cda245639f07eea76b6f5ca6"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_AllTextBeingEditedWill",
+      "ROM_exact_offsets": [
+        4294967
+      ],
+      "file": "gText_AllTextBeingEditedWill.bin",
+      "sha256": "b475a5651d2824a74d725a439026eff8cc494424e764da2f16e9134bc4ea3ac5"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_AndFillOutTheQuestionnaire",
+      "ROM_exact_offsets": [
+        4294638
+      ],
+      "file": "gText_AndFillOutTheQuestionnaire.bin",
+      "sha256": "c3536648faf023e7765000bed1dbc19e116c77647115bd4f2f909aa644f7fd65"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_AndImproveTheBardsSong",
+      "ROM_exact_offsets": [
+        4294609
+      ],
+      "file": "gText_AndImproveTheBardsSong.bin",
+      "sha256": "904ae33615d7f2e8d726e960b46a6dcb3c4d072ca6cdebc5f5cb630c882df6c3"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_AndMakeAMessage",
+      "ROM_exact_offsets": [
+        4294558
+      ],
+      "file": "gText_AndMakeAMessage.bin",
+      "sha256": "57f65154e68e9d7c8f0f28a21ca97f19770666098668c1af584411af88865a69"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_AndMakeATrendySaying",
+      "ROM_exact_offsets": [
+        4294870
+      ],
+      "file": "gText_AndMakeATrendySaying.bin",
+      "sha256": "4f878afdfd47987773ca195ef95c278063341e9a37ee1626a390059ac2b01fea"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_AndMakeYourProfile",
+      "ROM_exact_offsets": [
+        4294383
+      ],
+      "file": "gText_AndMakeYourProfile.bin",
+      "sha256": "0ae27c8ae0782fe7eabeddda1ce15a2328a2f4079db24aa9502caf67197b83e4"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_AtTheBattlesStart",
+      "ROM_exact_offsets": [
+        4295219
+      ],
+      "file": "gText_AtTheBattlesStart.bin",
+      "sha256": "744366ebb1e4380d0e17a10e8c16a84756f483b6b4098f44a3e35777c763b5dd"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_BeDeletedThatOkay",
+      "ROM_exact_offsets": [
+        4294998
+      ],
+      "file": "gText_BeDeletedThatOkay.bin",
+      "sha256": "0a5cfe63fe463b3364e7e42e1bd10179c8ccf68dc8f29b9876df493aae6e1276"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_ChangeJustOneWordOrPhrase",
+      "ROM_exact_offsets": [
+        4294578
+      ],
+      "file": "gText_ChangeJustOneWordOrPhrase.bin",
+      "sha256": "b0702bc028a8e9892b75aba423e1b3f7b4513564b0e4ec3b9c3bc68aeeb77977"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_CombineFourWordsOrPhrases",
+      "ROM_exact_offsets": [
+        4294353
+      ],
+      "file": "gText_CombineFourWordsOrPhrases.bin",
+      "sha256": "609213c6a2558ecd03b61da0307c1adf237fd072667be86ced5a4b09620c7658"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_CombineNineWordsOrPhrases",
+      "ROM_exact_offsets": [
+        4294528
+      ],
+      "file": "gText_CombineNineWordsOrPhrases.bin",
+      "sha256": "c3aa8f9cc73bce9d41b36e02476f7a9ad5b5e388a8efb887cb9aeea86498ccb0"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_CombineTwoWordsOrPhrases",
+      "ROM_exact_offsets": [
+        4294841
+      ],
+      "file": "gText_CombineTwoWordsOrPhrases.bin",
+      "sha256": "646993d42ec9eca143005fa352d9d273ae9b329cb8bb3b137bcdaaf246ac7bfc"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_DelAllCancelOk",
+      "ROM_exact_offsets": [
+        4320811
+      ],
+      "file": "gText_DelAllCancelOk.bin",
+      "sha256": "63105fec0ef3422f7d7ad458b47c0ecadb5802153b372281e6bb4a533e9b8f81"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_FeelingsRightNow",
+      "ROM_exact_offsets": [
+        4294499
+      ],
+      "file": "gText_FeelingsRightNow.bin",
+      "sha256": "d307a31e421661c06a8501c5f7764563d959deab735424bcbdde75d28b9b60f0"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_FindWordsThatDescribeYour",
+      "ROM_exact_offsets": [
+        4294469
+      ],
+      "file": "gText_FindWordsThatDescribeYour.bin",
+      "sha256": "e1968f8b9c8b918d8de515ed7ab6fb3003ddc2282a3e932a2ab6b4e689590eb9"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_Interview",
+      "ROM_exact_offsets": [
+        4295329
+      ],
+      "file": "gText_Interview.bin",
+      "sha256": "4a3173aac85701bbb057769ee89e61aa9b4496622f8fe4ff7c421d1d2e8ee35e"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_IsAsShownOkay",
+      "ROM_exact_offsets": [
+        4294914
+      ],
+      "file": "gText_IsAsShownOkay.bin",
+      "sha256": "652e57b6624dbe5ec0dff256eaf2bae4bcef35e619d359079aacd2cef5046619"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_MakeMessageSixPhrases",
+      "ROM_exact_offsets": [
+        4294406
+      ],
+      "file": "gText_MakeMessageSixPhrases.bin",
+      "sha256": "415dbfdafe6bf96ca1319b890e6cfa8c1c45751c6fa01e765720863bf03dd991"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_MaxTwoTwelveLetterPhrases",
+      "ROM_exact_offsets": [
+        4294437
+      ],
+      "file": "gText_MaxTwoTwelveLetterPhrases.bin",
+      "sha256": "ec73da00734bfea7e2ff3a4a4c038176e36885daac62d3742ce29ff9d4eb0a07"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_Profile",
+      "ROM_exact_offsets": [
+        4295211
+      ],
+      "file": "gText_Profile.bin",
+      "sha256": "620142e94331ccda8b47fa6c956793270cc09621a560877bb3627ab615a5e01f"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_Questionnaire",
+      "ROM_exact_offsets": [
+        4295346
+      ],
+      "file": "gText_Questionnaire.bin",
+      "sha256": "4ca1aaca54773a26ee3bd9287fd6f496df5ef3e2ff092224f284b5c10284867e"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_QuitEditing",
+      "ROM_exact_offsets": [
+        4295136
+      ],
+      "file": "gText_QuitEditing.bin",
+      "sha256": "a9e6a09679c4d64cb5fd339756bb382e2b3c0241d90cff3192b3c84bc4425f99"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_StopGivingPkmnMail",
+      "ROM_exact_offsets": [
+        4295150
+      ],
+      "file": "gText_StopGivingPkmnMail.bin",
+      "sha256": "895fa73d8b713579e0e11ca19894bdc8674307ce66ba6767eb1f82d14864234a"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_TheAnswer",
+      "ROM_exact_offsets": [
+        4294785
+      ],
+      "file": "gText_TheAnswer.bin",
+      "sha256": "491eb8baf9de0eca06ed302a02a42ea5c7f0e9f7501a5023908e44400b9bdf83"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_TheBardsSong",
+      "ROM_exact_offsets": [
+        4295287
+      ],
+      "file": "gText_TheBardsSong.bin",
+      "sha256": "8b923b558970a50ea3804858641a5ea046534e24e7abb260e80e66ffef228523"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_TheMailMessage",
+      "ROM_exact_offsets": [
+        4294796
+      ],
+      "file": "gText_TheMailMessage.bin",
+      "sha256": "011d4c2d4bc7c09271ccce19aa5f9ae8efea0792ce0739859c13481453ae80c5"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_TheNewSong",
+      "ROM_exact_offsets": [
+        4294828
+      ],
+      "file": "gText_TheNewSong.bin",
+      "sha256": "9421717c35b11818b3082ae46355a4fa69aa2a8bfb2f3d973ad631c1881f1479"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_TheTrendySaying",
+      "ROM_exact_offsets": [
+        4294896
+      ],
+      "file": "gText_TheTrendySaying.bin",
+      "sha256": "791aeff3b3d5e777298d5486dd52b1481ff0ba8f24bc4dc27cb69a696f7a1d71"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_UponLosingABattle",
+      "ROM_exact_offsets": [
+        4295265
+      ],
+      "file": "gText_UponLosingABattle.bin",
+      "sha256": "f849c9653b1a95f3ccda7b6d088357ef61c58d272dcb2cbb3bbe130658958f99"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_UponWinningABattle",
+      "ROM_exact_offsets": [
+        4295242
+      ],
+      "file": "gText_UponWinningABattle.bin",
+      "sha256": "1fea0fbc689ebd17daacdea73390dd48e43c6545050a91fd0e25d57745219737"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_WhatYouSayIfYouLose",
+      "ROM_exact_offsets": [
+        4294751
+      ],
+      "file": "gText_WhatYouSayIfYouLose.bin",
+      "sha256": "16a3eb89765a5e543b4bde95b3ae2cf8ade6ce48ddc84dfa8fdb3ef5e4d12f7c"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_WhatYouSayIfYouWin",
+      "ROM_exact_offsets": [
+        4294718
+      ],
+      "file": "gText_WhatYouSayIfYouWin.bin",
+      "sha256": "efc42351baf0cd788160d7e1802b09fe0f649b4dedf5f1db93ba120423045645"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_WhatsHipAndHappening",
+      "ROM_exact_offsets": [
+        4295303
+      ],
+      "file": "gText_WhatsHipAndHappening.bin",
+      "sha256": "eb542acaee83144d7f94b3c5212f5c9015f269f0b735ef23ef5ee6291187dd20"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_YesNo",
+      "ROM_exact_offsets": [
+        4284989
+      ],
+      "file": "gText_YesNo.bin",
+      "sha256": "dbf60c3cec49440d108ecbe1a26aa4f31ebaded998cf87c26b66776f7ffa9fbe"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_YourFeelingAtTheBattlesStart",
+      "ROM_exact_offsets": [
+        4294683
+      ],
+      "file": "gText_YourFeelingAtTheBattlesStart.bin",
+      "sha256": "0e99b7c975c052fa32f526483266ab9dc558cad0efa223800153cf52d6bf4bc7"
+    },
+    {
+      "source": "/home/jerry/develop/open-pokefirered-main/assets/recreation-mailbox/reference/easy-chat-owner-native-001/texts.json",
+      "source_sha256": "6c0b6a3e823a05b7ae444a68502d9ecaff097ad41be1419dfbaa9c4f06274d3c",
+      "symbol": "gText_YourProfile",
+      "ROM_exact_offsets": [
+        4294670
+      ],
+      "file": "gText_YourProfile.bin",
+      "sha256": "4b1a8fbb2f122445c78a78bdcea3ad7eb5c635238a7f5aba774573cf72f9a433"
+    }
+  ],
+  "pixel_pipeline": "Preserve PNG indexed pixel IDs, pack 8x8 tiled4bpp; RGB palette channels >>3. Native short title/text palettes copied at their exact length, no padding. Product expected data never uses oracle traces or Rust output."
+}

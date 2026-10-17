@@ -45,16 +45,16 @@ impl Speed {
     /// its anim instead:
     ///
     /// * `Slower` — `UpdateWalkSlowerAnim` (:8959-8973): a pixel on every even
-    ///   `tDelay`, two frames each, 32 a tile;
+    ///   `tDelay`, first pass moves, then alternate; the sixteenth pixel lands on pass 31;
     /// * `Slow` — `UpdateWalkSlowAnim` (:8989-9001): a pixel while
-    ///   `++tDelay < 3` else `tDelay = 0`, three frames per two pixels, 24;
+    ///   `++tDelay < 3` else `tDelay = 0`, a repeating move/move/pause beat; the sixteenth pixel lands on pass 23;
     /// * `Slowest` — `UpdateWalkSlowestAnim` (:9007-9019): a pixel when
     ///   `++tDelay > 9`, ten frames each, 160.
     pub fn frames(self) -> u32 {
         match self {
             Speed::Slowest => 160,
-            Speed::Slower => 32,
-            Speed::Slow => 24,
+            Speed::Slower => 31,
+            Speed::Slow => 23,
             // `sSpeedNormalStepFuncs` = 16 × Step1 (…:8866-8883).
             Speed::Normal => 16,
             // `sSpeedFast1StepFuncs` = 8 × Step2 (…:8885-8895).
@@ -69,6 +69,22 @@ impl Speed {
             // use is `Instruction::Slide` (`MovementAction_Slide*_Step0` asks
             // for the same speed, :6385-6389).
             Speed::Fastest => 2,
+        }
+    }
+
+    /// Pixel displacement after `elapsed` native action callbacks. Step0 calls
+    /// Step1 immediately; slow actions stop at the sixteenth moved pixel.
+    pub fn pixels(self, elapsed: u32) -> u32 {
+        let elapsed = elapsed.min(self.frames());
+        match self {
+            Self::Slowest => elapsed / 10,
+            Self::Slower => (elapsed + 1) / 2,
+            Self::Slow => elapsed - elapsed / 3,
+            Self::Normal => elapsed,
+            Self::Fast => elapsed * 2,
+            Self::Fast2 => [0, 2, 5, 8, 10, 13, 16][elapsed as usize],
+            Self::Faster => elapsed * 4,
+            Self::Fastest => elapsed * 8,
         }
     }
 
@@ -132,9 +148,18 @@ pub enum Instruction {
     /// `player_run_*`: the player's own run (`StartRunningAnim`,
     /// src/event_object_movement.c:5333-5337 — `MOVE_SPEED_FAST_1`).
     PlayerRun(Dir),
-    /// `disable_anim` / `restore_anim`: hold / resume the sprite animation
-    /// (`sprite->animPaused`); the sapphire thief falls inside a held anim.
-    AnimPaused(bool),
+    /// Original InitRunSlow/UpdateRunSlowAnim: alternating Step1/Step2,
+    /// eleven callbacks for sixteen pixels; retains the running animation.
+    PlayerRunSlow(Dir),
+    /// `disable_anim` sets ObjectEvent.inanimate; `restore_anim` restores
+    /// the graphics-info default. Neither writes sprite->animPaused.
+    Inanimate(bool),
+    /// Only changes ObjectEvent.fixedPriority; neither action triggers ground.
+    FixedPriority(bool),
+    /// Native facingDirectionLocked; movement direction/coordinates still change.
+    FacingLocked(bool),
+    /// Persistent ObjectEvent.disableJumpLandingGroundEffect (false when enabled).
+    JumpLandingGroundEffect(bool),
     /// `emote_*`: the bubble goes up; the sequence runs on.
     Emote(Emote),
     /// `face_player` / `face_away_player` / `face_original_direction`.
@@ -149,6 +174,9 @@ pub enum Instruction {
     /// standing, [`NURSE_BOW_DOWN_FRAMES`] bowing, then standing again
     /// (src/data/object_events/object_event_anims.h:854-859).
     NurseBow,
+    /// Restart the current sprite animation and wait for its actual END.
+    /// MOVEMENT_ACTION_START_ANIM_IN_DIRECTION, event_object_movement.c:6618.
+    StartAnimInDirection,
     /// `cut_tree` / `rock_smash_break` (`MOVEMENT_ACTION_CUT_TREE` /
     /// `MOVEMENT_ACTION_ROCK_SMASH_BREAK`, src/event_object_movement.c:
     /// 7136-7189): the obstacle plays `ANIM_REMOVE_OBSTACLE`'s four removal
@@ -278,6 +306,7 @@ impl Instruction {
             // 6385-6448).
             Instruction::Slide(_) => Speed::Fastest.frames(),
             Instruction::PlayerRun(_) => Speed::Fast.frames(),
+            Instruction::PlayerRunSlow(_) => 11,
             // `sAnim_NurseBow` runs its three beats to the end before the next
             // instruction (`MovementAction_NurseJoyBowDown_Step0` keeps the
             // action alive while the anim plays).
@@ -332,11 +361,17 @@ impl Instruction {
         if name == "set_visible" {
             return Some(SetVisible(true));
         }
+        if name == "lock_facing_direction" { return Some(FacingLocked(true)); }
+        if name == "unlock_facing_direction" { return Some(FacingLocked(false)); }
+        if name == "set_fixed_priority" { return Some(FixedPriority(true)); }
+        if name == "clear_fixed_priority" { return Some(FixedPriority(false)); }
+        if name == "enable_jump_landing_ground_effect" { return Some(JumpLandingGroundEffect(true)); }
+        if name == "disable_jump_landing_ground_effect" { return Some(JumpLandingGroundEffect(false)); }
         if name == "disable_anim" {
-            return Some(AnimPaused(true));
+            return Some(Inanimate(true));
         }
         if name == "restore_anim" {
-            return Some(AnimPaused(false));
+            return Some(Inanimate(false));
         }
         if name == "nurse_joy_bow" {
             return Some(NurseBow);
@@ -377,10 +412,14 @@ impl Instruction {
             return dir(rest).map(Slide);
         }
         if let Some(rest) = name.strip_prefix("player_run_") {
-            // `player_run_down` and the `..._slow` pair (both move at
-            // `MOVE_SPEED_FAST_1`; the slow pair only changes the anim).
-            let rest = rest.strip_suffix("_slow").unwrap_or(rest);
-            return dir(rest).map(PlayerRun);
+            return if let Some(rest)=rest.strip_suffix("_slow") {
+                dir(rest).map(PlayerRunSlow)
+            }else {dir(rest).map(PlayerRun)};
+        }
+        if let Some(rest)=name.strip_prefix("ride_water_current_") {
+            // The original macro deliberately spells the left action lefft.
+            let direction=if rest=="lefft" {Some(Dir::Left)}else {dir(rest)};
+            return direction.map(|dir|Walk {dir,speed:Speed::Fast2});
         }
         if let Some(rest) = name.strip_prefix("walk_in_place_") {
             // `walk_in_place_slow_down`, `..._normal_up`, `..._fast_left`,
@@ -505,14 +544,43 @@ mod tests {
     /// fast half (`src/event_object_movement.c:8925-8931`) and the anim-driven
     /// `UpdateWalk*Anim` cadences for the slow half (:8959-9019).
     #[test]
+    fn facing_lock_preserves_the_real_indigo_push_sequence() {
+        let movements = MovementSet::load();
+        assert_eq!(movements.sequence("IndigoPlateau_Exterior", "IndigoPlateau_Exterior_Movement_PushPlayerOutOfWay").unwrap(),
+            &[Instruction::Face(Dir::Right), Instruction::FacingLocked(true),
+              Instruction::Walk { dir: Dir::Left, speed: Speed::Normal },
+              Instruction::FacingLocked(false), Instruction::StepEnd]);
+    }
+
+    #[test]
+    fn step_pixels_and_completion_match_native_cpu_profiles() {
+        for (speed, csv) in [
+            (Speed::Slowest, include_str!("../../../docs/regression-field-step-speed-rom/slowest.csv")),
+            (Speed::Slower, include_str!("../../../docs/regression-field-step-speed-rom/slower.csv")),
+            (Speed::Slow, include_str!("../../../docs/regression-field-step-speed-rom/slow.csv")),
+            (Speed::Normal, include_str!("../../../docs/regression-field-step-speed-rom/normal.csv")),
+            (Speed::Fast, include_str!("../../../docs/regression-field-step-speed-rom/fast.csv")),
+            (Speed::Fast2, include_str!("../../../docs/regression-field-step-speed-rom/fast2.csv")),
+            (Speed::Faster, include_str!("../../../docs/regression-field-step-speed-rom/faster.csv")),
+            (Speed::Fastest, include_str!("../../../docs/regression-field-step-speed-rom/fastest.csv")),
+        ] {
+            for line in csv.lines().skip(1) {
+                let row: Vec<i32> = line.split(',').map(|v| v.parse().unwrap()).collect();
+                assert_eq!(speed.pixels(row[0] as u32) as i32, -row[1], "{speed:?}, native frame {}", row[0]);
+                assert_eq!(row[0] >= speed.frames() as i32, row[5] != 0);
+            }
+        }
+    }
+
+    #[test]
     fn walk_speeds_are_the_roms_step_tables() {
         assert_eq!(Speed::Normal.frames(), 16, "16 × Step1");
         assert_eq!(Speed::Fast.frames(), 8, "8 × Step2");
         assert_eq!(Speed::Fast2.frames(), 6, "the current's MOVE_SPEED_FAST_2");
         assert_eq!(Speed::Faster.frames(), 4, "walk_faster asks for MOVE_SPEED_FASTER");
         assert_eq!(Speed::Fastest.frames(), 2);
-        assert_eq!(Speed::Slower.frames(), 32, "a pixel every other frame");
-        assert_eq!(Speed::Slow.frames(), 24, "three frames per two pixels");
+        assert_eq!(Speed::Slower.frames(), 31, "starts with a moved pixel");
+        assert_eq!(Speed::Slow.frames(), 23, "last move precedes the pause");
         assert_eq!(Speed::Slowest.frames(), 160, "ten frames a pixel");
         let walk = Instruction::Walk { dir: Dir::Left, speed: Speed::Normal };
         assert_eq!(walk.frames(), 16);
@@ -582,6 +650,10 @@ mod tests {
             "`Movement_BreakRock` (data/scripts/field_moves.inc:98-100)"
         );
         assert_eq!(Instruction::parse("rock_smash_break").map(|i| i.frames()), Some(32 + 32));
+        assert_eq!(Instruction::parse("set_fixed_priority"),Some(FixedPriority(true)));
+        assert_eq!(Instruction::parse("clear_fixed_priority"),Some(FixedPriority(false)));
+        assert_eq!(FixedPriority(true).frames(),0);
+        assert_eq!(FixedPriority(false).frames(),0);
         assert_eq!(Instruction::parse("step_end"), Some(StepEnd));
         assert_eq!(Instruction::parse("acro_wheelie_face_down"), None, "unsupported family");
     }
@@ -589,6 +661,16 @@ mod tests {
     /// The arc families, the slide and the player's run: each frame count comes
     /// off the ROM's own tables (src/event_object_movement.c:9050-9101 for the
     /// arcs, `:5333-5337` and `:6385-6448` for the run and the slide).
+    #[test]
+    fn native_jump_landing_switches_parse_as_immediate_persistent_commands() {
+        for (name, enabled) in [("enable_jump_landing_ground_effect", true),
+                                ("disable_jump_landing_ground_effect", false)] {
+            let action = Instruction::parse(name).unwrap();
+            assert_eq!(action, Instruction::JumpLandingGroundEffect(enabled));
+            assert_eq!(action.frames(), 0);
+        }
+    }
+
     #[test]
     fn jump_slide_and_run_parse_with_the_roms_timings() {
         use Instruction::*;
@@ -630,10 +712,10 @@ mod tests {
         assert_eq!(Instruction::parse("slide_right"), Some(Slide(Dir::Right)));
         assert_eq!(Instruction::parse("slide_right").unwrap().frames(), 2);
         assert_eq!(Instruction::parse("player_run_down"), Some(PlayerRun(Dir::Down)));
-        assert_eq!(Instruction::parse("player_run_down_slow"), Some(PlayerRun(Dir::Down)));
+        assert_eq!(Instruction::parse("player_run_down_slow"), Some(PlayerRunSlow(Dir::Down)));
         assert_eq!(Instruction::parse("player_run_down").unwrap().frames(), 8);
-        assert_eq!(Instruction::parse("disable_anim"), Some(AnimPaused(true)));
-        assert_eq!(Instruction::parse("restore_anim"), Some(AnimPaused(false)));
+        assert_eq!(Instruction::parse("disable_anim"), Some(Inanimate(true)));
+        assert_eq!(Instruction::parse("restore_anim"), Some(Inanimate(false)));
         assert_eq!(Instruction::parse("disable_anim").unwrap().frames(), 0);
     }
 
@@ -712,10 +794,10 @@ mod tests {
             .expect("the thief's fall");
         let mut want = vec![
             Instruction::Face(Dir::Down),
-            Instruction::AnimPaused(true),
+            Instruction::Inanimate(true),
         ];
         want.extend(std::iter::repeat(Instruction::Slide(Dir::Down)).take(9));
-        want.push(Instruction::AnimPaused(false));
+        want.push(Instruction::Inanimate(false));
         want.push(Instruction::StepEnd);
         assert_eq!(fall, want.as_slice());
         // The tutors' own jump labels live in `data/scripts/move_tutors.inc`,

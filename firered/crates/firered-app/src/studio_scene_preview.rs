@@ -1584,7 +1584,7 @@ impl ScenePreview {
   let mut scene=ScenePreview::new(&value.to_string()).unwrap();let mut entered=false;
   for frame in (30..6000).step_by(30){scene.render(frame).unwrap();if let Some(b)=&scene.game.battle{if !entered{assert_eq!(b.enemy.species,"STUDIO_WILD_PREVIEW_MON");assert_eq!(b.enemy.level,5);assert_eq!(b.enemy.held_item.as_deref(),Some("LEFTOVERS"));entered=true;}}if scene.game.has_flag("FLAG_STUDIO_WILD_DONE"){break;}}
   assert!(entered);assert!(scene.game.has_flag("FLAG_STUDIO_WILD_DONE"));assert_eq!(scene.game.var_value("VAR_STUDIO_WILD_OUTCOME"),1);
-  assert!(scene.game.pending_wild_held.is_none());
+  assert!(scene.game.prepared_enemy_mon.is_none());
   let mut missing=value.clone();missing["draft"]["statements"]=serde_json::json!([["dowildbattle",[]],["end",[]]]);assert!(ScenePreview::new(&missing.to_string()).err().unwrap().contains("setwildbattle"));
   let mut empty=value.clone();empty.as_object_mut().unwrap().remove("party");assert!(ScenePreview::new(&empty.to_string()).err().unwrap().contains("可战斗"));
   let mut symbolic=value.clone();symbolic["draft"].as_object_mut().unwrap().remove("statements");symbolic["draft"]["entry"]=serde_json::json!("Start");symbolic["draft"]["branches"]=serde_json::json!({"Start":[["setwildbattle",["SPECIES_STUDIO_WILD_PREVIEW_MON","5"]],["dowildbattle",[]],["specialvar",["VAR_RESULT","GetBattleOutcome"]],["goto_if_eq",["VAR_RESULT","B_OUTCOME_WON","Won"]],["end",[]]],"Won":[["setflag",["FLAG_STUDIO_WILD_DONE"]],["end",[]]]});
@@ -1628,7 +1628,7 @@ impl ScenePreview {
    let mut value:serde_json::Value=serde_json::from_str(&config()).unwrap();value["party"]=serde_json::json!([{"species":"CHARMANDER","level":8,"moves":[name]}]);
    value["draft"]=serde_json::json!({"moves":[{"record":record,"animation_source":"EMBER"}],"texts":{"Intro":"TRY MY MOVE!$","Lost":"WELL DONE!$"},"statements":[["trainerbattle_single",["TRAINER_BUG_CATCHER_RICK","Intro","Lost"]],["setflag",["FLAG_STUDIO_MOVE_DONE"]],["end",[]]]});
    value["inputs"]=serde_json::json!((120..6000).step_by(30).map(|frame|serde_json::json!({"frame":frame,"button":"A"})).collect::<Vec<_>>());
-   let mut scene=ScenePreview::new(&value.to_string()).unwrap();let battle=scene.game.battle.as_ref().unwrap();assert_eq!(battle.player.moves[0],(name.into(),40));assert_eq!(battle.player_move_info[0].0,40);assert_eq!(scene.game.pokedex.move_(name).unwrap().power,80);
+   let mut scene=ScenePreview::new(&value.to_string()).unwrap();let battle=scene.game.battle.as_ref().unwrap();assert_eq!(battle.player.moves[0],(name.into(),40));assert_eq!(battle.active_move_info()[0].0,40);assert_eq!(scene.game.pokedex.move_(name).unwrap().power,80);
    let mut animated=false;for frame in (5..=6000).step_by(5){scene.render(frame).unwrap();if let Some(anim)=scene.game.battle.as_ref().and_then(|b|b.move_anim.as_ref()){animated|=anim.move_power==80;}if scene.game.has_flag("FLAG_STUDIO_MOVE_DONE"){break;}}
    assert!(animated);assert_eq!(scene.game.battle_outcome,1);assert!(scene.game.has_flag("FLAG_STUDIO_MOVE_DONE"));let pp=scene.game.party[0].moves.iter().find(|(n,_)|n==name).unwrap().1;assert!((26..40).contains(&pp),"draft PP was clipped or not spent: {pp}");
    let mut weak_value=value.clone();weak_value["draft"]["moves"][0]["record"]["power"]=serde_json::json!(1);
@@ -1733,11 +1733,11 @@ impl ScenePreview {
   dex.apply_species_overrides([(species,firered_data::growth::SpeciesGrowth{growth_rate:"GROWTH_FAST".into(),learnset:vec![(1,"TACKLE".into())],evolutions:vec![],machines:vec![]})]);
   let mut mon=firered_data::Mon::new(&dex,"STUDIO_MEDICINE_MON",50,&["TACKLE"]);mon.hp=1;
   let before=mon.clone();
-  let healed=crate::battle::apply_ai_medicine(&dex,"FULL_RESTORE",&mon,StatusCondition::Poison).unwrap();
+  let healed=crate::battle::apply_ai_medicine_with_catalog(&dex,"FULL_RESTORE",&mon,StatusCondition::Poison,&mut 0).unwrap();
   assert_eq!(healed.hp,healed.max_hp);assert_eq!(healed.status,None);assert_eq!(mon.hp,before.hp);
   let mut expected=mon.clone();let outcome=crate::bag_use::apply_item_to_pokemon("HP_UP",&mut expected,&dex.growth(),&dex);
   assert!(matches!(outcome,crate::bag_use::ItemApplyOutcome::Used{..}));assert!(expected.max_hp>mon.max_hp);
-  let raised=crate::battle::apply_ai_medicine(&dex,"HP_UP",&mon,StatusCondition::None).unwrap();
+  let raised=crate::battle::apply_ai_medicine_with_catalog(&dex,"HP_UP",&mon,StatusCondition::None,&mut 0).unwrap();
   assert_eq!(raised.max_hp,expected.max_hp);assert_eq!(raised.hp,expected.hp);assert_eq!(raised.evs,expected.evs);
   assert!(firered_data::Pokedex::shared().species("STUDIO_MEDICINE_MON").is_none());
  }

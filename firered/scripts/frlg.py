@@ -7,6 +7,7 @@ Modeled on open-pokered's playthrough.py. Python stdlib only.
 import json
 import os
 import shutil
+import shlex
 import socket
 import subprocess
 import sys
@@ -23,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # arithmetic sweep — the class of bug M922's `cargo run` panic came from, and
 # silent (a wrap) in a plain release build.
 PROFILE = os.environ.get("FRLG_PROFILE", "release")
-BIN = ROOT / "target" / PROFILE / "firered-app"
+BIN = ROOT / "target" / ("debug" if PROFILE == "dev" else PROFILE) / "firered-app"
 TAP_GAP = 12
 # The on-foot turn beat (M994): a pad direction the player does not face is
 # `PlayerTurnInPlace`'s eight-frame `WALK_IN_PLACE_FAST`
@@ -63,8 +64,17 @@ def ensure_mgba(path=None) -> Path:
     stale = have and _mgba_is_stale(mgba)
     if have and not stale:
         return mgba
-    cmd = ["clang", str(MGBA_SOURCE), "-o", str(mgba),
-           "-I/opt/homebrew/include", "-L/opt/homebrew/lib", "-lmgba"]
+    compiler = os.environ.get("CC") or shutil.which("clang") or shutil.which("cc")
+    if not compiler:
+        raise RuntimeError("编译 headless mGBA 失败：需要 C 编译器（cc 或 clang）")
+    cflags = shlex.split(os.environ.get("MGBA_CFLAGS", ""))
+    ldflags = shlex.split(os.environ.get("MGBA_LDFLAGS", ""))
+    if sys.platform == "darwin" and not cflags and not ldflags:
+        prefix = Path("/opt/homebrew") if Path("/opt/homebrew/include/mgba").exists() else Path("/usr/local")
+        cflags = [f"-I{prefix}/include"]
+        ldflags = [f"-L{prefix}/lib"]
+    cmd = [*shlex.split(compiler), str(MGBA_SOURCE), "-o", str(mgba),
+           *cflags, *ldflags, "-lmgba"]
     print(f"[ensure_mgba] {mgba} "
           f"{'比驱动源码旧，重编' if have else '不存在，编译'}："
           f"{' '.join(cmd)}", flush=True)
@@ -75,7 +85,7 @@ def ensure_mgba(path=None) -> Path:
         proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
     except FileNotFoundError:
         raise RuntimeError(
-            f"编译 headless mGBA 失败：找不到 clang。装 Xcode 命令行工具后重跑\n"
+            f"编译 headless mGBA 失败：找不到 C 编译器。检查 CC 后重跑\n"
             f"  {' '.join(cmd)}") from None
     if proc.returncode != 0 or not (mgba.exists() and os.access(mgba, os.X_OK)):
         tail = "\n".join((proc.stderr or proc.stdout).strip().splitlines()[-8:])
@@ -83,9 +93,10 @@ def ensure_mgba(path=None) -> Path:
             print(f"[ensure_mgba] 重编失败，继续用现有 {mgba}：\n{tail}", flush=True)
             return mgba
         raise RuntimeError(
-            f"编译 headless mGBA 失败（{' '.join(cmd)}）——它需要 Homebrew 的 "
-            f"libmgba（`brew install mgba`）与 Xcode 命令行工具，或者你自己编一份"
-            f"再用 `--mgba` 指过来。编译器尾部输出：\n{tail}")
+            f"编译 headless mGBA 失败（{' '.join(cmd)}）——需要带 Lua 脚本支持的 "
+            f"libmgba 开发库（Linux: libmgba-dev；macOS: brew install mgba）。"
+            f"非系统路径可设置 MGBA_CFLAGS / MGBA_LDFLAGS，或用 --mgba 指定现有驱动。"
+            f"编译器尾部输出：\n{tail}")
     return mgba
 
 # Grid characters that block BFS pathing (from debug_map_snapshot).
@@ -433,7 +444,12 @@ class Game:
             # Raw read: `st()` would see the same whiteout and re-enter here.
             s = self.cmd(cmd="get_state")
             if s.get("whiteout") or s.get("whiteout_pending") or s.get("whiteout_blackout"):
-                self.step(8)
+                # Field-poison faint/messages precede CB2_WhiteOut. The
+                # pending flag remains set while these boxes await input.
+                if s.get("whiteout_pending") and s.get("dlg"):
+                    self.tap("a")
+                else:
+                    self.step(8)
                 continue
             if s.get("mchoice"):
                 # The nurse's own ask at the counter tile: NO (see above).
@@ -541,7 +557,36 @@ class Game:
         self.battle_menu_to(idx, tries)
         self.tap("a")
 
-    def steer_to_landing_move(self, b, s):
+    def steer_level_up_learning(self, state):
+        """Choose a real forget-menu row without losing the only attack.
+
+        Battle drivers normally confirm text with A; on the level-up summary
+        that would overwrite row zero. Prefer a known status move and preserve
+        HM moves. Unknown books are declined through B rather than guessed.
+        """
+        menu = state.get("menu") or {}
+        if menu.get("state") != "summary" or "wants to learn" not in (state.get("notice") or ""):
+            return False
+        party = state.get("party") or []
+        target = int(menu.get("party_cursor") or 0)
+        moves = party[target].get("moves", []) if target < len(party) else []
+        book = _move_type_book()
+        hms = {"CUT", "FLY", "SURF", "STRENGTH", "FLASH", "ROCK_SMASH", "WATERFALL", "DIVE"}
+        attacks = [i for i, move in enumerate(moves) if move in book and book[move][1] > 0]
+        eligible = [i for i, move in enumerate(moves) if move in book and move not in hms
+                    and not (len(attacks) == 1 and i == attacks[0])]
+        row = next((i for i in eligible if book[moves[i]][1] == 0),
+                   next(iter(eligible), None))
+        if row is None:
+            self.tap("b")
+        elif int(menu.get("summary_cursor") or 0) != row:
+            self.d.press("down")
+            self.step(4)
+        else:
+            self.tap("a")
+        return True
+
+    def steer_to_landing_move(self, b, s, unavailable=()):
         """Walk the move menu to the first slot that can actually land on the
         foe, once per menu.  The loop's own habit is A on FIGHT, A on move 1 —
         and the catch tour's lead carries SCRATCH (NORMAL) first, so every
@@ -553,15 +598,31 @@ class Game:
         traits = _species_traits().get(foe)
         if traits is None:
             return False
-        party = s.get("party") or []
-        if not party:
-            return False
-        moves = party[0].get("moves") or []
+        if "moves" in b:
+            moves = b.get("moves") or []
+            pp = b.get("pp") or []
+        else:
+            # Older binaries only expose battle-party identity. Never use
+            # the field lead's book for a different switched-in battler.
+            active = (b.get("party") or [{}])[0]
+            party = s.get("party") or []
+            candidates = [p for p in party if p.get("sp") == active.get("sp")
+                          and p.get("max") == active.get("max")]
+            if len(candidates) != 1:
+                return False
+            moves = candidates[0].get("moves") or []
+            pp = candidates[0].get("pp") or []
+        count = max(1, int(b.get("move_count") or len(moves)))
+        available = lambda i: (i < count and i not in unavailable
+                               and (i >= len(pp) or pp[i] > 0))
         landing = next((i for i, m in enumerate(moves)
-                        if move_lands(m, traits)), None)
+                        if available(i) and move_lands(m, traits)), None)
+        if landing is None:
+            # A legal status turn can expire Disable or use remaining PP when
+            # every damaging move is dry. Never keep confirming a refused slot.
+            landing = next((i for i in range(len(moves)) if available(i)), None)
         if landing is None:
             return False
-        count = max(1, int(b.get("move_count") or len(moves)))
         cursor = int(b.get("move_cursor") or 0)
         if landing >= count or cursor == landing:
             return False
@@ -593,6 +654,13 @@ class Game:
             if not b:
                 raise AssertionError("no battle to walk the move list in")
             if b.get("phase") != "moves":
+                self.tap("a")
+                continue
+            # A rejected zero-PP selection owns a native message page while
+            # the phase still reads "moves". Directions cannot move its
+            # cursor until the player dismisses that page with A.
+            if ("There's no PP left" in (b.get("msg") or "")
+                    or "is disabled!" in (b.get("msg") or "")):
                 self.tap("a")
                 continue
             cur = b.get("move_cursor", 0)
@@ -774,6 +842,9 @@ class Game:
             st = self.st()
             menu = st.get("menu") or {}
             state = menu.get("state")
+            if menu.get("entry") or menu.get("locked"):
+                self.step(4)
+                continue
             if state is None:
                 if st["mode"] == "overworld":
                     self.tap("start")
@@ -785,11 +856,7 @@ class Game:
                 raise AssertionError(
                     f"the start menu never opened: mode {st['mode']} at {self.pos()}")
             if state == "root":
-                for _ in range(8):        # pin the cursor, then POKéMON (row 1)
-                    self.d.press("up")
-                    self.step(2)
-                self.d.press("down")
-                self.step(2)
+                self.menu_action_to("POKéMON")
                 self.tap("a")
                 self.step(6)
                 continue
@@ -1221,9 +1288,38 @@ class Game:
                 f"bag {self.st()['bag']}")
         return paid
 
+    def menu_cursor_to(self, key, target, tries=120):
+        """Read the visible menu cursor and reach its row with real pad input.
+
+        Eight UP presses cannot reset a long bag list: the bag remembers its
+        cursor across pockets and uses. Wait out entry fades before steering.
+        """
+        state = (self.st().get("menu") or {}).get("state")
+        for _ in range(tries):
+            menu = self.st().get("menu") or {}
+            require(menu.get("state") == state, "menu changed while selecting a row")
+            if menu.get("entry") or menu.get("locked"):
+                self.step(4)
+                continue
+            cursor = menu.get(key)
+            require(isinstance(cursor, int), f"menu does not expose {key}: {menu}")
+            if cursor == target:
+                return
+            self.d.press("up" if cursor > target else "down")
+            self.step(2)
+        raise AssertionError(f"menu cursor {key} never reached {target}: {self.st().get('menu')}")
+
+    def menu_action_to(self, action):
+        """Select an unlocked ROOT action on its current native menu layout."""
+        menu = self.st().get("menu") or {}
+        require(menu.get("state") == "root", "the start menu root is not open")
+        rows = menu.get("root_items") or []
+        require(action in rows, f"the {action} action is not unlocked")
+        self.menu_cursor_to("cursor", rows.index(action))
+
     def field_use_item(self, item, slot=0, tries=200):
-        """Use a bag item from the *field*: START -> BAG (row 2 of the start
-        menu) -> the item's pocket -> its row -> A (the pocket's USE row) ->
+        """Use a bag item from the *field*: START -> BAG on its current menu
+        layout -> the item's pocket -> its row -> A (the pocket's USE row) ->
         the party chooser when the item wants one. This is the REPEL /
         ANTIDOTE flow a player uses on the road; the assertion is the item
         count, which must fall (the field bag page's cursor is not in the
@@ -1244,6 +1340,9 @@ class Game:
                 break
             menu = st.get("menu") or {}
             state = menu.get("state")
+            if menu.get("entry") or menu.get("locked"):
+                self.step(4)
+                continue
             if state is None:
                 if st["mode"] == "overworld":
                     self.tap("start")
@@ -1255,9 +1354,7 @@ class Game:
                 raise AssertionError(
                     f"the start menu never opened: mode {st['mode']} at {self.pos()}")
             if state == "root":
-                for _ in range(2):        # POKéDEX, POKéMON, BAG…
-                    self.d.press("down")
-                    self.step(4)
+                self.menu_action_to("BAG")
                 self.tap("a")
                 self.step(6)
                 continue
@@ -1270,34 +1367,25 @@ class Game:
                         if pocket_of(row.rpartition("x")[0]) == pocket]
                 require(item in rows, f"{item} is not in the bag page: {rows}")
                 row = rows.index(item)
-                for _ in range(8):        # pin the cursor to the top row
-                    self.d.press("up")
-                    self.step(2)
-                for _ in range(row):
-                    self.d.press("down")
-                    self.step(2)
+                self.menu_cursor_to("cursor", row)
                 self.tap("a")             # open the pocket's context menu
                 self.step(6)
                 self.tap("a")             # its first row: USE
                 self.step(8)
                 continue
             if state == "party":
-                for _ in range(8):        # the party page: pin to the lead
-                    self.d.press("up")
-                    self.step(2)
-                for _ in range(slot):
-                    self.d.press("down")
-                    self.step(2)
+                if (menu.get("target_bag_slot") is None
+                        and "won't have any effect" in menu.get("message", "")):
+                    break  # the refusal is final; close the page before reporting it
+                self.menu_cursor_to("party_cursor", slot)
                 self.tap("a")
                 self.step(10)
                 continue
             # any other page (the summary, a toss chain): back out
             self.d.press("b")
             self.step(6)
-        require(self.bag_count(item) < n0,
-                f"{item} was not used: bag {self.st()['bag']}")
         # back to the field: B closes whatever page is left
-        for _ in range(12):
+        for _ in range(40):
             st = self.st()
             if st["mode"] == "overworld":
                 break
@@ -1308,6 +1396,8 @@ class Game:
             self.step(6)
         require(self.st()["mode"] == "overworld",
                 f"the bag page did not close: {self.st()['mode']}")
+        require(self.bag_count(item) < n0,
+                f"{item} was not used: bag {self.st()['bag']}")
         return n0 - self.bag_count(item)
 
     def teach_machine(self, item, slot=0, forget=0, tries=240):
@@ -1316,12 +1406,13 @@ class Game:
         -> the member. All four slots full is the ROM's usual case: the lesson
         opens the summary in `PSS_MODE_SELECT_MOVE`
         (`ShowSelectMovePokemonSummaryScreen`) whose cursor `forget` names the
-        slot to overwrite, and A takes it. A machine is *never* consumed, so
-        the proof is the move landing in that member's moveset (what
-        `field_use_item` proves by its falling count for medicines) — returns
-        the new moveset."""
+        slot to overwrite, and A takes it. Verify both the learned move and
+        the inventory rule: one TM is consumed, while an HM remains reusable.
+        Returns the new moveset."""
         require(not self.in_battle_chain(), "field item use during a battle?")
         move = item_teaches(item)
+        count_before = self.bag_count(item)
+        require(count_before > 0, f"{item} is not in the bag")
         target = self.st()["party"][slot]
         require(move not in target["moves"],
                 f"{target['sp']} already knows {move}: {target['moves']}")
@@ -1336,6 +1427,9 @@ class Game:
                 break
             menu = st.get("menu") or {}
             state = menu.get("state")
+            if menu.get("entry") or menu.get("locked"):
+                self.step(4)
+                continue
             if state is None:
                 if st["mode"] == "overworld":
                     self.tap("start")
@@ -1347,9 +1441,7 @@ class Game:
                 raise AssertionError(
                     f"the start menu never opened: mode {st['mode']} at {self.pos()}")
             if state == "root":
-                for _ in range(2):        # POKéDEX, POKéMON, BAG…
-                    self.d.press("down")
-                    self.step(4)
+                self.menu_action_to("BAG")
                 self.tap("a")
                 self.step(6)
                 continue
@@ -1362,37 +1454,26 @@ class Game:
                         if pocket_of(row.rpartition("x")[0]) == pocket]
                 require(item in rows, f"{item} is not in the bag page: {rows}")
                 row = rows.index(item)
-                for _ in range(8):        # pin the cursor to the top row
-                    self.d.press("up")
-                    self.step(2)
-                for _ in range(row):
-                    self.d.press("down")
-                    self.step(2)
+                self.menu_cursor_to("cursor", row)
                 self.tap("a")             # open the pocket's context menu
                 self.step(6)
                 self.tap("a")             # its first row: USE
                 self.step(8)
                 continue
             if state == "party":
-                for _ in range(8):        # the party page: pin to the lead
-                    self.d.press("up")
-                    self.step(2)
-                for _ in range(slot):
-                    self.d.press("down")
-                    self.step(2)
+                if (menu.get("target_bag_slot") is None
+                        and "can't be" in menu.get("message", "")):
+                    break  # incompatible mon: the refusal cannot become a lesson
+                self.menu_cursor_to("party_cursor", slot)
                 self.tap("a")
                 self.step(10)
                 continue
             if state == "summary":
-                # The select-move page: the cursor starts where the ROM's own
-                # `sMoveSelectionCursorPos` does, so pin it and walk to the
-                # slot this lesson overwrites.
-                for _ in range(8):
-                    self.d.press("up")
-                    self.step(2)
-                for _ in range(forget):
-                    self.d.press("down")
-                    self.step(2)
+                # Select-move rows wrap, including the fifth cancel row.
+                # Steer from the observed cursor instead of assuming UP clamps
+                # at zero, then let the move-detail refresh finish before A.
+                self.menu_cursor_to("summary_cursor", forget)
+                self.step(4)
                 self.tap("a")
                 self.step(10)
                 continue
@@ -1414,6 +1495,10 @@ class Game:
         require(self.st()["mode"] == "overworld" and not self.st().get("menu"),
                 f"the lesson did not hand the field back: {self.st()['mode']}")
         require(move in moves, f"{item} never taught {move}: {moves}")
+        expected_count = count_before - (0 if item.startswith("HM") else 1)
+        require(self.bag_count(item) == expected_count,
+                f"{item} lesson inventory: expected {expected_count}, "
+                f"got {self.bag_count(item)}")
         return moves
 
     # ── navigation ──────────────────────────────────────────────────
@@ -1438,13 +1523,10 @@ class Game:
         ringed with and the walk thrashes on the refused step (M1049's stall
         at the Secret House's own region).
 
-        `water` plans over the sea (M1055): the grid's `~` tiles are steps
-        again — the ROM's surfer walks them — and the elevation step between
-        the shore (3) and the water (1) is crossed when *either* side of the
-        crossing is water, which is the port's own `Collide` rule while a
-        party mon knows SURF (`game.rs`: `!(self.can_surf && (is_water(here)
-        || is_water(there)))`).  Off by default: a land walk must not route
-        through the sea on a map whose water is a wall for it.
+        `water` permits planning over the sea and shore elevation changes.
+        Execution must use the Surf prompt to enter water and the native
+        dismount action to leave it; knowing SURF never permits walking in.
+        Off by default so land routes do not plan through water.
 
         The **goal** may be a warp tile (`w`/`a`): those two characters stay
         blocked as pass-through tiles — a step onto one rides the warp — but a
@@ -1453,6 +1535,10 @@ class Game:
         `nav_to` hands the state back on the destination map."""
         w, h, g = grid["w"], grid["h"], grid["grid"]
         elev = grid.get("elev") if elev_aware else None
+        edges = grid.get("edges")
+        if edges is not None:
+            require(len(edges) == h and all(len(r) == w for r in edges),
+                    "the directional edge layer must match the grid's own shape")
         if elev is not None:
             require(len(elev) == h and all(len(r) == w for r in elev),
                     "the elevation layer must match the grid's own shape")
@@ -1475,6 +1561,9 @@ class Game:
                 if not (0 <= nx < w and 0 <= ny < h):
                     continue
                 if (nx, ny) in parents or (nx, ny) in blocked:
+                    continue
+                edge_bit = {(0, 1): 1, (0, -1): 2, (-1, 0): 4, (1, 0): 8}[(dx, dy)]
+                if edges is not None and int(edges[y][x], 16) & edge_bit:
                     continue
                 ch = g[ny][nx]
                 if ch in NAV_BLOCKED and not (water and ch == "~"):
@@ -1518,11 +1607,28 @@ class Game:
         fought = False
         used = 0
         dry = 0                       # dry-move rotations this battle
+        unavailable = set()           # slots refused by this active battler
+        active = None
         for _ in range(max_iters):
             s = self.st()
+            if self.steer_level_up_learning(s):
+                continue
             if s["mode"] in ("battle", "dbattle"):
                 fought = True
                 b = s.get("battle") or {}
+                signature = tuple((p.get("sp"), p.get("max"))
+                                  for p in (b.get("party") or [])[:1])
+                if signature != active:
+                    active = signature
+                    unavailable.clear()
+                if "disabled" in b.get("msg", "") and "no more" in b.get("msg", ""):
+                    unavailable.clear()  # native Disable expiration page
+                if b.get("phase") == "moves" and "is disabled!" in b.get("msg", ""):
+                    unavailable.add(int(b.get("move_cursor") or 0))
+                    self.tap("a")  # dismiss the native refusal page first
+                    fresh = self.battle_state()
+                    self.steer_to_landing_move(fresh, s, unavailable)
+                    continue
                 if (item is not None and used < potions
                         and b.get("phase") == "menu"
                         and b.get("hp", 0) > 0
@@ -1558,7 +1664,7 @@ class Game:
                     self.battle_move_to(dry % moves_n, moves_n)
                     self.tap("a")
                     continue
-                if b.get("phase") == "moves" and self.steer_to_landing_move(b, s):
+                if b.get("phase") == "moves" and self.steer_to_landing_move(b, s, unavailable):
                     continue
                 self.tap("a")
             elif s["mode"] in ("encounter", "sight", "trainer_intro"):
@@ -1604,7 +1710,7 @@ class Game:
         `elev_aware` hands `bfs` the snapshot's elevation layer: the plan then
         refuses the steps the engine refuses (`IsElevationMismatchAt`) instead
         of learning a cliff one tile per replan (M1050).  `water` plans over
-        the sea the way a surfer walks it (M1055; see `bfs`).
+        the sea with actual Surf entry and dismount actions (see `bfs`).
 
         A **warp-tile goal** is a ride, not a standing place (M1083): the walk
         takes the player to the tile and the step onto it warps, so the hop
@@ -1614,6 +1720,7 @@ class Game:
         own contract) keep using the approach-tile form; callers that only
         want to leave the room can name the stair itself."""
         learned_blocks = set()
+        known_cut_trees = set()
         extra_blocked = set(extra_blocked)
         drop_npcs = False
         settle = 0
@@ -1624,6 +1731,7 @@ class Game:
         # this hop raised a Whiteout out of a caller that has no ladder for it.
         mark = None
         map_at_start = None
+        ride_goal_started = False
         for _ in range(tries):
             s = self.st()
             if mark is None:
@@ -1688,11 +1796,31 @@ class Game:
                 # a door/stairs animation owns the frames: let it finish
                 self.step(10)
                 continue
+            task=s.get("vs_seeker_task") or {}
+            if s["mode"]=="vs_seeker" and task.get("phase")==4 and task.get("effect")==3:
+                # Native 100-step rematch expiry owns the field while it
+                # freezes/clears responding objects. No directions until it
+                # finishes, even if the actor is already at the requested tile.
+                for _ in range(200):
+                    self.step(4)
+                    current=self.st();pending=current.get("vs_seeker_task") or {}
+                    if current["mode"]!="vs_seeker" or pending.get("phase")!=4 or pending.get("effect")!=3:
+                        break
+                else:
+                    raise AssertionError(f"native VS Seeker expiry did not finish at {self.pos()}")
+                continue
             require(s["mode"] == "overworld",
                     f"nav stuck in mode {s['mode']} at {s['map']} ({s['x']},{s['y']})")
+            if water and s.get("water_action"):
+                self.step(1)
+                continue
+            if s.get("moving"):
+                self.step(4)
+                continue
             cur = (s["x"], s["y"])
             if cur == (x, y):
-                return s
+                if not self.grid().get("forced_movement"):
+                    return s
             if (s.get("locked") or s.get("script")) and idle_spins < 200:
                 # A scene that is not showing a box (Pallet Town's sign lady
                 # turning the player around, a trigger's `applymovement`) owns
@@ -1710,6 +1838,21 @@ class Game:
             idle_spins = 0
             grid = self.grid()
             require(grid["map"] == s["map"], "grid/state map mismatch")
+            if grid.get("forced_movement"):
+                # A gap between native held movements is not field control.
+                # Do not queue directions while the rider owns the player.
+                for _ in range(800):
+                    self.step(4)
+                    moving = self.st()
+                    if self.in_battle_chain(moving) or moving["mode"] != "overworld":
+                        break
+                    if not moving.get("moving") and not self.grid().get("forced_movement"):
+                        break
+                else:
+                    raise AssertionError(f"forced movement never released control: {self.pos()}")
+                continue
+            if ride_goal_started:
+                return s  # an arrow goal is its ride, like a warp-tile goal
             if not (0 <= x < grid["w"] and 0 <= y < grid["h"]):
                 # A goal outside this map's own grid belongs to *another* map:
                 # the plan step was written for wherever the player is supposed
@@ -1720,8 +1863,17 @@ class Game:
                 # from where they actually are, instead of a BFS that can only
                 # report "no path" for a tile it has never heard of.
                 return s
-            npc_tiles = {(n["x"], n["y"]) for n in self.d.npcs()}
+            npcs = self.d.npcs()
+            npc_tiles = {(n["x"], n["y"]) for n in npcs}
+            # Native object slots unload outside the camera. A tree observed
+            # during this walk still blocks its tile when it leaves that list;
+            # forgetting it makes Fuchsia's path alternate between two sides
+            # of the same fence. CUT runs in a separate interaction, so the
+            # next nav_to starts with fresh knowledge after a tree is removed.
+            known_cut_trees.update((n["x"], n["y"]) for n in npcs
+                                   if n.get("sprite") == "cut_tree")
             blocked = set()
+            blocked |= known_cut_trees
             if not drop_npcs:
                 blocked |= npc_tiles
             blocked |= learned_blocks
@@ -1730,9 +1882,15 @@ class Game:
                 path = self.bfs(grid, cur, (x, y), avoid_grass, blocked=blocked,
                                 elev_aware=elev_aware, water=water)
             except AssertionError:
-                # Widen the relaxation ladder: first ignore NPC positions
-                # (they wander), then learned blocks; a truly walled goal
-                # exhausts `tries` either way.
+                # The caller's extra exclusions can fence off the only real
+                # route (a trainer's sight covers the tile beside their body).
+                # Dropping the body then invents a route through that trainer.
+                # Let the caller relax its own exclusions instead of spending
+                # the entire budget trying to walk through an occupied tile.
+                if extra_blocked:
+                    raise
+                # With no caller exclusions, wandering NPCs and transient
+                # learned refusals may still clear as the field advances.
                 if not drop_npcs:
                     drop_npcs = True
                 elif learned_blocks:
@@ -1766,15 +1924,18 @@ class Game:
             for _ in range(steps):
                 if self.in_battle_chain():
                     break
+                was = self.st()
+                before_step = (was["x"], was["y"])
+                nx, ny = was["x"] + dx, was["y"] + dy
                 # Lean on the d-pad until the tile changes: when the segment
                 # turns a corner, the first tap is spent on the turn beat
                 # (M994) and the held movement eats it — a real player keeps
                 # the direction down for the tile. Bounded, so a genuinely
                 # refused tile still reports (the caller's `learned_blocks`).
-                for _ in range(3):
+                for _ in range(40 if water else 3):
                     was = self.st()
                     self.d.press(direction)
-                    self.step(18)
+                    self.step(1 if water else 18)
                     if self.in_battle_chain():
                         break
                     now = self.st()
@@ -1787,11 +1948,51 @@ class Game:
                         # *new* map. The loop's next pass sees the map change
                         # and hands the state back.
                         break
+                state = self.st()
+                behavior_rows = grid.get("behaviors")
+                enters_arrow = (behavior_rows is not None and
+                                0 <= ny < grid["h"] and 0 <= nx < grid["w"] and
+                                behavior_rows[ny][nx] in (0x54, 0x55, 0x56, 0x57))
+                displaced = (state["x"], state["y"]) != before_step
+                if enters_arrow and (nx, ny) == (x, y) and displaced:
+                    ride_goal_started = True
+                if (water and not self.in_battle_chain(state)
+                        and (state["x"], state["y"]) == before_step
+                        and grid["grid"][ny][nx] == "~"
+                        and not state.get("surfing")):
+                    # A water-looking shore tile can share elevation 3 with
+                    # land (Route20's small island). The native collision lets
+                    # the player walk there; no Surf prompt exists. Only after
+                    # a refused step ask through the original YES/NO script,
+                    # which checks the actual cached height/collision itself.
+                    self.face(direction)
+                    self.interact(budget=200)
+                    for _ in range(400):
+                        state = self.st()
+                        if not state.get("water_action") and not state.get("script"):
+                            break
+                        self.step(1)
+                    state = self.st()
+                    require(state.get("surfing") and
+                            (state["x"], state["y"]) == (nx, ny) and
+                            not state.get("water_action"),
+                            f"Surf entry refused or unfinished at {self.pos()}")
+                    continue
+                if water:
+                    for _ in range(80):
+                        if not self.st().get("water_action"):
+                            break
+                        self.step(1)
                 if self.in_battle_chain():
                     if not fight:
                         # the caller wanted this encounter (the catch errand)
                         return self.st()
                     self.battle_loop(item=item, max_iters=6000)
+                # Forced tiles can leave the planned straight segment before
+                # the next observation. Never keep pressing its stale direction
+                # after reaching a goal, entering an arrow, or being displaced.
+                if enters_arrow or (state["x"], state["y"]) != (nx, ny) or (nx, ny) == (x, y):
+                    break
             after_state = self.st()
             if after_state["map"] == map_at_start:
                 after = (after_state["x"], after_state["y"])
