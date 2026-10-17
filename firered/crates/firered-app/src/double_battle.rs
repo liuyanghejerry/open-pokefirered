@@ -1810,7 +1810,6 @@ impl DoubleBattle {
         if !matches!(self.phase, DPhase::Resolve) {
             return false;
         }
-        if !self.live_action_callbacks && self.advance_text_page() { return true; }
         if self.live_strike.as_ref().is_some_and(|p|p.position==0) {return false;}
         if self.move_learn.is_some() || self.focus_page.is_some() || self.flute_script.is_some() {return false;}
         if let Some(up_box)=&mut self.level_box {
@@ -1829,6 +1828,7 @@ impl DoubleBattle {
                 }
             }
         }
+        if !self.live_action_callbacks && self.advance_text_page() { return true; }
         self.remove_front_message();
         self.continue_messages()
     }
@@ -6075,6 +6075,22 @@ light!"),
                     if self.soundproof_blocks(t_side, target, &action.move_name) {
                         self.soundproof_message(t_side, target, &action.move_name); continue;
                     }
+                    let defender = self.battler(t_side, target);
+                    if defender.protected && mv.protect_affected {
+                        self.messages.push(format!("{} protected itself!", defender.mon.display_name()));
+                        continue;
+                    }
+                    let actor = self.battler(action.side, action.slot);
+                    let sure_hit = defender.always_hit > 0
+                        && defender.sure_hit_by == Some((action.side, action.slot));
+                    let chance = firered_data::battle::status_accuracy(&actor.mon, actor.stages.accuracy,
+                        &defender.mon, defender.stages.evasion, defender.foresight, self.eff_weather(),
+                        mv.accuracy, is_physical_type(mv));
+                    let semi_hidden = defender.semi_move().is_some();
+                    if !sure_hit && (!move_hits(chance, self.rng.next(100)) || semi_hidden) {
+                        self.messages.push(format!("{actor_name}'s attack missed!"));
+                        continue;
+                    }
                     let checkpoint = self.animation_checkpoint();
                     let before = self.battler(t_side,target).stages;
                     for (kind, delta) in &changes {
@@ -7279,6 +7295,9 @@ light!"),
     ) -> bool {
         let Some(prepared)=self.prepare_strike(dex,chart,action,def_side,target_slot,mv,
             spread_half,reflected_damage,skip_accuracy,hit_count,bell_record) else {return false;};
+        // The component preview consumes a visual snapshot for each landed
+        // hit. Live battles keep their existing controller-owned animation.
+        self.queue_move_animation(action, def_side, target_slot, mv);
         self.apply_prepared_strike(dex,prepared,bell_record)
     }
 
@@ -10138,7 +10157,9 @@ mod tests {
         assert!(b.enemy.iter().all(|e|e.mon.hp==0));assert!(b.pending_turn.is_some());
         assert!(b.outcome.is_none(),"victory waits for the faint's learn controller");
         let mut input=InputState::default();
-        for _ in 0..100 {
+        // The component preview also plays the fainting move's owned
+        // animation before entering the native EXP/lesson callback.
+        for _ in 0..3000 {
             if b.move_learn.is_some() {break;}
             input.begin_frame();input.press(GbButton::A);b.update_ui(&d,&c,&input);input.release(GbButton::A);
         }
@@ -12011,6 +12032,7 @@ mod tests {
         assert!(b.player[0].locked_action.is_none());assert_eq!(b.player[0].semi_move(),None);
         for side in [Side::Player,Side::Enemy] {for slot in 0..2 {
             let mut b=setup();b.battler_mut(side,slot).mon.moves=vec![("FLY".into(),5)];
+            b.live_action_callbacks=true;
             b.sendout=[None,None]; // settled sprites, not still inside intro balls
             let render=|b:&DoubleBattle| {
                 let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32,SCREEN_H as u32),Rgba::BLACK);
@@ -15754,7 +15776,9 @@ impl DoubleBattle {
             let (ox,oy) = (ox+dx,oy+dy);
             foe_origins[i] = (ox, oy);
             let Some(blend) = self.sendout_blend(1, right) else { continue };
-            if let Some(art) = icons.front_for(&b.mon.species, b.mon.personality) {
+            if let Some(art) = icons.front_for(&b.mon.species, b.picture_personality()) {
+                let shiny = b.mon.shiny.then(|| firered_data::battle_bg::tint_shiny(&b.mon.species, &art)).flatten();
+                let art = shiny.as_deref().unwrap_or(&art);
                 let release = SendOutPath::Static.release() + mon_shift(right);
                 let (scale, rise) = self
                     .sendout[1]
@@ -15797,9 +15821,11 @@ impl DoubleBattle {
             if self.target_blink_off(Side::Player, i) || self.active_animation.as_ref().is_some_and(|a| a.anim.battler_hidden(i*2)) {
                 continue;
             }
-            let art = icons.back_for(&b.mon.species, b.mon.personality);
+            let art = icons.back_for(&b.mon.species, b.picture_personality());
             let Some(blend) = self.sendout_blend(0, right) else { continue };
             if let Some(art) = art {
+                let shiny = b.mon.shiny.then(|| firered_data::battle_bg::tint_shiny(&b.mon.species, &art)).flatten();
+                let art = shiny.as_deref().unwrap_or(art);
                 let release = SendOutPath::Throw.release() + mon_shift(right);
                 let (scale, rise) = self
                     .sendout[0]
@@ -15970,12 +15996,16 @@ impl DoubleBattle {
                 crate::battle::draw_status_badge_faded(fb, ox + stat_x, oy + 16, status,mix);
             }
             crate::battle::draw_hp_bar(fb, ox + bar_x, oy + 16, 48, mon.hp, mon.max_hp, None, mix);
-            crate::battle::blit_element_faded(fb, "hp_bar_hp_text", ox + hp_label_x, oy + 16, None,mix);
+            crate::battle::draw_healthbar_label(fb, ox + hp_label_x, oy + 16,
+                status.as_ref().is_some_and(crate::battle::healthbox_has_major_status), None, mix);
         }
     }
 
     fn draw_field(&self, fb: &mut FrameBuffer) {
-        if !self.live_action_callbacks { self.draw_component_field(fb); return; }
+        if !self.live_action_callbacks && self.focus_page.is_none()
+            && self.live_strike.is_none() && self.initial_entry_page.is_none() {
+            self.draw_component_field(fb); return;
+        }
         let (player, enemy) = self.presentation_battlers();
         let script_fade = self.active_animation.as_ref().and_then(|a| a.anim.script_fade());
         let field_mix = |c| script_fade.map_or(c, |f|
@@ -19733,6 +19763,7 @@ mod tests354 {
             assert_eq!(b.battler(side, slot).mon.shiny, shiny);
             assert_eq!(b.battler(side, slot).picture_personality(), 1);
             assert_eq!(b.battler(side, slot).outgoing_party_mon().personality, 0);
+            b.live_action_callbacks = true;
             let framebuffer = || FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240, 160), Rgba::rgb(0,0,0));
             // The intro taps finish its text before the send-out materializes.
             for _ in 0..300 { b.update_ui(&d, &c, &InputState::new()); }
@@ -23648,7 +23679,15 @@ mod tests537 {
             for enemy in &mut b.enemy {enemy.mon.moves=vec![("SPLASH".into(),40)];}
             let hp=b.player[0].mon.hp;
             if empty {b.player[0].mon.moves.clear();} else {b.player[0].mon.moves[0].1=0;}
-            press(&mut b,GbButton::A);press(&mut b,GbButton::A);
+            press(&mut b,GbButton::A);
+            let d=dex();let c=chart();
+            for _ in 0..600 {
+                if b.move_selection_page.as_ref().is_some_and(|page| page.printer.waiting()) { break; }
+                b.update_ui(&d,&c,&InputState::new());
+            }
+            assert!(b.move_selection_page.as_ref().is_some_and(|page| page.printer.waiting()));
+            press(&mut b,GbButton::A);
+            for _ in 0..8 { b.update_ui(&d,&c,&InputState::new()); }
             if b.picking_target {press(&mut b,GbButton::A);}
             assert_eq!(b.pending[0].as_ref().map(|a|a.move_name.as_str()),Some("STRUGGLE"));
             b.choose_action(&dex(),&chart(),1,"SCRATCH",0);
