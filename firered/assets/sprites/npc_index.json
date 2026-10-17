@@ -493,5 +493,9 @@
  "zapdos": {
   "width": 32,
   "height": 32
+ },
+ "tuber_m_land": {
+  "width": 160,
+  "height": 16
  }
 }

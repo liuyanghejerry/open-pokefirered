@@ -1,0 +1,5 @@
+[target.wasm32-unknown-unknown]
+# The debug title/boot handoff carries large game values. Rust's default
+# 1 MiB WASM stack overflows during the first WebGame update; reserve 8 MiB
+# for both browser build profiles. Browser smoke tests exercise the handoff.
+rustflags = ["-C", "link-arg=-z", "-C", "link-arg=stack-size=8388608"]

@@ -288,6 +288,15 @@ MILESTONES = [
                  "machine, the TRI PASS traded for the **RAINBOW PASS** and "
                  "`FLAG_SYS_SEVII_MAP_4567` up (`…_GiveRainbowPass`, the "
                  "scene var 5): the four-to-seven islands open"),
+    ("m35_sapphire", "Rainbow Pass ferry to Four Island, Icefall Cave and HM07, "
+                     "Lorelei's poacher scene; Six Island's braille door and "
+                     "pit clues, Sapphire theft, Five Island's password door "
+                     "and warehouse maze, automatic admin battle and Gideon; "
+                     "CELIO's Sapphire handover and the roaming beast"),
+    ("m36_mewtwo", "normal ferry and roads back from CELIO to Cerulean; "
+                  "Surf through the opened cave door, the three-floor native "
+                  "ladder route, and the original level-70 Mewtwo captured "
+                  "with the Master Ball earned at Silph"),
 ]
 
 
@@ -598,6 +607,17 @@ SUB_BOUNDARIES = {
                        "east seam, One Island's street and the Center — at "
                        "CELIO's own counter (15,6), his hand-over's talk "
                        "still ahead"),
+    ],
+    "m35_sapphire": [
+        ("m35a_icefall", "HM07 learned and Lorelei's native poacher battle/departure finished"),
+        ("m35b_six", "Icefall Cave exited and the native ferry sailed to Six Island"),
+        ("m35c_stolen", "braille pits solved and the native thief scene took the Sapphire"),
+        ("m35d_recovered", "automatic warehouse admin/departure and Gideon battle recovered the Sapphire"),
+        ("m35e_celio", "normal warehouse exit and ferry return, at CELIO before handover"),
+    ],
+    "m36_mewtwo": [
+        ("m36a_cerulean", "native ferry and roads returned from CELIO to Cerulean"),
+        ("m36b_cave", "Surf river crossed and the native unlocked cave door entered"),
     ],
 }
 
@@ -1160,26 +1180,29 @@ def nurse_heal(g, center_map, stand=(7, 4), nurse_dir="up"):
     # The chain is greeting (a YES/NO multichoice) -> "I'll take your
     # POKéMON" -> the heal -> the greeting again. `interact` stops at the
     # first control return and would leave the YES/NO unanswered, so tap
-    # until the HP bars are full.
-    healed = all(m["hp"] == m["max"] for m in g.st()["party"])
+    # through the actual YES choice. Full HP does not mean treatment has
+    # happened: PP and status can still need restoration.
+    accepted = False
     for _ in range(60):
         st = g.st()
-        if all(m["hp"] == m["max"] for m in st["party"]):
-            healed = True
+        if st.get("mchoice"):
+            require(st["mchoice"]["items"] == ["YES", "NO"],
+                    f"unexpected nurse choice: {st['mchoice']}")
+            if st["mchoice"]["cursor"] != 0:
+                g.tap("up")
+            g.tap("a")
+            accepted = True
             break
-        if st["mode"] == "dialog" or st.get("mchoice"):
+        if st["mode"] == "dialog":
             # the greeting box, then the YES/NO `multichoice` under it
             g.tap("a")
         else:
             g.step(6)
-    require(healed, f"the nurse did not heal: {g.st()['party']}")
-    # The heal lands *mid-scene* (`special HealPlayerParty` inside
-    # `EventScript_PkmnCenterNurse_TakeAndHealPkmn`), so the HP check above
-    # breaks while the nurse's own run still has the bow, the goodbye box and
-    # its `release` to go. Walking off here is what froze `m07` at (7,4): the
-    # run holds `lock` with no box up, every press is dropped, and the next
-    # `nav_to` burns its replans. Page the boxes (the re-offered greeting takes
-    # a NO) and wait the run out.
+    require(accepted, "the nurse's treatment choice was never accepted")
+    # Run the accepted treatment through `special HealPlayerParty`, the bow,
+    # goodbye and `release`. Walking off before release froze `m07` at (7,4):
+    # the scene holds `lock` with no box up and drops navigation input. Page
+    # the boxes (a re-offered greeting takes NO) and wait for field control.
     for _ in range(400):
         st = g.st()
         if st["mode"] == "dialog" or st.get("mchoice"):
@@ -1194,6 +1217,10 @@ def nurse_heal(g, center_map, stand=(7, 4), nurse_dir="up"):
         break
     require(g.st()["mode"] == "overworld", "the nurse's goodbye did not close")
     st = g.st()
+    require(not st.get("script") and not st.get("locked"),
+            "the nurse has not released field control")
+    require(all(m["hp"] == m["max"] for m in st["party"]),
+            f"the nurse did not heal: {st['party']}")
     require(st.get("lastheal") == map_id(center_map),
             f"heal point is {st.get('lastheal')}, expected {map_id(center_map)}")
 
@@ -1230,6 +1257,8 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
     retry = 0
     for _ in range(max_iters):
         st = g.st()
+        if g.steer_level_up_learning(st):
+            continue
         if g.whiteouts > mark:
             raise Whiteout(g.last_whiteout)
         mode = st["mode"]
@@ -1259,13 +1288,19 @@ def fight(g, move=None, max_iters=900, item=None, floor=0.45, moves=None):
                     turn += 1
             idx = None
             if pick is not None and b.get("phase") == "moves":
-                idx = next((i for i, m in enumerate(st["party"][0]["moves"])
-                            if m == pick), None)
-            # The pick is searched in the *party row's* move names, but the
-            # battle's active mon can be a different one after a switch-in
-            # (M702): the count is read **fresh**, and a slot the battle does
-            # not have falls back to mashing A (the port answers with its own
-            # first slot).
+                names = b.get("moves") or []
+                pp = b.get("pp") or []
+                idx = next((i for i, m in enumerate(names) if m == pick
+                            and (i >= len(pp) or pp[i] > 0)), None)
+                if idx is None:
+                    answer = best_move(g, b.get("foe"), active={
+                        "sp": b.get("player_species"), "moves": names, "pp": pp})
+                    idx = next((i for i, name in enumerate(names)
+                                if name == answer), None)
+                    if idx is None and g.steer_to_landing_move(b, st):
+                        continue
+            # A named move belongs to the actual active battler, whose moves
+            # and PP can change through switching or level-up learning.
             fresh = g.battle_state()
             moves_n = max(1, int(fresh.get("move_count") or len(st["party"][0]["moves"])))
             if idx is None or idx >= moves_n:
@@ -1481,14 +1516,43 @@ def to_pewter(g, tries=8):
     raise AssertionError(f"replan to Pewter failed at {g.pos()}")
 
 
+def finish_training_battle(g, finisher_species, item=None):
+    """The healthy trainee starts the wild encounter, then a real party
+    switch hands the finish to a stronger partner. Both living participants
+    receive the native exp share; no HP, PP, exp or outcome is injected.
+    """
+    party=g.st()['party']
+    require(party[0]['hp']>0,'the trainee must participate alive')
+    row=next((i for i,m in enumerate(party) if i>0 and
+              m['sp']==finisher_species and m['hp']>0),None)
+    require(row is not None,f'no healthy {finisher_species} training partner')
+    if g.st()['mode'] in ('encounter','sight','trainer_intro'):
+        g.wait('battle',600)
+    require(not g.battle_state().get('trainer'),'switch training expects a wild encounter')
+    selected=g.switch_in(row)
+    require(selected==row,f'the training partner switch was refused: {selected} != {row}')
+    battle=g.battle_state()
+    if not battle:
+        # Wild ABRA can Teleport on the switch's own turn. That legitimate
+        # exit has no exp payout and no next action menu to verify.
+        require(not g.in_battle_chain(),'the ended wild encounter still holds battle control')
+        g.battles+=1
+        print('  [train] wild encounter ended during the partner switch',flush=True)
+        return g.st()
+    require(battle.get('player_species')==finisher_species,
+            'the selected training partner did not reach the field')
+    return g.battle_loop(max_iters=6000,item=item)
+
+
 def grind_lead(g, target, patch, map_name, recover, heal=None, max_battles=90,
-               item=None, avoid_grass=True):
+               item=None, avoid_grass=True, finisher_species=None):
     """Walk `patch`'s grass until the lead reaches `target` (or the battle
     budget runs out). `recover` puts the player back on `map_name` after a
     whiteout, `heal` (optional) refills the lead when it drops under half.
     `item` is the potion the battles themselves spend (`battle_loop`'s own
     habit); `avoid_grass=False` walks *through* the patch (needed when the
-    target tile is grass).
+    target tile is grass). With `finisher_species`, the lead participates
+    first and switches out alive instead of spending all its PP in a mirror.
 
     Both callbacks are *walkers* and can faint on the way (M1010: with the
     trainers fighting back, the walk to Pewter's Center is a battle of its
@@ -1507,6 +1571,10 @@ def grind_lead(g, target, patch, map_name, recover, heal=None, max_battles=90,
             print(f"  [grind] {e} — re-planning the walk", flush=True)
 
     while g.st()["party"][0]["lv"] < target and battles < max_battles:
+        if finisher_species is not None and g.in_battle_chain():
+            finish_training_battle(g,finisher_species,item)
+            battles+=1
+            continue
         if g.st()["map"] != map_name:
             replan(lambda: recover(g))
             continue
@@ -1526,7 +1594,8 @@ def grind_lead(g, target, patch, map_name, recover, heal=None, max_battles=90,
         lap += 1
         before = g.battles
         try:
-            g.nav_to(*target_tile, tries=30, avoid_grass=avoid_grass)
+            g.nav_to(*target_tile, tries=30, avoid_grass=avoid_grass,
+                     fight=finisher_species is None)
         except AssertionError:
             # a whiteout mid-walk: the party fainted in the grass and the
             # game dropped us at the heal point, so run `recover` and carry on
@@ -1538,7 +1607,10 @@ def grind_lead(g, target, patch, map_name, recover, heal=None, max_battles=90,
             # heals as fast as it damages) can run a long time; a turn is now
             # both strikes' own chains (M867), so the budget is frames, not
             # message beats.
-            g.battle_loop(max_iters=6000)
+            if finisher_species is not None:
+                finish_training_battle(g,finisher_species,item)
+            else:
+                g.battle_loop(max_iters=6000)
         if g.battles > before:
             battles += 1
     return battles
@@ -3366,7 +3438,7 @@ def m10_cascade(g, ev, resume=None):
 
     The party's fire lead cannot fight water, and m11 has just opened the one
     reachable grass north of the city, so the leg plays the way a player does:
-    catch an ODDISH on Route 24's grass, make it the lead and level it to
+    catch an ODDISH on Route 24's grass, make it the lead and switch-train it to
     L16 (ABSORB is grass — 2× on water and it drains; a caught mon keeps it as
     the first move because the level-up teaches are declined), then take the
     room: Diana's GOLDEEN (sight across the aisle), Luis's HORSEA + SHELLDER,
@@ -3410,7 +3482,8 @@ def m10_cascade(g, ev, resume=None):
         return row
 
     def lead_the_answer():
-        # The answer leads for its own full exp share: `party_lead` computes the
+        # The answer leads so it participates before the partner switch:
+        # `party_lead` computes the
         # party menu's SWITCH row from the mon's field moves (SWEET_SCENT counts),
         # so a caught ODDISH can be moved up after all.
         if g.st()["party"][0]["sp"] != "ODDISH":
@@ -3445,7 +3518,7 @@ def m10_cascade(g, ev, resume=None):
         target = g.st()["party"][0]["lv"] + 1
         battles = grind_lead(g, target=target, patch=patch, map_name="Route24",
                              recover=back_to_route24, heal=top_up, max_battles=45,
-                             item="POTION", avoid_grass=False)
+                             item="POTION", avoid_grass=False,finisher_species="CHARMELEON")
         print(f"  [gym] ODDISH L{g.st()['party'][0]['lv']} after {battles} "
               f"battles (party "
               f"{[(m['sp'], m['lv'], m['hp']) for m in g.st()['party']]})",
@@ -3456,7 +3529,7 @@ def m10_cascade(g, ev, resume=None):
         lead_the_answer()
         battles = grind_lead(g, target=16, patch=patch, map_name="Route24",
                              recover=back_to_route24, heal=top_up, max_battles=45,
-                             item="POTION", avoid_grass=False)
+                             item="POTION", avoid_grass=False,finisher_species="CHARMELEON")
         lead = g.st()["party"][0]
         require(lead["sp"] == "ODDISH" and lead["lv"] >= 16,
                 f"the gym answer ended at {lead['sp']} L{lead['lv']} after "
@@ -3511,6 +3584,19 @@ def m10_cascade(g, ev, resume=None):
                     g.interact()
                     continue
                 if clear_prompts(g):
+                    continue
+                # A trainer can exhaust the grass answer before Misty. Leave
+                # through the real exit and heal at the nurse before returning.
+                answer = next((mon for mon in st["party"]
+                               if mon["sp"] in ("ODDISH", "GLOOM")), None)
+                if (st["map"] == "CeruleanCity_Gym" and answer
+                        and (answer["hp"] * 5 < answer["max"] * 4
+                             or answer["pp"][answer["moves"].index("ABSORB")] < 10)):
+                    g.nav_to(8, 17)
+                    enter_warp(g, (8, 18), "down", expect_map="CeruleanCity")
+                    cerulean_center(g)
+                    gym_enter(g)
+                    swapped = False
                     continue
                 # The room is a pool with a walkway: the aisle runs up the
                 # west lane to Diana's row and then to Misty at (8,6). BFS
@@ -3793,6 +3879,11 @@ def pick_field_move(g, move, slot=0, tries=60):
         st = g.st()
         menu = st.get("menu") or {}
         state = menu.get("state")
+        if menu.get("entry") or menu.get("locked"):
+            # The page loader still exposes ROOT until the party page is
+            # ready. Wait for that transition before choosing another row.
+            g.step(4)
+            continue
         if state is None:
             if st["mode"] == "overworld":
                 g.tap("start")
@@ -3803,11 +3894,11 @@ def pick_field_move(g, move, slot=0, tries=60):
                 continue
             raise AssertionError(f"the party page never opened: {st['mode']}")
         if state == "root":
-            for _ in range(8):          # pin the cursor, then POKéMON (row 1)
-                g.d.press("up")
-                g.step(2)
-            g.d.press("down")
-            g.step(2)
+            rows = menu.get("root_items") or []
+            require("POKéMON" in rows, "the party action is not unlocked")
+            # The original root wraps; select its actual action identity and
+            # wait for entry/redraw/fade to unlock before confirming it.
+            g.menu_cursor_to("cursor", rows.index("POKéMON"))
             g.tap("a")
             g.step(6)
             continue
@@ -4052,7 +4143,35 @@ def cut_if_blocking(g, tree, goal, item=ROAD_POTION):
     """Fell the map's own tree when it is the only floor between the player and
     `goal` — a player in that pocket does exactly this, and the tree's temporary
     flag means it is back on every map load, so the check rides each walk."""
-    if g.npc_at(*tree) is None or reachable(g, goal, npcs=True):
+    npc = g.npc_at(*tree)
+    if npc is None:
+        # The tree may be outside the loaded object view. Treat the known
+        # tree cell as blocked when deciding whether it gates this route,
+        # then reach an adjacent stand before querying its actual presence.
+        st = g.st()
+        start = (st["x"], st["y"])
+        grid = g.grid()
+        blocked = {(n["x"], n["y"]) for n in g.d.npcs()} | {tuple(tree)}
+        try:
+            g.bfs(grid, start, tuple(goal), blocked=blocked)
+            return False
+        except AssertionError:
+            pass
+        sides = []
+        for dx, dy in ((0, 1), (0, -1), (-1, 0), (1, 0)):
+            stand = (tree[0] + dx, tree[1] + dy)
+            if not (0 <= stand[0] < grid["w"] and 0 <= stand[1] < grid["h"]):
+                continue
+            try:
+                path = g.bfs(grid, start, stand, blocked=blocked)
+            except AssertionError:
+                continue
+            sides.append((len(path), stand))
+        require(sides, f"no real approach to the known CUT tree {tree} at {g.pos()}")
+        stand = min(sides)[1]
+        walk(g, *stand, item=item)
+        npc = g.npc_at(*tree)
+    if npc is None or npc.get("sprite") != "cut_tree" or reachable(g, goal, npcs=True):
         return False
     print(f"  [road] the {tree} tree is the only way to {goal} — cutting it",
           flush=True)
@@ -4434,7 +4553,9 @@ def route9_cross(g, item=ROAD_POTION, tries=40):
             # already past the second ledge: the east edge is the only walk
             walk(g, 71, 9, tries=600, item=item)
         else:
-            # the city's pocket: the first ledge is what the road needs
+            # Route 9's own (2,8) tree blocks the western pocket. Cut it
+            # through the real party menu before planning to the first ledge.
+            cut_if_blocking(g, (2, 8), ROUTE9_HOPS[0][0], item=item)
             hop_ledge(g, *ROUTE9_HOPS[0], item=item)
     raise AssertionError(f"Route 9 never crossed: {g.pos()}")
 
@@ -4449,6 +4570,13 @@ def route10_north_to_tunnel(g, item=ROAD_POTION):
         if m == "Route10_PokemonCenter_1F":
             leave_center(g)
         elif m == "Route10":
+            # Load the roadside tree before querying it. Already standing in
+            # the cave's western pocket needs no trip back through the gap.
+            st = g.st()
+            if not (st["y"] == 20 and st["x"] < 10):
+                walk(g, 10, 21, item=item)
+                if g.npc_at(10, 20) is not None:
+                    cut_tree(g, (10, 20), item=item)
             take_door(g, (8, 20), "up", "RockTunnel_1F", item=item)
         else:
             raise AssertionError(f"m15 cannot reach the tunnel from {g.pos()}")
@@ -4534,6 +4662,10 @@ def sight_tiles(g):
     so the walk may take the long way — never the wrong way."""
     out = set()
     for n in g.d.npcs():
+        # CheckTrainer rejects the native defeated flag before looking at
+        # distance; VS SEEKER rematches also challenge only on talk.
+        if n.get("defeated"):
+            continue
         sight = n.get("sight") or 0
         if not sight:
             continue
@@ -4574,7 +4706,7 @@ PHYSICAL_TYPES = frozenset((
 ))
 
 
-def best_move(g, foe, style=None, skip=()):
+def best_move(g, foe, style=None, skip=(), active=None):
     """The strongest of the lead's moves against `foe`, off the cartridge's own
     tables: power × the type chart (with STAB when the move shares the lead's
     type) × accuracy. A player picks their answer to the mon in front; the
@@ -4597,14 +4729,17 @@ def best_move(g, foe, style=None, skip=()):
     leaves nothing falls back to the unfiltered pick.
 """
     t = dex_tables()
-    lead = g.st()["party"][0]
+    lead = g.st()["party"][0] if active is None else active
     f = t["species"].get(foe or "") if foe else None
     if not f:
         return None
 
     def pick(only=None):
         best, score = None, -1
-        for name in lead["moves"]:
+        for index, name in enumerate(lead["moves"]):
+            pp = lead.get("pp") or []
+            if active is not None and index < len(pp) and pp[index] == 0:
+                continue
             if name in skip:
                 continue
             m = t["moves"].get(name)
@@ -4620,6 +4755,8 @@ def best_move(g, foe, style=None, skip=()):
             if m["move_type"] in t["species"].get(lead["sp"], {}).get("types", []):
                 mult = mult * 15 // 10            # STAB
             value = m["power"] * mult * m.get("accuracy", 100)
+            if active is not None and value <= 0:
+                continue
             if value > score:
                 best, score = name, value
         return best
@@ -4709,6 +4846,47 @@ class BattleRoster:
         return self.order[0]
 
 
+def road_double_input(g, state, style=None):
+    """One keyboard input from the double battle's current menu/mon.
+
+    Field party rows are frozen during combat: use the live two battlers
+    after faint replacements, switches, or Transform. Native limitations
+    include exhausted PP and Disable; an all-unusable set lets the game's
+    FIGHT branch select STRUGGLE itself.
+    """
+    b = state.get("dbattle") or {}
+    phase = b.get("phase")
+    if phase in ("bag", "party", "item_target"):
+        g.tap("b")
+        return
+    if phase not in ("choose0", "choose1") or b.get("selection_page"):
+        g.tap("a")
+        return
+    assert "action_list" in b and "cursor" in b, "double menu observations missing"
+    slot = 0 if phase == "choose0" else 1
+    cursor = b["cursor"]
+    if b["action_list"]:
+        desired = 0  # FIGHT
+    else:
+        active = b["players"][slot]
+        legal = b["usable_moves"][slot]
+        if not legal:
+            # Back to FIGHT so the native all-moves-unusable page owns
+            # STRUGGLE; do not hammer an individually refused move.
+            g.tap("b")
+            return
+        foe = next((p["sp"] for p in b["foes"] if p["hp"] > 0), None)
+        skip = [name for i, name in enumerate(active["moves"]) if i not in legal]
+        name = best_move(g, foe, style=style, skip=skip, active=active)
+        desired = next((i for i in legal if active["moves"][i] == name), legal[0])
+    if cursor == desired:
+        g.tap("a")
+    elif (cursor & 2) != (desired & 2):
+        g.tap("down" if desired & 2 else "up")
+    else:
+        g.tap("right" if desired & 1 else "left")
+
+
 def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                 style=None, revive=False, follow_lead=False,
                 avoid_disable=False):
@@ -4764,6 +4942,8 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
     # has locked, and the move the last pick was about to use.
     locked = set()
     locked_owner = None
+    refused = set()
+    active_identity = None
     # The boss rooms' own second life (M1061): `revive` follows the battle's
     # copy of the party (`BattleRoster`) so that a fallen lead can be brought
     # back — the port's REVIVE reaches the first fainted *backup*, which is
@@ -4773,13 +4953,36 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
     revive_refused = False
     for _ in range(max_iters):
         st = g.st()
+        if g.steer_level_up_learning(st):
+            continue
         if g.whiteouts > mark:
             raise Whiteout(g.last_whiteout)
         mode = st["mode"]
+        if mode == "dbattle":
+            fought = True
+            road_double_input(g, st, style=style)
+            continue
         if mode in ("battle", "dbattle"):
             fought = True
             b = st.get("battle") or {}
             phase = b.get("phase")
+            identity = tuple((p.get("sp"), p.get("max"))
+                             for p in (b.get("party") or [])[:1])
+            if identity != active_identity:
+                active_identity = identity
+                refused.clear()
+            message = b.get("msg") or ""
+            if "is disabled no more!" in message:
+                refused.clear()
+            if phase == "moves" and "is disabled!" in message:
+                # This is a refused menu choice, not a spent battle turn.
+                # Dismiss its native page before selecting another live move.
+                moves = b.get("moves") or []
+                cursor = int(b.get("move_cursor") or 0)
+                if cursor < len(moves):
+                    refused.add(moves[cursor])
+                g.tap("a")
+                continue
             if revive and roster is None and mode == "battle" and st.get("party"):
                 roster = BattleRoster(st["party"])
                 lead_slot = 0
@@ -4905,10 +5108,20 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
                 g.use_item_in_battle(item)
                 continue
             if phase == "moves":
+                known = b.get("moves") or st["party"][0]["moves"]
+                active_moves = {"sp": active_name or lead_name, "moves": known,
+                                "pp": b.get("pp") or st["party"][0].get("pp", [])}
                 pick = best_move(g, b.get("foe"), style=style,
-                                 skip=locked if avoid_disable else ())
-                known = st["party"][0]["moves"]
+                                 skip=refused | (locked if avoid_disable else set()),
+                                 active=active_moves)
                 idx = next((i for i, m in enumerate(known) if m == pick), None)
+                if idx is None:
+                    # A remaining status move can spend a legal turn and let
+                    # Disable expire when every damaging attack is unavailable.
+                    excluded = refused | (locked if avoid_disable else set())
+                    pp = active_moves["pp"]
+                    idx = next((i for i, m in enumerate(known)
+                                if m not in excluded and (i >= len(pp) or pp[i] > 0)), None)
                 fresh = g.battle_state()
                 moves_n = max(1, int(fresh.get("move_count") or len(known)))
                 if idx is None or idx >= moves_n:
@@ -4972,11 +5185,9 @@ def road_battle(g, item=None, floor=0.6, max_iters=8000, lead_only=False,
 
 
 def cure_poison(g):
-    """The road's own poison handling. The debug state carries no condition
-    field, so the driver does what a player does with four members and one
-    bottle: try the cure on each in turn — the port answers "It won't have any
-    effect!" on a healthy one and does not consume the item, so the count
-    falling is the cure (`field_use_item`'s own proof).  ANTIDOTE first, then
+    """The road's own condition handling, reading the party's visible status.
+    The count falling is the cure (`field_use_item`'s own proof).
+    ANTIDOTE first, then
     the FULL HEAL the later marts sell (M1055: the sea's Tentacool poison the
     party long before Cinnabar's own counter, and Fuchsia's shelf has no
     ANTIDOTE at all).  Returns True when a bottle was spent."""
@@ -4989,6 +5200,9 @@ def cure_poison(g):
             # the bag — a `continue` is what the docstring always meant.
             continue
         for slot in range(len(g.st()["party"])):
+            condition = g.st()["party"][slot].get("status")
+            if condition == "None" or (item == "ANTIDOTE" and condition not in (None, "Poison")):
+                continue
             try:
                 g.field_use_item(item, slot=slot)
                 print(f"  [road] {item} on member {slot} at {g.pos()}",
@@ -5075,7 +5289,7 @@ def road_flee(g, max_iters=4000, item=None, trainer_opts=None):
             raise Whiteout(g.last_whiteout)
         mode = st["mode"]
         if mode in ("battle", "dbattle"):
-            b = st.get("battle") or {}
+            b = st.get("dbattle" if mode == "dbattle" else "battle") or {}
             if b.get("phase") == "nickname_ask":
                 g.d.press("down")
                 g.step(4)
@@ -5105,7 +5319,8 @@ def road_flee(g, max_iters=4000, item=None, trainer_opts=None):
 
 
 def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False,
-         water=False, flee=False, flee_trainer=None, revive=False):
+         water=False, flee=False, flee_trainer=None, revive=False,
+         battle_handler=None):
     """`nav_to` with the leg's own battle handling: the walk stops at every
     battle (`fight=False`) and `road_battle` plays it with the lead's best move.
     The sight cones (`sight_tiles`) are stepped around — the stretch legs are
@@ -5167,6 +5382,8 @@ def walk(g, x, y, tries=400, item=None, avoid=True, elev_aware=False,
         if g.in_battle_chain(s):
             if flee:
                 road_flee(g, item=item, trainer_opts=flee_trainer)
+            elif battle_handler is not None:
+                battle_handler(g, item=item, revive=revive)
             else:
                 road_battle(g, item=item, revive=revive)
             fought = True
@@ -5185,7 +5402,7 @@ def road_item(g):
     takes one item name — so the road re-picks it every hop. (The road's own
     attrition is ~30 HP a trainer battle; a leg that only ever names one
     bottle walks on with a full bag the moment that one runs out.)"""
-    for cand in ("HYPER_POTION", "SUPER_POTION", "POTION"):
+    for cand in ("FULL_RESTORE", "MAX_POTION", "HYPER_POTION", "SUPER_POTION", "POTION"):
         if g.bag_count(cand):
             return cand
     return "POTION"
@@ -6231,7 +6448,7 @@ HIDEOUT_EAST = hideout_lane_table(B4F_LIFT_LANDING, [
 ])
 
 HIDEOUT_ROOM = hideout_lane_table((17, 14), [
-    ("up", 9), ("right", 2),                     # through the barrier to Giovanni's line
+    ("up", 9), ("right", 2),                     # through the barrier to Giovanni's talk stand
 ])
 
 
@@ -6895,33 +7112,27 @@ def b4f_door_grunts(g, item=ROAD_POTION, mark=None):
 
 
 def b4f_giovanni(g, item=ROAD_POTION, mark=None):
-    """Giovanni's own room: the barrier's doorway up to (17,14), the room's
-    own column, and his sight line at (19,5) — the port's `sight` table puts
-    him facing DOWN with range 2 on B4F (`game.rs`'s override; the ROM's
-    object event carries no sight), so the walk onto (19,5) starts the fight.
-    His team is ONIX L25 / RHYHORN L24 / KANGASKHAN L29 at max IVs."""
+    """Talk to Giovanni from (19,5). His original script owns the intro,
+    battle, postbattle message, retreat fades and Scope appearance."""
     for _ in range(6):
         st = hideout_field(g, item, mark)
         if mark is not None and g.whiteouts > mark:
             raise Whiteout(g.last_whiteout)
         if st["map"] != "RocketHideout_B4F":
             raise Replan(f"m18 left B4F's floor: {g.pos()}")
-        if "FLAG_HIDE_SILPH_SCOPE" not in st["flags"]:
-            print(f"  [hideout] GIOVANNI is down at {g.pos()}, "
-                  f"money {st['money']}, bag {st['bag'][-3:]}", flush=True)
+        if "FLAG_HIDE_HIDEOUT_GIOVANNI" in st["flags"]:
+            require("FLAG_HIDE_SILPH_SCOPE" not in st["flags"] or
+                    g.bag_count("SILPH_SCOPE") >= 1,
+                    "Giovanni retreated without his original Scope scene")
+            print(f"  [hideout] GIOVANNI's original retreat completed at {g.pos()}, "
+                  f"money {st['money']}", flush=True)
             return st
         hideout_lane(g, HIDEOUT_ROOM, item, mark)
-        for _ in range(20):
-            st = hideout_field(g, item, mark)
-            if "FLAG_HIDE_SILPH_SCOPE" not in st["flags"]:
-                break
-            if (st["x"], st["y"]) == (19, 5):
-                g.step(20)          # the sight check's own beat
-                continue
-            break
-    require("FLAG_HIDE_SILPH_SCOPE" not in g.st()["flags"],
-            f"GIOVANNI's battle never came: {g.pos()}")
-    return g.st()
+        g.face("up")
+        g.d.press("a")
+        g.step(12)
+        hideout_field(g, item, mark)
+    raise AssertionError(f"Giovanni's original scene never completed: {g.pos()}")
 
 
 def b4f_take_scope(g, item=ROAD_POTION, mark=None):
@@ -7490,14 +7701,15 @@ def tower_seven(g, item=ROAD_POTION, mark=None):
         before = g.st()["trainers"]
         for _ in range(12):
             st = tower_field(g, item, mark)
-            if st["trainers"] > before:
-                # his defeat is counted: the tile check below is only a hint
-                # (a sight line walks him off his own tile before the battle)
-                fought += 1
-                break
-            if g.npc_at(*body) is None:
-                break
+            # Object events are loaded around the camera.  An absent far
+            # grunt is not proof of retreat: approach his talk tile first.
+            # The approach can fight another grunt, so a global trainer
+            # count increase also cannot prove this particular one retired.
             tower_step(g, *stand, item=item, mark=mark)
+            tower_field(g, item, mark)
+            if g.npc_at(*body) is None:
+                fought += g.st()["trainers"] - before
+                break
             g.face(face)
             g.d.press("a")
             g.step(12)
@@ -7513,9 +7725,9 @@ def tower_seven(g, item=ROAD_POTION, mark=None):
             raise Whiteout(g.last_whiteout)
         if st["map"] == "LavenderTown_VolunteerPokemonHouse":
             break
+        tower_step(g, *TOWER_FUJI_STAND, item=item, mark=mark)
         require(g.npc_at(*TOWER_FUJI) is not None,
                 f"Mr. FUJI is not on 7F: {g.pos()}")
-        tower_step(g, *TOWER_FUJI_STAND, item=item, mark=mark)
         g.face("up")
         g.d.press("a")
         g.step(12)
@@ -7928,7 +8140,8 @@ SILPH_EXIT = (
     # east onto it from (10,20) does nothing at all — M1043's leg14 ended its
     # whole walk standing there.
     ("SilphCo_1F", ((29, 7), (29, 19), (7, 20)), (7, 20), "right",
-     "SaffronCity", (33, 30)),
+     # DoorWarpExit walks down from the outdoor warp tile (33,30).
+     "SaffronCity", (33, 31)),
 )
 # M1068: the way out **from 9F**, which is where a whiteout inside the
 # building wakes the party (9F's heal woman).  `SILPH_EXIT` above starts at
@@ -7977,7 +8190,9 @@ DEPT_STORE_DOWN = (
     ("CeladonCity_DepartmentStore_2F", ((3, 3),), (3, 3), "up",
      "CeladonCity_DepartmentStore_1F", (4, 2)),
     ("CeladonCity_DepartmentStore_1F", ((4, 3), (2, 13)), (2, 13), "down",
-     "CeladonCity", (11, 14)),
+     # Exterior warp1 is the door at (11,14); its exit animation walks down
+     # onto (11,15) before control returns to the player.
+     "CeladonCity", (11, 15)),
 )
 
 
@@ -8367,27 +8582,30 @@ def silph_nap(g, item=ROAD_POTION, mark=None):
 
     The walk always takes the heal (m20's own measurements: 5F's Grunt1 leaves
     a paralyzed lead behind — ARBOK's GLARE — and a paralyzed, otherwise-full
-    party is a state neither the HP read nor the bag can see, because the debug
-    state carries no condition field and `road_battle` only drinks)."""
+    party still needs treatment, and full HP does not prove its PP is restored.
+    The current debug state exposes status and PP; always taking this free
+    heal restores all three before continuing)."""
     st = g.st()
     require(st["map"] == "SilphCo_9F", f"m20 is not on 9F: {g.pos()}")
     if g.grid()["grid"][SILPH_9F_DOOR2_TILE[1]][SILPH_9F_DOOR2_TILE[0]] == "#":
         silph_step(g, *SILPH_9F_DOOR2_STAND, item=item, mark=mark)
         silph_door(g, SILPH_9F_DOOR2_STAND, "left", SILPH_9F_DOOR2_TILE,
                    item, mark)
+    healed = False
     for _ in range(40):
         st = g.st()
         if mark is not None and g.whiteouts > mark:
             raise Whiteout(g.last_whiteout)
-        if all(m["hp"] == m["max"] for m in st["party"]):
+        if healed and all(m["hp"] == m["max"] for m in st["party"]):
             break
+        silph_step(g, *SILPH_9F_HEAL_STAND, item=item, mark=mark)
         require(g.npc_at(*SILPH_9F_HEAL) is not None,
                 f"9F's own heal is not there: {g.pos()}")
-        silph_step(g, *SILPH_9F_HEAL_STAND, item=item, mark=mark)
         g.face("up")
         g.d.press("a")
         g.step(12)
         silph_field(g, item, mark)
+        healed = True
     st = g.st()
     require(all(m["hp"] == m["max"] for m in st["party"]),
             f"9F's own heal never came: "
@@ -8544,9 +8762,9 @@ def silph_president(g, item=ROAD_POTION, mark=None):
             raise Whiteout(g.last_whiteout)
         if g.bag_count("MASTER_BALL"):
             break
+        silph_step(g, *SILPH_PRESIDENT_STAND, item=item, mark=mark)
         require(g.npc_at(*SILPH_PRESIDENT) is not None,
                 f"the PRESIDENT is not in the ring: {g.pos()}")
-        silph_step(g, *SILPH_PRESIDENT_STAND, item=item, mark=mark)
         g.face("up")
         g.d.press("a")
         g.step(12)
@@ -8554,6 +8772,8 @@ def silph_president(g, item=ROAD_POTION, mark=None):
     require(g.bag_count("MASTER_BALL") == 1,
             f"the PRESIDENT's MASTER BALL never came: {g.st()['bag']}")
     st = g.st()
+    require("FLAG_GOT_MASTER_BALL_FROM_SILPH" in st["flags"],
+            f"the PRESIDENT's native reward flag never came: {st['flags']}")
     print(f"  [silph] the PRESIDENT's MASTER BALL: bag {st['bag'][-3:]}",
           flush=True)
     return st
@@ -9022,8 +9242,7 @@ def m20_silph_co(g, ev, resume=None):
     require("FLAG_SILPH_11F_DOOR" in st["flags"],
             f"11F's own door flag: {[f for f in st['flags'] if '11F' in f]}")
     # GIOVANNI's defeat is the story's own pair, and the street is what reads it.
-    require("FLAG_HIDE_SAFFRON_ROCKETS" in st["flags"]
-            and "saffron_rockets_gone" in st["flags"],
+    require("FLAG_HIDE_SAFFRON_ROCKETS" in st["flags"],
             f"the rockets' own flag (GIOVANNI's `setflag`): "
             f"{[f for f in st['flags'] if 'SAFFRON' in f]}")
     require("FLAG_HIDE_SAFFRON_CIVILIANS" not in st["flags"],
@@ -9031,29 +9250,34 @@ def m20_silph_co(g, ev, resume=None):
             f"{[f for f in st['flags'] if 'CIVILIAN' in f]}")
     require(g.bag_count("MASTER_BALL") == 1,
             f"the MASTER BALL in the bag: {st['bag']}")
-    # NOTE (M1043, the M1041 §5.1 shape): the port's PRESIDENT is a hand-written
-    # branch (`game.rs`'s `is_president`) that hands the ball over and pushes
-    # its own story flag `master_ball`, but does **not** set the ROM row's
-    # `FLAG_GOT_MASTER_BALL_FROM_SILPH` (`SilphCo_11F_EventScript_President`'s
-    # own `setflag`).  The assertion leans on what the port really writes: the
-    # item (the ROM's `giveitem_msg` lands it too) and the mirror flag — the
-    # gap is named in the notes, not fixed here (no `crates/` in this slice).
-    require("master_ball" in st["flags"]
-            or "FLAG_GOT_MASTER_BALL_FROM_SILPH" in st["flags"],
+    # The compiled President scene owns both the item and its native one-time
+    # flag. A historical synthetic alias cannot satisfy original story proof.
+    require("FLAG_GOT_MASTER_BALL_FROM_SILPH" in st["flags"],
             f"the PRESIDENT's own one-time flag: "
             f"{[f for f in st['flags'] if 'MASTER' in f or 'master' in f]}")
-    gone = [t for t in SAFFRON_ROCKETS if g.npc_at(*t) is None]
+    gone = []
+    for t in SAFFRON_ROCKETS:
+        g.nav_to(t[0], t[1] + 1)
+        if g.npc_at(*t) is None:
+            gone.append(t)
     require(len(gone) == len(SAFFRON_ROCKETS),
             f"the street's Rockets: {[(t, g.npc_at(*t)) for t in SAFFRON_ROCKETS]} "
             f"(before the building they were {rockets_before})")
+    # The native object slots only cover the nearby field. Approach the
+    # returned civilian before querying its body, as with Silph's healer.
+    g.nav_to(SAFFRON_CIVILIAN[0], SAFFRON_CIVILIAN[1] + 1)
     require(g.npc_at(*SAFFRON_CIVILIAN) is not None,
             f"the civilian {SAFFRON_CIVILIAN} is back on the street")
+    st = g.st()
     require("FLAG_BADGE04_GET" in st["flags"], "the Rainbow Badge still stands")
     require(sum(1 for f in st["flags"] if f.startswith("FLAG_BADGE0")
                 and f.endswith("_GET")) == 4,
             f"four badges (the fifth is the story's to give): "
             f"{[f for f in st['flags'] if 'BADGE' in f]}")
-    require(st["trainers"] > trainers0,
+    # An exit-only resume inherits the accepted boss defeat; it cannot add
+    # another battle in the empty building just to satisfy a count delta.
+    require(st["trainers"] >= trainers0 if resume == "m20d_giovanni"
+            else st["trainers"] > trainers0,
             f"the building's trainers were really fought "
             f"({trainers0} -> {st['trainers']})")
     print(f"  [silph] the building is clear: money {st['money']}, "
@@ -10023,6 +10247,13 @@ def safari_enter(g, item=None, mark=None):
         # a resumed segment can boot at the city's Center (the leg's own heal
         # is what re-arms the respawn): the door's walk-out is the first step
         leave_center(g)
+    if g.st()["map"] == "FuchsiaCity" and g.st()["y"] >= 14:
+        # Field objects outside the loaded view are absent from get_npcs.
+        # Reach the south side of the actual western gap before checking its
+        # tree; an empty NPC snapshot at the Center exit is not a cleared tree.
+        walk(g, 21, 14, item=item)
+        if g.npc_at(21, 13) is not None:
+            cut_tree(g, (21, 13), item=item)
     take_door(g, FUCHSIA_SAFARI_DOOR_STAND, "up",
               "FuchsiaCity_SafariZone_Entrance", item=item)
     st = g.st()
@@ -10133,10 +10364,12 @@ def safari_hm03(g, item=None, mark=None):
     """The Secret House's attendant and HM03: the tile below him (6,6), the A,
     and the corpus's own `giveitem_msg` scene (`FLAG_GOT_HM03`)."""
     st = g.st()
-    if g.bag_count("HM03"):
+    if (g.bag_count("HM03") and "FLAG_GOT_HM03" in st["flags"]
+            and not st.get("script") and not st.get("locked")):
         return st
-    step_off_warp(g)
-    walk(g, *SAFARI_ATTENDANT_STAND, tries=500, item=item)
+    if not g.bag_count("HM03"):
+        step_off_warp(g)
+        walk(g, *SAFARI_ATTENDANT_STAND, tries=500, item=item)
     for _ in range(120):
         st = g.st()
         if g.bag_count("HM03"):
@@ -10151,13 +10384,22 @@ def safari_hm03(g, item=None, mark=None):
     require(g.bag_count("HM03") == 1, f"HM03 never came: {g.st()['bag'][-6:]}")
     for _ in range(200):
         st = g.st()
+        if ("FLAG_GOT_HM03" in st["flags"] and not st.get("script")
+                and not st.get("locked") and st["mode"] == "overworld"):
+            return st
         if st["mode"] == "dialog":
             g.tap("a")
             continue
+        # giveitem_msg's fanfare can temporarily show the field between
+        # messages. The attendant's ExplainSurf/setflag/release still own
+        # control; an overworld rendering is not the script's completion.
+        if st.get("script") or st.get("locked"):
+            g.step(12)
+            continue
         if clear_prompts(g):
             continue
-        break
-    return g.st()
+        g.step(12)
+    raise AssertionError("the HM03 attendant never completed ExplainSurf/setflag/release")
 
 
 def m22_surf_hm(g, ev, resume=None):
@@ -10297,7 +10539,7 @@ def m22_surf_hm(g, ev, resume=None):
     require(g.bag_count("HM03") == 1, f"HM03 in the bag: {st['bag'][-6:]}")
     require("FLAG_HIDE_ROUTE_12_SNORLAX" in st["flags"],
             "the Route 12 beast is off its road")
-    require("woke_up_route12_snorlax" in st["flags"],
+    require("FLAG_WOKE_UP_ROUTE_12_SNORLAX" in st["flags"],
             f"the flute's own wake-up marker: "
             f"{[f for f in st['flags'] if 'SNORLAX' in f]}")
     require(st["safari"][0] == 1,
@@ -11199,6 +11441,9 @@ def cast_rod(g, rod="GOOD_ROD", tries=240):
             return st["fishing"]
         menu = st.get("menu") or {}
         state = menu.get("state")
+        if menu.get("entry") or menu.get("locked"):
+            g.step(4)
+            continue
         if state is None:
             if st["mode"] == "overworld":
                 g.tap("start")
@@ -11209,9 +11454,7 @@ def cast_rod(g, rod="GOOD_ROD", tries=240):
                 continue
             raise AssertionError(f"the start menu never opened: {st['mode']}")
         if state == "root":
-            for _ in range(2):              # POKéDEX, POKéMON, BAG
-                g.d.press("down")
-                g.step(4)
+            g.menu_action_to("BAG")
             g.tap("a")
             g.step(6)
             continue
@@ -11476,6 +11719,36 @@ def route20_to_seafoam(g, item=None, mark=None):
     return step_off_warp(g)
 
 
+def seafoam_stop_b3_current(g, item=None, mark=None):
+    """Drop both real rocks through 1F/B1F/B2F, using each platform's own
+    stairs and holes. B3F OnTransition, rather than the driver, stops water."""
+    if "FLAG_STOPPED_SEAFOAM_B3F_CURRENT" in g.st()["flags"]:
+        return g.st()
+    require(g.st()["map"] == "SeafoamIslands_1F", f"start the rock chain on 1F: {g.pos()}")
+    require(any("STRENGTH" in mon["moves"] for mon in g.st()["party"]),
+            "Seafoam's two rock chains require actual STRENGTH")
+    boulder_push_lane(g, lane=[((22,13),"up"), ((22,12),"up"),
+        ((22,11),"up"), ((22,10),"up"), ((23,8),"left"),
+        ((33,9),"left"), ((32,9),"left"), ((30,10),"up")], item=item, flee=True)
+    require(all(flag in g.st()["flags"] for flag in
+                ("FLAG_HIDE_SEAFOAM_1F_BOULDER_1", "FLAG_HIDE_SEAFOAM_1F_BOULDER_2")),
+            "both 1F rocks actually fell")
+    take_door(g, SEAFOAM_1F_STAIR_APPROACH, "right", "SeafoamIslands_B1F", item=item, elev_aware=True)
+    boulder_push_lane(g, lane=[((21,8),"right")], item=item, flee=True)
+    take_door(g, (23,9), "up", "SeafoamIslands_B2F", item=item, elev_aware=True)
+    boulder_push_lane(g, lane=[((21,8),"right"), ((22,8),"right")], item=item, flee=True)
+    take_door(g, (7,5), "up", "SeafoamIslands_B1F", item=item, elev_aware=True)
+    take_door(g, (10,7), "up", "SeafoamIslands_1F", item=item, elev_aware=True)
+    take_door(g, (31,5), "up", "SeafoamIslands_B1F", item=item, elev_aware=True)
+    boulder_push_lane(g, lane=[((31,8),"left"), ((30,8),"left")], item=item, flee=True)
+    take_door(g, (28,9), "up", "SeafoamIslands_B2F", item=item, elev_aware=True)
+    boulder_push_lane(g, lane=[((31,8),"left"), ((30,8),"left"), ((29,8),"left")], item=item, flee=True)
+    take_door(g, (27,9), "up", "SeafoamIslands_B3F", item=item, elev_aware=True)
+    require("FLAG_STOPPED_SEAFOAM_B3F_CURRENT" in g.st()["flags"],
+            "B3F's original two-rock rule stops the current")
+    return g.st()
+
+
 def seafoam_cross(g, item=None, mark=None):
     """The cave's own crossing: 1F (6,21) -> B1F -> B2F -> B3F, the calm
     channel surfed, and back up B2F -> B1F -> 1F (28,19) -> (32,21), out of
@@ -11494,10 +11767,15 @@ def seafoam_cross(g, item=None, mark=None):
     for _ in range(8):
         st = g.st()
         m = st["map"]
-        if m == "SeafoamIslands_B3F" and (st["x"], st["y"]) == SEAFOAM_B3F_LANDING:
+        if m == "SeafoamIslands_B3F":
+            require("FLAG_STOPPED_SEAFOAM_B3F_CURRENT" in st["flags"],
+                    "Seafoam B3F current must be stopped by the two fallen boulders")
             break
         if m == "Route20":
             route20_to_seafoam(g, item, mark)
+            continue
+        if m == "SeafoamIslands_1F" and "FLAG_STOPPED_SEAFOAM_B3F_CURRENT" not in st["flags"]:
+            seafoam_stop_b3_current(g, item, mark)
             continue
         if m in ("SeafoamIslands_1F", "SeafoamIslands_B1F",
                  "SeafoamIslands_B2F"):
@@ -11507,8 +11785,8 @@ def seafoam_cross(g, item=None, mark=None):
             continue
         raise Replan(f"m24 cannot cross Seafoam from {g.pos()}")
     require(g.st()["map"] == "SeafoamIslands_B3F"
-            and (g.st()["x"], g.st()["y"]) == SEAFOAM_B3F_LANDING,
-            f"B3F never came: {g.pos()}")
+            and "FLAG_STOPPED_SEAFOAM_B3F_CURRENT" in g.st()["flags"],
+            f"the solved B3F channel never came: {g.pos()}")
     # The channel: B3F's own water, entered from the landing tile itself (the
     # (24,8) hole's calm tile is water at elevation 1, so the player arrives
     # *on* the sea) and left on the east bank at (30,16).
@@ -12001,6 +12279,7 @@ def m24_secret_key(g, ev, resume=None):
         # row): the sea is the longest stretch without a Center on the far
         # side, so the leg heals *before* it takes the water
         fuchsia_center(g, item)
+        fuchsia_strength_kit(g, item, mark)
         fuchsia_house2(g, item, mark)
         fuchsia_surf_kit(g, item=item)
         route19_beach(g, item)
@@ -12563,9 +12842,11 @@ def blaine_battle(g, item=None, mark=None, boost=True, floor=0.6):
             continue
         if clear_prompts(g):
             continue
+        # Object slots outside the camera are unloaded. Walk the open gym
+        # first, then require the actual leader at the interaction position.
+        walk(g, *BLAINE_STAND, tries=600, item=item, avoid=False)
         require(g.npc_at(*BLAINE) is not None,
                 f"BLAINE is not on his own mat: {g.pos()}")
-        walk(g, *BLAINE_STAND, tries=600, item=item, avoid=False)
         g.face("up")
         g.d.press("a")
         g.step(10)
@@ -13206,34 +13487,16 @@ def viridian_pads(g, item=None, mark=None):
     (19,14) is `MB_SPIN_UP` and (19,2) is `MB_SPIN_LEFT`; their stop tiles
     are (19,3) and (11,2) (`MB_STOP_SPINNING`), which is the room's own
     signposting — a ride that ended anywhere else would leave the stop tiles
-    with nothing to stop.  The port takes one forced step per pad (see the
-    notes' §4): the walk below rides one tile and *walks* the rest, which the
-    closed-loop `nav_to` does on its own — both behaviours land the player on
-    the same tile, so the lane reads the same either way."""
+    with nothing to stop. Navigation yields input to the native forced ride
+    until the stop tile releases control. An arrow goal returns its landing,
+    rather than trying to walk back onto the arrow after the ride."""
     walk(g, 19, 15, tries=1200, item=item, avoid=False)
-    # the pad itself: the press is the step in, the ride is the port's
-    g.face("up")
-    g.d.press("up")
-    for _ in range(30):
-        g.step(6)
-        st = g.st()
-        if not st["moving"] and not g.in_battle_chain(st) and \
-                (st["x"], st["y"]) != (19, 15):
-            break
     walk(g, 19, 3, tries=600, item=item, avoid=False)
     require((g.st()["x"], g.st()["y"]) == (19, 3),
             f"the top of the right-hand pad never came: {g.pos()}")
     walk(g, *VIRIDIAN_GYM_PAD_ROW2, tries=600, item=item, avoid=False)
-    # the ride west (one tile in the port, the stop tile in the ROM): the
-    # lane's own way on is the row-2 walk either way
-    if (g.st()["x"], g.st()["y"]) == (19, 2):
-        g.face("left")
-        g.d.press("left")
-        for _ in range(30):
-            g.step(6)
-            st = g.st()
-            if not st["moving"] and not g.in_battle_chain(st):
-                break
+    require((g.st()["x"], g.st()["y"]) == (11, 2),
+            f"the westbound pad did not release control on its stop: {g.pos()}")
     viridian_lane(g, VIRIDIAN_GYM_ROW2, item, mark)
     return g.st()
 
@@ -13774,6 +14037,10 @@ def safari_teeth(g, item=None, mark=None):
     corridor at (28,14), faced from (28,15) and paged through the ROM's own
     `finditem` scene (`Std_FindItem` -> `EventScript_PickUpItem`).  The ball's
     own object flag is what says it left the map."""
+    if "FLAG_HIDE_SAFARI_ZONE_WEST_GOLD_TEETH" in g.st()["flags"]:
+        require(g.bag_count("GOLD_TEETH") == 1 or "FLAG_GOT_HM04" in g.st()["flags"],
+                "previously collected Gold Teeth must be held or exchanged")
+        return g.st()
     st = g.st()
     require(st["map"] == "SafariZone_West", f"the WEST area: {g.pos()}")
     walk(g, *SAFARI_TEETH_STAND, tries=900, item=item, elev_aware=True)
@@ -13788,17 +14055,10 @@ def safari_teeth(g, item=None, mark=None):
 
 
 def warden_hm04(g, item=None, mark=None):
-    """The WARDEN's own house: the GOLD TEETH handed over for HM04.
-
-    He stands at (3,5) behind his counter row; the first box is the cartridge's
-    own gibberish question (`FuchsiaCity_WardensHouse_Text_HifFuffHefifoo`,
-    `MSGBOX_YESNO` — YES keeps the conversation going) and, with the teeth's
-    ball flag up, the next press runs the hand-over: the fanfare, "The WARDEN
-    popped in his teeth!", the `giveitem_msg` for HM04 and the exchange's own
-    flags (`removeitem ITEM_GOLD_TEETH`).  The port's Warden is the hand-written
-    routine the interaction dispatch owns (`game.rs`), so what stands here is
-    its story flag `got_hm04` — the notes record the difference from the
-    corpus script's `FLAG_GOT_HM04`."""
+    """Run the Warden's original exchange, including the received-item and
+    put-away boxes, completion flag and GOLD_TEETH removal. With the pickup
+    flag set he goes directly to the exchange; his YES/NO gibberish branch is
+    only for visits before the Gold Teeth were collected."""
     for _ in range(8):
         st = g.st()
         m = st["map"]
@@ -13815,7 +14075,9 @@ def warden_hm04(g, item=None, mark=None):
             f"the WARDEN's house never came: {g.pos()}")
     for _ in range(200):
         st = g.st()
-        if g.bag_count("HM04"):
+        if (g.bag_count("HM04") and "FLAG_GOT_HM04" in st["flags"]
+                and g.bag_count("GOLD_TEETH") == 0
+                and not st.get("script") and st["mode"] == "overworld"):
             break
         if mark is not None and g.whiteouts > mark:
             raise Whiteout(g.last_whiteout)
@@ -13846,6 +14108,7 @@ def warden_hm04(g, item=None, mark=None):
         g.d.press("a")
         g.step(12)
     st = g.st()
+    require("FLAG_GOT_HM04" in st["flags"], "the original Warden completion flag")
     require(g.bag_count("HM04") == 1, f"HM04 never came: {st['bag'][-6:]}")
     require(g.bag_count("GOLD_TEETH") == 0,
             f"the teeth were not handed over: {st['bag'][-6:]}")
@@ -13857,6 +14120,31 @@ def warden_hm04(g, item=None, mark=None):
         if clear_prompts(g):
             continue
         break
+    return g.st()
+
+
+def fuchsia_strength_kit(g, item=None, mark=None):
+    """Get/return the real Gold Teeth and teach HM04 before the Seafoam trip.
+    Leave the house's separate Rare Candy boulder errand for m27."""
+    if "FLAG_GOT_HM04" not in g.st()["flags"]:
+        if not g.bag_count("GOLD_TEETH"):
+            safari_enter(g, item, mark)
+            safari_to_west(g, item, mark)
+            safari_teeth(g, item, mark)
+            safari_leave(g, item)
+        warden_hm04(g, item, mark)
+    require(g.bag_count("HM04") == 1, "the Seafoam kit includes HM04")
+    if not any("STRENGTH" in mon["moves"] for mon in g.st()["party"]):
+        moves = g.st()["party"][0]["moves"]
+        expendable = ("GROWL", "SCARY_FACE", "SMOKESCREEN", "LEER", "SCRATCH")
+        forget = next((moves.index(move) for move in expendable if move in moves),
+                      next((i for i, move in enumerate(moves) if move not in
+                            ("CUT", "SURF", "FLY", "FLASH", "STRENGTH")), None))
+        require(forget is not None, "a legal non-HM move slot is available for STRENGTH")
+        g.teach_machine("HM04", slot=0, forget=forget)
+    if g.st()["map"] == "FuchsiaCity_WardensHouse":
+        warden_house_out(g, item)
+    require("FLAG_GOT_HM04" in g.st()["flags"], "the Warden exchange actually completed")
     return g.st()
 
 
@@ -13986,27 +14274,15 @@ def warden_push(g, item=None, mark=None):
 # unit tests `vs_seeker_rematch_chain` / `vs_seeker_stage_progression` are its
 # 走位说明书).
 #
-# The farm: **Route 13's BEAUTY SHEILA** — `BEAUTY_SHEILA_2` is CLEFAIRY /
-# PERSIAN at L49 and pays `4 x 18 x 49` = **¥3,528 a round**
-# (`assets/trainers.json` + `assets/rematches.json`), the best the road passes
-# (Route 15's BEAUTY GRACE pays the same but the shops are away from it; Route
-# 8's GAMER RICH only ¥2,160).  Her chain starts with her **base** fight
-# (L29 pair, `BEAUTY_SHEILA`): the rematch stage is `stages[1 + wins]`, so a
-# party that has never beaten her fights the base row first.  The charge is
-# walked out on Route 13's own row-11 corridor, which passes four tiles under
-# her — inside the eight-tile mark and outside her own three-tile sight line
-# (she faces down), so the walk never starts a battle of its own.
+# Route13 Sheila offers L29 CLEFAIRY/MEOWTH and pays 2088 before game clear.
+# The L49 CLEFAIRY/PERSIAN party (3528) is native slot4 and requires game
+# clear. The scheduled cuts retain historical checkpoint names; level and
+# kit budget, rather than the old postgame-round assumption, certify readiness.
 SEEKER_MAP = "Route13"
 SEEKER_BASE = "BEAUTY_SHEILA"
 SEEKER_STAGE = "BEAUTY_SHEILA_2"
 SEEKER_PAY = 3528                       # 4 x money_mult 18 x the L49 team
-# M1068: 58 rounds — the League's budget, measured (docs/regression-m1068/
-# notes.md §3).  The gauntlet at L62 cannot be won at any price this road can
-# raise; the farm's own EXP (~2,009 a round) is what takes the lead to ~L70 by
-# the Plateau, and the purse (58 x ¥3,528) buys the bottles, the X items and
-# the REVIVEs the five rooms eat (a clean pass ~20 bottles, a failed attempt
-# ~10-20).  The measured round is ~39 s of wall clock (the first cut: 272.3 s
-# for seven rounds), so the farm itself is ~37 minutes.
+# Initial scheduled rounds; extra legal rounds continue until preparation is ready.
 SEEKER_ROUNDS = 58
 # M1068: the farm is 58 rounds deep and its road kit is a handful of +20-point
 # POTIONs — a L60 lead with 175 HP cannot run that on `seeker_heal_lead` alone,
@@ -14457,8 +14733,7 @@ def seeker_use(g, item=SEEKER_ITEM):
     -> its row -> USE.  The proof is the **charge**, not a falling count — the
     item is never consumed (`vs_seeker.c CanUseVsSeeker`) — so this is
     `field_use_item`'s own page walk with the drain as its evidence, and the
-    use's line ("The VS SEEKER is responding!") is paged out before the field
-    comes back."""
+    native use task and response movement finish before the field comes back."""
     st = g.st()
     require(g.bag_count(item) > 0, f"{item} is not in the bag: {st['bag']}")
     vss0 = st.get("vss", 0)
@@ -14469,8 +14744,14 @@ def seeker_use(g, item=SEEKER_ITEM):
         st = g.st()
         if st.get("vss", 0) < vss0:
             break
+        if st.get("vs_seeker_task") is not None:
+            g.step(1)
+            continue
         menu = st.get("menu") or {}
         state = menu.get("state")
+        if menu.get("entry") or menu.get("locked"):
+            g.step(4)
+            continue
         if state is None:
             if st["mode"] == "overworld":
                 g.tap("start")
@@ -14481,9 +14762,7 @@ def seeker_use(g, item=SEEKER_ITEM):
                 continue
             raise AssertionError(f"the start menu never opened: {g.pos()}")
         if state == "root":
-            for _ in range(2):             # POKéDEX, POKéMON, BAG
-                g.d.press("down")
-                g.step(4)
+            g.menu_action_to("BAG")
             g.tap("a")
             g.step(6)
             continue
@@ -14514,10 +14793,17 @@ def seeker_use(g, item=SEEKER_ITEM):
             f"the VS SEEKER was not used: {st.get('vss')}")
     require(st.get("vss", 0) == 0,
             f"the use drains the whole charge: {st.get('vss')}")
-    for _ in range(30):
+    for _ in range(400):
         st = g.st()
         if st["mode"] == "overworld" and not st.get("script") and not st.get("locked"):
             break
+        task = st.get("vs_seeker_task")
+        if task is not None:
+            if task.get("phase") == 3:
+                g.tap("a")
+            else:
+                g.step(1)
+            continue
         if st["mode"] == "dialog":
             g.tap("a")
             continue
@@ -14657,15 +14943,93 @@ def seeker_charge(g, item=None, need=VS_SEEKER_STEPS):
     return st
 
 
-def seeker_fight(g, item=None, mark=None, stage=SEEKER_STAGE):
+def seeker_target_ready(st):
+    # Route13's original object4 is Route13_EventScript_Sheila at (42,7).
+    # trainerRematches is indexed by native localId, not aggregate win count.
+    slots=st.get("trainer_rematches", [])
+    return st.get("map")==SEEKER_MAP and len(slots)>4 and slots[4]!=0
+
+
+def seeker_prepare_rematch(g, item=None):
+    """A trainer may decline. Recharge/use normally until this target agrees."""
+    for attempt in range(20):
+        seeker_charge(g,item)
+        walk(g,*SEEKER_USE_STAND,tries=1600,item=item or road_item(g),avoid=False)
+        seeker_use(g)
+        if not seeker_target_ready(g.st()):
+            print(f"  [seeker] SHEILA declined use {attempt+1}; recharge",flush=True)
+            continue
+        walk(g,*SHEILA_STAND,tries=1600,item=item or road_item(g))
+        if seeker_target_ready(g.st()):
+            return g.st()
+        print("  [seeker] SHEILA response expired on approach; recharge",flush=True)
+    raise Replan("SHEILA did not remain ready after 20 natural VS Seeker uses")
+
+
+def seeker_expected_party(st):
+    """vs_seeker.c: Sheila's only upgraded party is slot4, gated by game clear."""
+    if "FLAG_SYS_GAME_CLEAR" in st.get("flags", []):
+        return SEEKER_STAGE, 3528, 49
+    return SEEKER_BASE, 2088, 29
+
+
+def seeker_kit_shortfall(st):
+    """Actual missing inventory at the native shop prices, before buying."""
+    targets = [("HYPER_POTION", SEEKER_KIT_HYPER, 1200),
+               ("REVIVE", SEEKER_KIT_REVIVES, 1500),
+               ("X_ATTACK", SEEKER_KIT_X_ATTACK, 500),
+               ("X_DEFEND", SEEKER_KIT_X_DEFEND, 550),
+               ("FULL_HEAL", SEEKER_KIT_FULL_HEALS, 600),
+               ("GUARD_SPEC", SEEKER_KIT_GUARD_SPECS, 700)]
+    counts = {}
+    for row in st.get("bag", []):
+        name, count = row.rsplit("x", 1)
+        counts[name] = counts.get(name, 0) + int(count)
+    return sum(max(0, target-counts.get(name, 0))*price
+               for name, target, price in targets)
+
+
+def seeker_preparation_ready(st):
+    return (bool(st.get("party")) and st["party"][0]["lv"] >= 70
+            and st["money"] >= seeker_kit_shortfall(st)+5000)
+
+
+def seeker_finish_preparation(g, item=None):
+    """Keep playing legal rematches until the actual level and purse suffice.
+
+    The historical 58-round count assumed a postgame L49 party. It cannot
+    certify the pre-League preparation. Extra rounds use normal charge/use/
+    battle/heal inputs; no story flag, party or save is changed directly.
+    """
+    for batch in range(40):
+        st = g.st()
+        if seeker_preparation_ready(st):
+            return st
+        print(f"  [seeker] native preparation batch {batch+1}: "
+              f"lead L{st['party'][0]['lv']}, money {st['money']}, "
+              f"missing kit cost {seeker_kit_shortfall(st)}", flush=True)
+        m27e_seeker(g, item=item, first=1, last=7)
+    raise AssertionError("native preparation still insufficient after 280 extra rounds")
+
+
+def seeker_fight(g, item=None, mark=None, stage=None):
     """One rematch: stand on SHEILA's west side, talk (`trainerbattle_rematch`
     own path — the port's ready-trainer dispatch swaps the chain's next stage
     in), and play the fight with the road's loop.  The purse's own jump is the
     proof the *stage* was the paid one and not the base row."""
     st = g.st()
     require(st["map"] == SEEKER_MAP, f"the farm is Route 13: {g.pos()}")
+    require(seeker_target_ready(st),"SHEILA is not ready; charge/use before talking")
+    expected_stage, expected_pay, expected_level = seeker_expected_party(st)
+    require(stage is None or stage == expected_stage,
+            f"native story gate permits {expected_stage}, not requested {stage}")
     money0 = st["money"]
     st = seeker_talk(g, SHEILA_STAND, SHEILA_FACE, item)
+    battle = st.get("battle") or {}
+    require(battle.get("trainer") == "BEAUTY SHEILA"
+            and battle.get("foe") == "CLEFAIRY"
+            and battle.get("foe_lv") == expected_level,
+            f"native {expected_stage} opens with CLEFAIRY L{expected_level}: {battle}")
     require(mark is None or g.whiteouts == mark,
             f"the talk's own battle is the party's: whiteouts {g.whiteouts}")
     # M1068: the bottle and the second life stay on the lead (`lead_only` +
@@ -14675,9 +15039,9 @@ def seeker_fight(g, item=None, mark=None, stage=SEEKER_STAGE):
                 follow_lead=True)
     st = g.st()
     paid = st["money"] - money0
-    require(paid >= SEEKER_PAY,
-            f"the round's own purse: money {money0} -> {st['money']} "
-            f"(wanted >= {SEEKER_PAY} — the base row pays only 2,088)")
+    require(paid >= expected_pay,
+            f"native {expected_stage} purse: money {money0} -> {st['money']} "
+            f"(wanted >= {expected_pay})")
     wins = [w for b, w in st.get("rematches", [])] if isinstance(
         st.get("rematches"), list) else st.get("rematches")
     print(f"  [seeker] SHEILA paid ¥{paid}: money {st['money']}, lead "
@@ -14735,7 +15099,7 @@ def m27ea_item(g, item=None, mark=None):
 def m27e_seeker(g, item=None, mark=None, first=1, last=SEEKER_ROUNDS):
     """The VS SEEKER's own farm — the purse the League's kit is paid from.
     `first`..`last` are the rounds this call plays of the leg's `SEEKER_ROUNDS`
-    rematches of `BEAUTY_SHEILA_2` (M1068: the farm is deep enough to want
+    rematches of the native story-gated SHEILA party (M1068: the farm is deep enough to want
     cutting, so each call owns one of `SEEKER_CUTS`' pieces), off the seeker's
     100-step charge, every hop idempotent so the leg's whiteout ladder can
     call it again from wherever the party woke.  A run that boots from the
@@ -14758,12 +15122,7 @@ def m27e_seeker(g, item=None, mark=None, first=1, last=SEEKER_ROUNDS):
         if i == first or (i - 1) % SEEKER_HEAL_EVERY == 0:
             seeker_heal_trip(g, item)
         seeker_heal_lead(g, item=item)
-        seeker_charge(g, item)
-        # the mark is an *eight-tile* one (`CanUseVsSeeker`): the use belongs
-        # beside her, not at the lane's far end
-        walk(g, *SEEKER_USE_STAND, tries=1600, item=item or road_item(g),
-             avoid=False)
-        seeker_use(g)
+        seeker_prepare_rematch(g,item)
         seeker_fight(g, item=item, mark=mark)
         if i % 4 == 0 or i == last:
             print(f"  [seeker] round {i}/{last}: money {g.st()['money']}",
@@ -14844,7 +15203,7 @@ def m27_strength(g, ev, resume=None):
     def the_warden():
         warden_hm04(g, road_item(g), mark)
         st = g.st()
-        require("got_hm04" in st["flags"],
+        require("FLAG_GOT_HM04" in st["flags"],
                 f"the WARDEN's own flag: "
                 f"{[f for f in st['flags'] if 'HM04' in f or 'hm04' in f]}")
         print(f"  [warden] the exchange: money {st['money']}, bag "
@@ -14890,18 +15249,16 @@ def m27_strength(g, ev, resume=None):
             print(f"  [seeker] rounds {first}-{last}: money {st['money']}, "
                   f"lead {st['party'][0]['sp']} L{st['party'][0]['lv']}",
                   flush=True)
+            if last == SEEKER_ROUNDS:
+                seeker_finish_preparation(g)
             at_boundary(g, name)
         return run
 
     parts = [("m27a_road", the_road), ("m27b_safari", the_safari),
              ("m27c_teeth", the_teeth), ("m27d_warden", the_warden),
              ("m27ea_item", the_seeker_item)]
-    # M1068: the farm is 58 rounds (~39 s of wall clock each — the first cut
-    # measured 272.3 s for its seven — ~37 minutes in one piece) — far over
-    # any parallel segment's budget — so it is cut at
-    # its own round edges (`SEEKER_CUTS`): every piece is seven or eight
-    # rounds (≈5 minutes), and each cut is its own `at_boundary`, which is
-    # what both the capture's archives and the plan's rows read.
+    # Preserve the checkpoint cuts for the initial rounds. The final cut
+    # also verifies actual level and purchasing budget before certification.
     parts += [(name, the_seeker_cut(name, first, last))
               for name, first, last in SEEKER_CUTS]
     attempts = 4
@@ -14933,6 +15290,7 @@ def m27_strength(g, ev, resume=None):
             # (the farm's own edge) owns this half, so a boot at that boundary
             # does not farm again, and a faint on the road home still gets the
             # ladder's retry.
+            seeker_finish_preparation(g)
             seeker_lane_to_saffron(g, road_item(g))
             seeker_kit(g, road_item(g))
             seeker_saffron_to_fuchsia(g, road_item(g))
@@ -15800,7 +16158,7 @@ def _push_boulder_once(g, item=None, mark=None, stand=None, direction=None,
     one-frame pad edge spent on a turn beat never reaches `TryPushBoulder`, so
     the direction is faced first (M1064's second push stalled exactly there —
     the walk arrived facing the last step's way).  The landing
-    (`DoBoulderFinish`) runs when the boulder's own 24-frame step ends — a few
+    (`DoBoulderFinish`) runs when the boulder's own 31-frame step ends — a few
     frames after its tile moves — so the scene is given its frames before the
     row is left (M1064: the floor switch reads that landing).
 
@@ -15851,14 +16209,27 @@ def boulder_push_lane(g, item=None, mark=None, lane=(), flee=False,
     for stand, direction in lane:
         d = {"up": (0, -1), "down": (0, 1),
              "left": (-1, 0), "right": (1, 0)}[direction]
+        # Object events outside the camera are not spawned. Inspect the
+        # boulder after approaching its stand; checking from the previous
+        # room skipped B3F's entire distant gallery and sealed the exit.
+        walk(g, *stand, tries=1600, item=item, flee=flee,
+             flee_trainer=flee_trainer, revive=revive)
         if (stand[0] + d[0], stand[1] + d[1]) not in boulder_tiles(g):
             continue
+        floor = g.st()["map"]
         for _ in range(6):
             try:
                 _push_boulder_once(g, item, mark, stand, direction,
                                    flee=flee, flee_trainer=flee_trainer,
                                    revive=revive)
             except AssertionError as e:
+                # The walk/turn may already have moved the stone before the
+                # push helper took its baseline. Re-check the same condition
+                # used before this row; retrying its old stand cannot push a
+                # boulder that is already one tile farther along the lane.
+                if (g.st()["map"] == floor
+                        and (stand[0] + d[0], stand[1] + d[1]) not in boulder_tiles(g)):
+                    break
                 print(f"  [victory] the push lane replans at {stand}: {e}",
                       flush=True)
                 continue
@@ -18294,6 +18665,14 @@ def leave_map_by_warp(g, dest_map, item=None, tries=30):
                         and grid[ay][ax] in ".g"):
                     cands.append(((ax, ay), direction))
         require(cands, f"no warp from {st['map']} to {dest_map}")
+        # Several sides of a stair may be floor tiles, but a stationary
+        # rock can occupy the first side in template order. Prefer an open
+        # nearby side before spending a whole navigation budget on it.
+        # Occupied approaches stay as fallbacks for wandering NPCs.
+        occupied = {(n["x"], n["y"]) for n in g.d.npcs()}
+        cands.sort(key=lambda cand: (
+            cand[0] in occupied,
+            abs(cand[0][0] - st["x"]) + abs(cand[0][1] - st["y"])))
         for approach, direction in cands:
             try:
                 take_door(g, approach, direction, dest_map, item=item)
@@ -19459,10 +19838,8 @@ def mt_ember_grunts(g, item=None, mark=None):
 
     The route crosses the rockets' own password row ((37..39,43) — the ROM's
     `…_RocketPasswordScene`, armed at the exterior var == 1, the ask's own
-    write) on its way north; **the port does not wire that row yet** (M1088's
-    notes §遗留: `run_coord_script` answers no label for it, so the var never
-    reaches the 2 the scene writes and the pair keeps its map facing), so the
-    leg walks the tile and lets the fights do the work: the grunts at
+    write) on its way north. The compiled scene must finish and write the
+    exterior var to 2 before the two battles: the grunts at
     (41,40)/(42,40) battle on the Center var == 4 (`…_Grunt1/2` →
     `…_BattleGrunt*`), and `…_DefeatedBothGrunts` removes the pair.  The
     mouth (42,39) is `…_OpenCave`'s own metatile (walkable at the Center
@@ -19470,13 +19847,13 @@ def mt_ember_grunts(g, item=None, mark=None):
     st = g.st()
     require(st["map"] == "MtEmber_Exterior",
             f"Mt. Ember's own rocks: {g.pos()}")
-    # ① the row's own tile: the step onto it is where a wired row would fire,
-    # so whatever it opens is paged (bounded) instead of walked past
+    # Finish the whole step before testing for a scene: six frames used to
+    # read the pre-arrival state and incorrectly report this row as unwired.
     walk(g, EMBER_PASSWORD_ROW[0], EMBER_PASSWORD_ROW[1] + 1, tries=2600,
          item=item)
     g.face("up")
     g.d.press("up")
-    g.step(6)
+    g.step(24)
     if (g.st().get("script") or g.st().get("locked")
             or g.st()["mode"] == "dialog"):
         page_until(
@@ -19484,9 +19861,11 @@ def mt_ember_grunts(g, item=None, mark=None):
             lambda s: (s["mode"] == "overworld" and not s.get("script")
                        and not s.get("locked")),
             mark=mark, budget=900, label="the rockets' own row")
-    print(f"  [ember] the rockets' row crossed (the exterior var reads "
-          f"{saved_var(g, 'VAR_MAP_SCENE_MT_EMBER_EXTERIOR')} — the port's "
-          f"row is unwired, M1088)", flush=True)
+    exterior_var = saved_var(g, "VAR_MAP_SCENE_MT_EMBER_EXTERIOR")
+    require(exterior_var == 2,
+            f"the password scene must finish before the fights: var {exterior_var}")
+    print(f"  [ember] the password scene finished (exterior var {exterior_var})",
+          flush=True)
     # ② the two fights: each body is the mouth's own lock
     for stand, direction in EMBER_GRUNT_STANDS:
         if not any(n["sprite"] == "rocket_m" and (n["x"], n["y"]) ==
@@ -19923,13 +20302,9 @@ def m34_ruby(g, ev, resume=None):
             "the scene's own write: VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_"
             f"1F = {vars_.get('VAR_MAP_SCENE_ONE_ISLAND_POKEMON_CENTER_1F')}"
             ", expected 5")
-    # The exterior's own var: the ask's write (1).  The ROM's password row
-    # would walk it to 2 (`…_RocketPasswordScene`), but the port does not
-    # answer that row yet — M1088's notes §遗留 — so this leg leaves it at
-    # the ask's 1 (and **does not** assert the 2 it cannot reach).
-    require(vars_.get("VAR_MAP_SCENE_MT_EMBER_EXTERIOR") == 1,
-            "the ask's own exterior var is 1 (the port's password row is "
-            f"unwired, M1088): {vars_.get('VAR_MAP_SCENE_MT_EMBER_EXTERIOR')}")
+    require(vars_.get("VAR_MAP_SCENE_MT_EMBER_EXTERIOR") == 2,
+            "the rocket password scene must be completed: "
+            f"{vars_.get('VAR_MAP_SCENE_MT_EMBER_EXTERIOR')}")
     # The branch the RAINBOW PASS does **not** carry: `special InitRoamer`
     # is `…_GiveCelioSapphire`'s (scripts.inc:280), so no beast roams yet.
     require(saved.get("roamer") is None,
@@ -19966,6 +20341,58 @@ def _saved_boulders(g, map_name):
     saved = json.loads(g.save_path.read_text())
     return [(m["x"], m["y"], m["nx"], m["ny"])
             for m in saved.get("boulder_moves", []) if m.get("map") == map_name]
+
+
+def m35_sapphire(g, ev, resume=None):
+    """Continue the real Ruby save through Icefall and the Sapphire quest."""
+    from icefall_playthrough import icefall_leg, icefall_to_six_island
+    from sapphire_playthrough import (sapphire_theft, recover_sapphire,
+                                      return_to_celio, celio_handover)
+    texts, braille = [], []
+    cuts = {"lorelei_finished": "m35a_icefall", "six_island": "m35b_six",
+            "sapphire_stolen": "m35c_stolen", "sapphire_recovered": "m35d_recovered",
+            "celio_approach": "m35e_celio"}
+
+    def checkpoint(name):
+        # Keep hooks in this driver instance, including when the script is
+        # __main__ and imported helpers load playthrough_frlg separately.
+        if name in cuts:
+            settle_field(g, frames=1600)
+            at_boundary(g, cuts[name])
+
+    parts = [
+        ("m35a_icefall", lambda: icefall_leg(g, checkpoint)),
+        ("m35b_six", lambda: icefall_to_six_island(g, checkpoint)),
+        ("m35c_stolen", lambda: sapphire_theft(g, checkpoint, texts, braille)),
+        ("m35d_recovered", lambda: recover_sapphire(g, checkpoint, texts, braille)),
+        ("m35e_celio", lambda: return_to_celio(g, checkpoint, texts, braille)),
+    ]
+    for part in leg_parts(resume, parts, "m35"):
+        part()
+    celio_handover(g, checkpoint, texts, braille)
+    ev("m35_sapphire", g.st())
+
+
+def m36_mewtwo(g, ev, resume=None):
+    """Continue the real Network Machine save through the static capture."""
+    from sapphire_playthrough import (network_to_cerulean, cerulean_cave_entry,
+                                      cerulean_cave_mewtwo)
+    texts, braille = [], []
+    cuts = {"cerulean_return": "m36a_cerulean", "cerulean_cave_entry": "m36b_cave"}
+
+    def checkpoint(name):
+        if name in cuts:
+            settle_field(g, frames=1600)
+            at_boundary(g, cuts[name])
+
+    parts = [
+        ("m36a_cerulean", lambda: network_to_cerulean(g, checkpoint, texts, braille)),
+        ("m36b_cave", lambda: cerulean_cave_entry(g, checkpoint, texts, braille)),
+    ]
+    for part in leg_parts(resume, parts, "m36"):
+        part()
+    cerulean_cave_mewtwo(g, checkpoint, texts, braille)
+    ev("m36_mewtwo", g.st())
 
 
 def engine_commit():
@@ -20114,9 +20541,8 @@ def capture_checkpoint(g, mid, ckpt_dir, state, content_must_move=True):
     """`g.save()` at the milestone's edge, then copy the archive out and check
     it (M1024).  Three ways a checkpoint set can lie, all checked here:
 
-    * the write never happened — the archive is missing, empty, or byte-identical
-      to what it was before the save (a `save` command that no-ops would hand the
-      next segment yesterday's state while the run stays green);
+    * the archive is missing or empty, or its saved position disagrees with
+      the live field (a stale save must not hand the next segment old coordinates);
     * the archive is the *previous* milestone's — its own content (`map`/tile/
       facing, party, bag, flags, vars, story markers) did not move from one
       checkpoint to the next, clock aside (`checkpoint_fingerprint`, M1074: the
@@ -20156,10 +20582,18 @@ def capture_checkpoint(g, mid, ckpt_dir, state, content_must_move=True):
     # file handed to the next segment — is what the content test below reads, so
     # when the content check is in force (the milestones) the byte test yields to
     # it; the boundaries keep the byte test (their content is allowed not to
-    # move, so there is nothing else to catch a stale file with).
+    # move, so there is nothing else to catch a stale file with). A helper's
+    # prior save can also be identical at a sub-boundary whose content did move;
+    # compare with the prior archive there as well, and check live coordinates.
     content_moves = (state.get("fingerprint") is None
                      or fingerprint != state["fingerprint"])
-    require(before != after or (content_must_move and content_moves),
+    persisted = json.loads(after)
+    require((persisted.get("map"), persisted.get("x"), persisted.get("y"))
+            == (st["map"], st["x"], st["y"]),
+            f"checkpoint {mid}: saved position does not match the live field")
+    # A helper can already save the completed native scene. Identical writes
+    # are valid at sub-boundaries too when content moved from the prior archive.
+    require(before != after or content_moves,
             f"checkpoint {mid}: {src} is byte-identical to what it was before "
             f"the save ({len(after)} bytes) — the save did not write")
     if content_must_move and state.get("fingerprint") is not None:
@@ -20247,6 +20681,8 @@ MILESTONE_FNS = {
     "m32_return_to_kanto": m32_return_to_kanto,
     "m33_national_dex": m33_national_dex,
     "m34_ruby": m34_ruby,
+    "m35_sapphire": m35_sapphire,
+    "m36_mewtwo": m36_mewtwo,
 }
 
 
@@ -20281,6 +20717,8 @@ def main():
                          "(the boundary hook and the milestone captures are the "
                          "same code); the battery's segments must keep the "
                          "default (they run side by side against one set).")
+    ap.add_argument("--keep-protocol", action="store_true",
+                    help="retain the input/state trace after a passing run for review")
     args = ap.parse_args()
     global _BOUNDARY_HOOK, _STOP_AT
     ids = milestone_ids()
@@ -20303,7 +20741,11 @@ def main():
     require(segment or tail,
             f"nothing to run: --from {args.frm} --until {args.until}")
 
-    output = args.output or Path(tempfile.mkdtemp(prefix="frlg-first-clear-"))
+    # Game launches the native binary from ROOT; resolve user paths before
+    # passing --save/trace paths across that working-directory boundary.
+    if args.checkpoints is not None:
+        args.checkpoints = args.checkpoints.resolve()
+    output = (args.output or Path(tempfile.mkdtemp(prefix="frlg-first-clear-"))).resolve()
     require(not output.exists() or not any(output.iterdir()),
             "use an empty output directory")
     output.mkdir(parents=True, exist_ok=True)
@@ -20453,7 +20895,7 @@ def main():
     # The frame-by-frame protocol trace is the *debugging* evidence — every
     # run writes ~650 MB of it, and a green run's copy is dead weight in /tmp
     # (M787: the m780-m787 backlog was 76 GB). Keep it only when the run failed.
-    if status == "pass" and trace.exists():
+    if status == "pass" and trace.exists() and not args.keep_protocol:
         trace.unlink()
         print("(the protocol trace was dropped: the run passed)", flush=True)
     if capture_dir is not None:
@@ -20486,6 +20928,8 @@ def _checkpoint_argv(args):
         argv += ["--until", args.until]
     if args.write_set:
         argv += ["--write-set"]
+    if args.keep_protocol:
+        argv += ["--keep-protocol"]
     argv += ["--output", str(args.output or "(tempdir)")]
     return argv
 

@@ -18,7 +18,7 @@
 //! only direction that makes sense globally, and "which NPC is `7`?" is a
 //! question for the NPC list, not this table.
 //!
-//! `LOCALID_PLAYER` (0) and `LOCALID_NONE` (0) live in
+//! `LOCALID_PLAYER` (255), `LOCALID_CAMERA` (127), `LOCALID_NONE` (0) live in
 //! `include/constants/event_objects.h` rather than the generated header, so
 //! they are written in here.
 
@@ -54,11 +54,13 @@ impl LocalIds {
         })
     }
 
-    /// Every name in the generated header. The two the header does not carry
-    /// (`LOCALID_PLAYER`, `LOCALID_NONE`) are both 0 — the "no object" value.
+    /// Generated map IDs plus the reserved native event_objects.h IDs.
     pub fn number_of(&self, name: &str) -> Option<u16> {
-        if name == "LOCALID_PLAYER" || name == "LOCALID_NONE" {
-            return Some(0);
+        match name {
+            "LOCALID_PLAYER" => return Some(255),
+            "LOCALID_CAMERA" => return Some(127),
+            "LOCALID_NONE" => return Some(0),
+            _ => {}
         }
         self.by_name.get(name).copied()
     }
@@ -84,8 +86,9 @@ mod tests {
         assert_eq!(ids.number_of("LOCALID_CHARMANDER_BALL"), Some(7));
         assert_eq!(ids.number_of("LOCALID_OAKS_LAB_PROF_OAK"), Some(4));
         // The two the generated header leaves to event_objects.h.
-        assert_eq!(ids.number_of("LOCALID_PLAYER"), Some(0));
+        assert_eq!(ids.number_of("LOCALID_PLAYER"), Some(255));
         assert_eq!(ids.number_of("LOCALID_NONE"), Some(0));
+        assert_eq!(ids.number_of("LOCALID_CAMERA"), Some(127));
         assert_eq!(ids.number_of("LOCALID_NOT_A_THING"), None);
     }
 }

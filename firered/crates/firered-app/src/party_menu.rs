@@ -284,11 +284,18 @@ fn status_frame(status: &firered_data::battle::StatusCondition) -> Option<usize>
     match status {
         S::Poison => Some(0),
         S::Paralysis => Some(1),
-        S::Sleep(_) => Some(2),
+        S::Sleep(turns) if *turns > 0 => Some(2),
         S::Freeze => Some(3),
         S::Burn => Some(4),
         _ => None,
     }
+}
+
+/// GetMonAilment prioritizes zero HP over the saved primary status. PKRS
+/// shares the no-icon/visible-level branch, but Mon currently has no PKRS field.
+fn party_status_frame(mon: &Mon) -> Option<usize> {
+    if mon.hp == 0 { Some(6) }
+    else { mon.status.as_ref().and_then(status_frame) }
 }
 
 fn blit_icon(fb: &mut FrameBuffer, art: &[u8], ox: i32, oy: i32) {
@@ -305,29 +312,43 @@ fn blit_icon(fb: &mut FrameBuffer, art: &[u8], ox: i32, oy: i32) {
 
 /// Draw the whole screen for `layout`: background, the six boxes, the CANCEL
 /// button, then the per-box content (the icons last, on the sprite layer).
-pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
+pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {draw_layers(fb,layout,screen,None);}
+
+fn draw_layers(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen,objects:Option<&mut FrameBuffer>) {
+    draw_layers_with_std_message(fb,layout,screen,objects,true);
+}
+
+fn draw_layers_with_std_message(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen,objects:Option<&mut FrameBuffer>,std_message_visible:bool) {
+    draw_layers_with_descriptions(fb,layout,screen,objects,std_message_visible,None);
+}
+
+fn draw_layers_with_descriptions(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen,mut objects:Option<&mut FrameBuffer>,std_message_visible:bool,descriptions:Option<&[Option<&[u8]>]>) {
     // The CANCEL/confirm buttons live on BG1 *behind* the page's own BG0, whose
     // opaque tiles cover the button's edges (its tilemap leaves a hole only
     // where the button's middle shows through) — so the button goes down
     // first, docs/regression-m462.
     blit_cancel_button(fb, screen.slot_id.is_none());
     draw_background(fb);
-    let (ink, shadow) = pm::box_ink();
-    let ink = Rgba::new(ink[0], ink[1], ink[2], 255);
-    let shadow = Rgba::new(shadow[0], shadow[1], shadow[2], 255);
     let icons = IconDb::shared();
     // The mon icons are sprites: drawn last, on top of the windows.
     let mut sprite_layer: Vec<(&str, u32, i32, i32, usize)> = Vec::new();
+    let mut background_after_objects=objects.as_ref().map(|_|FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(fb.width,fb.height),Rgba::new(0,0,0,0)));
     for slot in 0..6 {
         let (ox, oy) = layout.window_origin(slot);
         let state = screen.state_of(slot);
+        let description = descriptions.and_then(|rows|rows.get(slot)).copied().flatten();
         let Some(&mon) = screen.party.get(slot) else {
             // An empty slot blits the wide "empty" tilemap into the box.
             blit_slot(fb, pm::SlotTilemap::WideEmpty, ox, oy, state);
             continue;
         };
-        blit_slot(fb, layout.slot_tilemap(slot), ox, oy, state);
-        let rects = layout.info_rects(slot);
+        // DisplayPartyPokemonData branches on MON_DATA_IS_EGG. The no-HP
+        // box removes the bar's template as well as its text/fill.
+        let slot_tilemap = if mon.is_egg || description.is_some() {
+            if layout.is_left_column(slot) { pm::SlotTilemap::MainNoHp }
+            else { pm::SlotTilemap::WideNoHp }
+        } else { layout.slot_tilemap(slot) };
+        blit_slot(fb, slot_tilemap, ox, oy, state);
         let coords = layout.sprite_coords(slot);
         // AnimateSelectedPartyIcon: an unselected slot's icon sits four
         // pixels in from its sprite coords (the left column's boxes ride
@@ -354,14 +375,14 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
         } else {
             (coords[0] - 4, coords[1], 0)
         };
-        sprite_layer.push((&mon.species, mon.personality, ix, iy, frame));
-        let (_, _, w, h) = layout.windows()[slot];
-        let clip = Clip(ox, oy, ox + w * TILE, oy + h * TILE);
+        // The icon getter is SPECIES_OR_EGG, separately from the raw egg
+        // flag used by the window above (a bad-only mon also uses egg art).
+        sprite_layer.push((mon.species_or_egg(), mon.personality, ix, iy, frame));
         // The marks are sprites too: the ball (open on the cursor's slot),
         // the held-item mark (frame 1 for mail) and the ailment icon.
         let ball = if screen.slot_id == Some(slot) { 1 } else { 0 };
-        blit_frame(
-            fb,
+        blit_frame_layer(
+            fb,objects.as_deref_mut(),
             pm::pokeball(),
             pm::POKEBALL_W,
             pm::POKEBALL_H,
@@ -375,8 +396,8 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
                 .held_item
                 .as_deref()
                 .is_some_and(|i| i.contains("MAIL"));
-            blit_frame(
-                fb,
+            blit_frame_layer(
+                fb,objects.as_deref_mut(),
                 pm::hold_icons(),
                 pm::HOLD_ICON_W,
                 pm::HOLD_ICON_H,
@@ -386,17 +407,74 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
                 coords[3],
             );
         }
-        if let Some(frame) = mon.status.as_ref().and_then(status_frame) {
-            blit_frame(
-                fb,
+        if let Some(frame) = party_status_frame(mon) {
+            blit_frame_layer(
+                fb,objects.as_deref_mut(),
                 pm::status_icons(),
                 pm::STATUS_ICON_W,
                 pm::STATUS_ICON_H,
-                8,
+                // Asset frames are packed consecutively, not in the
+                // original PNG's eight-column row.
+                1,
                 frame,
                 coords[4],
                 coords[5],
             );
+        }
+        draw_party_box_values_with_description(fb,layout,slot,mon,description);
+        if let Some(bg)=background_after_objects.as_mut() {
+            bg.clear(Rgba::new(0,0,0,0));draw_party_box_values_with_description(bg,layout,slot,mon,description);
+            if let Some(objects)=objects.as_deref_mut() {clear_covered_objects(objects,bg);}
+        }
+    }
+    for (species, personality, x, y, frame) in sprite_layer {
+        if let Some(art) = icons.icon_frame(species, frame) {
+            // Sprites carry their *centre*; a 32x32 icon spans centre-16.
+            blit_icon_layer(fb,objects.as_deref_mut(),art,x - ICON_HALF,y - ICON_HALF);
+        }
+    }
+    // The bottom window's own message (the ROM prints it at the window's
+    // (2, 2) with the message-box palette).
+    // The CANCEL button (`DrawCancelConfirmButtons` copies its 7x2 tilemap
+    // onto BG1 at tiles (23, 18), the entries keeping their own bank) and its
+    // "CANCEL" window, then the bottom window's message.
+    // The CANCEL button's BG1 palette is swapped while the cursor sits on it
+    // (`AnimatePartySlot`'s SLOT_CANCEL: SetBgTilemapPalette(..., 1 or 2)).
+    // The CANCEL button's own ball sits at (198, 148) — open while the
+    // cursor is on the button (`PartyMenuStartSpriteAnim(spriteId, animNum)`).
+    let (bx, by) = pm::CANCEL_BALL;
+    blit_frame_layer(
+        fb,objects.as_deref_mut(),
+        pm::pokeball(),
+        pm::POKEBALL_W,
+        pm::POKEBALL_H,
+        1,
+        if screen.slot_id.is_none() { 1 } else { 0 },
+        bx,
+        by,
+    );
+    draw_party_foreground_with_std_message(fb,layout,screen,std_message_visible);
+    if let Some(objects)=objects {
+        let mut foreground=background_after_objects.unwrap();foreground.clear(Rgba::new(0,0,0,0));
+        draw_party_foreground_with_std_message(&mut foreground,layout,screen,std_message_visible);clear_covered_objects(objects,&foreground);
+    }
+}
+
+fn clear_covered_objects(objects:&mut FrameBuffer,bg:&FrameBuffer) {
+    for (obj,bg) in objects.data.chunks_exact_mut(4).zip(bg.data.chunks_exact(4)) {if bg[3]!=0 {obj[3]=0;}}
+}
+fn draw_party_box_values(fb:&mut FrameBuffer,layout:pm::Layout,slot:usize,mon:&Mon) {
+    draw_party_box_values_with_description(fb,layout,slot,mon,None);
+}
+fn draw_party_box_values_with_description(fb:&mut FrameBuffer,layout:pm::Layout,slot:usize,mon:&Mon,description:Option<&[u8]>) {
+    let (ox,oy)=layout.window_origin(slot);let (_,_,w,h)=layout.windows()[slot];let clip=Clip(ox,oy,ox+w*TILE,oy+h*TILE);let rects=layout.info_rects(slot);
+    let (ink,shadow)=pm::box_ink();let ink=Rgba::new(ink[0],ink[1],ink[2],255);let shadow=Rgba::new(shadow[0],shadow[1],shadow[2],255);
+        // Original ordinary egg row prints only the nickname; icon, ball,
+        // held item and status remain independent sprite paths.
+        if mon.is_egg {
+            text_small_clipped(fb,clip,ox+rects[0].0,oy+rects[0].1,mon.display_name(),ink,shadow);
+            if let Some(bytes)=description {draw_party_description(fb,layout,slot,bytes);}
+            return;
         }
         // The gender symbol prints in its own two colours (`sGenderPalOffsets`
         // filled from the male/female id sets).
@@ -421,6 +499,9 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
             ink,
             shadow,
         );
+        // DisplayPartyPokemonLevelCheck prints LV only for NONE/PKRS;
+        // a visible ailment/FNT OBJ occupies the same field.
+        if party_status_frame(mon).is_none() {
         glyph_small_clipped(
             fb,
             clip,
@@ -439,6 +520,11 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
             ink,
             shadow,
         );
+        }
+        if let Some(bytes)=description {
+            draw_party_description(fb,layout,slot,bytes);
+            return;
+        }
         // HP and max HP are the ROM's two right-aligned 3-digit fields, each
         // carrying its own slash — "  8/" at the HP rect and "/ 24" at the
         // max-HP rect, which overlap by the slash's width
@@ -479,33 +565,30 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
             put(fb, ox + bar_x + dx, oy + bar_y + 1, lo);
             put(fb, ox + bar_x + dx, oy + bar_y + 2, lo);
         }
-    }
-    for (species, personality, x, y, frame) in sprite_layer {
-        if let Some(art) = icons.icon_frame(species, frame) {
-            // Sprites carry their *centre*; a 32x32 icon spans centre-16.
-            blit_icon(fb, art, x - ICON_HALF, y - ICON_HALF);
-        }
-    }
-    // The bottom window's own message (the ROM prints it at the window's
-    // (2, 2) with the message-box palette).
-    // The CANCEL button (`DrawCancelConfirmButtons` copies its 7x2 tilemap
-    // onto BG1 at tiles (23, 18), the entries keeping their own bank) and its
-    // "CANCEL" window, then the bottom window's message.
-    // The CANCEL button's BG1 palette is swapped while the cursor sits on it
-    // (`AnimatePartySlot`'s SLOT_CANCEL: SetBgTilemapPalette(..., 1 or 2)).
-    // The CANCEL button's own ball sits at (198, 148) — open while the
-    // cursor is on the button (`PartyMenuStartSpriteAnim(spriteId, animNum)`).
-    let (bx, by) = pm::CANCEL_BALL;
-    blit_frame(
-        fb,
-        pm::pokeball(),
-        pm::POKEBALL_W,
-        pm::POKEBALL_H,
-        1,
-        if screen.slot_id.is_none() { 1 } else { 0 },
-        bx,
-        by,
-    );
+}
+
+fn draw_party_description(fb:&mut FrameBuffer,layout:pm::Layout,slot:usize,bytes:&[u8]) {
+    // sPartyBoxInfoRects description rects: left(12,34,64,16),
+    // right(77,4,64,16). The source uses FONT_NORMAL_COPY_1 with the
+    // transparent/light-gray/dark-gray color triple, not FONT_SMALL.
+    let (ox,oy)=layout.window_origin(slot);
+    let (x,y)=if layout.is_left_column(slot) {(12,34)} else {(77,4)};
+    let mut window=firered_data::TextWindow::new(64,16,0);
+    crate::mail_read_render::print(&mut window,bytes,0,0,[0,2,3])
+        .expect("original native Party description label");
+    for gy in 0..16 {for gx in 0..64 {
+        let color=window.at(gx,gy);
+        if color!=0 {put(fb,ox+x+gx as i32,oy+y+gy as i32,
+            pm::colour(usize::from(pm::BOX_BANK)*16+usize::from(color)));}
+    }}
+}
+
+fn draw_party_foreground(fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen) {
+    draw_party_foreground_with_std_message(fb,layout,screen,true);
+}
+
+fn draw_party_foreground_with_std_message(fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen,std_message_visible:bool) {
+    let (ink,shadow)=pm::box_ink();let ink=Rgba::new(ink[0],ink[1],ink[2],255);let shadow=Rgba::new(shadow[0],shadow[1],shadow[2],255);
     let (cw, ch, cww, chh) = pm::CANCEL_WINDOW;
     let (cx, cy) = (cw * TILE, ch * TILE);
     let cancel_w = cww * TILE;
@@ -560,7 +643,7 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
                 crate::battle::MENU_INK_SHADOW,
                 0,
             );
-            draw_action_window(fb, menu);
+            if !menu.items.is_empty() {draw_action_window(fb, menu);}
             // The field-move band sits under the page's boxes and above the
             // message window while the cursor is on a field-move row
             // (`ToggleFieldMoveDescriptionWindow`).
@@ -569,6 +652,9 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
             }
         }
         None => {
+            // DisplayPartyMenuStdMessage(PARTY_MSG_NONE) removes this window
+            // entirely. Action/move windows above retain their own messages.
+            if !std_message_visible {return;}
             draw_message_window(fb, 2, 130, 181, 157);
             // The window prints with FONT_NORMAL at its (0, 2); a script's
             // own line break starts the second line 14 px down (the font's
@@ -587,6 +673,7 @@ pub fn draw(fb: &mut FrameBuffer, layout: pm::Layout, screen: &PartyScreen) {
             }
         }
     }
+
 }
 
 /// The action window (`DisplaySelectionWindow`, src/party_menu.c:2531): the
@@ -1226,5 +1313,290 @@ mod tests {
     };
         draw(&mut fb, pm::Layout::Double, &screen);
         fb.save_png(&dir.join("party_cancel.png")).unwrap();
+    }
+}
+
+fn blit_frame_layer(fb:&mut FrameBuffer,objects:Option<&mut FrameBuffer>,art:&[u8],w:i32,h:i32,columns:usize,frame:usize,cx:i32,cy:i32) {
+    blit_frame(fb,art,w,h,columns,frame,cx,cy);
+    if let Some(objects)=objects {blit_frame(objects,art,w,h,columns,frame,cx,cy);}
+}
+fn blit_icon_layer(fb:&mut FrameBuffer,objects:Option<&mut FrameBuffer>,art:&[u8],x:i32,y:i32) {
+    blit_icon(fb,art,x,y);if let Some(objects)=objects {blit_icon(objects,art,x,y);}
+}
+/// The party's marks, icons and cancel ball use OBJ palettes; its boxes,
+/// numbers and windows use BG. Preserve the alternating hardware passes.
+pub(crate) fn draw_palette_faded(fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen,fade:&crate::fade::PaletteFade) {
+    draw_palette_faded_with_std_message(fb,layout,screen,fade,true);
+}
+
+/// The native parent distinguishes no standard message window (NONE127) from
+/// a visible window containing an empty string. Other callers keep the normal
+/// API above, and selected action/move windows always own their own bands.
+pub(crate) fn draw_palette_faded_with_std_message(fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen,fade:&crate::fade::PaletteFade,std_message_visible:bool) {
+    draw_palette_faded_with_descriptions(fb,layout,screen,fade,std_message_visible,&[]);
+}
+
+/// DisplayPartyPokemonDescriptionData replaces the ordinary HP fields with
+/// original encoded labels. Existing draw APIs keep their ordinary behavior.
+pub(crate) fn draw_palette_faded_with_descriptions(fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen,fade:&crate::fade::PaletteFade,std_message_visible:bool,descriptions:&[Option<&[u8]>]) {
+    let mut objects=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(fb.width,fb.height),Rgba::new(0,0,0,0));
+    draw_layers_with_descriptions(fb,layout,screen,Some(&mut objects),std_message_visible,Some(descriptions));
+    for (pixel,obj) in fb.data.chunks_exact_mut(4).zip(objects.data.chunks_exact(4)) {
+        let coeff=if obj[3]!=0 {fade.obj_coeff()} else {fade.bg_coeff()};
+        let color=crate::fade::blend_rgb(Rgba::new(pixel[0],pixel[1],pixel[2],pixel[3]),fade.color(),coeff);
+        pixel[0]=color.r;pixel[1]=color.g;pixel[2]=color.b;
+    }
+}
+
+#[cfg(test)]
+mod fade_layer_tests {
+    use super::*;
+    #[test]
+    fn party_palette_fade_keeps_mon_icon_on_obj_and_box_on_bg_pass() {
+        let dex=firered_data::pokedex::Pokedex::load();let mon=firered_data::Mon::new(&dex,"RATTATA",20,&["TACKLE"]);let party=[&mon];
+        let screen=PartyScreen {party:&party,slot_id:Some(0),on_field:&[0],age:0,message:"Choose a POKéMON.",action_menu:None,move_window:None,field_move_desc:None};
+        let config=dotzuki_engine::render_config::RenderConfig::new(240,160);let mut base=FrameBuffer::new(config.clone(),Rgba::BLACK);draw(&mut base,pm::Layout::Double,&screen);
+        let mut fade=crate::fade::PaletteFade::begin(-2,0,16,crate::fade::FadeColor::Black,false);fade.tick();fade.tick();assert_eq!((fade.bg_coeff(),fade.obj_coeff()),(4,0));
+        let mut out=FrameBuffer::new(config,Rgba::BLACK);draw_palette_faded(&mut out,pm::Layout::Double,&screen,&fade);
+        let coords=pm::Layout::Double.sprite_coords(0);let art=IconDb::shared().icon_frame("RATTATA",0).unwrap();
+        let (x,y)=(0..1024).find_map(|i|{let x=coords[0]-16+(i%32) as i32;let y=coords[1]-19+(i/32) as i32;(x>=0 && y>=0 && art[i*4+3]!=0 && art[i*4..i*4+3]!=[0,0,0]).then_some((x as usize,y as usize))}).unwrap();
+        let i=(y*240+x)*4;assert_eq!(&out.data[i..i+4],&base.data[i..i+4],"OBJ icon stays unblended while BG moved to4");
+        let i=(60*240+40)*4;let color=Rgba::new(base.data[i],base.data[i+1],base.data[i+2],255);let expected=crate::fade::blend_rgb(color,crate::fade::FadeColor::Black,4);
+        assert_ne!(expected,color);assert_eq!(&out.data[i..i+3],&[expected.r,expected.g,expected.b]);
+    }
+}
+
+#[cfg(test)]
+mod fade_overlap_tests {
+    use super::*;
+    use firered_data::battle::StatusCondition;
+    #[test]
+    fn party_fade_foreground_window_owns_pixels_covering_status_sprites() {
+        let dex=firered_data::pokedex::Pokedex::load();let mut mon=firered_data::Mon::new(&dex,"RATTATA",20,&["TACKLE"]);mon.status=Some(StatusCondition::Poison);
+        let mons=vec![mon;6];let refs:Vec<_>=mons.iter().collect();let rows=["SEND OUT","SUMMARY","CANCEL"];
+        let screen=PartyScreen {party:&refs,slot_id:Some(0),on_field:&[0,1],age:0,message:"",action_menu:Some(ActionMenu::rows(&rows,0)),move_window:None,field_move_desc:None};
+        let config=dotzuki_engine::render_config::RenderConfig::new(240,160);let mut raw_status=FrameBuffer::new(config.clone(),Rgba::new(0,0,0,0));
+        for slot in 0..6 {let coords=pm::Layout::Double.sprite_coords(slot);blit_frame(&mut raw_status,pm::status_icons(),pm::STATUS_ICON_W,pm::STATUS_ICON_H,1,status_frame(&StatusCondition::Poison).unwrap(),coords[4],coords[5]);}
+        let mut foreground=FrameBuffer::new(config.clone(),Rgba::new(0,0,0,0));draw_party_foreground(&mut foreground,pm::Layout::Double,&screen);
+        let index=(0..240*160).find(|&i| {let a=&raw_status.data[i*4..i*4+4];let b=&foreground.data[i*4..i*4+4];a[3]!=0 && b[3]!=0 && b[..3]!=[0,0,0]}).expect("actual popup covers a nonblack status pixel");
+        let mut owners=FrameBuffer::new(config.clone(),Rgba::new(0,0,0,0));let mut base=FrameBuffer::new(config.clone(),Rgba::BLACK);draw_layers(&mut base,pm::Layout::Double,&screen,Some(&mut owners));assert_eq!(owners.data[index*4+3],0,"opaque popup owns the pixel over the status OBJ");
+        for color in [crate::fade::FadeColor::Black,crate::fade::FadeColor::White] {
+            let mut fade=crate::fade::PaletteFade::begin(-2,0,16,color,false);fade.tick();fade.tick();assert_eq!((fade.bg_coeff(),fade.obj_coeff()),(4,0));
+            let mut out=FrameBuffer::new(config.clone(),Rgba::BLACK);draw_palette_faded(&mut out,pm::Layout::Double,&screen,&fade);
+            let i=index*4;let bg=Rgba::new(foreground.data[i],foreground.data[i+1],foreground.data[i+2],255);let expected=crate::fade::blend_rgb(bg,color,4);
+            assert_eq!(&out.data[i..i+3],&[expected.r,expected.g,expected.b],"foreground uses BG blend, not the hidden status OBJ");
+        }
+    }
+}
+
+#[cfg(test)]
+mod egg_view_tests {
+    use super::*;
+    use dotzuki_engine::render_config::RenderConfig;
+    use firered_data::battle::StatusCondition;
+
+    fn frame(alpha: u8) -> FrameBuffer {
+        FrameBuffer::new(RenderConfig::new(240, 160), Rgba::new(0, 0, 0, alpha))
+    }
+
+    fn mon() -> Mon {
+        let mut mon = Mon::new(&firered_data::Pokedex::load(), "HORSEA", 5, &["BUBBLE", "SURF"]);
+        mon.hp = 18;
+        mon.max_hp = 18;
+        mon.nickname = "MY HORSEA".into();
+        mon.female = Some(false);
+        mon
+    }
+
+    fn status(case: usize, raw: &str) -> Option<StatusCondition> {
+        match case {
+            10 => Some(StatusCondition::None),
+            11 => Some(StatusCondition::Sleep(0)),
+            12 => Some(StatusCondition::Confusion(3)),
+            _ => match raw {
+                "8" => Some(StatusCondition::Poison),
+                "2" => Some(StatusCondition::Sleep(2)),
+                "16" => Some(StatusCondition::Burn),
+                "32" => Some(StatusCondition::Freeze),
+                "64" => Some(StatusCondition::Paralysis),
+                _ => None,
+            },
+        }
+    }
+
+    fn screen<'a>(party: &'a [&'a Mon], slot: usize, age: u32) -> PartyScreen<'a> {
+        PartyScreen {party, slot_id: Some(slot), on_field: &[], age, message: "Choose a POKéMON.",
+            action_menu: None, move_window: None, field_move_desc: None}
+    }
+
+    /// CSV originates from complete original DisplayPartyPokemonData and box
+    /// selectors on host C, with explicit getter/text/sprite call spies.
+    #[test]
+    fn raw_egg_party_window_matches_original_nickname_only_branch_and_bad_only_keeps_values() {
+        let mut rows = 0;
+        for line in include_str!("../tests/fixtures/party_egg_view_original.csv").lines().skip(1) {
+            let c: Vec<_> = line.split(',').collect();
+            let slot: usize = c[1].parse().unwrap();
+            let mut mon = mon();
+            mon.is_egg = c[2] == "1";
+            mon.is_bad_egg = c[3] == "1";
+            mon.hp = c[4].parse().unwrap();
+            mon.status = status(c[0].parse().unwrap(), c[5]);
+            let mut actual = frame(0);
+            draw_party_box_values(&mut actual, pm::Layout::Single, slot, &mon);
+            let mut name_only = frame(0);
+            let (ox, oy) = pm::Layout::Single.window_origin(slot);
+            let (_, _, w, h) = pm::Layout::Single.windows()[slot];
+            let rect = pm::Layout::Single.info_rects(slot)[0];
+            let (ink, shadow) = pm::box_ink();
+            text_small_clipped(&mut name_only, Clip(ox, oy, ox + w * TILE, oy + h * TILE),
+                ox + rect.0, oy + rect.1, c[8], Rgba::new(ink[0], ink[1], ink[2], 255),
+                Rgba::new(shadow[0], shadow[1], shadow[2], 255));
+            assert_eq!(c[9], "1", "original prints nickname once");
+            if mon.is_egg {
+                assert!(c[10..15].iter().all(|&n| n == "0"), "{line}");
+                assert_eq!(actual.data, name_only.data, "egg prints no LV/gender/HP fields: {line}");
+            } else {
+                assert_ne!(actual.data, name_only.data, "raw non-egg keeps values, including bad-only: {line}");
+            }
+            rows += 1;
+        }
+        assert_eq!(rows, 34);
+    }
+
+    #[test]
+    fn common_ailment_frame_and_level_gate_match_original_c_with_fnt_before_poison() {
+        for line in include_str!("../tests/fixtures/party_egg_view_original.csv").lines().skip(1) {
+            let c: Vec<_> = line.split(',').collect();
+            let slot: usize = c[1].parse().unwrap();
+            let mut mon = mon(); mon.hp = c[4].parse().unwrap();
+            mon.is_egg = c[2] == "1"; mon.is_bad_egg = c[3] == "1";
+            mon.status = status(c[0].parse().unwrap(), c[5]);
+            let expected_frame: usize = c[17].parse().unwrap();
+            let expected = (expected_frame != 255).then_some(expected_frame);
+            assert_eq!(party_status_frame(&mon), expected, "{line}");
+            assert_eq!(party_status_frame(&mon).is_none(), c[16] == "1", "{line}");
+            // PKRS is represented only in the C fixture: Mon has no PKRS
+            // field. The original PKRS path keeps LV and hides its OBJ.
+            if c[20] == "1" {assert_eq!((c[10], c[16]), ("1", "1"));}
+            let layout = pm::Layout::Single;
+            let (ox, oy) = layout.window_origin(slot); let (_, _, w, h) = layout.windows()[slot];
+            let rect = layout.info_rects(slot)[1]; let clip = Clip(ox, oy, ox + w * TILE, oy + h * TILE);
+            let (ink, shadow) = pm::box_ink(); let ink = Rgba::new(ink[0], ink[1], ink[2], 255);
+            let shadow = Rgba::new(shadow[0], shadow[1], shadow[2], 255);
+            let mut lv = frame(0); glyph_small_clipped(&mut lv, clip, ox + rect.0, oy + rect.1, crate::battle::CHAR_LV_2, ink, shadow);
+            text_small_clipped(&mut lv, clip, ox + rect.0 + 8, oy + rect.1, "5", ink, shadow);
+            let mut nickname = frame(0); let name = layout.info_rects(slot)[0];
+            text_small_clipped(&mut nickname, clip, ox + name.0, oy + name.1, c[8], ink, shadow);
+            let i = (0..240 * 160).find(|&i| lv.data[i * 4 + 3] != 0 && nickname.data[i * 4 + 3] == 0).expect("LV has a pixel outside nickname");
+            let mut actual = frame(0); draw_party_box_values(&mut actual, layout, slot, &mon);
+            if c[10] == "1" {assert_eq!(&actual.data[i * 4..i * 4 + 4], &lv.data[i * 4..i * 4 + 4], "level shown: {line}");}
+            else {assert_eq!(actual.data[i * 4 + 3], 0, "level hidden: {line}");}
+        }
+    }
+
+    #[test]
+    fn egg_uses_no_hp_box_in_both_columns_and_hides_underlying_stats() {
+        for layout in [pm::Layout::Single, pm::Layout::Double] {
+            for slot in [0, 4] {
+                let mut egg = mon(); egg.is_egg = true;
+                let mut party = vec![mon(); slot + 1]; party[slot] = egg.clone();
+                let refs: Vec<_> = party.iter().collect();
+                let s = screen(&refs, slot, 0);
+                let mut actual = frame(255); let mut objects = frame(0);
+                draw_layers(&mut actual, layout, &s, Some(&mut objects));
+                let (ox, oy) = layout.window_origin(slot);
+                let mut no_hp = frame(0); let mut with_hp = frame(0); let mut text = frame(0);
+                let map = if layout.is_left_column(slot) {pm::SlotTilemap::MainNoHp} else {pm::SlotTilemap::WideNoHp};
+                blit_slot(&mut no_hp, map, ox, oy, pm::BoxState::CurrentSelection);
+                blit_slot(&mut with_hp, layout.slot_tilemap(slot), ox, oy, pm::BoxState::CurrentSelection);
+                draw_party_box_values(&mut text, layout, slot, &egg);
+                let indices: Vec<_> = (0..240 * 160).filter(|&i| no_hp.data[i * 4 + 3] != 0
+                    && no_hp.data[i * 4..i * 4 + 4] != with_hp.data[i * 4..i * 4 + 4]
+                    && objects.data[i * 4 + 3] == 0 && text.data[i * 4 + 3] == 0).collect();
+                assert!(!indices.is_empty(), "original no-HP material differs visibly from HP box");
+                for i in indices {assert_eq!(&actual.data[i * 4..i * 4 + 4], &no_hp.data[i * 4..i * 4 + 4]);}
+                // Distinct legal underlying stats/gender stay invisible in an
+                // ordinary egg row. The raw mon remains intact for hatching.
+                party[slot].level = 99; party[slot].hp = 1; party[slot].max_hp = 999; party[slot].female = Some(true);
+                let refs: Vec<_> = party.iter().collect(); let mut hidden = frame(255);
+                draw(&mut hidden, layout, &screen(&refs, slot, 0));
+                assert_eq!(actual.data, hidden.data, "egg window does not reveal hatchling stats");
+            }
+        }
+    }
+
+    #[test]
+    fn egg_icon_keeps_original_two_poses_on_obj_bank_while_name_box_use_bg() {
+        let mut egg = mon(); egg.is_egg = true;
+        let party = [&egg];
+        let original = include_bytes!("../../firered-data/tests/fixtures/egg_icon_original_rgba.bin");
+        for (age, pose, dy) in [(0, 0, -3), (BOUNCE_HOLD, 1, 1)] {
+            let s = screen(&party, 0, age);
+            let mut actual = frame(255); draw(&mut actual, pm::Layout::Single, &s);
+            let art = &original[pose * 4096..(pose + 1) * 4096];
+            let coords = pm::Layout::Single.sprite_coords(0);
+            let j = (0..1024).find(|&j| art[j * 4 + 3] != 0 && art[j * 4..j * 4 + 3] != [0, 0, 0]).unwrap();
+            let x = coords[0] - 16 + (j % 32) as i32; let y = coords[1] - 16 + dy + (j / 32) as i32;
+            let i = (y * 240 + x) as usize * 4;
+            assert_eq!(&actual.data[i..i + 4], &art[j * 4..j * 4 + 4], "original egg pose is selected");
+            let mut fade = crate::fade::PaletteFade::begin(-2, 0, 16, crate::fade::FadeColor::Black, false);
+            fade.tick(); fade.tick(); assert_eq!((fade.bg_coeff(), fade.obj_coeff()), (4, 0));
+            let mut faded = frame(255); draw_palette_faded(&mut faded, pm::Layout::Single, &s, &fade);
+            assert_eq!(&faded.data[i..i + 4], &actual.data[i..i + 4], "egg remains on OBJ bank");
+            let mut name = frame(0); draw_party_box_values(&mut name, pm::Layout::Single, 0, &egg);
+            let j = (0..240 * 160).find(|&j| name.data[j * 4 + 3] != 0 && name.data[j * 4..j * 4 + 3] != [0, 0, 0]).unwrap();
+            let k = j * 4; let expected = crate::fade::blend_rgb(Rgba::new(actual.data[k], actual.data[k + 1], actual.data[k + 2], 255), crate::fade::FadeColor::Black, 4);
+            assert_eq!(&faded.data[k..k + 3], &[expected.r, expected.g, expected.b], "name is BG, not egg OBJ");
+        }
+    }
+
+    #[test]
+    fn egg_preserves_common_status_and_held_item_sprite_paths() {
+        let mut egg = mon(); egg.is_egg = true;
+        let party = [&egg]; let s = screen(&party, 0, 0);
+        let mut plain = frame(255); draw(&mut plain, pm::Layout::Single, &s);
+        egg.status = Some(StatusCondition::Poison);
+        let party = [&egg]; let mut poison = frame(255); draw(&mut poison, pm::Layout::Single, &screen(&party, 0, 0));
+        assert_ne!(plain.data, poison.data, "original GetMonAilment does not filter eggs");
+        egg.status = None; egg.held_item = Some("POTION".into());
+        let party = [&egg]; let mut held = frame(255); draw(&mut held, pm::Layout::Single, &screen(&party, 0, 0));
+        assert_ne!(plain.data, held.data, "held mark is separate from field ITEM action eligibility");
+    }
+
+    /// Original status PNG is 256x8, but the converter packs individual
+    /// 32x8 frames contiguously. Compare every opaque pixel of the native
+    /// animation frame (FNT = anim6 / tile24), not just a changed screenshot.
+    #[test]
+    fn common_status_sprite_matches_original_packed_rows_with_faint_frame_six() {
+        let original = include_bytes!("../tests/fixtures/party_status_original_rgba.bin");
+        assert_eq!(original.len(), 8 * 32 * 8 * 4);
+        for raw_egg in [false, true] {
+            for (hp, status, pose) in [
+                (18, StatusCondition::Poison, 0),
+                (18, StatusCondition::Paralysis, 1),
+                (18, StatusCondition::Sleep(2), 2),
+                (18, StatusCondition::Freeze, 3),
+                (18, StatusCondition::Burn, 4),
+                (0, StatusCondition::Poison, 6),
+            ] {
+                let mut mon = mon(); mon.is_egg = raw_egg; mon.hp = hp; mon.status = Some(status);
+                let party = [&mon]; let mut actual = frame(255);
+                draw(&mut actual, pm::Layout::Single, &screen(&party, 0, 0));
+                let coords = pm::Layout::Single.sprite_coords(0);
+                let art = &original[pose * 1024..(pose + 1) * 1024];
+                let mut compared = 0;
+                for j in 0..32 * 8 {
+                    if art[j * 4 + 3] == 0 {continue;}
+                    let x = coords[4] - 16 + (j % 32) as i32;
+                    let y = coords[5] - 4 + (j / 32) as i32;
+                    let i = (y * 240 + x) as usize * 4;
+                    assert_eq!(&actual.data[i..i + 4], &art[j * 4..j * 4 + 4],
+                        "{status:?}, HP{hp}, egg{raw_egg}, animation{pose}, pixel{j}");
+                    compared += 1;
+                }
+                assert!(compared > 20);
+            }
+        }
     }
 }

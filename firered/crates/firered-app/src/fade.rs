@@ -141,6 +141,21 @@ impl PaletteFade {
         Self::start(delay, y, target, target5, FadeColor::Black, obj_first)
     }
 
+    /// Construct the real owner before its caller invokes UpdatePaletteFade.
+    /// The opening host owns actual unfaded/faded/PLTT arrays and the transfer
+    /// pending gate; using begin() here would silently consume that first pass.
+    pub(crate) fn begin_native_unstepped(delay: i32, y: u8, target: u8,
+        color: FadeColor, obj_first: bool) -> Self {
+        let mut delta = 2u8;
+        let mut delay = delay;
+        if delay < 0 { delta = delta.saturating_add((-delay).min(255) as u8); delay = 0; }
+        Self { y, target, delta, delay: delay.min(255) as u8,
+            delay_counter: delay.min(255) as u8, bg_shown: y, obj_shown: y,
+            color, target5: color.target5(),
+            next: if obj_first { FadeBank::Obj } else { FadeBank::Bg },
+            finishing: 0, active: true }
+    }
+
     fn start(
         delay: i32,
         y: u8,
@@ -270,6 +285,67 @@ impl PaletteFade {
     pub fn finishing(&self) -> bool {
         self.finishing > 0
     }
+}
+
+/// BeginFastPaletteFade(FAST_FADE_OUT_TO_BLACK), palette.c:519-688.
+/// Mutates each RGB555 channel by -2 on alternating banks, rather than
+/// multiplying an unfaded palette by a normal-fade coefficient.
+#[derive(Clone, Copy, Debug)]
+pub struct FastBlackFade {
+    bg_reduction: u8,
+    obj_reduction: u8,
+    y: u8,
+    next: FadeBank,
+    finishing: u8,
+    active: bool,
+}
+
+impl FastBlackFade {
+    pub fn begin(obj_first: bool) -> Self {
+        let mut fade = Self { bg_reduction: 0, obj_reduction: 0, y: 31,
+            next: if obj_first { FadeBank::Obj } else { FadeBank::Bg },
+            finishing: 0, active: true };
+        fade.tick(); // BeginFastPaletteFadeInternal calls UpdatePaletteFade.
+        fade
+    }
+
+    pub fn tick(&mut self) {
+        if !self.active { return; }
+        if self.finishing != 0 {
+            if self.finishing == 5 { self.active = false; }
+            else { self.finishing += 1; }
+            return;
+        }
+        match self.next {
+            FadeBank::Bg => {
+                self.bg_reduction = (self.bg_reduction + 2).min(32);
+                self.next = FadeBank::Obj;
+            }
+            FadeBank::Obj => {
+                self.obj_reduction = (self.obj_reduction + 2).min(32);
+                self.next = FadeBank::Bg;
+                self.y = self.y.saturating_sub(2);
+                if self.y == 0 {
+                    // The final pass CpuFill32s BOTH banks black.
+                    self.bg_reduction = 32;
+                    self.obj_reduction = 32;
+                    self.finishing = 1;
+                }
+            }
+        }
+    }
+
+    pub fn active(&self) -> bool { self.active }
+    pub fn bg_reduction(&self) -> u8 { self.bg_reduction }
+    pub fn obj_reduction(&self) -> u8 { self.obj_reduction }
+    pub fn bg_pixel(&self, c: Rgba) -> Rgba { subtract_rgb555(c, self.bg_reduction) }
+    pub fn obj_pixel(&self, c: Rgba) -> Rgba { subtract_rgb555(c, self.obj_reduction) }
+}
+
+pub fn subtract_rgb555(c: Rgba, reduction: u8) -> Rgba {
+    if reduction == 0 { return c; }
+    let channel = |v: u8| { let n = (v >> 3).saturating_sub(reduction); (n << 3) | (n >> 2) };
+    Rgba::new(channel(c.r), channel(c.g), channel(c.b), c.a)
 }
 
 #[cfg(test)]
@@ -410,6 +486,40 @@ mod tests {
         assert_eq!((mixed.r, mixed.g, mixed.b), (255, 255, 255));
     }
 
+    #[test]
+    fn fast_black_subtracts_channels_and_waits_for_both_banks() {
+        for obj_first in [false, true] {
+            let mut fade = FastBlackFade::begin(obj_first);
+            let mut bg_passes = usize::from(!obj_first);
+            let mut obj_passes = usize::from(obj_first);
+            let mut next_obj = !obj_first;
+            while obj_passes < 16 {
+                for v in 0u8..32 {
+                    let input = Rgba::new((v << 3)|(v >> 2),255,0,97);
+                    for (got, passes) in [(fade.bg_pixel(input),bg_passes),(fade.obj_pixel(input),obj_passes)] {
+                        let n = v.saturating_sub((passes*2) as u8);
+                        let white = 31u8.saturating_sub((passes*2) as u8);
+                        assert_eq!(got,Rgba::new((n<<3)|(n>>2),(white<<3)|(white>>2),0,97));
+                    }
+                }
+                assert!(fade.active());
+                if next_obj { obj_passes += 1; } else { bg_passes += 1; }
+                next_obj = !next_obj;
+                fade.tick();
+            }
+            assert_eq!((fade.bg_reduction(),fade.obj_reduction()),(32,32));
+            for _ in 0..4 { assert!(fade.active()); fade.tick(); }
+            assert!(fade.active());
+            fade.tick();
+            assert!(!fade.active());
+            fade.tick();
+            assert_eq!(fade.obj_pixel(Rgba::rgb(255,255,255)),Rgba::BLACK);
+        }
+        let c=Rgba::rgb(66,66,66);
+        assert_eq!(subtract_rgb555(c,2),Rgba::rgb(49,49,49));
+        assert_ne!(subtract_rgb555(c,2),blend_rgb(c,FadeColor::Black,2));
+    }
+
     /// M875: a move animation script hands the walk a raw RGB555 `blendColor`
     /// (`gSimplePaletteBlendSpriteTemplate`'s arg 4 — the scripts' own
     /// `RGB_BLACK` / `RGB_WHITE`), and the renderer mixes toward those 5-bit
@@ -453,5 +563,57 @@ mod tests {
         assert!(f.active());
         let g = PaletteFade::begin_target5(2, 0, 9, [0, 0, 0], true);
         assert!(g.next_is_bg(), "obj_first = true leaves the BG half next");
+    }
+}
+
+/// FadeScreen's weather-owned fade-in. Rain/snow/shade/drought advance
+/// fadeScreenCounter independently of gPaletteFade, ignoring delay and its
+/// finishing tail (field_weather.c FadeInScreen_RainShowShade/Drought).
+/// Fog horizontal keeps one additional task call before reporting idle.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct WeatherFadeIn {
+    counter: u8,
+    fog_horizontal: bool,
+}
+impl WeatherFadeIn {
+    pub fn for_weather(weather: &str) -> Option<Self> {
+        match weather {
+            "WEATHER_RAIN" | "WEATHER_RAIN_THUNDERSTORM" | "WEATHER_DOWNPOUR"
+            | "WEATHER_SNOW" | "WEATHER_SHADE" | "WEATHER_DROUGHT" =>
+                Some(Self {counter:0,fog_horizontal:false}),
+            "WEATHER_FOG_HORIZONTAL" => Some(Self {counter:0,fog_horizontal:true}),
+            _ => None,
+        }
+    }
+    pub fn active(&self) -> bool {
+        self.counter < 16 || (self.fog_horizontal && self.counter == 16)
+    }
+    /// The visible palette is the preceding weather pass: GBA VBlank copies
+    /// it before this frame's tasks. Preserve that ordering for immediate draw.
+    pub fn tick(&mut self) -> u8 {
+        let visible=16u8.saturating_sub(self.counter);
+        if self.active() {self.counter+=1;}
+        visible
+    }
+}
+
+#[cfg(test)]
+mod weather_fade_tests {
+    use super::WeatherFadeIn;
+    #[test]
+    fn weather_fade_uses_sixteen_steps_without_palette_tail() {
+        for weather in ["WEATHER_RAIN","WEATHER_RAIN_THUNDERSTORM","WEATHER_DOWNPOUR",
+            "WEATHER_SNOW","WEATHER_SHADE","WEATHER_DROUGHT"] {
+            let mut f=WeatherFadeIn::for_weather(weather).unwrap();
+            for coeff in (1..=16).rev() {assert!(f.active());assert_eq!(f.tick(),coeff);}
+            assert!(!f.active());assert_eq!(f.tick(),0);
+        }
+        let mut fog=WeatherFadeIn::for_weather("WEATHER_FOG_HORIZONTAL").unwrap();
+        for _ in 0..16 {fog.tick();}
+        assert!(fog.active());assert_eq!(fog.tick(),0);assert!(!fog.active());
+        for weather in ["WEATHER_NONE","WEATHER_SUNNY","WEATHER_SUNNY_CLOUDS",
+            "WEATHER_VOLCANIC_ASH","WEATHER_SANDSTORM","WEATHER_FOG_DIAGONAL","WEATHER_UNDERWATER"] {
+            assert!(WeatherFadeIn::for_weather(weather).is_none());
+        }
     }
 }

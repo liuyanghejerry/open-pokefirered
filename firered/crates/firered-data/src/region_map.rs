@@ -107,9 +107,44 @@ pub fn section_of_map(map_name: &str) -> Option<&'static MapSection> {
         .max_by_key(|s| s.id.len())
 }
 
+/// The map header's exact region name (`GetCurrentRegionMapSectionId`),
+/// including indoor/dungeon sections absent from the FLY destination list.
+pub fn native_section_name(map_name: &str) -> Option<&'static str> {
+    native_section_name_for_section(crate::dex_area::map_section(map_name)?)
+}
+
+/// `GetMapName` also accepts a section directly, as the preview window does.
+pub fn native_section_name_for_section(section: &str) -> Option<&'static str> {
+    static NAMES: std::sync::OnceLock<std::collections::BTreeMap<String, String>> =
+        std::sync::OnceLock::new();
+    let names = NAMES.get_or_init(|| serde_json::from_str(include_str!(
+        "../../../assets/region_map_names.json")).expect("original region section names"));
+    names.get(section).map(String::as_str)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_origin_names_cover_indoor_maps_and_every_original_header() {
+        for (map, expected) in [
+            ("SilphCo_7F", "SILPH CO."),
+            ("SSAnne_CaptainsOffice", "S.S. ANNE"),
+            ("RocketHideout_B4F", "ROCKET HIDEOUT"),
+            ("ViridianForest", "VIRIDIAN FOREST"),
+            ("PalletTown_PlayersHouse_2F", "PALLET TOWN"),
+        ] {
+            assert_eq!(native_section_name(map), Some(expected), "{map}");
+        }
+        let headers: std::collections::BTreeMap<String, String> =
+            serde_json::from_str(include_str!("../../../assets/maps/sections.json")).unwrap();
+        assert_eq!(headers.len(), 425);
+        for map in headers.keys() {
+            assert!(native_section_name(map).is_some(), "unmapped original header {map}");
+        }
+        assert_eq!(native_section_name("SilphCo_UnrecognizedRoom"), None);
+    }
 
     #[test]
     fn sections_match_layout_and_fly_table() {

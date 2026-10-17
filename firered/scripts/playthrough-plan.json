@@ -190,5 +190,29 @@
   {
     "from": "m34d_ruby",
     "until": "m34_ruby"
+  },
+  {
+    "from": "m34_ruby",
+    "until": "m35a_icefall"
+  },
+  {
+    "from": "m35a_icefall",
+    "until": "m35b_six"
+  },
+  {
+    "from": "m35b_six",
+    "until": "m35c_stolen"
+  },
+  {
+    "from": "m35c_stolen",
+    "until": "m35d_recovered"
+  },
+  {
+    "from": "m35d_recovered",
+    "until": "m35e_celio"
+  },
+  {
+    "from": "m35e_celio",
+    "until": "m35_sapphire"
   }
 ]

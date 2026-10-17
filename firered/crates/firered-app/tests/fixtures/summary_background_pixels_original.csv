@@ -1,0 +1,8 @@
+page,x,y,map,entry,pixel_index,palette_bank,red5,green5,blue5,red8,green8,blue8
+Moves,0,99,moves_info_page.bin,4557,7,1,25,21,29,205,172,238
+Moves,119,159,moves_info_page.bin,349,10,0,25,21,29,205,172,238
+Moves,5,120,moves_info_page.bin,349,3,0,28,25,31,230,205,255
+Moves,5,121,moves_info_page.bin,349,10,0,25,21,29,205,172,238
+Info,0,159,moves_info_page.bin,349,10,0,25,21,29,205,172,238
+Skills,0,159,moves_info_page.bin,349,10,0,25,21,29,205,172,238
+Skills,25,98,page_skills.bin,12707,13,3,15,16,18,123,131,148

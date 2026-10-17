@@ -51,6 +51,33 @@ const BACKS_INDEX: &str = include_str!("../../../assets/battle_backs.json");
 /// 64×64 RGBA × 28 letter forms.
 const UNOWN_BACKS_BIN: &[u8] = include_bytes!("../../../assets/unown_backs.bin");
 
+const SPINDA_INDICES: &[u8; 4096] = include_bytes!("../../../assets/spinda_front_indices.bin");
+const SPINDA_PALETTE: &[u8; 64] = include_bytes!("../../../assets/spinda_palette.bin");
+const SPINDA_SPOTS: &[u8; 128] = include_bytes!("../../../assets/spinda_spots.bin");
+
+/// pokemon.c DRAW_SPINDA_SPOTS: only front body indices 1..3 become 5..7.
+/// Already painted spot pixels cannot be painted again by overlapping masks.
+fn spinda_front(mut personality: u32) -> Vec<u8> {
+    let mut indices = *SPINDA_INDICES;
+    for (spot, (base_x, base_y)) in [(16i32,7i32),(40,8),(22,25),(34,26)].into_iter().enumerate() {
+        let x = base_x + (personality & 15) as i32 - 8;
+        let y = base_y + ((personality >> 4) & 15) as i32 - 8;
+        for row in 0..16usize {
+            let offset = spot*32+row*2;
+            let mask = u16::from_le_bytes([SPINDA_SPOTS[offset],SPINDA_SPOTS[offset+1]]);
+            for col in 0..16usize {
+                if mask & (1 << col) == 0 { continue; }
+                let (px,py) = (x+col as i32,y+row as i32);
+                if !(0..64).contains(&px) || !(0..64).contains(&py) { continue; }
+                let index = &mut indices[py as usize*64+px as usize];
+                if (1..=3).contains(index) { *index += 4; }
+            }
+        }
+        personality >>= 8;
+    }
+    indices.iter().flat_map(|index| SPINDA_PALETTE[*index as usize*4..*index as usize*4+4].iter().copied()).collect()
+}
+
 pub struct IconDb {
     offsets: BTreeMap<String, usize>,
 }
@@ -92,8 +119,11 @@ impl IconDb {
     /// pose the party menu's selected slot flips to; `sMonIconAnim_Fast`).
     /// Sheets without a second frame repeat frame 0.
     pub fn icon_frame(&self, species: &str, frame: usize) -> Option<&'static [u8]> {
-        let off = *self.offsets.get(species)?;
         let frame = frame.min(1);
+        if species == "EGG" {
+            return Self::egg_icon_sheet().get(frame * ICON_BYTES..(frame + 1) * ICON_BYTES);
+        }
+        let off = *self.offsets.get(species)?;
         ICONS_BIN.get(off + frame * ICON_BYTES..off + frame * ICON_BYTES + ICON_BYTES)
     }
 
@@ -138,13 +168,15 @@ impl IconDb {
         UNOWN_BACKS_BIN.get(off..off + FRONT_BYTES)
     }
 
-    /// Form-aware battle front (M348): UNOWN picks the letter front by
-    /// personality (decomp GetUnownLetter); other species use the sheet.
-    pub fn front_for(&self, species: &str, personality: u32) -> Option<&'static [u8]> {
+    /// Native form-aware front: Unown letters and DrawSpindaSpots.
+    /// Ordinary sprites borrow the sheet; Spinda owns its generated pixels.
+    pub fn front_for(&self, species: &str, personality: u32) -> Option<std::borrow::Cow<'static, [u8]>> {
         if species == "UNOWN" {
-            Self::unown_front(crate::unown::unown_letter(personality))
+            Self::unown_front(crate::unown::unown_letter(personality)).map(std::borrow::Cow::Borrowed)
+        } else if species == "SPINDA" {
+            Some(std::borrow::Cow::Owned(spinda_front(personality)))
         } else {
-            self.front(species)
+            self.front(species).map(std::borrow::Cow::Borrowed)
         }
     }
 
@@ -161,7 +193,23 @@ impl IconDb {
     /// The unhatched egg's icon (M887): 32x32 RGBA, frame 0 — what the ROM
     /// prints for a mon whose `MON_DATA_SPECIES_OR_EGG` is `SPECIES_EGG`.
     pub fn egg_icon() -> Option<&'static [u8]> {
-        EGG_ICON_BIN.get(..ICON_BYTES)
+        Self::egg_icon_sheet().get(..ICON_BYTES)
+    }
+
+    fn egg_icon_sheet() -> &'static [u8] {
+        static SHEET: std::sync::OnceLock<Box<[u8]>> = std::sync::OnceLock::new();
+        SHEET.get_or_init(|| {
+            let mut pixels = EGG_ICON_BIN.to_vec();
+            // Original indexed egg/icon.png has no PNG tRNS. Hardware OBJ
+            // index0 is transparent; its unique RGB occupies the sheet's
+            // top-left pixel. Keep the stored raw asset and normalize the
+            // getter, checked against independent indexed PNG expansion.
+            let palette0 = [pixels[0], pixels[1], pixels[2]];
+            for pixel in pixels.chunks_exact_mut(4) {
+                if pixel[..3] == palette0 { pixel[3] = 0; }
+            }
+            pixels.into_boxed_slice()
+        })
     }
 
     /// Form-aware menu icon (M348) — the icon counterpart of front_for.
@@ -177,8 +225,78 @@ impl IconDb {
 }
 
 #[cfg(test)]
+mod egg_icon_tests {
+    use super::*;
+
+    /// Independent RGBA expansion of the original indexed egg/icon.png,
+    /// outside the species-ordered production sheet (SPECIES_EGG = 412).
+    #[test]
+    fn egg_icon_two_party_frames_match_original_png_and_keep_storage_frame_zero() {
+        let original = include_bytes!("../tests/fixtures/egg_icon_original_rgba.bin");
+        assert_eq!(original.len(), 2 * ICON_BYTES);
+        let icons = IconDb::shared();
+        let first = icons.icon_frame("EGG", 0).expect("egg party frame0");
+        let second = icons.icon_frame("EGG", 1).expect("egg party frame1");
+        assert_eq!(first, &original[..ICON_BYTES]);
+        assert_eq!(second, &original[ICON_BYTES..]);
+        assert_ne!(first, second, "the original egg has two distinct poses");
+        assert_eq!(IconDb::egg_icon(), Some(first));
+        assert_eq!(icons.icon_for("EGG", u32::MAX), Some(first));
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Golden FNV-1a hashes from the original pokemon.c macro compiled as C,
+    /// run on native tiled 4bpp data and expanded through the source palette.
+    #[test]
+    fn spinda_spots_match_native_c_front_hashes() {
+        let icons = IconDb::shared();
+        for (personality,expected) in [
+            (0x00000000u32,0x471cff4ad1e212cf_u64),
+            (0x88888888u32,0x43e3129cbae961d6_u64),
+            (0xffffffffu32,0x3a7c211a35fa15ae_u64),
+            (0x12345678u32,0xd1437f55f585b276_u64),
+            (0xdeadbeefu32,0x8ca8715b61809dfe_u64),
+            (0x87654321u32,0xe1568b29d1518ddf_u64),
+            (0x00000001u32,0x84ba4c3eabba3972_u64),
+            (0xf0f0f0f0u32,0x841128bc7efff002_u64),
+            (0x0f0f0f0fu32,0x5b7eb4afcde30fcf_u64)
+        ] {
+            let art = icons.front_for("SPINDA",personality).unwrap();
+            let hash = art.iter().fold(14695981039346656037u64,|h,b| (h ^ *b as u64).wrapping_mul(1099511628211));
+            assert_eq!(hash,expected,"personality {personality:08x}");
+            assert!(matches!(art,std::borrow::Cow::Owned(_)));
+            assert!(art.chunks_exact(4).zip(icons.front("SPINDA").unwrap().chunks_exact(4))
+                .all(|(spot,base)| spot[3] == base[3]),"spots preserve transparency");
+        }
+        assert_eq!(icons.back_for("SPINDA",0),icons.back_for("SPINDA",u32::MAX));
+        assert_eq!(icons.icon_for("SPINDA",0),icons.icon_for("SPINDA",u32::MAX));
+        assert!(matches!(icons.front_for("DITTO",0).unwrap(),std::borrow::Cow::Borrowed(_)));
+    }
+
+    #[test]
+    fn spinda_spots_recolour_through_own_shiny_palette() {
+        let icons = IconDb::shared();
+        let normal = icons.front_for("SPINDA",0x12345678).unwrap();
+        let shiny = crate::battle_bg::tint_shiny("SPINDA",&normal).unwrap();
+        let mut spots = 0;
+        // Source normal.pal -> shiny.pal indices 5, 6 and 7, independent
+        // of the recolouring implementation and generated colour map.
+        for (a,b) in normal.chunks_exact(4).zip(shiny.chunks_exact(4)) {
+            assert_eq!(a[3],b[3]);
+            let expected = match &a[..3] {
+                [222,139,74] => Some([180,197,90,255]),
+                [222,106,57] => Some([148,164,57,255]),
+                [180,90,41] => Some([115,131,24,255]),
+                _ => None,
+            };
+            if let Some(expected) = expected { assert_eq!(b,expected); spots += 1; }
+        }
+        assert!(spots > 20); assert_ne!(normal.as_ref(),shiny.as_slice());
+    }
 
     /// M348: form-aware getters — UNOWN dispatches to the letter front/
     /// icon by personality; other species pass straight through. Content
@@ -199,7 +317,7 @@ mod tests {
         // M887: the egg is its own sheet (no dex number), and it is not any
         // species' art.
         let egg = IconDb::egg_icon().expect("egg icon");
-        assert_eq!(egg, &EGG_ICON_BIN[..ICON_BYTES]);
+        assert_eq!(egg, &include_bytes!("../tests/fixtures/egg_icon_original_rgba.bin")[..ICON_BYTES]);
         assert_ne!(egg, p, "the egg is not a PIDGEY");
     }
 

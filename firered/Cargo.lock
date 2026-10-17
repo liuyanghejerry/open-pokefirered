@@ -749,9 +749,9 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-app"
-version = "0.8.2"
+version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "00989d6cd60d4f9e24a390784a581fa50427b5efee2e2186e4403bca6ca95500"
+checksum = "5e1849659213fa0e11eed2e9ff919c386ed39362511ed0f30be38306760216e2"
 dependencies = [
  "dotzuki-engine",
  "dotzuki-renderer",
@@ -763,9 +763,9 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-audio"
-version = "0.8.2"
+version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "866d31428f05d1085242c48621b81b78d29222846ce4cf987e9c5c5a71685e2d"
+checksum = "d70a7603cdb0212e5ed727c73f8881c25bce9f88b236b3e67217b594c5ad1cc5"
 dependencies = [
  "bitflags 2.13.1",
  "serde",
@@ -774,7 +774,9 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-engine"
-version = "0.8.2"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a55c6538a81161b65671da712f80ad5c8afdd5dbbfd1f2d78c8aea0d7eeefef2"
 dependencies = [
  "hashbrown 0.15.5",
  "image",
@@ -786,9 +788,9 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-engine-dsl"
-version = "0.8.2"
+version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01caf4a1dd9acaf5f5b90ed868ce715f50fa217e1561ca906c294a91db427536"
+checksum = "3d5e45159b291707ac8d6833cc7e8ca6f8510a3d124bf04f02d0c87e76499caf"
 dependencies = [
  "dotzuki-engine-script",
  "hashbrown 0.15.5",
@@ -801,9 +803,9 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-engine-script"
-version = "0.8.2"
+version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8cdeb62dfd03cf087d989654d5690880b014a64612abfae2aac5e9f4350a8b08"
+checksum = "c9068eac237498d3b2d01c17746e10477532e48713d9d2d8b9e111cd2cbb60f5"
 dependencies = [
  "log",
  "serde",
@@ -813,9 +815,7 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-renderer"
-version = "0.8.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d9e3f08a647f3310fc3812af3e3d0c503725bbc8a7a5db004c3230db0c26e191"
+version = "0.9.1"
 dependencies = [
  "dotzuki-engine",
  "error-iter",
@@ -833,9 +833,9 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-ui"
-version = "0.8.2"
+version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13acf51c9160ddefd76367aafcfc42569409379e7211ef6f0a87dc481fcfbc00"
+checksum = "7c301dacf13ecc642ffd7d4a036dc048408145484ce443fe0b15b0bf46c53016"
 dependencies = [
  "dotzuki-engine",
  "dotzuki-renderer",
@@ -843,9 +843,9 @@ dependencies = [
 
 [[package]]
 name = "dotzuki-web"
-version = "0.8.2"
+version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0406bf5e0ba27993c5f40c024c4ff0fb5090a4bf68650253ddcd1c69f94e095c"
+checksum = "8fd1268769ccb7a5448cb95bb887e5af830dea64633c783792de98e2b2e3915c"
 dependencies = [
  "dotzuki-audio",
  "dotzuki-engine",

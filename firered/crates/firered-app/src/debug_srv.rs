@@ -20,6 +20,10 @@ use dotzuki_app::debug_server::{CoreDebugCommand, DebugResponse, DebugServer};
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_engine::render_config::RenderConfig;
 use dotzuki_renderer::input::{GbButton, InputState};
+
+#[cfg(test)]
+#[path = "../../../../assets/recreation-input-platform/app-tests/debug_srv.rs"]
+mod input_platform_debug_srv_tests;
 use dotzuki_renderer::window::GameLoop;
 use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
 use serde::Deserialize;
@@ -30,6 +34,14 @@ use serde_json::json;
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum GameDebugCommand {
+    /// Queue all these buttons for one callback, then one release callback.
+    /// Unlike press_sequence, these inputs occur simultaneously.
+    PressFrame { buttons: Vec<String> },
+    /// Deliver this complete held-button set to exactly one production
+    /// callback, without an implicit release. Empty buttons releases all.
+    /// Previous input comes from the last actual ReadKeys callback. Pending
+    /// legacy taps/releases must finish before this command can be used.
+    InputFrame { buttons: Vec<String> },
     /// Step frames until a named condition holds (checked after every
     /// frame), or `max_frames` elapse. One round trip replaces the
     /// driver's poll-every-N-frames loop; queued press inputs are
@@ -50,6 +62,21 @@ pub enum GameDebugCommand {
     /// Per-tile walkability grid of the current map (BFS navigation
     /// source; see `FireRedGame::debug_map_snapshot`).
     GetMap,
+    /// Native copyable-movement component for all sixteen physical slots.
+    GetCopyableMovements,
+    /// Actual sprite pauses and retained native ObjectEvent pause backups.
+    GetObjectAnimationPauses,
+    /// Persistent landing switches and live impact sprites (read only).
+    GetJumpLandingState,
+    /// Offscreen owner bits and live sprite clipping component (read only).
+    GetObjectVisibility,
+    /// Owned native ground flags and cached behaviors (read only).
+    GetObjectGround,
+    /// Read selected Quest Log components for all 16 physical slots.
+    /// Unknown legacy slots are returned as null, never inferred from NPCs.
+    GetQuestLogObjects,
+    GetObjectAnimationControl,
+    GetObjectCoordinates,
     /// Add a party member (last four level-up moves at `level` when
     /// `moves` is omitted). `ivs` (all six, or omitted for zeros) pins the
     /// mon's IVs — and, through `Mon::personality_from`, its nature, ability
@@ -171,22 +198,58 @@ pub enum DebugCommand {
 }
 
 impl FireRedGame {
+    /// Read-only transport diagnostics. Keep the base game snapshot schema
+    /// stable while exposing the actual SourceKeys channels to debug clients.
+    fn debug_input_platform_state(&self) -> serde_json::Value {
+        let mut state = self.debug_server_state();
+        let keys = crate::game::input_keys_snapshot();
+        state["button_mode"] = json!(self.button_mode);
+        state["help"] = self.help.debug_state();
+        state["play_frames"] = json!(self.play_frames);
+        let owner = self.debug_help_owner();
+        state["help_seen_intro_flag"] = owner["seen_intro_flag"].clone();
+        state["help_owner_key"] = owner["key"].clone();
+        state["help_save_owner"] = owner;
+        state["help_audio"] = json!({
+            "bgm_volume": self.sfx.bgm_volume(),
+            "tasks_suspended": self.sfx.tasks_suspended(),
+            "volume_reduction_disabled": self.sfx.help_volume_reduction_disabled(),
+        });
+        state["input_keys"] = json!({
+            "held_raw": keys.held_raw, "new_raw": keys.new_raw,
+            "held": keys.held, "new_keys": keys.new_keys,
+            "repeated": keys.repeated, "counter": keys.counter,
+            "start_delay": keys.start_delay, "continue_delay": keys.continue_delay,
+            "watched_mask": keys.watched_mask, "watched_pressed": keys.watched_pressed,
+        });
+        state["option_menu"] = json!(self.menu.as_ref()
+            .filter(|menu| menu.state == crate::battle::MenuState::Option)
+            .map(|menu| json!({
+                "row": menu.option_row(), "button_mode": menu.button_mode,
+                "close_state": menu.option_close_state(),
+            })));
+        state
+    }
+
     /// Consume the debug input queue for one stepped frame. Buttons
     /// alternate with release frames: press, release, press, release —
-    /// so each queued button presents its own rising edge (edge-triggered
+    /// so each queued button group presents its own rising edge (edge-triggered
     /// menus and the name-entry keyboard don't read a doubled press as a
     /// hold).
     fn debug_frame_input(&mut self) -> InputState {
         let mut input = InputState::new();
         input.begin_frame();
+        self.debug_last_input = 0;
         if self.debug_pressing {
             // release frame first; the queued button waits one frame
             self.debug_pressing = false;
             return input;
         }
-        if let Some(b) = self.debug_inputs.first().copied() {
-            self.debug_inputs.remove(0);
-            input.press(b);
+        if !self.debug_inputs.is_empty() {
+            for b in self.debug_inputs.remove(0) {
+                input.press(b);
+                self.debug_last_input |= b.bit_mask();
+            }
             self.debug_pressing = true;
         }
         input
@@ -254,7 +317,7 @@ impl FireRedGame {
     pub fn handle_debug_command(&mut self, cmd: DebugCommand) -> DebugResponse {
         match cmd {
             DebugCommand::Core(CoreDebugCommand::GetState) => {
-                DebugResponse::ok_with_data(self.debug_server_state())
+                DebugResponse::ok_with_data(self.debug_input_platform_state())
             }
             DebugCommand::Core(CoreDebugCommand::GetPosition) => {
                 DebugResponse::ok_with_data(self.debug_position())
@@ -274,19 +337,43 @@ impl FireRedGame {
             DebugCommand::Core(CoreDebugCommand::GetNpcs) => {
                 DebugResponse::ok_with_data(self.debug_npc_snapshot())
             }
+            DebugCommand::Game(GameDebugCommand::GetCopyableMovements) => {
+                DebugResponse::ok_with_data(self.debug_copyable_movements())
+            }
+            DebugCommand::Game(GameDebugCommand::GetObjectAnimationPauses) => {
+                DebugResponse::ok_with_data(self.debug_object_animation_pauses())
+            }
+            DebugCommand::Game(GameDebugCommand::GetJumpLandingState) => {
+                DebugResponse::ok_with_data(self.debug_jump_landing_state())
+            }
+            DebugCommand::Game(GameDebugCommand::GetObjectVisibility) => {
+                DebugResponse::ok_with_data(self.debug_object_visibility())
+            }
+            DebugCommand::Game(GameDebugCommand::GetObjectGround) => {
+                DebugResponse::ok_with_data(self.debug_object_ground())
+            }
+            DebugCommand::Game(GameDebugCommand::GetQuestLogObjects) => {
+                DebugResponse::ok_with_data(self.debug_quest_log_objects())
+            }
+            DebugCommand::Game(GameDebugCommand::GetObjectAnimationControl) => {
+                DebugResponse::ok_with_data(self.debug_object_animation_control())
+            }
+            DebugCommand::Game(GameDebugCommand::GetObjectCoordinates) => {
+                DebugResponse::ok_with_data(self.debug_object_coordinates())
+            }
             DebugCommand::Game(GameDebugCommand::GetMap) => {
                 DebugResponse::ok_with_data(self.debug_map_snapshot())
             }
             DebugCommand::Core(CoreDebugCommand::Warp { map, x, y }) => {
                 match self.debug_warp_to(&map, x as i32, y as i32) {
-                    Ok(()) => DebugResponse::ok_with_data(self.debug_server_state()),
+                    Ok(()) => DebugResponse::ok_with_data(self.debug_input_platform_state()),
                     Err(e) => DebugResponse::err(e),
                 }
             }
             DebugCommand::Core(CoreDebugCommand::Press { button }) => {
                 match parse_button(&button) {
                     Some(b) => {
-                        self.debug_inputs.push(b);
+                        self.debug_inputs.push(vec![b]);
                         DebugResponse::ok()
                     }
                     None => DebugResponse::err(format!("unknown button '{button}'")),
@@ -296,18 +383,64 @@ impl FireRedGame {
                 let mut parsed = Vec::with_capacity(buttons.len());
                 for b in &buttons {
                     match parse_button(b) {
-                        Some(b) => parsed.push(b),
+                        Some(b) => parsed.push(vec![b]),
                         None => return DebugResponse::err(format!("unknown button '{b}'")),
                     }
                 }
                 self.debug_inputs.extend(parsed);
                 DebugResponse::ok()
             }
+            DebugCommand::Game(GameDebugCommand::PressFrame { buttons }) => {
+                if buttons.is_empty() {
+                    return DebugResponse::err("press_frame requires at least one button".to_string());
+                }
+                let mut parsed = Vec::with_capacity(buttons.len());
+                for button in buttons {
+                    match parse_button(&button) {
+                        Some(b) => parsed.push(b),
+                        None => return DebugResponse::err(format!("unknown button '{button}'")),
+                    }
+                }
+                self.debug_inputs.push(parsed);
+                DebugResponse::ok()
+            }
+            DebugCommand::Game(GameDebugCommand::InputFrame { buttons }) => {
+                let mut current = 0u16;
+                for button in buttons {
+                    match parse_button(&button) {
+                        Some(b) => current |= b.bit_mask(),
+                        None => return DebugResponse::err(format!("unknown button '{button}'")),
+                    }
+                }
+                if !self.debug_inputs.is_empty() || self.debug_pressing {
+                    return DebugResponse::err(
+                        "input_frame requires completed queued taps and their release callbacks"
+                            .to_string(),
+                    );
+                }
+                let previous = crate::game::current_raw_keys();
+                let mut input = InputState::new();
+                input.set_from_bitmask(previous);
+                input.begin_frame();
+                input.set_from_bitmask(current);
+                self.debug_last_input = current;
+                self.update(&input);
+                DebugResponse::ok_with_data(json!({
+                    "stepped": 1,
+                    "input": {
+                        "previous": previous,
+                        "current": current,
+                        "new": current & !previous,
+                        "released": previous & !current,
+                    },
+                    "state": self.debug_input_platform_state(),
+                }))
+            }
             DebugCommand::Core(CoreDebugCommand::StepFrames { count }) => {
                 self.debug_step(count);
                 DebugResponse::ok_with_data(json!({
                     "stepped": count,
-                    "state": self.debug_server_state(),
+                    "state": self.debug_input_platform_state(),
                 }))
             }
             // Command-driven headless mode: there is no real-time loop,
@@ -354,7 +487,7 @@ impl FireRedGame {
                     "condition": condition,
                     "reached": reached,
                     "stepped": stepped,
-                    "state": self.debug_server_state(),
+                    "state": self.debug_input_platform_state(),
                 }))
             }
             DebugCommand::Game(GameDebugCommand::SkipDialogue) => {
@@ -379,7 +512,7 @@ impl FireRedGame {
                 DebugResponse::ok_with_data(json!({
                     "stepped": stepped,
                     "dialogue_closed": !self.debug_dialogue_open(),
-                    "state": self.debug_server_state(),
+                    "state": self.debug_input_platform_state(),
                 }))
             }
             DebugCommand::Game(GameDebugCommand::CaptureFrame { path }) => {
@@ -418,7 +551,7 @@ impl FireRedGame {
                     hp,
                 };
                 match self.debug_give_pokemon(&species, level, moves, ivs, meta) {
-                    Ok(()) => DebugResponse::ok_with_data(self.debug_server_state()),
+                    Ok(()) => DebugResponse::ok_with_data(self.debug_input_platform_state()),
                     Err(e) => DebugResponse::err(e),
                 }
             }
@@ -434,7 +567,7 @@ impl FireRedGame {
                     &species,
                     level,
                 ) {
-                    Ok(()) => DebugResponse::ok_with_data(self.debug_server_state()),
+                    Ok(()) => DebugResponse::ok_with_data(self.debug_input_platform_state()),
                     Err(e) => DebugResponse::err(e),
                 }
             }
@@ -444,7 +577,7 @@ impl FireRedGame {
             }
             DebugCommand::Game(GameDebugCommand::ResetParty) => {
                 self.debug_reset_party();
-                DebugResponse::ok_with_data(self.debug_server_state())
+                DebugResponse::ok_with_data(self.debug_input_platform_state())
             }
             DebugCommand::Game(GameDebugCommand::SkipCredits) => {
                 self.credits = None;
@@ -479,28 +612,28 @@ impl FireRedGame {
             }) => {
                 self.trainer_id = trainer_id;
                 self.play_frames = play_frames;
-                DebugResponse::ok_with_data(self.debug_server_state())
+                DebugResponse::ok_with_data(self.debug_input_platform_state())
             }
             DebugCommand::Game(GameDebugCommand::ForceMovePower { power }) => {
                 if let Some(b) = self.battle.as_mut() {
                     b.forced_move_power = if power == 0 { None } else { Some(power) };
                 }
-                DebugResponse::ok_with_data(self.debug_server_state())
+                DebugResponse::ok_with_data(self.debug_input_platform_state())
             }
             DebugCommand::Game(GameDebugCommand::SetName { who, value }) => match who.as_str() {
                 "player" => {
                     self.player_name = value;
-                    DebugResponse::ok_with_data(self.debug_server_state())
+                    DebugResponse::ok_with_data(self.debug_input_platform_state())
                 }
                 "rival" => {
                     self.rival_name = value;
-                    DebugResponse::ok_with_data(self.debug_server_state())
+                    DebugResponse::ok_with_data(self.debug_input_platform_state())
                 }
                 other => DebugResponse::err(format!("unknown name '{other}' (player|rival)")),
             },
             DebugCommand::Game(GameDebugCommand::DefeatTrainer { trainer_id }) => {
                 match self.debug_defeat_trainer(&trainer_id) {
-                    Ok(()) => DebugResponse::ok_with_data(self.debug_server_state()),
+                    Ok(()) => DebugResponse::ok_with_data(self.debug_input_platform_state()),
                     Err(e) => DebugResponse::err(e),
                 }
             }
@@ -508,7 +641,7 @@ impl FireRedGame {
                 for _ in 0..count {
                     self.daycare_step_tick();
                 }
-                DebugResponse::ok_with_data(self.debug_server_state())
+                DebugResponse::ok_with_data(self.debug_input_platform_state())
             }
         }
     }
@@ -524,6 +657,8 @@ fn parse_button(name: &str) -> Option<GbButton> {
         "down" => GbButton::Down,
         "left" => GbButton::Left,
         "right" => GbButton::Right,
+        "l" => GbButton::L,
+        "r" => GbButton::R,
         _ => return None,
     })
 }
@@ -559,6 +694,16 @@ mod tests {
     /// wrapper exactly as the Python driver sends it.
     #[test]
     fn wire_json_parses_game_commands() {
+        let cmd: DebugCommand = serde_json::from_str(
+            r#"{"cmd":"press_frame","buttons":["b","up"]}"#,
+        ).unwrap();
+        assert!(matches!(cmd, DebugCommand::Game(GameDebugCommand::PressFrame { buttons })
+            if buttons == ["b", "up"]));
+        let cmd: DebugCommand = serde_json::from_str(
+            r#"{"cmd":"input_frame","buttons":[]}"#,
+        ).unwrap();
+        assert!(matches!(cmd, DebugCommand::Game(GameDebugCommand::InputFrame { buttons })
+            if buttons.is_empty()));
         let cmd: DebugCommand = serde_json::from_str(r#"{"cmd":"set_money","amount":5}"#)
             .expect("set_money (struct variant) parses");
         assert!(matches!(cmd, DebugCommand::Game(GameDebugCommand::SetMoney { amount: 5 })));
@@ -634,5 +779,173 @@ mod tests {
             DebugCommand::Core(CoreDebugCommand::Warp { x: 3, y: 4, .. })
         ));
         assert!(serde_json::from_str::<DebugCommand>(r#"{"cmd":"fly_to_moon"}"#).is_err());
+    }
+
+    #[test]
+    fn a_queued_frame_delivers_both_keys_then_releases_before_a_sequence() {
+        let mut game = FireRedGame::new("PalletTown").unwrap();
+        let command = |wire: &str| serde_json::from_str::<DebugCommand>(wire).unwrap();
+        let _ = game.handle_debug_command(command(r#"{"cmd":"press_frame","buttons":["b","up"]}"#));
+        let _ = game.handle_debug_command(command(r#"{"cmd":"press_sequence","buttons":["a","down"]}"#));
+        let simultaneous = game.debug_frame_input();
+        assert!(simultaneous.is_just_pressed(GbButton::B));
+        assert!(simultaneous.is_just_pressed(GbButton::Up));
+        assert!(!simultaneous.is_held(GbButton::A));
+        assert_eq!(game.debug_last_input, GbButton::B.bit_mask() | GbButton::Up.bit_mask());
+        for button in [GbButton::A, GbButton::Down] {
+            let release = game.debug_frame_input();
+            assert_eq!(game.debug_last_input, 0);
+            for b in [GbButton::B, GbButton::Up, GbButton::A, GbButton::Down] {
+                assert!(!release.is_held(b));
+            }
+            let press = game.debug_frame_input();
+            assert!(press.is_just_pressed(button));
+            assert_eq!(game.debug_last_input, button.bit_mask());
+        }
+        let _ = game.debug_frame_input();
+        assert_eq!(game.debug_last_input, 0);
+        assert!(game.debug_inputs.is_empty());
+    }
+
+    #[test]
+    fn invalid_simultaneous_keys_do_not_partially_queue_a_frame() {
+        let mut game = FireRedGame::new("PalletTown").unwrap();
+        for wire in [r#"{"cmd":"press_frame","buttons":["b","invalid"]}"#,
+                     r#"{"cmd":"press_frame","buttons":[]}"#] {
+            let command = serde_json::from_str::<DebugCommand>(wire).unwrap();
+            let _ = game.handle_debug_command(command);
+            assert!(game.debug_inputs.is_empty());
+            assert_eq!(game.debug_last_input, 0);
+        }
+    }
+
+    fn protocol_game() -> FireRedGame {
+        crate::game::init_keys();
+        let mut game = FireRedGame::new("Route1").unwrap();
+        for flag in ["oak_intro_seen", "pika_intro_seen", "starter_chosen"] {
+            game.story_flags.push(flag.into());
+        }
+        game.teleport(12, 6);
+        game
+    }
+
+    fn input_frame(game: &mut FireRedGame, buttons: &[&str]) -> serde_json::Value {
+        let command = serde_json::from_value::<DebugCommand>(json!({
+            "cmd": "input_frame", "buttons": buttons,
+        })).unwrap();
+        let calls = game.debug_server_state()["rng_calls"].as_u64().unwrap();
+        let frame = game.sfx.frame();
+        let menu_owned_frame = game.menu.is_some();
+        let response = game.handle_debug_command(command);
+        assert!(response.ok, "{:?}", response.error);
+        let result = response.data.unwrap();
+        assert_eq!(result["stepped"], 1);
+        assert_eq!(game.sfx.frame(), frame + 1, "one actual sound/game callback");
+        let after_calls = game.debug_server_state()["rng_calls"].as_u64().unwrap();
+        // The live overworld also draws RNG for NPC callbacks. Its total
+        // Random() count is not a frame counter; the exact game/SFX clock
+        // above still rejects an implicit second release callback.
+        assert!(after_calls >= calls + 1, "the actual callback advances VBlank RNG");
+        if menu_owned_frame {
+            assert_eq!(after_calls, calls + 1,
+                "START's frame owner suspends field RNG callbacks");
+        }
+        assert_eq!(result["state"]["debug_last_input"], result["input"]["current"]);
+        result
+    }
+
+    #[test]
+    fn raw_input_callbacks_preserve_actual_menu_edges_across_hold_and_release() {
+        let mut game = protocol_game();
+        // A real caller other than the debug queue opens START. The raw
+        // command must inherit that callback, rather than debug_last_input.
+        let mut direct = InputState::new();
+        direct.press(GbButton::Start);
+        game.update(&direct);
+        assert!(game.menu.is_some(), "START opened the production menu");
+        assert_eq!(game.debug_last_input, 0);
+        let held = input_frame(&mut game, &["start"]);
+        assert_eq!(held["input"], json!({
+            "previous": 8, "current": 8, "new": 0, "released": 0,
+        }));
+        for _ in 0..100 {
+            if !game.menu.as_ref().unwrap().root_locked() { break; }
+            let held = input_frame(&mut game, &["start"]);
+            assert_eq!(held["input"]["new"], 0);
+        }
+        assert!(!game.menu.as_ref().unwrap().root_locked());
+        assert_eq!(game.menu.as_ref().unwrap().cursor, 0);
+
+        let released = input_frame(&mut game, &[]);
+        assert_eq!(released["input"]["released"], 8);
+        let down = input_frame(&mut game, &["down"]);
+        assert_eq!(down["input"]["new"], 128);
+        assert_eq!(game.menu.as_ref().unwrap().cursor, 1);
+        let sounds = game.sfx.total();
+        for _ in 0..3 {
+            let held = input_frame(&mut game, &["down"]);
+            assert_eq!(held["input"]["new"], 0);
+            assert_eq!(game.menu.as_ref().unwrap().cursor, 1,
+                "a held direction cannot produce repeated new menu edges");
+            assert_eq!(game.sfx.total(), sounds);
+        }
+        let released = input_frame(&mut game, &[]);
+        assert_eq!(released["input"]["released"], 128);
+        input_frame(&mut game, &["down", "down"]);
+        assert_eq!(game.menu.as_ref().unwrap().cursor, 2,
+            "an explicit release permits a fresh menu move; duplicates coalesce");
+    }
+
+    #[test]
+    fn rejected_raw_input_preserves_pending_taps_actual_callback_and_held_keys() {
+        let mut game = protocol_game();
+        input_frame(&mut game, &["a"]);
+        let before = game.debug_server_state();
+        let response = game.handle_debug_command(serde_json::from_str::<DebugCommand>(
+            r#"{"cmd":"input_frame","buttons":["down","invalid"]}"#,
+        ).unwrap());
+        assert!(!response.ok);
+        assert_eq!(game.debug_server_state(), before);
+        assert_eq!(crate::game::current_raw_keys(), 1);
+        input_frame(&mut game, &[]);
+
+        let response = game.handle_debug_command(serde_json::from_str::<DebugCommand>(
+            r#"{"cmd":"press_frame","buttons":["b","up"]}"#,
+        ).unwrap());
+        assert!(response.ok);
+        let queued = game.debug_inputs.clone();
+        let before = game.debug_server_state();
+        let response = game.handle_debug_command(serde_json::from_str::<DebugCommand>(
+            r#"{"cmd":"input_frame","buttons":[]}"#,
+        ).unwrap());
+        assert!(!response.ok, "raw input cannot discard a queued tap");
+        assert_eq!(game.debug_inputs, queued);
+        assert_eq!(game.debug_server_state(), before);
+        assert!(!game.debug_pressing);
+
+        let wait = || serde_json::from_str::<DebugCommand>(
+            r#"{"cmd":"wait_until","condition":"screen=qa-never","max_frames":1}"#,
+        ).unwrap();
+        let response = game.handle_debug_command(wait());
+        assert!(response.ok);
+        assert_eq!(response.data.unwrap()["stepped"], 1);
+        assert_eq!(game.debug_last_input, 66);
+        assert!(game.debug_pressing);
+        let before = game.debug_server_state();
+        let response = game.handle_debug_command(serde_json::from_str::<DebugCommand>(
+            r#"{"cmd":"input_frame","buttons":["a"]}"#,
+        ).unwrap());
+        assert!(!response.ok, "raw input cannot skip a queued tap's release");
+        assert_eq!(game.debug_server_state(), before);
+        assert_eq!(crate::game::current_raw_keys(), 66);
+        assert!(game.debug_inputs.is_empty() && game.debug_pressing);
+
+        let response = game.handle_debug_command(wait());
+        assert!(response.ok);
+        assert_eq!(game.debug_last_input, 0);
+        assert!(!game.debug_pressing);
+        let next = input_frame(&mut game, &["a"]);
+        assert_eq!(next["input"]["previous"], 0);
+        assert_eq!(next["input"]["new"], 1);
     }
 }

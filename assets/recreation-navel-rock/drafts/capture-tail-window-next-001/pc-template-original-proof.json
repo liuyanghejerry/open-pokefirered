@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "status": "original_text_encoding_and_complete_ROM_match_only",
+  "runtime_executed": false,
+  "original_text": {
+    "path": "/tmp/open-pokefirered-audit-reference/data/text/pc_transfer.inc",
+    "bytes": 1333,
+    "sha256": "19dbb798107edc01bfe7f79c1d52c9fd7eacf6f2c9e670ae570c078abf91cd28"
+  },
+  "charmap": {
+    "path": "/tmp/open-pokefirered-audit-reference/charmap.txt",
+    "bytes": 21853,
+    "sha256": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061"
+  },
+  "rom": {
+    "path": "/home/jerry/develop/open-pokefirered-main/assets/Pokemon - Fire Red.GBA",
+    "bytes": 16777216,
+    "sha256": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+  },
+  "entries": [
+    {
+      "symbol": "Text_MonSentToBoxInSomeonesPC",
+      "string_id": 367,
+      "source": "{STR_VAR_2} was transferred to\\nSomeone's PC.\\pIt was placed in \\nBOX \u201c{STR_VAR_1}.\u201d$",
+      "raw_hex": "fd0300ebd5e700e8e6d5e2e7dad9e6e6d9d800e8e3fecde3e1d9e3e2d9b4e700cabdadfbc3e800ebd5e700e4e0d5d7d9d800dde200febcc9d200b1fd02adb2ff",
+      "bytes": 64,
+      "rom_offsets": [
+        1727729
+      ],
+      "qa_names": {
+        "box": "NEW",
+        "nickname": "RATTATA",
+        "old_box": "OLD"
+      },
+      "qa_expanded_raw_hex": "ccbbcecebbcebb00ebd5e700e8e6d5e2e7dad9e6e6d9d800e8e3fecde3e1d9e3e2d9b4e700cabdadfbc3e800ebd5e700e4e0d5d7d9d800dde200febcc9d200b1c8bfd1adb2ff"
+    },
+    {
+      "symbol": "Text_MonSentToBoxInBillsPC",
+      "string_id": 368,
+      "source": "{STR_VAR_2} was transferred to\\nBILL'S PC.\\pIt was placed in \\nBOX \u201c{STR_VAR_1}.\u201d$",
+      "raw_hex": "fd0300ebd5e700e8e6d5e2e7dad9e6e6d9d800e8e3febcc3c6c6b4cd00cabdadfbc3e800ebd5e700e4e0d5d7d9d800dde200febcc9d200b1fd02adb2ff",
+      "bytes": 61,
+      "rom_offsets": [
+        1727793
+      ],
+      "qa_names": {
+        "box": "NEW",
+        "nickname": "RATTATA",
+        "old_box": "OLD"
+      },
+      "qa_expanded_raw_hex": "ccbbcecebbcebb00ebd5e700e8e6d5e2e7dad9e6e6d9d800e8e3febcc3c6c6b4cd00cabdadfbc3e800ebd5e700e4e0d5d7d9d800dde200febcc9d200b1c8bfd1adb2ff"
+    },
+    {
+      "symbol": "Text_MonSentToBoxSomeonesBoxFull",
+      "string_id": 369,
+      "source": "BOX \u201c{STR_VAR_3}\u201d on\\nSomeone's PC was full.\\p{STR_VAR_2} was transferred to\\nBOX \u201c{STR_VAR_1}.\u201d$",
+      "raw_hex": "bcc9d200b1fd04b200e3e2fecde3e1d9e3e2d9b4e700cabd00ebd5e700dae9e0e0adfbfd0300ebd5e700e8e6d5e2e7dad9e6e6d9d800e8e3febcc9d200b1fd02adb2ff",
+      "bytes": 67,
+      "rom_offsets": [
+        1727854
+      ],
+      "qa_names": {
+        "box": "NEW",
+        "nickname": "RATTATA",
+        "old_box": "OLD"
+      },
+      "qa_expanded_raw_hex": "bcc9d200b1c9c6beb200e3e2fecde3e1d9e3e2d9b4e700cabd00ebd5e700dae9e0e0adfbccbbcecebbcebb00ebd5e700e8e6d5e2e7dad9e6e6d9d800e8e3febcc9d200b1c8bfd1adb2ff"
+    },
+    {
+      "symbol": "Text_MonSentToBoxBillsBoxFull",
+      "string_id": 370,
+      "source": "BOX \u201c{STR_VAR_3}\u201d on\\nBILL'S PC was full.\\p{STR_VAR_2} was transferred to\\nBOX \u201c{STR_VAR_1}.\u201d$",
+      "raw_hex": "bcc9d200b1fd04b200e3e2febcc3c6c6b4cd00cabd00ebd5e700dae9e0e0adfbfd0300ebd5e700e8e6d5e2e7dad9e6e6d9d800e8e3febcc9d200b1fd02adb2ff",
+      "bytes": 64,
+      "rom_offsets": [
+        1727921
+      ],
+      "qa_names": {
+        "box": "NEW",
+        "nickname": "RATTATA",
+        "old_box": "OLD"
+      },
+      "qa_expanded_raw_hex": "bcc9d200b1c9c6beb200e3e2febcc3c6c6b4cd00cabd00ebd5e700dae9e0e0adfbccbbcecebbcebb00ebd5e700e8e6d5e2e7dad9e6e6d9d800e8e3febcc9d200b1c8bfd1adb2ff"
+    }
+  ],
+  "scope": "Four native strings with placeholders/FB/EOS retained; source raw bytes are independently matched to original ROM. Not a native gameplay/controller/PPU execution proof."
+}

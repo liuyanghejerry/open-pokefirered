@@ -221,10 +221,15 @@ pub fn is_se(id: u16) -> bool {
 // `the_used_ids_match_the_table` below.
 
 pub const SE_USE_ITEM: u16 = 1;
+/// Reusable medicine flutes (party_menu.c:4505).
+pub const SE_GLASS_FLUTE: u16 = 110;
+/// BattleScript_PokeFluteWakeUp.
+pub const MUS_POKE_FLUTE: u16 = 338;
 pub const SE_PC_LOGIN: u16 = 2;
 pub const SE_PC_OFF: u16 = 3;
 pub const SE_PC_ON: u16 = 4;
 pub const SE_SELECT: u16 = 5;
+pub const SE_FAILURE: u16 = 26;
 pub const SE_WIN_OPEN: u16 = 6;
 pub const SE_EXIT: u16 = 9;
 pub const SE_LEDGE: u16 = 10;
@@ -243,6 +248,9 @@ pub const SE_ESCALATOR: u16 = 73;
 /// `SE_FALL` (include/constants/songs.h:41): the fall-hole cue
 /// (`EventScript_DoFallWarp`, data/scripts/hole.inc:28).
 pub const SE_FALL: u16 = 37;
+pub const SE_BANG: u16 = 20;
+pub const SE_ICE_BREAK: u16 = 35;
+pub const SE_ICE_CRACK: u16 = 36;
 pub const SE_WARP_OUT: u16 = 40;
 pub const SE_SAVE: u16 = 48;
 pub const SE_DOOR: u16 = 241;
@@ -790,10 +798,13 @@ mod tests {
     fn the_used_ids_match_the_table() {
         for (id, name) in [
             (SE_USE_ITEM, "SE_USE_ITEM"),
+            (SE_GLASS_FLUTE, "SE_GLASS_FLUTE"),
+            (MUS_POKE_FLUTE, "MUS_POKE_FLUTE"),
             (SE_PC_LOGIN, "SE_PC_LOGIN"),
             (SE_PC_OFF, "SE_PC_OFF"),
             (SE_PC_ON, "SE_PC_ON"),
             (SE_SELECT, "SE_SELECT"),
+            (SE_FAILURE, "SE_FAILURE"),
             (SE_WIN_OPEN, "SE_WIN_OPEN"),
             (SE_EXIT, "SE_EXIT"),
             (SE_LEDGE, "SE_LEDGE"),

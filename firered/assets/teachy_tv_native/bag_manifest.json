@@ -1,0 +1,189 @@
+{
+  "rom_sha256": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+  "entries": [
+    {
+      "name": "userframe_0.4bpp",
+      "bytes": 288,
+      "sha256": "199badc2385deb93dcd10d6e282347518a5ad656589842ccd6a3ec6e0bc06b86",
+      "source": "graphics/text_window/type1.png",
+      "rom_offset": 4656492,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_0.gbapal",
+      "bytes": 32,
+      "sha256": "386d9da013575191afffe976826e1bf59a08abe6a65256ca736afc4223285420",
+      "source": "graphics/text_window/type1.png",
+      "rom_offset": 4659468,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_1.4bpp",
+      "bytes": 288,
+      "sha256": "e2c4914710051c9ead03068db3921cbd3c2fb3838497f9ac847e7d6d09b2dba6",
+      "source": "graphics/text_window/type2.png",
+      "rom_offset": 4656780,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_1.gbapal",
+      "bytes": 32,
+      "sha256": "abb3000e983bd218f4463c13046f3d6301f3e39671744f46b9dd6ca4fb09c220",
+      "source": "graphics/text_window/type2.png",
+      "rom_offset": 4659500,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_2.4bpp",
+      "bytes": 288,
+      "sha256": "199badc2385deb93dcd10d6e282347518a5ad656589842ccd6a3ec6e0bc06b86",
+      "source": "graphics/text_window/type3.png",
+      "rom_offset": 4656492,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_2.gbapal",
+      "bytes": 32,
+      "sha256": "7738d8db58d4c54a3c6b24d62ce3e0c2af3378ea5ab8b4e72899867adacabb3b",
+      "source": "graphics/text_window/type3.png",
+      "rom_offset": 4659532,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_3.4bpp",
+      "bytes": 288,
+      "sha256": "199badc2385deb93dcd10d6e282347518a5ad656589842ccd6a3ec6e0bc06b86",
+      "source": "graphics/text_window/type4.png",
+      "rom_offset": 4656492,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_3.gbapal",
+      "bytes": 32,
+      "sha256": "03b69dfdd10e971995b052889095df122a2c2d0af87433efa2bd337971c45bce",
+      "source": "graphics/text_window/type4.png",
+      "rom_offset": 4659564,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_4.4bpp",
+      "bytes": 288,
+      "sha256": "199badc2385deb93dcd10d6e282347518a5ad656589842ccd6a3ec6e0bc06b86",
+      "source": "graphics/text_window/type5.png",
+      "rom_offset": 4656492,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_4.gbapal",
+      "bytes": 32,
+      "sha256": "35bde59d747555e2f0cf4ab939df4a8c43699c9b0e6b6ec33ab14d0c8de3f6a7",
+      "source": "graphics/text_window/type5.png",
+      "rom_offset": 4659596,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_5.4bpp",
+      "bytes": 288,
+      "sha256": "a3ea6e4c02f07b8939230e49c4b5f369c01dbd6366e32f29da9dcd4484d496e2",
+      "source": "graphics/text_window/type6.png",
+      "rom_offset": 4657964,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_5.gbapal",
+      "bytes": 32,
+      "sha256": "e650d6e48aeab5b7606c4ae10ca93a240c149c206588a5891244ab374c91ecf9",
+      "source": "graphics/text_window/type6.png",
+      "rom_offset": 4659628,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_6.4bpp",
+      "bytes": 288,
+      "sha256": "a3ea6e4c02f07b8939230e49c4b5f369c01dbd6366e32f29da9dcd4484d496e2",
+      "source": "graphics/text_window/type7.png",
+      "rom_offset": 4657964,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_6.gbapal",
+      "bytes": 32,
+      "sha256": "944253e81b48b60109cab1cccd3bd6eca2d9bbb632a7a59cbd52a1ddfe627378",
+      "source": "graphics/text_window/type7.png",
+      "rom_offset": 4659660,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_7.4bpp",
+      "bytes": 288,
+      "sha256": "014121cc35a8ff7e3854886f1566fc22b21565593d027eaa03763eb4e001e3c6",
+      "source": "graphics/text_window/type8.png",
+      "rom_offset": 4658540,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_7.gbapal",
+      "bytes": 32,
+      "sha256": "20487ccdf2c545b89e53905d38664edceec75c17555bce4ba762d04c653d41a9",
+      "source": "graphics/text_window/type8.png",
+      "rom_offset": 4659692,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_8.4bpp",
+      "bytes": 288,
+      "sha256": "fed3d85a3cca28ef9632485eef26be8a9832839aab6a22fbbcb65ba9a5cf9cd2",
+      "source": "graphics/text_window/type9.png",
+      "rom_offset": 4658860,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_8.gbapal",
+      "bytes": 32,
+      "sha256": "b3ac66a591466d0a97e09d67dfe8326b33aa66b950656e8e2f873feda4f92b1b",
+      "source": "graphics/text_window/type9.png",
+      "rom_offset": 4659724,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_9.4bpp",
+      "bytes": 288,
+      "sha256": "674af2789b5e4d1d7a29908beffd2ec9525170eddf62642c0b9983e2f312bc9c",
+      "source": "graphics/text_window/type10.png",
+      "rom_offset": 4659148,
+      "encoding": "raw"
+    },
+    {
+      "name": "userframe_9.gbapal",
+      "bytes": 32,
+      "sha256": "2d5938b90663dc30967be745024651a9e57ee9ef262e1fb0ba2aecfb986ef5f3",
+      "source": "graphics/text_window/type10.png",
+      "rom_offset": 4659756,
+      "encoding": "raw"
+    },
+    {
+      "name": "standard_frame.4bpp",
+      "bytes": 288,
+      "sha256": "0ea0e7f3bbf80639610e517221e447c38b3ac61b4edb7a8105071e45633cc1ad",
+      "source": "graphics/text_window/std.png",
+      "rom_offset": 4659788,
+      "encoding": "raw"
+    },
+    {
+      "name": "select_button.4bpp",
+      "bytes": 192,
+      "sha256": "3a83d555800c163d0615677568f4854ab454b80463101ebc05a3a4d54e5f59c4",
+      "source": "graphics/interface/select_button.png",
+      "rom_offset": 4534140,
+      "encoding": "raw"
+    },
+    {
+      "name": "standard_frame.gbapal",
+      "bytes": 32,
+      "sha256": "8221ac0760891c745f7899f356ad2223c9d86dd905f1958fe33fd91d0a5e587c",
+      "source": "graphics/text_window/stdpal_3.pal",
+      "rom_offset": 4660812,
+      "encoding": "raw"
+    }
+  ]
+}

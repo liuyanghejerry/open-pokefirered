@@ -6,6 +6,42 @@ use serde::Deserialize;
 
 const TRAINERS_JSON: &str = include_str!("../../../assets/trainers.json");
 
+/// CreateBoxMon's OT_ID_RANDOM_NO_SHINY branch. Personality and fixed IVs
+/// already belong to the trainer template; Random32 chooses the OT and
+/// retries until it cannot make this personality shiny.
+pub fn assign_nonshiny_ot(mon: &mut Mon, rng: &mut crate::encounters::EncounterRng) {
+    loop {
+        let low=rng.next(65536);
+        let ot=low | (rng.next(65536)<<16);
+        let xor=ot ^ mon.personality;
+        if ((xor>>16) ^ (xor&65535)) >= 8 {
+            mon.ot_id=ot;
+            mon.shiny=false;
+            return;
+        }
+    }
+}
+
+#[cfg(test)]
+mod ot_creation_tests {
+    use super::*;
+    #[test]
+    fn nonshiny_ot_matches_full_original_create_mon_and_retries() {
+        let dex=crate::pokedex::Pokedex::load();let mut tested=0;let mut double_retry=false;
+        for line in include_str!("../../../docs/regression-trainer-ot-rom/trace.csv").lines().skip(1) {
+            let r:Vec<u32>=line.split(',').map(|s|s.parse().unwrap()).collect();
+            if r[2]!=2 {continue;}
+            let mut mon=Mon::new(&dex,"RATTATA",5,&["TACKLE"]);
+            mon.apply_personality(r[1],&dex);
+            let mut rng=crate::encounters::EncounterRng::from_native_state(r[0]);
+            assign_nonshiny_ot(&mut mon,&mut rng);
+            assert_eq!((mon.ot_id,rng.state(),rng.calls()),(r[3],r[4],u64::from(r[5])),"seed={} pid={}",r[0],r[1]);
+            assert!(!mon.shiny);double_retry|=r[5]>=6;tested+=1;
+        }
+        assert_eq!(tested,25);assert!(double_retry);
+    }
+}
+
 /// One char of a name as the ROM's text engine stores it — the charmap byte
 /// (`CreateNPCTrainerParty` hashes those, not the ASCII values).
 fn ascii_code(b: u8) -> u8 {

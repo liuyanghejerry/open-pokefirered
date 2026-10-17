@@ -1,0 +1,15 @@
+# 双打攻击者替身切换回归
+
+2026-10-12，证据 `assets/recreation-double-attack-substitute/`。最终结果如下。
+
+原Player/OpponentDoMoveAnimation：state0 behindSubstitute且非flag_x8时Special_SubstituteToMon；state1等待specialAnimActive后DoMoveAnim；state2招式script结束且multihit<2时Special_MonToSubstitute；state3等special结束后controller返回。原BattleScript_Hit在attackanimation/waitanimation后才healthbar/datahp。critcalc/damagecalc先于上述切换，不能把伤害随机数挪到切换之后。
+
+在已有live单目标非多段strikes里，Text后calculate_strike仍先运行；攻击者有替身时，原Special_SubstituteToMon/四位置self绑定任务完成后，招式MoveAnim绑定actor图片为本体、其他角色按各自替身；完成原招式后运行Special_MonToSubstitute，回程完成再AnimationController→Healthbar→DataHp。切换不提前改sub HP，不重跑命中/伤害，不回滚状态；丢弃已结束的主动画，避免其旧本体override在替身恢复后继续显示。特殊swap动画使用shared RNG，debug及四角色renderer读实际swap/main animation的图片选择。
+
+1新增test遍历四位置，证明out/movie/back顺序、主动画本体而逻辑替身仍20、全部切换期间目标/自身HP及partner PP保持、DataHp才损伤目标。原反冲替身濒死test仍过；live_double_23通过0失败1.01s。
+
+仅现有live单目标非多段攻击者已接入。多段flag_x8及最后一段才恢复、多目标控制器、替身破裂fade/本体出现、普通Substitute建立动画、主状态技能攻击控制器尚未完整接入；特殊形态/friendship/镜面独立记录表、NoAnimations/monbg与原CPU/framebuffer差分也未验收。完整剧情/活动/全部平台目标继续，无提交/部署/原档修改。
+
+完整监督605733的子测试终态exit0：2590通过/0失败/11忽略191.52s（监督191.68s），9源码hash一致；外层tool session返回143，但监督terminal.json及完整测试最终结果均证明子测试已exit0，无重跑/猜测终态。Linux build12.83s/Web wasm check16.56s exit0。
+
+Native私有v57经原Route14 Twins交互/菜单，受控Substitute/TakeDown/Growl/速度/HP46。首回合建立替身HP1；第二回合618观测回调，攻击前转本体29、真实TakeDown动画94、攻击后转替身29，三段期间目标HP及actor HP1保持，恢复替身后才目标bar/datahp；随后反冲HP0仍有sub34，濒死再转本体29，清理sub0。partner PP保持、各callback LCG核对、swap仅VBlank。九张PNG实际查看。binary cd6fe86f8639b0d9262c5f8c37c48f2dff5c988830ce63d4a7e8b9d3c0b989c9，原checkpoint 9561a58ad406daa469795c39b7ed226a94b4b22184bce7fc0470a86ac87aa120未变，独立native退出。非法受控Charizard招式fixture不是自然获取/通关证明。

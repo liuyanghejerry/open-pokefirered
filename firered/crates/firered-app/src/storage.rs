@@ -43,6 +43,20 @@ pub fn read_save() -> Option<Result<String, String>> {
     }
 }
 
+/// The PC performs a new SAVE_HALL_OF_FAME read on every visit. In particular,
+/// a denied browser read must take the error page rather than use RAM history.
+pub(crate) fn read_hall_of_fame_save() -> Result<String, String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    { read_save().ok_or_else(|| "Hall of Fame save is absent".to_string())? }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let storage = web_storage().ok_or_else(|| "localStorage unavailable".to_string())?;
+        storage.get_item(WEB_SAVE_KEY)
+            .map_err(|e| format!("localStorage get_item failed: {e:?}"))?
+            .ok_or_else(|| "Hall of Fame save is absent".to_string())
+    }
+}
+
 pub fn has_save() -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -68,6 +82,53 @@ pub fn write_save(json: &str) -> Result<(), String> {
             .set_item(WEB_SAVE_KEY, json)
             .map_err(|e| format!("localStorage set_item failed: {e:?}"))
     }
+}
+
+/// SAVE_NORMAL does not write the separate Hall of Fame sectors. The host
+/// stores both owners in one atomic JSON slot, so retain only the persisted
+/// bank fields. SAVE_OVERWRITE_DIFFERENT_FILE explicitly erases that bank.
+pub fn write_regular_save(json: &str, overwrite_different_file: bool) -> Result<(), String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        write_regular_save_at(std::path::Path::new(SAVE_FILE), json, overwrite_different_file)
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let storage = web_storage().ok_or_else(|| "localStorage unavailable".to_string())?;
+        let previous = if overwrite_different_file { None } else {
+            storage.get_item(WEB_SAVE_KEY)
+                .map_err(|e| format!("localStorage get_item failed: {e:?}"))?.map(Ok)
+        };
+        let payload = regular_save_payload(json, previous, overwrite_different_file)?;
+        storage.set_item(WEB_SAVE_KEY, &payload)
+            .map_err(|e| format!("localStorage set_item failed: {e:?}"))
+    }
+}
+
+/// Path-taking core for private-slot verification; never changes process CWD.
+pub fn write_regular_save_at(path: &std::path::Path, json: &str, overwrite_different_file: bool) -> Result<(), String> {
+    let previous = if overwrite_different_file { None } else { read_save_at(path) };
+    let payload = regular_save_payload(json, previous, overwrite_different_file)?;
+    write_save_at(path, &payload)
+}
+
+fn regular_save_payload(json: &str, previous: Option<Result<String, String>>, erase_bank: bool) -> Result<String, String> {
+    let mut incoming: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    let object = incoming.as_object_mut().ok_or("save payload is not an object")?;
+    let previous = if erase_bank { None } else {
+        previous.transpose()?.map(|raw| serde_json::from_str::<serde_json::Value>(&raw)
+            .map_err(|e| e.to_string())).transpose()?
+    };
+    if previous.as_ref().is_some_and(|value| !value.is_object()) {
+        return Err("persisted save payload is not an object".into());
+    }
+    for key in ["hall_of_fame", "hall_of_fame_records"] {
+        object.remove(key);
+        if let Some(value) = previous.as_ref().and_then(|value| value.get(key)) {
+            object.insert(key.into(), value.clone());
+        }
+    }
+    serde_json::to_string(&incoming).map_err(|e| e.to_string())
 }
 
 /// The same read at an explicit path (M879) — the default slot is
@@ -137,3 +198,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 }
+
+#[cfg(test)]
+#[path = "hall_of_fame_pc_storage_tests.rs"]
+mod hall_of_fame_pc_storage_tests;

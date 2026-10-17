@@ -33,6 +33,7 @@ revisit this row.
 
 Usage:  python3 scripts/extract_object_scripts.py [decomp] [--check]
 """
+import argparse
 import json
 import re
 import sys
@@ -77,7 +78,7 @@ SUPPORTED = frozenset(
     checkpartymove setfieldeffectargument dofieldeffect waitfieldeffect
     multichoice multichoicegrid
     goto_if_lt goto_if_gt
-    givemon getpartysize additem removeitem setmonmove
+    givemon giveegg getpartysize additem removeitem setmonmove
     setmetatile
     checkcoins addcoins removecoins
     showmonpic hidemonpic
@@ -86,11 +87,11 @@ SUPPORTED = frozenset(
     checkitem msgreceiveditem putitemaway
     showmoneybox hidemoneybox updatemoneybox addmoney removemoney checkmoney
     showcoinsbox hidecoinsbox updatecoinsbox
-    warp
+    warp setwarp warphole setstepcallback
     opendoor closedoor waitdooranim
     goto_if_defeated goto_if_not_defeated
     call_if_defeated call_if_not_defeated
-    setobjectxyperm
+    setobjectxyperm setobjectxy
     playslotmachine
     braillemessage
     getbraillestringwidth
@@ -120,13 +121,18 @@ SUPPORTED = frozenset(
 # hand-written line the object shows today).
 SPECIALS = frozenset(
     """
+    CreateEnemyEventMon DoDeoxysTriangleInteraction SetDeoxysTrianglePalette
     ShowEasyChatScreen
+    SetIcefallCaveCrackedIceMetatiles
     DoSSAnneDepartureCutscene
     ShowEasyChatMessage
     BufferTMHMMoveName
     Script_FacePlayer
     Script_ClearHeldMovement
     QuestLog_CutRecording
+    SampleResortGorgeousMonAndReward
+    StickerManGetBragFlags
+    UpdateTrainerCardPhotoIcons
     ShouldTryRematchBattle
     SetFlavorTextFlagFromSpecialVars
     HealPlayerParty
@@ -161,9 +167,12 @@ SPECIALS = frozenset(
     GetPartyMonSpecies
     BufferMonNickname
     GetLeadMonFriendship
+    PlayerPartyContainsSpeciesWithPlayerID
     DaisyMassageServices
     ChoosePartyMon
     ChooseMonForMoveTutor
+    CapeBrinkGetMoveToTeachLeadPokemon
+    HasLearnedAllMovesFromCapeBrinkTutor
     GetBattleOutcome
     GetInGameTradeSpeciesInfo
     CreateInGameTradePokemon
@@ -177,6 +186,7 @@ SPECIALS = frozenset(
     UpdatePickStateFromSpecialVar8005
     SpawnCameraObject
     RemoveCameraObject
+    LoopWingFlapSound
     AnimatePcTurnOn
     AnimatePcTurnOff
     BedroomPC
@@ -222,6 +232,8 @@ SPECIALS = frozenset(
     StartOldManTutorialBattle
     DoPokemonLeagueLightingEffect
     ForcePlayerOntoBike
+    ForcePlayerToStartSurfing
+    SeafoamIslandsB4F_CurrentDumpsPlayerOnLand
     CountPartyNonEggMons
     CountPartyAliveNonEggMons_IgnoreVar0x8004Slot
     ChooseSendDaycareMon
@@ -310,6 +322,12 @@ def split_args(rest: str):
 #     the macro emits (:1769-1772); the port's `goto_if_eq` takes the three
 #     tokens the map files use, so the compare is folded in.
 GLOBAL_MACROS = {
+    "seteventmon": lambda a: [
+        ["setvar", ["VAR_0x8004", a[0]]],
+        ["setvar", ["VAR_0x8005", a[1]]],
+        ["setvar", ["VAR_0x8006", a[2] if len(a) > 2 else "ITEM_NONE"]],
+        ["special", ["CreateEnemyEventMon"]],
+    ],
     "switch": lambda a: [["copyvar", ["VAR_0x8000", a[0]]]],
     "case": lambda a: case_macro(a),
 }
@@ -379,7 +397,7 @@ def fame_constants(decomp: Path):
     path = decomp / "include" / "constants" / "fame_checker.h"
     if not path.exists():
         return out
-    for line in path.read_text(encoding="utf-8", errors="replace").split("\n"):
+    for line in source_text(path).split("\n"):
         m = re.match(r"\s*#define\s+((?:FAMECHECKER|FCPICKSTATE)_\w+)\s+(\d+)\s*$", line)
         if m:
             out[m.group(1)] = m.group(2)
@@ -483,7 +501,7 @@ def load_metatile_labels(decomp: Path) -> dict:
     path = decomp / "include" / "constants" / "metatile_labels.h"
     if not path.exists():
         return out
-    for line in path.read_text(encoding="utf-8", errors="replace").split("\n"):
+    for line in source_text(path).split("\n"):
         m = re.match(r"#define\s+(METATILE_\w+)\s+(0x[0-9A-Fa-f]+|\d+)", line)
         if m:
             out[m.group(1)] = str(int(m.group(2), 0))
@@ -495,7 +513,7 @@ METATILE_LABELS: dict = {}
 
 def macros(path: Path):
     out = {}
-    lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
+    lines = source_text(path).split("\n")
     for i, line in enumerate(lines):
         m = re.match(r"\s*\.macro\s+(\w+)", line)
         if not m:
@@ -536,7 +554,7 @@ def statements(path: Path, consts: dict = {}):
     code: set = set()
     data: set = set()
     local = macros(path)
-    lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
+    lines = source_text(path).split("\n")
     # `.equ NAME, VALUE` is the assembler's own constant table, per file: the
     # map scripts use it for things like `PLAYER_STARTER_SPECIES  VAR_TEMP_2`
     # (PalletTown_ProfessorOaksLab/scripts.inc:2), and the token has to resolve
@@ -668,8 +686,12 @@ def control_targets(cmd: str, args):
     # fanfare, the "Obtained the X!" / "put it in the … pocket" rows, the
     # no-room rows — have to be in the caller's table for the runtime to run
     # them (M745).
-    # `giveitem_msg` is *not* one of them: it is `additem` + `msgreceiveditem`
-    # (asm/macros/event.inc:1819-1822), no std script.
+    # Both received-item macros call STD_RECEIVED_ITEM after loading their
+    # message pointer and arguments; giveitem_msg additionally adds the item.
+    if cmd in ("giveitem_msg", "msgreceiveditem"):
+        return ["Std_ReceivedItem"]
+    if cmd == "putitemaway":
+        return ["Std_PutItemAway"]
     if cmd == "giveitem":
         return ["Std_ObtainItem"]
     if cmd == "finditem":
@@ -685,7 +707,7 @@ def control_targets(cmd: str, args):
 def special_result_writers(decomp: Path):
     names = []
     for path in sorted((decomp / "src").glob("*.c")):
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = source_text(path)
         current = None
         for line in text.split("\n"):
             m = re.match(r"^[A-Za-z_][\w \*]*\b(\w+)\s*\(", line)
@@ -696,9 +718,22 @@ def special_result_writers(decomp: Path):
     return sorted(set(names))
 
 
+def source_text(path):
+    # Keep the packaged event IDs stable across upstream's Quiz1 typo fix.
+    # Existing native map assets reference Quz1; symbol spelling has no effect
+    # on the retail script bytes. Normalize definitions and references together.
+    return path.read_text(encoding="utf-8", errors="replace").replace(
+        "CinnabarIsland_Gym_EventScript_Quiz1", "CinnabarIsland_Gym_EventScript_Quz1")
+
+
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    decomp = Path(args[0] if args else DEFAULT_DECOMP)
+    parser = argparse.ArgumentParser(description="Extract FireRed map and shared event scripts")
+    parser.add_argument("decomp", nargs="?", type=Path, default=Path(DEFAULT_DECOMP))
+    parser.add_argument("--check", action="store_true", help="Verify generated assets without writing")
+    args = parser.parse_args()
+    decomp = args.decomp
+    if not (decomp / "data/maps").is_dir() or not (decomp / "src/field_control_avatar.c").is_file():
+        parser.error(f"not a pokefirered source tree: {decomp}")
 
     # Every script label of every map and shared file, last one wins (the
     # decomp has no duplicates across these files).
@@ -723,7 +758,7 @@ def main():
     objects = []
     references: dict[str, list[str]] = {}
     for path in sorted((decomp / "data" / "maps").glob("*/map.json")):
-        data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+        data = json.loads(source_text(path))
         map_name = path.parent.name
         labels: list[str] = []
         for o in data.get("object_events", []):
@@ -789,7 +824,24 @@ def main():
                         ok = False
                         gap = gap or f"command {cmd}"
                         break
-                    if cmd in ("special", "specialvar") and (not cargs or cargs[-1] not in SPECIALS):
+                    # FRLG uses an explicit destination for Icefall Cave.
+                    # The unused shared hole script needs fixed-hole/last-warp
+                    # state; do not advertise that operand as runnable yet.
+                    if cmd == "warphole" and cargs == ["MAP_UNDEFINED"]:
+                        ok = False
+                        gap = gap or "warphole MAP_UNDEFINED"
+                        break
+                    # ShowBattleRecords also serves the link-records screen.
+                    # Only the tower sign's closure, with its native explicit
+                    # setvar VAR_0x8004,1, is implemented at this stage.
+                    tower_records = (label == "TrainerTower_Lobby_EventScript_ShowRecords"
+                                     and r == label
+                                     and cmd == "special" and cargs == ["ShowBattleRecords"]
+                                     and scripts[r][:4] == [
+                                         ["lockall", []], ["fadescreen", ["FADE_TO_BLACK"]],
+                                         ["setvar", ["VAR_0x8004", "1"]],
+                                         ["special", ["ShowBattleRecords"]]])
+                    if cmd in ("special", "specialvar") and (not cargs or cargs[-1] not in SPECIALS) and not tower_records:
                         ok = False
                         gap = gap or f"special {cargs[-1] if cargs else '?'}"
                         break
@@ -817,7 +869,7 @@ def main():
         "MAP_SCRIPT_ON_RETURN_TO_FIELD": "on_return_to_field",
     }
     for path in sorted((decomp / "data" / "maps").glob("*/scripts.inc")):
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = source_text(path)
         m = re.search(r"^(\w+)_MapScripts::(.*?)^\s*\.byte 0", text, re.S | re.M)
         if not m:
             continue
@@ -842,10 +894,13 @@ def main():
     engine_table, engine_runnable = compile_labels(
         [
             "EventScript_AfterWhiteOutHeal",
+            "SafariZone_EventScript_RetirePrompt",
             "EventScript_AfterWhiteOutMomHeal",
             # M710: the field-poison chain (`field_control_avatar.c:667` runs it
             # when a step's poison faints someone).
             "EventScript_FieldPoison",
+            # UpdateRepelCounter owns the step when the last repel step expires.
+            "EventScript_RepelWoreOff",
             # M809: the field moves the *party menu* starts. `CursorCB_FieldMove`
             # (src/party_menu.c:3905-3990) ends in `gPostMenuFieldCallback` →
             # `ScriptContext_SetupScript(EventScript_FldEff…)`
@@ -856,11 +911,19 @@ def main():
             "EventScript_FldEffRockSmash",
             "EventScript_FldEffStrength",
             "EventScript_FldEffFlash",
+            "EventScript_FailSweetScent",
+            # Water interaction scripts started by field_control_avatar.c.
+            "EventScript_UseSurf",
+            "EventScript_CurrentTooFast",
+            "EventScript_Waterfall",
+            "EventScript_CantUseWaterfall",
             # M1054: what the Safari Zone's step counter starts. `SafariZone
             # TakeStep` calls `ScriptContext_SetupScript` with it on the step
             # that empties the 600 (src/safari_zone.c:42-53), so no map data
             # names it either.
             "SafariZone_EventScript_TimesUp",
+            "SafariZone_EventScript_OutOfBalls",
+            "SafariZone_EventScript_OutOfBallsMidBattle",
         ]
     )
 
@@ -872,7 +935,7 @@ def main():
     # stay the headline; this file is the second table.
     triggers = []
     for path in sorted((decomp / "data" / "maps").glob("*/map.json")):
-        data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+        data = json.loads(source_text(path))
         for c in data.get("coord_events", []) + data.get("bg_events", []):
             label = c.get("script") or ""
             if label and label not in ("0", "0x0"):
@@ -891,11 +954,15 @@ def main():
                 "EventScript_AfterWhiteOutHeal",
                 "EventScript_AfterWhiteOutMomHeal",
                 "EventScript_FieldPoison",
+                "EventScript_RepelWoreOff",
                 "EventScript_FldEffCut",
                 "EventScript_FldEffRockSmash",
                 "EventScript_FldEffStrength",
                 "EventScript_FldEffFlash",
+                "EventScript_FailSweetScent",
                 "SafariZone_EventScript_TimesUp",
+                "SafariZone_EventScript_OutOfBalls",
+                "SafariZone_EventScript_OutOfBallsMidBattle",
             ],
             "compiled": len(engine_table),
             "runnable": engine_runnable,
@@ -943,7 +1010,7 @@ def main():
         sort_keys=True,
     )
 
-    if "--check" in sys.argv:
+    if args.check:
         have = INDEX.read_text(encoding="utf-8") if INDEX.exists() else ""
         if have.strip() != text.strip():
             print("object scripts are stale — re-run without --check")

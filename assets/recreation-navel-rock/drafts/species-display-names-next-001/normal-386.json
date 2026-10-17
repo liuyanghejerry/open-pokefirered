@@ -1,0 +1,7042 @@
+[
+  {
+    "native_id": 1,
+    "species": "BULBASAUR",
+    "display": "BULBASAUR",
+    "source_line": 3,
+    "encoded": [
+      188,
+      207,
+      198,
+      188,
+      187,
+      205,
+      187,
+      207,
+      204,
+      255
+    ],
+    "padded_hex": "bccfc6bcbbcdbbcfccff00",
+    "rom_offset": 2383595
+  },
+  {
+    "native_id": 2,
+    "species": "IVYSAUR",
+    "display": "IVYSAUR",
+    "source_line": 4,
+    "encoded": [
+      195,
+      208,
+      211,
+      205,
+      187,
+      207,
+      204,
+      255
+    ],
+    "padded_hex": "c3d0d3cdbbcfccff000000",
+    "rom_offset": 2383606
+  },
+  {
+    "native_id": 3,
+    "species": "VENUSAUR",
+    "display": "VENUSAUR",
+    "source_line": 5,
+    "encoded": [
+      208,
+      191,
+      200,
+      207,
+      205,
+      187,
+      207,
+      204,
+      255
+    ],
+    "padded_hex": "d0bfc8cfcdbbcfccff0000",
+    "rom_offset": 2383617
+  },
+  {
+    "native_id": 4,
+    "species": "CHARMANDER",
+    "display": "CHARMANDER",
+    "source_line": 6,
+    "encoded": [
+      189,
+      194,
+      187,
+      204,
+      199,
+      187,
+      200,
+      190,
+      191,
+      204,
+      255
+    ],
+    "padded_hex": "bdc2bbccc7bbc8bebfccff",
+    "rom_offset": 2383628
+  },
+  {
+    "native_id": 5,
+    "species": "CHARMELEON",
+    "display": "CHARMELEON",
+    "source_line": 7,
+    "encoded": [
+      189,
+      194,
+      187,
+      204,
+      199,
+      191,
+      198,
+      191,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "bdc2bbccc7bfc6bfc9c8ff",
+    "rom_offset": 2383639
+  },
+  {
+    "native_id": 6,
+    "species": "CHARIZARD",
+    "display": "CHARIZARD",
+    "source_line": 8,
+    "encoded": [
+      189,
+      194,
+      187,
+      204,
+      195,
+      212,
+      187,
+      204,
+      190,
+      255
+    ],
+    "padded_hex": "bdc2bbccc3d4bbccbeff00",
+    "rom_offset": 2383650
+  },
+  {
+    "native_id": 7,
+    "species": "SQUIRTLE",
+    "display": "SQUIRTLE",
+    "source_line": 9,
+    "encoded": [
+      205,
+      203,
+      207,
+      195,
+      204,
+      206,
+      198,
+      191,
+      255
+    ],
+    "padded_hex": "cdcbcfc3cccec6bfff0000",
+    "rom_offset": 2383661
+  },
+  {
+    "native_id": 8,
+    "species": "WARTORTLE",
+    "display": "WARTORTLE",
+    "source_line": 10,
+    "encoded": [
+      209,
+      187,
+      204,
+      206,
+      201,
+      204,
+      206,
+      198,
+      191,
+      255
+    ],
+    "padded_hex": "d1bbcccec9cccec6bfff00",
+    "rom_offset": 2383672
+  },
+  {
+    "native_id": 9,
+    "species": "BLASTOISE",
+    "display": "BLASTOISE",
+    "source_line": 11,
+    "encoded": [
+      188,
+      198,
+      187,
+      205,
+      206,
+      201,
+      195,
+      205,
+      191,
+      255
+    ],
+    "padded_hex": "bcc6bbcdcec9c3cdbfff00",
+    "rom_offset": 2383683
+  },
+  {
+    "native_id": 10,
+    "species": "CATERPIE",
+    "display": "CATERPIE",
+    "source_line": 12,
+    "encoded": [
+      189,
+      187,
+      206,
+      191,
+      204,
+      202,
+      195,
+      191,
+      255
+    ],
+    "padded_hex": "bdbbcebfcccac3bfff0000",
+    "rom_offset": 2383694
+  },
+  {
+    "native_id": 11,
+    "species": "METAPOD",
+    "display": "METAPOD",
+    "source_line": 13,
+    "encoded": [
+      199,
+      191,
+      206,
+      187,
+      202,
+      201,
+      190,
+      255
+    ],
+    "padded_hex": "c7bfcebbcac9beff000000",
+    "rom_offset": 2383705
+  },
+  {
+    "native_id": 12,
+    "species": "BUTTERFREE",
+    "display": "BUTTERFREE",
+    "source_line": 14,
+    "encoded": [
+      188,
+      207,
+      206,
+      206,
+      191,
+      204,
+      192,
+      204,
+      191,
+      191,
+      255
+    ],
+    "padded_hex": "bccfcecebfccc0ccbfbfff",
+    "rom_offset": 2383716
+  },
+  {
+    "native_id": 13,
+    "species": "WEEDLE",
+    "display": "WEEDLE",
+    "source_line": 15,
+    "encoded": [
+      209,
+      191,
+      191,
+      190,
+      198,
+      191,
+      255
+    ],
+    "padded_hex": "d1bfbfbec6bfff00000000",
+    "rom_offset": 2383727
+  },
+  {
+    "native_id": 14,
+    "species": "KAKUNA",
+    "display": "KAKUNA",
+    "source_line": 16,
+    "encoded": [
+      197,
+      187,
+      197,
+      207,
+      200,
+      187,
+      255
+    ],
+    "padded_hex": "c5bbc5cfc8bbff00000000",
+    "rom_offset": 2383738
+  },
+  {
+    "native_id": 15,
+    "species": "BEEDRILL",
+    "display": "BEEDRILL",
+    "source_line": 17,
+    "encoded": [
+      188,
+      191,
+      191,
+      190,
+      204,
+      195,
+      198,
+      198,
+      255
+    ],
+    "padded_hex": "bcbfbfbeccc3c6c6ff0000",
+    "rom_offset": 2383749
+  },
+  {
+    "native_id": 16,
+    "species": "PIDGEY",
+    "display": "PIDGEY",
+    "source_line": 18,
+    "encoded": [
+      202,
+      195,
+      190,
+      193,
+      191,
+      211,
+      255
+    ],
+    "padded_hex": "cac3bec1bfd3ff00000000",
+    "rom_offset": 2383760
+  },
+  {
+    "native_id": 17,
+    "species": "PIDGEOTTO",
+    "display": "PIDGEOTTO",
+    "source_line": 19,
+    "encoded": [
+      202,
+      195,
+      190,
+      193,
+      191,
+      201,
+      206,
+      206,
+      201,
+      255
+    ],
+    "padded_hex": "cac3bec1bfc9cecec9ff00",
+    "rom_offset": 2383771
+  },
+  {
+    "native_id": 18,
+    "species": "PIDGEOT",
+    "display": "PIDGEOT",
+    "source_line": 20,
+    "encoded": [
+      202,
+      195,
+      190,
+      193,
+      191,
+      201,
+      206,
+      255
+    ],
+    "padded_hex": "cac3bec1bfc9ceff000000",
+    "rom_offset": 2383782
+  },
+  {
+    "native_id": 19,
+    "species": "RATTATA",
+    "display": "RATTATA",
+    "source_line": 21,
+    "encoded": [
+      204,
+      187,
+      206,
+      206,
+      187,
+      206,
+      187,
+      255
+    ],
+    "padded_hex": "ccbbcecebbcebbff000000",
+    "rom_offset": 2383793
+  },
+  {
+    "native_id": 20,
+    "species": "RATICATE",
+    "display": "RATICATE",
+    "source_line": 22,
+    "encoded": [
+      204,
+      187,
+      206,
+      195,
+      189,
+      187,
+      206,
+      191,
+      255
+    ],
+    "padded_hex": "ccbbcec3bdbbcebfff0000",
+    "rom_offset": 2383804
+  },
+  {
+    "native_id": 21,
+    "species": "SPEAROW",
+    "display": "SPEAROW",
+    "source_line": 23,
+    "encoded": [
+      205,
+      202,
+      191,
+      187,
+      204,
+      201,
+      209,
+      255
+    ],
+    "padded_hex": "cdcabfbbccc9d1ff000000",
+    "rom_offset": 2383815
+  },
+  {
+    "native_id": 22,
+    "species": "FEAROW",
+    "display": "FEAROW",
+    "source_line": 24,
+    "encoded": [
+      192,
+      191,
+      187,
+      204,
+      201,
+      209,
+      255
+    ],
+    "padded_hex": "c0bfbbccc9d1ff00000000",
+    "rom_offset": 2383826
+  },
+  {
+    "native_id": 23,
+    "species": "EKANS",
+    "display": "EKANS",
+    "source_line": 25,
+    "encoded": [
+      191,
+      197,
+      187,
+      200,
+      205,
+      255
+    ],
+    "padded_hex": "bfc5bbc8cdff0000000000",
+    "rom_offset": 2383837
+  },
+  {
+    "native_id": 24,
+    "species": "ARBOK",
+    "display": "ARBOK",
+    "source_line": 26,
+    "encoded": [
+      187,
+      204,
+      188,
+      201,
+      197,
+      255
+    ],
+    "padded_hex": "bbccbcc9c5ff0000000000",
+    "rom_offset": 2383848
+  },
+  {
+    "native_id": 25,
+    "species": "PIKACHU",
+    "display": "PIKACHU",
+    "source_line": 27,
+    "encoded": [
+      202,
+      195,
+      197,
+      187,
+      189,
+      194,
+      207,
+      255
+    ],
+    "padded_hex": "cac3c5bbbdc2cfff000000",
+    "rom_offset": 2383859
+  },
+  {
+    "native_id": 26,
+    "species": "RAICHU",
+    "display": "RAICHU",
+    "source_line": 28,
+    "encoded": [
+      204,
+      187,
+      195,
+      189,
+      194,
+      207,
+      255
+    ],
+    "padded_hex": "ccbbc3bdc2cfff00000000",
+    "rom_offset": 2383870
+  },
+  {
+    "native_id": 27,
+    "species": "SANDSHREW",
+    "display": "SANDSHREW",
+    "source_line": 29,
+    "encoded": [
+      205,
+      187,
+      200,
+      190,
+      205,
+      194,
+      204,
+      191,
+      209,
+      255
+    ],
+    "padded_hex": "cdbbc8becdc2ccbfd1ff00",
+    "rom_offset": 2383881
+  },
+  {
+    "native_id": 28,
+    "species": "SANDSLASH",
+    "display": "SANDSLASH",
+    "source_line": 30,
+    "encoded": [
+      205,
+      187,
+      200,
+      190,
+      205,
+      198,
+      187,
+      205,
+      194,
+      255
+    ],
+    "padded_hex": "cdbbc8becdc6bbcdc2ff00",
+    "rom_offset": 2383892
+  },
+  {
+    "native_id": 29,
+    "species": "NIDORAN_F",
+    "display": "NIDORAN♀",
+    "source_line": 31,
+    "encoded": [
+      200,
+      195,
+      190,
+      201,
+      204,
+      187,
+      200,
+      182,
+      255
+    ],
+    "padded_hex": "c8c3bec9ccbbc8b6ff0000",
+    "rom_offset": 2383903
+  },
+  {
+    "native_id": 30,
+    "species": "NIDORINA",
+    "display": "NIDORINA",
+    "source_line": 32,
+    "encoded": [
+      200,
+      195,
+      190,
+      201,
+      204,
+      195,
+      200,
+      187,
+      255
+    ],
+    "padded_hex": "c8c3bec9ccc3c8bbff0000",
+    "rom_offset": 2383914
+  },
+  {
+    "native_id": 31,
+    "species": "NIDOQUEEN",
+    "display": "NIDOQUEEN",
+    "source_line": 33,
+    "encoded": [
+      200,
+      195,
+      190,
+      201,
+      203,
+      207,
+      191,
+      191,
+      200,
+      255
+    ],
+    "padded_hex": "c8c3bec9cbcfbfbfc8ff00",
+    "rom_offset": 2383925
+  },
+  {
+    "native_id": 32,
+    "species": "NIDORAN_M",
+    "display": "NIDORAN♂",
+    "source_line": 34,
+    "encoded": [
+      200,
+      195,
+      190,
+      201,
+      204,
+      187,
+      200,
+      181,
+      255
+    ],
+    "padded_hex": "c8c3bec9ccbbc8b5ff0000",
+    "rom_offset": 2383936
+  },
+  {
+    "native_id": 33,
+    "species": "NIDORINO",
+    "display": "NIDORINO",
+    "source_line": 35,
+    "encoded": [
+      200,
+      195,
+      190,
+      201,
+      204,
+      195,
+      200,
+      201,
+      255
+    ],
+    "padded_hex": "c8c3bec9ccc3c8c9ff0000",
+    "rom_offset": 2383947
+  },
+  {
+    "native_id": 34,
+    "species": "NIDOKING",
+    "display": "NIDOKING",
+    "source_line": 36,
+    "encoded": [
+      200,
+      195,
+      190,
+      201,
+      197,
+      195,
+      200,
+      193,
+      255
+    ],
+    "padded_hex": "c8c3bec9c5c3c8c1ff0000",
+    "rom_offset": 2383958
+  },
+  {
+    "native_id": 35,
+    "species": "CLEFAIRY",
+    "display": "CLEFAIRY",
+    "source_line": 37,
+    "encoded": [
+      189,
+      198,
+      191,
+      192,
+      187,
+      195,
+      204,
+      211,
+      255
+    ],
+    "padded_hex": "bdc6bfc0bbc3ccd3ff0000",
+    "rom_offset": 2383969
+  },
+  {
+    "native_id": 36,
+    "species": "CLEFABLE",
+    "display": "CLEFABLE",
+    "source_line": 38,
+    "encoded": [
+      189,
+      198,
+      191,
+      192,
+      187,
+      188,
+      198,
+      191,
+      255
+    ],
+    "padded_hex": "bdc6bfc0bbbcc6bfff0000",
+    "rom_offset": 2383980
+  },
+  {
+    "native_id": 37,
+    "species": "VULPIX",
+    "display": "VULPIX",
+    "source_line": 39,
+    "encoded": [
+      208,
+      207,
+      198,
+      202,
+      195,
+      210,
+      255
+    ],
+    "padded_hex": "d0cfc6cac3d2ff00000000",
+    "rom_offset": 2383991
+  },
+  {
+    "native_id": 38,
+    "species": "NINETALES",
+    "display": "NINETALES",
+    "source_line": 40,
+    "encoded": [
+      200,
+      195,
+      200,
+      191,
+      206,
+      187,
+      198,
+      191,
+      205,
+      255
+    ],
+    "padded_hex": "c8c3c8bfcebbc6bfcdff00",
+    "rom_offset": 2384002
+  },
+  {
+    "native_id": 39,
+    "species": "JIGGLYPUFF",
+    "display": "JIGGLYPUFF",
+    "source_line": 41,
+    "encoded": [
+      196,
+      195,
+      193,
+      193,
+      198,
+      211,
+      202,
+      207,
+      192,
+      192,
+      255
+    ],
+    "padded_hex": "c4c3c1c1c6d3cacfc0c0ff",
+    "rom_offset": 2384013
+  },
+  {
+    "native_id": 40,
+    "species": "WIGGLYTUFF",
+    "display": "WIGGLYTUFF",
+    "source_line": 42,
+    "encoded": [
+      209,
+      195,
+      193,
+      193,
+      198,
+      211,
+      206,
+      207,
+      192,
+      192,
+      255
+    ],
+    "padded_hex": "d1c3c1c1c6d3cecfc0c0ff",
+    "rom_offset": 2384024
+  },
+  {
+    "native_id": 41,
+    "species": "ZUBAT",
+    "display": "ZUBAT",
+    "source_line": 43,
+    "encoded": [
+      212,
+      207,
+      188,
+      187,
+      206,
+      255
+    ],
+    "padded_hex": "d4cfbcbbceff0000000000",
+    "rom_offset": 2384035
+  },
+  {
+    "native_id": 42,
+    "species": "GOLBAT",
+    "display": "GOLBAT",
+    "source_line": 44,
+    "encoded": [
+      193,
+      201,
+      198,
+      188,
+      187,
+      206,
+      255
+    ],
+    "padded_hex": "c1c9c6bcbbceff00000000",
+    "rom_offset": 2384046
+  },
+  {
+    "native_id": 43,
+    "species": "ODDISH",
+    "display": "ODDISH",
+    "source_line": 45,
+    "encoded": [
+      201,
+      190,
+      190,
+      195,
+      205,
+      194,
+      255
+    ],
+    "padded_hex": "c9bebec3cdc2ff00000000",
+    "rom_offset": 2384057
+  },
+  {
+    "native_id": 44,
+    "species": "GLOOM",
+    "display": "GLOOM",
+    "source_line": 46,
+    "encoded": [
+      193,
+      198,
+      201,
+      201,
+      199,
+      255
+    ],
+    "padded_hex": "c1c6c9c9c7ff0000000000",
+    "rom_offset": 2384068
+  },
+  {
+    "native_id": 45,
+    "species": "VILEPLUME",
+    "display": "VILEPLUME",
+    "source_line": 47,
+    "encoded": [
+      208,
+      195,
+      198,
+      191,
+      202,
+      198,
+      207,
+      199,
+      191,
+      255
+    ],
+    "padded_hex": "d0c3c6bfcac6cfc7bfff00",
+    "rom_offset": 2384079
+  },
+  {
+    "native_id": 46,
+    "species": "PARAS",
+    "display": "PARAS",
+    "source_line": 48,
+    "encoded": [
+      202,
+      187,
+      204,
+      187,
+      205,
+      255
+    ],
+    "padded_hex": "cabbccbbcdff0000000000",
+    "rom_offset": 2384090
+  },
+  {
+    "native_id": 47,
+    "species": "PARASECT",
+    "display": "PARASECT",
+    "source_line": 49,
+    "encoded": [
+      202,
+      187,
+      204,
+      187,
+      205,
+      191,
+      189,
+      206,
+      255
+    ],
+    "padded_hex": "cabbccbbcdbfbdceff0000",
+    "rom_offset": 2384101
+  },
+  {
+    "native_id": 48,
+    "species": "VENONAT",
+    "display": "VENONAT",
+    "source_line": 50,
+    "encoded": [
+      208,
+      191,
+      200,
+      201,
+      200,
+      187,
+      206,
+      255
+    ],
+    "padded_hex": "d0bfc8c9c8bbceff000000",
+    "rom_offset": 2384112
+  },
+  {
+    "native_id": 49,
+    "species": "VENOMOTH",
+    "display": "VENOMOTH",
+    "source_line": 51,
+    "encoded": [
+      208,
+      191,
+      200,
+      201,
+      199,
+      201,
+      206,
+      194,
+      255
+    ],
+    "padded_hex": "d0bfc8c9c7c9cec2ff0000",
+    "rom_offset": 2384123
+  },
+  {
+    "native_id": 50,
+    "species": "DIGLETT",
+    "display": "DIGLETT",
+    "source_line": 52,
+    "encoded": [
+      190,
+      195,
+      193,
+      198,
+      191,
+      206,
+      206,
+      255
+    ],
+    "padded_hex": "bec3c1c6bfceceff000000",
+    "rom_offset": 2384134
+  },
+  {
+    "native_id": 51,
+    "species": "DUGTRIO",
+    "display": "DUGTRIO",
+    "source_line": 53,
+    "encoded": [
+      190,
+      207,
+      193,
+      206,
+      204,
+      195,
+      201,
+      255
+    ],
+    "padded_hex": "becfc1ceccc3c9ff000000",
+    "rom_offset": 2384145
+  },
+  {
+    "native_id": 52,
+    "species": "MEOWTH",
+    "display": "MEOWTH",
+    "source_line": 54,
+    "encoded": [
+      199,
+      191,
+      201,
+      209,
+      206,
+      194,
+      255
+    ],
+    "padded_hex": "c7bfc9d1cec2ff00000000",
+    "rom_offset": 2384156
+  },
+  {
+    "native_id": 53,
+    "species": "PERSIAN",
+    "display": "PERSIAN",
+    "source_line": 55,
+    "encoded": [
+      202,
+      191,
+      204,
+      205,
+      195,
+      187,
+      200,
+      255
+    ],
+    "padded_hex": "cabfcccdc3bbc8ff000000",
+    "rom_offset": 2384167
+  },
+  {
+    "native_id": 54,
+    "species": "PSYDUCK",
+    "display": "PSYDUCK",
+    "source_line": 56,
+    "encoded": [
+      202,
+      205,
+      211,
+      190,
+      207,
+      189,
+      197,
+      255
+    ],
+    "padded_hex": "cacdd3becfbdc5ff000000",
+    "rom_offset": 2384178
+  },
+  {
+    "native_id": 55,
+    "species": "GOLDUCK",
+    "display": "GOLDUCK",
+    "source_line": 57,
+    "encoded": [
+      193,
+      201,
+      198,
+      190,
+      207,
+      189,
+      197,
+      255
+    ],
+    "padded_hex": "c1c9c6becfbdc5ff000000",
+    "rom_offset": 2384189
+  },
+  {
+    "native_id": 56,
+    "species": "MANKEY",
+    "display": "MANKEY",
+    "source_line": 58,
+    "encoded": [
+      199,
+      187,
+      200,
+      197,
+      191,
+      211,
+      255
+    ],
+    "padded_hex": "c7bbc8c5bfd3ff00000000",
+    "rom_offset": 2384200
+  },
+  {
+    "native_id": 57,
+    "species": "PRIMEAPE",
+    "display": "PRIMEAPE",
+    "source_line": 59,
+    "encoded": [
+      202,
+      204,
+      195,
+      199,
+      191,
+      187,
+      202,
+      191,
+      255
+    ],
+    "padded_hex": "caccc3c7bfbbcabfff0000",
+    "rom_offset": 2384211
+  },
+  {
+    "native_id": 58,
+    "species": "GROWLITHE",
+    "display": "GROWLITHE",
+    "source_line": 60,
+    "encoded": [
+      193,
+      204,
+      201,
+      209,
+      198,
+      195,
+      206,
+      194,
+      191,
+      255
+    ],
+    "padded_hex": "c1ccc9d1c6c3cec2bfff00",
+    "rom_offset": 2384222
+  },
+  {
+    "native_id": 59,
+    "species": "ARCANINE",
+    "display": "ARCANINE",
+    "source_line": 61,
+    "encoded": [
+      187,
+      204,
+      189,
+      187,
+      200,
+      195,
+      200,
+      191,
+      255
+    ],
+    "padded_hex": "bbccbdbbc8c3c8bfff0000",
+    "rom_offset": 2384233
+  },
+  {
+    "native_id": 60,
+    "species": "POLIWAG",
+    "display": "POLIWAG",
+    "source_line": 62,
+    "encoded": [
+      202,
+      201,
+      198,
+      195,
+      209,
+      187,
+      193,
+      255
+    ],
+    "padded_hex": "cac9c6c3d1bbc1ff000000",
+    "rom_offset": 2384244
+  },
+  {
+    "native_id": 61,
+    "species": "POLIWHIRL",
+    "display": "POLIWHIRL",
+    "source_line": 63,
+    "encoded": [
+      202,
+      201,
+      198,
+      195,
+      209,
+      194,
+      195,
+      204,
+      198,
+      255
+    ],
+    "padded_hex": "cac9c6c3d1c2c3ccc6ff00",
+    "rom_offset": 2384255
+  },
+  {
+    "native_id": 62,
+    "species": "POLIWRATH",
+    "display": "POLIWRATH",
+    "source_line": 64,
+    "encoded": [
+      202,
+      201,
+      198,
+      195,
+      209,
+      204,
+      187,
+      206,
+      194,
+      255
+    ],
+    "padded_hex": "cac9c6c3d1ccbbcec2ff00",
+    "rom_offset": 2384266
+  },
+  {
+    "native_id": 63,
+    "species": "ABRA",
+    "display": "ABRA",
+    "source_line": 65,
+    "encoded": [
+      187,
+      188,
+      204,
+      187,
+      255
+    ],
+    "padded_hex": "bbbcccbbff000000000000",
+    "rom_offset": 2384277
+  },
+  {
+    "native_id": 64,
+    "species": "KADABRA",
+    "display": "KADABRA",
+    "source_line": 66,
+    "encoded": [
+      197,
+      187,
+      190,
+      187,
+      188,
+      204,
+      187,
+      255
+    ],
+    "padded_hex": "c5bbbebbbcccbbff000000",
+    "rom_offset": 2384288
+  },
+  {
+    "native_id": 65,
+    "species": "ALAKAZAM",
+    "display": "ALAKAZAM",
+    "source_line": 67,
+    "encoded": [
+      187,
+      198,
+      187,
+      197,
+      187,
+      212,
+      187,
+      199,
+      255
+    ],
+    "padded_hex": "bbc6bbc5bbd4bbc7ff0000",
+    "rom_offset": 2384299
+  },
+  {
+    "native_id": 66,
+    "species": "MACHOP",
+    "display": "MACHOP",
+    "source_line": 68,
+    "encoded": [
+      199,
+      187,
+      189,
+      194,
+      201,
+      202,
+      255
+    ],
+    "padded_hex": "c7bbbdc2c9caff00000000",
+    "rom_offset": 2384310
+  },
+  {
+    "native_id": 67,
+    "species": "MACHOKE",
+    "display": "MACHOKE",
+    "source_line": 69,
+    "encoded": [
+      199,
+      187,
+      189,
+      194,
+      201,
+      197,
+      191,
+      255
+    ],
+    "padded_hex": "c7bbbdc2c9c5bfff000000",
+    "rom_offset": 2384321
+  },
+  {
+    "native_id": 68,
+    "species": "MACHAMP",
+    "display": "MACHAMP",
+    "source_line": 70,
+    "encoded": [
+      199,
+      187,
+      189,
+      194,
+      187,
+      199,
+      202,
+      255
+    ],
+    "padded_hex": "c7bbbdc2bbc7caff000000",
+    "rom_offset": 2384332
+  },
+  {
+    "native_id": 69,
+    "species": "BELLSPROUT",
+    "display": "BELLSPROUT",
+    "source_line": 71,
+    "encoded": [
+      188,
+      191,
+      198,
+      198,
+      205,
+      202,
+      204,
+      201,
+      207,
+      206,
+      255
+    ],
+    "padded_hex": "bcbfc6c6cdcaccc9cfceff",
+    "rom_offset": 2384343
+  },
+  {
+    "native_id": 70,
+    "species": "WEEPINBELL",
+    "display": "WEEPINBELL",
+    "source_line": 72,
+    "encoded": [
+      209,
+      191,
+      191,
+      202,
+      195,
+      200,
+      188,
+      191,
+      198,
+      198,
+      255
+    ],
+    "padded_hex": "d1bfbfcac3c8bcbfc6c6ff",
+    "rom_offset": 2384354
+  },
+  {
+    "native_id": 71,
+    "species": "VICTREEBEL",
+    "display": "VICTREEBEL",
+    "source_line": 73,
+    "encoded": [
+      208,
+      195,
+      189,
+      206,
+      204,
+      191,
+      191,
+      188,
+      191,
+      198,
+      255
+    ],
+    "padded_hex": "d0c3bdceccbfbfbcbfc6ff",
+    "rom_offset": 2384365
+  },
+  {
+    "native_id": 72,
+    "species": "TENTACOOL",
+    "display": "TENTACOOL",
+    "source_line": 74,
+    "encoded": [
+      206,
+      191,
+      200,
+      206,
+      187,
+      189,
+      201,
+      201,
+      198,
+      255
+    ],
+    "padded_hex": "cebfc8cebbbdc9c9c6ff00",
+    "rom_offset": 2384376
+  },
+  {
+    "native_id": 73,
+    "species": "TENTACRUEL",
+    "display": "TENTACRUEL",
+    "source_line": 75,
+    "encoded": [
+      206,
+      191,
+      200,
+      206,
+      187,
+      189,
+      204,
+      207,
+      191,
+      198,
+      255
+    ],
+    "padded_hex": "cebfc8cebbbdcccfbfc6ff",
+    "rom_offset": 2384387
+  },
+  {
+    "native_id": 74,
+    "species": "GEODUDE",
+    "display": "GEODUDE",
+    "source_line": 76,
+    "encoded": [
+      193,
+      191,
+      201,
+      190,
+      207,
+      190,
+      191,
+      255
+    ],
+    "padded_hex": "c1bfc9becfbebfff000000",
+    "rom_offset": 2384398
+  },
+  {
+    "native_id": 75,
+    "species": "GRAVELER",
+    "display": "GRAVELER",
+    "source_line": 77,
+    "encoded": [
+      193,
+      204,
+      187,
+      208,
+      191,
+      198,
+      191,
+      204,
+      255
+    ],
+    "padded_hex": "c1ccbbd0bfc6bfccff0000",
+    "rom_offset": 2384409
+  },
+  {
+    "native_id": 76,
+    "species": "GOLEM",
+    "display": "GOLEM",
+    "source_line": 78,
+    "encoded": [
+      193,
+      201,
+      198,
+      191,
+      199,
+      255
+    ],
+    "padded_hex": "c1c9c6bfc7ff0000000000",
+    "rom_offset": 2384420
+  },
+  {
+    "native_id": 77,
+    "species": "PONYTA",
+    "display": "PONYTA",
+    "source_line": 79,
+    "encoded": [
+      202,
+      201,
+      200,
+      211,
+      206,
+      187,
+      255
+    ],
+    "padded_hex": "cac9c8d3cebbff00000000",
+    "rom_offset": 2384431
+  },
+  {
+    "native_id": 78,
+    "species": "RAPIDASH",
+    "display": "RAPIDASH",
+    "source_line": 80,
+    "encoded": [
+      204,
+      187,
+      202,
+      195,
+      190,
+      187,
+      205,
+      194,
+      255
+    ],
+    "padded_hex": "ccbbcac3bebbcdc2ff0000",
+    "rom_offset": 2384442
+  },
+  {
+    "native_id": 79,
+    "species": "SLOWPOKE",
+    "display": "SLOWPOKE",
+    "source_line": 81,
+    "encoded": [
+      205,
+      198,
+      201,
+      209,
+      202,
+      201,
+      197,
+      191,
+      255
+    ],
+    "padded_hex": "cdc6c9d1cac9c5bfff0000",
+    "rom_offset": 2384453
+  },
+  {
+    "native_id": 80,
+    "species": "SLOWBRO",
+    "display": "SLOWBRO",
+    "source_line": 82,
+    "encoded": [
+      205,
+      198,
+      201,
+      209,
+      188,
+      204,
+      201,
+      255
+    ],
+    "padded_hex": "cdc6c9d1bcccc9ff000000",
+    "rom_offset": 2384464
+  },
+  {
+    "native_id": 81,
+    "species": "MAGNEMITE",
+    "display": "MAGNEMITE",
+    "source_line": 83,
+    "encoded": [
+      199,
+      187,
+      193,
+      200,
+      191,
+      199,
+      195,
+      206,
+      191,
+      255
+    ],
+    "padded_hex": "c7bbc1c8bfc7c3cebfff00",
+    "rom_offset": 2384475
+  },
+  {
+    "native_id": 82,
+    "species": "MAGNETON",
+    "display": "MAGNETON",
+    "source_line": 84,
+    "encoded": [
+      199,
+      187,
+      193,
+      200,
+      191,
+      206,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "c7bbc1c8bfcec9c8ff0000",
+    "rom_offset": 2384486
+  },
+  {
+    "native_id": 83,
+    "species": "FARFETCHD",
+    "display": "FARFETCH'D",
+    "source_line": 85,
+    "encoded": [
+      192,
+      187,
+      204,
+      192,
+      191,
+      206,
+      189,
+      194,
+      180,
+      190,
+      255
+    ],
+    "padded_hex": "c0bbccc0bfcebdc2b4beff",
+    "rom_offset": 2384497
+  },
+  {
+    "native_id": 84,
+    "species": "DODUO",
+    "display": "DODUO",
+    "source_line": 86,
+    "encoded": [
+      190,
+      201,
+      190,
+      207,
+      201,
+      255
+    ],
+    "padded_hex": "bec9becfc9ff0000000000",
+    "rom_offset": 2384508
+  },
+  {
+    "native_id": 85,
+    "species": "DODRIO",
+    "display": "DODRIO",
+    "source_line": 87,
+    "encoded": [
+      190,
+      201,
+      190,
+      204,
+      195,
+      201,
+      255
+    ],
+    "padded_hex": "bec9beccc3c9ff00000000",
+    "rom_offset": 2384519
+  },
+  {
+    "native_id": 86,
+    "species": "SEEL",
+    "display": "SEEL",
+    "source_line": 88,
+    "encoded": [
+      205,
+      191,
+      191,
+      198,
+      255
+    ],
+    "padded_hex": "cdbfbfc6ff000000000000",
+    "rom_offset": 2384530
+  },
+  {
+    "native_id": 87,
+    "species": "DEWGONG",
+    "display": "DEWGONG",
+    "source_line": 89,
+    "encoded": [
+      190,
+      191,
+      209,
+      193,
+      201,
+      200,
+      193,
+      255
+    ],
+    "padded_hex": "bebfd1c1c9c8c1ff000000",
+    "rom_offset": 2384541
+  },
+  {
+    "native_id": 88,
+    "species": "GRIMER",
+    "display": "GRIMER",
+    "source_line": 90,
+    "encoded": [
+      193,
+      204,
+      195,
+      199,
+      191,
+      204,
+      255
+    ],
+    "padded_hex": "c1ccc3c7bfccff00000000",
+    "rom_offset": 2384552
+  },
+  {
+    "native_id": 89,
+    "species": "MUK",
+    "display": "MUK",
+    "source_line": 91,
+    "encoded": [
+      199,
+      207,
+      197,
+      255
+    ],
+    "padded_hex": "c7cfc5ff00000000000000",
+    "rom_offset": 2384563
+  },
+  {
+    "native_id": 90,
+    "species": "SHELLDER",
+    "display": "SHELLDER",
+    "source_line": 92,
+    "encoded": [
+      205,
+      194,
+      191,
+      198,
+      198,
+      190,
+      191,
+      204,
+      255
+    ],
+    "padded_hex": "cdc2bfc6c6bebfccff0000",
+    "rom_offset": 2384574
+  },
+  {
+    "native_id": 91,
+    "species": "CLOYSTER",
+    "display": "CLOYSTER",
+    "source_line": 93,
+    "encoded": [
+      189,
+      198,
+      201,
+      211,
+      205,
+      206,
+      191,
+      204,
+      255
+    ],
+    "padded_hex": "bdc6c9d3cdcebfccff0000",
+    "rom_offset": 2384585
+  },
+  {
+    "native_id": 92,
+    "species": "GASTLY",
+    "display": "GASTLY",
+    "source_line": 94,
+    "encoded": [
+      193,
+      187,
+      205,
+      206,
+      198,
+      211,
+      255
+    ],
+    "padded_hex": "c1bbcdcec6d3ff00000000",
+    "rom_offset": 2384596
+  },
+  {
+    "native_id": 93,
+    "species": "HAUNTER",
+    "display": "HAUNTER",
+    "source_line": 95,
+    "encoded": [
+      194,
+      187,
+      207,
+      200,
+      206,
+      191,
+      204,
+      255
+    ],
+    "padded_hex": "c2bbcfc8cebfccff000000",
+    "rom_offset": 2384607
+  },
+  {
+    "native_id": 94,
+    "species": "GENGAR",
+    "display": "GENGAR",
+    "source_line": 96,
+    "encoded": [
+      193,
+      191,
+      200,
+      193,
+      187,
+      204,
+      255
+    ],
+    "padded_hex": "c1bfc8c1bbccff00000000",
+    "rom_offset": 2384618
+  },
+  {
+    "native_id": 95,
+    "species": "ONIX",
+    "display": "ONIX",
+    "source_line": 97,
+    "encoded": [
+      201,
+      200,
+      195,
+      210,
+      255
+    ],
+    "padded_hex": "c9c8c3d2ff000000000000",
+    "rom_offset": 2384629
+  },
+  {
+    "native_id": 96,
+    "species": "DROWZEE",
+    "display": "DROWZEE",
+    "source_line": 98,
+    "encoded": [
+      190,
+      204,
+      201,
+      209,
+      212,
+      191,
+      191,
+      255
+    ],
+    "padded_hex": "beccc9d1d4bfbfff000000",
+    "rom_offset": 2384640
+  },
+  {
+    "native_id": 97,
+    "species": "HYPNO",
+    "display": "HYPNO",
+    "source_line": 99,
+    "encoded": [
+      194,
+      211,
+      202,
+      200,
+      201,
+      255
+    ],
+    "padded_hex": "c2d3cac8c9ff0000000000",
+    "rom_offset": 2384651
+  },
+  {
+    "native_id": 98,
+    "species": "KRABBY",
+    "display": "KRABBY",
+    "source_line": 100,
+    "encoded": [
+      197,
+      204,
+      187,
+      188,
+      188,
+      211,
+      255
+    ],
+    "padded_hex": "c5ccbbbcbcd3ff00000000",
+    "rom_offset": 2384662
+  },
+  {
+    "native_id": 99,
+    "species": "KINGLER",
+    "display": "KINGLER",
+    "source_line": 101,
+    "encoded": [
+      197,
+      195,
+      200,
+      193,
+      198,
+      191,
+      204,
+      255
+    ],
+    "padded_hex": "c5c3c8c1c6bfccff000000",
+    "rom_offset": 2384673
+  },
+  {
+    "native_id": 100,
+    "species": "VOLTORB",
+    "display": "VOLTORB",
+    "source_line": 102,
+    "encoded": [
+      208,
+      201,
+      198,
+      206,
+      201,
+      204,
+      188,
+      255
+    ],
+    "padded_hex": "d0c9c6cec9ccbcff000000",
+    "rom_offset": 2384684
+  },
+  {
+    "native_id": 101,
+    "species": "ELECTRODE",
+    "display": "ELECTRODE",
+    "source_line": 103,
+    "encoded": [
+      191,
+      198,
+      191,
+      189,
+      206,
+      204,
+      201,
+      190,
+      191,
+      255
+    ],
+    "padded_hex": "bfc6bfbdceccc9bebfff00",
+    "rom_offset": 2384695
+  },
+  {
+    "native_id": 102,
+    "species": "EXEGGCUTE",
+    "display": "EXEGGCUTE",
+    "source_line": 104,
+    "encoded": [
+      191,
+      210,
+      191,
+      193,
+      193,
+      189,
+      207,
+      206,
+      191,
+      255
+    ],
+    "padded_hex": "bfd2bfc1c1bdcfcebfff00",
+    "rom_offset": 2384706
+  },
+  {
+    "native_id": 103,
+    "species": "EXEGGUTOR",
+    "display": "EXEGGUTOR",
+    "source_line": 105,
+    "encoded": [
+      191,
+      210,
+      191,
+      193,
+      193,
+      207,
+      206,
+      201,
+      204,
+      255
+    ],
+    "padded_hex": "bfd2bfc1c1cfcec9ccff00",
+    "rom_offset": 2384717
+  },
+  {
+    "native_id": 104,
+    "species": "CUBONE",
+    "display": "CUBONE",
+    "source_line": 106,
+    "encoded": [
+      189,
+      207,
+      188,
+      201,
+      200,
+      191,
+      255
+    ],
+    "padded_hex": "bdcfbcc9c8bfff00000000",
+    "rom_offset": 2384728
+  },
+  {
+    "native_id": 105,
+    "species": "MAROWAK",
+    "display": "MAROWAK",
+    "source_line": 107,
+    "encoded": [
+      199,
+      187,
+      204,
+      201,
+      209,
+      187,
+      197,
+      255
+    ],
+    "padded_hex": "c7bbccc9d1bbc5ff000000",
+    "rom_offset": 2384739
+  },
+  {
+    "native_id": 106,
+    "species": "HITMONLEE",
+    "display": "HITMONLEE",
+    "source_line": 108,
+    "encoded": [
+      194,
+      195,
+      206,
+      199,
+      201,
+      200,
+      198,
+      191,
+      191,
+      255
+    ],
+    "padded_hex": "c2c3cec7c9c8c6bfbfff00",
+    "rom_offset": 2384750
+  },
+  {
+    "native_id": 107,
+    "species": "HITMONCHAN",
+    "display": "HITMONCHAN",
+    "source_line": 109,
+    "encoded": [
+      194,
+      195,
+      206,
+      199,
+      201,
+      200,
+      189,
+      194,
+      187,
+      200,
+      255
+    ],
+    "padded_hex": "c2c3cec7c9c8bdc2bbc8ff",
+    "rom_offset": 2384761
+  },
+  {
+    "native_id": 108,
+    "species": "LICKITUNG",
+    "display": "LICKITUNG",
+    "source_line": 110,
+    "encoded": [
+      198,
+      195,
+      189,
+      197,
+      195,
+      206,
+      207,
+      200,
+      193,
+      255
+    ],
+    "padded_hex": "c6c3bdc5c3cecfc8c1ff00",
+    "rom_offset": 2384772
+  },
+  {
+    "native_id": 109,
+    "species": "KOFFING",
+    "display": "KOFFING",
+    "source_line": 111,
+    "encoded": [
+      197,
+      201,
+      192,
+      192,
+      195,
+      200,
+      193,
+      255
+    ],
+    "padded_hex": "c5c9c0c0c3c8c1ff000000",
+    "rom_offset": 2384783
+  },
+  {
+    "native_id": 110,
+    "species": "WEEZING",
+    "display": "WEEZING",
+    "source_line": 112,
+    "encoded": [
+      209,
+      191,
+      191,
+      212,
+      195,
+      200,
+      193,
+      255
+    ],
+    "padded_hex": "d1bfbfd4c3c8c1ff000000",
+    "rom_offset": 2384794
+  },
+  {
+    "native_id": 111,
+    "species": "RHYHORN",
+    "display": "RHYHORN",
+    "source_line": 113,
+    "encoded": [
+      204,
+      194,
+      211,
+      194,
+      201,
+      204,
+      200,
+      255
+    ],
+    "padded_hex": "ccc2d3c2c9ccc8ff000000",
+    "rom_offset": 2384805
+  },
+  {
+    "native_id": 112,
+    "species": "RHYDON",
+    "display": "RHYDON",
+    "source_line": 114,
+    "encoded": [
+      204,
+      194,
+      211,
+      190,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "ccc2d3bec9c8ff00000000",
+    "rom_offset": 2384816
+  },
+  {
+    "native_id": 113,
+    "species": "CHANSEY",
+    "display": "CHANSEY",
+    "source_line": 115,
+    "encoded": [
+      189,
+      194,
+      187,
+      200,
+      205,
+      191,
+      211,
+      255
+    ],
+    "padded_hex": "bdc2bbc8cdbfd3ff000000",
+    "rom_offset": 2384827
+  },
+  {
+    "native_id": 114,
+    "species": "TANGELA",
+    "display": "TANGELA",
+    "source_line": 116,
+    "encoded": [
+      206,
+      187,
+      200,
+      193,
+      191,
+      198,
+      187,
+      255
+    ],
+    "padded_hex": "cebbc8c1bfc6bbff000000",
+    "rom_offset": 2384838
+  },
+  {
+    "native_id": 115,
+    "species": "KANGASKHAN",
+    "display": "KANGASKHAN",
+    "source_line": 117,
+    "encoded": [
+      197,
+      187,
+      200,
+      193,
+      187,
+      205,
+      197,
+      194,
+      187,
+      200,
+      255
+    ],
+    "padded_hex": "c5bbc8c1bbcdc5c2bbc8ff",
+    "rom_offset": 2384849
+  },
+  {
+    "native_id": 116,
+    "species": "HORSEA",
+    "display": "HORSEA",
+    "source_line": 118,
+    "encoded": [
+      194,
+      201,
+      204,
+      205,
+      191,
+      187,
+      255
+    ],
+    "padded_hex": "c2c9cccdbfbbff00000000",
+    "rom_offset": 2384860
+  },
+  {
+    "native_id": 117,
+    "species": "SEADRA",
+    "display": "SEADRA",
+    "source_line": 119,
+    "encoded": [
+      205,
+      191,
+      187,
+      190,
+      204,
+      187,
+      255
+    ],
+    "padded_hex": "cdbfbbbeccbbff00000000",
+    "rom_offset": 2384871
+  },
+  {
+    "native_id": 118,
+    "species": "GOLDEEN",
+    "display": "GOLDEEN",
+    "source_line": 120,
+    "encoded": [
+      193,
+      201,
+      198,
+      190,
+      191,
+      191,
+      200,
+      255
+    ],
+    "padded_hex": "c1c9c6bebfbfc8ff000000",
+    "rom_offset": 2384882
+  },
+  {
+    "native_id": 119,
+    "species": "SEAKING",
+    "display": "SEAKING",
+    "source_line": 121,
+    "encoded": [
+      205,
+      191,
+      187,
+      197,
+      195,
+      200,
+      193,
+      255
+    ],
+    "padded_hex": "cdbfbbc5c3c8c1ff000000",
+    "rom_offset": 2384893
+  },
+  {
+    "native_id": 120,
+    "species": "STARYU",
+    "display": "STARYU",
+    "source_line": 122,
+    "encoded": [
+      205,
+      206,
+      187,
+      204,
+      211,
+      207,
+      255
+    ],
+    "padded_hex": "cdcebbccd3cfff00000000",
+    "rom_offset": 2384904
+  },
+  {
+    "native_id": 121,
+    "species": "STARMIE",
+    "display": "STARMIE",
+    "source_line": 123,
+    "encoded": [
+      205,
+      206,
+      187,
+      204,
+      199,
+      195,
+      191,
+      255
+    ],
+    "padded_hex": "cdcebbccc7c3bfff000000",
+    "rom_offset": 2384915
+  },
+  {
+    "native_id": 122,
+    "species": "MR_MIME",
+    "display": "MR. MIME",
+    "source_line": 124,
+    "encoded": [
+      199,
+      204,
+      173,
+      0,
+      199,
+      195,
+      199,
+      191,
+      255
+    ],
+    "padded_hex": "c7ccad00c7c3c7bfff0000",
+    "rom_offset": 2384926
+  },
+  {
+    "native_id": 123,
+    "species": "SCYTHER",
+    "display": "SCYTHER",
+    "source_line": 125,
+    "encoded": [
+      205,
+      189,
+      211,
+      206,
+      194,
+      191,
+      204,
+      255
+    ],
+    "padded_hex": "cdbdd3cec2bfccff000000",
+    "rom_offset": 2384937
+  },
+  {
+    "native_id": 124,
+    "species": "JYNX",
+    "display": "JYNX",
+    "source_line": 126,
+    "encoded": [
+      196,
+      211,
+      200,
+      210,
+      255
+    ],
+    "padded_hex": "c4d3c8d2ff000000000000",
+    "rom_offset": 2384948
+  },
+  {
+    "native_id": 125,
+    "species": "ELECTABUZZ",
+    "display": "ELECTABUZZ",
+    "source_line": 127,
+    "encoded": [
+      191,
+      198,
+      191,
+      189,
+      206,
+      187,
+      188,
+      207,
+      212,
+      212,
+      255
+    ],
+    "padded_hex": "bfc6bfbdcebbbccfd4d4ff",
+    "rom_offset": 2384959
+  },
+  {
+    "native_id": 126,
+    "species": "MAGMAR",
+    "display": "MAGMAR",
+    "source_line": 128,
+    "encoded": [
+      199,
+      187,
+      193,
+      199,
+      187,
+      204,
+      255
+    ],
+    "padded_hex": "c7bbc1c7bbccff00000000",
+    "rom_offset": 2384970
+  },
+  {
+    "native_id": 127,
+    "species": "PINSIR",
+    "display": "PINSIR",
+    "source_line": 129,
+    "encoded": [
+      202,
+      195,
+      200,
+      205,
+      195,
+      204,
+      255
+    ],
+    "padded_hex": "cac3c8cdc3ccff00000000",
+    "rom_offset": 2384981
+  },
+  {
+    "native_id": 128,
+    "species": "TAUROS",
+    "display": "TAUROS",
+    "source_line": 130,
+    "encoded": [
+      206,
+      187,
+      207,
+      204,
+      201,
+      205,
+      255
+    ],
+    "padded_hex": "cebbcfccc9cdff00000000",
+    "rom_offset": 2384992
+  },
+  {
+    "native_id": 129,
+    "species": "MAGIKARP",
+    "display": "MAGIKARP",
+    "source_line": 131,
+    "encoded": [
+      199,
+      187,
+      193,
+      195,
+      197,
+      187,
+      204,
+      202,
+      255
+    ],
+    "padded_hex": "c7bbc1c3c5bbcccaff0000",
+    "rom_offset": 2385003
+  },
+  {
+    "native_id": 130,
+    "species": "GYARADOS",
+    "display": "GYARADOS",
+    "source_line": 132,
+    "encoded": [
+      193,
+      211,
+      187,
+      204,
+      187,
+      190,
+      201,
+      205,
+      255
+    ],
+    "padded_hex": "c1d3bbccbbbec9cdff0000",
+    "rom_offset": 2385014
+  },
+  {
+    "native_id": 131,
+    "species": "LAPRAS",
+    "display": "LAPRAS",
+    "source_line": 133,
+    "encoded": [
+      198,
+      187,
+      202,
+      204,
+      187,
+      205,
+      255
+    ],
+    "padded_hex": "c6bbcaccbbcdff00000000",
+    "rom_offset": 2385025
+  },
+  {
+    "native_id": 132,
+    "species": "DITTO",
+    "display": "DITTO",
+    "source_line": 134,
+    "encoded": [
+      190,
+      195,
+      206,
+      206,
+      201,
+      255
+    ],
+    "padded_hex": "bec3cecec9ff0000000000",
+    "rom_offset": 2385036
+  },
+  {
+    "native_id": 133,
+    "species": "EEVEE",
+    "display": "EEVEE",
+    "source_line": 135,
+    "encoded": [
+      191,
+      191,
+      208,
+      191,
+      191,
+      255
+    ],
+    "padded_hex": "bfbfd0bfbfff0000000000",
+    "rom_offset": 2385047
+  },
+  {
+    "native_id": 134,
+    "species": "VAPOREON",
+    "display": "VAPOREON",
+    "source_line": 136,
+    "encoded": [
+      208,
+      187,
+      202,
+      201,
+      204,
+      191,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "d0bbcac9ccbfc9c8ff0000",
+    "rom_offset": 2385058
+  },
+  {
+    "native_id": 135,
+    "species": "JOLTEON",
+    "display": "JOLTEON",
+    "source_line": 137,
+    "encoded": [
+      196,
+      201,
+      198,
+      206,
+      191,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "c4c9c6cebfc9c8ff000000",
+    "rom_offset": 2385069
+  },
+  {
+    "native_id": 136,
+    "species": "FLAREON",
+    "display": "FLAREON",
+    "source_line": 138,
+    "encoded": [
+      192,
+      198,
+      187,
+      204,
+      191,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "c0c6bbccbfc9c8ff000000",
+    "rom_offset": 2385080
+  },
+  {
+    "native_id": 137,
+    "species": "PORYGON",
+    "display": "PORYGON",
+    "source_line": 139,
+    "encoded": [
+      202,
+      201,
+      204,
+      211,
+      193,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "cac9ccd3c1c9c8ff000000",
+    "rom_offset": 2385091
+  },
+  {
+    "native_id": 138,
+    "species": "OMANYTE",
+    "display": "OMANYTE",
+    "source_line": 140,
+    "encoded": [
+      201,
+      199,
+      187,
+      200,
+      211,
+      206,
+      191,
+      255
+    ],
+    "padded_hex": "c9c7bbc8d3cebfff000000",
+    "rom_offset": 2385102
+  },
+  {
+    "native_id": 139,
+    "species": "OMASTAR",
+    "display": "OMASTAR",
+    "source_line": 141,
+    "encoded": [
+      201,
+      199,
+      187,
+      205,
+      206,
+      187,
+      204,
+      255
+    ],
+    "padded_hex": "c9c7bbcdcebbccff000000",
+    "rom_offset": 2385113
+  },
+  {
+    "native_id": 140,
+    "species": "KABUTO",
+    "display": "KABUTO",
+    "source_line": 142,
+    "encoded": [
+      197,
+      187,
+      188,
+      207,
+      206,
+      201,
+      255
+    ],
+    "padded_hex": "c5bbbccfcec9ff00000000",
+    "rom_offset": 2385124
+  },
+  {
+    "native_id": 141,
+    "species": "KABUTOPS",
+    "display": "KABUTOPS",
+    "source_line": 143,
+    "encoded": [
+      197,
+      187,
+      188,
+      207,
+      206,
+      201,
+      202,
+      205,
+      255
+    ],
+    "padded_hex": "c5bbbccfcec9cacdff0000",
+    "rom_offset": 2385135
+  },
+  {
+    "native_id": 142,
+    "species": "AERODACTYL",
+    "display": "AERODACTYL",
+    "source_line": 144,
+    "encoded": [
+      187,
+      191,
+      204,
+      201,
+      190,
+      187,
+      189,
+      206,
+      211,
+      198,
+      255
+    ],
+    "padded_hex": "bbbfccc9bebbbdced3c6ff",
+    "rom_offset": 2385146
+  },
+  {
+    "native_id": 143,
+    "species": "SNORLAX",
+    "display": "SNORLAX",
+    "source_line": 145,
+    "encoded": [
+      205,
+      200,
+      201,
+      204,
+      198,
+      187,
+      210,
+      255
+    ],
+    "padded_hex": "cdc8c9ccc6bbd2ff000000",
+    "rom_offset": 2385157
+  },
+  {
+    "native_id": 144,
+    "species": "ARTICUNO",
+    "display": "ARTICUNO",
+    "source_line": 146,
+    "encoded": [
+      187,
+      204,
+      206,
+      195,
+      189,
+      207,
+      200,
+      201,
+      255
+    ],
+    "padded_hex": "bbcccec3bdcfc8c9ff0000",
+    "rom_offset": 2385168
+  },
+  {
+    "native_id": 145,
+    "species": "ZAPDOS",
+    "display": "ZAPDOS",
+    "source_line": 147,
+    "encoded": [
+      212,
+      187,
+      202,
+      190,
+      201,
+      205,
+      255
+    ],
+    "padded_hex": "d4bbcabec9cdff00000000",
+    "rom_offset": 2385179
+  },
+  {
+    "native_id": 146,
+    "species": "MOLTRES",
+    "display": "MOLTRES",
+    "source_line": 148,
+    "encoded": [
+      199,
+      201,
+      198,
+      206,
+      204,
+      191,
+      205,
+      255
+    ],
+    "padded_hex": "c7c9c6ceccbfcdff000000",
+    "rom_offset": 2385190
+  },
+  {
+    "native_id": 147,
+    "species": "DRATINI",
+    "display": "DRATINI",
+    "source_line": 149,
+    "encoded": [
+      190,
+      204,
+      187,
+      206,
+      195,
+      200,
+      195,
+      255
+    ],
+    "padded_hex": "beccbbcec3c8c3ff000000",
+    "rom_offset": 2385201
+  },
+  {
+    "native_id": 148,
+    "species": "DRAGONAIR",
+    "display": "DRAGONAIR",
+    "source_line": 150,
+    "encoded": [
+      190,
+      204,
+      187,
+      193,
+      201,
+      200,
+      187,
+      195,
+      204,
+      255
+    ],
+    "padded_hex": "beccbbc1c9c8bbc3ccff00",
+    "rom_offset": 2385212
+  },
+  {
+    "native_id": 149,
+    "species": "DRAGONITE",
+    "display": "DRAGONITE",
+    "source_line": 151,
+    "encoded": [
+      190,
+      204,
+      187,
+      193,
+      201,
+      200,
+      195,
+      206,
+      191,
+      255
+    ],
+    "padded_hex": "beccbbc1c9c8c3cebfff00",
+    "rom_offset": 2385223
+  },
+  {
+    "native_id": 150,
+    "species": "MEWTWO",
+    "display": "MEWTWO",
+    "source_line": 152,
+    "encoded": [
+      199,
+      191,
+      209,
+      206,
+      209,
+      201,
+      255
+    ],
+    "padded_hex": "c7bfd1ced1c9ff00000000",
+    "rom_offset": 2385234
+  },
+  {
+    "native_id": 151,
+    "species": "MEW",
+    "display": "MEW",
+    "source_line": 153,
+    "encoded": [
+      199,
+      191,
+      209,
+      255
+    ],
+    "padded_hex": "c7bfd1ff00000000000000",
+    "rom_offset": 2385245
+  },
+  {
+    "native_id": 152,
+    "species": "CHIKORITA",
+    "display": "CHIKORITA",
+    "source_line": 154,
+    "encoded": [
+      189,
+      194,
+      195,
+      197,
+      201,
+      204,
+      195,
+      206,
+      187,
+      255
+    ],
+    "padded_hex": "bdc2c3c5c9ccc3cebbff00",
+    "rom_offset": 2385256
+  },
+  {
+    "native_id": 153,
+    "species": "BAYLEEF",
+    "display": "BAYLEEF",
+    "source_line": 155,
+    "encoded": [
+      188,
+      187,
+      211,
+      198,
+      191,
+      191,
+      192,
+      255
+    ],
+    "padded_hex": "bcbbd3c6bfbfc0ff000000",
+    "rom_offset": 2385267
+  },
+  {
+    "native_id": 154,
+    "species": "MEGANIUM",
+    "display": "MEGANIUM",
+    "source_line": 156,
+    "encoded": [
+      199,
+      191,
+      193,
+      187,
+      200,
+      195,
+      207,
+      199,
+      255
+    ],
+    "padded_hex": "c7bfc1bbc8c3cfc7ff0000",
+    "rom_offset": 2385278
+  },
+  {
+    "native_id": 155,
+    "species": "CYNDAQUIL",
+    "display": "CYNDAQUIL",
+    "source_line": 157,
+    "encoded": [
+      189,
+      211,
+      200,
+      190,
+      187,
+      203,
+      207,
+      195,
+      198,
+      255
+    ],
+    "padded_hex": "bdd3c8bebbcbcfc3c6ff00",
+    "rom_offset": 2385289
+  },
+  {
+    "native_id": 156,
+    "species": "QUILAVA",
+    "display": "QUILAVA",
+    "source_line": 158,
+    "encoded": [
+      203,
+      207,
+      195,
+      198,
+      187,
+      208,
+      187,
+      255
+    ],
+    "padded_hex": "cbcfc3c6bbd0bbff000000",
+    "rom_offset": 2385300
+  },
+  {
+    "native_id": 157,
+    "species": "TYPHLOSION",
+    "display": "TYPHLOSION",
+    "source_line": 159,
+    "encoded": [
+      206,
+      211,
+      202,
+      194,
+      198,
+      201,
+      205,
+      195,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "ced3cac2c6c9cdc3c9c8ff",
+    "rom_offset": 2385311
+  },
+  {
+    "native_id": 158,
+    "species": "TOTODILE",
+    "display": "TOTODILE",
+    "source_line": 160,
+    "encoded": [
+      206,
+      201,
+      206,
+      201,
+      190,
+      195,
+      198,
+      191,
+      255
+    ],
+    "padded_hex": "cec9cec9bec3c6bfff0000",
+    "rom_offset": 2385322
+  },
+  {
+    "native_id": 159,
+    "species": "CROCONAW",
+    "display": "CROCONAW",
+    "source_line": 161,
+    "encoded": [
+      189,
+      204,
+      201,
+      189,
+      201,
+      200,
+      187,
+      209,
+      255
+    ],
+    "padded_hex": "bdccc9bdc9c8bbd1ff0000",
+    "rom_offset": 2385333
+  },
+  {
+    "native_id": 160,
+    "species": "FERALIGATR",
+    "display": "FERALIGATR",
+    "source_line": 162,
+    "encoded": [
+      192,
+      191,
+      204,
+      187,
+      198,
+      195,
+      193,
+      187,
+      206,
+      204,
+      255
+    ],
+    "padded_hex": "c0bfccbbc6c3c1bbceccff",
+    "rom_offset": 2385344
+  },
+  {
+    "native_id": 161,
+    "species": "SENTRET",
+    "display": "SENTRET",
+    "source_line": 163,
+    "encoded": [
+      205,
+      191,
+      200,
+      206,
+      204,
+      191,
+      206,
+      255
+    ],
+    "padded_hex": "cdbfc8ceccbfceff000000",
+    "rom_offset": 2385355
+  },
+  {
+    "native_id": 162,
+    "species": "FURRET",
+    "display": "FURRET",
+    "source_line": 164,
+    "encoded": [
+      192,
+      207,
+      204,
+      204,
+      191,
+      206,
+      255
+    ],
+    "padded_hex": "c0cfccccbfceff00000000",
+    "rom_offset": 2385366
+  },
+  {
+    "native_id": 163,
+    "species": "HOOTHOOT",
+    "display": "HOOTHOOT",
+    "source_line": 165,
+    "encoded": [
+      194,
+      201,
+      201,
+      206,
+      194,
+      201,
+      201,
+      206,
+      255
+    ],
+    "padded_hex": "c2c9c9cec2c9c9ceff0000",
+    "rom_offset": 2385377
+  },
+  {
+    "native_id": 164,
+    "species": "NOCTOWL",
+    "display": "NOCTOWL",
+    "source_line": 166,
+    "encoded": [
+      200,
+      201,
+      189,
+      206,
+      201,
+      209,
+      198,
+      255
+    ],
+    "padded_hex": "c8c9bdcec9d1c6ff000000",
+    "rom_offset": 2385388
+  },
+  {
+    "native_id": 165,
+    "species": "LEDYBA",
+    "display": "LEDYBA",
+    "source_line": 167,
+    "encoded": [
+      198,
+      191,
+      190,
+      211,
+      188,
+      187,
+      255
+    ],
+    "padded_hex": "c6bfbed3bcbbff00000000",
+    "rom_offset": 2385399
+  },
+  {
+    "native_id": 166,
+    "species": "LEDIAN",
+    "display": "LEDIAN",
+    "source_line": 168,
+    "encoded": [
+      198,
+      191,
+      190,
+      195,
+      187,
+      200,
+      255
+    ],
+    "padded_hex": "c6bfbec3bbc8ff00000000",
+    "rom_offset": 2385410
+  },
+  {
+    "native_id": 167,
+    "species": "SPINARAK",
+    "display": "SPINARAK",
+    "source_line": 169,
+    "encoded": [
+      205,
+      202,
+      195,
+      200,
+      187,
+      204,
+      187,
+      197,
+      255
+    ],
+    "padded_hex": "cdcac3c8bbccbbc5ff0000",
+    "rom_offset": 2385421
+  },
+  {
+    "native_id": 168,
+    "species": "ARIADOS",
+    "display": "ARIADOS",
+    "source_line": 170,
+    "encoded": [
+      187,
+      204,
+      195,
+      187,
+      190,
+      201,
+      205,
+      255
+    ],
+    "padded_hex": "bbccc3bbbec9cdff000000",
+    "rom_offset": 2385432
+  },
+  {
+    "native_id": 169,
+    "species": "CROBAT",
+    "display": "CROBAT",
+    "source_line": 171,
+    "encoded": [
+      189,
+      204,
+      201,
+      188,
+      187,
+      206,
+      255
+    ],
+    "padded_hex": "bdccc9bcbbceff00000000",
+    "rom_offset": 2385443
+  },
+  {
+    "native_id": 170,
+    "species": "CHINCHOU",
+    "display": "CHINCHOU",
+    "source_line": 172,
+    "encoded": [
+      189,
+      194,
+      195,
+      200,
+      189,
+      194,
+      201,
+      207,
+      255
+    ],
+    "padded_hex": "bdc2c3c8bdc2c9cfff0000",
+    "rom_offset": 2385454
+  },
+  {
+    "native_id": 171,
+    "species": "LANTURN",
+    "display": "LANTURN",
+    "source_line": 173,
+    "encoded": [
+      198,
+      187,
+      200,
+      206,
+      207,
+      204,
+      200,
+      255
+    ],
+    "padded_hex": "c6bbc8cecfccc8ff000000",
+    "rom_offset": 2385465
+  },
+  {
+    "native_id": 172,
+    "species": "PICHU",
+    "display": "PICHU",
+    "source_line": 174,
+    "encoded": [
+      202,
+      195,
+      189,
+      194,
+      207,
+      255
+    ],
+    "padded_hex": "cac3bdc2cfff0000000000",
+    "rom_offset": 2385476
+  },
+  {
+    "native_id": 173,
+    "species": "CLEFFA",
+    "display": "CLEFFA",
+    "source_line": 175,
+    "encoded": [
+      189,
+      198,
+      191,
+      192,
+      192,
+      187,
+      255
+    ],
+    "padded_hex": "bdc6bfc0c0bbff00000000",
+    "rom_offset": 2385487
+  },
+  {
+    "native_id": 174,
+    "species": "IGGLYBUFF",
+    "display": "IGGLYBUFF",
+    "source_line": 176,
+    "encoded": [
+      195,
+      193,
+      193,
+      198,
+      211,
+      188,
+      207,
+      192,
+      192,
+      255
+    ],
+    "padded_hex": "c3c1c1c6d3bccfc0c0ff00",
+    "rom_offset": 2385498
+  },
+  {
+    "native_id": 175,
+    "species": "TOGEPI",
+    "display": "TOGEPI",
+    "source_line": 177,
+    "encoded": [
+      206,
+      201,
+      193,
+      191,
+      202,
+      195,
+      255
+    ],
+    "padded_hex": "cec9c1bfcac3ff00000000",
+    "rom_offset": 2385509
+  },
+  {
+    "native_id": 176,
+    "species": "TOGETIC",
+    "display": "TOGETIC",
+    "source_line": 178,
+    "encoded": [
+      206,
+      201,
+      193,
+      191,
+      206,
+      195,
+      189,
+      255
+    ],
+    "padded_hex": "cec9c1bfcec3bdff000000",
+    "rom_offset": 2385520
+  },
+  {
+    "native_id": 177,
+    "species": "NATU",
+    "display": "NATU",
+    "source_line": 179,
+    "encoded": [
+      200,
+      187,
+      206,
+      207,
+      255
+    ],
+    "padded_hex": "c8bbcecfff000000000000",
+    "rom_offset": 2385531
+  },
+  {
+    "native_id": 178,
+    "species": "XATU",
+    "display": "XATU",
+    "source_line": 180,
+    "encoded": [
+      210,
+      187,
+      206,
+      207,
+      255
+    ],
+    "padded_hex": "d2bbcecfff000000000000",
+    "rom_offset": 2385542
+  },
+  {
+    "native_id": 179,
+    "species": "MAREEP",
+    "display": "MAREEP",
+    "source_line": 181,
+    "encoded": [
+      199,
+      187,
+      204,
+      191,
+      191,
+      202,
+      255
+    ],
+    "padded_hex": "c7bbccbfbfcaff00000000",
+    "rom_offset": 2385553
+  },
+  {
+    "native_id": 180,
+    "species": "FLAAFFY",
+    "display": "FLAAFFY",
+    "source_line": 182,
+    "encoded": [
+      192,
+      198,
+      187,
+      187,
+      192,
+      192,
+      211,
+      255
+    ],
+    "padded_hex": "c0c6bbbbc0c0d3ff000000",
+    "rom_offset": 2385564
+  },
+  {
+    "native_id": 181,
+    "species": "AMPHAROS",
+    "display": "AMPHAROS",
+    "source_line": 183,
+    "encoded": [
+      187,
+      199,
+      202,
+      194,
+      187,
+      204,
+      201,
+      205,
+      255
+    ],
+    "padded_hex": "bbc7cac2bbccc9cdff0000",
+    "rom_offset": 2385575
+  },
+  {
+    "native_id": 182,
+    "species": "BELLOSSOM",
+    "display": "BELLOSSOM",
+    "source_line": 184,
+    "encoded": [
+      188,
+      191,
+      198,
+      198,
+      201,
+      205,
+      205,
+      201,
+      199,
+      255
+    ],
+    "padded_hex": "bcbfc6c6c9cdcdc9c7ff00",
+    "rom_offset": 2385586
+  },
+  {
+    "native_id": 183,
+    "species": "MARILL",
+    "display": "MARILL",
+    "source_line": 185,
+    "encoded": [
+      199,
+      187,
+      204,
+      195,
+      198,
+      198,
+      255
+    ],
+    "padded_hex": "c7bbccc3c6c6ff00000000",
+    "rom_offset": 2385597
+  },
+  {
+    "native_id": 184,
+    "species": "AZUMARILL",
+    "display": "AZUMARILL",
+    "source_line": 186,
+    "encoded": [
+      187,
+      212,
+      207,
+      199,
+      187,
+      204,
+      195,
+      198,
+      198,
+      255
+    ],
+    "padded_hex": "bbd4cfc7bbccc3c6c6ff00",
+    "rom_offset": 2385608
+  },
+  {
+    "native_id": 185,
+    "species": "SUDOWOODO",
+    "display": "SUDOWOODO",
+    "source_line": 187,
+    "encoded": [
+      205,
+      207,
+      190,
+      201,
+      209,
+      201,
+      201,
+      190,
+      201,
+      255
+    ],
+    "padded_hex": "cdcfbec9d1c9c9bec9ff00",
+    "rom_offset": 2385619
+  },
+  {
+    "native_id": 186,
+    "species": "POLITOED",
+    "display": "POLITOED",
+    "source_line": 188,
+    "encoded": [
+      202,
+      201,
+      198,
+      195,
+      206,
+      201,
+      191,
+      190,
+      255
+    ],
+    "padded_hex": "cac9c6c3cec9bfbeff0000",
+    "rom_offset": 2385630
+  },
+  {
+    "native_id": 187,
+    "species": "HOPPIP",
+    "display": "HOPPIP",
+    "source_line": 189,
+    "encoded": [
+      194,
+      201,
+      202,
+      202,
+      195,
+      202,
+      255
+    ],
+    "padded_hex": "c2c9cacac3caff00000000",
+    "rom_offset": 2385641
+  },
+  {
+    "native_id": 188,
+    "species": "SKIPLOOM",
+    "display": "SKIPLOOM",
+    "source_line": 190,
+    "encoded": [
+      205,
+      197,
+      195,
+      202,
+      198,
+      201,
+      201,
+      199,
+      255
+    ],
+    "padded_hex": "cdc5c3cac6c9c9c7ff0000",
+    "rom_offset": 2385652
+  },
+  {
+    "native_id": 189,
+    "species": "JUMPLUFF",
+    "display": "JUMPLUFF",
+    "source_line": 191,
+    "encoded": [
+      196,
+      207,
+      199,
+      202,
+      198,
+      207,
+      192,
+      192,
+      255
+    ],
+    "padded_hex": "c4cfc7cac6cfc0c0ff0000",
+    "rom_offset": 2385663
+  },
+  {
+    "native_id": 190,
+    "species": "AIPOM",
+    "display": "AIPOM",
+    "source_line": 192,
+    "encoded": [
+      187,
+      195,
+      202,
+      201,
+      199,
+      255
+    ],
+    "padded_hex": "bbc3cac9c7ff0000000000",
+    "rom_offset": 2385674
+  },
+  {
+    "native_id": 191,
+    "species": "SUNKERN",
+    "display": "SUNKERN",
+    "source_line": 193,
+    "encoded": [
+      205,
+      207,
+      200,
+      197,
+      191,
+      204,
+      200,
+      255
+    ],
+    "padded_hex": "cdcfc8c5bfccc8ff000000",
+    "rom_offset": 2385685
+  },
+  {
+    "native_id": 192,
+    "species": "SUNFLORA",
+    "display": "SUNFLORA",
+    "source_line": 194,
+    "encoded": [
+      205,
+      207,
+      200,
+      192,
+      198,
+      201,
+      204,
+      187,
+      255
+    ],
+    "padded_hex": "cdcfc8c0c6c9ccbbff0000",
+    "rom_offset": 2385696
+  },
+  {
+    "native_id": 193,
+    "species": "YANMA",
+    "display": "YANMA",
+    "source_line": 195,
+    "encoded": [
+      211,
+      187,
+      200,
+      199,
+      187,
+      255
+    ],
+    "padded_hex": "d3bbc8c7bbff0000000000",
+    "rom_offset": 2385707
+  },
+  {
+    "native_id": 194,
+    "species": "WOOPER",
+    "display": "WOOPER",
+    "source_line": 196,
+    "encoded": [
+      209,
+      201,
+      201,
+      202,
+      191,
+      204,
+      255
+    ],
+    "padded_hex": "d1c9c9cabfccff00000000",
+    "rom_offset": 2385718
+  },
+  {
+    "native_id": 195,
+    "species": "QUAGSIRE",
+    "display": "QUAGSIRE",
+    "source_line": 197,
+    "encoded": [
+      203,
+      207,
+      187,
+      193,
+      205,
+      195,
+      204,
+      191,
+      255
+    ],
+    "padded_hex": "cbcfbbc1cdc3ccbfff0000",
+    "rom_offset": 2385729
+  },
+  {
+    "native_id": 196,
+    "species": "ESPEON",
+    "display": "ESPEON",
+    "source_line": 198,
+    "encoded": [
+      191,
+      205,
+      202,
+      191,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "bfcdcabfc9c8ff00000000",
+    "rom_offset": 2385740
+  },
+  {
+    "native_id": 197,
+    "species": "UMBREON",
+    "display": "UMBREON",
+    "source_line": 199,
+    "encoded": [
+      207,
+      199,
+      188,
+      204,
+      191,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "cfc7bcccbfc9c8ff000000",
+    "rom_offset": 2385751
+  },
+  {
+    "native_id": 198,
+    "species": "MURKROW",
+    "display": "MURKROW",
+    "source_line": 200,
+    "encoded": [
+      199,
+      207,
+      204,
+      197,
+      204,
+      201,
+      209,
+      255
+    ],
+    "padded_hex": "c7cfccc5ccc9d1ff000000",
+    "rom_offset": 2385762
+  },
+  {
+    "native_id": 199,
+    "species": "SLOWKING",
+    "display": "SLOWKING",
+    "source_line": 201,
+    "encoded": [
+      205,
+      198,
+      201,
+      209,
+      197,
+      195,
+      200,
+      193,
+      255
+    ],
+    "padded_hex": "cdc6c9d1c5c3c8c1ff0000",
+    "rom_offset": 2385773
+  },
+  {
+    "native_id": 200,
+    "species": "MISDREAVUS",
+    "display": "MISDREAVUS",
+    "source_line": 202,
+    "encoded": [
+      199,
+      195,
+      205,
+      190,
+      204,
+      191,
+      187,
+      208,
+      207,
+      205,
+      255
+    ],
+    "padded_hex": "c7c3cdbeccbfbbd0cfcdff",
+    "rom_offset": 2385784
+  },
+  {
+    "native_id": 201,
+    "species": "UNOWN",
+    "display": "UNOWN",
+    "source_line": 203,
+    "encoded": [
+      207,
+      200,
+      201,
+      209,
+      200,
+      255
+    ],
+    "padded_hex": "cfc8c9d1c8ff0000000000",
+    "rom_offset": 2385795
+  },
+  {
+    "native_id": 202,
+    "species": "WOBBUFFET",
+    "display": "WOBBUFFET",
+    "source_line": 204,
+    "encoded": [
+      209,
+      201,
+      188,
+      188,
+      207,
+      192,
+      192,
+      191,
+      206,
+      255
+    ],
+    "padded_hex": "d1c9bcbccfc0c0bfceff00",
+    "rom_offset": 2385806
+  },
+  {
+    "native_id": 203,
+    "species": "GIRAFARIG",
+    "display": "GIRAFARIG",
+    "source_line": 205,
+    "encoded": [
+      193,
+      195,
+      204,
+      187,
+      192,
+      187,
+      204,
+      195,
+      193,
+      255
+    ],
+    "padded_hex": "c1c3ccbbc0bbccc3c1ff00",
+    "rom_offset": 2385817
+  },
+  {
+    "native_id": 204,
+    "species": "PINECO",
+    "display": "PINECO",
+    "source_line": 206,
+    "encoded": [
+      202,
+      195,
+      200,
+      191,
+      189,
+      201,
+      255
+    ],
+    "padded_hex": "cac3c8bfbdc9ff00000000",
+    "rom_offset": 2385828
+  },
+  {
+    "native_id": 205,
+    "species": "FORRETRESS",
+    "display": "FORRETRESS",
+    "source_line": 207,
+    "encoded": [
+      192,
+      201,
+      204,
+      204,
+      191,
+      206,
+      204,
+      191,
+      205,
+      205,
+      255
+    ],
+    "padded_hex": "c0c9ccccbfceccbfcdcdff",
+    "rom_offset": 2385839
+  },
+  {
+    "native_id": 206,
+    "species": "DUNSPARCE",
+    "display": "DUNSPARCE",
+    "source_line": 208,
+    "encoded": [
+      190,
+      207,
+      200,
+      205,
+      202,
+      187,
+      204,
+      189,
+      191,
+      255
+    ],
+    "padded_hex": "becfc8cdcabbccbdbfff00",
+    "rom_offset": 2385850
+  },
+  {
+    "native_id": 207,
+    "species": "GLIGAR",
+    "display": "GLIGAR",
+    "source_line": 209,
+    "encoded": [
+      193,
+      198,
+      195,
+      193,
+      187,
+      204,
+      255
+    ],
+    "padded_hex": "c1c6c3c1bbccff00000000",
+    "rom_offset": 2385861
+  },
+  {
+    "native_id": 208,
+    "species": "STEELIX",
+    "display": "STEELIX",
+    "source_line": 210,
+    "encoded": [
+      205,
+      206,
+      191,
+      191,
+      198,
+      195,
+      210,
+      255
+    ],
+    "padded_hex": "cdcebfbfc6c3d2ff000000",
+    "rom_offset": 2385872
+  },
+  {
+    "native_id": 209,
+    "species": "SNUBBULL",
+    "display": "SNUBBULL",
+    "source_line": 211,
+    "encoded": [
+      205,
+      200,
+      207,
+      188,
+      188,
+      207,
+      198,
+      198,
+      255
+    ],
+    "padded_hex": "cdc8cfbcbccfc6c6ff0000",
+    "rom_offset": 2385883
+  },
+  {
+    "native_id": 210,
+    "species": "GRANBULL",
+    "display": "GRANBULL",
+    "source_line": 212,
+    "encoded": [
+      193,
+      204,
+      187,
+      200,
+      188,
+      207,
+      198,
+      198,
+      255
+    ],
+    "padded_hex": "c1ccbbc8bccfc6c6ff0000",
+    "rom_offset": 2385894
+  },
+  {
+    "native_id": 211,
+    "species": "QWILFISH",
+    "display": "QWILFISH",
+    "source_line": 213,
+    "encoded": [
+      203,
+      209,
+      195,
+      198,
+      192,
+      195,
+      205,
+      194,
+      255
+    ],
+    "padded_hex": "cbd1c3c6c0c3cdc2ff0000",
+    "rom_offset": 2385905
+  },
+  {
+    "native_id": 212,
+    "species": "SCIZOR",
+    "display": "SCIZOR",
+    "source_line": 214,
+    "encoded": [
+      205,
+      189,
+      195,
+      212,
+      201,
+      204,
+      255
+    ],
+    "padded_hex": "cdbdc3d4c9ccff00000000",
+    "rom_offset": 2385916
+  },
+  {
+    "native_id": 213,
+    "species": "SHUCKLE",
+    "display": "SHUCKLE",
+    "source_line": 215,
+    "encoded": [
+      205,
+      194,
+      207,
+      189,
+      197,
+      198,
+      191,
+      255
+    ],
+    "padded_hex": "cdc2cfbdc5c6bfff000000",
+    "rom_offset": 2385927
+  },
+  {
+    "native_id": 214,
+    "species": "HERACROSS",
+    "display": "HERACROSS",
+    "source_line": 216,
+    "encoded": [
+      194,
+      191,
+      204,
+      187,
+      189,
+      204,
+      201,
+      205,
+      205,
+      255
+    ],
+    "padded_hex": "c2bfccbbbdccc9cdcdff00",
+    "rom_offset": 2385938
+  },
+  {
+    "native_id": 215,
+    "species": "SNEASEL",
+    "display": "SNEASEL",
+    "source_line": 217,
+    "encoded": [
+      205,
+      200,
+      191,
+      187,
+      205,
+      191,
+      198,
+      255
+    ],
+    "padded_hex": "cdc8bfbbcdbfc6ff000000",
+    "rom_offset": 2385949
+  },
+  {
+    "native_id": 216,
+    "species": "TEDDIURSA",
+    "display": "TEDDIURSA",
+    "source_line": 218,
+    "encoded": [
+      206,
+      191,
+      190,
+      190,
+      195,
+      207,
+      204,
+      205,
+      187,
+      255
+    ],
+    "padded_hex": "cebfbebec3cfcccdbbff00",
+    "rom_offset": 2385960
+  },
+  {
+    "native_id": 217,
+    "species": "URSARING",
+    "display": "URSARING",
+    "source_line": 219,
+    "encoded": [
+      207,
+      204,
+      205,
+      187,
+      204,
+      195,
+      200,
+      193,
+      255
+    ],
+    "padded_hex": "cfcccdbbccc3c8c1ff0000",
+    "rom_offset": 2385971
+  },
+  {
+    "native_id": 218,
+    "species": "SLUGMA",
+    "display": "SLUGMA",
+    "source_line": 220,
+    "encoded": [
+      205,
+      198,
+      207,
+      193,
+      199,
+      187,
+      255
+    ],
+    "padded_hex": "cdc6cfc1c7bbff00000000",
+    "rom_offset": 2385982
+  },
+  {
+    "native_id": 219,
+    "species": "MAGCARGO",
+    "display": "MAGCARGO",
+    "source_line": 221,
+    "encoded": [
+      199,
+      187,
+      193,
+      189,
+      187,
+      204,
+      193,
+      201,
+      255
+    ],
+    "padded_hex": "c7bbc1bdbbccc1c9ff0000",
+    "rom_offset": 2385993
+  },
+  {
+    "native_id": 220,
+    "species": "SWINUB",
+    "display": "SWINUB",
+    "source_line": 222,
+    "encoded": [
+      205,
+      209,
+      195,
+      200,
+      207,
+      188,
+      255
+    ],
+    "padded_hex": "cdd1c3c8cfbcff00000000",
+    "rom_offset": 2386004
+  },
+  {
+    "native_id": 221,
+    "species": "PILOSWINE",
+    "display": "PILOSWINE",
+    "source_line": 223,
+    "encoded": [
+      202,
+      195,
+      198,
+      201,
+      205,
+      209,
+      195,
+      200,
+      191,
+      255
+    ],
+    "padded_hex": "cac3c6c9cdd1c3c8bfff00",
+    "rom_offset": 2386015
+  },
+  {
+    "native_id": 222,
+    "species": "CORSOLA",
+    "display": "CORSOLA",
+    "source_line": 224,
+    "encoded": [
+      189,
+      201,
+      204,
+      205,
+      201,
+      198,
+      187,
+      255
+    ],
+    "padded_hex": "bdc9cccdc9c6bbff000000",
+    "rom_offset": 2386026
+  },
+  {
+    "native_id": 223,
+    "species": "REMORAID",
+    "display": "REMORAID",
+    "source_line": 225,
+    "encoded": [
+      204,
+      191,
+      199,
+      201,
+      204,
+      187,
+      195,
+      190,
+      255
+    ],
+    "padded_hex": "ccbfc7c9ccbbc3beff0000",
+    "rom_offset": 2386037
+  },
+  {
+    "native_id": 224,
+    "species": "OCTILLERY",
+    "display": "OCTILLERY",
+    "source_line": 226,
+    "encoded": [
+      201,
+      189,
+      206,
+      195,
+      198,
+      198,
+      191,
+      204,
+      211,
+      255
+    ],
+    "padded_hex": "c9bdcec3c6c6bfccd3ff00",
+    "rom_offset": 2386048
+  },
+  {
+    "native_id": 225,
+    "species": "DELIBIRD",
+    "display": "DELIBIRD",
+    "source_line": 227,
+    "encoded": [
+      190,
+      191,
+      198,
+      195,
+      188,
+      195,
+      204,
+      190,
+      255
+    ],
+    "padded_hex": "bebfc6c3bcc3ccbeff0000",
+    "rom_offset": 2386059
+  },
+  {
+    "native_id": 226,
+    "species": "MANTINE",
+    "display": "MANTINE",
+    "source_line": 228,
+    "encoded": [
+      199,
+      187,
+      200,
+      206,
+      195,
+      200,
+      191,
+      255
+    ],
+    "padded_hex": "c7bbc8cec3c8bfff000000",
+    "rom_offset": 2386070
+  },
+  {
+    "native_id": 227,
+    "species": "SKARMORY",
+    "display": "SKARMORY",
+    "source_line": 229,
+    "encoded": [
+      205,
+      197,
+      187,
+      204,
+      199,
+      201,
+      204,
+      211,
+      255
+    ],
+    "padded_hex": "cdc5bbccc7c9ccd3ff0000",
+    "rom_offset": 2386081
+  },
+  {
+    "native_id": 228,
+    "species": "HOUNDOUR",
+    "display": "HOUNDOUR",
+    "source_line": 230,
+    "encoded": [
+      194,
+      201,
+      207,
+      200,
+      190,
+      201,
+      207,
+      204,
+      255
+    ],
+    "padded_hex": "c2c9cfc8bec9cfccff0000",
+    "rom_offset": 2386092
+  },
+  {
+    "native_id": 229,
+    "species": "HOUNDOOM",
+    "display": "HOUNDOOM",
+    "source_line": 231,
+    "encoded": [
+      194,
+      201,
+      207,
+      200,
+      190,
+      201,
+      201,
+      199,
+      255
+    ],
+    "padded_hex": "c2c9cfc8bec9c9c7ff0000",
+    "rom_offset": 2386103
+  },
+  {
+    "native_id": 230,
+    "species": "KINGDRA",
+    "display": "KINGDRA",
+    "source_line": 232,
+    "encoded": [
+      197,
+      195,
+      200,
+      193,
+      190,
+      204,
+      187,
+      255
+    ],
+    "padded_hex": "c5c3c8c1beccbbff000000",
+    "rom_offset": 2386114
+  },
+  {
+    "native_id": 231,
+    "species": "PHANPY",
+    "display": "PHANPY",
+    "source_line": 233,
+    "encoded": [
+      202,
+      194,
+      187,
+      200,
+      202,
+      211,
+      255
+    ],
+    "padded_hex": "cac2bbc8cad3ff00000000",
+    "rom_offset": 2386125
+  },
+  {
+    "native_id": 232,
+    "species": "DONPHAN",
+    "display": "DONPHAN",
+    "source_line": 234,
+    "encoded": [
+      190,
+      201,
+      200,
+      202,
+      194,
+      187,
+      200,
+      255
+    ],
+    "padded_hex": "bec9c8cac2bbc8ff000000",
+    "rom_offset": 2386136
+  },
+  {
+    "native_id": 233,
+    "species": "PORYGON2",
+    "display": "PORYGON2",
+    "source_line": 235,
+    "encoded": [
+      202,
+      201,
+      204,
+      211,
+      193,
+      201,
+      200,
+      163,
+      255
+    ],
+    "padded_hex": "cac9ccd3c1c9c8a3ff0000",
+    "rom_offset": 2386147
+  },
+  {
+    "native_id": 234,
+    "species": "STANTLER",
+    "display": "STANTLER",
+    "source_line": 236,
+    "encoded": [
+      205,
+      206,
+      187,
+      200,
+      206,
+      198,
+      191,
+      204,
+      255
+    ],
+    "padded_hex": "cdcebbc8cec6bfccff0000",
+    "rom_offset": 2386158
+  },
+  {
+    "native_id": 235,
+    "species": "SMEARGLE",
+    "display": "SMEARGLE",
+    "source_line": 237,
+    "encoded": [
+      205,
+      199,
+      191,
+      187,
+      204,
+      193,
+      198,
+      191,
+      255
+    ],
+    "padded_hex": "cdc7bfbbccc1c6bfff0000",
+    "rom_offset": 2386169
+  },
+  {
+    "native_id": 236,
+    "species": "TYROGUE",
+    "display": "TYROGUE",
+    "source_line": 238,
+    "encoded": [
+      206,
+      211,
+      204,
+      201,
+      193,
+      207,
+      191,
+      255
+    ],
+    "padded_hex": "ced3ccc9c1cfbfff000000",
+    "rom_offset": 2386180
+  },
+  {
+    "native_id": 237,
+    "species": "HITMONTOP",
+    "display": "HITMONTOP",
+    "source_line": 239,
+    "encoded": [
+      194,
+      195,
+      206,
+      199,
+      201,
+      200,
+      206,
+      201,
+      202,
+      255
+    ],
+    "padded_hex": "c2c3cec7c9c8cec9caff00",
+    "rom_offset": 2386191
+  },
+  {
+    "native_id": 238,
+    "species": "SMOOCHUM",
+    "display": "SMOOCHUM",
+    "source_line": 240,
+    "encoded": [
+      205,
+      199,
+      201,
+      201,
+      189,
+      194,
+      207,
+      199,
+      255
+    ],
+    "padded_hex": "cdc7c9c9bdc2cfc7ff0000",
+    "rom_offset": 2386202
+  },
+  {
+    "native_id": 239,
+    "species": "ELEKID",
+    "display": "ELEKID",
+    "source_line": 241,
+    "encoded": [
+      191,
+      198,
+      191,
+      197,
+      195,
+      190,
+      255
+    ],
+    "padded_hex": "bfc6bfc5c3beff00000000",
+    "rom_offset": 2386213
+  },
+  {
+    "native_id": 240,
+    "species": "MAGBY",
+    "display": "MAGBY",
+    "source_line": 242,
+    "encoded": [
+      199,
+      187,
+      193,
+      188,
+      211,
+      255
+    ],
+    "padded_hex": "c7bbc1bcd3ff0000000000",
+    "rom_offset": 2386224
+  },
+  {
+    "native_id": 241,
+    "species": "MILTANK",
+    "display": "MILTANK",
+    "source_line": 243,
+    "encoded": [
+      199,
+      195,
+      198,
+      206,
+      187,
+      200,
+      197,
+      255
+    ],
+    "padded_hex": "c7c3c6cebbc8c5ff000000",
+    "rom_offset": 2386235
+  },
+  {
+    "native_id": 242,
+    "species": "BLISSEY",
+    "display": "BLISSEY",
+    "source_line": 244,
+    "encoded": [
+      188,
+      198,
+      195,
+      205,
+      205,
+      191,
+      211,
+      255
+    ],
+    "padded_hex": "bcc6c3cdcdbfd3ff000000",
+    "rom_offset": 2386246
+  },
+  {
+    "native_id": 243,
+    "species": "RAIKOU",
+    "display": "RAIKOU",
+    "source_line": 245,
+    "encoded": [
+      204,
+      187,
+      195,
+      197,
+      201,
+      207,
+      255
+    ],
+    "padded_hex": "ccbbc3c5c9cfff00000000",
+    "rom_offset": 2386257
+  },
+  {
+    "native_id": 244,
+    "species": "ENTEI",
+    "display": "ENTEI",
+    "source_line": 246,
+    "encoded": [
+      191,
+      200,
+      206,
+      191,
+      195,
+      255
+    ],
+    "padded_hex": "bfc8cebfc3ff0000000000",
+    "rom_offset": 2386268
+  },
+  {
+    "native_id": 245,
+    "species": "SUICUNE",
+    "display": "SUICUNE",
+    "source_line": 247,
+    "encoded": [
+      205,
+      207,
+      195,
+      189,
+      207,
+      200,
+      191,
+      255
+    ],
+    "padded_hex": "cdcfc3bdcfc8bfff000000",
+    "rom_offset": 2386279
+  },
+  {
+    "native_id": 246,
+    "species": "LARVITAR",
+    "display": "LARVITAR",
+    "source_line": 248,
+    "encoded": [
+      198,
+      187,
+      204,
+      208,
+      195,
+      206,
+      187,
+      204,
+      255
+    ],
+    "padded_hex": "c6bbccd0c3cebbccff0000",
+    "rom_offset": 2386290
+  },
+  {
+    "native_id": 247,
+    "species": "PUPITAR",
+    "display": "PUPITAR",
+    "source_line": 249,
+    "encoded": [
+      202,
+      207,
+      202,
+      195,
+      206,
+      187,
+      204,
+      255
+    ],
+    "padded_hex": "cacfcac3cebbccff000000",
+    "rom_offset": 2386301
+  },
+  {
+    "native_id": 248,
+    "species": "TYRANITAR",
+    "display": "TYRANITAR",
+    "source_line": 250,
+    "encoded": [
+      206,
+      211,
+      204,
+      187,
+      200,
+      195,
+      206,
+      187,
+      204,
+      255
+    ],
+    "padded_hex": "ced3ccbbc8c3cebbccff00",
+    "rom_offset": 2386312
+  },
+  {
+    "native_id": 249,
+    "species": "LUGIA",
+    "display": "LUGIA",
+    "source_line": 251,
+    "encoded": [
+      198,
+      207,
+      193,
+      195,
+      187,
+      255
+    ],
+    "padded_hex": "c6cfc1c3bbff0000000000",
+    "rom_offset": 2386323
+  },
+  {
+    "native_id": 250,
+    "species": "HO_OH",
+    "display": "HO-OH",
+    "source_line": 252,
+    "encoded": [
+      194,
+      201,
+      174,
+      201,
+      194,
+      255
+    ],
+    "padded_hex": "c2c9aec9c2ff0000000000",
+    "rom_offset": 2386334
+  },
+  {
+    "native_id": 251,
+    "species": "CELEBI",
+    "display": "CELEBI",
+    "source_line": 253,
+    "encoded": [
+      189,
+      191,
+      198,
+      191,
+      188,
+      195,
+      255
+    ],
+    "padded_hex": "bdbfc6bfbcc3ff00000000",
+    "rom_offset": 2386345
+  },
+  {
+    "native_id": 277,
+    "species": "TREECKO",
+    "display": "TREECKO",
+    "source_line": 279,
+    "encoded": [
+      206,
+      204,
+      191,
+      191,
+      189,
+      197,
+      201,
+      255
+    ],
+    "padded_hex": "ceccbfbfbdc5c9ff000000",
+    "rom_offset": 2386631
+  },
+  {
+    "native_id": 278,
+    "species": "GROVYLE",
+    "display": "GROVYLE",
+    "source_line": 280,
+    "encoded": [
+      193,
+      204,
+      201,
+      208,
+      211,
+      198,
+      191,
+      255
+    ],
+    "padded_hex": "c1ccc9d0d3c6bfff000000",
+    "rom_offset": 2386642
+  },
+  {
+    "native_id": 279,
+    "species": "SCEPTILE",
+    "display": "SCEPTILE",
+    "source_line": 281,
+    "encoded": [
+      205,
+      189,
+      191,
+      202,
+      206,
+      195,
+      198,
+      191,
+      255
+    ],
+    "padded_hex": "cdbdbfcacec3c6bfff0000",
+    "rom_offset": 2386653
+  },
+  {
+    "native_id": 280,
+    "species": "TORCHIC",
+    "display": "TORCHIC",
+    "source_line": 282,
+    "encoded": [
+      206,
+      201,
+      204,
+      189,
+      194,
+      195,
+      189,
+      255
+    ],
+    "padded_hex": "cec9ccbdc2c3bdff000000",
+    "rom_offset": 2386664
+  },
+  {
+    "native_id": 281,
+    "species": "COMBUSKEN",
+    "display": "COMBUSKEN",
+    "source_line": 283,
+    "encoded": [
+      189,
+      201,
+      199,
+      188,
+      207,
+      205,
+      197,
+      191,
+      200,
+      255
+    ],
+    "padded_hex": "bdc9c7bccfcdc5bfc8ff00",
+    "rom_offset": 2386675
+  },
+  {
+    "native_id": 282,
+    "species": "BLAZIKEN",
+    "display": "BLAZIKEN",
+    "source_line": 284,
+    "encoded": [
+      188,
+      198,
+      187,
+      212,
+      195,
+      197,
+      191,
+      200,
+      255
+    ],
+    "padded_hex": "bcc6bbd4c3c5bfc8ff0000",
+    "rom_offset": 2386686
+  },
+  {
+    "native_id": 283,
+    "species": "MUDKIP",
+    "display": "MUDKIP",
+    "source_line": 285,
+    "encoded": [
+      199,
+      207,
+      190,
+      197,
+      195,
+      202,
+      255
+    ],
+    "padded_hex": "c7cfbec5c3caff00000000",
+    "rom_offset": 2386697
+  },
+  {
+    "native_id": 284,
+    "species": "MARSHTOMP",
+    "display": "MARSHTOMP",
+    "source_line": 286,
+    "encoded": [
+      199,
+      187,
+      204,
+      205,
+      194,
+      206,
+      201,
+      199,
+      202,
+      255
+    ],
+    "padded_hex": "c7bbcccdc2cec9c7caff00",
+    "rom_offset": 2386708
+  },
+  {
+    "native_id": 285,
+    "species": "SWAMPERT",
+    "display": "SWAMPERT",
+    "source_line": 287,
+    "encoded": [
+      205,
+      209,
+      187,
+      199,
+      202,
+      191,
+      204,
+      206,
+      255
+    ],
+    "padded_hex": "cdd1bbc7cabfccceff0000",
+    "rom_offset": 2386719
+  },
+  {
+    "native_id": 286,
+    "species": "POOCHYENA",
+    "display": "POOCHYENA",
+    "source_line": 288,
+    "encoded": [
+      202,
+      201,
+      201,
+      189,
+      194,
+      211,
+      191,
+      200,
+      187,
+      255
+    ],
+    "padded_hex": "cac9c9bdc2d3bfc8bbff00",
+    "rom_offset": 2386730
+  },
+  {
+    "native_id": 287,
+    "species": "MIGHTYENA",
+    "display": "MIGHTYENA",
+    "source_line": 289,
+    "encoded": [
+      199,
+      195,
+      193,
+      194,
+      206,
+      211,
+      191,
+      200,
+      187,
+      255
+    ],
+    "padded_hex": "c7c3c1c2ced3bfc8bbff00",
+    "rom_offset": 2386741
+  },
+  {
+    "native_id": 288,
+    "species": "ZIGZAGOON",
+    "display": "ZIGZAGOON",
+    "source_line": 290,
+    "encoded": [
+      212,
+      195,
+      193,
+      212,
+      187,
+      193,
+      201,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "d4c3c1d4bbc1c9c9c8ff00",
+    "rom_offset": 2386752
+  },
+  {
+    "native_id": 289,
+    "species": "LINOONE",
+    "display": "LINOONE",
+    "source_line": 291,
+    "encoded": [
+      198,
+      195,
+      200,
+      201,
+      201,
+      200,
+      191,
+      255
+    ],
+    "padded_hex": "c6c3c8c9c9c8bfff000000",
+    "rom_offset": 2386763
+  },
+  {
+    "native_id": 290,
+    "species": "WURMPLE",
+    "display": "WURMPLE",
+    "source_line": 292,
+    "encoded": [
+      209,
+      207,
+      204,
+      199,
+      202,
+      198,
+      191,
+      255
+    ],
+    "padded_hex": "d1cfccc7cac6bfff000000",
+    "rom_offset": 2386774
+  },
+  {
+    "native_id": 291,
+    "species": "SILCOON",
+    "display": "SILCOON",
+    "source_line": 293,
+    "encoded": [
+      205,
+      195,
+      198,
+      189,
+      201,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "cdc3c6bdc9c9c8ff000000",
+    "rom_offset": 2386785
+  },
+  {
+    "native_id": 292,
+    "species": "BEAUTIFLY",
+    "display": "BEAUTIFLY",
+    "source_line": 294,
+    "encoded": [
+      188,
+      191,
+      187,
+      207,
+      206,
+      195,
+      192,
+      198,
+      211,
+      255
+    ],
+    "padded_hex": "bcbfbbcfcec3c0c6d3ff00",
+    "rom_offset": 2386796
+  },
+  {
+    "native_id": 293,
+    "species": "CASCOON",
+    "display": "CASCOON",
+    "source_line": 295,
+    "encoded": [
+      189,
+      187,
+      205,
+      189,
+      201,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "bdbbcdbdc9c9c8ff000000",
+    "rom_offset": 2386807
+  },
+  {
+    "native_id": 294,
+    "species": "DUSTOX",
+    "display": "DUSTOX",
+    "source_line": 296,
+    "encoded": [
+      190,
+      207,
+      205,
+      206,
+      201,
+      210,
+      255
+    ],
+    "padded_hex": "becfcdcec9d2ff00000000",
+    "rom_offset": 2386818
+  },
+  {
+    "native_id": 295,
+    "species": "LOTAD",
+    "display": "LOTAD",
+    "source_line": 297,
+    "encoded": [
+      198,
+      201,
+      206,
+      187,
+      190,
+      255
+    ],
+    "padded_hex": "c6c9cebbbeff0000000000",
+    "rom_offset": 2386829
+  },
+  {
+    "native_id": 296,
+    "species": "LOMBRE",
+    "display": "LOMBRE",
+    "source_line": 298,
+    "encoded": [
+      198,
+      201,
+      199,
+      188,
+      204,
+      191,
+      255
+    ],
+    "padded_hex": "c6c9c7bcccbfff00000000",
+    "rom_offset": 2386840
+  },
+  {
+    "native_id": 297,
+    "species": "LUDICOLO",
+    "display": "LUDICOLO",
+    "source_line": 299,
+    "encoded": [
+      198,
+      207,
+      190,
+      195,
+      189,
+      201,
+      198,
+      201,
+      255
+    ],
+    "padded_hex": "c6cfbec3bdc9c6c9ff0000",
+    "rom_offset": 2386851
+  },
+  {
+    "native_id": 298,
+    "species": "SEEDOT",
+    "display": "SEEDOT",
+    "source_line": 300,
+    "encoded": [
+      205,
+      191,
+      191,
+      190,
+      201,
+      206,
+      255
+    ],
+    "padded_hex": "cdbfbfbec9ceff00000000",
+    "rom_offset": 2386862
+  },
+  {
+    "native_id": 299,
+    "species": "NUZLEAF",
+    "display": "NUZLEAF",
+    "source_line": 301,
+    "encoded": [
+      200,
+      207,
+      212,
+      198,
+      191,
+      187,
+      192,
+      255
+    ],
+    "padded_hex": "c8cfd4c6bfbbc0ff000000",
+    "rom_offset": 2386873
+  },
+  {
+    "native_id": 300,
+    "species": "SHIFTRY",
+    "display": "SHIFTRY",
+    "source_line": 302,
+    "encoded": [
+      205,
+      194,
+      195,
+      192,
+      206,
+      204,
+      211,
+      255
+    ],
+    "padded_hex": "cdc2c3c0ceccd3ff000000",
+    "rom_offset": 2386884
+  },
+  {
+    "native_id": 301,
+    "species": "NINCADA",
+    "display": "NINCADA",
+    "source_line": 303,
+    "encoded": [
+      200,
+      195,
+      200,
+      189,
+      187,
+      190,
+      187,
+      255
+    ],
+    "padded_hex": "c8c3c8bdbbbebbff000000",
+    "rom_offset": 2386895
+  },
+  {
+    "native_id": 302,
+    "species": "NINJASK",
+    "display": "NINJASK",
+    "source_line": 304,
+    "encoded": [
+      200,
+      195,
+      200,
+      196,
+      187,
+      205,
+      197,
+      255
+    ],
+    "padded_hex": "c8c3c8c4bbcdc5ff000000",
+    "rom_offset": 2386906
+  },
+  {
+    "native_id": 303,
+    "species": "SHEDINJA",
+    "display": "SHEDINJA",
+    "source_line": 305,
+    "encoded": [
+      205,
+      194,
+      191,
+      190,
+      195,
+      200,
+      196,
+      187,
+      255
+    ],
+    "padded_hex": "cdc2bfbec3c8c4bbff0000",
+    "rom_offset": 2386917
+  },
+  {
+    "native_id": 304,
+    "species": "TAILLOW",
+    "display": "TAILLOW",
+    "source_line": 306,
+    "encoded": [
+      206,
+      187,
+      195,
+      198,
+      198,
+      201,
+      209,
+      255
+    ],
+    "padded_hex": "cebbc3c6c6c9d1ff000000",
+    "rom_offset": 2386928
+  },
+  {
+    "native_id": 305,
+    "species": "SWELLOW",
+    "display": "SWELLOW",
+    "source_line": 307,
+    "encoded": [
+      205,
+      209,
+      191,
+      198,
+      198,
+      201,
+      209,
+      255
+    ],
+    "padded_hex": "cdd1bfc6c6c9d1ff000000",
+    "rom_offset": 2386939
+  },
+  {
+    "native_id": 306,
+    "species": "SHROOMISH",
+    "display": "SHROOMISH",
+    "source_line": 308,
+    "encoded": [
+      205,
+      194,
+      204,
+      201,
+      201,
+      199,
+      195,
+      205,
+      194,
+      255
+    ],
+    "padded_hex": "cdc2ccc9c9c7c3cdc2ff00",
+    "rom_offset": 2386950
+  },
+  {
+    "native_id": 307,
+    "species": "BRELOOM",
+    "display": "BRELOOM",
+    "source_line": 309,
+    "encoded": [
+      188,
+      204,
+      191,
+      198,
+      201,
+      201,
+      199,
+      255
+    ],
+    "padded_hex": "bcccbfc6c9c9c7ff000000",
+    "rom_offset": 2386961
+  },
+  {
+    "native_id": 308,
+    "species": "SPINDA",
+    "display": "SPINDA",
+    "source_line": 310,
+    "encoded": [
+      205,
+      202,
+      195,
+      200,
+      190,
+      187,
+      255
+    ],
+    "padded_hex": "cdcac3c8bebbff00000000",
+    "rom_offset": 2386972
+  },
+  {
+    "native_id": 309,
+    "species": "WINGULL",
+    "display": "WINGULL",
+    "source_line": 311,
+    "encoded": [
+      209,
+      195,
+      200,
+      193,
+      207,
+      198,
+      198,
+      255
+    ],
+    "padded_hex": "d1c3c8c1cfc6c6ff000000",
+    "rom_offset": 2386983
+  },
+  {
+    "native_id": 310,
+    "species": "PELIPPER",
+    "display": "PELIPPER",
+    "source_line": 312,
+    "encoded": [
+      202,
+      191,
+      198,
+      195,
+      202,
+      202,
+      191,
+      204,
+      255
+    ],
+    "padded_hex": "cabfc6c3cacabfccff0000",
+    "rom_offset": 2386994
+  },
+  {
+    "native_id": 311,
+    "species": "SURSKIT",
+    "display": "SURSKIT",
+    "source_line": 313,
+    "encoded": [
+      205,
+      207,
+      204,
+      205,
+      197,
+      195,
+      206,
+      255
+    ],
+    "padded_hex": "cdcfcccdc5c3ceff000000",
+    "rom_offset": 2387005
+  },
+  {
+    "native_id": 312,
+    "species": "MASQUERAIN",
+    "display": "MASQUERAIN",
+    "source_line": 314,
+    "encoded": [
+      199,
+      187,
+      205,
+      203,
+      207,
+      191,
+      204,
+      187,
+      195,
+      200,
+      255
+    ],
+    "padded_hex": "c7bbcdcbcfbfccbbc3c8ff",
+    "rom_offset": 2387016
+  },
+  {
+    "native_id": 313,
+    "species": "WAILMER",
+    "display": "WAILMER",
+    "source_line": 315,
+    "encoded": [
+      209,
+      187,
+      195,
+      198,
+      199,
+      191,
+      204,
+      255
+    ],
+    "padded_hex": "d1bbc3c6c7bfccff000000",
+    "rom_offset": 2387027
+  },
+  {
+    "native_id": 314,
+    "species": "WAILORD",
+    "display": "WAILORD",
+    "source_line": 316,
+    "encoded": [
+      209,
+      187,
+      195,
+      198,
+      201,
+      204,
+      190,
+      255
+    ],
+    "padded_hex": "d1bbc3c6c9ccbeff000000",
+    "rom_offset": 2387038
+  },
+  {
+    "native_id": 315,
+    "species": "SKITTY",
+    "display": "SKITTY",
+    "source_line": 317,
+    "encoded": [
+      205,
+      197,
+      195,
+      206,
+      206,
+      211,
+      255
+    ],
+    "padded_hex": "cdc5c3ceced3ff00000000",
+    "rom_offset": 2387049
+  },
+  {
+    "native_id": 316,
+    "species": "DELCATTY",
+    "display": "DELCATTY",
+    "source_line": 318,
+    "encoded": [
+      190,
+      191,
+      198,
+      189,
+      187,
+      206,
+      206,
+      211,
+      255
+    ],
+    "padded_hex": "bebfc6bdbbceced3ff0000",
+    "rom_offset": 2387060
+  },
+  {
+    "native_id": 317,
+    "species": "KECLEON",
+    "display": "KECLEON",
+    "source_line": 319,
+    "encoded": [
+      197,
+      191,
+      189,
+      198,
+      191,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "c5bfbdc6bfc9c8ff000000",
+    "rom_offset": 2387071
+  },
+  {
+    "native_id": 318,
+    "species": "BALTOY",
+    "display": "BALTOY",
+    "source_line": 320,
+    "encoded": [
+      188,
+      187,
+      198,
+      206,
+      201,
+      211,
+      255
+    ],
+    "padded_hex": "bcbbc6cec9d3ff00000000",
+    "rom_offset": 2387082
+  },
+  {
+    "native_id": 319,
+    "species": "CLAYDOL",
+    "display": "CLAYDOL",
+    "source_line": 321,
+    "encoded": [
+      189,
+      198,
+      187,
+      211,
+      190,
+      201,
+      198,
+      255
+    ],
+    "padded_hex": "bdc6bbd3bec9c6ff000000",
+    "rom_offset": 2387093
+  },
+  {
+    "native_id": 320,
+    "species": "NOSEPASS",
+    "display": "NOSEPASS",
+    "source_line": 322,
+    "encoded": [
+      200,
+      201,
+      205,
+      191,
+      202,
+      187,
+      205,
+      205,
+      255
+    ],
+    "padded_hex": "c8c9cdbfcabbcdcdff0000",
+    "rom_offset": 2387104
+  },
+  {
+    "native_id": 321,
+    "species": "TORKOAL",
+    "display": "TORKOAL",
+    "source_line": 323,
+    "encoded": [
+      206,
+      201,
+      204,
+      197,
+      201,
+      187,
+      198,
+      255
+    ],
+    "padded_hex": "cec9ccc5c9bbc6ff000000",
+    "rom_offset": 2387115
+  },
+  {
+    "native_id": 322,
+    "species": "SABLEYE",
+    "display": "SABLEYE",
+    "source_line": 324,
+    "encoded": [
+      205,
+      187,
+      188,
+      198,
+      191,
+      211,
+      191,
+      255
+    ],
+    "padded_hex": "cdbbbcc6bfd3bfff000000",
+    "rom_offset": 2387126
+  },
+  {
+    "native_id": 323,
+    "species": "BARBOACH",
+    "display": "BARBOACH",
+    "source_line": 325,
+    "encoded": [
+      188,
+      187,
+      204,
+      188,
+      201,
+      187,
+      189,
+      194,
+      255
+    ],
+    "padded_hex": "bcbbccbcc9bbbdc2ff0000",
+    "rom_offset": 2387137
+  },
+  {
+    "native_id": 324,
+    "species": "WHISCASH",
+    "display": "WHISCASH",
+    "source_line": 326,
+    "encoded": [
+      209,
+      194,
+      195,
+      205,
+      189,
+      187,
+      205,
+      194,
+      255
+    ],
+    "padded_hex": "d1c2c3cdbdbbcdc2ff0000",
+    "rom_offset": 2387148
+  },
+  {
+    "native_id": 325,
+    "species": "LUVDISC",
+    "display": "LUVDISC",
+    "source_line": 327,
+    "encoded": [
+      198,
+      207,
+      208,
+      190,
+      195,
+      205,
+      189,
+      255
+    ],
+    "padded_hex": "c6cfd0bec3cdbdff000000",
+    "rom_offset": 2387159
+  },
+  {
+    "native_id": 326,
+    "species": "CORPHISH",
+    "display": "CORPHISH",
+    "source_line": 328,
+    "encoded": [
+      189,
+      201,
+      204,
+      202,
+      194,
+      195,
+      205,
+      194,
+      255
+    ],
+    "padded_hex": "bdc9cccac2c3cdc2ff0000",
+    "rom_offset": 2387170
+  },
+  {
+    "native_id": 327,
+    "species": "CRAWDAUNT",
+    "display": "CRAWDAUNT",
+    "source_line": 329,
+    "encoded": [
+      189,
+      204,
+      187,
+      209,
+      190,
+      187,
+      207,
+      200,
+      206,
+      255
+    ],
+    "padded_hex": "bdccbbd1bebbcfc8ceff00",
+    "rom_offset": 2387181
+  },
+  {
+    "native_id": 328,
+    "species": "FEEBAS",
+    "display": "FEEBAS",
+    "source_line": 330,
+    "encoded": [
+      192,
+      191,
+      191,
+      188,
+      187,
+      205,
+      255
+    ],
+    "padded_hex": "c0bfbfbcbbcdff00000000",
+    "rom_offset": 2387192
+  },
+  {
+    "native_id": 329,
+    "species": "MILOTIC",
+    "display": "MILOTIC",
+    "source_line": 331,
+    "encoded": [
+      199,
+      195,
+      198,
+      201,
+      206,
+      195,
+      189,
+      255
+    ],
+    "padded_hex": "c7c3c6c9cec3bdff000000",
+    "rom_offset": 2387203
+  },
+  {
+    "native_id": 330,
+    "species": "CARVANHA",
+    "display": "CARVANHA",
+    "source_line": 332,
+    "encoded": [
+      189,
+      187,
+      204,
+      208,
+      187,
+      200,
+      194,
+      187,
+      255
+    ],
+    "padded_hex": "bdbbccd0bbc8c2bbff0000",
+    "rom_offset": 2387214
+  },
+  {
+    "native_id": 331,
+    "species": "SHARPEDO",
+    "display": "SHARPEDO",
+    "source_line": 333,
+    "encoded": [
+      205,
+      194,
+      187,
+      204,
+      202,
+      191,
+      190,
+      201,
+      255
+    ],
+    "padded_hex": "cdc2bbcccabfbec9ff0000",
+    "rom_offset": 2387225
+  },
+  {
+    "native_id": 332,
+    "species": "TRAPINCH",
+    "display": "TRAPINCH",
+    "source_line": 334,
+    "encoded": [
+      206,
+      204,
+      187,
+      202,
+      195,
+      200,
+      189,
+      194,
+      255
+    ],
+    "padded_hex": "ceccbbcac3c8bdc2ff0000",
+    "rom_offset": 2387236
+  },
+  {
+    "native_id": 333,
+    "species": "VIBRAVA",
+    "display": "VIBRAVA",
+    "source_line": 335,
+    "encoded": [
+      208,
+      195,
+      188,
+      204,
+      187,
+      208,
+      187,
+      255
+    ],
+    "padded_hex": "d0c3bcccbbd0bbff000000",
+    "rom_offset": 2387247
+  },
+  {
+    "native_id": 334,
+    "species": "FLYGON",
+    "display": "FLYGON",
+    "source_line": 336,
+    "encoded": [
+      192,
+      198,
+      211,
+      193,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "c0c6d3c1c9c8ff00000000",
+    "rom_offset": 2387258
+  },
+  {
+    "native_id": 335,
+    "species": "MAKUHITA",
+    "display": "MAKUHITA",
+    "source_line": 337,
+    "encoded": [
+      199,
+      187,
+      197,
+      207,
+      194,
+      195,
+      206,
+      187,
+      255
+    ],
+    "padded_hex": "c7bbc5cfc2c3cebbff0000",
+    "rom_offset": 2387269
+  },
+  {
+    "native_id": 336,
+    "species": "HARIYAMA",
+    "display": "HARIYAMA",
+    "source_line": 338,
+    "encoded": [
+      194,
+      187,
+      204,
+      195,
+      211,
+      187,
+      199,
+      187,
+      255
+    ],
+    "padded_hex": "c2bbccc3d3bbc7bbff0000",
+    "rom_offset": 2387280
+  },
+  {
+    "native_id": 337,
+    "species": "ELECTRIKE",
+    "display": "ELECTRIKE",
+    "source_line": 339,
+    "encoded": [
+      191,
+      198,
+      191,
+      189,
+      206,
+      204,
+      195,
+      197,
+      191,
+      255
+    ],
+    "padded_hex": "bfc6bfbdceccc3c5bfff00",
+    "rom_offset": 2387291
+  },
+  {
+    "native_id": 338,
+    "species": "MANECTRIC",
+    "display": "MANECTRIC",
+    "source_line": 340,
+    "encoded": [
+      199,
+      187,
+      200,
+      191,
+      189,
+      206,
+      204,
+      195,
+      189,
+      255
+    ],
+    "padded_hex": "c7bbc8bfbdceccc3bdff00",
+    "rom_offset": 2387302
+  },
+  {
+    "native_id": 339,
+    "species": "NUMEL",
+    "display": "NUMEL",
+    "source_line": 341,
+    "encoded": [
+      200,
+      207,
+      199,
+      191,
+      198,
+      255
+    ],
+    "padded_hex": "c8cfc7bfc6ff0000000000",
+    "rom_offset": 2387313
+  },
+  {
+    "native_id": 340,
+    "species": "CAMERUPT",
+    "display": "CAMERUPT",
+    "source_line": 342,
+    "encoded": [
+      189,
+      187,
+      199,
+      191,
+      204,
+      207,
+      202,
+      206,
+      255
+    ],
+    "padded_hex": "bdbbc7bfcccfcaceff0000",
+    "rom_offset": 2387324
+  },
+  {
+    "native_id": 341,
+    "species": "SPHEAL",
+    "display": "SPHEAL",
+    "source_line": 343,
+    "encoded": [
+      205,
+      202,
+      194,
+      191,
+      187,
+      198,
+      255
+    ],
+    "padded_hex": "cdcac2bfbbc6ff00000000",
+    "rom_offset": 2387335
+  },
+  {
+    "native_id": 342,
+    "species": "SEALEO",
+    "display": "SEALEO",
+    "source_line": 344,
+    "encoded": [
+      205,
+      191,
+      187,
+      198,
+      191,
+      201,
+      255
+    ],
+    "padded_hex": "cdbfbbc6bfc9ff00000000",
+    "rom_offset": 2387346
+  },
+  {
+    "native_id": 343,
+    "species": "WALREIN",
+    "display": "WALREIN",
+    "source_line": 345,
+    "encoded": [
+      209,
+      187,
+      198,
+      204,
+      191,
+      195,
+      200,
+      255
+    ],
+    "padded_hex": "d1bbc6ccbfc3c8ff000000",
+    "rom_offset": 2387357
+  },
+  {
+    "native_id": 344,
+    "species": "CACNEA",
+    "display": "CACNEA",
+    "source_line": 346,
+    "encoded": [
+      189,
+      187,
+      189,
+      200,
+      191,
+      187,
+      255
+    ],
+    "padded_hex": "bdbbbdc8bfbbff00000000",
+    "rom_offset": 2387368
+  },
+  {
+    "native_id": 345,
+    "species": "CACTURNE",
+    "display": "CACTURNE",
+    "source_line": 347,
+    "encoded": [
+      189,
+      187,
+      189,
+      206,
+      207,
+      204,
+      200,
+      191,
+      255
+    ],
+    "padded_hex": "bdbbbdcecfccc8bfff0000",
+    "rom_offset": 2387379
+  },
+  {
+    "native_id": 346,
+    "species": "SNORUNT",
+    "display": "SNORUNT",
+    "source_line": 348,
+    "encoded": [
+      205,
+      200,
+      201,
+      204,
+      207,
+      200,
+      206,
+      255
+    ],
+    "padded_hex": "cdc8c9cccfc8ceff000000",
+    "rom_offset": 2387390
+  },
+  {
+    "native_id": 347,
+    "species": "GLALIE",
+    "display": "GLALIE",
+    "source_line": 349,
+    "encoded": [
+      193,
+      198,
+      187,
+      198,
+      195,
+      191,
+      255
+    ],
+    "padded_hex": "c1c6bbc6c3bfff00000000",
+    "rom_offset": 2387401
+  },
+  {
+    "native_id": 348,
+    "species": "LUNATONE",
+    "display": "LUNATONE",
+    "source_line": 350,
+    "encoded": [
+      198,
+      207,
+      200,
+      187,
+      206,
+      201,
+      200,
+      191,
+      255
+    ],
+    "padded_hex": "c6cfc8bbcec9c8bfff0000",
+    "rom_offset": 2387412
+  },
+  {
+    "native_id": 349,
+    "species": "SOLROCK",
+    "display": "SOLROCK",
+    "source_line": 351,
+    "encoded": [
+      205,
+      201,
+      198,
+      204,
+      201,
+      189,
+      197,
+      255
+    ],
+    "padded_hex": "cdc9c6ccc9bdc5ff000000",
+    "rom_offset": 2387423
+  },
+  {
+    "native_id": 350,
+    "species": "AZURILL",
+    "display": "AZURILL",
+    "source_line": 352,
+    "encoded": [
+      187,
+      212,
+      207,
+      204,
+      195,
+      198,
+      198,
+      255
+    ],
+    "padded_hex": "bbd4cfccc3c6c6ff000000",
+    "rom_offset": 2387434
+  },
+  {
+    "native_id": 351,
+    "species": "SPOINK",
+    "display": "SPOINK",
+    "source_line": 353,
+    "encoded": [
+      205,
+      202,
+      201,
+      195,
+      200,
+      197,
+      255
+    ],
+    "padded_hex": "cdcac9c3c8c5ff00000000",
+    "rom_offset": 2387445
+  },
+  {
+    "native_id": 352,
+    "species": "GRUMPIG",
+    "display": "GRUMPIG",
+    "source_line": 354,
+    "encoded": [
+      193,
+      204,
+      207,
+      199,
+      202,
+      195,
+      193,
+      255
+    ],
+    "padded_hex": "c1cccfc7cac3c1ff000000",
+    "rom_offset": 2387456
+  },
+  {
+    "native_id": 353,
+    "species": "PLUSLE",
+    "display": "PLUSLE",
+    "source_line": 355,
+    "encoded": [
+      202,
+      198,
+      207,
+      205,
+      198,
+      191,
+      255
+    ],
+    "padded_hex": "cac6cfcdc6bfff00000000",
+    "rom_offset": 2387467
+  },
+  {
+    "native_id": 354,
+    "species": "MINUN",
+    "display": "MINUN",
+    "source_line": 356,
+    "encoded": [
+      199,
+      195,
+      200,
+      207,
+      200,
+      255
+    ],
+    "padded_hex": "c7c3c8cfc8ff0000000000",
+    "rom_offset": 2387478
+  },
+  {
+    "native_id": 355,
+    "species": "MAWILE",
+    "display": "MAWILE",
+    "source_line": 357,
+    "encoded": [
+      199,
+      187,
+      209,
+      195,
+      198,
+      191,
+      255
+    ],
+    "padded_hex": "c7bbd1c3c6bfff00000000",
+    "rom_offset": 2387489
+  },
+  {
+    "native_id": 356,
+    "species": "MEDITITE",
+    "display": "MEDITITE",
+    "source_line": 358,
+    "encoded": [
+      199,
+      191,
+      190,
+      195,
+      206,
+      195,
+      206,
+      191,
+      255
+    ],
+    "padded_hex": "c7bfbec3cec3cebfff0000",
+    "rom_offset": 2387500
+  },
+  {
+    "native_id": 357,
+    "species": "MEDICHAM",
+    "display": "MEDICHAM",
+    "source_line": 359,
+    "encoded": [
+      199,
+      191,
+      190,
+      195,
+      189,
+      194,
+      187,
+      199,
+      255
+    ],
+    "padded_hex": "c7bfbec3bdc2bbc7ff0000",
+    "rom_offset": 2387511
+  },
+  {
+    "native_id": 358,
+    "species": "SWABLU",
+    "display": "SWABLU",
+    "source_line": 360,
+    "encoded": [
+      205,
+      209,
+      187,
+      188,
+      198,
+      207,
+      255
+    ],
+    "padded_hex": "cdd1bbbcc6cfff00000000",
+    "rom_offset": 2387522
+  },
+  {
+    "native_id": 359,
+    "species": "ALTARIA",
+    "display": "ALTARIA",
+    "source_line": 361,
+    "encoded": [
+      187,
+      198,
+      206,
+      187,
+      204,
+      195,
+      187,
+      255
+    ],
+    "padded_hex": "bbc6cebbccc3bbff000000",
+    "rom_offset": 2387533
+  },
+  {
+    "native_id": 360,
+    "species": "WYNAUT",
+    "display": "WYNAUT",
+    "source_line": 362,
+    "encoded": [
+      209,
+      211,
+      200,
+      187,
+      207,
+      206,
+      255
+    ],
+    "padded_hex": "d1d3c8bbcfceff00000000",
+    "rom_offset": 2387544
+  },
+  {
+    "native_id": 361,
+    "species": "DUSKULL",
+    "display": "DUSKULL",
+    "source_line": 363,
+    "encoded": [
+      190,
+      207,
+      205,
+      197,
+      207,
+      198,
+      198,
+      255
+    ],
+    "padded_hex": "becfcdc5cfc6c6ff000000",
+    "rom_offset": 2387555
+  },
+  {
+    "native_id": 362,
+    "species": "DUSCLOPS",
+    "display": "DUSCLOPS",
+    "source_line": 364,
+    "encoded": [
+      190,
+      207,
+      205,
+      189,
+      198,
+      201,
+      202,
+      205,
+      255
+    ],
+    "padded_hex": "becfcdbdc6c9cacdff0000",
+    "rom_offset": 2387566
+  },
+  {
+    "native_id": 363,
+    "species": "ROSELIA",
+    "display": "ROSELIA",
+    "source_line": 365,
+    "encoded": [
+      204,
+      201,
+      205,
+      191,
+      198,
+      195,
+      187,
+      255
+    ],
+    "padded_hex": "ccc9cdbfc6c3bbff000000",
+    "rom_offset": 2387577
+  },
+  {
+    "native_id": 364,
+    "species": "SLAKOTH",
+    "display": "SLAKOTH",
+    "source_line": 366,
+    "encoded": [
+      205,
+      198,
+      187,
+      197,
+      201,
+      206,
+      194,
+      255
+    ],
+    "padded_hex": "cdc6bbc5c9cec2ff000000",
+    "rom_offset": 2387588
+  },
+  {
+    "native_id": 365,
+    "species": "VIGOROTH",
+    "display": "VIGOROTH",
+    "source_line": 367,
+    "encoded": [
+      208,
+      195,
+      193,
+      201,
+      204,
+      201,
+      206,
+      194,
+      255
+    ],
+    "padded_hex": "d0c3c1c9ccc9cec2ff0000",
+    "rom_offset": 2387599
+  },
+  {
+    "native_id": 366,
+    "species": "SLAKING",
+    "display": "SLAKING",
+    "source_line": 368,
+    "encoded": [
+      205,
+      198,
+      187,
+      197,
+      195,
+      200,
+      193,
+      255
+    ],
+    "padded_hex": "cdc6bbc5c3c8c1ff000000",
+    "rom_offset": 2387610
+  },
+  {
+    "native_id": 367,
+    "species": "GULPIN",
+    "display": "GULPIN",
+    "source_line": 369,
+    "encoded": [
+      193,
+      207,
+      198,
+      202,
+      195,
+      200,
+      255
+    ],
+    "padded_hex": "c1cfc6cac3c8ff00000000",
+    "rom_offset": 2387621
+  },
+  {
+    "native_id": 368,
+    "species": "SWALOT",
+    "display": "SWALOT",
+    "source_line": 370,
+    "encoded": [
+      205,
+      209,
+      187,
+      198,
+      201,
+      206,
+      255
+    ],
+    "padded_hex": "cdd1bbc6c9ceff00000000",
+    "rom_offset": 2387632
+  },
+  {
+    "native_id": 369,
+    "species": "TROPIUS",
+    "display": "TROPIUS",
+    "source_line": 371,
+    "encoded": [
+      206,
+      204,
+      201,
+      202,
+      195,
+      207,
+      205,
+      255
+    ],
+    "padded_hex": "ceccc9cac3cfcdff000000",
+    "rom_offset": 2387643
+  },
+  {
+    "native_id": 370,
+    "species": "WHISMUR",
+    "display": "WHISMUR",
+    "source_line": 372,
+    "encoded": [
+      209,
+      194,
+      195,
+      205,
+      199,
+      207,
+      204,
+      255
+    ],
+    "padded_hex": "d1c2c3cdc7cfccff000000",
+    "rom_offset": 2387654
+  },
+  {
+    "native_id": 371,
+    "species": "LOUDRED",
+    "display": "LOUDRED",
+    "source_line": 373,
+    "encoded": [
+      198,
+      201,
+      207,
+      190,
+      204,
+      191,
+      190,
+      255
+    ],
+    "padded_hex": "c6c9cfbeccbfbeff000000",
+    "rom_offset": 2387665
+  },
+  {
+    "native_id": 372,
+    "species": "EXPLOUD",
+    "display": "EXPLOUD",
+    "source_line": 374,
+    "encoded": [
+      191,
+      210,
+      202,
+      198,
+      201,
+      207,
+      190,
+      255
+    ],
+    "padded_hex": "bfd2cac6c9cfbeff000000",
+    "rom_offset": 2387676
+  },
+  {
+    "native_id": 373,
+    "species": "CLAMPERL",
+    "display": "CLAMPERL",
+    "source_line": 375,
+    "encoded": [
+      189,
+      198,
+      187,
+      199,
+      202,
+      191,
+      204,
+      198,
+      255
+    ],
+    "padded_hex": "bdc6bbc7cabfccc6ff0000",
+    "rom_offset": 2387687
+  },
+  {
+    "native_id": 374,
+    "species": "HUNTAIL",
+    "display": "HUNTAIL",
+    "source_line": 376,
+    "encoded": [
+      194,
+      207,
+      200,
+      206,
+      187,
+      195,
+      198,
+      255
+    ],
+    "padded_hex": "c2cfc8cebbc3c6ff000000",
+    "rom_offset": 2387698
+  },
+  {
+    "native_id": 375,
+    "species": "GOREBYSS",
+    "display": "GOREBYSS",
+    "source_line": 377,
+    "encoded": [
+      193,
+      201,
+      204,
+      191,
+      188,
+      211,
+      205,
+      205,
+      255
+    ],
+    "padded_hex": "c1c9ccbfbcd3cdcdff0000",
+    "rom_offset": 2387709
+  },
+  {
+    "native_id": 376,
+    "species": "ABSOL",
+    "display": "ABSOL",
+    "source_line": 378,
+    "encoded": [
+      187,
+      188,
+      205,
+      201,
+      198,
+      255
+    ],
+    "padded_hex": "bbbccdc9c6ff0000000000",
+    "rom_offset": 2387720
+  },
+  {
+    "native_id": 377,
+    "species": "SHUPPET",
+    "display": "SHUPPET",
+    "source_line": 379,
+    "encoded": [
+      205,
+      194,
+      207,
+      202,
+      202,
+      191,
+      206,
+      255
+    ],
+    "padded_hex": "cdc2cfcacabfceff000000",
+    "rom_offset": 2387731
+  },
+  {
+    "native_id": 378,
+    "species": "BANETTE",
+    "display": "BANETTE",
+    "source_line": 380,
+    "encoded": [
+      188,
+      187,
+      200,
+      191,
+      206,
+      206,
+      191,
+      255
+    ],
+    "padded_hex": "bcbbc8bfcecebfff000000",
+    "rom_offset": 2387742
+  },
+  {
+    "native_id": 379,
+    "species": "SEVIPER",
+    "display": "SEVIPER",
+    "source_line": 381,
+    "encoded": [
+      205,
+      191,
+      208,
+      195,
+      202,
+      191,
+      204,
+      255
+    ],
+    "padded_hex": "cdbfd0c3cabfccff000000",
+    "rom_offset": 2387753
+  },
+  {
+    "native_id": 380,
+    "species": "ZANGOOSE",
+    "display": "ZANGOOSE",
+    "source_line": 382,
+    "encoded": [
+      212,
+      187,
+      200,
+      193,
+      201,
+      201,
+      205,
+      191,
+      255
+    ],
+    "padded_hex": "d4bbc8c1c9c9cdbfff0000",
+    "rom_offset": 2387764
+  },
+  {
+    "native_id": 381,
+    "species": "RELICANTH",
+    "display": "RELICANTH",
+    "source_line": 383,
+    "encoded": [
+      204,
+      191,
+      198,
+      195,
+      189,
+      187,
+      200,
+      206,
+      194,
+      255
+    ],
+    "padded_hex": "ccbfc6c3bdbbc8cec2ff00",
+    "rom_offset": 2387775
+  },
+  {
+    "native_id": 382,
+    "species": "ARON",
+    "display": "ARON",
+    "source_line": 384,
+    "encoded": [
+      187,
+      204,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "bbccc9c8ff000000000000",
+    "rom_offset": 2387786
+  },
+  {
+    "native_id": 383,
+    "species": "LAIRON",
+    "display": "LAIRON",
+    "source_line": 385,
+    "encoded": [
+      198,
+      187,
+      195,
+      204,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "c6bbc3ccc9c8ff00000000",
+    "rom_offset": 2387797
+  },
+  {
+    "native_id": 384,
+    "species": "AGGRON",
+    "display": "AGGRON",
+    "source_line": 386,
+    "encoded": [
+      187,
+      193,
+      193,
+      204,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "bbc1c1ccc9c8ff00000000",
+    "rom_offset": 2387808
+  },
+  {
+    "native_id": 385,
+    "species": "CASTFORM",
+    "display": "CASTFORM",
+    "source_line": 387,
+    "encoded": [
+      189,
+      187,
+      205,
+      206,
+      192,
+      201,
+      204,
+      199,
+      255
+    ],
+    "padded_hex": "bdbbcdcec0c9ccc7ff0000",
+    "rom_offset": 2387819
+  },
+  {
+    "native_id": 386,
+    "species": "VOLBEAT",
+    "display": "VOLBEAT",
+    "source_line": 388,
+    "encoded": [
+      208,
+      201,
+      198,
+      188,
+      191,
+      187,
+      206,
+      255
+    ],
+    "padded_hex": "d0c9c6bcbfbbceff000000",
+    "rom_offset": 2387830
+  },
+  {
+    "native_id": 387,
+    "species": "ILLUMISE",
+    "display": "ILLUMISE",
+    "source_line": 389,
+    "encoded": [
+      195,
+      198,
+      198,
+      207,
+      199,
+      195,
+      205,
+      191,
+      255
+    ],
+    "padded_hex": "c3c6c6cfc7c3cdbfff0000",
+    "rom_offset": 2387841
+  },
+  {
+    "native_id": 388,
+    "species": "LILEEP",
+    "display": "LILEEP",
+    "source_line": 390,
+    "encoded": [
+      198,
+      195,
+      198,
+      191,
+      191,
+      202,
+      255
+    ],
+    "padded_hex": "c6c3c6bfbfcaff00000000",
+    "rom_offset": 2387852
+  },
+  {
+    "native_id": 389,
+    "species": "CRADILY",
+    "display": "CRADILY",
+    "source_line": 391,
+    "encoded": [
+      189,
+      204,
+      187,
+      190,
+      195,
+      198,
+      211,
+      255
+    ],
+    "padded_hex": "bdccbbbec3c6d3ff000000",
+    "rom_offset": 2387863
+  },
+  {
+    "native_id": 390,
+    "species": "ANORITH",
+    "display": "ANORITH",
+    "source_line": 392,
+    "encoded": [
+      187,
+      200,
+      201,
+      204,
+      195,
+      206,
+      194,
+      255
+    ],
+    "padded_hex": "bbc8c9ccc3cec2ff000000",
+    "rom_offset": 2387874
+  },
+  {
+    "native_id": 391,
+    "species": "ARMALDO",
+    "display": "ARMALDO",
+    "source_line": 393,
+    "encoded": [
+      187,
+      204,
+      199,
+      187,
+      198,
+      190,
+      201,
+      255
+    ],
+    "padded_hex": "bbccc7bbc6bec9ff000000",
+    "rom_offset": 2387885
+  },
+  {
+    "native_id": 392,
+    "species": "RALTS",
+    "display": "RALTS",
+    "source_line": 394,
+    "encoded": [
+      204,
+      187,
+      198,
+      206,
+      205,
+      255
+    ],
+    "padded_hex": "ccbbc6cecdff0000000000",
+    "rom_offset": 2387896
+  },
+  {
+    "native_id": 393,
+    "species": "KIRLIA",
+    "display": "KIRLIA",
+    "source_line": 395,
+    "encoded": [
+      197,
+      195,
+      204,
+      198,
+      195,
+      187,
+      255
+    ],
+    "padded_hex": "c5c3ccc6c3bbff00000000",
+    "rom_offset": 2387907
+  },
+  {
+    "native_id": 394,
+    "species": "GARDEVOIR",
+    "display": "GARDEVOIR",
+    "source_line": 396,
+    "encoded": [
+      193,
+      187,
+      204,
+      190,
+      191,
+      208,
+      201,
+      195,
+      204,
+      255
+    ],
+    "padded_hex": "c1bbccbebfd0c9c3ccff00",
+    "rom_offset": 2387918
+  },
+  {
+    "native_id": 395,
+    "species": "BAGON",
+    "display": "BAGON",
+    "source_line": 397,
+    "encoded": [
+      188,
+      187,
+      193,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "bcbbc1c9c8ff0000000000",
+    "rom_offset": 2387929
+  },
+  {
+    "native_id": 396,
+    "species": "SHELGON",
+    "display": "SHELGON",
+    "source_line": 398,
+    "encoded": [
+      205,
+      194,
+      191,
+      198,
+      193,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "cdc2bfc6c1c9c8ff000000",
+    "rom_offset": 2387940
+  },
+  {
+    "native_id": 397,
+    "species": "SALAMENCE",
+    "display": "SALAMENCE",
+    "source_line": 399,
+    "encoded": [
+      205,
+      187,
+      198,
+      187,
+      199,
+      191,
+      200,
+      189,
+      191,
+      255
+    ],
+    "padded_hex": "cdbbc6bbc7bfc8bdbfff00",
+    "rom_offset": 2387951
+  },
+  {
+    "native_id": 398,
+    "species": "BELDUM",
+    "display": "BELDUM",
+    "source_line": 400,
+    "encoded": [
+      188,
+      191,
+      198,
+      190,
+      207,
+      199,
+      255
+    ],
+    "padded_hex": "bcbfc6becfc7ff00000000",
+    "rom_offset": 2387962
+  },
+  {
+    "native_id": 399,
+    "species": "METANG",
+    "display": "METANG",
+    "source_line": 401,
+    "encoded": [
+      199,
+      191,
+      206,
+      187,
+      200,
+      193,
+      255
+    ],
+    "padded_hex": "c7bfcebbc8c1ff00000000",
+    "rom_offset": 2387973
+  },
+  {
+    "native_id": 400,
+    "species": "METAGROSS",
+    "display": "METAGROSS",
+    "source_line": 402,
+    "encoded": [
+      199,
+      191,
+      206,
+      187,
+      193,
+      204,
+      201,
+      205,
+      205,
+      255
+    ],
+    "padded_hex": "c7bfcebbc1ccc9cdcdff00",
+    "rom_offset": 2387984
+  },
+  {
+    "native_id": 401,
+    "species": "REGIROCK",
+    "display": "REGIROCK",
+    "source_line": 403,
+    "encoded": [
+      204,
+      191,
+      193,
+      195,
+      204,
+      201,
+      189,
+      197,
+      255
+    ],
+    "padded_hex": "ccbfc1c3ccc9bdc5ff0000",
+    "rom_offset": 2387995
+  },
+  {
+    "native_id": 402,
+    "species": "REGICE",
+    "display": "REGICE",
+    "source_line": 404,
+    "encoded": [
+      204,
+      191,
+      193,
+      195,
+      189,
+      191,
+      255
+    ],
+    "padded_hex": "ccbfc1c3bdbfff00000000",
+    "rom_offset": 2388006
+  },
+  {
+    "native_id": 403,
+    "species": "REGISTEEL",
+    "display": "REGISTEEL",
+    "source_line": 405,
+    "encoded": [
+      204,
+      191,
+      193,
+      195,
+      205,
+      206,
+      191,
+      191,
+      198,
+      255
+    ],
+    "padded_hex": "ccbfc1c3cdcebfbfc6ff00",
+    "rom_offset": 2388017
+  },
+  {
+    "native_id": 404,
+    "species": "KYOGRE",
+    "display": "KYOGRE",
+    "source_line": 406,
+    "encoded": [
+      197,
+      211,
+      201,
+      193,
+      204,
+      191,
+      255
+    ],
+    "padded_hex": "c5d3c9c1ccbfff00000000",
+    "rom_offset": 2388028
+  },
+  {
+    "native_id": 405,
+    "species": "GROUDON",
+    "display": "GROUDON",
+    "source_line": 407,
+    "encoded": [
+      193,
+      204,
+      201,
+      207,
+      190,
+      201,
+      200,
+      255
+    ],
+    "padded_hex": "c1ccc9cfbec9c8ff000000",
+    "rom_offset": 2388039
+  },
+  {
+    "native_id": 406,
+    "species": "RAYQUAZA",
+    "display": "RAYQUAZA",
+    "source_line": 408,
+    "encoded": [
+      204,
+      187,
+      211,
+      203,
+      207,
+      187,
+      212,
+      187,
+      255
+    ],
+    "padded_hex": "ccbbd3cbcfbbd4bbff0000",
+    "rom_offset": 2388050
+  },
+  {
+    "native_id": 407,
+    "species": "LATIAS",
+    "display": "LATIAS",
+    "source_line": 409,
+    "encoded": [
+      198,
+      187,
+      206,
+      195,
+      187,
+      205,
+      255
+    ],
+    "padded_hex": "c6bbcec3bbcdff00000000",
+    "rom_offset": 2388061
+  },
+  {
+    "native_id": 408,
+    "species": "LATIOS",
+    "display": "LATIOS",
+    "source_line": 410,
+    "encoded": [
+      198,
+      187,
+      206,
+      195,
+      201,
+      205,
+      255
+    ],
+    "padded_hex": "c6bbcec3c9cdff00000000",
+    "rom_offset": 2388072
+  },
+  {
+    "native_id": 409,
+    "species": "JIRACHI",
+    "display": "JIRACHI",
+    "source_line": 411,
+    "encoded": [
+      196,
+      195,
+      204,
+      187,
+      189,
+      194,
+      195,
+      255
+    ],
+    "padded_hex": "c4c3ccbbbdc2c3ff000000",
+    "rom_offset": 2388083
+  },
+  {
+    "native_id": 410,
+    "species": "DEOXYS",
+    "display": "DEOXYS",
+    "source_line": 412,
+    "encoded": [
+      190,
+      191,
+      201,
+      210,
+      211,
+      205,
+      255
+    ],
+    "padded_hex": "bebfc9d2d3cdff00000000",
+    "rom_offset": 2388094
+  },
+  {
+    "native_id": 411,
+    "species": "CHIMECHO",
+    "display": "CHIMECHO",
+    "source_line": 413,
+    "encoded": [
+      189,
+      194,
+      195,
+      199,
+      191,
+      189,
+      194,
+      201,
+      255
+    ],
+    "padded_hex": "bdc2c3c7bfbdc2c9ff0000",
+    "rom_offset": 2388105
+  }
+]

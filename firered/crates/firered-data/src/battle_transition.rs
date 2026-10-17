@@ -2077,6 +2077,14 @@ impl PokeballsTrailState {
         }
     }
 
+    /// Live field task: Random is consumed only by Main, after Init.
+    pub fn step_shared(&mut self, rng: &mut crate::encounters::EncounterRng) -> bool {
+        if self.body_frame == 1 {
+            self.first_side = rng.next(65536) as u8 & 1;
+        }
+        self.step()
+    }
+
     /// One frame of `Task_PokeballsTrail`; `true` once every ball is gone —
     /// `PokeballsTrail_End`'s own `!FieldEffectActiveListContains` check.
     pub fn step(&mut self) -> bool {
@@ -2780,5 +2788,29 @@ mod tests {
         // own bar by one tile.
         assert_eq!(t.balls()[0].x, 208, "six tile columns in");
         assert_eq!(t.balls()[0].black, Some((216, 240)));
+    }
+}
+
+#[cfg(test)]
+mod trail_random_rom_tests {
+    use super::*;
+    #[test]
+    fn shared_trail_draws_only_in_main_and_matches_original_spawn_records() {
+        let lines: Vec<_> = include_str!("../../../docs/regression-trail-random-rom/trace.csv").lines().skip(1).collect();
+        assert_eq!(lines.len(),1300);
+        for chunk in lines.chunks_exact(5) {
+            let rows: Vec<Vec<i64>> = chunk.iter().map(|l|l.split(',').map(|s|s.parse().unwrap()).collect()).collect();
+            let mut rng=crate::encounters::EncounterRng::from_native_state(rows[0][0] as u32);
+            let mut trail=PokeballsTrailState::new(0);
+            assert!(!trail.step_shared(&mut rng));
+            assert_eq!((rng.state(),rng.calls()),(rows[0][0] as u32,0),"Init has no draw");
+            assert!(!trail.step_shared(&mut rng));
+            assert_eq!((rng.state(),rng.calls()),(rows[0][1] as u32,1));
+            for (ball,row) in trail.balls().iter().zip(&rows) {
+                assert_eq!((ball.x,ball.y,ball.side,ball.delay),(row[4] as i32,row[5] as i32,row[6] as u8,row[7] as i32));
+            }
+            for _ in 0..100 {trail.step_shared(&mut rng);}
+            assert_eq!((rng.state(),rng.calls()),(rows[0][1] as u32,1),"End/crossing never repeat selection");
+        }
     }
 }

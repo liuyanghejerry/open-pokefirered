@@ -7,11 +7,13 @@ description = "FireRed/LeafGreen color demo app — showcases GBA-style 16-color
 [features]
 # TCP debug server (M356): closed-loop out-of-process driving for the
 # Python regression harness (scripts/). Native only.
-debug-server = ["dep:serde"]
+debug-server = []
 # Audio output (M512): plays the rendered SEs through cpal. Off by default —
 # the default build links no audio crate at all, and headless runs (tests,
 # the regression harness, screenshots) never open a device.
-audio = ["dep:cpal"]
+audio = ["dep:cpal", "audio-mixer"]
+# Portable PCM mixer; the web backend supplies its own output device.
+audio-mixer = []
 
 [dependencies]
 firered-data = { path = "../firered-data" }
@@ -25,7 +27,7 @@ log = "0.4"
 env_logger = "0.11"
 clap = { version = "4", features = ["derive"] }
 serde_json = { workspace = true }
-serde = { workspace = true, optional = true }
+serde = { workspace = true }
 cpal = { version = "0.15", optional = true }
 # std Instant panics on wasm32 ("time not implemented"); web_time is std's
 # type on native and performance.now() in the browser.

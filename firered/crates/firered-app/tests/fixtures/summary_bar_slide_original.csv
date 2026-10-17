@@ -1,0 +1,16 @@
+case,vblank,logical_hofs,bg0_hofs,bg1_hofs,bg2_hofs,hp_first_x,hp_last_x,exp_first_x,exp_last_x,hp_priority,bg1_priority,bg2_priority
+info_to_skills,0,0,0,0,0,172,236,156,236,1,2,0
+info_to_skills,1,60,0,0,-60,172,236,156,236,1,2,0
+info_to_skills,2,120,0,0,-120,172,236,156,236,1,2,0
+info_to_skills,3,180,0,0,-180,172,236,156,236,1,2,0
+info_to_skills,4,240,0,0,-240,172,236,156,236,1,2,0
+moves_to_skills,0,240,240,240,0,412,476,396,476,1,1,2
+moves_to_skills,1,180,-180,-180,0,352,416,336,416,1,1,2
+moves_to_skills,2,120,-120,-120,0,292,356,276,356,1,1,2
+moves_to_skills,3,60,-60,-60,0,232,296,216,296,1,1,2
+moves_to_skills,4,0,0,0,0,172,236,156,236,1,1,2
+skills_to_moves_hidden,0,0,0,0,0,172,236,156,236,2,2,0
+skills_to_moves_hidden,1,60,0,-60,0,292,356,276,356,2,2,0
+skills_to_moves_hidden,2,120,0,-120,0,352,356,336,356,2,2,0
+skills_to_moves_hidden,3,180,0,-180,0,352,356,336,356,2,2,0
+skills_to_moves_hidden,4,240,0,-240,0,352,356,336,356,2,2,0

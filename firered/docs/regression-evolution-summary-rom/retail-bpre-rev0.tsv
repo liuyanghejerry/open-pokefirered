@@ -1,0 +1,165 @@
+f=20238 set_level slot 0 lv 6 exp 135 -> 342 (species 4 stays 10, substruct 3, checksum 0915)
+f=20238 bag_item 68 x1 at 02025898
+f=20336 hold START 4 +90 -> lv=6 hp=20/20
+f=20370 hold DOWN 4 +30 -> lv=6 hp=20/20
+f=20494 hold A 4 +120 -> lv=6 hp=20/20
+f=20588 hold A 4 +90 -> lv=6 hp=20/20
+f=20892 hold A 4 +300 -> lv=6 hp=20/20
+f=20892 gTasks=03005090
+f=23198 delete-choice ready
+f=23199 entry=1 cb=080CE711 evo=22 learn=5
+f=23200 entry=2 cb=080CE711 evo=22 learn=5
+f=23201 entry=3 cb=080CE711 evo=22 learn=5
+f=23202 entry=4 cb=080CE711 evo=22 learn=5
+f=23203 entry=5 cb=080CE711 evo=22 learn=5
+f=23204 entry=6 cb=080CE711 evo=22 learn=5
+f=23205 entry=7 cb=080CE711 evo=22 learn=5
+f=23206 entry=8 cb=080CE711 evo=22 learn=5
+f=23207 entry=9 cb=080CE711 evo=22 learn=5
+f=23208 entry=10 cb=080CE711 evo=22 learn=5
+f=23209 entry=11 cb=080CE711 evo=22 learn=5
+f=23210 entry=12 cb=080CE711 evo=22 learn=5
+f=23211 entry=13 cb=080CE711 evo=22 learn=5
+f=23212 entry=14 cb=080CE711 evo=22 learn=5
+f=23213 entry=15 cb=080CE711 evo=22 learn=5
+f=23214 entry=16 cb=080CE711 evo=22 learn=5
+f=23215 entry=17 cb=080CE711 evo=22 learn=5
+f=23216 entry=18 cb=080CE711 evo=22 learn=5
+f=23217 entry=19 cb=080CE711 evo=22 learn=5
+f=23218 entry=20 cb=080CE711 evo=22 learn=5
+f=23219 entry=21 cb=080CE711 evo=22 learn=5
+f=23220 entry=22 cb=080CE711 evo=22 learn=5
+f=23221 entry=23 cb=08135C35 evo=22 learn=6 summary=02000010 setup=0 bg=0 sprite=0 strings=0 input=0
+f=23222 entry=24 cb=08135C35 evo=22 learn=6 summary=02000010 setup=1 bg=0 sprite=0 strings=0 input=0
+f=23223 entry=25 cb=08135C35 evo=22 learn=6 summary=02000010 setup=2 bg=0 sprite=0 strings=0 input=0
+f=23224 entry=26 cb=08135C35 evo=22 learn=6 summary=02000010 setup=3 bg=0 sprite=0 strings=0 input=0
+f=23225 entry=27 cb=08135C35 evo=22 learn=6 summary=02000010 setup=3 bg=1 sprite=0 strings=0 input=0
+f=23226 entry=28 cb=08135C35 evo=22 learn=6 summary=02000010 setup=3 bg=2 sprite=0 strings=0 input=0
+f=23227 entry=29 cb=08135C35 evo=22 learn=6 summary=02000010 setup=3 bg=3 sprite=0 strings=0 input=0
+f=23228 entry=30 cb=08135C35 evo=22 learn=6 summary=02000010 setup=3 bg=3 sprite=0 strings=0 input=0
+f=23229 entry=31 cb=08135C35 evo=22 learn=6 summary=02000010 setup=3 bg=4 sprite=0 strings=0 input=0
+f=23230 entry=32 cb=08135C35 evo=22 learn=6 summary=02000010 setup=3 bg=5 sprite=0 strings=0 input=0
+f=23231 entry=33 cb=08135C35 evo=22 learn=6 summary=02000010 setup=3 bg=6 sprite=0 strings=0 input=0
+f=23232 entry=34 cb=08135C35 evo=22 learn=6 summary=02000010 setup=3 bg=7 sprite=0 strings=0 input=0
+f=23233 entry=35 cb=08135C35 evo=22 learn=6 summary=02000010 setup=4 bg=7 sprite=0 strings=0 input=0
+f=23234 entry=36 cb=08135C35 evo=22 learn=6 summary=02000010 setup=4 bg=7 sprite=1 strings=0 input=0
+f=23235 entry=37 cb=08135C35 evo=22 learn=6 summary=02000010 setup=4 bg=7 sprite=2 strings=0 input=0
+f=23236 entry=38 cb=08135C35 evo=22 learn=6 summary=02000010 setup=4 bg=7 sprite=3 strings=0 input=0
+f=23237 entry=39 cb=08135C35 evo=22 learn=6 summary=02000010 setup=4 bg=7 sprite=4 strings=0 input=0
+f=23238 entry=40 cb=08135C35 evo=22 learn=6 summary=02000010 setup=4 bg=7 sprite=5 strings=0 input=0
+f=23239 entry=41 cb=08135C35 evo=22 learn=6 summary=02000010 setup=4 bg=7 sprite=6 strings=0 input=0
+f=23240 entry=42 cb=08135C35 evo=22 learn=6 summary=02000010 setup=4 bg=7 sprite=7 strings=0 input=0
+f=23241 entry=43 cb=08135C35 evo=22 learn=6 summary=02000010 setup=4 bg=7 sprite=8 strings=0 input=0
+f=23242 entry=44 cb=08135C35 evo=22 learn=6 summary=02000010 setup=4 bg=7 sprite=9 strings=0 input=0
+f=23243 entry=45 cb=08135C35 evo=22 learn=6 summary=02000010 setup=5 bg=7 sprite=9 strings=0 input=0
+f=23244 entry=46 cb=08135C35 evo=22 learn=6 summary=02000010 setup=6 bg=7 sprite=9 strings=0 input=0
+f=23245 entry=47 cb=08135C35 evo=22 learn=6 summary=02000010 setup=6 bg=7 sprite=9 strings=1 input=0
+f=23246 entry=48 cb=08135C35 evo=22 learn=6 summary=02000010 setup=6 bg=7 sprite=9 strings=2 input=0
+f=23247 entry=49 cb=08135C35 evo=22 learn=6 summary=02000010 setup=6 bg=7 sprite=9 strings=3 input=0
+f=23248 entry=50 cb=08135C35 evo=22 learn=6 summary=02000010 setup=7 bg=7 sprite=9 strings=0 input=0
+f=23249 entry=51 cb=08135C35 evo=22 learn=6 summary=02000010 setup=7 bg=7 sprite=9 strings=0 input=0
+f=23250 entry=52 cb=08135C35 evo=22 learn=6 summary=02000010 setup=7 bg=7 sprite=9 strings=0 input=0
+f=23251 entry=53 cb=08135C35 evo=22 learn=6 summary=02000010 setup=7 bg=7 sprite=9 strings=0 input=0
+f=23252 entry=54 cb=08135C35 evo=22 learn=6 summary=02000010 setup=7 bg=7 sprite=9 strings=0 input=0
+f=23253 entry=55 cb=08135C35 evo=22 learn=6 summary=02000010 setup=8 bg=7 sprite=9 strings=0 input=0
+f=23254 entry=56 cb=08135C35 evo=22 learn=6 summary=02000010 setup=8 bg=7 sprite=9 strings=0 input=0
+f=23255 entry=57 cb=08135C35 evo=22 learn=6 summary=02000010 setup=8 bg=7 sprite=9 strings=0 input=0
+f=23256 entry=58 cb=08135C35 evo=22 learn=6 summary=02000010 setup=8 bg=7 sprite=9 strings=0 input=0
+f=23257 entry=59 cb=08135C35 evo=22 learn=6 summary=02000010 setup=9 bg=7 sprite=9 strings=0 input=0
+f=23258 entry=60 cb=08135C35 evo=22 learn=6 summary=02000010 setup=9 bg=7 sprite=9 strings=0 input=0
+f=23259 entry=61 cb=08135C35 evo=22 learn=6 summary=02000010 setup=10 bg=7 sprite=9 strings=0 input=0
+f=23260 entry=62 cb=08135C35 evo=22 learn=6 summary=02000010 setup=11 bg=7 sprite=9 strings=0 input=0
+f=23261 entry=63 cb=08135C35 evo=22 learn=6 summary=02000010 setup=12 bg=7 sprite=9 strings=0 input=0
+f=23262 entry=64 cb=08135C35 evo=22 learn=6 summary=02000010 setup=12 bg=7 sprite=9 strings=0 input=0
+f=23263 entry=65 cb=08135C35 evo=22 learn=6 summary=02000010 setup=12 bg=7 sprite=9 strings=0 input=0
+f=23264 entry=66 cb=08135C35 evo=22 learn=6 summary=02000010 setup=13 bg=7 sprite=9 strings=0 input=0
+f=23265 entry=67 cb=08135C35 evo=22 learn=6 summary=02000010 setup=14 bg=7 sprite=9 strings=0 input=0
+f=23266 entry=68 cb=08135C35 evo=22 learn=6 summary=02000010 setup=15 bg=7 sprite=9 strings=0 input=0
+f=23267 entry=69 cb=08135C35 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=0
+f=23268 entry=70 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=0
+f=23269 entry=71 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23270 entry=72 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23271 entry=73 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23272 entry=74 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23273 entry=75 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23274 entry=76 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23275 entry=77 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23276 entry=78 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23277 entry=79 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23278 entry=80 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23279 entry=81 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23280 entry=82 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23281 entry=83 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23282 entry=84 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23283 entry=85 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23284 entry=86 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23285 entry=87 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23286 entry=88 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23287 entry=89 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23288 entry=90 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23289 entry=91 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23290 entry=92 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=1
+f=23291 entry=93 cb=08137EE9 evo=22 learn=6 summary=02000010 setup=16 bg=7 sprite=9 strings=0 input=2
+f=23305 refresh=1 input=3
+f=23306 refresh=2 input=3
+f=23307 refresh=3 input=3
+f=23308 refresh=4 input=3
+f=23309 refresh=5 input=3
+f=23310 refresh=6 input=3
+f=23311 refresh=7 input=3
+f=23312 refresh=8 input=3
+f=23313 refresh=9 input=3
+f=23314 refresh=10 input=3
+f=23315 refresh=11 input=4
+f=23316 refresh=12 input=2
+f=23320 return=1 cb=08137EE9 evo=22 learn=6 input=7
+f=23321 return=2 cb=08137EE9 evo=22 learn=6 input=7
+f=23322 return=3 cb=08137EE9 evo=22 learn=6 input=7
+f=23323 return=4 cb=08137EE9 evo=22 learn=6 input=7
+f=23324 return=5 cb=08137EE9 evo=22 learn=6 input=7
+f=23325 return=6 cb=08137EE9 evo=22 learn=6 input=7
+f=23326 return=7 cb=08137EE9 evo=22 learn=6 input=7
+f=23327 return=8 cb=08137EE9 evo=22 learn=6 input=7
+f=23328 return=9 cb=08137EE9 evo=22 learn=6 input=7
+f=23329 return=10 cb=08137EE9 evo=22 learn=6 input=7
+f=23330 return=11 cb=08137EE9 evo=22 learn=6 input=7
+f=23331 return=12 cb=08137EE9 evo=22 learn=6 input=7
+f=23332 return=13 cb=08137EE9 evo=22 learn=6 input=7
+f=23333 return=14 cb=08137EE9 evo=22 learn=6 input=7
+f=23334 return=15 cb=08137EE9 evo=22 learn=6 input=7
+f=23335 return=16 cb=08137EE9 evo=22 learn=6 input=7
+f=23336 return=17 cb=08137EE9 evo=22 learn=6 input=7
+f=23337 return=18 cb=08137EE9 evo=22 learn=6 input=7
+f=23338 return=19 cb=08137EE9 evo=22 learn=6 input=7
+f=23339 return=20 cb=08137EE9 evo=22 learn=6 input=7
+f=23340 return=21 cb=08137EE9 evo=22 learn=6 input=7
+f=23341 return=22 cb=08137EE9 evo=22 learn=6 input=7
+f=23342 return=23 cb=080CE0E9 evo=22 learn=6 input=7
+f=23343 return=24 cb=080CE0E9 evo=22 learn=6 input=7
+f=23344 return=25 cb=080CE0E9 evo=22 learn=6 input=7
+f=23345 return=26 cb=080CE0E9 evo=22 learn=6 input=7
+f=23346 return=27 cb=080CE0E9 evo=22 learn=6 input=7
+f=23347 return=28 cb=080CE711 evo=22 learn=6 input=7
+f=23348 return=29 cb=080CE711 evo=22 learn=6 input=7
+f=23349 return=30 cb=080CE711 evo=22 learn=6 input=7
+f=23350 return=31 cb=080CE711 evo=22 learn=6 input=7
+f=23351 return=32 cb=080CE711 evo=22 learn=6 input=7
+f=23352 return=33 cb=080CE711 evo=22 learn=6 input=7
+f=23353 return=34 cb=080CE711 evo=22 learn=6 input=7
+f=23354 return=35 cb=080CE711 evo=22 learn=6 input=7
+f=23355 return=36 cb=080CE711 evo=22 learn=6 input=7
+f=23356 return=37 cb=080CE711 evo=22 learn=6 input=7
+f=23357 return=38 cb=080CE711 evo=22 learn=6 input=7
+f=23358 return=39 cb=080CE711 evo=22 learn=6 input=7
+f=23359 return=40 cb=080CE711 evo=22 learn=6 input=7
+f=23360 return=41 cb=080CE711 evo=22 learn=6 input=7
+f=23361 return=42 cb=080CE711 evo=22 learn=6 input=7
+f=23362 return=43 cb=080CE711 evo=22 learn=6 input=7
+f=23363 return=44 cb=080CE711 evo=22 learn=6 input=7
+f=23364 return=45 cb=080CE711 evo=22 learn=6 input=7
+f=23365 return=46 cb=080CE711 evo=22 learn=6 input=7
+f=23366 return=47 cb=080CE711 evo=22 learn=6 input=7
+f=23367 return=48 cb=080CE711 evo=22 learn=6 input=7
+f=23368 return=49 cb=080CE711 evo=22 learn=6 input=7
+f=23369 return=50 cb=080CE711 evo=22 learn=7 input=7
+f=23369 move committed

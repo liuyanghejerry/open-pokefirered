@@ -1,0 +1,222 @@
+//! HELP integration with the portable callbacks and original scene owners.
+use super::*;
+use crate::help_content::{self as content, ProgressFacts};
+use crate::help_system::{Effect, Facts};
+
+include!("../../../../assets/recreation-help-system/center-map-ids.rs");
+
+impl FireRedGame {
+    pub(crate) fn debug_help_owner(&self) -> serde_json::Value {
+        let seen = self.help_startup_save.as_deref().map_or_else(
+            || self.has_flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO"),
+            |save| save.flags.iter().any(|flag| flag == "FLAG_SYS_SAW_HELP_SYSTEM_INTRO"));
+        serde_json::json!({"key":self.help_owner_key,"seen_intro_flag":seen,
+            "startup_save_loaded":self.help_save_globals_loaded,"startup_owner":self.help_startup_save.is_some()})
+    }
+    pub(crate) fn load_cold_help_save_globals_once(&mut self) {
+        if self.help_save_globals_loaded { return; }
+        let save = crate::storage::read_save().map(|raw| raw.and_then(|raw|
+            SaveState::from_json(&raw).map_err(|error| error.to_string())));
+        self.import_help_save_globals(save.as_ref());
+    }
+
+    pub(crate) fn import_help_save_globals(&mut self, save: Option<&Result<SaveState, String>>) {
+        self.help_save_globals_loaded = true;
+        self.help.save_status = match save { None => 0, Some(Ok(_)) => 1, Some(Err(_)) => 2 };
+        self.help_startup_save = save.and_then(|result| result.as_ref().ok()).map(|save| Box::new(save.clone()));
+        self.button_mode = self.help_startup_save.as_ref().map_or(0, |save| save.button_mode);
+    }
+
+    pub(crate) fn leave_help_startup_owner(&mut self) { self.help_startup_save = None; }
+
+    pub(crate) fn enable_help_for_current_playback(&mut self) {
+        // Recap callbacks retain HELP exclusion through the final palette
+        // reveal, including the interval after gQuestLogState returns to0.
+        self.help.enable(self.quest_log_playback.is_some());
+    }
+    /// The global hook runs after ReadKeys and before either game callback.
+    /// The normal owner consumes this sound frame; suspended callbacks still
+    /// execute MapMusicMain/SoundMain, but never advance RunTasks clocks.
+    pub(crate) fn process_help_callback(&mut self, input: &InputState) -> bool {
+        self.process_help_callback_with_play_time(input, true)
+    }
+
+    pub(crate) fn process_help_callback_with_play_time(&mut self, input: &InputState,
+        play_time_running: bool) -> bool {
+        let startup = self.help_startup_save.as_deref();
+        let caught_names = startup.map_or(&self.dex_caught, |save| &save.dex_caught);
+        let caught = self.pokedex.species_names().iter().skip(1).take(151)
+            .filter(|name| caught_names.contains(*name)).count() as u16;
+        let has_flag = |flag: &str| startup.map_or_else(|| self.has_flag(flag),
+            |save| save.flags.iter().any(|name| name == flag));
+        let has_map = startup.map_or_else(|| self.bag.count("TOWN_MAP") != 0,
+            |save| save.bag.count("TOWN_MAP") != 0);
+        let progress = ProgressFacts::from_flags(has_flag, has_map, caught);
+        let player_name = startup.map_or(&self.player_name, |save| &save.player_name);
+        let player: Vec<u8> = player_name.chars().filter_map(LatinFont::code_char)
+            .filter_map(|code| u8::try_from(code).ok())
+            .chain(std::iter::once(0xff)).collect();
+        let known_bill = has_flag("FLAG_SYS_NOT_SOMEONES_PC");
+        let saved_seen_intro = has_flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO");
+        self.help.renderer.set_vars(&player, known_bill,
+            content::common_text("gString_Bill").expect("HELP BILL label").encoded,
+            content::common_text("gString_Someone").expect("HELP SOMEONE label").encoded);
+        let facts = Facts { button_mode: self.button_mode, remote_link_players: 0,
+            suppress_volume_reduction: u8::from(self.sfx.help_volume_reduction_disabled()),
+            save_status: self.help.save_status,
+            saved_seen_intro, progress: &progress };
+        let effects = self.help.callback(input.pressed_mask(), repeated_keys(), &facts);
+        self.pending_help_effects.extend(effects);
+        let suspended = self.help.video_state != 0;
+        self.sfx.suspend_tasks(suspended);
+        if suspended { self.sfx.begin_suspended_frame(); }
+        else { self.sfx.begin_frame(); self.help_outer_sound_frame_started = true; }
+        self.apply_pending_help_effects();
+        if suspended {
+            // PlayTimeCounter_Update and VBlank remain outside CallCallbacks.
+            if play_time_running { self.tick_play_time(); }
+            self.sfx.finish_suspended_frame();
+            self.last_frame = Instant::now();
+        }
+        suspended
+    }
+
+    pub(crate) fn finish_outer_sound_frame_if_unconsumed(&mut self) {
+        if self.help_outer_sound_frame_started {
+            self.help_outer_sound_frame_started = false;
+            self.sfx.finish_frame();
+        }
+    }
+
+    pub(super) fn apply_pending_help_effects(&mut self) {
+        for effect in std::mem::take(&mut self.pending_help_effects) {
+            match effect {
+                Effect::StopSePlayer(player) => { self.sfx.stop_player(player); }
+                Effect::PlaySe(song) => { self.sfx.play(song); }
+                Effect::BgmVolume(volume) => self.sfx.set_bgm_volume(volume),
+                Effect::SetSeenIntroFlag => {
+                    let flag = "FLAG_SYS_SAW_HELP_SYSTEM_INTRO";
+                    self.set_flag(flag);
+                    if let Some(save) = &mut self.help_startup_save {
+                        if !save.flags.iter().any(|name| name == flag) { save.flags.push(flag.into()); }
+                    }
+                }
+                // The software renderer owns independent HELP tile/text
+                // state. Callback exclusion and the exact last underlay
+                // implement restoration of portable display ownership;
+                // these events are not a fabricated hardware register file.
+                Effect::SaveCallbacks | Effect::SaveMapTiles | Effect::SaveMapGpuRegs
+                | Effect::SaveMapTextColors | Effect::LoadHelpGraphics | Effect::EnableHelpDisplay
+                | Effect::RestoreMapTiles | Effect::FillPalettesWithHelpBackdrop
+                | Effect::RestoreMapTextColors | Effect::RestoreGpuRegs | Effect::RestoreCallbacks => {}
+            }
+        }
+    }
+
+    fn field_help_context(&self) -> u8 {
+        let name = self.map.name();
+        let center = CENTER_MAP_IDS.iter().any(|id| GameMap::name_of_map_id(id) == Some(name));
+        let indoors = matches!(GameMap::map_type(name), "MAP_TYPE_INDOOR" | "MAP_TYPE_SECRET_BASE");
+        content::map_context(name, self.surfing, indoors, center,
+            self.has_flag("FLAG_SYS_UNLOCKED_TANOBY_RUINS")) as u8
+    }
+
+    pub(super) fn set_help_context_for_map(&mut self) {
+        self.help.r_toggle_disabled = 0;
+        self.help.set_context(self.field_help_context());
+    }
+
+    /// Follow the current callback's context at the callback boundary, not
+    /// every ReadKeys poll. Explicit script context overrides survive until
+    /// a real scene/map transition or its explicit RestoreHelpContext.
+    pub(crate) fn refresh_help_context(&mut self) {
+        // HOF sets PC_MISC explicitly. ReturnToFieldLocal then sets the map
+        // context; RestoreHelpContext runs after the rebuilt selector's reply.
+        if self.native_mail_view.is_some() || self.native_party_bag_parent.is_some() || self.native_mailbox_field_owned() || self.teachy_tv.is_some() || self.hall_of_fame_pc.is_some() || self.pc_menu.as_ref().is_some_and(|pc| pc.hof_return_wait)
+            || self.pokedex_screen.is_some() || self.pokedex_return.is_some()
+            || self.trainer_card.is_some() || self.trainer_card_return.is_some()
+            || self.slot_machine_script_suspended() { return; }
+        let map_context = self.field_help_context();
+        let mut requested = map_context;
+        let mut key = format!("map:{}:{}", self.map.name(), self.surfing);
+        if self.new_game.is_some() || self.intro.is_some() { requested = 2; key = "new_game".into(); }
+        if let Some(battle) = &self.battle {
+            requested = if battle.safari { 26 } else if battle.trainer_id.is_some() { 24 } else { 23 };
+            key = format!("battle:{requested}");
+        }
+        if self.double_battle.is_some() { requested = 25; key = "battle:25".into(); }
+        if let Some(pc) = &self.pc_menu {
+            let bedroom = pc.kind == PcKind::Bedroom && !pc.nested;
+            requested = if let Some(context) = pc.storage.as_ref().and_then(|storage| storage.help_owner_context()) { context }
+                else if pc.summary { 6 }
+                else if pc.page == 1 || (pc.kind == PcKind::Field && !pc.selecting) { 28 }
+                else if pc.page == 2 { if bedroom { 33 } else { 29 } }
+                else if bedroom { 32 } else { 27 };
+            key = if requested == 3 { "naming".into() } else { format!("pc:{requested}") };
+        }
+        if let Some(menu) = &self.menu {
+            use crate::battle::MenuState;
+            let context = match menu.state {
+                MenuState::Root => None,
+                MenuState::Party | MenuState::MonMenu | MenuState::MailMenu { .. } | MenuState::ItemMenu { .. } => Some(5),
+                MenuState::MoveChoice if menu.move_choice_list.is_empty() => Some(5),
+                MenuState::Summary => Some(match menu.summary_page {
+                    crate::summary::Page::Info => 6,
+                    crate::summary::Page::Skills => 7,
+                    crate::summary::Page::Moves | crate::summary::Page::MovesInfo => 8,
+                }),
+                MenuState::Bag | MenuState::PartyItem => Some(9),
+                MenuState::Dex | MenuState::DexDetail | MenuState::DexArea | MenuState::DexCategory => Some(4),
+                MenuState::Player => Some(10),
+                MenuState::Option => Some(13),
+                // These item/field overlays do not call SetHelpContext in
+                // their original implementation; retain their caller.
+                MenuState::TownMap | MenuState::Fame | MenuState::MoveChoice => {
+                    key = format!("retained:{:?}", menu.state);
+                    None
+                },
+            };
+            if let Some(context) = context { requested = context; key = format!("menu:{context}"); }
+        }
+        let intro_naming = self.intro.as_ref().is_some_and(|intro| {
+            intro.name_entry.is_some()
+                && !matches!(intro.naming_transition, Some(IntroNamingTransition::Load { .. }))
+        });
+        let caught_naming = matches!(self.script_overlay.as_ref(),
+            Some(ScriptOverlay::Naming { entry: Some(_), .. }
+                | ScriptOverlay::CaughtNamingFadeIn { .. }
+                | ScriptOverlay::CaughtNamingPressedOk { .. }
+                | ScriptOverlay::CaughtPcMessage { .. }
+                | ScriptOverlay::CaughtNamingFadeStart { .. }
+                | ScriptOverlay::CaughtNamingFadeOut { .. }));
+        if self.name_entry.is_some() || intro_naming
+            || self.egg_hatch.as_ref().is_some_and(|hatch| hatch.name_entry.is_some())
+            || self.pc_menu.as_ref().is_some_and(|pc| pc.renaming.is_some())
+            || caught_naming {
+            requested = 3;
+            key = "naming".into();
+        }
+        if self.save_dialog.is_some() { requested = 12; key = "save".into(); }
+        if self.help_owner_key.as_deref() == Some(&key) { return; }
+        let previous = self.help_owner_key.replace(key.clone());
+        if previous.as_deref() == Some("menu:4") && key != "menu:4" {
+            self.sfx.bgm_volume_max_enable_help_system_reduction();
+        }
+        if key == "menu:4" && previous.as_deref() != Some("menu:4") {
+            self.sfx.set_bgm_volume_suppress_help_system_reduction(128);
+        }
+        if matches!(previous.as_deref(), Some("naming" | "save")) && !matches!(key.as_str(), "naming" | "save") {
+            self.help.restore_context();
+        } else {
+            if matches!(key.as_str(), "naming" | "save") && self.help.context != u16::from(requested) {
+                self.help.backup_context();
+            }
+            if key.starts_with("map:") { self.set_help_context_for_map(); }
+            else if !key.starts_with("retained:") { self.help.set_context(requested); }
+        }
+    }
+}
+
+#[cfg(all(test, feature = "debug-server"))]
+#[path = "../../../../assets/recreation-help-system/runtime/integration-tests.rs"]
+mod integration_tests;

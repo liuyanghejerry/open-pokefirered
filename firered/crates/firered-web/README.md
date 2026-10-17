@@ -6,7 +6,7 @@ Web 服务器。与 open-pokered 的 `pokered-web` 同构:thin shell + 共享游
 ## 结构
 
 - **游戏本体不在本 crate**:web 入口(`src/lib.rs`)把 `firered_app` 的
-  `TitleScreen` + `FireRedGame` 原样装进 `dotzuki-web` 0.5.5 的
+  `TitleScreen` + `FireRedGame` 原样装进 `dotzuki-web` 0.9 系列 的
   `game-shell`(pixels+winit:浏览器画布走 WebGL、GB 帧步进、键位映射、
   原生回退窗口),网页与原生 `firered-app` 行为完全一致。
 - **存档**:web 构建走 `firered_app::storage` 的 localStorage 后端
@@ -14,8 +14,14 @@ Web 服务器。与 open-pokered 的 `pokered-web` 同构:thin shell + 共享游
   CONTINUE 与 START 菜单的 SAVE/LOAD 都经过这一抽象。
 - **资产**:全部由 `firered-data` 的 `include_bytes!` 编译期嵌入,无
   运行时文件请求。
-- **音频**:本移植的 `sfx` 是声音事件总线(无合成后端),web 与默认
-  原生构建一致为静音。
+- **音频**:网页通过 Web Audio 输出 `firered-app` 共用 PCM 混音器的声音。
+  浏览器若暂停音频上下文，点击画布取得焦点后按任意键即可解锁。
+  音效、背景音乐、叫声、演奏及音乐淡入淡出沿用声音总线的优先级判定；
+  演奏使用一次播放，并在原版等待结束后从原位置恢复背景音乐。
+  当前浏览器输出使用 ScriptProcessorNode，后续仍需验证主线程繁忙时
+  的稳定性。Linux 音频窗口构建使用 `cargo run -p firered-app --features audio`，
+  构建依赖 `pkg-config` 和 ALSA 开发文件（Ubuntu 的 `libasound2-dev`）；
+  无 `audio` feature 的原生构建保留静音模式，便于无设备的回归测试。
 
 ## 前置要求
 

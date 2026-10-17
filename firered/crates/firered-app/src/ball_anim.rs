@@ -43,6 +43,16 @@ pub enum BallKind {
 }
 
 impl BallKind {
+    /// ItemIdToBallId: the MON_DATA_POKEBALL item ID retained in a mon.
+    pub fn from_item_id(item: u8) -> Self {
+        match item {
+            1 => Self::Master, 2 => Self::Ultra, 3 => Self::Great,
+            5 => Self::Safari, 6 => Self::Net, 7 => Self::Dive,
+            8 => Self::Nest, 9 => Self::Repeat, 10 => Self::Timer,
+            11 => Self::Luxury, 12 => Self::Premier, _ => Self::Poke,
+        }
+    }
+
     /// The ball's art name (the decomp's `graphics/interface/ball` file
     /// stem, firered_data::battle_balls).
     pub fn art_name(self) -> &'static str {
