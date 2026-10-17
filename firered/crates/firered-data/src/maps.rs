@@ -58,6 +58,20 @@ pub enum LayerType {
     Split,
 }
 
+impl LayerType {
+    /// Native DrawMetatile's BG1/BG2/BG3 quadrants, in that order.
+    /// NORMAL writes 0x3014 to BG3; empty planes contain tile entry0.
+    pub fn bg_entries(self, entries:&[u16;8]) -> [[u16;4];3] {
+        let lower=[entries[0],entries[1],entries[2],entries[3]];
+        let upper=[entries[4],entries[5],entries[6],entries[7]];
+        match self {
+            Self::Normal => [upper,lower,[0x3014;4]],
+            Self::Covered => [[0;4],upper,lower],
+            Self::Split => [upper,[0;4],lower],
+        }
+    }
+}
+
 /// A decoded BG tile-entry (one of a metatile's 8 quadrant references).
 #[derive(Clone, Copy)]
 pub struct TileEntry {
@@ -82,10 +96,13 @@ impl TileEntry {
 }
 
 /// A metatile: 8 raw tile-entries (`[0..4]` bottom layer, `[4..8]` top) +
-/// layer type + behavior byte + encounter type.
+/// original attribute word + decoded layer, behavior and encounter type.
 #[derive(Clone, Copy)]
 pub struct Metatile {
     pub entries: [u16; 8],
+    /// Complete original little-endian metatile attribute word. Terrain and
+    /// other fields must not be reconstructed from encounter/behavior aliases.
+    pub attributes: u32,
     pub layer: LayerType,
     /// Metatile behavior id (attribute bits 0-8) — drives warps/encounters.
     pub behavior: u16,
@@ -115,6 +132,9 @@ pub struct GameMap {
     /// `(x, y, original)` pairs for runtime setmetatile overrides (restored
     /// by `restore_blocks` — e.g. Silph CARD KEY doors).
     block_undo: Vec<(i32, i32, u16)>,
+    /// Saved virtual-grid cells outside this map (connection/border padding).
+    saved_padding: Vec<(i32, i32, u16)>,
+    layout_id: u16,
     /// `border_w * border_h` border blocks (row-major).
     border: Vec<u16>,
     border_w: usize,
@@ -167,6 +187,7 @@ fn parse_metatiles(mt_raw: &[u8], attr_raw: &[u8]) -> Vec<Metatile> {
         .zip(attrs)
         .map(|(entries, a)| Metatile {
             entries,
+            attributes: a,
             layer: match (a >> 29) & 0x3 {
                 1 => LayerType::Covered,
                 2 => LayerType::Split,
@@ -193,6 +214,11 @@ impl GameMap {
         Self::map_header(name).0
     }
 
+    /// Original gMapHeader.weather, used by field palette fade selection.
+    pub fn weather(name: &str) -> &'static str {
+        Self::map_header(name).7
+    }
+
     /// The MAP_BATTLE_SCENE_* constant of the map (map.json `battle_scene`):
     /// gyms, Pokemon Tower, the mansion, the league rooms and the link
     /// colosseum each swap the battle background. `GetCurrentMapBattleScene`
@@ -216,6 +242,11 @@ impl GameMap {
         Self::map_header(name).4 == Some(true)
     }
 
+    /// CanUseEscapeRopeOnCurrMap reads this header bit for both DIG and rope.
+    pub fn allow_escaping(name: &str) -> bool {
+        Self::map_header(name).5 == Some(true)
+    }
+
     /// The map header's `music` field (map.json): the `MUS_*` constant the
     /// overworld plays on entry (`GetCurrLocationDefaultMusic` → the header,
     /// src/overworld.c:996-1001 → `PlayNewMapMusic`).
@@ -223,11 +254,16 @@ impl GameMap {
         Self::map_header(name).2
     }
 
-    /// (map_type, battle_scene, music, allow_running, allow_cycling) for a map,
+    /// Signed MapHeader.floorNum, used only by the original name popup.
+    pub fn floor_number(name: &str) -> i8 {
+        Self::map_header(name).6
+    }
+
+    /// (map_type, battle_scene, music, allow_running, allow_cycling, allow_escaping) for a map,
     /// from the one parsed index.
     fn map_header(
         name: &str,
-    ) -> (&'static str, &'static str, &'static str, Option<bool>, Option<bool>) {
+    ) -> (&'static str, &'static str, &'static str, Option<bool>, Option<bool>, Option<bool>, i8, &'static str) {
         #[derive(serde::Deserialize)]
         struct IdxMap {
             name: String,
@@ -237,12 +273,15 @@ impl GameMap {
             music: Option<String>,
             allow_running: Option<bool>,
             allow_cycling: Option<bool>,
+            allow_escaping: Option<bool>,
+            floor_number: i8,
+            weather: String,
         }
         #[derive(serde::Deserialize)]
         struct Idx {
             maps: Vec<IdxMap>,
         }
-        type Row = (&'static str, &'static str, &'static str, Option<bool>, Option<bool>);
+        type Row = (&'static str, &'static str, &'static str, Option<bool>, Option<bool>, Option<bool>, i8, &'static str);
         static INDEX: std::sync::OnceLock<std::collections::HashMap<&'static str, Row>> =
             std::sync::OnceLock::new();
         let index = INDEX.get_or_init(|| {
@@ -261,7 +300,8 @@ impl GameMap {
                     );
                     let mu: &'static str =
                         Box::leak(m.music.unwrap_or_else(|| "MUS_NONE".into()).into_boxed_str());
-                    (n, (t, s, mu, m.allow_running, m.allow_cycling))
+                    let weather: &'static str = Box::leak(m.weather.into_boxed_str());
+                    (n, (t, s, mu, m.allow_running, m.allow_cycling, m.allow_escaping, m.floor_number, weather))
                 })
                 .collect()
         });
@@ -271,6 +311,9 @@ impl GameMap {
             "MUS_NONE",
             None,
             None,
+            None,
+            0,
+            "WEATHER_NONE",
         ))
     }
 
@@ -319,6 +362,10 @@ impl GameMap {
     }
 
     pub fn from_files(f: &MapFiles) -> Self {
+        let layout_id = crate::map_layouts::default_id(f.name).unwrap_or(0);
+        let (border_w, border_h) = crate::map_layouts::get(layout_id)
+            .map(|layout| (layout.border_width, layout.border_height))
+            .unwrap_or((2, 2));
         Self {
             name: f.name,
             width: f.width,
@@ -329,12 +376,14 @@ impl GameMap {
             secondary_metatiles: parse_metatiles(f.metatiles_secondary, f.attributes_secondary),
             map: parse_u16_le(f.map),
             block_undo: Vec::new(),
+            saved_padding: Vec::new(),
+            layout_id,
             show_map_name: f.show_map_name,
             primary_tileset: f.primary_tileset,
             secondary_tileset: f.secondary_tileset,
             border: parse_u16_le(f.border),
-            border_w: 2,
-            border_h: 2,
+            border_w,
+            border_h,
             events_json: f.events,
         }
     }
@@ -431,14 +480,88 @@ impl GameMap {
     /// The raw map-grid block at metatile coords `(x, y)`, wrapping the border
     /// around off-map coordinates (as `GetBorderBlockAt` does).
     #[inline]
-    pub fn block_at(&self, x: i32, y: i32) -> u16 {
+    /// Raw backup-grid word, before undefined cells are replaced by border art.
+    pub fn backup_block_at(&self, x: i32, y: i32) -> Option<u16> {
         if x >= 0 && y >= 0 && (x as usize) < self.width && (y as usize) < self.height {
-            self.map[y as usize * self.width + x as usize]
-        } else {
-            let bx = x.rem_euclid(self.border_w as i32) as usize;
-            let by = y.rem_euclid(self.border_h as i32) as usize;
-            self.border[by * self.border_w + bx]
+            Some(self.map[y as usize * self.width + x as usize])
+        } else { self.saved_padding_at(x, y) }
+    }
+
+    pub fn saved_padding_at(&self, x: i32, y: i32) -> Option<u16> {
+        self.saved_padding.iter().find(|&&(px, py, _)| px == x && py == y).map(|&(_, _, w)| w)
+    }
+
+    pub fn block_at(&self, x: i32, y: i32) -> u16 {
+        let raw = if x >= 0 && y >= 0 && (x as usize) < self.width && (y as usize) < self.height {
+            Some(self.map[y as usize * self.width + x as usize])
+        } else { self.saved_padding_at(x, y) };
+        if let Some(raw) = raw {
+            if raw != crate::map_view::UNDEFINED { return raw; }
         }
+        let bx = x.rem_euclid(self.border_w as i32) as usize;
+        let by = y.rem_euclid(self.border_h as i32) as usize;
+        let border = self.border[by * self.border_w + bx];
+        if raw.is_some() {
+            // Undefined virtual cells draw the border, elevation 0/collision 1.
+            (border & 0x03ff) | 0x0400
+        } else { border }
+    }
+
+    fn put_view_block(&mut self, x: i32, y: i32, word: u16) {
+        if x >= 0 && y >= 0 && (x as usize) < self.width && (y as usize) < self.height {
+            self.map[y as usize * self.width + x as usize] = word;
+        } else {
+            self.saved_padding.retain(|&(px, py, _)| px != x || py != y);
+            self.saved_padding.push((x, y, word));
+        }
+    }
+
+    /// LoadSavedMapView writes the native viewport without an undo entry.
+    pub fn restore_saved_view(&mut self, player: (i32, i32), view: &mut crate::map_view::SavedMapView) {
+        view.restore(player, &[], |x, y, word| self.put_view_block(x, y, word));
+    }
+
+    pub fn move_connection_view(&mut self, player: (i32, i32), direction: crate::map_view::ConnectionDirection,
+        view: &mut crate::map_view::SavedMapView) {
+        view.move_to_connection(player, direction, |x, y, word| self.put_view_block(x, y, word));
+    }
+
+    pub fn layout_id(&self) -> u16 { self.layout_id }
+
+    /// Load a complete native layout while retaining the current map header's
+    /// identity/events. Graphics are shared by the native tileset pair.
+    pub fn apply_layout(&mut self, id: u16) -> bool {
+        let Some(layout) = crate::map_layouts::get(id) else { return false; };
+        if layout.border_width == 0 || layout.border_height == 0 { return false; }
+        let Some(source) = layout.graphics_map.as_deref()
+            .and_then(|name| MAP_ASSETS.iter().find(|f| f.name == name)) else { return false; };
+        if self.primary_tileset != layout.primary_tileset || self.secondary_tileset != layout.secondary_tileset {
+            self.tiles = parse_tiles(source.tiles);
+            self.palettes = parse_palettes(source.palettes);
+            self.primary_metatiles = parse_metatiles(source.metatiles_primary, source.attributes_primary);
+            self.secondary_metatiles = parse_metatiles(source.metatiles_secondary, source.attributes_secondary);
+            self.primary_tileset = source.primary_tileset;
+            self.secondary_tileset = source.secondary_tileset;
+        }
+        self.layout_id = id;
+        self.width = layout.width;
+        self.height = layout.height;
+        self.map = layout.blocks().collect();
+        self.border_w = layout.border_width;
+        self.border_h = layout.border_height;
+        self.border = layout.border().collect();
+        self.block_undo.clear();
+        self.saved_padding.clear();
+        true
+    }
+
+    /// SetCurrentMapLayout for the tower: replace the complete grid/border,
+    /// retaining the map's events and the already-loaded matching tilesets.
+    /// A layout becomes the baseline for later setmetatile/restore operations.
+    pub fn apply_trainer_tower_layout(&mut self, floor: usize, challenge: &str) -> bool {
+        if self.name != format!("TrainerTower_{floor}F") { return false; }
+        crate::trainer_tower_layouts::floor_layout_symbol(floor, challenge)
+            .and_then(crate::map_layouts::id_of).is_some_and(|id| self.apply_layout(id))
     }
 
     /// Overwrite the map-grid block at `(x, y)` (decomp `setmetatile`). Also
@@ -483,6 +606,14 @@ impl GameMap {
     pub fn behavior_at(&self, x: i32, y: i32) -> u16 {
         let id = Self::block_metatile_id(self.block_at(x, y));
         self.metatile(id).map_or(0, |m| m.behavior)
+    }
+
+    /// Original METATILE_ATTRIBUTE_TERRAIN (fieldmap.c mask0x3e00, shift9).
+    /// Reads the actual grid/border tile. An absent converted record returns
+    /// 0xff; native reads beyond tileset arrays are outside this data API.
+    pub fn terrain_at(&self, x: i32, y: i32) -> u8 {
+        let id = Self::block_metatile_id(self.block_at(x, y));
+        self.metatile(id).map_or(0xff, |m| ((m.attributes & 0x0000_3e00) >> 9) as u8)
     }
 
     /// Encounter type at `(x, y)`: 0 none, 1 land (tall grass), 2 water.
@@ -618,6 +749,16 @@ pub fn door_anim(metatile_id: u16) -> Option<&'static crate::doors_gen::DoorAnim
         .find(|d| d.metatile_id == metatile_id)
 }
 
+/// GetDoorSoundEffect: only DOOR_SOUND_NORMAL selects SE_DOOR. A missing
+/// graphics entry returns -1 from GetDoorSoundType and follows the sliding arm.
+pub fn door_sound_effect(metatile_id: u16) -> u16 {
+    if door_anim(metatile_id).is_some_and(|door| !door.sliding) {
+        crate::sfx::SE_DOOR
+    } else {
+        crate::sfx::SE_SLIDING_DOOR
+    }
+}
+
 /// All embedded maps decoded up front — cheap (tens of KB each) and lets the
 /// world switch maps without a load hitch.
 pub struct MapRegistry {
@@ -738,6 +879,20 @@ mod tests {
     }
 
     #[test]
+    fn pattern_bush_initial_border_matches_original_three_by_two_layout() {
+        let m = GameMap::load("SixIsland_PatternBush").unwrap();
+        // Original ROM layout's six border words: tree crown then trunk.
+        // x60/61/62 lie beyond the east edge visible from the right entrance.
+        assert_eq!((m.border_w, m.border_h), (3, 2));
+        for (y, words) in [(24, [656, 657, 658]), (25, [664, 665, 666])] {
+            for (i, word) in words.into_iter().enumerate() {
+                assert_eq!(m.block_at(60 + i as i32, y), word);
+                assert_eq!(m.block_at(-3 + i as i32, y), word);
+            }
+        }
+    }
+
+    #[test]
     fn border_wraps_off_map_coords() {
         let m = GameMap::load("PalletTown").unwrap();
         // In-map coordinate reads map data; far off-map reads the 2x2 border.
@@ -810,5 +965,28 @@ mod tests {
         assert_eq!(elevator.frame_h, 32);
         assert_eq!(elevator.pixels.len(), 16 * 32 * 3, "3 stacked 16x32 frames");
         assert!(door_anim(0x2A4).is_none(), "not a warp-door metatile");
+        assert_eq!(door_sound_effect(0x2A3), crate::sfx::SE_DOOR);
+        assert_eq!(door_sound_effect(0x28D), crate::sfx::SE_SLIDING_DOOR);
+        assert_eq!(door_sound_effect(0x2A4), crate::sfx::SE_SLIDING_DOOR,
+            "native unknown graphics sound -1 follows the else arm");
     }
 }
+
+#[cfg(test)]
+mod native_bg_plane_tests {
+    use super::LayerType;
+    #[test]
+    fn native_metatile_bg_buffers_keep_transparent_and_garbage_entries() {
+        let tiles=[0x123,0x456,0x789,0xabc,0xdef,0x111,0x222,0x333];
+        assert_eq!(LayerType::Normal.bg_entries(&tiles),
+            [[0xdef,0x111,0x222,0x333],[0x123,0x456,0x789,0xabc],[0x3014;4]]);
+        assert_eq!(LayerType::Covered.bg_entries(&tiles),
+            [[0;4],[0xdef,0x111,0x222,0x333],[0x123,0x456,0x789,0xabc]]);
+        assert_eq!(LayerType::Split.bg_entries(&tiles),
+            [[0xdef,0x111,0x222,0x333],[0;4],[0x123,0x456,0x789,0xabc]]);
+    }
+}
+
+#[cfg(test)]
+#[path="../../../../assets/recreation-navel-rock/tests/map_terrain_native_001.rs"]
+mod map_terrain_native_001;

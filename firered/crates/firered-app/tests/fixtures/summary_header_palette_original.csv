@@ -1,0 +1,6 @@
+name,palette_bank,palette_index,packed_rgb555,red5,green5,blue5,red8,green8,blue8
+blue,0,1,25056,0,15,24,0,123,197
+khaki,0,2,20348,28,27,19,230,222,156
+edge,0,6,15096,24,23,14,197,189,115
+white,7,1,32767,31,31,31,255,255,255
+shadow,7,2,12684,12,12,12,98,98,98

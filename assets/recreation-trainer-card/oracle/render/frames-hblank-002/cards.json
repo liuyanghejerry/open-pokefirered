@@ -1,0 +1,574 @@
+[
+  {
+    "player_name": "AAAAAAA",
+    "female": false,
+    "stars": 0,
+    "trainer_id": 11291,
+    "money": 3000,
+    "has_pokedex": false,
+    "caught_mons": 386,
+    "hours": 123,
+    "minutes": 45,
+    "hof_debut": [
+      0,
+      0,
+      0
+    ],
+    "badges": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "link_battle_wins": 0,
+    "link_battle_losses": 0,
+    "pokemon_trades": 0,
+    "berry_crush_points": 0,
+    "union_room_num": 0,
+    "should_draw_stickers": true,
+    "stickers": [
+      4,
+      0,
+      4
+    ],
+    "mon_icon_tint": 0,
+    "mon_species": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "player_name": "AAAAAAA",
+    "female": false,
+    "stars": 1,
+    "trainer_id": 11291,
+    "money": 3000,
+    "has_pokedex": true,
+    "caught_mons": 386,
+    "hours": 123,
+    "minutes": 45,
+    "hof_debut": [
+      789,
+      12,
+      34
+    ],
+    "badges": [
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false
+    ],
+    "link_battle_wins": 1234,
+    "link_battle_losses": 9876,
+    "pokemon_trades": 65535,
+    "berry_crush_points": 54321,
+    "union_room_num": 43210,
+    "should_draw_stickers": true,
+    "stickers": [
+      4,
+      0,
+      4
+    ],
+    "mon_icon_tint": 1,
+    "mon_species": [
+      6,
+      201,
+      410,
+      412,
+      413,
+      439
+    ]
+  },
+  {
+    "player_name": "AAAAAAA",
+    "female": false,
+    "stars": 2,
+    "trainer_id": 11291,
+    "money": 3000,
+    "has_pokedex": true,
+    "caught_mons": 386,
+    "hours": 123,
+    "minutes": 45,
+    "hof_debut": [
+      789,
+      12,
+      34
+    ],
+    "badges": [
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true
+    ],
+    "link_battle_wins": 1234,
+    "link_battle_losses": 9876,
+    "pokemon_trades": 65535,
+    "berry_crush_points": 54321,
+    "union_room_num": 43210,
+    "should_draw_stickers": true,
+    "stickers": [
+      4,
+      0,
+      4
+    ],
+    "mon_icon_tint": 2,
+    "mon_species": [
+      6,
+      201,
+      410,
+      412,
+      413,
+      439
+    ]
+  },
+  {
+    "player_name": "AAAAAAA",
+    "female": false,
+    "stars": 3,
+    "trainer_id": 11291,
+    "money": 3000,
+    "has_pokedex": true,
+    "caught_mons": 386,
+    "hours": 123,
+    "minutes": 45,
+    "hof_debut": [
+      789,
+      12,
+      34
+    ],
+    "badges": [
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false
+    ],
+    "link_battle_wins": 1234,
+    "link_battle_losses": 9876,
+    "pokemon_trades": 65535,
+    "berry_crush_points": 54321,
+    "union_room_num": 43210,
+    "should_draw_stickers": true,
+    "stickers": [
+      4,
+      0,
+      4
+    ],
+    "mon_icon_tint": 3,
+    "mon_species": [
+      6,
+      201,
+      410,
+      412,
+      413,
+      439
+    ]
+  },
+  {
+    "player_name": "AAAAAAA",
+    "female": false,
+    "stars": 4,
+    "trainer_id": 11291,
+    "money": 3000,
+    "has_pokedex": true,
+    "caught_mons": 386,
+    "hours": 123,
+    "minutes": 45,
+    "hof_debut": [
+      789,
+      12,
+      34
+    ],
+    "badges": [
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true
+    ],
+    "link_battle_wins": 1234,
+    "link_battle_losses": 9876,
+    "pokemon_trades": 65535,
+    "berry_crush_points": 54321,
+    "union_room_num": 43210,
+    "should_draw_stickers": true,
+    "stickers": [
+      4,
+      0,
+      4
+    ],
+    "mon_icon_tint": 0,
+    "mon_species": [
+      6,
+      201,
+      410,
+      412,
+      413,
+      439
+    ]
+  },
+  {
+    "player_name": "LEAFé",
+    "female": true,
+    "stars": 0,
+    "trainer_id": 65535,
+    "money": 999999,
+    "has_pokedex": false,
+    "caught_mons": 386,
+    "hours": 999,
+    "minutes": 59,
+    "hof_debut": [
+      0,
+      0,
+      0
+    ],
+    "badges": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "link_battle_wins": 0,
+    "link_battle_losses": 0,
+    "pokemon_trades": 0,
+    "berry_crush_points": 0,
+    "union_room_num": 0,
+    "should_draw_stickers": true,
+    "stickers": [
+      1,
+      2,
+      3
+    ],
+    "mon_icon_tint": 0,
+    "mon_species": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "player_name": "LEAFé",
+    "female": true,
+    "stars": 1,
+    "trainer_id": 65535,
+    "money": 999999,
+    "has_pokedex": true,
+    "caught_mons": 386,
+    "hours": 999,
+    "minutes": 59,
+    "hof_debut": [
+      789,
+      12,
+      34
+    ],
+    "badges": [
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false
+    ],
+    "link_battle_wins": 1234,
+    "link_battle_losses": 9876,
+    "pokemon_trades": 65535,
+    "berry_crush_points": 54321,
+    "union_room_num": 43210,
+    "should_draw_stickers": true,
+    "stickers": [
+      1,
+      2,
+      3
+    ],
+    "mon_icon_tint": 1,
+    "mon_species": [
+      6,
+      201,
+      410,
+      412,
+      413,
+      439
+    ]
+  },
+  {
+    "player_name": "LEAFé",
+    "female": true,
+    "stars": 2,
+    "trainer_id": 65535,
+    "money": 999999,
+    "has_pokedex": true,
+    "caught_mons": 386,
+    "hours": 999,
+    "minutes": 59,
+    "hof_debut": [
+      789,
+      12,
+      34
+    ],
+    "badges": [
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true
+    ],
+    "link_battle_wins": 1234,
+    "link_battle_losses": 9876,
+    "pokemon_trades": 65535,
+    "berry_crush_points": 54321,
+    "union_room_num": 43210,
+    "should_draw_stickers": true,
+    "stickers": [
+      1,
+      2,
+      3
+    ],
+    "mon_icon_tint": 2,
+    "mon_species": [
+      6,
+      201,
+      410,
+      412,
+      413,
+      439
+    ]
+  },
+  {
+    "player_name": "LEAFé",
+    "female": true,
+    "stars": 3,
+    "trainer_id": 65535,
+    "money": 999999,
+    "has_pokedex": true,
+    "caught_mons": 386,
+    "hours": 999,
+    "minutes": 59,
+    "hof_debut": [
+      789,
+      12,
+      34
+    ],
+    "badges": [
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false
+    ],
+    "link_battle_wins": 1234,
+    "link_battle_losses": 9876,
+    "pokemon_trades": 65535,
+    "berry_crush_points": 54321,
+    "union_room_num": 43210,
+    "should_draw_stickers": true,
+    "stickers": [
+      1,
+      2,
+      3
+    ],
+    "mon_icon_tint": 3,
+    "mon_species": [
+      6,
+      201,
+      410,
+      412,
+      413,
+      439
+    ]
+  },
+  {
+    "player_name": "LEAFé",
+    "female": true,
+    "stars": 4,
+    "trainer_id": 65535,
+    "money": 999999,
+    "has_pokedex": true,
+    "caught_mons": 386,
+    "hours": 999,
+    "minutes": 59,
+    "hof_debut": [
+      789,
+      12,
+      34
+    ],
+    "badges": [
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true
+    ],
+    "link_battle_wins": 1234,
+    "link_battle_losses": 9876,
+    "pokemon_trades": 65535,
+    "berry_crush_points": 54321,
+    "union_room_num": 43210,
+    "should_draw_stickers": true,
+    "stickers": [
+      1,
+      2,
+      3
+    ],
+    "mon_icon_tint": 0,
+    "mon_species": [
+      6,
+      201,
+      410,
+      412,
+      413,
+      439
+    ]
+  },
+  {
+    "player_name": "LEAF",
+    "female": true,
+    "trainer_id": 22136,
+    "money": 3000,
+    "play_time": {
+      "hours": 0,
+      "minutes": 1
+    },
+    "has_pokedex": false,
+    "caught_mons": 0,
+    "stars": 0,
+    "hof_debut": [
+      0,
+      0,
+      0
+    ],
+    "badges": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "link_battle_wins": 0,
+    "link_battle_losses": 0,
+    "pokemon_trades": 0,
+    "berry_crush_points": 0,
+    "union_room_num": 0,
+    "berries_picked": 0,
+    "jumps_in_row": 0,
+    "caught_all_kanto": false,
+    "has_all_mons": false,
+    "should_draw_stickers": true,
+    "stickers": [
+      0,
+      0,
+      0
+    ],
+    "mon_icon_tint": 0,
+    "mon_species": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "facility_class": 117,
+    "easy_chat_profile": [],
+    "hours": 0,
+    "minutes": 1
+  },
+  {
+    "player_name": "RED",
+    "female": false,
+    "trainer_id": 22136,
+    "money": 999999,
+    "play_time": {
+      "hours": 123,
+      "minutes": 45
+    },
+    "has_pokedex": true,
+    "caught_mons": 386,
+    "stars": 4,
+    "hof_debut": [
+      123,
+      45,
+      56
+    ],
+    "badges": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "link_battle_wins": 9999,
+    "link_battle_losses": 9999,
+    "pokemon_trades": 65535,
+    "berry_crush_points": 65535,
+    "union_room_num": 12345,
+    "berries_picked": 200,
+    "jumps_in_row": 201,
+    "caught_all_kanto": true,
+    "has_all_mons": true,
+    "should_draw_stickers": true,
+    "stickers": [
+      4,
+      3,
+      2
+    ],
+    "mon_icon_tint": 3,
+    "mon_species": [
+      6,
+      439,
+      412,
+      410,
+      29,
+      277
+    ],
+    "facility_class": 116,
+    "easy_chat_profile": [],
+    "hours": 123,
+    "minutes": 45
+  }
+]

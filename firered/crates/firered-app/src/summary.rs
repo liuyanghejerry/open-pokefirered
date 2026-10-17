@@ -2,16 +2,17 @@
 //! tilemap carries its panels and their printed labels; this module draws
 //! that screen and, on top of it, the values the ROM prints at runtime.
 
+#[path = "summary_sprites.rs"]
+pub(crate) mod sprites;
+#[path = "summary_memo.rs"]
+pub(crate) mod memo;
+
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use firered_data::summary as sm;
 
 const SCREEN_W: i32 = 240;
 const SCREEN_H: i32 = 160;
 const TILE: i32 = 8;
-/// The header strip's height: the plate, the progress bar and the controls
-/// all live inside these 16 rows, which is why a page flip can cover them
-/// separately from the body below (docs/regression-m465).
-const HEAD_H: i32 = 16;
 
 fn put(fb: &mut FrameBuffer, x: i32, y: i32, c: [u8; 3]) {
     if (0..SCREEN_W).contains(&x) && (0..SCREEN_H).contains(&y) {
@@ -23,21 +24,32 @@ fn put(fb: &mut FrameBuffer, x: i32, y: i32, c: [u8; 3]) {
 /// from the sheet and the palette bank the map's entry names. Each page ships
 /// its own map (`gSummaryScreen_Page{Info,Skills,Moves}_Tilemap`).
 pub fn draw_background(fb: &mut FrameBuffer, page: Page) {
+    draw_background_palette(fb,page,false);
+}
+
+fn draw_background_palette(fb: &mut FrameBuffer, page: Page, shiny: bool) {
     let map = match page {
         Page::Info => sm::page_info_map(),
         Page::Skills => sm::page_skills_map(),
         Page::Moves | Page::MovesInfo => sm::page_moves_map(),
     };
-    blit_map(fb, map);
+    blit_map_palette(fb, map, shiny);
 }
 
 /// One page's tilemap, cell by cell (colour 0 of a BG tile is transparent).
 fn blit_map(fb: &mut FrameBuffer, map: &[u8]) {
+    blit_map_palette(fb,map,false);
+}
+
+fn blit_map_palette(fb: &mut FrameBuffer, map: &[u8], shiny: bool) {
     let tiles = sm::bg_tiles();
     let pal = sm::bg_pal();
     for ty in 0..sm::SCREEN_TILES_H {
         for tx in 0..sm::SCREEN_TILES_W {
             let (index, hflip, vflip, bank) = sm::entry(map, tx, ty);
+            // Original palette uploads change only BG banks0/1; OBJ and the
+            // other BG palettes keep their independent source colours.
+            let bank = if shiny {match bank {0=>6,1=>5,_=>bank}}else{bank};
             for y in 0..TILE {
                 for x in 0..TILE {
                     let (sx, sy) = (
@@ -63,67 +75,18 @@ fn blit_map(fb: &mut FrameBuffer, map: &[u8]) {
     }
 }
 
-/// The mon's picture pane (`POKESUM_WIN_*`): the ROM frames it with the
-/// header palette — two dark rows, two lilac ones and a white field, the
-/// outer box measured off the ROM's own frame at (0, 16)..(120, 99)
-/// (docs/regression-m453).
-fn draw_left_pane(fb: &mut FrameBuffer, lilac_field: bool) {
-    const DARK: [u8; 3] = [99, 107, 123];
-    const LILAC: [u8; 3] = [206, 173, 239];
-    const FILL: [u8; 3] = [255, 255, 255];
-    const SCANLINE: [u8; 3] = [239, 239, 239];
-    let (x0, y0, x1, y1) = (0, 16, 120, 99);
-    for y in y0..=y1 {
-        for x in x0..=x1 {
-            // The art cuts the pane's bottom-left corner: that pixel is
-            // transparent, so the lilac field under it shows through
-            // (measured, docs/regression-m464).
-            if x == x0 && y == y1 {
-                continue;
-            }
-            let d = (x - x0).min(x1 - x).min(y - y0).min(y1 - y);
-            let c = if d <= 1 {
-                DARK
-            } else if d == 2 {
-                LILAC
-            } else if d == 3 && !lilac_field && (32..=95).contains(&y) {
-                // The inner bevel runs along the mon's pane only: the
-                // level/nickname window and the bottom frame stay lilac
-                // (measured off the ROM's frame, docs/regression-m453).
-                [181, 140, 214]
-            } else if y <= 31 || y >= 96 {
-                LILAC
-            } else if lilac_field {
-                // The picked-move page hides the big picture, so the pane's
-                // own field is flat lilac (measured, docs/regression-m456).
-                LILAC
-            } else if y == 32 || y == 95 {
-                // The pane's own field is fenced by the header palette's
-                // bevel row top and bottom (measured off the ROM's frame).
-                [181, 140, 214]
-            } else if y >= 96 {
-                // …and closes with two lilac rows and two dark ones.
-                if y <= 97 { LILAC } else { DARK }
-            } else if y % 4 == 0 {
-                FILL
-            } else {
-                SCANLINE
-            };
-            put(fb, x, y, c);
-        }
-    }
-}
-
 /// The mon's front picture (`PokeSum_CreateMonPicSprite`: the 64x64 art
 /// centred on the sprite's own (60, 65), drawn h-flipped unless the species
 /// is one of the few that face the other way, `IsMonSpriteNotFlipped`).
-fn draw_mon_pic(fb: &mut FrameBuffer, species: &str, personality: u32) {
+fn draw_mon_pic(fb: &mut FrameBuffer, species: &str, personality: u32, shiny: bool, pose: sprites::PortraitPose) {
     let icons = firered_data::IconDb::shared();
     let Some(art) = icons.front_for(species, personality) else { return };
-    let (cx, cy) = (60, 65);
+    let shiny_art = if shiny { firered_data::battle_bg::tint_shiny(species,&art) } else { None };
+    let art = shiny_art.as_deref().unwrap_or(&art);
+    let (cx, cy) = (60 + i32::from(pose.x), 65 + i32::from(pose.y));
     for y in 0..64i32 {
         for x in 0..64i32 {
-            let sx = 63 - x; // hFlip
+            let sx = if sprites::no_flip(species) { x } else { 63 - x };
             let i = ((y * 64 + sx) as usize) * 4;
             let px = &art[i..i + 4];
             if px[3] == 0 {
@@ -135,6 +98,7 @@ fn draw_mon_pic(fb: &mut FrameBuffer, species: &str, personality: u32) {
 }
 
 /// One row of the KNOWN MOVES page.
+#[derive(Clone, Debug)]
 pub struct MoveRow {
     pub name: String,
     pub cur_pp: u8,
@@ -171,7 +135,7 @@ fn draw_mon_icon(fb: &mut FrameBuffer, species: &str, personality: u32) {
     let Some(art) = icons.icon_for(species, personality) else { return };
     for y in 0..32i32 {
         for x in 0..32i32 {
-            let sx = 31 - x; // hFlip
+            let sx = if sprites::no_flip(species) { x } else { 31 - x };
             let i = ((y * 32 + sx) as usize) * 4;
             let px = &art[i..i + 4];
             if px[3] == 0 {
@@ -184,11 +148,30 @@ fn draw_mon_icon(fb: &mut FrameBuffer, species: &str, personality: u32) {
 
 /// The page's own texts (`POKESUM_WIN_*`, src/pokemon_summary_screen.c:715):
 /// the header plate and the level/nickname line.
+#[derive(Clone, Debug)]
 pub struct PageText<'a> {
+    pub in_battle: bool,
+    pub mode: crate::summary_move_details::Mode,
     pub name: &'a str,
+    /// BufferMonInfo speciesNameStrBuf; distinct from the header nickname.
+    pub species_name: String,
     pub level: u8,
     /// Some(true) = female, Some(false) = male, None = genderless.
     pub female: Option<bool>,
+    /// Native IsMonShiny: portrait palette and star (icons stay ordinary).
+    pub shiny: bool,
+    /// Original MON_DATA_POKEBALL item ID; eggs always display the default.
+    pub pokeball: u8,
+    /// Current sprite callback offset, independent of cached BG/window text.
+    pub portrait_pose: sprites::PortraitPose,
+    /// Normal-Mon memo; eggs have their separate source origin flow.
+    pub trainer_memo: Option<memo::Memo>,
+    /// Original Summary AILMENT_* result; NONE=0 through FNT=7.
+    pub status_ailment: u8,
+    /// Raw marking byte; the four visible flags use its low nibble.
+    pub markings: u8,
+    /// Raw MON_DATA_POKERUS, preserving strain and remaining days.
+    pub pokerus: u8,
     /// The six right-pane values (`PrintMonInfo`'s rows): the dex number as
     /// the ROM prints it, the name, the types, the OT id and the held item
     /// (or "NONE"). `ot_name` is empty when the engine has none for the mon.
@@ -221,12 +204,13 @@ pub struct PageText<'a> {
     pub ability: String,
     pub ability_desc: String,
     /// The mon is an unhatched EGG (`MON_DATA_IS_EGG`): the INFO page prints
-    /// its hatch-time line and the egg's own memo, the level line reads
-    /// "No data" and the page cannot be flipped.
+    /// its hatch-time line and the egg's own memo, the level line is blank
+    /// and the page cannot be flipped.
     pub is_egg: bool,
     /// Cycles left before it hatches — the ROM keeps them in the egg's
     /// friendship field; the hatch-time line's thresholds are 5/10/40.
     pub egg_cycles_left: u8,
+    pub egg_origin: firered_data::summary_egg::EggOrigin,
     /// The KNOWN MOVES page's four slots (`BufferMonMoves`): name, remaining
     /// and maximum PP, and the move's type id (255 for an empty slot, whose
     /// name is the ROM's "-" and whose PP is not printed).
@@ -238,6 +222,9 @@ pub struct PageText<'a> {
     pub extra_move: Option<MoveRow>,
     /// Which row the picked-move page's cursor sits on (`sMoveSelectionCursorPos`).
     pub move_cursor_row: usize,
+    pub move_swap_row: Option<usize>,
+    pub hm_warning:bool,
+    pub move_detail_row:Option<usize>,
     /// Whether the cursor is drawn this frame: it blinks while a move is held
     /// for a swap (`SpriteCB_MoveSelectionCursor`).
     pub move_cursor_visible: bool,
@@ -293,8 +280,8 @@ fn draw_type_chip(fb: &mut FrameBuffer, id: u8, ox: i32, oy: i32) {
 
 /// The mon's ball mark at the pane's bottom-right (100, 82)..(111, 93): the
 /// same 16x16 battle ball art, centred on (106, 88).
-fn draw_ball_mark(fb: &mut FrameBuffer) {
-    let art = firered_data::battle_balls::frame("poke", 0);
+fn draw_ball_mark(fb: &mut FrameBuffer, text: &PageText) {
+    let art = firered_data::battle_balls::frame(sprites::ball_art(text.pokeball, text.is_egg), 0);
     for y in 0..16i32 {
         for x in 0..16i32 {
             let i = ((y * 16 + x) as usize) * 4;
@@ -313,14 +300,17 @@ fn draw_page_name(fb: &mut FrameBuffer, page: Page) {
     // The ROM frames this window in the header palette — a khaki border
     // (its last row darker) around a white field — and prints the label into
     // the field at (4, 1) (docs/regression-m453).
-    const KHAKI: [u8; 3] = [231, 222, 156];
-    const EDGE: [u8; 3] = [198, 189, 115];
+    // BG palette0 indices2/6. Preserve the original indexed PNG's RGB8
+    // values instead of replacing them with differently rounded hand colors.
+    let pal=sm::bg_pal();
+    let khaki=[pal[8],pal[9],pal[10]];
+    let edge=[pal[24],pal[25],pal[26]];
     // The plate runs ten pixels past its 13-tile window (the ROM's frame
     // reads khaki out to x=113, measured, docs/regression-m453).
     for y in 0..16 {
         for x in 0..114 {
             let _ = y.min(15 - y);
-            let c = if y == 15 { EDGE } else { KHAKI };
+            let c = if y == 15 { edge } else { khaki };
             put(fb, x, y, c);
         }
     }
@@ -334,11 +324,10 @@ fn draw_page_name(fb: &mut FrameBuffer, page: Page) {
         4,
         1,
         name,
-        // The ROM's own arrangement for this plate: the letters' bodies are
-        // the dark grey and their drop shadow the white (its frame reads
-        // (99,99,99) 227 px against white 200, docs/regression-m453).
+        // sLevelNickTextColors[1]={0,1,2}, using text_header.pal:
+        // white foreground and grey98 shadow in the original RGB8 palette.
         Rgba::new(255, 255, 255, 255),
-        Rgba::new(99, 99, 99, 255),
+        Rgba::new(98, 98, 98, 255),
         0,
         None, // the cell fill is not our art's shade 3 (see the notes)
     );
@@ -348,16 +337,18 @@ fn draw_page_name(fb: &mut FrameBuffer, page: Page) {
 /// a blue field carrying the page-flip hint and the way out, printed in white
 /// with the menu's grey shadow (measured off the ROM's frame,
 /// docs/regression-m453).
-fn draw_controls(fb: &mut FrameBuffer, page: Page, is_egg: bool) {
-    const BLUE: [u8; 3] = [0, 123, 198];
+fn draw_controls(fb: &mut FrameBuffer, page: Page, is_egg: bool, in_battle:bool) {
+    let pal=sm::bg_pal();
+    let blue=[pal[4],pal[5],pal[6]]; // BG palette0 index1.
     // The ROM's own frame carries the blue two pixels left of the window's
     // content (measured), so the strip starts at 150.
     for y in 0..16 {
         for x in 150..240 {
-            put(fb, x, y, BLUE);
+            put(fb, x, y, blue);
         }
     }
     let white = Rgba::new(255, 255, 255, 255);
+    let shadow = Rgba::new(98, 98, 98, 255); // text_header.pal index2.
     // Each page prints its own `gText_PokeSum_Controls_*` string, right-aligned
     // to window x 0x54 with FONT_SMALL advances (`PokeSum_PrintControlsString`).
     // The keypad icons are 8x12 button glyphs whose ink lands on rows 4..11 of
@@ -369,36 +360,40 @@ fn draw_controls(fb: &mut FrameBuffer, page: Page, is_egg: bool) {
         // Controls_Cancel`) — 8 + 30 = 38 px, starting at 152 + 84 - 38 = 198.
         Page::Info if is_egg => {
             draw_keypad(fb, firered_data::summary::KEYPAD_A, 198, 0);
-            crate::battle::draw_text_small(fb, 206, 0, "CANCEL", white, crate::battle::ROOT_INK);
+            crate::battle::draw_text_small(fb, 206, 0, "CANCEL", white, shadow);
         }
         Page::Info => {
             draw_keypad(fb, firered_data::summary::KEYPAD_RIGHT, 165, 0);
-            crate::battle::draw_text_small(fb, 173, 0, "PAGE", white, crate::battle::ROOT_INK);
+            crate::battle::draw_text_small(fb, 173, 0, "PAGE", white, shadow);
             draw_keypad(fb, firered_data::summary::KEYPAD_A, 198, 0);
-            crate::battle::draw_text_small(fb, 206, 0, "CANCEL", white, crate::battle::ROOT_INK);
+            crate::battle::draw_text_small(fb, 206, 0, "CANCEL", white, shadow);
         }
         // "{DPAD_LEFTRIGHT}PAGE" = 8+20 = 28 px -> starts at 152 + 84 - 28 = 208.
         Page::Skills => {
             draw_keypad(fb, firered_data::summary::KEYPAD_LEFTRIGHT, 208, 0);
-            crate::battle::draw_text_small(fb, 216, 0, "PAGE", white, crate::battle::ROOT_INK);
+            crate::battle::draw_text_small(fb, 216, 0, "PAGE", white, shadow);
         }
         // "{DPAD_LEFT}PAGE {A_BUTTON}DETAIL": 8 + 20 + 5 + 8 + 28 = 69 px
         // ("DETAIL" is a letter narrower than "CANCEL" — T and I are 4-pixel
         // glyphs), so the string starts at 152 + 84 - 69 = 167.
         Page::Moves => {
             draw_keypad(fb, firered_data::summary::KEYPAD_LEFT, 167, 0);
-            crate::battle::draw_text_small(fb, 175, 0, "PAGE", white, crate::battle::ROOT_INK);
+            crate::battle::draw_text_small(fb, 175, 0, "PAGE", white, shadow);
             draw_keypad(fb, firered_data::summary::KEYPAD_A, 200, 0);
-            crate::battle::draw_text_small(fb, 208, 0, "DETAIL", white, crate::battle::ROOT_INK);
+            crate::battle::draw_text_small(fb, 208, 0, "DETAIL", white, shadow);
         }
         // "{DPAD_UPDOWN}PICK {A_BUTTON}SWITCH" on the picked-move page
         // (`gText_PokeSum_Controls_PickSwitch`): 8 + PICK(19) + space(5) +
         // 8 + SWITCH(28) = 68 pixels, so the string starts at 152 + 84 - 68 = 168.
+        Page::MovesInfo if in_battle => {
+            draw_keypad(fb, firered_data::summary::KEYPAD_UPDOWN, 209, 0);
+            crate::battle::draw_text_small(fb,217,0,"PICK",white,shadow);
+        }
         Page::MovesInfo => {
             draw_keypad(fb, firered_data::summary::KEYPAD_UPDOWN, 168, 0);
-            crate::battle::draw_text_small(fb, 176, 0, "PICK", white, crate::battle::ROOT_INK);
+            crate::battle::draw_text_small(fb, 176, 0, "PICK", white, shadow);
             draw_keypad(fb, firered_data::summary::KEYPAD_A, 200, 0);
-            crate::battle::draw_text_small(fb, 208, 0, "SWITCH", white, crate::battle::ROOT_INK);
+            crate::battle::draw_text_small(fb, 208, 0, "SWITCH", white, shadow);
         }
     }
 }
@@ -421,13 +416,18 @@ fn draw_keypad(fb: &mut FrameBuffer, index: usize, x: i32, y: i32) {
 /// 13..18): the plate's right end, the white marker for the current page and
 /// the track with the two remaining pages' pills. Each page ships its own
 /// 48x16 block (docs/regression-m453).
-fn draw_page_tabs(fb: &mut FrameBuffer, page: Page) {
+fn draw_page_tabs(fb: &mut FrameBuffer, page: Page, is_egg: bool) {
     let art = match page {
+        Page::Info if is_egg => firered_data::summary::page_progress_egg(),
         Page::Info => firered_data::summary::page_progress(),
         Page::Skills => firered_data::summary::page_progress_skills(),
         Page::Moves => firered_data::summary::page_progress_moves(),
         Page::MovesInfo => firered_data::summary::page_progress_moves_info(),
     };
+    draw_progress_art(fb, art);
+}
+
+fn draw_progress_art(fb: &mut FrameBuffer, art: &[u8]) {
     for dy in 0..firered_data::summary::PAGE_PROGRESS_H as i32 {
         for dx in 0..firered_data::summary::PAGE_PROGRESS_W as i32 {
             let k = ((dy as usize * firered_data::summary::PAGE_PROGRESS_W) + dx as usize) * 4;
@@ -443,19 +443,9 @@ fn draw_page_tabs(fb: &mut FrameBuffer, page: Page) {
 /// "Lv.N" at the window's (4, 2) and the nickname at (40, 2), the gender
 /// symbol after it (measured off the ROM's frame, docs/regression-m453).
 fn draw_lvl_nick(fb: &mut FrameBuffer, text: &PageText, show_level: bool) {
-    // An EGG prints the ROM's "No data" placeholder instead of a level line
-    // (`PrintMonLevelNickOnWindow2(gText_PokeSum_NoData)`).
+    // PrintMonLevelNickOnWindow2 clears the window for an egg. Its `str`
+    // argument (gText_PokeSum_NoData) is unused; no text is rendered.
     if text.is_egg {
-        crate::battle::draw_text_filled(
-            fb,
-            40,
-            18,
-            "No data",
-            Rgba::new(255, 255, 255, 255),
-            Rgba::new(99, 99, 99, 255),
-            0,
-            None,
-        );
         return;
     }
     // The ROM prints `levelStrBuf` = gText_Lv ("{LV_2}", one 10-pixel
@@ -522,6 +512,12 @@ const SHADOW: Rgba = Rgba::new(222, 222, 198, 255);
 /// tiles): the nature at the window's (0, 3) — the ink rows 118..126 measured
 /// off the ROM's frame, thirteen pixels between the two lines.
 fn draw_memo(fb: &mut FrameBuffer, text: &PageText) {
+    if let Some(memo) = &text.trainer_memo {
+        for (row,codes) in memo.lines(&text.nature).iter().enumerate() {
+            crate::battle::draw_glyph_run(fb,8,115+row as i32*14,codes,INK,SHADOW,0,None);
+        }
+        return;
+    }
     crate::battle::draw_text_shadow_ls(fb, 8, 115, &format!("{} nature.", text.nature), INK, SHADOW, 0);
     if !text.met_place.is_empty() {
         // `gText_PokeSum_Met`: "{…} nature.\nMet in {…} at {LV_2} {…}." — the
@@ -608,9 +604,8 @@ fn draw_ability_line(fb: &mut FrameBuffer, text: &PageText) {
 /// the six in between are fill levels, all full at full HP and otherwise six
 /// points per tile with the remainder as a partial frame (`UpdateHpBarObjs`).
 /// `GetHPBarLevel` picks the palette: over half green, over a fifth yellow,
-/// else red. All nine go down: the bar never arrives piece by piece — a page
-/// flip shows all of it at once and lets the page above cover it
-/// (docs/regression-m1003).
+/// else red. All nine are native OBJs. INFO→SKILLS keeps them at their final
+/// x behind the outgoing page; MOVES→SKILLS moves every x left60 per VBlank.
 fn draw_skills_hp_bar(fb: &mut FrameBuffer, text: &PageText) {
     let shade = if text.max_hp == 0 {
         0
@@ -704,21 +699,6 @@ fn draw_moves_page(fb: &mut FrameBuffer, text: &PageText) {
     draw_move_rows(fb, text);
 }
 
-/// The screen's own lilac field, which sits *under* the page's tilemap: the
-/// map's colour-0 cells are transparent, so the field shows through them —
-/// the whole lower-left quadrant on the moves page (whose map carries only
-/// the right half), the pane's cut corner at (0, 99) and the pages' own
-/// bottom-left pixel (0, 159). Two-tone, one shade per row (measured off the
-/// ROM's frames, docs/regression-m455/464).
-fn draw_field(fb: &mut FrameBuffer) {
-    for y in 99..160i32 {
-        let c = if y % 2 == 0 { [231, 206, 255] } else { [206, 173, 239] };
-        for x in 0..120 {
-            put(fb, x, y, c);
-        }
-    }
-}
-
 /// One row per slot (`GetMoveNamePrinterYpos(i) = i*28 + 5`,
 /// `GetMovePpPrinterYpos(i) = i*28 + 16`, right-pane window at (160, 16)):
 /// the type chip at (123, 21+28i) from `POKESUM_WIN_MOVES_5`, the name at
@@ -773,8 +753,8 @@ fn draw_move_rows(fb: &mut FrameBuffer, text: &PageText) {
             163,
             y,
             crate::battle::move_label(&row.name),
-            ink,
-            shadow,
+            Rgba::new(GREY.0[0], GREY.0[1], GREY.0[2], 255),
+            Rgba::new(GREY.1[0], GREY.1[1], GREY.1[2], 255),
             0,
             None,
         );
@@ -837,17 +817,33 @@ fn draw_move_rows(fb: &mut FrameBuffer, text: &PageText) {
 /// The picked-move page's own field (`PokeSum_PrintSelectedMoveStats` over
 /// the page's tilemap): the cursor on the picked row, the fifth row's label
 /// and the bottom-left box (power, accuracy, effect, description).
-fn draw_moves_info_page(fb: &mut FrameBuffer, text: &PageText) {
-    draw_move_rows(fb, text);
+fn draw_move_cursor(fb:&mut FrameBuffer,text:&PageText) {
     // The cursor marks the picked row (`CreateMoveSelectionCursorObjs`: the
     // two 64x32 halves centred at (152, pos*28+34) and (216, ...)); while a
     // move is held for a swap it blinks.
-    let y = 18 + text.move_cursor_row as i32 * 28;
+    draw_move_selection_cursors(fb, text.move_cursor_row, text.move_cursor_visible, None);
+}
+
+/// The four native cursor OBJs. Blue halves have subpriorities 2/3 and stay
+/// behind red halves 0/1, including the four-row overlap between neighbours.
+pub(crate) fn draw_move_selection_cursors(
+    fb: &mut FrameBuffer,
+    red_row: usize,
+    red_visible: bool,
+    blue: Option<(usize, bool)>,
+) {
+    if let Some((row, true)) = blue {
+        draw_move_cursor_pair(fb, row, true);
+    }
+    if red_visible {
+        draw_move_cursor_pair(fb, red_row, false);
+    }
+}
+
+fn draw_move_cursor_pair(fb: &mut FrameBuffer, row: usize, blue: bool) {
+    let y = 18 + row as i32 * 28;
     for (left, x) in [(true, 120), (false, 184)] {
-        if !text.move_cursor_visible {
-            break;
-        }
-        let art = firered_data::summary::move_cursor(left);
+        let art = firered_data::summary::move_cursor_frame(left, blue);
         for py in 0..32i32 {
             for px in 0..64i32 {
                 let k = ((py as usize * 64) + px as usize) * 4;
@@ -858,6 +854,11 @@ fn draw_moves_info_page(fb: &mut FrameBuffer, text: &PageText) {
             }
         }
     }
+}
+
+fn draw_moves_info_page(fb: &mut FrameBuffer, text: &PageText) {
+    draw_move_rows(fb, text);
+    draw_move_cursor(fb,text);
     // `PrintMovesPage`'s fifth row prints the way out when no move is being
     // picked (`gFameCheckerText_Cancel`); in `PSS_MODE_SELECT_MOVE` it is the
     // move being learned instead (`PokeSum_PrintMoveName(4)`, already drawn
@@ -874,17 +875,29 @@ fn draw_moves_info_page(fb: &mut FrameBuffer, text: &PageText) {
             None,
         );
     }
+    draw_move_detail_values(
+        fb,
+        move_row(text, text.move_detail_row.unwrap_or(text.move_cursor_row)),
+        text.hm_warning,
+    );
+}
+
+fn draw_move_detail_values(fb: &mut FrameBuffer, row: Option<&MoveRow>, hm_warning: bool) {
     // The box's own values (`PrintSelectedMoveStats`): the window sits at
     // (0, 56), so its (57, 1) / (57, 15) / (7, 42) land on screen rows 57,
     // 71 and 98 — the power and accuracy as three-character fields, the
     // description with the game's own line breaks (14 pixels apart).
-    match move_row(text, text.move_cursor_row) {
+    if hm_warning {
+        crate::battle::draw_text_lines(fb,7,98,"HM moves can't be\nforgotten now.",INK,SHADOW,14);
+        return;
+    }
+    match row {
         Some(row) if row.max_pp > 0 => {
             crate::battle::draw_text_filled(
                 fb,
                 57,
                 57,
-                &format!("{:>3}", row.power),
+                &if row.power <= 1 { "---".to_string() } else { format!("{:>3}", row.power) },
                 INK,
                 SHADOW,
                 0,
@@ -894,7 +907,7 @@ fn draw_moves_info_page(fb: &mut FrameBuffer, text: &PageText) {
                 fb,
                 57,
                 71,
-                &format!("{:>3}", row.accuracy),
+                &if row.accuracy == 0 { "---".to_string() } else { format!("{:>3}", row.accuracy) },
                 INK,
                 SHADOW,
                 0,
@@ -903,6 +916,646 @@ fn draw_moves_info_page(fb: &mut FrameBuffer, text: &PageText) {
             crate::battle::draw_text_lines(fb, 7, 98, &row.desc, INK, SHADOW, 14);
         }
         _ => {}
+    }
+}
+
+#[derive(Clone, Debug)]
+struct DetailsRows {
+    moves: Vec<MoveRow>,
+    extra_move: Option<MoveRow>,
+    details: bool,
+}
+
+impl DetailsRows {
+    fn from_text(text: &PageText, details: bool) -> Self {
+        Self { moves: text.moves.clone(), extra_move: if details { text.extra_move.clone() } else { None }, details }
+    }
+
+    fn draw(&self, fb: &mut FrameBuffer, live: &PageText) {
+        let mut text = live.clone();
+        text.moves = self.moves.clone();
+        text.extra_move = self.extra_move.clone();
+        draw_move_rows(fb, &text);
+        if self.details && self.extra_move.is_none() {
+            crate::battle::draw_text_filled(fb, 163, 133, "CANCEL", Rgba::new(32,32,32,255), Rgba::new(222,222,222,255), 0, None);
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+struct DetailsBottom {
+    row: Option<MoveRow>,
+    hm_warning: bool,
+}
+
+impl DetailsBottom {
+    fn from_text(text: &PageText) -> Self {
+        // The printer uses logical sMoveSelectionCursorPos. The old
+        // controller's move_detail_row is only a committed-page workaround.
+        Self { row: move_row(text, text.move_cursor_row).cloned(), hm_warning: text.hm_warning }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct DetailsNickname {
+    name: String,
+    level: u8,
+    female: Option<bool>,
+    show_level: bool,
+}
+
+impl DetailsNickname {
+    fn from_text(text: &PageText, show_level: bool) -> Self {
+        Self { name: text.name.to_string(), level: text.level, female: text.female, show_level }
+    }
+
+    fn draw<'a>(&'a self, fb: &mut FrameBuffer, live: &'a PageText<'_>) {
+        let mut text: PageText<'a> = live.clone();
+        text.name = &self.name;
+        text.level = self.level;
+        text.female = self.female;
+        draw_lvl_nick(fb, &text, self.show_level);
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum DetailsControls { PageDetail, PickSwitch, Pick }
+
+/// The three retained OBJ resources have different show/hide paths. In
+/// particular normal details never re-show status, while direct selection
+/// setup does; cured Pokerus returns before the source's page-coordinate code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct IndicatorSpriteSnapshot {
+    pub exists: bool,
+    pub invisible: bool,
+    pub x: i32,
+    pub y: i32,
+    pub animation: u8,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct IndicatorSnapshot {
+    pub status: IndicatorSpriteSnapshot,
+    pub markings: IndicatorSpriteSnapshot,
+    pub cured: IndicatorSpriteSnapshot,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct IndicatorView {
+    ailment: u8,
+    raw_markings: u8,
+    raw_pokerus: u8,
+    is_egg: bool,
+    status: IndicatorSpriteSnapshot,
+    markings: IndicatorSpriteSnapshot,
+    cured: IndicatorSpriteSnapshot,
+}
+
+impl IndicatorView {
+    pub(crate) fn empty() -> Self {
+        let absent=IndicatorSpriteSnapshot{exists:false,invisible:true,x:0,y:0,animation:0};
+        Self{ailment:0,raw_markings:0,raw_pokerus:0,is_egg:false,status:absent,markings:absent,cured:absent}
+    }
+
+    pub(crate) fn set_mon_data(&mut self,text:&PageText) {
+        self.ailment=text.status_ailment;self.raw_markings=text.markings;
+        self.raw_pokerus=text.pokerus;self.is_egg=text.is_egg;
+    }
+
+    fn has_cured_pokerus(&self) -> bool {self.raw_pokerus!=0 && self.raw_pokerus&15==0}
+
+    pub(crate) fn new(page:Page,text:&PageText) -> Self {
+        let mut state=Self::empty();
+        let normal_details=page==Page::MovesInfo && text.mode==crate::summary_move_details::Mode::Normal;
+        let created_page=if normal_details{Page::Moves}else{page};
+        state.create_cured(created_page,text);state.create_markings(text);state.create_status(created_page,text);
+        if created_page!=Page::MovesInfo {state.show_or_hide_markings(false);}
+        state.show_or_hide_status(false,created_page);state.show_or_hide_cured(false,created_page);
+        if normal_details {state.enter_hide();state.enter_show();}
+        state
+    }
+
+    pub(crate) fn create_status(&mut self,page:Page,text:&PageText) {
+        self.set_mon_data(text);
+        self.status=IndicatorSpriteSnapshot{exists:true,invisible:true,x:0,y:0,animation:0};
+        self.show_or_hide_status(true,page);self.update_status(page,text);
+    }
+
+    pub(crate) fn update_status(&mut self,page:Page,text:&PageText) {
+        self.set_mon_data(text);
+        if sm::status_icon(self.ailment).is_none() {self.show_or_hide_status(true,page);return;}
+        self.status.animation=self.ailment-1;self.show_or_hide_status(false,page);
+    }
+
+    pub(crate) fn show_or_hide_status(&mut self,invisible:bool,page:Page) {
+        self.status.invisible=invisible || self.is_egg || sm::status_icon(self.ailment).is_none();
+        self.status.x=16;self.status.y=if page==Page::MovesInfo{45}else{38};
+    }
+
+    pub(crate) fn create_markings(&mut self,text:&PageText) {
+        self.set_mon_data(text);
+        self.markings=IndicatorSpriteSnapshot{exists:true,invisible:true,x:20,y:91,animation:self.raw_markings};
+        self.show_or_hide_markings(true);
+    }
+
+    pub(crate) fn update_markings(&mut self,text:&PageText) {
+        self.set_mon_data(text);self.markings.animation=self.raw_markings;self.show_or_hide_markings(false);
+    }
+
+    pub(crate) fn show_or_hide_markings(&mut self,invisible:bool) {
+        // Original gate uses the complete raw byte. Legal combo0..15 has exact
+        // pixel parity; higher bytes retain metadata and draw a safe low nibble.
+        self.markings.invisible=invisible || self.raw_markings==0;
+    }
+
+    pub(crate) fn create_cured(&mut self,page:Page,text:&PageText) {
+        self.set_mon_data(text);
+        self.cured=IndicatorSpriteSnapshot{exists:true,invisible:true,x:114,y:92,animation:0};
+        self.show_or_hide_cured(true,page);self.update_cured(page,text);
+    }
+
+    pub(crate) fn update_cured(&mut self,page:Page,text:&PageText) {
+        self.set_mon_data(text);self.show_or_hide_cured(!self.has_cured_pokerus(),page);
+    }
+
+    pub(crate) fn show_or_hide_cured(&mut self,invisible:bool,page:Page) {
+        if self.has_cured_pokerus() {self.cured.invisible=invisible;return;}
+        self.cured.invisible=true;
+        (self.cured.x,self.cured.y)=if page==Page::MovesInfo{(16,44)}else{(114,92)};
+    }
+
+    pub(crate) fn destroy_status(&mut self) {self.status.exists=false;}
+    pub(crate) fn destroy_markings(&mut self) {self.markings.exists=false;}
+    pub(crate) fn destroy_cured(&mut self) {self.cured.exists=false;}
+
+    pub(crate) fn snapshot(&self) -> IndicatorSnapshot {
+        IndicatorSnapshot{status:self.status,markings:self.markings,cured:self.cured}
+    }
+
+    fn enter_hide(&mut self) {
+        self.show_or_hide_status(true,Page::MovesInfo);self.show_or_hide_markings(true);
+        self.show_or_hide_cured(true,Page::MovesInfo);
+    }
+
+    fn enter_show(&mut self) {self.show_or_hide_cured(false,Page::MovesInfo);}
+
+    fn back_hide(&mut self) {
+        self.show_or_hide_status(true,Page::Moves);self.show_or_hide_cured(true,Page::Moves);
+    }
+
+    fn back_show(&mut self) {
+        self.show_or_hide_status(false,Page::Moves);self.show_or_hide_markings(false);
+        self.show_or_hide_cured(false,Page::Moves);
+    }
+
+    fn draw(&self,fb:&mut FrameBuffer,win1:bool) {
+        let blit=|fb:&mut FrameBuffer,art:&[u8],width:usize,x0:i32,y0:i32| {
+            for (i,pixel) in art.chunks_exact(4).enumerate() {
+                let x=x0+(i%width)as i32;let y=y0+(i/width)as i32;
+                if pixel[3]!=0 && (!win1 || (x>=2 && x<240 && (32..135).contains(&y))) {
+                    put(fb,x,y,[pixel[0],pixel[1],pixel[2]]);
+                }
+            }
+        };
+        if self.status.exists && !self.status.invisible {
+            if let Some(art)=sm::status_icon(self.status.animation+1) {blit(fb,art,32,self.status.x-16,self.status.y-4);}
+        }
+        if self.markings.exists && !self.markings.invisible {
+            blit(fb,sm::marking_combo(self.markings.animation),32,self.markings.x-16,self.markings.y-4);
+        }
+        if self.cured.exists && !self.cured.invisible {
+            blit(fb,sm::pokerus_cured_icon(),8,self.cured.x-4,self.cured.y-4);
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+struct DetailsUpload {
+    rows: Option<DetailsRows>,
+    bottom: Option<DetailsBottom>,
+    types: Option<Vec<u8>>,
+    nickname: Option<DetailsNickname>,
+    controls: Option<DetailsControls>,
+    backdrop: Option<bool>,
+    progress: Option<bool>,
+    overlay: Option<bool>,
+    nickname_map: Option<bool>,
+    types_map: Option<bool>,
+}
+
+/// The original two detail tasks keep WRAM printer buffers, VRAM tile uploads
+/// and map membership separate. `commit_vblank` applies COPYWIN_GFX/MAP
+/// requests after the original VBlank scroll update. Text uses these latched
+/// panes even when the live Mon's moves/PP have already changed during a swap.
+#[derive(Clone, Debug)]
+pub struct DetailsView {
+    mode: crate::summary_move_details::Mode,
+    indicators: IndicatorView,
+    rows: DetailsRows,
+    bottom: DetailsBottom,
+    types: Vec<u8>,
+    nickname: DetailsNickname,
+    buffered_rows: DetailsRows,
+    buffered_bottom: DetailsBottom,
+    buffered_types: Vec<u8>,
+    buffered_nickname: DetailsNickname,
+    pending: DetailsUpload,
+    controls: DetailsControls,
+    details_backdrop: bool,
+    details_progress: bool,
+    overlay: bool,
+    nickname_map: bool,
+    types_map: bool,
+    win1: bool,
+    big_picture: bool,
+    small_icon: bool,
+    ball: bool,
+    shiny_star: bool,
+    hofs: u16,
+    slide_started: bool,
+    red_row: usize,
+    red_visible: bool,
+    blue_row: usize,
+    blue_visible: bool,
+}
+
+#[derive(Clone, Debug)]
+struct FrozenPageText {
+    name: String,
+    data: PageText<'static>,
+}
+
+impl FrozenPageText {
+    fn new(text: &PageText) -> Self {
+        Self { name: text.name.to_string(), data: PageText {
+            name: "", species_name: text.species_name.clone(), in_battle: text.in_battle, mode: text.mode,
+            level: text.level, female: text.female, shiny: text.shiny,
+            pokeball: text.pokeball, portrait_pose: text.portrait_pose, trainer_memo: text.trainer_memo.clone(),
+            status_ailment: text.status_ailment, markings: text.markings, pokerus: text.pokerus,
+            dex_no: text.dex_no.clone(), types: text.types.clone(), type_ids: text.type_ids.clone(),
+            ot_name: text.ot_name.clone(), nature: text.nature.clone(), met_place: text.met_place.clone(),
+            met_level: text.met_level, ot_id: text.ot_id, item: text.item.clone(),
+            hp: text.hp, max_hp: text.max_hp, stats: text.stats, exp: text.exp,
+            exp_to_next: text.exp_to_next, exp_in_level: text.exp_in_level, exp_band: text.exp_band,
+            ability: text.ability.clone(), ability_desc: text.ability_desc.clone(),
+            is_egg: text.is_egg, egg_cycles_left: text.egg_cycles_left, egg_origin: text.egg_origin,
+            moves: text.moves.clone(), extra_move: text.extra_move.clone(),
+            move_cursor_row: text.move_cursor_row, move_swap_row: text.move_swap_row,
+            hm_warning: text.hm_warning, move_detail_row: text.move_detail_row,
+            move_cursor_visible: text.move_cursor_visible,
+        } }
+    }
+
+    fn text(&self) -> PageText<'_> {
+        let mut text = self.data.clone();
+        text.name = &self.name;
+        text
+    }
+}
+
+/// Normal INFO/SKILLS/MOVES flips use their own child task, not either move
+/// detail task. BG0 hides on the input callback; its new printer buffers,
+/// graphics and map become visible at separate child-task cases7,8,9.
+#[derive(Clone, Debug)]
+pub struct GenericPageView {
+    from: Page,
+    to: Page,
+    back: bool,
+    header_page: Page,
+    progress_page: Page,
+    buffered: FrozenPageText,
+    graphics: FrozenPageText,
+    pending_header: bool,
+    pending_maps: bool,
+    pending_body_graphics: bool,
+    pending_body_map: bool,
+    body_visible: bool,
+    sliding: bool,
+    hofs: u16,
+    bars_before_child: bool,
+    indicators: IndicatorView,
+}
+
+impl GenericPageView {
+    pub(crate) fn indicator_snapshot(&self) -> IndicatorSnapshot {self.indicators.snapshot()}
+
+    pub fn new_generic(from: Page, to: Page, back: bool, text: &PageText) -> Self {
+        Self {
+            from, to, back, header_page: from, progress_page: from,
+            buffered: FrozenPageText::new(text), graphics: FrozenPageText::new(text),
+            pending_header: false, pending_maps: false,
+            pending_body_graphics: false, pending_body_map: false,
+            body_visible: false, sliding: false,
+            hofs: if back { 240 } else { 0 },
+            bars_before_child: from == Page::Skills,
+            indicators: IndicatorView::new(from,text),
+        }
+    }
+
+    pub fn apply_generic_step(&mut self, step: u8, text: &PageText) {
+        match step {
+            0 => { self.bars_before_child = false; }
+            3 => { self.pending_header = true; }
+            4 => { self.pending_maps = true; }
+            5 => { self.sliding = true; }
+            7 => { self.buffered = FrozenPageText::new(text); }
+            8 => { self.pending_body_graphics = true; }
+            9 => { self.pending_body_map = true; }
+            _ => {}
+        }
+    }
+
+    pub fn set_generic_slide(&mut self, hofs: u16, _layer: u8) { self.hofs = hofs.min(240); }
+
+    pub fn commit_vblank(&mut self) {
+        if std::mem::take(&mut self.pending_header) { self.header_page = self.to; }
+        if std::mem::take(&mut self.pending_maps) { self.progress_page = self.to; }
+        if std::mem::take(&mut self.pending_body_graphics) { self.graphics = self.buffered.clone(); }
+        if std::mem::take(&mut self.pending_body_map) { self.body_visible = true; }
+    }
+
+    fn bars(&self, text: &PageText, dx: i32) -> FrameBuffer {
+        let cfg = dotzuki_engine::render_config::RenderConfig::new(240,160);
+        let mut strip = FrameBuffer::new(cfg, Rgba::new(0,0,0,0));
+        draw_skills_hp_bar(&mut strip, text); draw_skills_exp_bar(&mut strip, text);
+        let mut shifted = FrameBuffer::new(cfg, Rgba::new(0,0,0,0));
+        blit_rect(&mut shifted,&strip,0,0,240,135,dx,None);
+        shifted
+    }
+
+    fn render(&self, fb: &mut FrameBuffer, species: &str, personality: u32, live: &PageText) -> FrameBuffer {
+        let mut text = self.graphics.text();
+        text.portrait_pose = live.portrait_pose;
+        // Update tasks build their caches without the owner identity. The
+        // displayed mon is fixed throughout a flip; retain its committed BG
+        // fields while using that same mon's real owner-dependent memo.
+        text.trainer_memo = live.trainer_memo.clone();
+        let cfg = dotzuki_engine::render_config::RenderConfig::new(240,160);
+        let mut objects = FrameBuffer::new(cfg, Rgba::new(0,0,0,0));
+        fb.clear(Rgba::new(255,0,255,255));
+        let shiny=text.shiny && !text.is_egg;
+        blit_map_palette(fb, sm::moves_backdrop_map(false),shiny);
+        if self.sliding {
+            let (base, moving) = if self.back {(self.from,self.to)} else {(self.to,self.from)};
+            draw_background_palette(fb,base,shiny);
+            if self.to == Page::Skills && !self.back {
+                let bars = self.bars(&text,0);
+                blit_rect(fb,&bars,0,0,240,160,0,None);
+                blit_rect(&mut objects,&bars,0,0,240,160,0,None);
+            }
+            let mut map = FrameBuffer::new(cfg, Rgba::new(0,0,0,0));
+            draw_background_palette(&mut map,moving,shiny);
+            let skip = if self.back { None } else {Some((0,16,120,32))};
+            blit_rect(fb,&map,0,16,240,144,self.hofs as i32,skip);
+            // Higher-priority moving BG pixels occlude incoming bar OBJs.
+            if !self.back {
+                for y in 16..160i32 {for x in 0..240i32 {
+                    if skip.is_some_and(|(x0,y0,x1,y1)| (x0..x1).contains(&x)&&(y0..y1).contains(&y)) {continue;}
+                    let dst_x=x+self.hofs as i32;
+                    if dst_x>=240 {continue;}
+                    let src=((y*240+x)*4)as usize;
+                    if map.data[src+3]!=0 {
+                        let dst=((y*240+dst_x)*4)as usize;objects.data[dst..dst+4].fill(0);
+                    }
+                }}
+            }
+        } else {
+            draw_background_palette(fb,self.from,shiny);
+        }
+        draw_page_name(fb,self.header_page);
+        draw_page_tabs(fb,self.progress_page,text.is_egg);
+        draw_controls(fb,self.header_page,text.is_egg,text.in_battle);
+        draw_lvl_nick(fb,&text,true);
+        if self.body_visible {
+            match self.to {
+                Page::Skills => {draw_skills_values(fb,&text);draw_skills_exp_labels(fb);draw_ability_line(fb,&text);}
+                _ => draw_values(fb,&text,self.to),
+            }
+        }
+        if self.body_visible && self.to == Page::Skills && !self.back {
+            // At IsPageFlipFinished the native bars' priority becomes0;
+            // equal-priority OBJ pixels sit above BG0's printed windows.
+            let bars = self.bars(&text,0);
+            blit_rect(fb,&bars,0,0,240,160,0,None);
+            blit_rect(&mut objects,&bars,0,0,240,160,0,None);
+        }
+        if self.bars_before_child || (self.sliding && self.to == Page::Skills && self.back) {
+            let bars = self.bars(&text,if self.back&&self.sliding {self.hofs as i32}else{0});
+            blit_rect(fb,&bars,0,0,240,160,0,None);
+            blit_rect(&mut objects,&bars,0,0,240,160,0,None);
+        }
+        let mut portrait = FrameBuffer::new(cfg,Rgba::new(0,0,0,0));
+        draw_mon_pic(&mut portrait,species,personality,text.shiny,text.portrait_pose);
+        draw_ball_mark(&mut portrait,&text);draw_shiny_star(&mut portrait,&text,Page::Info);
+        for y in 32..135usize {for x in 2..240usize {
+            let i=(y*240+x)*4;
+            if portrait.data[i+3]!=0 {
+                objects.data[i..i+4].copy_from_slice(&portrait.data[i..i+4]);
+                fb.data[i..i+4].copy_from_slice(&portrait.data[i..i+4]);
+            }
+        }}
+        // All three indicator OBJs stay at their original coordinates during
+        // a generic flip, above equal-priority BG0 and the mon picture.
+        let mut indicator_pixels=FrameBuffer::new(cfg,Rgba::new(0,0,0,0));
+        self.indicators.draw(&mut indicator_pixels,true);
+        blit_rect(fb,&indicator_pixels,0,0,240,160,0,None);
+        blit_rect(&mut objects,&indicator_pixels,0,0,240,160,0,None);
+        objects
+    }
+
+    pub fn draw(&self, fb: &mut FrameBuffer, species: &str, personality: u32, text: &PageText) {
+        self.render(fb,species,personality,text);
+    }
+
+    pub fn draw_faded(&self, fb: &mut FrameBuffer, species: &str, personality: u32, text: &PageText, fade: &crate::fade::PaletteFade) {
+        let objects = self.render(fb,species,personality,text);
+        for (pixel,obj) in fb.data.chunks_exact_mut(4).zip(objects.data.chunks_exact(4)) {
+            let coeff=if obj[3]!=0 {fade.obj_coeff()} else {fade.bg_coeff()};
+            let color=crate::fade::blend_rgb(Rgba::new(pixel[0],pixel[1],pixel[2],pixel[3]),fade.color(),coeff);
+            pixel[0]=color.r;pixel[1]=color.g;pixel[2]=color.b;
+        }
+    }
+}
+
+impl DetailsView {
+    pub(crate) fn indicator_snapshot(&self) -> IndicatorSnapshot {self.indicators.snapshot()}
+
+    pub fn new(entering: bool, text: &PageText) -> Self {
+        let details = !entering;
+        let rows = DetailsRows::from_text(text, details);
+        let bottom = if details { DetailsBottom::from_text(text) } else { DetailsBottom::default() };
+        let nickname = DetailsNickname::from_text(text, !details);
+        let types = if details { text.type_ids.clone() } else { Vec::new() };
+        Self {
+            mode: text.mode,
+            indicators: IndicatorView::new(if entering {Page::Moves}else{Page::MovesInfo},text),
+            buffered_rows: rows.clone(), buffered_bottom: bottom.clone(),
+            buffered_types: types.clone(), buffered_nickname: nickname.clone(),
+            rows, bottom, types, nickname, pending: DetailsUpload::default(),
+            controls: if entering { DetailsControls::PageDetail } else if text.in_battle { DetailsControls::Pick } else { DetailsControls::PickSwitch },
+            details_backdrop: details, details_progress: details, overlay: details,
+            nickname_map: true, types_map: details, win1: entering,
+            big_picture: entering, small_icon: details, ball: entering, shiny_star: true,
+            hofs: if entering { 240 } else { 0 },
+            slide_started: false,
+            red_row: text.move_cursor_row, red_visible: details && text.move_cursor_visible,
+            blue_row: text.move_swap_row.unwrap_or(text.move_cursor_row),
+            blue_visible: details,
+        }
+    }
+
+    pub fn apply_transition_step(&mut self, entering: bool, step: u8, text: &PageText) {
+        if entering {
+            match step {
+                2 => { self.win1 = false; self.big_picture = false; self.ball = false; self.shiny_star = false; self.indicators.enter_hide(); }
+                4 => { self.pending.controls = Some(if text.in_battle { DetailsControls::Pick } else { DetailsControls::PickSwitch }); }
+                5 => {
+                    self.pending.backdrop = Some(true); self.pending.progress = Some(true);
+                    self.pending.overlay = Some(true); self.pending.nickname_map = Some(false);
+                }
+                6 => { self.buffered_rows = DetailsRows::from_text(text, true); self.pending.rows = Some(self.buffered_rows.clone()); }
+                8 => { self.buffered_bottom = DetailsBottom::from_text(text); self.pending.bottom = Some(self.buffered_bottom.clone()); }
+                9 => {
+                    self.buffered_types = text.type_ids.clone();
+                    self.buffered_nickname = DetailsNickname::from_text(text, false);
+                }
+                10 => {
+                    self.small_icon = true; self.shiny_star = true;
+                    self.indicators.enter_show();
+                    self.pending.types = Some(self.buffered_types.clone());
+                    self.pending.nickname = Some(self.buffered_nickname.clone());
+                }
+                11 => { self.pending.types_map = Some(true); self.pending.nickname_map = Some(true); }
+                _ => {}
+            }
+        } else {
+            match step {
+                3 => {
+                    self.buffered_rows = DetailsRows::from_text(text, false);
+                    self.buffered_bottom = DetailsBottom::default();
+                    self.pending.rows = Some(self.buffered_rows.clone());
+                    self.pending.bottom = Some(self.buffered_bottom.clone());
+                }
+                5 => { self.pending.controls = Some(DetailsControls::PageDetail); self.pending.nickname_map = Some(false); }
+                6 => { self.win1 = true; self.small_icon = false; self.shiny_star = false; self.indicators.back_hide(); }
+                8 => { self.buffered_nickname = DetailsNickname::from_text(text, true); }
+                9 => {
+                    self.pending.nickname = Some(self.buffered_nickname.clone());
+                    self.pending.nickname_map = Some(true); self.pending.types_map = Some(false);
+                }
+                10 => {
+                    self.pending.backdrop = Some(false); self.pending.progress = Some(false);
+                    self.pending.overlay = Some(false);
+                    self.big_picture = true; self.ball = true; self.shiny_star = true;
+                    self.indicators.back_show();
+                }
+                _ => {}
+            }
+        }
+    }
+
+    pub fn buffer_refresh(&mut self, text: &PageText) {
+        self.buffered_rows = DetailsRows::from_text(text, true);
+        self.buffered_bottom = DetailsBottom::from_text(text);
+        self.buffered_types = text.type_ids.clone();
+    }
+
+    pub fn commit_refresh(&mut self) {
+        self.pending.rows = Some(self.buffered_rows.clone());
+        self.pending.bottom = Some(self.buffered_bottom.clone());
+        self.pending.types = Some(self.buffered_types.clone());
+    }
+
+    pub fn buffer_hm_warning(&mut self) { self.buffered_bottom = DetailsBottom { row: None, hm_warning: true }; }
+    pub fn commit_hm_warning(&mut self) { self.pending.bottom = Some(self.buffered_bottom.clone()); }
+
+    pub fn commit_vblank(&mut self) {
+        let upload = std::mem::take(&mut self.pending);
+        if let Some(x) = upload.rows { self.rows = x; }
+        if let Some(x) = upload.bottom { self.bottom = x; }
+        if let Some(x) = upload.types { self.types = x; }
+        if let Some(x) = upload.nickname { self.nickname = x; }
+        if let Some(x) = upload.controls { self.controls = x; }
+        if let Some(x) = upload.backdrop { self.details_backdrop = x; }
+        if let Some(x) = upload.progress { self.details_progress = x; }
+        if let Some(x) = upload.overlay { self.overlay = x; }
+        if let Some(x) = upload.nickname_map { self.nickname_map = x; }
+        if let Some(x) = upload.types_map { self.types_map = x; }
+    }
+
+    pub fn set_slide(&mut self, _entering: bool, hofs: u16, flipping: bool) {
+        // Before case7 the logical global can be0 while inactive BG1 still
+        // has -240 from the previous generic flip. Copying its map does not
+        // reset that register; the first VBlank scroll is the first new HOFS.
+        if flipping { self.slide_started = true; }
+        if self.slide_started { self.hofs = hofs.min(240); }
+    }
+
+    pub fn set_cursors(&mut self, red_row: usize, red_visible: bool, blue_row: usize, blue_visible: bool) {
+        self.red_row = red_row; self.red_visible = red_visible;
+        self.blue_row = blue_row; self.blue_visible = blue_visible;
+    }
+
+    pub fn draw(&self, fb: &mut FrameBuffer, species: &str, personality: u32, text: &PageText) {
+        fb.clear(Rgba::new(255, 0, 255, 255));
+        let shiny=text.shiny && !text.is_egg;
+        blit_map_palette(fb, sm::moves_backdrop_map(self.details_backdrop),shiny);
+        blit_map_palette(fb, sm::page_moves_map(),shiny);
+        if self.overlay {
+            let cfg = dotzuki_engine::render_config::RenderConfig::new(240, 160);
+            let mut overlay = FrameBuffer::new(cfg, Rgba::new(0, 0, 0, 0));
+            blit_map_palette(&mut overlay, sm::page_moves_info_map(),shiny);
+            blit_rect(fb, &overlay, 0, 0, 240, 160, self.hofs as i32, None);
+        }
+        draw_page_name(fb, Page::Moves);
+        if self.details_progress && self.mode == crate::summary_move_details::Mode::SelectMove {
+            draw_progress_art(fb, sm::page_progress_select_move());
+        } else {
+            draw_page_tabs(fb, if self.details_progress { Page::MovesInfo } else { Page::Moves }, false);
+        }
+        draw_controls(fb, if matches!(self.controls, DetailsControls::PageDetail) { Page::Moves } else { Page::MovesInfo }, false, matches!(self.controls, DetailsControls::Pick));
+        if self.nickname_map { self.nickname.draw(fb, text); }
+        self.rows.draw(fb, text);
+        draw_move_detail_values(fb, self.bottom.row.as_ref(), self.bottom.hm_warning);
+        if self.types_map {
+            for (i, &id) in self.types.iter().take(2).enumerate() {
+                if i == 1 && self.types[0] == id { continue; }
+                draw_type_chip(fb, id, 48 + i as i32 * 36, 35);
+            }
+        }
+        let objs = self.draw_objects(species, personality, text);
+        for y in 0..160i32 { for x in 0..240i32 {
+            let i = ((y * 240 + x) * 4) as usize;
+            if objs.data[i + 3] != 0 { put(fb, x, y, [objs.data[i], objs.data[i + 1], objs.data[i + 2]]); }
+        } }
+    }
+
+    fn draw_objects(&self, species: &str, personality: u32, text: &PageText) -> FrameBuffer {
+        let cfg = dotzuki_engine::render_config::RenderConfig::new(240, 160);
+        let mut objs = FrameBuffer::new(cfg, Rgba::new(0, 0, 0, 0));
+        if self.big_picture { draw_mon_pic(&mut objs, species, personality, text.shiny, text.portrait_pose); }
+        if self.small_icon { draw_mon_icon(&mut objs, species, personality); }
+        if self.ball { draw_ball_mark(&mut objs,text); }
+        if self.shiny_star { draw_shiny_star(&mut objs, text, if self.small_icon { Page::MovesInfo } else { Page::Moves }); }
+        draw_move_selection_cursors(&mut objs, self.red_row, self.red_visible, Some((self.blue_row, self.blue_visible)));
+        self.indicators.draw(&mut objs,self.win1);
+        for y in 0..160i32 { for x in 0..240i32 {
+            // WINOUT omits OBJ; WIN1's inclusive start/exclusive end uses
+            // the original (2,32)..(240,135) rectangle.
+            let i = ((y * 240 + x) * 4) as usize;
+            if self.win1 && !(x >= 2 && (32..135).contains(&y)) { objs.data[i..i+4].fill(0); }
+        } }
+        objs
+    }
+
+    pub fn draw_faded(&self, fb: &mut FrameBuffer, species: &str, personality: u32, text: &PageText, fade: &crate::fade::PaletteFade) {
+        self.draw(fb, species, personality, text);
+        let objects = self.draw_objects(species, personality, text);
+        for (pixel, obj) in fb.data.chunks_exact_mut(4).zip(objects.data.chunks_exact(4)) {
+            let coeff = if obj[3] != 0 { fade.obj_coeff() } else { fade.bg_coeff() };
+            let color = crate::fade::blend_rgb(Rgba::new(pixel[0],pixel[1],pixel[2],pixel[3]), fade.color(), coeff);
+            pixel[0] = color.r; pixel[1] = color.g; pixel[2] = color.b;
+        }
     }
 }
 
@@ -920,75 +1573,94 @@ pub fn draw(
     // wherever no layer draws, and the summary's own backdrop is palette 0's
     // colour 0 — the magenta the sheet marks transparent.
     fb.clear(Rgba::new(255, 0, 255, 255));
-    draw_art(fb, species, personality, page);
-    draw_head(fb, page, text.is_egg);
+    draw_art(fb, species, personality, page, text);
+    draw_head(fb, page, text.is_egg,text.in_battle);
     draw_lvl_nick(fb, text, page != Page::MovesInfo);
     draw_values(fb, text, page);
+    draw_shiny_star(fb,text,page);
+    IndicatorView::new(page,text).draw(fb,page!=Page::MovesInfo);
+}
+
+/// PALETTES_ALL keeps the alternating BG/OBJ palette passes distinct.
+pub fn draw_palette_faded(fb:&mut FrameBuffer,species:&str,personality:u32,text:&PageText,
+    page:Page,fade:&crate::fade::PaletteFade) {
+    draw(fb,species,personality,text,page);
+    if fade.bg_coeff()==fade.obj_coeff() {
+        if fade.bg_coeff()!=0 {
+            for pixel in fb.data.chunks_exact_mut(4) {
+                let color=crate::fade::blend_rgb(Rgba::new(pixel[0],pixel[1],pixel[2],pixel[3]),fade.color(),fade.bg_coeff());
+                pixel[0]=color.r;pixel[1]=color.g;pixel[2]=color.b;
+            }
+        }
+        return;
+    }
+    let config=dotzuki_engine::render_config::RenderConfig::new(fb.width,fb.height);
+    let mut objs=FrameBuffer::new(config,Rgba::new(0,0,0,0));
+    draw_art_sprites(&mut objs,species,personality,page,text);
+    draw_shiny_star(&mut objs,text,page);
+    IndicatorView::new(page,text).draw(&mut objs,page!=Page::MovesInfo);
+    if page==Page::MovesInfo {draw_move_cursor(&mut objs,text);}
+    for (pixel,obj) in fb.data.chunks_exact_mut(4).zip(objs.data.chunks_exact(4)) {
+        let coeff=if obj[3]!=0 {fade.obj_coeff()} else {fade.bg_coeff()};
+        let color=crate::fade::blend_rgb(Rgba::new(pixel[0],pixel[1],pixel[2],pixel[3]),fade.color(),coeff);
+        pixel[0]=color.r;pixel[1]=color.g;pixel[2]=color.b;
+    }
+}
+
+const SHINY_STAR: &[u8; 256] = include_bytes!("../../../assets/summary_shiny_star.bin");
+
+/// HideShowShinyStar: 8x8 tile 1, centred at (106,40) or (8,24).
+fn draw_shiny_star(fb: &mut FrameBuffer, text: &PageText, page: Page) {
+    if !text.shiny || text.is_egg { return; }
+    let (x,y) = if page == Page::MovesInfo {(4,20)} else {(102,36)};
+    for py in 0..8usize { for px in 0..8usize {
+        let i=(py*8+px)*4;
+        if SHINY_STAR[i+3] != 0 {
+            put(fb,x+px as i32,y+py as i32,[SHINY_STAR[i],SHINY_STAR[i+1],SHINY_STAR[i+2]]);
+        }
+    } }
 }
 
 /// The page's own art: its background layers and its sprites — everything a
 /// page flip slides around (`PokeSum_FlipPages` moves the BG layers, not the
 /// windows' text). The four pages share it, and each replaces its own parts
 /// by `page`.
-fn draw_art(fb: &mut FrameBuffer, species: &str, personality: u32, page: Page) {
-    draw_art_bg(fb, page);
-    draw_art_sprites(fb, species, personality, page);
+fn draw_art(fb: &mut FrameBuffer, species: &str, personality: u32, page: Page, text: &PageText) {
+    draw_art_bg_for_mon_palette(fb, page, text.is_egg, text.shiny && !text.is_egg);
+    draw_art_sprites(fb, species, personality, page, text);
 }
 
-/// The page's background layers: the screen's own field, the mon's picture
-/// pane (under it) and the tilemap screen (over it).
-fn draw_art_bg(fb: &mut FrameBuffer, page: Page) {
-    // The field is a layer *below* the page's tilemap, so it goes down first
-    // and the map's opaque cells cover it. The pane's hand-drawn art goes
-    // under the map too: the info/skills maps carry a handful of the pane's
-    // own pixels — including a stray one at (25, 98) on the skills page — and
-    // the map wins wherever it is opaque (docs/regression-m464).
-    draw_field(fb);
-    draw_left_pane(fb, page == Page::MovesInfo);
-    draw_background(fb, page);
-    if page == Page::MovesInfo {
-        // The picked-move page's own box (its tilemap) sits over the pane.
-        blit_map(fb, firered_data::summary::page_moves_info_map());
+fn draw_art_bg_for_mon(fb: &mut FrameBuffer, page: Page, is_egg: bool) {
+    draw_art_bg_for_mon_palette(fb,page,is_egg,false);
+}
+
+fn draw_art_bg_for_mon_palette(fb: &mut FrameBuffer, page: Page, is_egg: bool, shiny: bool) {
+    blit_map_palette(fb, sm::moves_backdrop_map(page == Page::MovesInfo),shiny);
+    if page == Page::Info && is_egg {
+        blit_map_palette(fb, sm::page_egg_map(),shiny);
+    } else {
+        draw_background_palette(fb, page,shiny);
     }
-}
-
-/// The page's tilemap screen alone (the picked-move page's own box over it):
-/// what slides during a page flip is this layer, while the mon's pane stays put
-/// (the ROM keeps the pane on the layer under all of them, and the moving map
-/// is empty over it: its columns 0..13 are `0000` — its one ring cell, the
-/// `2010` line at x 119, is not part of the pane but of the page's own map,
-/// and does slide with it, docs/regression-m1003).
-///
-/// The lilac field is *not* part of it: the ROM's flip scrolls the BG layers
-/// (`PokeSum_FlipPages_SlideLayerLeft`/`SlideLayeRight`, src/pokemon_summary_
-/// screen.c:3058-3089) and the field is the layer under all of them, so its own
-/// pixels never move — the page's bottom-left pixel (0, 159) reads at x=0 in
-/// every one of the flip's forty ROM frames, while ours carried the field along
-/// and put it at 60/120/180 as the page slid. A map cell that paints nothing
-/// shows the *base* layer, which is where the field and the other page's map
-/// already are.
-fn draw_art_map(fb: &mut FrameBuffer, page: Page) {
-    draw_background(fb, page);
     if page == Page::MovesInfo {
         // The picked-move page's own box (its tilemap) sits over the pane.
-        blit_map(fb, firered_data::summary::page_moves_info_map());
+        blit_map_palette(fb, firered_data::summary::page_moves_info_map(),shiny);
     }
 }
 
 /// The page's sprites: the mon's picture (or, on the picked-move page, the
 /// smaller icon `PokeSum_ShowOrHideMonIconSprite` swaps in) and the ball mark.
 /// They are OBJs, so a page flip leaves them where they are.
-fn draw_art_sprites(fb: &mut FrameBuffer, species: &str, personality: u32, page: Page) {
+fn draw_art_sprites(fb: &mut FrameBuffer, species: &str, personality: u32, page: Page, text: &PageText) {
     match page {
         Page::MovesInfo => {
             draw_mon_icon(fb, species, personality);
         }
         _ => {
-            draw_mon_pic(fb, species, personality);
+            draw_mon_pic(fb, species, personality, text.shiny, text.portrait_pose);
         }
     }
     if page != Page::MovesInfo {
-        draw_ball_mark(fb);
+        draw_ball_mark(fb,text);
     }
 }
 
@@ -997,10 +1669,10 @@ fn draw_art_sprites(fb: &mut FrameBuffer, species: &str, personality: u32, page:
 /// page) and the controls line. A flip switches these over before the body
 /// moves (`PokeSum_PrintPageHeaderText` runs in the flip's task case 2, the
 /// progress tiles with it, the body only from `flipPagesBgHofs`).
-fn draw_head(fb: &mut FrameBuffer, page: Page, is_egg: bool) {
+fn draw_head(fb: &mut FrameBuffer, page: Page, is_egg: bool, in_battle:bool) {
     draw_page_name(fb, page);
-    draw_page_tabs(fb, page);
-    draw_controls(fb, page, is_egg);
+    draw_page_tabs(fb, page, is_egg);
+    draw_controls(fb, page, is_egg,in_battle);
 }
 
 /// The page's printed values (the right pane's fields, the bottom pane's own
@@ -1021,12 +1693,17 @@ fn draw_values(fb: &mut FrameBuffer, text: &PageText, page: Page) {
             } else {
                 "It looks like this\nEGG will take a\nlong time to hatch."
             };
-            crate::battle::draw_text_lines(fb, 167, 61, hatch, INK, SHADOW, 14);
+            crate::battle::draw_text_shadow_ls(fb, 167, 35, text.name, INK, SHADOW, 0);
+            // RenderText only adds template letterSpacing for Japanese;
+            // Latin uses each glyph's own advance width.
+            for (row, line) in hatch.split('\n').enumerate() {
+                crate::battle::draw_text_shadow_ls(fb, 127, 61 + row as i32 * 14, line, INK, SHADOW, 0);
+            }
             crate::battle::draw_text_lines(
                 fb,
                 8,
                 115,
-                "An odd POKéMON EGG found by the\nDAY-CARE couple.",
+                text.egg_origin.text(),
                 INK,
                 SHADOW,
                 14,
@@ -1034,7 +1711,7 @@ fn draw_values(fb: &mut FrameBuffer, text: &PageText, page: Page) {
         }
         Page::Info => {
             draw_value(fb, 0, &text.dex_no);
-            draw_value(fb, 1, text.name);
+            draw_value(fb, 1, &text.species_name);
             draw_type_chips(fb, &text.type_ids);
             draw_value(fb, 3, &text.ot_name);
             draw_value(fb, 4, &format!("{:05}", text.ot_id));
@@ -1053,57 +1730,41 @@ fn draw_values(fb: &mut FrameBuffer, text: &PageText, page: Page) {
             // The picked-move page prints its type chip under the nickname
             // (`PokeSum_PrintMonTypeIcons`, which the flip runs with the rest
             // of the printed text).
-            if let Some(&id) = text.type_ids.first() {
-                draw_type_chip(fb, id, 48, 35);
+            for (i, &id) in text.type_ids.iter().take(2).enumerate() {
+                if i == 1 && text.type_ids[0] == id { continue; }
+                draw_type_chip(fb, id, 48 + 36 * i as i32, 35);
             }
             draw_moves_info_page(fb, text);
         }
     }
 }
 
-/// One frame of the page flip (`PokeSum_FlipPages`'s task cases): the frame
-/// count since the key press picks what the screen shows. Measured off the
-/// ROM's own frames (docs/regression-m465): the plate and the controls swap
-/// three frames before the progress bar does, and the body starts moving on
-/// the very frame the bar follows.
+/// Compatibility labels for the original generic child's visible phases.
+/// The runtime view separately preserves RAM, GFX and MAP submission: a
+/// settled slide still has hidden BG0 until case9's map/show request commits.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum FlipPhase {
-    /// Counts 0..=5 (the ROM's task cases 0..3): the outgoing page with its
-    /// own header strip, its window texts already cleared.
+    /// Input frame0 through child case2/frame3: old header, hidden BG0.
     HoldOld,
-    /// Counts 6..=8: the incoming page's name and controls printed over the
-    /// outgoing page, whose progress bar still shows its own dots.
+    /// Child case3/frame4 uploads header GFX; old progress/map remain.
     NewPlate,
-    /// Count 9: the incoming page's whole header strip (the progress bar
-    /// follows the plate), the outgoing body still in place.
+    /// Child case4/frame5 uploads BG1/2/3 maps and page progress.
     NewHead,
-    /// Counts 10..=20: the outgoing body slides right 60 px per frame over
-    /// the incoming one (1..=3 = 60/120/180 pixels); at 4 (240) it is off
-    /// screen and the incoming page shows alone, its windows still unprinted
-    /// — the ROM's task prints them a few cases after the slide
-    /// (`FLIP_FRAMES` ends the flip).
+    /// Child case5 starts the first60px VBlank step at frame6. Four steps
+    /// finish at frame9; body windows appear at case9/frame13.
     Slide(u8),
 }
 
-/// How many frames a flip runs before the incoming page is settled (the ROM's
-/// task reaches its print-and-finish cases at its frame 20, which is this
-/// count's frame 21 — the press frame itself is count 0 and the capture
-/// harness reads a frame behind — its windows are printed four cases after
-/// the slide and only reach VRAM a few frames on).
-pub const FLIP_FRAMES: u8 = 21;
+/// No-busy original generic input+child cycle: press0, child case0 at1,
+/// default destruction/unlock at14. Details use distinct18/16-callback tasks.
+pub const FLIP_FRAMES: u8 = 15;
 
-/// The phase a flip's own frame count names. `frame` counts from 0, the frame
-/// the key press lands on: the ROM's task runs its first case on the next
-/// frame, so its frame 1 is this count's frame 0 (docs/regression-m465).
 pub fn flip_phase(frame: u8) -> FlipPhase {
     match frame {
-        0..=5 => FlipPhase::HoldOld,
-        6..=8 => FlipPhase::NewPlate,
-        9 => FlipPhase::NewHead,
-        // 10..=13: the slide's four steps (60/120/180/240); from 240 on the
-        // outgoing page is off screen and the incoming one shows alone — the
-        // page is in place, its windows still waiting (`FLIP_FRAMES`).
-        n => FlipPhase::Slide((n - 9).min(4)),
+        0..=3 => FlipPhase::HoldOld,
+        4 => FlipPhase::NewPlate,
+        5 => FlipPhase::NewHead,
+        n => FlipPhase::Slide((n - 5).min(4)),
     }
 }
 
@@ -1158,121 +1819,305 @@ pub fn draw_flip(
     back: bool,
     frame: u8,
 ) {
-    let phase = flip_phase(frame);
-    fb.clear(Rgba::new(255, 0, 255, 255));
-    match phase {
-        FlipPhase::HoldOld | FlipPhase::NewPlate | FlipPhase::NewHead => {
-            draw_art(fb, species, personality, from);
-        }
-        FlipPhase::Slide(k) => {
-            // One page's body moves, the other's stays: a forward flip (RIGHT)
-            // slides the outgoing page off to the right over the incoming one,
-            // a backward flip (LEFT) slides the incoming page in from the right
-            // over the outgoing one — both 60 pixels per frame, both leaving
-            // the mon's pane where it is (its ring's two columns at x 119..120
-            // read at the same place in every slide frame; what does travel
-            // with a map is the page's own `2010` line beside it,
-            // docs/regression-m1003) and drawing the pictures and the ball as
-            // sprites over the composed background.
-            let cfg = dotzuki_engine::render_config::RenderConfig::new(
-                SCREEN_W as u32,
-                SCREEN_H as u32,
-            );
-            let key = Rgba::new(255, 0, 255, 255);
-            let (base, moving, dx) = if back {
-                (from, to, 240 - 60 * k as i32)
-            } else {
-                (to, from, 60 * k as i32)
-            };
-            draw_art_bg(fb, base);
-            // The HP/EXP bars sit *under* the moving layer (M1003). They are
-            // the incoming SKILLS page's own sprites, and the ROM keeps every
-            // piece of both bars at its final x for the whole flip: what a
-            // flip frame shows of them is whatever the page above leaves
-            // uncovered — `PokeSum_ShowSpritesBeforePageFlip` shows them at
-            // the flip's first case and `PokeSum_FlipPages_HandleHpExpBarSprites`
-            // only runs for `curPageIndex == SKILLS && pageFlipDirection == 0`
-            // (docs/regression-m1003).
-            if to == Page::Skills && !back {
-                draw_skills_hp_bar(fb, text);
-                draw_skills_exp_bar(fb, text);
+    if from == Page::MovesInfo || to == Page::MovesInfo {
+        let entering = to == Page::MovesInfo;
+        let mut view = DetailsView::new(entering, text);
+        let mut hofs: u16 = if entering { 240 } else { 0 };
+        let mut step = 0u8;
+        let mut flipping = false;
+        let mut blue = !entering;
+        // Compatibility capture helper: normal input/task handoff takes two
+        // callbacks. Runtime uses the shared controller and explicit busy gates.
+        for callback in 0..=frame {
+            if callback >= 2 {
+                let waiting = step == 8 && if entering { hofs > 0 } else { hofs < 240 };
+                if !waiting {
+                    view.apply_transition_step(entering, step, text);
+                    if step == if entering { 7 } else { 6 } { flipping = true; }
+                    if step == 8 { flipping = false; }
+                    if entering && step == 10 { blue = true; }
+                    step = step.saturating_add(1);
+                }
             }
-            let mut sliding = FrameBuffer::new(cfg, key);
-            draw_art_map(&mut sliding, moving);
-            // The *outgoing* page's own layer has its text rows blanked before
-            // the flip (`FillBgTilemapBufferRect_Palette0(bg, 0, 0, 0, 30, 2)`
-            // and `…(bg, 0, 0, 2, 15, 2)`, `Task_PokeSum_FlipPages` case 1:
-            // the page-name/controls rows and the level/nick window's 15
-            // columns) — that area stays the incoming page's, so the moving map
-            // shows nothing there and the base shows through. The *incoming*
-            // page's layer gets its whole map copied in `case 2` instead
-            // (`PokeSum_CopyNewBgTilemapBeforePageFlip*`), blanks and all
-            // restored, so a backward flip slides that copy whole — its one
-            // opaque column at x 112..119 (the pane ring's `2010` cell) rides
-            // along and is what the ROM's own frames read at 179/239
-            // (docs/regression-m1003).
-            let skip = if back { None } else { Some((0, 16, 120, 32)) };
-            blit_rect(fb, &sliding, 0, HEAD_H, SCREEN_W, SCREEN_H - HEAD_H, dx, skip);
-            // The pane needs no repaint of its own: the moving page's map is
-            // empty over it (its columns 0..13 are `0000`), and the one ring
-            // cell it does carry — the `2010` line at x 112..119 — is the
-            // page's own, not the pane's. Repainting the box from the
-            // *incoming* page instead (what the pre-M1003 port did) paints
-            // that page's pane pixel over the base's — the one-pixel
-            // difference at (25, 98) the ROM's f29..f31 frames showed
-            // (docs/regression-m1003).
-            draw_art_sprites(fb, species, personality, to);
+            if flipping { hofs = if entering { hofs.saturating_sub(60) } else { (hofs + 60).min(240) }; }
+            view.set_slide(entering, hofs, flipping);
+            view.set_cursors(text.move_cursor_row, entering && text.move_cursor_visible,
+                text.move_swap_row.unwrap_or(text.move_cursor_row), entering && blue);
+            view.commit_vblank();
         }
+        view.draw(fb, species, personality, text);
+        return;
     }
-    // A backward flip into the INFO page still shows the outgoing SKILLS
-    // page's bars for the press frame and the two after it
-    // (`PokeSum_HideSpritesBeforePageFlip` hides them in the flip's first
-    // case; the screen keeps them for another frame or two) — they are
-    // sprites, so they sit over the outgoing page's art.
-    if back && from == Page::Skills && frame <= 2 {
-        draw_skills_hp_bar(fb, text);
-        draw_skills_exp_bar(fb, text);
-    }
-    let show_level = to != Page::MovesInfo;
-    match phase {
-        // The outgoing header strip stays up until the incoming name takes
-        // the plate over; the incoming controls come with it (the ROM prints
-        // the name and controls strings together, and the progress tiles —
-        // whose block carries the plate's own rounded end — swap a group of
-        // frames later, so the old page's marker still shows over the new
-        // plate). A backward flip prints the name a frame before the controls
-        // follow it (docs/regression-m468).
-        FlipPhase::HoldOld => {
-            draw_head(fb, from, text.is_egg);
-            if back && frame == 5 {
-                // …and the outgoing progress block (its left ten columns carry
-                // the plate's rounded end) stays over the new name.
-                draw_page_name(fb, to);
-                draw_page_tabs(fb, from);
-            }
+    let mut view = GenericPageView::new_generic(from, to, back, text);
+    let mut step = 0u8;
+    let mut hofs: u16 = if back { 240 } else { 0 };
+    let mut flipping = false;
+    for _callback in 1..=frame {
+        let waiting = step == 6 && if back { hofs > 0 } else { hofs < 240 };
+        if !waiting {
+            view.apply_generic_step(step, text);
+            if step == 5 { flipping = true; hofs = if back { 240 } else { 0 }; }
+            if step == 6 { flipping = false; }
+            step = step.saturating_add(1);
         }
-        FlipPhase::NewPlate => {
-            draw_page_name(fb, to);
-            draw_page_tabs(fb, from);
-            draw_controls(fb, to, text.is_egg);
-        }
-        _ => draw_head(fb, to, text.is_egg),
+        if flipping { hofs = if back { hofs.saturating_sub(60) } else { (hofs + 60).min(240) }; }
+        view.set_generic_slide(hofs, 0);
+        view.commit_vblank();
     }
-    draw_lvl_nick(fb, text, show_level);
+    view.draw(fb, species, personality, text);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn complete_moves_backgrounds_match_independent_original_map_decode() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let original = include_bytes!("../tests/fixtures/summary_moves_background_original_rgba.bin");
+        let bytes = 240 * 160 * 4;
+        for (i,page) in [Page::Moves,Page::MovesInfo].into_iter().enumerate() {
+            let mut fb = FrameBuffer::new(RenderConfig::new(240,160),Rgba::new(255,0,255,255));
+            draw_art_bg_for_mon(&mut fb,page,false);
+            assert_eq!(fb.data.as_slice(),&original[i*bytes..(i+1)*bytes],"{page:?}");
+        }
+    }
+
+    #[test]
+    fn detail_types_match_both_original_chips_and_deduplicate_same_type() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let original=include_bytes!("../tests/fixtures/summary_move_types_original_rgba.bin");
+        let mut text=page_text();text.type_ids=vec![10,2];
+        let mut fb=FrameBuffer::new(RenderConfig::new(240,160),Rgba::new(0,0,0,0));
+        draw_values(&mut fb,&text,Page::MovesInfo);
+        for (slot,id) in [10,2].into_iter().enumerate() {
+            for y in 0..12usize {for x in 0..32usize {
+                let src=(id*32*12+y*32+x)*4;
+                if original[src+3]!=0 {
+                    let dst=((35+y)*240+48+36*slot+x)*4;
+                    assert_eq!(&fb.data[dst..dst+4],&original[src..src+4],"type{id} at {x},{y}");
+                }
+            }}
+        }
+        text.type_ids=vec![10,10];fb.clear(Rgba::new(0,0,0,0));draw_values(&mut fb,&text,Page::MovesInfo);
+        for y in 35..47usize {for x in 84..116usize {assert_eq!(fb.data[(y*240+x)*4+3],0);}}
+    }
+
+    #[test]
+    fn move_number_fields_and_name_colours_follow_full_original_c() {
+        use dotzuki_engine::render_config::RenderConfig;
+        for line in include_str!("../tests/fixtures/summary_move_format_original.csv").lines().skip(1) {
+            let cols:Vec<_>=line.split(',').collect();
+            if cols[5]=="1" {continue;} // Empty rows are skipped by the input task.
+            let mut text=page_text();text.moves.truncate(1);
+            let row=&mut text.moves[0];row.power=cols[1].parse().unwrap();row.accuracy=cols[2].parse().unwrap();
+            row.max_pp=cols[3].parse().unwrap();row.cur_pp=cols[4].parse().unwrap();row.desc.clear();
+            let mut actual=FrameBuffer::new(RenderConfig::new(240,160),Rgba::new(0,0,0,0));
+            draw_move_detail_values(&mut actual,text.moves.first(),false);
+            let mut expected=FrameBuffer::new(RenderConfig::new(240,160),Rgba::new(0,0,0,0));
+            crate::battle::draw_text_filled(&mut expected,57,57,cols[6],INK,SHADOW,0,None);
+            crate::battle::draw_text_filled(&mut expected,57,71,cols[7],INK,SHADOW,0,None);
+            assert_eq!(actual.data,expected.data,"original BufferMonMoveI case{}",cols[0]);
+            assert_eq!(cols[8],"7","original name printer always selects grey");
+            actual.clear(Rgba::new(0,0,0,0));draw_move_rows(&mut actual,&text);
+            let mut grey=0;
+            for y in 21..32usize {for x in 163..240usize {
+                let i=(y*240+x)*4;let rgb=&actual.data[i..i+3];
+                if rgb==[32,32,32] {grey+=1;}
+                assert!(![[238,222,0],[255,148,0],[238,0,0]].iter().any(|c|rgb==c),"name follows PP colour in case{}",cols[0]);
+            }}
+            assert!(grey>0);
+        }
+    }
+
+    #[test]
+    fn four_cursor_objs_use_original_blue_source_and_red_priority() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let source=include_bytes!("../../firered-data/tests/fixtures/summary_move_cursor_original_rgba.bin");
+        let mut actual=FrameBuffer::new(RenderConfig::new(240,160),Rgba::new(0,0,0,0));
+        draw_move_selection_cursors(&mut actual,1,true,Some((0,true)));
+        let mut expected=vec![0u8;240*160*4];
+        for (row,blue) in [(0,true),(1,false)] {
+            for side in 0..2 {for y in 0..32usize {for x in 0..64usize {
+                let src=((side*2+usize::from(blue))*64*32+y*64+x)*4;
+                let dx=120+64*side+x;let dy=18+28*row+y;
+                if dx<240&&source[src+3]!=0 {let dst=(dy*240+dx)*4;expected[dst..dst+4].copy_from_slice(&source[src..src+4]);}
+            }}}
+        }
+        assert_eq!(actual.data,expected);
+        let mut text=page_text();text.shiny=false;
+        let mut view=DetailsView::new(true,&text);view.set_cursors(0,true,0,false);
+        let clipped=view.draw_objects("NONE",0,&text);
+        assert!((18..32usize).all(|y|(120..240usize).all(|x|clipped.data[(y*240+x)*4+3]==0)));
+        view.apply_transition_step(true,2,&text);
+        let shown=view.draw_objects("NONE",0,&text);
+        assert!((18..32usize).any(|y|(120..240usize).any(|x|shown.data[(y*240+x)*4+3]!=0)));
+    }
+
+    #[test]
+    fn details_keep_buffered_rows_until_original_gfx_vblank() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut text=page_text();let mut view=DetailsView::new(false,&text);view.set_cursors(0,false,0,false);
+        let draw=|v:&DetailsView,t:&PageText|{let mut fb=FrameBuffer::new(RenderConfig::new(240,160),Rgba::BLACK);v.draw(&mut fb,"NONE",0,t);fb};
+        let before=draw(&view,&text);
+        text.moves.swap(0,1);text.moves[0].cur_pp=0;
+        assert_eq!(draw(&view,&text).data,before.data,"live move mutation must not replace VRAM");
+        view.buffer_refresh(&text);assert_eq!(draw(&view,&text).data,before.data,"TEXT_SKIP_DRAW remains WRAM");
+        view.commit_refresh();assert_eq!(draw(&view,&text).data,before.data,"COPYWIN_GFX request awaits VBlank");
+        view.commit_vblank();assert_ne!(draw(&view,&text).data,before.data,"actual GFX submission displays new move");
+    }
+
+    fn original_header_color(name:&str) -> [u8;3] {
+        let line=include_str!("../tests/fixtures/summary_header_palette_original.csv").lines().skip(1)
+            .find(|line|line.split(',').next()==Some(name)).expect("original header color");
+        let cols:Vec<_>=line.split(',').collect();
+        [cols[7].parse().unwrap(),cols[8].parse().unwrap(),cols[9].parse().unwrap()]
+    }
+
+    #[test]
+    fn header_and_controls_use_original_bound_palette_colors() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let mut fb=FrameBuffer::new(RenderConfig::new(240,160),Rgba::BLACK);
+        draw_page_name(&mut fb,Page::Moves);
+        assert_eq!(px(&fb,0,0),original_header_color("khaki"));
+        assert_eq!(px(&fb,0,15),original_header_color("edge"));
+        let has_color=|fb:&FrameBuffer,range:std::ops::Range<usize>,color:[u8;3]|
+            (1..15).any(|y|range.clone().any(|x|px(fb,x as i32,y)==color));
+        assert!(has_color(&fb,4..104,original_header_color("shadow")),"text_header.pal index2");
+        assert!(has_color(&fb,4..104,original_header_color("white")),"text_header.pal index1");
+        draw_controls(&mut fb,Page::MovesInfo,false,true);
+        assert_eq!(px(&fb,150,0),original_header_color("blue"));
+        assert!(has_color(&fb,217..240,original_header_color("shadow")),"PICK shadow excludes keypad pixels");
+    }
+
+    #[test]
+    fn external_selection_answer_retains_committed_select_progress() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let original=include_bytes!("../tests/fixtures/summary_select_progress_original_rgba.bin");
+        let mut text=page_text();text.mode=crate::summary_move_details::Mode::SelectMove;
+        let mut view=DetailsView::new(false,&text);view.set_cursors(0,false,0,false);
+        let draw=|t:&PageText|{let mut fb=FrameBuffer::new(RenderConfig::new(240,160),Rgba::BLACK);view.draw(&mut fb,"NONE",0,t);fb};
+        let before=draw(&text);
+        for y in 0..16usize {for x in 0..48usize {
+            let i=(y*48+x)*4;
+            if original[i+3]!=0 {assert_eq!(&before.data[(y*240+104+x)*4..(y*240+104+x)*4+4],&original[i..i+4]);}
+        }}
+        // finish_summary_selection clears move_select before the external
+        // owner fades out. Its live PageText mode must not rewrite VRAM.
+        text.mode=crate::summary_move_details::Mode::Normal;text.extra_move=None;
+        assert_eq!(draw(&text).data,before.data);
+    }
+
+    #[test]
+    fn reverse_skills_hp_sprites_slide_at_original_c_x_positions() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let original=include_bytes!("../tests/fixtures/summary_full_hp_original_rgba.bin");
+        let text=page_text();
+        for line in include_str!("../tests/fixtures/summary_bar_slide_original.csv").lines().skip(1) {
+            let cols:Vec<_>=line.split(',').collect();
+            if cols[0]!="moves_to_skills"||cols[1]=="0" {continue;}
+            let hofs:u16=cols[2].parse().unwrap();let first:i32=cols[6].parse().unwrap();
+            let mut view=GenericPageView::new_generic(Page::Moves,Page::Skills,true,&text);
+            for step in [0,3,4,5] {view.apply_generic_step(step,&text);view.commit_vblank();}
+            view.set_generic_slide(hofs,0);
+            let mut fb=FrameBuffer::new(RenderConfig::new(240,160),Rgba::BLACK);
+            let objects=view.render(&mut fb,"NONE",0,&text);
+            for y in 0..8usize {for x in 168..240usize {
+                let src_x=x as i32-(first-4);
+                let expected=if(0..72).contains(&src_x) {&original[(y*72+src_x as usize)*4..(y*72+src_x as usize)*4+4]} else {&[0,0,0,0]};
+                let dst=((32+y)*240+x)*4;
+                assert_eq!(&objects.data[dst..dst+4],expected,"original VB{} HPfirst{} at {x},{y}",cols[1],cols[6]);
+            }}
+        }
+    }
+
+    #[test]
+    fn summary_shiny_portraits_star_and_flips_follow_native_pages() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let icons = firered_data::IconDb::shared();
+        let mut text = page_text(); text.shiny = true;
+        let mut fb = FrameBuffer::new(RenderConfig::new(240,160),Rgba::BLACK);
+        for (species,personality) in [("CHARMANDER",0),("UNOWN",1),("SPINDA",0x12345678)] {
+            let normal = icons.front_for(species,personality).unwrap();
+            let shiny = firered_data::battle_bg::tint_shiny(species,&normal).unwrap();
+            for page in [Page::Info,Page::Skills,Page::Moves] {
+                draw(&mut fb,species,personality,&text,page);
+                let mut changed = 0;
+                for y in 0..64usize { for x in 0..64usize {
+                    let i=(y*64+x)*4;
+                    if shiny[i+3] != 0 {
+                        let o=((y+33)*240+28+if sprites::no_flip(species) {x} else {63-x})*4;
+                        assert_eq!(&fb.data[o..o+4],&shiny[i..i+4],"{species} {page:?}");
+                        if shiny[i..i+4] != normal[i..i+4] {changed += 1;}
+                    }
+                } }
+                assert!(changed > 20);
+                assert_eq!(fb.get_pixel(105,36),Some(Rgba::rgb(255,214,82)));
+            }
+        }
+        // Original shiny_star.png frame 1: native 8x8 bit rows and gbapal.
+        let rows = [8u8,8,127,62,28,54,34,0];
+        for page in [Page::Info,Page::Skills,Page::Moves,Page::MovesInfo] {
+            fb.clear(Rgba::BLACK); draw_shiny_star(&mut fb,&text,page);
+            let (ox,oy) = if page == Page::MovesInfo {(4,20)} else {(102,36)};
+            for (y,row) in rows.iter().enumerate() { for x in 0..8u32 {
+                assert_eq!(fb.get_pixel(ox+x,oy+y as u32),Some(if row & (1 << x) != 0 {
+                    Rgba::rgb(255,214,82)
+                } else {Rgba::BLACK}));
+            } }
+        }
+        for (from,to,back) in [(Page::Info,Page::Skills,false),(Page::Skills,Page::Moves,false),
+            (Page::Moves,Page::Skills,true),(Page::Skills,Page::Info,true)] {
+            for frame in 0..FLIP_FRAMES {
+                draw_flip(&mut fb,"SPINDA",0x12345678,&text,from,to,back,frame);
+                assert_eq!(fb.get_pixel(105,36),Some(Rgba::rgb(255,214,82)));
+            }
+        }
+        text.is_egg = true; fb.clear(Rgba::BLACK); draw_shiny_star(&mut fb,&text,Page::Info);
+        assert_eq!(fb.get_pixel(105,36),Some(Rgba::BLACK));
+        text.is_egg = false; text.shiny = false; fb.clear(Rgba::BLACK); draw_shiny_star(&mut fb,&text,Page::Info);
+        assert_eq!(fb.get_pixel(105,36),Some(Rgba::BLACK));
+    }
+
+    #[test]
+    fn spinda_summary_front_draws_personality_spots_with_original_no_flip() {
+        use dotzuki_engine::render_config::RenderConfig;
+        let icons = firered_data::IconDb::shared();
+        let base = icons.front("SPINDA").unwrap();
+        for personality in [0,0x12345678,u32::MAX] {
+            let mut fb = FrameBuffer::new(RenderConfig::new(240,160),Rgba::BLACK);
+            draw_mon_pic(&mut fb,"SPINDA",personality,false,sprites::PortraitPose::default());
+            let art = icons.front_for("SPINDA",personality).unwrap();
+            let mut changed = 0;
+            for y in 0..64usize { for x in 0..64usize {
+                let i=(y*64+x)*4;
+                if art[i+3] != 0 {
+                    let o=((y+33)*240+28+x)*4;
+                    assert_eq!(&fb.data[o..o+4],&art[i..i+4]);
+                    if art[i..i+4] != base[i..i+4] {changed += 1;}
+                }
+            } }
+            assert!(changed > 20,"native spots reach the summary");
+        }
+    }
+
     use dotzuki_engine::render_config::RenderConfig;
 
     /// A minimal page: two real moves and two empty slots (the ROM's "-" name
     /// with no PP), like the oracle's own mon.
-    fn page_text() -> PageText<'static> {
+    pub(super) fn page_text() -> PageText<'static> {
         PageText {
+            in_battle:false,
+            species_name:"CHARMANDER".into(),
+            pokeball:4, portrait_pose:sprites::PortraitPose::default(), trainer_memo:None,
+            mode: crate::summary_move_details::Mode::Normal,
             name: "CHARMANDER",
             level: 12,
             female: Some(false),
+            shiny: false,
+            status_ailment: 0,
+            markings: 0,
+            pokerus: 0,
             dex_no: "004".into(),
             types: "FIRE".into(),
             type_ids: vec![9],
@@ -1331,9 +2176,112 @@ mod tests {
             ],
             is_egg: false,
             egg_cycles_left: 0,
+            egg_origin: firered_data::summary_egg::EggOrigin::DayCare,
             extra_move: None,
             move_cursor_row: 0,
+            move_swap_row: None,
+            hm_warning:false,
+            move_detail_row:None,
             move_cursor_visible: true,
+        }
+    }
+
+    #[test]
+    fn member_switch_keeps_displayed_windows_until_their_vram_upload() {
+        let old = page_text();
+        for egg in [false, true] {
+            let mut new = page_text();
+            new.name = "PIDGEY";
+            new.level = 6;
+            new.dex_no = "016".into();
+            new.nature = "ADAMANT".into();
+            new.type_ids = vec![0, 2];
+            new.is_egg = egg;
+            let frame = |step| {
+                let mut fb = FrameBuffer::new(RenderConfig::new(240, 160), Rgba::BLACK);
+                draw_member_switch(&mut fb, "CHARMANDER", 0, &old, "PIDGEY", 0, &new, Page::Info, step);
+                fb
+            };
+            let before = frame(2);
+            for step in 3..=9 {
+                assert_eq!(frame(step).data, before.data, "WRAM writes cannot blank displayed windows: step {step}, egg {egg}");
+            }
+            let header = frame(10);
+            let committed = frame(11);
+            let created = frame(12);
+            let region = |fb: &FrameBuffer, x0: usize, y0: usize, x1: usize, y1: usize| -> Vec<u8> {
+                (y0..y1).flat_map(|y| (x0..x1).flat_map(move |x| {
+                    let offset = (y * 240 + x) * 4;
+                    fb.data[offset..offset + 4].iter().copied()
+                })).collect()
+            };
+            assert_eq!(region(&header, 120, 16, 240, 160), region(&before, 120, 16, 240, 160), "right pane still old after header upload");
+            assert_eq!(region(&header, 0, 104, 120, 160), region(&before, 0, 104, 120, 160), "memo still old after header upload");
+            assert_ne!(region(&committed, 120, 16, 240, 160), region(&before, 120, 16, 240, 160));
+            assert_eq!(region(&committed, 120, 16, 240, 160), region(&created, 120, 16, 240, 160));
+            let nickname = region(&header, 0, 16, 120, 32);
+            assert_eq!(nickname, region(if egg { &before } else { &committed }, 0, 16, 120, 32), "non-egg gender printer uploads window2; egg waits for case10");
+            assert!(region(&header, 0, 0, 240, 16).chunks_exact(4).all(|c| c != [255, 0, 255, 255]), "no blank magenta header");
+            if let Ok(path) = std::env::var("FRLG_DOUBLE_PARTY_ACTION_SHOTS") {
+                for (name, fb) in [("buffered", &before), ("header", &header), ("committed", &committed)] {
+                    fb.save_png(&std::path::Path::new(&path).join(format!("member-vram-{}-{name}.png", if egg { "egg" } else { "normal" }))).unwrap();
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn egg_page_uses_native_map_single_tab_and_full_width_hatch_text() {
+        let mut text = page_text();
+        text.is_egg = true;
+        text.name = "EGG";
+        text.egg_cycles_left = 5;
+        let mut fb = FrameBuffer::new(RenderConfig::new(240, 160), Rgba::BLACK);
+        draw(&mut fb, "EGG", 0, &text, Page::Info);
+        let mut expected = FrameBuffer::new(RenderConfig::new(240, 160), Rgba::BLACK);
+        draw_art_bg_for_mon(&mut expected, Page::Info, true);
+        crate::battle::draw_text_shadow_ls(&mut expected, 167, 35, "EGG", INK, SHADOW, 0);
+        for (row, line) in ["It's making sounds.", "It's almost ready", "to hatch!"].iter().enumerate() {
+            crate::battle::draw_text_shadow_ls(&mut expected, 127, 61 + row as i32 * 14, line, INK, SHADOW, 0);
+        }
+        for y in 32..103 {
+            for x in 120..240 {
+                assert_eq!(px(&fb, x, y), px(&expected, x, y), "egg right pane {x},{y}");
+            }
+        }
+        // The source has a single rounded endpoint followed by four blank
+        // tile columns (tile347), not the ordinary remaining-page pills.
+        let art = sm::page_progress_egg();
+        for y in 0..16usize {
+            // The controls field is painted over screen columns150..151.
+            for x in 0..46usize {
+                let k = (y * 48 + x) * 4;
+                if art[k + 3] != 0 {
+                    assert_eq!(px(&fb, 104 + x as i32, y as i32), [art[k], art[k + 1], art[k + 2]]);
+                }
+            }
+        }
+        assert_ne!(sm::page_progress_egg(), sm::page_progress());
+        if let Ok(path) = std::env::var("FRLG_DOUBLE_PARTY_ACTION_SHOTS") {
+            for cycles in [5, 6, 10, 11, 40, 41] {
+                text.egg_cycles_left = cycles;
+                draw(&mut fb, "EGG", 0, &text, Page::Info);
+                fb.save_png(&std::path::Path::new(&path).join(format!("egg-cycles-{cycles}.png"))).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn egg_memo_uses_selected_original_origin_text() {
+        let mut text = page_text(); text.name="EGG"; text.is_egg=true;
+        let mut baseline = Vec::new();
+        for origin in [firered_data::summary_egg::EggOrigin::DayCare, firered_data::summary_egg::EggOrigin::Trade, firered_data::summary_egg::EggOrigin::TravelingMan, firered_data::summary_egg::EggOrigin::NicePlace, firered_data::summary_egg::EggOrigin::Spa] {
+            text.egg_origin=origin;
+            let mut fb=FrameBuffer::new(RenderConfig::new(240,160),Rgba::BLACK);
+            draw(&mut fb,"EGG",0,&text,Page::Info);
+            let memo:Vec<_>=(112..144).flat_map(|y|(8..232).map(move|x|(x,y))).map(|(x,y)|px(&fb,x,y)).collect();
+            assert!(!baseline.contains(&memo),"distinct origin {origin:?}");baseline.push(memo);
+            if let Ok(path)=std::env::var("FRLG_DOUBLE_PARTY_ACTION_SHOTS") {fb.save_png(&std::path::Path::new(&path).join(format!("egg-origin-{origin:?}.png"))).unwrap();}
         }
     }
 
@@ -1405,16 +2353,16 @@ mod tests {
     /// in the pane's bottom border (which the map itself carries).
     #[test]
     fn the_field_shows_through_the_maps_transparent_cells() {
-        let moves = render(Page::Moves);
-        assert_eq!(px(&moves, 0, 99), [206, 173, 239], "pane corner");
-        assert_eq!(px(&moves, 119, 159), [206, 173, 239], "right window's corner");
-        // The two-tone band: even rows are the light shade.
-        assert_eq!(px(&moves, 5, 120), [231, 206, 255]);
-        assert_eq!(px(&moves, 5, 121), [206, 173, 239]);
-        assert_eq!(px(&render(Page::Info), 0, 159), [206, 173, 239], "info page corner");
-        let skills = render(Page::Skills);
-        assert_eq!(px(&skills, 0, 159), [206, 173, 239], "skills page corner");
-        assert_eq!(px(&skills, 25, 98), [123, 131, 148], "the skills map's own stray pixel");
+        // Original indexed maps identify both the selected palette bank and
+        // transparent foreground cells. Original gbagfx ReadGbaPalette uses
+        // x*255/31; the old synthetic field used different RGB8 rounding.
+        for line in include_str!("../tests/fixtures/summary_background_pixels_original.csv").lines().skip(1) {
+            let c:Vec<_>=line.split(',').collect();
+            let page=match c[0] {"Moves"=>Page::Moves,"Info"=>Page::Info,"Skills"=>Page::Skills,_=>panic!("original page")};
+            let x=c[1].parse().unwrap();let y=c[2].parse().unwrap();
+            let original: [u8; 3]=[c[10].parse().unwrap(),c[11].parse().unwrap(),c[12].parse().unwrap()];
+            assert_eq!(px(&render(page),x,y),original,"{} original {} entry{} bank{} index{}",c[0],c[3],c[4],c[6],c[5]);
+        }
     }
 
     /// M464: an empty slot prints "PP--" at the u8-wrapped offset 45 of the
@@ -1455,20 +2403,18 @@ mod tests {
         fb
     }
 
-    /// M465: the flip's own frame count maps onto the ROM's task cases (its
-    /// frame 1 is this count's 0).
+    /// Original full Task_PokeSum_FlipPages plus linked-list RunTasks trace:
+    /// input0, child0 at1, headerGFX4, maps5, VBlank slide6..9, unlock14.
     #[test]
     fn the_flip_phases_follow_the_roms_frame_count() {
         assert_eq!(flip_phase(0), FlipPhase::HoldOld);
-        assert_eq!(flip_phase(5), FlipPhase::HoldOld);
-        assert_eq!(flip_phase(6), FlipPhase::NewPlate);
-        assert_eq!(flip_phase(8), FlipPhase::NewPlate);
-        assert_eq!(flip_phase(9), FlipPhase::NewHead);
-        assert_eq!(flip_phase(10), FlipPhase::Slide(1));
-        assert_eq!(flip_phase(12), FlipPhase::Slide(3));
-        assert_eq!(flip_phase(13), FlipPhase::Slide(4), "the outgoing page is off");
-        assert_eq!(flip_phase(20), FlipPhase::Slide(4));
-        assert_eq!(FLIP_FRAMES, 21, "the windows print on the 22nd frame");
+        assert_eq!(flip_phase(3), FlipPhase::HoldOld);
+        assert_eq!(flip_phase(4), FlipPhase::NewPlate);
+        assert_eq!(flip_phase(5), FlipPhase::NewHead);
+        assert_eq!(flip_phase(6), FlipPhase::Slide(1));
+        assert_eq!(flip_phase(8), FlipPhase::Slide(3));
+        assert_eq!(flip_phase(9), FlipPhase::Slide(4), "four original VBlank steps");
+        assert_eq!(FLIP_FRAMES, 15, "original child destruction/unlock at callback14");
     }
 
     /// M858: the picked-move page's fifth row ("the move being learned") goes
@@ -1530,6 +2476,21 @@ mod tests {
     /// fifth slot (the CANCEL row's place, `PokeSum_PrintMoveName(4)`) and
     /// the picked-move cursor can reach it.
     #[test]
+    fn summary_palette_fade_keeps_obj_cursor_on_its_own_pass() {
+        let text=page_text();let config=RenderConfig::new(240,160);
+        let mut plain=FrameBuffer::new(config,Rgba::BLACK);draw(&mut plain,"CHARMANDER",0,&text,Page::MovesInfo);
+        let mut fade=crate::fade::PaletteFade::begin(0,0,16,crate::fade::FadeColor::Black,false);
+        for _ in 0..10 {fade.tick();if fade.bg_coeff()==2 && fade.obj_coeff()==0 {break;}}
+        assert_eq!((fade.bg_coeff(),fade.obj_coeff()),(2,0));
+        let mut faded=FrameBuffer::new(config,Rgba::BLACK);draw_palette_faded(&mut faded,"CHARMANDER",0,&text,Page::MovesInfo,&fade);
+        assert_eq!(px(&faded,123,18),px(&plain,123,18),"OBJ cursor waits for its pass");
+        assert_ne!(px(&faded,0,0),px(&plain,0,0),"BG has already darkened");
+        for _ in 0..100 {fade.tick();}
+        draw_palette_faded(&mut faded,"CHARMANDER",0,&text,Page::MovesInfo,&fade);
+        assert!(faded.data.chunks_exact(4).all(|p|p[..3]==[0,0,0]));
+    }
+
+    #[test]
     fn the_select_move_page_carries_its_fifth_slot() {
         let render = |extra: bool, row: usize| {
             let mut text = page_text();
@@ -1567,8 +2528,7 @@ mod tests {
         assert_ne!(framed(&on_third), framed(&fifth), "the cursor moved");
     }
 
-    /// M475: an unhatched EGG's INFO page prints "No data" for the level
-    /// line, "{A_BUTTON}CANCEL" alone for the controls (there are no pages to
+    /// An unhatched EGG's INFO page leaves the level/nickname window blank, "{A_BUTTON}CANCEL" alone for the controls (there are no pages to
     /// walk), the hatch-time line in the right pane and the egg's own memo —
     /// the genre-unique bits of `PrintInfoPage`'s egg branch.
     #[test]
@@ -1590,15 +2550,21 @@ mod tests {
         // the whole band: the two strings share their first glyph's shape).
         let band = |fb: &FrameBuffer| -> Vec<[u8; 3]> {
             (61..103)
-                .flat_map(|y| (167..240).map(move |x| (x, y)))
+                .flat_map(|y| (127..240).map(move |x| (x, y)))
                 .map(|(x, y)| px(fb, x, y))
                 .collect()
         };
         assert_ne!(band(&almost), band(&long), "the hatch-time line follows the cycles");
-        // "No data" sits where the level line would be.
-        assert_ne!(px(&almost, 45, 22), [0, 0, 0], "the No data line");
+        // No "No data" glyphs: the original egg branch never uses `str`.
+        let mut blank = FrameBuffer::new(RenderConfig::new(240, 160), Rgba::BLACK);
+        draw_art_bg_for_mon(&mut blank, Page::Info, true);
+        for y in 16..32 {
+            for x in 0..120 {
+                assert_eq!(px(&almost, x, y), px(&blank, x, y), "blank egg nickname at {x},{y}");
+            }
+        }
         // The controls strip lost the PAGE hint: its left half is plain blue.
-        assert_eq!(px(&almost, 165, 8), [0, 123, 198], "no PAGE keypad");
+        assert_eq!(px(&almost, 165, 8), original_header_color("blue"), "no PAGE keypad");
     }
 
     /// M465: a page flip slides one page's background over the other's — the
@@ -1668,3 +2634,58 @@ mod tests {
         assert_eq!(px(&back3, 179, 20), px(&info, 119, 20), "the ring at 179");
     }
 }
+
+/// Member-switch task removes portrait/icon/ball before committing new windows.
+/// Case3 clears the WRAM tilemap, not the displayed VRAM map. Body printers
+/// use TEXT_SKIP_DRAW; case9 uploads the header/controls and (unless egg) the
+/// level/nickname window, then case10 commits all windows and background maps.
+pub(crate) fn draw_member_switch(
+    fb: &mut FrameBuffer,
+    old_species: &str,
+    old_personality: u32,
+    old: &PageText,
+    new_species: &str,
+    new_personality: u32,
+    new: &PageText,
+    page: Page,
+    next_step: u8,
+) {
+    if next_step <= 1 {
+        draw(fb, old_species, old_personality, old, page);
+        return;
+    }
+    if next_step >= 12 {
+        draw(fb, new_species, new_personality, new, page);
+        return;
+    }
+    fb.clear(Rgba::new(255, 0, 255, 255));
+    let body = if next_step >= 11 { new } else { old };
+    // The case3 palette upload is visible before case10's body/map commit.
+    let palette_owner=if next_step>=4 {new}else{old};
+    draw_art_bg_for_mon_palette(fb,page,body.is_egg,palette_owner.shiny && !palette_owner.is_egg);
+    let header = if next_step >= 10 { new } else { old };
+    let nickname = if next_step >= 11 || (next_step >= 10 && !new.is_egg) {
+        new
+    } else {
+        old
+    };
+    draw_page_name(fb, page);
+    draw_page_tabs(fb, page, body.is_egg);
+    draw_controls(fb, page, header.is_egg, header.in_battle);
+    draw_lvl_nick(fb, nickname, page != Page::MovesInfo);
+    draw_values(fb, body, page);
+    // Page progress is a BG3 tilemap write, uploaded with the body in case10.
+    // HP/EXP and shiny-star OBJs were not removed by task case1.
+    if page == Page::Skills {
+        draw_skills_hp_bar(fb, old);
+        draw_skills_exp_bar(fb, old);
+    }
+    draw_shiny_star(fb, old, page);
+    // Member state1 removed only picture/icon/ball; these persistent sprites
+    // update to the new mon in state11, covered by next_step>=12 above.
+    IndicatorView::new(page,old).draw(fb,page!=Page::MovesInfo);
+}
+
+#[cfg(test)]
+#[path = "summary_indicators_render_tests.rs"]
+mod indicator_render_tests;

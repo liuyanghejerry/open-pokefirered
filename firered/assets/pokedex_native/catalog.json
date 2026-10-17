@@ -1,0 +1,490 @@
+{
+  "format": "GBA4bpp tile-major, left pixel low nibble; palettes little-endian RGB555",
+  "tiles": {
+    "kanto_bg": {
+      "offset": 0,
+      "bytes": 1024,
+      "width": 8,
+      "height": 256,
+      "tiles": 32,
+      "source": "graphics/pokedex/kanto_dex_bgtiles.png",
+      "build_trim_tiles": null
+    },
+    "national_bg": {
+      "offset": 1024,
+      "bytes": 1024,
+      "width": 8,
+      "height": 256,
+      "tiles": 32,
+      "source": "graphics/pokedex/national_dex_bgtiles.png",
+      "build_trim_tiles": null
+    },
+    "map_kanto": {
+      "offset": 2048,
+      "bytes": 3456,
+      "width": 96,
+      "height": 72,
+      "tiles": 108,
+      "source": "graphics/pokedex/map_kanto.png",
+      "build_trim_tiles": null
+    },
+    "map_one_island": {
+      "offset": 5504,
+      "bytes": 384,
+      "width": 32,
+      "height": 24,
+      "tiles": 12,
+      "source": "graphics/pokedex/map_one_island.png",
+      "build_trim_tiles": null
+    },
+    "map_two_island": {
+      "offset": 5888,
+      "bytes": 384,
+      "width": 32,
+      "height": 24,
+      "tiles": 12,
+      "source": "graphics/pokedex/map_two_island.png",
+      "build_trim_tiles": null
+    },
+    "map_three_island": {
+      "offset": 6272,
+      "bytes": 384,
+      "width": 32,
+      "height": 24,
+      "tiles": 12,
+      "source": "graphics/pokedex/map_three_island.png",
+      "build_trim_tiles": null
+    },
+    "map_four_island": {
+      "offset": 6656,
+      "bytes": 512,
+      "width": 32,
+      "height": 32,
+      "tiles": 16,
+      "source": "graphics/pokedex/map_four_island.png",
+      "build_trim_tiles": null
+    },
+    "map_five_island": {
+      "offset": 7168,
+      "bytes": 512,
+      "width": 32,
+      "height": 32,
+      "tiles": 16,
+      "source": "graphics/pokedex/map_five_island.png",
+      "build_trim_tiles": null
+    },
+    "map_six_island": {
+      "offset": 7680,
+      "bytes": 512,
+      "width": 32,
+      "height": 32,
+      "tiles": 16,
+      "source": "graphics/pokedex/map_six_island.png",
+      "build_trim_tiles": null
+    },
+    "map_seven_island": {
+      "offset": 8192,
+      "bytes": 512,
+      "width": 32,
+      "height": 32,
+      "tiles": 16,
+      "source": "graphics/pokedex/map_seven_island.png",
+      "build_trim_tiles": null
+    },
+    "cat_grassland": {
+      "offset": 8704,
+      "bytes": 1536,
+      "width": 64,
+      "height": 48,
+      "tiles": 48,
+      "source": "graphics/pokedex/cat_icon_grassland.png",
+      "build_trim_tiles": null
+    },
+    "cat_forest": {
+      "offset": 10240,
+      "bytes": 1536,
+      "width": 64,
+      "height": 48,
+      "tiles": 48,
+      "source": "graphics/pokedex/cat_icon_forest.png",
+      "build_trim_tiles": null
+    },
+    "cat_waters_edge": {
+      "offset": 11776,
+      "bytes": 1536,
+      "width": 64,
+      "height": 48,
+      "tiles": 48,
+      "source": "graphics/pokedex/cat_icon_waters_edge.png",
+      "build_trim_tiles": null
+    },
+    "cat_sea": {
+      "offset": 13312,
+      "bytes": 1536,
+      "width": 64,
+      "height": 48,
+      "tiles": 48,
+      "source": "graphics/pokedex/cat_icon_sea.png",
+      "build_trim_tiles": null
+    },
+    "cat_cave": {
+      "offset": 14848,
+      "bytes": 1536,
+      "width": 64,
+      "height": 48,
+      "tiles": 48,
+      "source": "graphics/pokedex/cat_icon_cave.png",
+      "build_trim_tiles": null
+    },
+    "cat_mountain": {
+      "offset": 16384,
+      "bytes": 1536,
+      "width": 64,
+      "height": 48,
+      "tiles": 48,
+      "source": "graphics/pokedex/cat_icon_mountain.png",
+      "build_trim_tiles": null
+    },
+    "cat_rough_terrain": {
+      "offset": 17920,
+      "bytes": 1536,
+      "width": 64,
+      "height": 48,
+      "tiles": 48,
+      "source": "graphics/pokedex/cat_icon_rough_terrain.png",
+      "build_trim_tiles": null
+    },
+    "cat_urban": {
+      "offset": 19456,
+      "bytes": 1536,
+      "width": 64,
+      "height": 48,
+      "tiles": 48,
+      "source": "graphics/pokedex/cat_icon_urban.png",
+      "build_trim_tiles": null
+    },
+    "cat_rare": {
+      "offset": 20992,
+      "bytes": 1536,
+      "width": 64,
+      "height": 48,
+      "tiles": 48,
+      "source": "graphics/pokedex/cat_icon_rare.png",
+      "build_trim_tiles": null
+    },
+    "cat_numerical": {
+      "offset": 22528,
+      "bytes": 1536,
+      "width": 64,
+      "height": 48,
+      "tiles": 48,
+      "source": "graphics/pokedex/cat_icon_numerical.png",
+      "build_trim_tiles": null
+    },
+    "cat_abc": {
+      "offset": 24064,
+      "bytes": 1536,
+      "width": 64,
+      "height": 48,
+      "tiles": 48,
+      "source": "graphics/pokedex/cat_icon_abc.png",
+      "build_trim_tiles": null
+    },
+    "cat_type": {
+      "offset": 25600,
+      "bytes": 1536,
+      "width": 64,
+      "height": 48,
+      "tiles": 48,
+      "source": "graphics/pokedex/cat_icon_type.png",
+      "build_trim_tiles": null
+    },
+    "cat_lightest": {
+      "offset": 27136,
+      "bytes": 1536,
+      "width": 64,
+      "height": 48,
+      "tiles": 48,
+      "source": "graphics/pokedex/cat_icon_lightest.png",
+      "build_trim_tiles": null
+    },
+    "cat_smallest": {
+      "offset": 28672,
+      "bytes": 1536,
+      "width": 64,
+      "height": 48,
+      "tiles": 48,
+      "source": "graphics/pokedex/cat_icon_smallest.png",
+      "build_trim_tiles": null
+    },
+    "cat_cancel": {
+      "offset": 30208,
+      "bytes": 1536,
+      "width": 64,
+      "height": 48,
+      "tiles": 48,
+      "source": "graphics/pokedex/cat_icon_cancel.png",
+      "build_trim_tiles": null
+    },
+    "cat_qmark": {
+      "offset": 31744,
+      "bytes": 1536,
+      "width": 64,
+      "height": 48,
+      "tiles": 48,
+      "source": "graphics/pokedex/cat_icon_qmark.png",
+      "build_trim_tiles": null
+    },
+    "mini_page": {
+      "offset": 33280,
+      "bytes": 1280,
+      "width": 64,
+      "height": 40,
+      "tiles": 40,
+      "source": "graphics/pokedex/mini_page.png",
+      "build_trim_tiles": null
+    },
+    "caught_marker": {
+      "offset": 34560,
+      "bytes": 32,
+      "width": 8,
+      "height": 8,
+      "tiles": 1,
+      "source": "graphics/pokedex/caught_marker.png",
+      "build_trim_tiles": null
+    },
+    "wide_ellipse": {
+      "offset": 34592,
+      "bytes": 704,
+      "width": 88,
+      "height": 16,
+      "tiles": 22,
+      "source": "graphics/pokedex/blit_wide_ellipse.png",
+      "build_trim_tiles": null
+    },
+    "marker_0": {
+      "offset": 35296,
+      "bytes": 32,
+      "width": 8,
+      "height": 8,
+      "tiles": 1,
+      "source": "graphics/pokedex/area_markers/marker_0.png",
+      "build_trim_tiles": null
+    },
+    "marker_1": {
+      "offset": 35328,
+      "bytes": 64,
+      "width": 16,
+      "height": 8,
+      "tiles": 2,
+      "source": "graphics/pokedex/area_markers/marker_1.png",
+      "build_trim_tiles": null
+    },
+    "marker_2": {
+      "offset": 35392,
+      "bytes": 64,
+      "width": 8,
+      "height": 16,
+      "tiles": 2,
+      "source": "graphics/pokedex/area_markers/marker_2.png",
+      "build_trim_tiles": null
+    },
+    "marker_3": {
+      "offset": 35456,
+      "bytes": 256,
+      "width": 32,
+      "height": 16,
+      "tiles": 8,
+      "source": "graphics/pokedex/area_markers/marker_3.png",
+      "build_trim_tiles": null
+    },
+    "marker_4": {
+      "offset": 35712,
+      "bytes": 256,
+      "width": 16,
+      "height": 32,
+      "tiles": 8,
+      "source": "graphics/pokedex/area_markers/marker_4.png",
+      "build_trim_tiles": null
+    },
+    "marker_5": {
+      "offset": 35968,
+      "bytes": 256,
+      "width": 32,
+      "height": 16,
+      "tiles": 8,
+      "source": "graphics/pokedex/area_markers/marker_5.png",
+      "build_trim_tiles": null
+    },
+    "marker_6": {
+      "offset": 36224,
+      "bytes": 256,
+      "width": 16,
+      "height": 32,
+      "tiles": 8,
+      "source": "graphics/pokedex/area_markers/marker_6.png",
+      "build_trim_tiles": null
+    },
+    "selector_outline": {
+      "offset": 36480,
+      "bytes": 256,
+      "width": 24,
+      "height": 24,
+      "tiles": 8,
+      "source": "graphics/interface/selector_outline.png",
+      "build_trim_tiles": 8
+    },
+    "red_arrow": {
+      "offset": 36736,
+      "bytes": 128,
+      "width": 16,
+      "height": 16,
+      "tiles": 4,
+      "source": "graphics/interface/red_arrow.png",
+      "build_trim_tiles": null
+    },
+    "red_arrow_other": {
+      "offset": 36864,
+      "bytes": 256,
+      "width": 16,
+      "height": 32,
+      "tiles": 8,
+      "source": "graphics/interface/red_arrow_other.png",
+      "build_trim_tiles": null
+    }
+  },
+  "palettes": {
+    "kanto_bg": {
+      "offset": 0,
+      "bytes": 512,
+      "colors": 256,
+      "source": "graphics/pokedex/kanto_dex_bgpals.pal"
+    },
+    "national_bg": {
+      "offset": 512,
+      "bytes": 512,
+      "colors": 256,
+      "source": "graphics/pokedex/national_dex_bgpals.pal"
+    },
+    "cat_grassland": {
+      "offset": 1024,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/cat_icon_grassland.png first16source palette colors"
+    },
+    "cat_forest": {
+      "offset": 1056,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/cat_icon_forest.png first16source palette colors"
+    },
+    "cat_waters_edge": {
+      "offset": 1088,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/cat_icon_waters_edge.png first16source palette colors"
+    },
+    "cat_sea": {
+      "offset": 1120,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/cat_icon_sea.png first16source palette colors"
+    },
+    "cat_cave": {
+      "offset": 1152,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/cat_icon_cave.png first16source palette colors"
+    },
+    "cat_mountain": {
+      "offset": 1184,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/cat_icon_mountain.png first16source palette colors"
+    },
+    "cat_rough_terrain": {
+      "offset": 1216,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/cat_icon_rough_terrain.png first16source palette colors"
+    },
+    "cat_urban": {
+      "offset": 1248,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/cat_icon_urban.png first16source palette colors"
+    },
+    "cat_rare": {
+      "offset": 1280,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/cat_icon_rare.png first16source palette colors"
+    },
+    "cat_numerical": {
+      "offset": 1312,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/cat_icon_numerical.png first16source palette colors"
+    },
+    "cat_abc": {
+      "offset": 1344,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/cat_icon_abc.png first16source palette colors"
+    },
+    "cat_type": {
+      "offset": 1376,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/cat_icon_type.png first16source palette colors"
+    },
+    "cat_lightest": {
+      "offset": 1408,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/cat_icon_lightest.png first16source palette colors"
+    },
+    "cat_smallest": {
+      "offset": 1440,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/cat_icon_smallest.png first16source palette colors"
+    },
+    "cat_cancel": {
+      "offset": 1472,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/cat_icon_cancel.png first16source palette colors"
+    },
+    "cat_qmark": {
+      "offset": 1504,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/cat_icon_qmark.png first16source palette colors"
+    },
+    "marker": {
+      "offset": 1536,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/area_markers/marker.pal"
+    },
+    "silhouette": {
+      "offset": 1568,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/pokedex/silhouette_sprite_pal.pal"
+    },
+    "red_arrow": {
+      "offset": 1600,
+      "bytes": 32,
+      "colors": 16,
+      "source": "graphics/interface/red_arrow.pal"
+    },
+    "category_cursor": {
+      "offset": 1632,
+      "bytes": 24,
+      "colors": 12,
+      "source": "src/pokedex_screen.c sDexScreen_CategoryCursorPals"
+    }
+  }
+}

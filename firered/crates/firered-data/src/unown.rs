@@ -76,11 +76,11 @@ pub fn chamber_of_map(map: &str) -> Option<usize> {
     Some(idx)
 }
 
-/// GenerateUnownPersonalityByLetter (wild_encounter.c:243): draw the
-/// chamber slot, then rejection-roll a full 32-bit personality word
-/// (two 16-bit draws, like Random32) until its letter matches.
-pub fn roll_unown_personality(chamber: usize, rng: &mut EncounterRng) -> u32 {
-    let want = UNOWN_LETTER_SLOTS[chamber][rng.next(12) as usize];
+/// GenerateUnownPersonalityByLetter (wild_encounter.c:243): reuse the
+/// selected land encounter slot, then rejection-roll high word before low
+/// word (this routine deliberately differs from Random32) for its letter.
+pub fn roll_unown_personality(chamber: usize, slot: usize, rng: &mut EncounterRng) -> u32 {
+    let want = UNOWN_LETTER_SLOTS[chamber][slot];
     loop {
         let p = (rng.next(0x1_0000) << 16) | rng.next(0x1_0000);
         if unown_letter(p) == want {
@@ -142,19 +142,20 @@ mod tests {
     #[test]
     fn rolled_words_carry_chamber_letters() {
         let mut rng = EncounterRng::new(4242);
-        // Monean pool: A (11/12) or ? (1/12).
-        for _ in 0..40 {
-            let p = roll_unown_personality(0, &mut rng);
+        // Monean's slot 11 is ?, while slots 0..10 are A. Encounter
+        // weights, rather than a uniform second roll, select these slots.
+        for slot in (0..12).cycle().take(40) {
+            let p = roll_unown_personality(0, slot, &mut rng);
             assert!(
                 matches!(unown_letter(p), 0 | 27),
                 "monean letter pool violated: {}",
                 unown_letter(p)
             );
         }
-        // Viapois: Z (11/12) or ! (1/12); both rolls land in the pool and
+        // Viapois: slots 0..10 are Z, slot 11 is !; both land in the pool and
         // the words use the full 32 bits.
-        for _ in 0..40 {
-            let p = roll_unown_personality(6, &mut rng);
+        for slot in (0..12).cycle().take(40) {
+            let p = roll_unown_personality(6, slot, &mut rng);
             assert!(matches!(unown_letter(p), 25 | 26));
         }
     }

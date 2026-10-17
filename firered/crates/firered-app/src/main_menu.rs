@@ -471,20 +471,9 @@ impl MainMenu {
         if !save.flags.iter().any(|f| f == "FLAG_SYS_POKEDEX_GET") {
             return;
         }
-        let national = save.flags.iter().any(|f| f == "FLAG_SYS_NATIONAL_DEX");
-        let count = if national {
-            save.dex_caught.len()
-        } else {
-            save.dex_caught
-                .iter()
-                .filter(|s| {
-                    firered_data::pokedex::Pokedex::shared()
-                        .national_no(s)
-                        .map(|n| n <= 151)
-                        .unwrap_or(false)
-                })
-                .count()
-        };
+        let national = save.national_dex_enabled();
+        let dex = firered_data::pokedex_screen::DexFlags::from_names(&save.dex_seen, &save.dex_caught);
+        let count = dex.count(if national { 386 } else { 151 }, true);
         let text = count.to_string();
         self.add_text(WINDOW_CONTINUE, 2, 50, TEXT_COLOR2, "POKéDEX");
         self.add_text(WINDOW_CONTINUE, 62, 50, TEXT_COLOR2, &text);
@@ -985,6 +974,7 @@ mod tests {
         let mut s2 = save();
         s2.flags.push("FLAG_SYS_POKEDEX_GET".to_string());
         s2.dex_caught = vec!["PIKACHU".to_string(), "RATTATA".to_string()];
+        s2.dex_seen = s2.dex_caught.clone();
         let mut m2 = menu(SaveFileStatus::Ok(Box::new(s2)));
         run_to_input(&mut m2, 40);
         let win2 = m2.windows[WINDOW_CONTINUE].clone();

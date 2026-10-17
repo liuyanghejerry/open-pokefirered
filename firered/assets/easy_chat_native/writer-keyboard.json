@@ -1,0 +1,230 @@
+{
+  "rows": [
+    {
+      "symbol": "gText_EasyChatKeyboard_ABCDEFothers",
+      "source": "{CLEAR 11}A{CLEAR 6}B{CLEAR 6}C{CLEAR 26}D{CLEAR 6}E{CLEAR 6}F{CLEAR 26}others",
+      "encoded_hex": "fc110bbbfc1106bcfc1106bdfc111abefc1106bffc1106c0fc111ae3e8dcd9e6e7ff",
+      "ROM_exact_matches": [
+        4696280
+      ]
+    },
+    {
+      "symbol": "gText_EasyChatKeyboard_GHIJKL",
+      "source": "{CLEAR 11}G{CLEAR 6}H{CLEAR 6}I{CLEAR 26}J{CLEAR 6}K{CLEAR 6}L",
+      "encoded_hex": "fc110bc1fc1106c2fc1106c3fc111ac4fc1106c5fc1106c6ff",
+      "ROM_exact_matches": [
+        4696314
+      ]
+    },
+    {
+      "symbol": "gText_EasyChatKeyboard_MNOPQRS",
+      "source": "{CLEAR 11}M{CLEAR 6}N{CLEAR 6}O{CLEAR 26}P{CLEAR 6}Q{CLEAR 6}R{CLEAR 6}S{CLEAR 26} ",
+      "encoded_hex": "fc110bc7fc1106c8fc1106c9fc111acafc1106cbfc1106ccfc1106cdfc111a00ff",
+      "ROM_exact_matches": [
+        4696339,
+        4696603
+      ]
+    },
+    {
+      "symbol": "gText_EasyChatKeyboard_TUVWXYZ",
+      "source": "{CLEAR 11}T{CLEAR 6}U{CLEAR 6}V{CLEAR 26}W{CLEAR 6}X{CLEAR 6}Y{CLEAR 6}Z{CLEAR 26} ",
+      "encoded_hex": "fc110bcefc1106cffc1106d0fc111ad1fc1106d2fc1106d3fc1106d4fc111a00ff",
+      "ROM_exact_matches": [
+        4696372,
+        4696636
+      ]
+    }
+  ],
+  "layout": [
+    [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      0
+    ],
+    [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      0
+    ],
+    [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+    ]
+  ],
+  "max_column_by_row": [
+    6,
+    5,
+    6,
+    6
+  ],
+  "cursor_column_offsets": [
+    0,
+    12,
+    24,
+    56,
+    68,
+    80,
+    92
+  ],
+  "others_cursor_x": 157,
+  "normal_cursor_x_base": 32,
+  "cursor_y_base": 96,
+  "row_height": 16,
+  "encoded_rows": [
+    [
+      252,
+      17,
+      11,
+      187,
+      252,
+      17,
+      6,
+      188,
+      252,
+      17,
+      6,
+      189,
+      252,
+      17,
+      26,
+      190,
+      252,
+      17,
+      6,
+      191,
+      252,
+      17,
+      6,
+      192,
+      252,
+      17,
+      26,
+      227,
+      232,
+      220,
+      217,
+      230,
+      231,
+      255
+    ],
+    [
+      252,
+      17,
+      11,
+      193,
+      252,
+      17,
+      6,
+      194,
+      252,
+      17,
+      6,
+      195,
+      252,
+      17,
+      26,
+      196,
+      252,
+      17,
+      6,
+      197,
+      252,
+      17,
+      6,
+      198,
+      255
+    ],
+    [
+      252,
+      17,
+      11,
+      199,
+      252,
+      17,
+      6,
+      200,
+      252,
+      17,
+      6,
+      201,
+      252,
+      17,
+      26,
+      202,
+      252,
+      17,
+      6,
+      203,
+      252,
+      17,
+      6,
+      204,
+      252,
+      17,
+      6,
+      205,
+      252,
+      17,
+      26,
+      0,
+      255
+    ],
+    [
+      252,
+      17,
+      11,
+      206,
+      252,
+      17,
+      6,
+      207,
+      252,
+      17,
+      6,
+      208,
+      252,
+      17,
+      26,
+      209,
+      252,
+      17,
+      6,
+      210,
+      252,
+      17,
+      6,
+      211,
+      252,
+      17,
+      6,
+      212,
+      252,
+      17,
+      26,
+      0,
+      255
+    ]
+  ]
+}

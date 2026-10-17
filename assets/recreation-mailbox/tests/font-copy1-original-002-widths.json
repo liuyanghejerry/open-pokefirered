@@ -1,0 +1,106 @@
+[
+  {
+    "kind": "string_width",
+    "row": 14592,
+    "name": "From",
+    "spacing": 0,
+    "text_hex": "c0e6e3e100ff",
+    "original_GetStringWidth": 29
+  },
+  {
+    "kind": "string_width",
+    "row": 14593,
+    "name": "From_spacing2_ignored_in_latin",
+    "spacing": 2,
+    "text_hex": "c0e6e3e100ff",
+    "original_GetStringWidth": 29
+  },
+  {
+    "kind": "string_width",
+    "row": 14594,
+    "name": "short_sender_Japanese_controls",
+    "spacing": 0,
+    "text_hex": "fc15bbbcbdfc16ff",
+    "original_GetStringWidth": 24
+  },
+  {
+    "kind": "string_width",
+    "row": 14595,
+    "name": "Japanese_spacing2",
+    "spacing": 2,
+    "text_hex": "fc15bbbcbdfc16ff",
+    "original_GetStringWidth": 30
+  },
+  {
+    "kind": "string_width",
+    "row": 14596,
+    "name": "mixed_Japanese_English",
+    "spacing": 0,
+    "text_hex": "c0fc15bbbcfc16e6ff",
+    "original_GetStringWidth": 27
+  },
+  {
+    "kind": "string_width",
+    "row": 14597,
+    "name": "extended_symbols_256_511",
+    "spacing": 0,
+    "text_hex": "f900f9ffff",
+    "original_GetStringWidth": 18
+  },
+  {
+    "kind": "string_width",
+    "row": 14598,
+    "name": "newline_max_width",
+    "spacing": 0,
+    "text_hex": "c0e6fee3e100ff",
+    "original_GetStringWidth": 18
+  },
+  {
+    "kind": "string_width",
+    "row": 14599,
+    "name": "clear_width",
+    "spacing": 0,
+    "text_hex": "c0fc1113e6ff",
+    "original_GetStringWidth": 30
+  },
+  {
+    "kind": "string_width",
+    "row": 14600,
+    "name": "minimum_width",
+    "spacing": 0,
+    "text_hex": "fc1409c0e6ff",
+    "original_GetStringWidth": 18
+  },
+  {
+    "kind": "string_width",
+    "row": 14601,
+    "name": "skip_absolute",
+    "spacing": 0,
+    "text_hex": "c0fc121ee6ff",
+    "original_GetStringWidth": 35
+  },
+  {
+    "kind": "string_width",
+    "row": 14602,
+    "name": "clear_to_absolute",
+    "spacing": 0,
+    "text_hex": "c0fc131ee6ff",
+    "original_GetStringWidth": 35
+  },
+  {
+    "kind": "string_width",
+    "row": 14603,
+    "name": "font_reselect_Copy1",
+    "spacing": 0,
+    "text_hex": "fc0601c0e6ff",
+    "original_GetStringWidth": 11
+  },
+  {
+    "kind": "string_width",
+    "row": 14604,
+    "name": "empty_EOS",
+    "spacing": 0,
+    "text_hex": "ff",
+    "original_GetStringWidth": 0
+  }
+]

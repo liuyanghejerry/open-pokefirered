@@ -1,0 +1,1492 @@
+[
+  {
+    "name": "probe-003/betting",
+    "frame_offset": 0,
+    "view": {
+      "graphics_loaded": true,
+      "bg_visible": [
+        true,
+        false,
+        true,
+        true
+      ],
+      "hblank_enabled": true,
+      "reel_icons": [
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          },
+          {
+            "icon": 1,
+            "y2": 0
+          },
+          {
+            "icon": 2,
+            "y2": 0
+          }
+        ],
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 5,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 1,
+            "y2": 0
+          }
+        ],
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 6,
+            "y2": 0
+          },
+          {
+            "icon": 5,
+            "y2": 0
+          },
+          {
+            "icon": 2,
+            "y2": 0
+          }
+        ]
+      ],
+      "digits_credit": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "digits_payout": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "clefairy_frame": 0,
+      "pressed": [
+        false,
+        false,
+        false
+      ],
+      "line_palettes": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "line_black_coeff": 0,
+      "line_preserve_entries": false,
+      "payout_light_palette": null,
+      "payout_light_coeff": 0,
+      "help_x": 0,
+      "win0_enabled": false,
+      "message": null,
+      "yes_no": null,
+      "fade_bg": 0,
+      "fade_obj": 0
+    },
+    "actual_png": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/betting.png",
+      "bytes": 10461,
+      "sha256": "a682a085b2cf72f6abdc7d9768fb7ac75a61ec9bf6366e70dde63d60f655cf44"
+    },
+    "native_inputs": [
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/betting-oam.bin",
+        "bytes": 1024,
+        "sha256": "1238f4ab3b093dc6574312101e9d75e9372bf6ae7c4272d6d88a1e33b4605740"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/betting-palette.bin",
+        "bytes": 1024,
+        "sha256": "8941ac8bf906af87928d7b3a480033ca5dde3fbdec56fddba649be7918566aae"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/betting-vram.bin",
+        "bytes": 98304,
+        "sha256": "4d19e72f01ac98d44d6788f5e89531f8e3191cec30722d0502d3a4e9646a612b"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/betting-io.bin",
+        "bytes": 1024,
+        "sha256": "a88fde49d59ae6eae4129323f918d9e7309d2b690c77cb59fd59f6e34efe83e1"
+      }
+    ],
+    "actual_receipt": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/result.json",
+      "bytes": 10104,
+      "sha256": "67482950dc22add32a657e4aa00879abcd78b80c10571616acb35c4c28743049"
+    }
+  },
+  {
+    "name": "probe-003/one-bet",
+    "frame_offset": 153600,
+    "view": {
+      "graphics_loaded": true,
+      "bg_visible": [
+        true,
+        false,
+        true,
+        true
+      ],
+      "hblank_enabled": true,
+      "reel_icons": [
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          },
+          {
+            "icon": 1,
+            "y2": 0
+          },
+          {
+            "icon": 2,
+            "y2": 0
+          }
+        ],
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 5,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 1,
+            "y2": 0
+          }
+        ],
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 6,
+            "y2": 0
+          },
+          {
+            "icon": 5,
+            "y2": 0
+          },
+          {
+            "icon": 2,
+            "y2": 0
+          }
+        ]
+      ],
+      "digits_credit": [
+        0,
+        0,
+        9,
+        9
+      ],
+      "digits_payout": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "clefairy_frame": 0,
+      "pressed": [
+        false,
+        false,
+        false
+      ],
+      "line_palettes": [
+        4,
+        4,
+        5,
+        4,
+        4
+      ],
+      "line_black_coeff": 0,
+      "line_preserve_entries": false,
+      "payout_light_palette": null,
+      "payout_light_coeff": 0,
+      "help_x": 0,
+      "win0_enabled": false,
+      "message": null,
+      "yes_no": null,
+      "fade_bg": 0,
+      "fade_obj": 0
+    },
+    "actual_png": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/one-bet.png",
+      "bytes": 10412,
+      "sha256": "bc1500a153d3ef14734f768312d7b56a915cfbc449ad74f1aa873d90852a63c4"
+    },
+    "native_inputs": [
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/one-bet-oam.bin",
+        "bytes": 1024,
+        "sha256": "e21bb1d6ff3832233bd8a1dcaf9ba25bf836721a22871686b94855906902776c"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/one-bet-palette.bin",
+        "bytes": 1024,
+        "sha256": "8941ac8bf906af87928d7b3a480033ca5dde3fbdec56fddba649be7918566aae"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/one-bet-vram.bin",
+        "bytes": 98304,
+        "sha256": "fae858555c75ee9189656b9a238b15e96676d6970160500e96717a765449f50d"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/one-bet-io.bin",
+        "bytes": 1024,
+        "sha256": "5ea413e01ddc2a73f13c4e67479d7ed764a3d77e089e34ee34d5e3df35871d69"
+      }
+    ],
+    "actual_receipt": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/result.json",
+      "bytes": 10104,
+      "sha256": "67482950dc22add32a657e4aa00879abcd78b80c10571616acb35c4c28743049"
+    }
+  },
+  {
+    "name": "probe-003/spinning-5",
+    "frame_offset": 307200,
+    "view": {
+      "graphics_loaded": true,
+      "bg_visible": [
+        true,
+        false,
+        true,
+        true
+      ],
+      "hblank_enabled": true,
+      "reel_icons": [
+        [
+          {
+            "icon": 2,
+            "y2": 16
+          },
+          {
+            "icon": 0,
+            "y2": 16
+          },
+          {
+            "icon": 3,
+            "y2": 16
+          },
+          {
+            "icon": 4,
+            "y2": 16
+          },
+          {
+            "icon": 1,
+            "y2": 16
+          }
+        ],
+        [
+          {
+            "icon": 4,
+            "y2": 16
+          },
+          {
+            "icon": 0,
+            "y2": 16
+          },
+          {
+            "icon": 5,
+            "y2": 16
+          },
+          {
+            "icon": 4,
+            "y2": 16
+          },
+          {
+            "icon": 3,
+            "y2": 16
+          }
+        ],
+        [
+          {
+            "icon": 1,
+            "y2": 16
+          },
+          {
+            "icon": 0,
+            "y2": 16
+          },
+          {
+            "icon": 3,
+            "y2": 16
+          },
+          {
+            "icon": 6,
+            "y2": 16
+          },
+          {
+            "icon": 5,
+            "y2": 16
+          }
+        ]
+      ],
+      "digits_credit": [
+        0,
+        0,
+        9,
+        9
+      ],
+      "digits_payout": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "clefairy_frame": 0,
+      "pressed": [
+        false,
+        false,
+        false
+      ],
+      "line_palettes": [
+        4,
+        4,
+        5,
+        4,
+        4
+      ],
+      "line_black_coeff": 0,
+      "line_preserve_entries": false,
+      "payout_light_palette": null,
+      "payout_light_coeff": 0,
+      "help_x": 0,
+      "win0_enabled": false,
+      "message": null,
+      "yes_no": null,
+      "fade_bg": 0,
+      "fade_obj": 0
+    },
+    "actual_png": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/spinning-5.png",
+      "bytes": 9681,
+      "sha256": "fd030e5c4e9a34837b9a9cf585d558277678c661fd5d6e867528d66a9122834b"
+    },
+    "native_inputs": [
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/spinning-5-oam.bin",
+        "bytes": 1024,
+        "sha256": "133afc9a3a739a2dbeaef0781f9fb937c26a74361761bbe4b54ec14a55bb047a"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/spinning-5-palette.bin",
+        "bytes": 1024,
+        "sha256": "8941ac8bf906af87928d7b3a480033ca5dde3fbdec56fddba649be7918566aae"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/spinning-5-vram.bin",
+        "bytes": 98304,
+        "sha256": "fae858555c75ee9189656b9a238b15e96676d6970160500e96717a765449f50d"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/spinning-5-io.bin",
+        "bytes": 1024,
+        "sha256": "f1bcdc7c9b2b8ed824e37126d901ee1e04143e68b3ca2d867f2128d9697a2c06"
+      }
+    ],
+    "actual_receipt": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/result.json",
+      "bytes": 10104,
+      "sha256": "67482950dc22add32a657e4aa00879abcd78b80c10571616acb35c4c28743049"
+    }
+  },
+  {
+    "name": "probe-003/spinning-6",
+    "frame_offset": 460800,
+    "view": {
+      "graphics_loaded": true,
+      "bg_visible": [
+        true,
+        false,
+        true,
+        true
+      ],
+      "hblank_enabled": true,
+      "reel_icons": [
+        [
+          {
+            "icon": 6,
+            "y2": 0
+          },
+          {
+            "icon": 2,
+            "y2": 0
+          },
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          }
+        ],
+        [
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          },
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 5,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          }
+        ],
+        [
+          {
+            "icon": 6,
+            "y2": 0
+          },
+          {
+            "icon": 1,
+            "y2": 0
+          },
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 6,
+            "y2": 0
+          }
+        ]
+      ],
+      "digits_credit": [
+        0,
+        0,
+        9,
+        9
+      ],
+      "digits_payout": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "clefairy_frame": 0,
+      "pressed": [
+        false,
+        false,
+        false
+      ],
+      "line_palettes": [
+        4,
+        4,
+        5,
+        4,
+        4
+      ],
+      "line_black_coeff": 0,
+      "line_preserve_entries": false,
+      "payout_light_palette": null,
+      "payout_light_coeff": 0,
+      "help_x": 0,
+      "win0_enabled": false,
+      "message": null,
+      "yes_no": null,
+      "fade_bg": 0,
+      "fade_obj": 0
+    },
+    "actual_png": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/spinning-6.png",
+      "bytes": 9864,
+      "sha256": "123ee96e181cfaf04aee86ed444059d6d05003e71422b18a67f9accdc358a8c4"
+    },
+    "native_inputs": [
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/spinning-6-oam.bin",
+        "bytes": 1024,
+        "sha256": "a6d7cd401eb8bda23661b3a1689fd02d307208008ae6379ac80d1fd57cd98234"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/spinning-6-palette.bin",
+        "bytes": 1024,
+        "sha256": "8941ac8bf906af87928d7b3a480033ca5dde3fbdec56fddba649be7918566aae"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/spinning-6-vram.bin",
+        "bytes": 98304,
+        "sha256": "fae858555c75ee9189656b9a238b15e96676d6970160500e96717a765449f50d"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/spinning-6-io.bin",
+        "bytes": 1024,
+        "sha256": "5df9163556410a41b6af7bf491035466a0b62dabc88a537b6b7371ea49e86155"
+      }
+    ],
+    "actual_receipt": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/result.json",
+      "bytes": 10104,
+      "sha256": "67482950dc22add32a657e4aa00879abcd78b80c10571616acb35c4c28743049"
+    }
+  },
+  {
+    "name": "probe-003/spinning-7",
+    "frame_offset": 614400,
+    "view": {
+      "graphics_loaded": true,
+      "bg_visible": [
+        true,
+        false,
+        true,
+        true
+      ],
+      "hblank_enabled": true,
+      "reel_icons": [
+        [
+          {
+            "icon": 6,
+            "y2": 8
+          },
+          {
+            "icon": 2,
+            "y2": 8
+          },
+          {
+            "icon": 0,
+            "y2": 8
+          },
+          {
+            "icon": 3,
+            "y2": 8
+          },
+          {
+            "icon": 4,
+            "y2": 8
+          }
+        ],
+        [
+          {
+            "icon": 3,
+            "y2": 8
+          },
+          {
+            "icon": 4,
+            "y2": 8
+          },
+          {
+            "icon": 0,
+            "y2": 8
+          },
+          {
+            "icon": 5,
+            "y2": 8
+          },
+          {
+            "icon": 4,
+            "y2": 8
+          }
+        ],
+        [
+          {
+            "icon": 6,
+            "y2": 8
+          },
+          {
+            "icon": 1,
+            "y2": 8
+          },
+          {
+            "icon": 0,
+            "y2": 8
+          },
+          {
+            "icon": 3,
+            "y2": 8
+          },
+          {
+            "icon": 6,
+            "y2": 8
+          }
+        ]
+      ],
+      "digits_credit": [
+        0,
+        0,
+        9,
+        9
+      ],
+      "digits_payout": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "clefairy_frame": 0,
+      "pressed": [
+        false,
+        false,
+        false
+      ],
+      "line_palettes": [
+        4,
+        4,
+        5,
+        4,
+        4
+      ],
+      "line_black_coeff": 0,
+      "line_preserve_entries": false,
+      "payout_light_palette": null,
+      "payout_light_coeff": 0,
+      "help_x": 0,
+      "win0_enabled": false,
+      "message": null,
+      "yes_no": null,
+      "fade_bg": 0,
+      "fade_obj": 0
+    },
+    "actual_png": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/spinning-7.png",
+      "bytes": 9623,
+      "sha256": "c08352da768aa1353670505f5e2dada7708f1dac2e5692a8753e912961e488ab"
+    },
+    "native_inputs": [
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/spinning-7-oam.bin",
+        "bytes": 1024,
+        "sha256": "9e37c357835ea52049dfdf191a282a903ac3fdf3e8b18f8616efe28262130e03"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/spinning-7-palette.bin",
+        "bytes": 1024,
+        "sha256": "8941ac8bf906af87928d7b3a480033ca5dde3fbdec56fddba649be7918566aae"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/spinning-7-vram.bin",
+        "bytes": 98304,
+        "sha256": "fae858555c75ee9189656b9a238b15e96676d6970160500e96717a765449f50d"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/spinning-7-io.bin",
+        "bytes": 1024,
+        "sha256": "2c493011fa081ed0e9af0ebd840c8acaad4945eb217d051256af7d21d53e3556"
+      }
+    ],
+    "actual_receipt": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/result.json",
+      "bytes": 10104,
+      "sha256": "67482950dc22add32a657e4aa00879abcd78b80c10571616acb35c4c28743049"
+    }
+  },
+  {
+    "name": "probe-003/combos",
+    "frame_offset": 768000,
+    "view": {
+      "graphics_loaded": true,
+      "bg_visible": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "hblank_enabled": true,
+      "reel_icons": [
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          },
+          {
+            "icon": 1,
+            "y2": 0
+          },
+          {
+            "icon": 2,
+            "y2": 0
+          }
+        ],
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 5,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 1,
+            "y2": 0
+          }
+        ],
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 6,
+            "y2": 0
+          },
+          {
+            "icon": 5,
+            "y2": 0
+          },
+          {
+            "icon": 2,
+            "y2": 0
+          }
+        ]
+      ],
+      "digits_credit": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "digits_payout": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "clefairy_frame": 0,
+      "pressed": [
+        false,
+        false,
+        false
+      ],
+      "line_palettes": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "line_black_coeff": 0,
+      "line_preserve_entries": false,
+      "payout_light_palette": null,
+      "payout_light_coeff": 0,
+      "help_x": 256,
+      "win0_enabled": true,
+      "message": null,
+      "yes_no": null,
+      "fade_bg": 0,
+      "fade_obj": 0
+    },
+    "actual_png": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/combos.png",
+      "bytes": 5834,
+      "sha256": "1b159b939cfe293c599a0d6e54dddb9e47051cc4a3a5ba08a8f5820ad6c5f20a"
+    },
+    "native_inputs": [
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/combos-oam.bin",
+        "bytes": 1024,
+        "sha256": "1238f4ab3b093dc6574312101e9d75e9372bf6ae7c4272d6d88a1e33b4605740"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/combos-palette.bin",
+        "bytes": 1024,
+        "sha256": "8941ac8bf906af87928d7b3a480033ca5dde3fbdec56fddba649be7918566aae"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/combos-vram.bin",
+        "bytes": 98304,
+        "sha256": "4d19e72f01ac98d44d6788f5e89531f8e3191cec30722d0502d3a4e9646a612b"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/combos-io.bin",
+        "bytes": 1024,
+        "sha256": "712dfc5a660350f20182c5ffc784bb459395ff60328eb147d0e02540f6e392b1"
+      }
+    ],
+    "actual_receipt": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-003/result.json",
+      "bytes": 10104,
+      "sha256": "67482950dc22add32a657e4aa00879abcd78b80c10571616acb35c4c28743049"
+    }
+  },
+  {
+    "name": "probe-004/quit-yes",
+    "frame_offset": 921600,
+    "view": {
+      "graphics_loaded": true,
+      "bg_visible": [
+        true,
+        false,
+        true,
+        true
+      ],
+      "hblank_enabled": true,
+      "reel_icons": [
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          },
+          {
+            "icon": 1,
+            "y2": 0
+          },
+          {
+            "icon": 2,
+            "y2": 0
+          }
+        ],
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 5,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 1,
+            "y2": 0
+          }
+        ],
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 6,
+            "y2": 0
+          },
+          {
+            "icon": 5,
+            "y2": 0
+          },
+          {
+            "icon": 2,
+            "y2": 0
+          }
+        ]
+      ],
+      "digits_credit": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "digits_payout": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "clefairy_frame": 0,
+      "pressed": [
+        false,
+        false,
+        false
+      ],
+      "line_palettes": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "line_black_coeff": 0,
+      "line_preserve_entries": false,
+      "payout_light_palette": null,
+      "payout_light_coeff": 0,
+      "help_x": 0,
+      "win0_enabled": false,
+      "message": "Quit",
+      "yes_no": 0,
+      "fade_bg": 0,
+      "fade_obj": 0
+    },
+    "actual_png": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/quit-yes.png",
+      "bytes": 8287,
+      "sha256": "b3af7d70eb3f0bab6cb16bc693dae506fac0e90bd3b82d44cde7925dbc135a7c"
+    },
+    "native_inputs": [
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/quit-yes-oam.bin",
+        "bytes": 1024,
+        "sha256": "1238f4ab3b093dc6574312101e9d75e9372bf6ae7c4272d6d88a1e33b4605740"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/quit-yes-palette.bin",
+        "bytes": 1024,
+        "sha256": "8941ac8bf906af87928d7b3a480033ca5dde3fbdec56fddba649be7918566aae"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/quit-yes-vram.bin",
+        "bytes": 98304,
+        "sha256": "0aca9b7ae20ff51d96ebe4178cd3a77bbed5bc41345ce39c6a50cc822a332ca8"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/quit-yes-io.bin",
+        "bytes": 1024,
+        "sha256": "52992f1418caca142e3b0588c6454dea3d6d6bc933c25d71bcbf7b1adedc6b62"
+      }
+    ],
+    "actual_receipt": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/result.json",
+      "bytes": 9279,
+      "sha256": "0fdf54319340509241096d990f17a51bcb941bf9edf96e35cef0ccbadd5c9e47"
+    }
+  },
+  {
+    "name": "probe-004/quit-no",
+    "frame_offset": 1075200,
+    "view": {
+      "graphics_loaded": true,
+      "bg_visible": [
+        true,
+        false,
+        true,
+        true
+      ],
+      "hblank_enabled": true,
+      "reel_icons": [
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          },
+          {
+            "icon": 1,
+            "y2": 0
+          },
+          {
+            "icon": 2,
+            "y2": 0
+          }
+        ],
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 5,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 1,
+            "y2": 0
+          }
+        ],
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 6,
+            "y2": 0
+          },
+          {
+            "icon": 5,
+            "y2": 0
+          },
+          {
+            "icon": 2,
+            "y2": 0
+          }
+        ]
+      ],
+      "digits_credit": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "digits_payout": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "clefairy_frame": 0,
+      "pressed": [
+        false,
+        false,
+        false
+      ],
+      "line_palettes": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "line_black_coeff": 0,
+      "line_preserve_entries": false,
+      "payout_light_palette": null,
+      "payout_light_coeff": 0,
+      "help_x": 0,
+      "win0_enabled": false,
+      "message": "Quit",
+      "yes_no": 1,
+      "fade_bg": 0,
+      "fade_obj": 0
+    },
+    "actual_png": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/quit-no.png",
+      "bytes": 8291,
+      "sha256": "adc3118170682044e96e5c01a48a3f4a3ccb80f3dd64ef738f7e4f56a5412fe3"
+    },
+    "native_inputs": [
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/quit-no-oam.bin",
+        "bytes": 1024,
+        "sha256": "1238f4ab3b093dc6574312101e9d75e9372bf6ae7c4272d6d88a1e33b4605740"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/quit-no-palette.bin",
+        "bytes": 1024,
+        "sha256": "8941ac8bf906af87928d7b3a480033ca5dde3fbdec56fddba649be7918566aae"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/quit-no-vram.bin",
+        "bytes": 98304,
+        "sha256": "ceb1610a56e3d082f9501a4b8c9b8932291040fdc5ac9efb9d35c1296b121b6e"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/quit-no-io.bin",
+        "bytes": 1024,
+        "sha256": "78c3b7bb1c05fed0eede3665c467ce4637f9b1ae1081c93be4bb053e68353f7c"
+      }
+    ],
+    "actual_receipt": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/result.json",
+      "bytes": 9279,
+      "sha256": "0fdf54319340509241096d990f17a51bcb941bf9edf96e35cef0ccbadd5c9e47"
+    }
+  },
+  {
+    "name": "probe-004/cancelled",
+    "frame_offset": 1228800,
+    "view": {
+      "graphics_loaded": true,
+      "bg_visible": [
+        true,
+        false,
+        true,
+        true
+      ],
+      "hblank_enabled": true,
+      "reel_icons": [
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          },
+          {
+            "icon": 1,
+            "y2": 0
+          },
+          {
+            "icon": 2,
+            "y2": 0
+          }
+        ],
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 5,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 1,
+            "y2": 0
+          }
+        ],
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 6,
+            "y2": 0
+          },
+          {
+            "icon": 5,
+            "y2": 0
+          },
+          {
+            "icon": 2,
+            "y2": 0
+          }
+        ]
+      ],
+      "digits_credit": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "digits_payout": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "clefairy_frame": 0,
+      "pressed": [
+        false,
+        false,
+        false
+      ],
+      "line_palettes": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "line_black_coeff": 0,
+      "line_preserve_entries": false,
+      "payout_light_palette": null,
+      "payout_light_coeff": 0,
+      "help_x": 0,
+      "win0_enabled": false,
+      "message": null,
+      "yes_no": null,
+      "fade_bg": 0,
+      "fade_obj": 0
+    },
+    "actual_png": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/cancelled.png",
+      "bytes": 10461,
+      "sha256": "a682a085b2cf72f6abdc7d9768fb7ac75a61ec9bf6366e70dde63d60f655cf44"
+    },
+    "native_inputs": [
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/cancelled-oam.bin",
+        "bytes": 1024,
+        "sha256": "1238f4ab3b093dc6574312101e9d75e9372bf6ae7c4272d6d88a1e33b4605740"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/cancelled-palette.bin",
+        "bytes": 1024,
+        "sha256": "8941ac8bf906af87928d7b3a480033ca5dde3fbdec56fddba649be7918566aae"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/cancelled-vram.bin",
+        "bytes": 98304,
+        "sha256": "0af76f2fac4b9d7d2433689c93bb745ad6f50a77052475cc845e6ac526cb3b13"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/cancelled-io.bin",
+        "bytes": 1024,
+        "sha256": "472e2e8d4ffbdcb6c40175a58e828ae856b79b58878e36e64d9064983e16ab29"
+      }
+    ],
+    "actual_receipt": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/result.json",
+      "bytes": 9279,
+      "sha256": "0fdf54319340509241096d990f17a51bcb941bf9edf96e35cef0ccbadd5c9e47"
+    }
+  },
+  {
+    "name": "probe-004/out-of-coins",
+    "frame_offset": 1382400,
+    "view": {
+      "graphics_loaded": true,
+      "bg_visible": [
+        true,
+        false,
+        true,
+        true
+      ],
+      "hblank_enabled": true,
+      "reel_icons": [
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          },
+          {
+            "icon": 1,
+            "y2": 0
+          },
+          {
+            "icon": 2,
+            "y2": 0
+          }
+        ],
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 5,
+            "y2": 0
+          },
+          {
+            "icon": 4,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 1,
+            "y2": 0
+          }
+        ],
+        [
+          {
+            "icon": 0,
+            "y2": 0
+          },
+          {
+            "icon": 3,
+            "y2": 0
+          },
+          {
+            "icon": 6,
+            "y2": 0
+          },
+          {
+            "icon": 5,
+            "y2": 0
+          },
+          {
+            "icon": 2,
+            "y2": 0
+          }
+        ]
+      ],
+      "digits_credit": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "digits_payout": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "clefairy_frame": 0,
+      "pressed": [
+        false,
+        false,
+        false
+      ],
+      "line_palettes": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "line_black_coeff": 0,
+      "line_preserve_entries": false,
+      "payout_light_palette": null,
+      "payout_light_coeff": 0,
+      "help_x": 0,
+      "win0_enabled": false,
+      "message": "OutOfCoins",
+      "yes_no": null,
+      "fade_bg": 0,
+      "fade_obj": 0
+    },
+    "actual_png": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/out-of-coins.png",
+      "bytes": 8852,
+      "sha256": "1f3b85102b22a9249f534602d3e97a829cc01a28f93cd285c863ffe18cde5dca"
+    },
+    "native_inputs": [
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/out-of-coins-oam.bin",
+        "bytes": 1024,
+        "sha256": "1238f4ab3b093dc6574312101e9d75e9372bf6ae7c4272d6d88a1e33b4605740"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/out-of-coins-palette.bin",
+        "bytes": 1024,
+        "sha256": "8941ac8bf906af87928d7b3a480033ca5dde3fbdec56fddba649be7918566aae"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/out-of-coins-vram.bin",
+        "bytes": 98304,
+        "sha256": "411f51567a590230b16b7b68b570366eb4515332468afcda7e39a878e7d9c24a"
+      },
+      {
+        "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/out-of-coins-io.bin",
+        "bytes": 1024,
+        "sha256": "76123fea50933d90882d6411c0af21d1ce048726086607d05a894678f220e583"
+      }
+    ],
+    "actual_receipt": {
+      "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-slot-machine/effects/rom/probe-004/result.json",
+      "bytes": 9279,
+      "sha256": "0fdf54319340509241096d990f17a51bcb941bf9edf96e35cef0ccbadd5c9e47"
+    }
+  }
+]

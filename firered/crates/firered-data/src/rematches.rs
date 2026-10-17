@@ -1,13 +1,12 @@
-//! VS SEEKER rematch pairs (vs_seeker.c sRematches): 221 trainers who can
-//! be re-battled via the VS SEEKER key item, each with a stage chain
-//! (progressively stronger parties, TRAINER_*_2/_3/_4 in trainers.json)
-//! and the map the trainer stands on.
+//! Original VS SEEKER rematch data and local-ID state.
 //!
-//! Charge rules (vs_seeker.c UpdateVsSeekerStepCounter): with the VS
-//! SEEKER in the bag the charge counter (0..=100) grows one per player
-//! step; a use costs the charge (resets to 0) and marks every rematchable
-//! trainer on-screen as ready; a defeated ready trainer drops back to its
-//! next stage and loses its ready mark.
+//! `NativeRematches` preserves all six sRematches slots, including SKIP and
+//! zero terminators. Party selection uses individual defeated-trainer flags
+//! and the selected tier's story gate. `TrainerRematches` is the 100-byte
+//! SaveBlock1 array; Quest Log backs up only its first 64 local IDs.
+//!
+//! `RematchTable` retains the older flattened table API for existing callers;
+//! it cannot represent native slot indices or progression gates.
 
 use serde::Deserialize;
 
@@ -92,7 +91,10 @@ mod tests {
         let t = RematchTable::load();
         assert_eq!(t.len(), 221, "sRematches has 221 rows");
         assert!(t.is_rematchable("YOUNGSTER_BEN"));
-        assert!(!t.is_rematchable("LEADER_BROCK"), "gym leaders don't rematch");
+        assert!(
+            !t.is_rematchable("LEADER_BROCK"),
+            "gym leaders don't rematch"
+        );
         assert_eq!(t.map_of("YOUNGSTER_BEN"), Some("ROUTE3"));
     }
 
@@ -107,12 +109,245 @@ mod tests {
         assert_eq!(t.next_stage("YOUNGSTER_BEN", 3).unwrap(), "YOUNGSTER_BEN_4");
         // CALVIN's chain is three copies of the same id (no stronger team
         // was added): every stage replays the base row.
-        assert_eq!(t.next_stage("YOUNGSTER_CALVIN", 0).unwrap(), "YOUNGSTER_CALVIN");
-        assert_eq!(t.next_stage("YOUNGSTER_CALVIN", 5).unwrap(), "YOUNGSTER_CALVIN");
+        assert_eq!(
+            t.next_stage("YOUNGSTER_CALVIN", 0).unwrap(),
+            "YOUNGSTER_CALVIN"
+        );
+        assert_eq!(
+            t.next_stage("YOUNGSTER_CALVIN", 5).unwrap(),
+            "YOUNGSTER_CALVIN"
+        );
     }
 
     #[test]
     fn charge_reaches_100_steps() {
         assert_eq!(VS_SEEKER_CHARGE_STEPS, 100);
+    }
+}
+
+/// SaveBlock1.trainerRematches, indexed by local ID, not ObjectEvent slot or
+/// trainer database ID. Quest Log backs up only slots 0..63 of these 100 bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrainerRematches([u8; 100]);
+impl Default for TrainerRematches {
+    fn default() -> Self {
+        Self([0; 100])
+    }
+}
+impl TrainerRematches {
+    pub fn from_bytes(bytes: [u8; 100]) -> Self {
+        Self(bytes)
+    }
+    pub fn bytes(&self) -> &[u8; 100] {
+        &self.0
+    }
+    pub fn get(&self, local_id: usize) -> u8 {
+        self.0.get(local_id).copied().unwrap_or(0)
+    }
+    pub fn set(&mut self, local_id: usize, value: u8) -> bool {
+        let Some(slot) = self.0.get_mut(local_id) else {
+            return false;
+        };
+        *slot = value;
+        true
+    }
+    pub fn clear(&mut self) {
+        self.0.fill(0);
+    }
+}
+impl serde::Serialize for TrainerRematches {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        serde::Serialize::serialize(self.0.as_slice(), s)
+    }
+}
+impl<'de> serde::Deserialize<'de> for TrainerRematches {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let bytes = Vec::<u8>::deserialize(d)?;
+        Ok(Self(bytes.try_into().map_err(|_| {
+            serde::de::Error::custom("trainerRematches requires exactly 100 bytes")
+        })?))
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct NativeRematchRow {
+    pub map: String,
+    pub slots: [Option<String>; 6],
+}
+pub struct NativeRematches(Vec<NativeRematchRow>);
+impl NativeRematches {
+    pub fn shared() -> &'static Self {
+        static TABLE: std::sync::OnceLock<NativeRematches> = std::sync::OnceLock::new();
+        TABLE.get_or_init(|| {
+            Self(
+                serde_json::from_str(include_str!("../../../assets/native_rematches.json"))
+                    .expect("native rematches"),
+            )
+        })
+    }
+    pub fn row(&self, base: &str) -> Option<&NativeRematchRow> {
+        self.0.iter().find(|r| r.slots[0].as_deref() == Some(base))
+    }
+    pub fn row_containing(&self, trainer: &str) -> Option<&NativeRematchRow> {
+        self.0.iter().find(|r| {
+            r.slots
+                .iter()
+                .flatten()
+                .any(|name| name == trainer && name != "SKIP")
+        })
+    }
+    pub fn rows(&self) -> &[NativeRematchRow] {
+        &self.0
+    }
+    /// GetNextAvailableRematchTrainer: retain SKIP slots and use individual
+    /// trainer flags. Winning the same base team does not increment a tier.
+    pub fn next_index(&self, base: &str, mut fought: impl FnMut(&str) -> bool) -> u8 {
+        let Some(row) = self.row(base) else {
+            return 0;
+        };
+        for index in 1..6 {
+            let Some(name) = row.slots[index].as_deref() else {
+                return index as u8 - 1;
+            };
+            if name == "SKIP" || fought(name) {
+                continue;
+            }
+            return index as u8;
+        }
+        5
+    }
+    /// Native progression gate checks the selected tier once, then falls back
+    /// to the previous non-SKIP entry. It does not recheck every lower gate.
+    pub fn opponent(
+        &self,
+        base: &str,
+        fought: impl FnMut(&str) -> bool,
+        gates: [bool; 5],
+    ) -> Option<&str> {
+        let row = self.row(base)?;
+        let mut index = self.next_index(base, fought) as usize;
+        if index > 0 && !gates[index - 1] {
+            loop {
+                index -= 1;
+                if index == 0 || row.slots[index].as_deref() != Some("SKIP") {
+                    break;
+                }
+            }
+        }
+        row.slots[index].as_deref().filter(|name| *name != "SKIP")
+    }
+}
+
+#[cfg(test)]
+mod native_tests {
+    use super::*;
+    #[test]
+    fn native_slots_preserve_skip_flags_and_single_tier_progression_gate() {
+        let t = NativeRematches::shared();
+        assert_eq!(t.rows().len(), 221);
+        let ben = t.row("YOUNGSTER_BEN").unwrap();
+        assert_eq!(ben.slots[2].as_deref(), Some("SKIP"));
+        assert_eq!(ben.slots[5], None);
+        assert_eq!(t.next_index("YOUNGSTER_BEN", |n| n == "YOUNGSTER_BEN"), 1);
+        assert_eq!(
+            t.next_index("YOUNGSTER_BEN", |n| matches!(
+                n,
+                "YOUNGSTER_BEN" | "YOUNGSTER_BEN_2"
+            )),
+            3
+        );
+        assert_eq!(
+            t.opponent(
+                "YOUNGSTER_BEN",
+                |n| matches!(n, "YOUNGSTER_BEN" | "YOUNGSTER_BEN_2"),
+                [true, true, false, true, true]
+            ),
+            Some("YOUNGSTER_BEN_2")
+        );
+        assert_eq!(
+            t.opponent(
+                "YOUNGSTER_BEN",
+                |n| matches!(n, "YOUNGSTER_BEN" | "YOUNGSTER_BEN_2"),
+                [false, false, true, false, false]
+            ),
+            Some("YOUNGSTER_BEN_3")
+        );
+        assert_eq!(
+            t.next_index("YOUNGSTER_CALVIN", |_| true),
+            1,
+            "same team stays at its native tier"
+        );
+        assert_eq!(t.next_index("LEADER_BROCK", |_| true), 0);
+        assert_eq!(
+            t.next_index("BUG_CATCHER_COLTON", |_| true),
+            5,
+            "all six native slots, including skips"
+        );
+        assert_eq!(
+            t.row_containing("YOUNGSTER_BEN_4").unwrap().slots[0].as_deref(),
+            Some("YOUNGSTER_BEN")
+        );
+    }
+    #[test]
+    fn all_hundred_local_slots_roundtrip_and_wrong_length_is_rejected() {
+        let mut state = TrainerRematches::default();
+        state.set(0, 1);
+        state.set(63, 5);
+        state.set(64, 30);
+        state.set(99, 255);
+        assert!(!state.set(100, 1));
+        assert_eq!(state.get(100), 0);
+        let bytes = serde_json::to_string(&state).unwrap();
+        assert_eq!(
+            serde_json::from_str::<TrainerRematches>(&bytes).unwrap(),
+            state
+        );
+        assert!(serde_json::from_str::<TrainerRematches>("[0,1]").is_err());
+        state.clear();
+        assert_eq!(state.bytes(), &[0; 100]);
+    }
+}
+
+/// GetTrainerFlagFromScript uses +2/+3 of the current template's script.
+/// Preserve native pointer identity even when no live NPC was spawned.
+#[derive(Deserialize)]
+struct TrainerScriptId {
+    script: u32,
+    trainer_id: u16,
+    trainer: Option<String>,
+}
+pub fn trainer_for_native_script(pointer: u32) -> Option<&'static str> {
+    static SCRIPTS: std::sync::OnceLock<Vec<TrainerScriptId>> = std::sync::OnceLock::new();
+    let scripts = SCRIPTS.get_or_init(|| {
+        serde_json::from_str(include_str!("../../../assets/trainer_script_ids.json"))
+            .expect("trainer script IDs")
+    });
+    scripts
+        .iter()
+        .find(|entry| entry.script == pointer && entry.trainer_id != 0)
+        .and_then(|entry| entry.trainer.as_deref())
+}
+
+#[cfg(test)]
+mod native_script_tests {
+    use super::*;
+    #[test]
+    fn native_script_pointer_flags_keep_original_local_trainer_identity() {
+        assert_eq!(
+            trainer_for_native_script(0x081a9407),
+            Some("YOUNGSTER_CALVIN")
+        );
+        assert_eq!(trainer_for_native_script(0), None);
+        assert_eq!(
+            trainer_for_native_script(0x081a9408),
+            None,
+            "do not round unaligned script pointers"
+        );
+        let mut bank = crate::object_templates::ObjectTemplates::default();
+        assert!(bank.load_header("Route3"));
+        assert_eq!(
+            trainer_for_native_script(bank.slots()[5].script()),
+            Some("YOUNGSTER_CALVIN")
+        );
     }
 }

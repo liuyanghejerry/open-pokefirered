@@ -134,6 +134,7 @@ def main() -> None:
                 None if item["fieldUseFunc"] in ("NULL", None) else item["fieldUseFunc"]
             ),
             "pocket": POCKET_NAMES.get(item["pocket"], item["pocket"]),
+            "importance": item["importance"],
             # The bag's message window prints this (`ItemId_GetDescription`,
             # src/data/items.json's own `gItemDescription_*` text). The
             # decomp JSON carries the C source's escape as a literal `\n`;

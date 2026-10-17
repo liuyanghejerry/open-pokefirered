@@ -645,6 +645,12 @@ pub static NPC_SPRITES: &[NpcSprite] = &[
         pixels: include_bytes!("../../../assets/sprites/tuber_f.bin"),
     },
     NpcSprite {
+        name: "tuber_m_land",
+        width: 160,
+        height: 16,
+        pixels: include_bytes!("../../../assets/sprites/tuber_m_land.bin"),
+    },
+    NpcSprite {
         name: "tuber_m_water",
         width: 160,
         height: 16,

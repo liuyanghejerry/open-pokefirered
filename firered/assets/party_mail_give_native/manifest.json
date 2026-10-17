@@ -1,0 +1,65 @@
+{
+  "status": "source_text_native_bytes_and_eos_verified_against_rom",
+  "producer_sha256": "b148efcc192cfd9718160e59791436bbde95c49b4a675908d9022c8c2810724d",
+  "rom_sha256": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+  "source_hashes": {
+    "src/strings.c": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+    "charmap.txt": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061",
+    "src/party_menu.c": "8290dfd5b6444e743029ab76543ed5e4b5b32c1c2f475c686946545f934d5f9b",
+    "src/data/party_menu.h": "cfd30a7b5fdc0026da999a62d3ff72159cad88d9a921730c179d804ee026a9f7"
+  },
+  "entries": [
+    {
+      "symbol": "gText_GiveToWhichPokemon",
+      "role": "party_prompt",
+      "file": "gText_GiveToWhichPokemon.bin",
+      "source": "src/strings.c",
+      "source_line": 313,
+      "source_text": "Give to which POKéMON?",
+      "encoded_hex": "c1ddead900e8e300ebdcddd7dc00cac9c51bc7c9c8acff",
+      "bytes": 23,
+      "sha256": "062954968c36d9908afc782afee0dbb3d0b7d1c61cf6154f052ff1e2a095a17d",
+      "rom_offsets": [
+        4289067
+      ]
+    },
+    {
+      "symbol": "gText_PkmnHoldingItemCantHoldMail",
+      "role": "held_item_refusal",
+      "file": "gText_PkmnHoldingItemCantHoldMail.bin",
+      "source": "src/strings.c",
+      "source_line": 276,
+      "source_text": "This POKéMON is holding an\nitem. It cannot hold MAIL.{PAUSE_UNTIL_PRESS}",
+      "encoded_hex": "cedcdde700cac9c51bc7c9c800dde700dce3e0d8dde2db00d5e2fedde8d9e1ad00c3e800d7d5e2e2e3e800dce3e0d800c7bbc3c6adfc09ff",
+      "bytes": 56,
+      "sha256": "ecfd7483e562bc84ccb90b6a0db808737920a3d5a361b82541da6d1acfd86a65",
+      "rom_offsets": [
+        4287767
+      ]
+    },
+    {
+      "symbol": "gText_MailTransferredFromMailbox",
+      "role": "transfer_success",
+      "file": "gText_MailTransferredFromMailbox.bin",
+      "source": "src/strings.c",
+      "source_line": 277,
+      "source_text": "MAIL was transferred from\nthe MAILBOX.{PAUSE_UNTIL_PRESS}",
+      "encoded_hex": "c7bbc3c600ebd5e700e8e6d5e2e7dad9e6e6d9d800dae6e3e1fee8dcd900c7bbc3c6bcc9d2adfc09ff",
+      "bytes": 41,
+      "sha256": "055c14b353259138ad54ab8add97365525eead8e07be5a1535508436e8bba5bd",
+      "rom_offsets": [
+        4287823
+      ]
+    }
+  ],
+  "original_calls": {
+    "entry": "ChooseMonToGiveMailFromMailbox",
+    "prompt_index": "PARTY_MSG_GIVE_TO_WHICH_MON",
+    "prompt_table": "sActionStringTable",
+    "selection": "TryGiveMailToSelectedMon",
+    "both_results_keep_open": true,
+    "next_task": "Task_UpdateHeldItemSpriteAndClosePartyMenu",
+    "return_callback": "Mailbox_ReturnToMailListAfterDeposit"
+  },
+  "scope": "Production strings come from original source/charmap and complete ROM byte matches. No C oracle markers, generated expected outputs, or reconstructed player/sender text were inputs."
+}

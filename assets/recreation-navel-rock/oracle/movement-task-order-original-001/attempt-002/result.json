@@ -1,0 +1,233 @@
+{
+  "status": "qualified_original_native_C_controlled_boundary_not_Game_or_ARM",
+  "original_functions": 59,
+  "cases": 4,
+  "rows": 722,
+  "trace_sha256": "bbfc942bcf3462d97da4683d338928ae2a18b10e5e4f3d45ab0017c47fd9a913",
+  "six_native_runs_identical": true,
+  "actual_commands": [
+    {
+      "kind": "plain",
+      "stage": "compile",
+      "command": [
+        "cc",
+        "-std=gnu11",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wno-unused-parameter",
+        "/home/jerry/develop/open-pokefirered-main/assets/recreation-navel-rock/oracle/movement-task-order-original-001/attempt-002/oracle.c",
+        "-o",
+        "/home/jerry/develop/open-pokefirered-main/assets/recreation-navel-rock/oracle/movement-task-order-original-001/attempt-002/plain"
+      ],
+      "actual_wait_exit": 0,
+      "seconds": 0.190136,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "2fdcb317f7b65b013f6d5067cc9a5db259c13489399af0c81a1d87e26b2fdd99"
+    },
+    {
+      "kind": "plain",
+      "stage": "run-1",
+      "command": [
+        "/home/jerry/develop/open-pokefirered-main/assets/recreation-navel-rock/oracle/movement-task-order-original-001/attempt-002/plain"
+      ],
+      "actual_wait_exit": 0,
+      "seconds": 0.00098,
+      "stdout_sha256": "bbfc942bcf3462d97da4683d338928ae2a18b10e5e4f3d45ab0017c47fd9a913",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "kind": "plain",
+      "stage": "run-2",
+      "command": [
+        "/home/jerry/develop/open-pokefirered-main/assets/recreation-navel-rock/oracle/movement-task-order-original-001/attempt-002/plain"
+      ],
+      "actual_wait_exit": 0,
+      "seconds": 0.000903,
+      "stdout_sha256": "bbfc942bcf3462d97da4683d338928ae2a18b10e5e4f3d45ab0017c47fd9a913",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "kind": "asan",
+      "stage": "compile",
+      "command": [
+        "cc",
+        "-std=gnu11",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wno-unused-parameter",
+        "-fsanitize=address",
+        "-fno-omit-frame-pointer",
+        "-fno-pie",
+        "-no-pie",
+        "/home/jerry/develop/open-pokefirered-main/assets/recreation-navel-rock/oracle/movement-task-order-original-001/attempt-002/oracle.c",
+        "-o",
+        "/home/jerry/develop/open-pokefirered-main/assets/recreation-navel-rock/oracle/movement-task-order-original-001/attempt-002/asan"
+      ],
+      "actual_wait_exit": 0,
+      "seconds": 0.219833,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "2fdcb317f7b65b013f6d5067cc9a5db259c13489399af0c81a1d87e26b2fdd99"
+    },
+    {
+      "kind": "asan",
+      "stage": "run-1",
+      "command": [
+        "/home/jerry/develop/open-pokefirered-main/assets/recreation-navel-rock/oracle/movement-task-order-original-001/attempt-002/asan"
+      ],
+      "actual_wait_exit": 0,
+      "seconds": 0.006355,
+      "stdout_sha256": "bbfc942bcf3462d97da4683d338928ae2a18b10e5e4f3d45ab0017c47fd9a913",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "kind": "asan",
+      "stage": "run-2",
+      "command": [
+        "/home/jerry/develop/open-pokefirered-main/assets/recreation-navel-rock/oracle/movement-task-order-original-001/attempt-002/asan"
+      ],
+      "actual_wait_exit": 0,
+      "seconds": 0.004469,
+      "stdout_sha256": "bbfc942bcf3462d97da4683d338928ae2a18b10e5e4f3d45ab0017c47fd9a913",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "kind": "ubsan",
+      "stage": "compile",
+      "command": [
+        "cc",
+        "-std=gnu11",
+        "-O1",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Wno-unused-parameter",
+        "-fsanitize=undefined",
+        "-fno-sanitize-recover=all",
+        "/home/jerry/develop/open-pokefirered-main/assets/recreation-navel-rock/oracle/movement-task-order-original-001/attempt-002/oracle.c",
+        "-o",
+        "/home/jerry/develop/open-pokefirered-main/assets/recreation-navel-rock/oracle/movement-task-order-original-001/attempt-002/ubsan"
+      ],
+      "actual_wait_exit": 0,
+      "seconds": 0.277132,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "2fdcb317f7b65b013f6d5067cc9a5db259c13489399af0c81a1d87e26b2fdd99"
+    },
+    {
+      "kind": "ubsan",
+      "stage": "run-1",
+      "command": [
+        "/home/jerry/develop/open-pokefirered-main/assets/recreation-navel-rock/oracle/movement-task-order-original-001/attempt-002/ubsan"
+      ],
+      "actual_wait_exit": 0,
+      "seconds": 0.006791,
+      "stdout_sha256": "bbfc942bcf3462d97da4683d338928ae2a18b10e5e4f3d45ab0017c47fd9a913",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "kind": "ubsan",
+      "stage": "run-2",
+      "command": [
+        "/home/jerry/develop/open-pokefirered-main/assets/recreation-navel-rock/oracle/movement-task-order-original-001/attempt-002/ubsan"
+      ],
+      "actual_wait_exit": 0,
+      "seconds": 0.001387,
+      "stdout_sha256": "bbfc942bcf3462d97da4683d338928ae2a18b10e5e4f3d45ab0017c47fd9a913",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "summary": {
+    "strength_CB1_original": {
+      "rows": 167,
+      "first_pixel": {
+        "frame": 1,
+        "phase": "AnimateSprites"
+      },
+      "sprite_finished": {
+        "frame": 31,
+        "phase": "AnimateSprites"
+      },
+      "script_finished_bit": null,
+      "printed": null,
+      "unlock_after_start": {
+        "frame": 32,
+        "phase": "RunTasks"
+      },
+      "next_CB1_after_unlock": 33
+    },
+    "strength_late_start_control_only": {
+      "rows": 167,
+      "first_pixel": {
+        "frame": 2,
+        "phase": "AnimateSprites"
+      },
+      "sprite_finished": {
+        "frame": 32,
+        "phase": "AnimateSprites"
+      },
+      "script_finished_bit": null,
+      "printed": null,
+      "unlock_after_start": {
+        "frame": 33,
+        "phase": "RunTasks"
+      },
+      "next_CB1_after_unlock": 34
+    },
+    "script_fast8_completion_leaf": {
+      "rows": 194,
+      "first_pixel": null,
+      "sprite_finished": {
+        "frame": 8,
+        "phase": "AnimateSprites"
+      },
+      "script_finished_bit": {
+        "frame": 9,
+        "phase": "RunTasks"
+      },
+      "printed": {
+        "frame": 11,
+        "phase": "ScriptContext"
+      },
+      "unlock_after_start": {
+        "frame": 12,
+        "phase": "ScriptContext"
+      },
+      "next_CB1_after_unlock": 13
+    },
+    "script_slower31_original_steps": {
+      "rows": 194,
+      "first_pixel": {
+        "frame": 1,
+        "phase": "AnimateSprites"
+      },
+      "sprite_finished": {
+        "frame": 31,
+        "phase": "AnimateSprites"
+      },
+      "script_finished_bit": {
+        "frame": 32,
+        "phase": "RunTasks"
+      },
+      "printed": {
+        "frame": 34,
+        "phase": "ScriptContext"
+      },
+      "unlock_after_start": {
+        "frame": 35,
+        "phase": "ScriptContext"
+      },
+      "next_CB1_after_unlock": 36
+    }
+  },
+  "limits": [
+    "Player walk-in-place16 and fast8 sprite completion are explicit controlled leaves. Slower31 invokes original Init/Update/Action functions and pixel Step1 sink.",
+    "Boulder task, actual scheduler, held-status/clear/set, ScriptMovement complete file, ScrCmd_waitmovement and RunScriptCommand/ScriptContext_RunScript execute unchanged original bodies.",
+    "Bytecode applymovement starts via controlled host leaf to avoid ARM32 pointer operands; waitmovement command and native gate are original C. Next command is a marker, not real msgbox UI.",
+    "Original ARM HALT asm is a forbidden/unreached controlled host leaf. Host structs are field projections, not ARM layout.",
+    "The late-start case is explicitly nonnative host-order control, not claimed original chronology.",
+    "No Rust/Game runtime, Cargo, OS graphics, device audio or full PPU result."
+  ]
+}

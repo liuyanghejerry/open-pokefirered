@@ -1,0 +1,610 @@
+{
+  "field_effect_palettes": [
+    {
+      "bytes": 32,
+      "offset": 576,
+      "rom_offsets": [
+        3772328
+      ],
+      "sha256": "2de703c6f9279e3db9ab6dc29c233d7dad856856440e3e4043803f17ecaca437",
+      "source": "graphics/field_effects/palettes/general_0.pal",
+      "symbol": "gFieldEffectObjectPalette0",
+      "tag": 4100,
+      "tag_symbol": "FLDEFF_PAL_TAG_GENERAL_0"
+    },
+    {
+      "bytes": 32,
+      "offset": 608,
+      "rom_offsets": [
+        3772360
+      ],
+      "sha256": "7718a3f2def3940f741e91cb6feecd2b8f2bb2d22e78944f4d42fb2b49dd7726",
+      "source": "graphics/field_effects/palettes/general_1.pal",
+      "symbol": "gFieldEffectObjectPalette1",
+      "tag": 4101,
+      "tag_symbol": "FLDEFF_PAL_TAG_GENERAL_1"
+    }
+  ],
+  "graphics_tags": [
+    4352,
+    4352,
+    4352,
+    4352,
+    4352,
+    4352,
+    4352,
+    4368,
+    4368,
+    4368,
+    4368,
+    4368,
+    4352,
+    4352,
+    4358,
+    4358,
+    4358,
+    4356,
+    4355,
+    4357,
+    4357,
+    4358,
+    4355,
+    4357,
+    4358,
+    4358,
+    4355,
+    4358,
+    4358,
+    4355,
+    4358,
+    4358,
+    4356,
+    4358,
+    4356,
+    4356,
+    4355,
+    4358,
+    4355,
+    4357,
+    4357,
+    4355,
+    4355,
+    4358,
+    4357,
+    4358,
+    4355,
+    4358,
+    4357,
+    4358,
+    4358,
+    4356,
+    4356,
+    4356,
+    4358,
+    4358,
+    4358,
+    4358,
+    4358,
+    4358,
+    4355,
+    4358,
+    4356,
+    4358,
+    4356,
+    4358,
+    4358,
+    4358,
+    4358,
+    4357,
+    4358,
+    4358,
+    4357,
+    4355,
+    4358,
+    4356,
+    4357,
+    4358,
+    4358,
+    4358,
+    4357,
+    4355,
+    4357,
+    4355,
+    4358,
+    4355,
+    4356,
+    4358,
+    4355,
+    4358,
+    4358,
+    4356,
+    4358,
+    4355,
+    4355,
+    4357,
+    4358,
+    4358,
+    4358,
+    4355,
+    4355,
+    4355,
+    4358,
+    4358,
+    4358,
+    4358,
+    4371,
+    4356,
+    4372,
+    4355,
+    4358,
+    4358,
+    4355,
+    4356,
+    4355,
+    4356,
+    4355,
+    4356,
+    4355,
+    4355,
+    4355,
+    4355,
+    4356,
+    4357,
+    4357,
+    4355,
+    4356,
+    4358,
+    4356,
+    4356,
+    4356,
+    4356,
+    4355,
+    4358,
+    4355,
+    4356,
+    4355,
+    4355,
+    4356,
+    4356,
+    4357,
+    4355,
+    4356,
+    4357,
+    4356,
+    4355,
+    4357,
+    4355,
+    4355,
+    4355,
+    4355,
+    4373
+  ],
+  "palettes": [
+    {
+      "bytes": 32,
+      "offset": 0,
+      "rom_offsets": [
+        3594280
+      ],
+      "sha256": "ca8a3523c5558aa3f0ea6c00f493db726dcb32730cbe5e7c1c56719dfee1e071",
+      "source": "graphics/object_events/palettes/npc_blue.pal",
+      "symbol": "gObjectEventPal_NpcBlue",
+      "tag": 4355,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_NPC_BLUE"
+    },
+    {
+      "bytes": 32,
+      "offset": 32,
+      "rom_offsets": [
+        3594312
+      ],
+      "sha256": "1437c15d61647432cb33f24344ec00e2fe49257efdf3a45659865acfcac55614",
+      "source": "graphics/object_events/palettes/npc_pink.pal",
+      "symbol": "gObjectEventPal_NpcPink",
+      "tag": 4356,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_NPC_PINK"
+    },
+    {
+      "bytes": 32,
+      "offset": 64,
+      "rom_offsets": [
+        3594344
+      ],
+      "sha256": "32a16f0cde2dcd8ba91b9f60f0d2d66115345fb009a8ada21bc27ceda82c6241",
+      "source": "graphics/object_events/palettes/npc_green.pal",
+      "symbol": "gObjectEventPal_NpcGreen",
+      "tag": 4357,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_NPC_GREEN"
+    },
+    {
+      "bytes": 32,
+      "offset": 96,
+      "rom_offsets": [
+        3594376
+      ],
+      "sha256": "a08041541f7cdf8bf76504c1ef07edb1f58e900ed21778892021120dacbd1089",
+      "source": "graphics/object_events/palettes/npc_white.pal",
+      "symbol": "gObjectEventPal_NpcWhite",
+      "tag": 4358,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_NPC_WHITE"
+    },
+    {
+      "bytes": 32,
+      "offset": 128,
+      "rom_offsets": [
+        3594408
+      ],
+      "sha256": "29e602e473170a408f2b274d0d1d3826f00714b876486b1e9f06beb7e452d22d",
+      "source": "graphics/object_events/palettes/npc_blue_reflection.pal",
+      "symbol": "gObjectEventPal_NpcBlueReflection",
+      "tag": 4359,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_NPC_BLUE_REFLECTION"
+    },
+    {
+      "bytes": 32,
+      "offset": 160,
+      "rom_offsets": [
+        3594440
+      ],
+      "sha256": "1e6e3cbe3960889aea0657fd9084f74d5f6f2133aa4c0ef96a26713d650c4c65",
+      "source": "graphics/object_events/palettes/npc_pink_reflection.pal",
+      "symbol": "gObjectEventPal_NpcPinkReflection",
+      "tag": 4360,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_NPC_PINK_REFLECTION"
+    },
+    {
+      "bytes": 32,
+      "offset": 192,
+      "rom_offsets": [
+        3594472
+      ],
+      "sha256": "22131ae25ae4d381b49f221860f74eb42d4e7dd7dd562d8bb0aeea9d007a2fd4",
+      "source": "graphics/object_events/palettes/npc_green_reflection.pal",
+      "symbol": "gObjectEventPal_NpcGreenReflection",
+      "tag": 4361,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_NPC_GREEN_REFLECTION"
+    },
+    {
+      "bytes": 32,
+      "offset": 224,
+      "rom_offsets": [
+        3594504
+      ],
+      "sha256": "e65d12fb6335421e39728707aae1d8c2f16607f46cb19661c676d909cd0f80df",
+      "source": "graphics/object_events/palettes/npc_white_reflection.pal",
+      "symbol": "gObjectEventPal_NpcWhiteReflection",
+      "tag": 4362,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_NPC_WHITE_REFLECTION"
+    },
+    {
+      "bytes": 32,
+      "offset": 256,
+      "rom_offsets": [
+        3520872
+      ],
+      "sha256": "3f8a1c94699742cf122ca29a9a8f0a212f518d940795450888834b84712a76da",
+      "source": "graphics/object_events/palettes/player.pal",
+      "symbol": "gObjectEventPal_Player",
+      "tag": 4352,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_PLAYER_RED"
+    },
+    {
+      "bytes": 32,
+      "offset": 288,
+      "rom_offsets": [
+        3533160
+      ],
+      "sha256": "1cb9f2282c9e3b311039d000528df9e9759849a808617531d98cbd8c6dfc4514",
+      "source": "graphics/object_events/palettes/player_reflection.pal",
+      "symbol": "gObjectEventPal_PlayerReflection",
+      "tag": 4353,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_PLAYER_RED_REFLECTION"
+    },
+    {
+      "bytes": 32,
+      "offset": 320,
+      "rom_offsets": [
+        3533192
+      ],
+      "sha256": "9876bb6245b92c503a337ab228bf93ddae09bbd71b21fafefa2ac787f6f2c0da",
+      "source": "graphics/object_events/palettes/bridge_reflection.pal",
+      "symbol": "gObjectEventPal_BridgeReflection",
+      "tag": 4354,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_BRIDGE_REFLECTION"
+    },
+    {
+      "bytes": 32,
+      "offset": 352,
+      "rom_offsets": [
+        3768328
+      ],
+      "sha256": "95e1a370bc5bd441d034eab5ecfd1f7efa84736c85232d6805555bb4bede6c4a",
+      "source": "graphics/object_events/palettes/rs_quinty_plump.pal",
+      "symbol": "gObjectEventPal_RSQuintyPlump",
+      "tag": 4363,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_RS_QUINTY_PLUMP"
+    },
+    {
+      "bytes": 32,
+      "offset": 384,
+      "rom_offsets": [
+        3768360
+      ],
+      "sha256": "3781902b40c6bcdc394897cef10aea09a3a20970ddbd28fee66e2b42b2ddb80d",
+      "source": "graphics/object_events/palettes/rs_quinty_plump_reflection.pal",
+      "symbol": "gObjectEventPal_RSQuintyPlumpReflection",
+      "tag": 4364,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_RS_QUINTY_PLUMP_REFLECTION"
+    },
+    {
+      "bytes": 32,
+      "offset": 416,
+      "rom_offsets": [
+        3520872
+      ],
+      "sha256": "3f8a1c94699742cf122ca29a9a8f0a212f518d940795450888834b84712a76da",
+      "source": "graphics/object_events/palettes/player.pal",
+      "symbol": "gObjectEventPal_Player",
+      "tag": 4368,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_PLAYER_GREEN"
+    },
+    {
+      "bytes": 32,
+      "offset": 448,
+      "rom_offsets": [
+        3533160
+      ],
+      "sha256": "1cb9f2282c9e3b311039d000528df9e9759849a808617531d98cbd8c6dfc4514",
+      "source": "graphics/object_events/palettes/player_reflection.pal",
+      "symbol": "gObjectEventPal_PlayerReflection",
+      "tag": 4369,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_PLAYER_GREEN_REFLECTION"
+    },
+    {
+      "bytes": 32,
+      "offset": 480,
+      "rom_offsets": [
+        3755688,
+        4153862
+      ],
+      "sha256": "def45ab081aa83507457252d10e2232410eafd59ba4301e78c5fe090dbe99807",
+      "source": "graphics/object_events/palettes/meteorite.pal",
+      "symbol": "gObjectEventPal_Meteorite",
+      "tag": 4371,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_METEORITE"
+    },
+    {
+      "bytes": 32,
+      "offset": 512,
+      "rom_offsets": [
+        3758824
+      ],
+      "sha256": "4fe38e142a3fa272c40c41ab70baf54ef0b401603e7355385b6ec095f7f708af",
+      "source": "graphics/object_events/palettes/ss_anne.pal",
+      "symbol": "gObjectEventPal_SSAnne",
+      "tag": 4373,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_SS_ANNE"
+    },
+    {
+      "bytes": 32,
+      "offset": 544,
+      "rom_offsets": [
+        2742708,
+        3756744,
+        4630232
+      ],
+      "sha256": "b3940d10c7443bc9d45977097eb39ebd09fc83c5aab7bdd84ab8a6efed16c159",
+      "source": "graphics/object_events/palettes/seagallop.pal",
+      "symbol": "gObjectEventPal_Seagallop",
+      "tag": 4372,
+      "tag_symbol": "OBJ_EVENT_PAL_TAG_SEAGALLOP"
+    }
+  ],
+  "player_pairs": [
+    [
+      4352,
+      [
+        4353,
+        4353,
+        4353,
+        4353
+      ]
+    ],
+    [
+      4368,
+      [
+        4353,
+        4353,
+        4353,
+        4353
+      ]
+    ],
+    [
+      4374,
+      [
+        4374,
+        4374,
+        4374,
+        4374
+      ]
+    ]
+  ],
+  "reflection_map": [
+    1,
+    1,
+    6,
+    7,
+    8,
+    9,
+    6,
+    7,
+    8,
+    9,
+    11,
+    11,
+    0,
+    0,
+    0,
+    0
+  ],
+  "special_pairs": [
+    [
+      4352,
+      [
+        4353,
+        4353,
+        4353,
+        4353
+      ]
+    ],
+    [
+      4368,
+      [
+        4353,
+        4353,
+        4353,
+        4353
+      ]
+    ],
+    [
+      4363,
+      [
+        4364,
+        4364,
+        4364,
+        4364
+      ]
+    ],
+    [
+      4365,
+      [
+        4365,
+        4365,
+        4365,
+        4365
+      ]
+    ],
+    [
+      4366,
+      [
+        4366,
+        4366,
+        4366,
+        4366
+      ]
+    ],
+    [
+      4370,
+      [
+        4370,
+        4370,
+        4370,
+        4370
+      ]
+    ],
+    [
+      4371,
+      [
+        4371,
+        4371,
+        4371,
+        4371
+      ]
+    ],
+    [
+      4372,
+      [
+        4372,
+        4372,
+        4372,
+        4372
+      ]
+    ],
+    [
+      4375,
+      [
+        4376,
+        4376,
+        4376,
+        4376
+      ]
+    ],
+    [
+      4377,
+      [
+        4378,
+        4378,
+        4378,
+        4378
+      ]
+    ],
+    [
+      4357,
+      [
+        4361,
+        4361,
+        4361,
+        4361
+      ]
+    ],
+    [
+      4379,
+      [
+        4379,
+        4379,
+        4379,
+        4379
+      ]
+    ]
+  ],
+  "tag_sets": [
+    [
+      4352,
+      4353,
+      4355,
+      4356,
+      4357,
+      4358,
+      4359,
+      4360,
+      4361,
+      4362
+    ],
+    [
+      4352,
+      4368,
+      4355,
+      4356,
+      4357,
+      4358,
+      4359,
+      4360,
+      4361,
+      4362
+    ],
+    [
+      4352,
+      4353,
+      4355,
+      4356,
+      4357,
+      4358,
+      4359,
+      4360,
+      4361,
+      4362
+    ],
+    [
+      4352,
+      4353,
+      4355,
+      4356,
+      4357,
+      4358,
+      4359,
+      4360,
+      4361,
+      4362
+    ]
+  ]
+}

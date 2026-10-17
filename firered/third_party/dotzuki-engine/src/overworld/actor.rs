@@ -66,6 +66,8 @@ pub struct OverworldActor {
     px: f32,
     py: f32,
     facing: Direction,
+    movement_direction: Direction,
+    facing_locked: bool,
     moving: bool,
     /// Walk-cycle phase (advances while moving) and idle-frame counter.
     anim: u32,
@@ -92,6 +94,8 @@ impl OverworldActor {
             px: (tile_x * tile) as f32,
             py: (tile_y * tile) as f32,
             facing: Direction::Down,
+            movement_direction: Direction::Down,
+            facing_locked: false,
             moving: false,
             anim: 0,
             idle: IDLE_GRACE,
@@ -106,8 +110,15 @@ impl OverworldActor {
         self.facing
     }
     pub fn set_facing(&mut self, dir: Direction) {
-        self.facing = dir;
+        self.movement_direction = dir;
+        if !self.facing_locked { self.facing = dir; }
     }
+    /// Lock the rendered facing while allowing movement in another direction.
+    pub fn set_facing_locked(&mut self, locked: bool) { self.facing_locked = locked; }
+    pub fn movement_direction(&self) -> Direction { self.movement_direction }
+    /// Restore the independent movement direction without changing facing.
+    pub fn set_movement_direction(&mut self, dir: Direction) { self.movement_direction = dir; }
+
     pub fn is_moving(&self) -> bool {
         self.moving
     }
@@ -162,6 +173,7 @@ impl OverworldActor {
         self.px = (x * self.tile) as f32;
         self.py = (y * self.tile) as f32;
         self.facing = dir;
+        if !self.facing_locked { self.movement_direction = dir; }
         self.moving = false;
         self.idle = IDLE_GRACE;
     }
@@ -188,7 +200,7 @@ impl OverworldActor {
     ) -> Option<(i32, i32)> {
         if !self.moving {
             if let Some(dir) = held {
-                self.facing = dir;
+                self.set_facing(dir);
                 let (dx, dy) = direction_delta(dir);
                 let (nx, ny) = (self.tile_x + dx, self.tile_y + dy);
                 if !map.is_blocked_at(self.elevation, nx, ny) {

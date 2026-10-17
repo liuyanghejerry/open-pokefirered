@@ -1,0 +1,2102 @@
+{
+  "abra": {
+    "offset": 0,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "absol": {
+    "offset": 2048,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "aerodactyl": {
+    "offset": 4096,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "aggron": {
+    "offset": 6144,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "aipom": {
+    "offset": 8192,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "alakazam": {
+    "offset": 10240,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "altaria": {
+    "offset": 12288,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "ampharos": {
+    "offset": 14336,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "anorith": {
+    "offset": 16384,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "arbok": {
+    "offset": 18432,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "arcanine": {
+    "offset": 20480,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "ariados": {
+    "offset": 22528,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "armaldo": {
+    "offset": 24576,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "aron": {
+    "offset": 26624,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "articuno": {
+    "offset": 28672,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "azumarill": {
+    "offset": 30720,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "azurill": {
+    "offset": 32768,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "bagon": {
+    "offset": 34816,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "baltoy": {
+    "offset": 36864,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "banette": {
+    "offset": 38912,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "barboach": {
+    "offset": 40960,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "bayleef": {
+    "offset": 43008,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "beautifly": {
+    "offset": 45056,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "beedrill": {
+    "offset": 47104,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "beldum": {
+    "offset": 49152,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "bellossom": {
+    "offset": 51200,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "bellsprout": {
+    "offset": 53248,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "blastoise": {
+    "offset": 55296,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "blaziken": {
+    "offset": 57344,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "blissey": {
+    "offset": 59392,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "breloom": {
+    "offset": 61440,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "bulbasaur": {
+    "offset": 63488,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "butterfree": {
+    "offset": 65536,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "cacnea": {
+    "offset": 67584,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "cacturne": {
+    "offset": 69632,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "camerupt": {
+    "offset": 71680,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "carvanha": {
+    "offset": 73728,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "cascoon": {
+    "offset": 75776,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "castform/normal": {
+    "offset": 77824,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "castform/rainy": {
+    "offset": 79872,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "castform/snowy": {
+    "offset": 81920,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "castform/sunny": {
+    "offset": 83968,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "caterpie": {
+    "offset": 86016,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "celebi": {
+    "offset": 88064,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "chansey": {
+    "offset": 90112,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "charizard": {
+    "offset": 92160,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "charmander": {
+    "offset": 94208,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "charmeleon": {
+    "offset": 96256,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "chikorita": {
+    "offset": 98304,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "chimecho": {
+    "offset": 100352,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "chinchou": {
+    "offset": 102400,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "clamperl": {
+    "offset": 104448,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "claydol": {
+    "offset": 106496,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "clefable": {
+    "offset": 108544,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "clefairy": {
+    "offset": 110592,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "cleffa": {
+    "offset": 112640,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "cloyster": {
+    "offset": 114688,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "combusken": {
+    "offset": 116736,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "corphish": {
+    "offset": 118784,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "corsola": {
+    "offset": 120832,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "cradily": {
+    "offset": 122880,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "crawdaunt": {
+    "offset": 124928,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "crobat": {
+    "offset": 126976,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "croconaw": {
+    "offset": 129024,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "cubone": {
+    "offset": 131072,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "cyndaquil": {
+    "offset": 133120,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "delcatty": {
+    "offset": 135168,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "delibird": {
+    "offset": 137216,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "deoxys": {
+    "offset": 139264,
+    "bytes": 2048,
+    "source_frame": 1
+  },
+  "dewgong": {
+    "offset": 141312,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "diglett": {
+    "offset": 143360,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "ditto": {
+    "offset": 145408,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "dodrio": {
+    "offset": 147456,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "doduo": {
+    "offset": 149504,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "donphan": {
+    "offset": 151552,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "dragonair": {
+    "offset": 153600,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "dragonite": {
+    "offset": 155648,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "dratini": {
+    "offset": 157696,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "drowzee": {
+    "offset": 159744,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "dugtrio": {
+    "offset": 161792,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "dunsparce": {
+    "offset": 163840,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "dusclops": {
+    "offset": 165888,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "duskull": {
+    "offset": 167936,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "dustox": {
+    "offset": 169984,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "eevee": {
+    "offset": 172032,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "egg": {
+    "offset": 174080,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "ekans": {
+    "offset": 176128,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "electabuzz": {
+    "offset": 178176,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "electrike": {
+    "offset": 180224,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "electrode": {
+    "offset": 182272,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "elekid": {
+    "offset": 184320,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "entei": {
+    "offset": 186368,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "espeon": {
+    "offset": 188416,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "exeggcute": {
+    "offset": 190464,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "exeggutor": {
+    "offset": 192512,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "exploud": {
+    "offset": 194560,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "farfetchd": {
+    "offset": 196608,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "fearow": {
+    "offset": 198656,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "feebas": {
+    "offset": 200704,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "feraligatr": {
+    "offset": 202752,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "flaaffy": {
+    "offset": 204800,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "flareon": {
+    "offset": 206848,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "flygon": {
+    "offset": 208896,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "forretress": {
+    "offset": 210944,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "furret": {
+    "offset": 212992,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "gardevoir": {
+    "offset": 215040,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "gastly": {
+    "offset": 217088,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "gengar": {
+    "offset": 219136,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "geodude": {
+    "offset": 221184,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "ghost": {
+    "offset": 223232,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "girafarig": {
+    "offset": 225280,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "glalie": {
+    "offset": 227328,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "gligar": {
+    "offset": 229376,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "gloom": {
+    "offset": 231424,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "golbat": {
+    "offset": 233472,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "goldeen": {
+    "offset": 235520,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "golduck": {
+    "offset": 237568,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "golem": {
+    "offset": 239616,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "gorebyss": {
+    "offset": 241664,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "granbull": {
+    "offset": 243712,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "graveler": {
+    "offset": 245760,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "grimer": {
+    "offset": 247808,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "groudon": {
+    "offset": 249856,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "grovyle": {
+    "offset": 251904,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "growlithe": {
+    "offset": 253952,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "grumpig": {
+    "offset": 256000,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "gulpin": {
+    "offset": 258048,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "gyarados": {
+    "offset": 260096,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "hariyama": {
+    "offset": 262144,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "haunter": {
+    "offset": 264192,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "heracross": {
+    "offset": 266240,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "hitmonchan": {
+    "offset": 268288,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "hitmonlee": {
+    "offset": 270336,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "hitmontop": {
+    "offset": 272384,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "ho_oh": {
+    "offset": 274432,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "hoothoot": {
+    "offset": 276480,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "hoppip": {
+    "offset": 278528,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "horsea": {
+    "offset": 280576,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "houndoom": {
+    "offset": 282624,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "houndour": {
+    "offset": 284672,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "huntail": {
+    "offset": 286720,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "hypno": {
+    "offset": 288768,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "igglybuff": {
+    "offset": 290816,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "illumise": {
+    "offset": 292864,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "ivysaur": {
+    "offset": 294912,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "jigglypuff": {
+    "offset": 296960,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "jirachi": {
+    "offset": 299008,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "jolteon": {
+    "offset": 301056,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "jumpluff": {
+    "offset": 303104,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "jynx": {
+    "offset": 305152,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "kabuto": {
+    "offset": 307200,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "kabutops": {
+    "offset": 309248,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "kadabra": {
+    "offset": 311296,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "kakuna": {
+    "offset": 313344,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "kangaskhan": {
+    "offset": 315392,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "kecleon": {
+    "offset": 317440,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "kingdra": {
+    "offset": 319488,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "kingler": {
+    "offset": 321536,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "kirlia": {
+    "offset": 323584,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "koffing": {
+    "offset": 325632,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "krabby": {
+    "offset": 327680,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "kyogre": {
+    "offset": 329728,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "lairon": {
+    "offset": 331776,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "lanturn": {
+    "offset": 333824,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "lapras": {
+    "offset": 335872,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "larvitar": {
+    "offset": 337920,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "latias": {
+    "offset": 339968,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "latios": {
+    "offset": 342016,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "ledian": {
+    "offset": 344064,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "ledyba": {
+    "offset": 346112,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "lickitung": {
+    "offset": 348160,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "lileep": {
+    "offset": 350208,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "linoone": {
+    "offset": 352256,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "lombre": {
+    "offset": 354304,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "lotad": {
+    "offset": 356352,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "loudred": {
+    "offset": 358400,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "ludicolo": {
+    "offset": 360448,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "lugia": {
+    "offset": 362496,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "lunatone": {
+    "offset": 364544,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "luvdisc": {
+    "offset": 366592,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "machamp": {
+    "offset": 368640,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "machoke": {
+    "offset": 370688,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "machop": {
+    "offset": 372736,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "magby": {
+    "offset": 374784,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "magcargo": {
+    "offset": 376832,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "magikarp": {
+    "offset": 378880,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "magmar": {
+    "offset": 380928,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "magnemite": {
+    "offset": 382976,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "magneton": {
+    "offset": 385024,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "makuhita": {
+    "offset": 387072,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "manectric": {
+    "offset": 389120,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "mankey": {
+    "offset": 391168,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "mantine": {
+    "offset": 393216,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "mareep": {
+    "offset": 395264,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "marill": {
+    "offset": 397312,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "marowak": {
+    "offset": 399360,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "marshtomp": {
+    "offset": 401408,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "masquerain": {
+    "offset": 403456,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "mawile": {
+    "offset": 405504,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "medicham": {
+    "offset": 407552,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "meditite": {
+    "offset": 409600,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "meganium": {
+    "offset": 411648,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "meowth": {
+    "offset": 413696,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "metagross": {
+    "offset": 415744,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "metang": {
+    "offset": 417792,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "metapod": {
+    "offset": 419840,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "mew": {
+    "offset": 421888,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "mewtwo": {
+    "offset": 423936,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "mightyena": {
+    "offset": 425984,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "milotic": {
+    "offset": 428032,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "miltank": {
+    "offset": 430080,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "minun": {
+    "offset": 432128,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "misdreavus": {
+    "offset": 434176,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "moltres": {
+    "offset": 436224,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "mr_mime": {
+    "offset": 438272,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "mudkip": {
+    "offset": 440320,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "muk": {
+    "offset": 442368,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "murkrow": {
+    "offset": 444416,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "natu": {
+    "offset": 446464,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "nidoking": {
+    "offset": 448512,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "nidoqueen": {
+    "offset": 450560,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "nidoran_f": {
+    "offset": 452608,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "nidoran_m": {
+    "offset": 454656,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "nidorina": {
+    "offset": 456704,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "nidorino": {
+    "offset": 458752,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "nincada": {
+    "offset": 460800,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "ninetales": {
+    "offset": 462848,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "ninjask": {
+    "offset": 464896,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "noctowl": {
+    "offset": 466944,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "nosepass": {
+    "offset": 468992,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "numel": {
+    "offset": 471040,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "nuzleaf": {
+    "offset": 473088,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "octillery": {
+    "offset": 475136,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "oddish": {
+    "offset": 477184,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "omanyte": {
+    "offset": 479232,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "omastar": {
+    "offset": 481280,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "onix": {
+    "offset": 483328,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "paras": {
+    "offset": 485376,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "parasect": {
+    "offset": 487424,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "pelipper": {
+    "offset": 489472,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "persian": {
+    "offset": 491520,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "phanpy": {
+    "offset": 493568,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "pichu": {
+    "offset": 495616,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "pidgeot": {
+    "offset": 497664,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "pidgeotto": {
+    "offset": 499712,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "pidgey": {
+    "offset": 501760,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "pikachu": {
+    "offset": 503808,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "piloswine": {
+    "offset": 505856,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "pineco": {
+    "offset": 507904,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "pinsir": {
+    "offset": 509952,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "plusle": {
+    "offset": 512000,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "politoed": {
+    "offset": 514048,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "poliwag": {
+    "offset": 516096,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "poliwhirl": {
+    "offset": 518144,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "poliwrath": {
+    "offset": 520192,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "ponyta": {
+    "offset": 522240,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "poochyena": {
+    "offset": 524288,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "porygon": {
+    "offset": 526336,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "porygon2": {
+    "offset": 528384,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "primeape": {
+    "offset": 530432,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "psyduck": {
+    "offset": 532480,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "pupitar": {
+    "offset": 534528,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "quagsire": {
+    "offset": 536576,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "question_mark/circled": {
+    "offset": 538624,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "question_mark/double": {
+    "offset": 540672,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "quilava": {
+    "offset": 542720,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "qwilfish": {
+    "offset": 544768,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "raichu": {
+    "offset": 546816,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "raikou": {
+    "offset": 548864,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "ralts": {
+    "offset": 550912,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "rapidash": {
+    "offset": 552960,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "raticate": {
+    "offset": 555008,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "rattata": {
+    "offset": 557056,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "rayquaza": {
+    "offset": 559104,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "regice": {
+    "offset": 561152,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "regirock": {
+    "offset": 563200,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "registeel": {
+    "offset": 565248,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "relicanth": {
+    "offset": 567296,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "remoraid": {
+    "offset": 569344,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "rhydon": {
+    "offset": 571392,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "rhyhorn": {
+    "offset": 573440,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "roselia": {
+    "offset": 575488,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "sableye": {
+    "offset": 577536,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "salamence": {
+    "offset": 579584,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "sandshrew": {
+    "offset": 581632,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "sandslash": {
+    "offset": 583680,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "sceptile": {
+    "offset": 585728,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "scizor": {
+    "offset": 587776,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "scyther": {
+    "offset": 589824,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "seadra": {
+    "offset": 591872,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "seaking": {
+    "offset": 593920,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "sealeo": {
+    "offset": 595968,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "seedot": {
+    "offset": 598016,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "seel": {
+    "offset": 600064,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "sentret": {
+    "offset": 602112,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "seviper": {
+    "offset": 604160,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "sharpedo": {
+    "offset": 606208,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "shedinja": {
+    "offset": 608256,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "shelgon": {
+    "offset": 610304,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "shellder": {
+    "offset": 612352,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "shiftry": {
+    "offset": 614400,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "shroomish": {
+    "offset": 616448,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "shuckle": {
+    "offset": 618496,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "shuppet": {
+    "offset": 620544,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "silcoon": {
+    "offset": 622592,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "skarmory": {
+    "offset": 624640,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "skiploom": {
+    "offset": 626688,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "skitty": {
+    "offset": 628736,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "slaking": {
+    "offset": 630784,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "slakoth": {
+    "offset": 632832,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "slowbro": {
+    "offset": 634880,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "slowking": {
+    "offset": 636928,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "slowpoke": {
+    "offset": 638976,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "slugma": {
+    "offset": 641024,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "smeargle": {
+    "offset": 643072,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "smoochum": {
+    "offset": 645120,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "sneasel": {
+    "offset": 647168,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "snorlax": {
+    "offset": 649216,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "snorunt": {
+    "offset": 651264,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "snubbull": {
+    "offset": 653312,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "solrock": {
+    "offset": 655360,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "spearow": {
+    "offset": 657408,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "spheal": {
+    "offset": 659456,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "spinarak": {
+    "offset": 661504,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "spinda": {
+    "offset": 663552,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "spoink": {
+    "offset": 665600,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "squirtle": {
+    "offset": 667648,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "stantler": {
+    "offset": 669696,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "starmie": {
+    "offset": 671744,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "staryu": {
+    "offset": 673792,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "steelix": {
+    "offset": 675840,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "sudowoodo": {
+    "offset": 677888,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "suicune": {
+    "offset": 679936,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "sunflora": {
+    "offset": 681984,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "sunkern": {
+    "offset": 684032,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "surskit": {
+    "offset": 686080,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "swablu": {
+    "offset": 688128,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "swalot": {
+    "offset": 690176,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "swampert": {
+    "offset": 692224,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "swellow": {
+    "offset": 694272,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "swinub": {
+    "offset": 696320,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "taillow": {
+    "offset": 698368,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "tangela": {
+    "offset": 700416,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "tauros": {
+    "offset": 702464,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "teddiursa": {
+    "offset": 704512,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "tentacool": {
+    "offset": 706560,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "tentacruel": {
+    "offset": 708608,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "togepi": {
+    "offset": 710656,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "togetic": {
+    "offset": 712704,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "torchic": {
+    "offset": 714752,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "torkoal": {
+    "offset": 716800,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "totodile": {
+    "offset": 718848,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "trapinch": {
+    "offset": 720896,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "treecko": {
+    "offset": 722944,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "tropius": {
+    "offset": 724992,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "typhlosion": {
+    "offset": 727040,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "tyranitar": {
+    "offset": 729088,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "tyrogue": {
+    "offset": 731136,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "umbreon": {
+    "offset": 733184,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/a": {
+    "offset": 735232,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/b": {
+    "offset": 737280,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/c": {
+    "offset": 739328,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/d": {
+    "offset": 741376,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/e": {
+    "offset": 743424,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/exclamation_mark": {
+    "offset": 745472,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/f": {
+    "offset": 747520,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/g": {
+    "offset": 749568,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/h": {
+    "offset": 751616,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/i": {
+    "offset": 753664,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/j": {
+    "offset": 755712,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/k": {
+    "offset": 757760,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/l": {
+    "offset": 759808,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/m": {
+    "offset": 761856,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/n": {
+    "offset": 763904,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/o": {
+    "offset": 765952,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/p": {
+    "offset": 768000,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/q": {
+    "offset": 770048,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/question_mark": {
+    "offset": 772096,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/r": {
+    "offset": 774144,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/s": {
+    "offset": 776192,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/t": {
+    "offset": 778240,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/u": {
+    "offset": 780288,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/v": {
+    "offset": 782336,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/w": {
+    "offset": 784384,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/x": {
+    "offset": 786432,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/y": {
+    "offset": 788480,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "unown/z": {
+    "offset": 790528,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "ursaring": {
+    "offset": 792576,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "vaporeon": {
+    "offset": 794624,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "venomoth": {
+    "offset": 796672,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "venonat": {
+    "offset": 798720,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "venusaur": {
+    "offset": 800768,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "vibrava": {
+    "offset": 802816,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "victreebel": {
+    "offset": 804864,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "vigoroth": {
+    "offset": 806912,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "vileplume": {
+    "offset": 808960,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "volbeat": {
+    "offset": 811008,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "voltorb": {
+    "offset": 813056,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "vulpix": {
+    "offset": 815104,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "wailmer": {
+    "offset": 817152,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "wailord": {
+    "offset": 819200,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "walrein": {
+    "offset": 821248,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "wartortle": {
+    "offset": 823296,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "weedle": {
+    "offset": 825344,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "weepinbell": {
+    "offset": 827392,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "weezing": {
+    "offset": 829440,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "whiscash": {
+    "offset": 831488,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "whismur": {
+    "offset": 833536,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "wigglytuff": {
+    "offset": 835584,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "wingull": {
+    "offset": 837632,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "wobbuffet": {
+    "offset": 839680,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "wooper": {
+    "offset": 841728,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "wurmple": {
+    "offset": 843776,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "wynaut": {
+    "offset": 845824,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "xatu": {
+    "offset": 847872,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "yanma": {
+    "offset": 849920,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "zangoose": {
+    "offset": 851968,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "zapdos": {
+    "offset": 854016,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "zigzagoon": {
+    "offset": 856064,
+    "bytes": 2048,
+    "source_frame": 0
+  },
+  "zubat": {
+    "offset": 858112,
+    "bytes": 2048,
+    "source_frame": 0
+  }
+}

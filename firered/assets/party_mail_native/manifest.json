@@ -1,0 +1,165 @@
+{
+  "status": "source_text_native_bytes_and_eos_verified_against_rom",
+  "producer_sha256": "beee1c155196b84eadc9da6b423533661e02a8a69eab65f91214514acdb22338",
+  "rom_sha256": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+  "source_hashes": {
+    "src/strings.c": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+    "charmap.txt": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061",
+    "src/data/items.json": "d962ec3ea31391f9a30fa7d12bfb47f6519407bc2aad395c99baec52430c1489",
+    "src/party_menu.c": "8290dfd5b6444e743029ab76543ed5e4b5b32c1c2f475c686946545f934d5f9b"
+  },
+  "entries": [
+    {
+      "symbol": "gText_SendMailToPC",
+      "file": "gText_SendMailToPC.bin",
+      "source_text": "Send the removed MAIL to\nyour PC?",
+      "encoded_hex": "cdd9e2d800e8dcd900e6d9e1e3ead9d800c7bbc3c600e8e3feede3e9e600cabdacff",
+      "sha256": "b36626ce246b200c0dc816b01a795663b8ddddb76e89543116a0983031c6b7c3",
+      "bytes": 34,
+      "rom_offsets": [
+        4287332
+      ]
+    },
+    {
+      "symbol": "gText_MailSentToPC",
+      "file": "gText_MailSentToPC.bin",
+      "source_text": "The MAIL was sent to your PC.{PAUSE_UNTIL_PRESS}",
+      "encoded_hex": "cedcd900c7bbc3c600ebd5e700e7d9e2e800e8e300ede3e9e600cabdadfc09ff",
+      "sha256": "e46ab4005af3c309b05d991517ed8ef8e0ee8a825afd34fdca4e641fd10a9c48",
+      "bytes": 32,
+      "rom_offsets": [
+        4287366
+      ]
+    },
+    {
+      "symbol": "gText_PCMailboxFull",
+      "file": "gText_PCMailboxFull.bin",
+      "source_text": "Your PC's MAILBOX is full.{PAUSE_UNTIL_PRESS}",
+      "encoded_hex": "d3e3e9e600cabdb4e700c7bbc3c6bcc9d200dde700dae9e0e0adfc09ff",
+      "sha256": "ce0696e3d78dd98cec6c23b89011d328ce0b9d4f68fb07e12bdaffde1573471c",
+      "bytes": 29,
+      "rom_offsets": [
+        4287398
+      ]
+    },
+    {
+      "symbol": "gText_MailMessageWillBeLost",
+      "file": "gText_MailMessageWillBeLost.bin",
+      "source_text": "If the MAIL is removed, the\nmessage will be lost. Okay?",
+      "encoded_hex": "c3da00e8dcd900c7bbc3c600dde700e6d9e1e3ead9d8b800e8dcd9fee1d9e7e7d5dbd900ebdde0e000d6d900e0e3e7e8ad00c9dfd5edacff",
+      "sha256": "f87f59cc632771057029798075d69d5a56b5c3e55fe04f4539273a4223579e36",
+      "bytes": 56,
+      "rom_offsets": [
+        4287427
+      ]
+    },
+    {
+      "symbol": "gText_MailTakenFromPkmn",
+      "file": "gText_MailTakenFromPkmn.bin",
+      "source_text": "MAIL was taken from the\nPOKéMON.{PAUSE_UNTIL_PRESS}",
+      "encoded_hex": "c7bbc3c600ebd5e700e8d5dfd9e200dae6e3e100e8dcd9fecac9c51bc7c9c8adfc09ff",
+      "sha256": "69cca12065062d7c119aa1ad75ee4520b8af6ce65785e5a2492552adee17dc8b",
+      "bytes": 35,
+      "rom_offsets": [
+        4287687
+      ]
+    },
+    {
+      "symbol": "gText_BagFullCouldNotRemoveItem",
+      "file": "gText_BagFullCouldNotRemoveItem.bin",
+      "source_text": "The {STR_VAR_1} is full. The POKéMON's\nitem could not be removed.{PAUSE_UNTIL_PRESS}",
+      "encoded_hex": "cedcd900fd0200dde700dae9e0e0ad00cedcd900cac9c51bc7c9c8b4e7fedde8d9e100d7e3e9e0d800e2e3e800d6d900e6d9e1e3ead9d8adfc09ff",
+      "sha256": "00c2e708bd6e40efeb6bb7162663e91612ea50f340c0c5e7921948e2c6b3cb90",
+      "bytes": 59,
+      "rom_offsets": [
+        4287864
+      ]
+    },
+    {
+      "symbol": "gText_MenuBag",
+      "file": "gText_MenuBag.bin",
+      "source_text": "BAG",
+      "encoded_hex": "bcbbc1ff",
+      "sha256": "bbbde559defd1534e6a382feb518dbe0dc48477d780c80a24e4a931bb57ba8ca",
+      "bytes": 4,
+      "rom_offsets": [
+        4095939,
+        4285061,
+        4285179,
+        4290533,
+        4293833,
+        4527339
+      ]
+    },
+    {
+      "symbol": "gText_ChoosePokemon",
+      "file": "gText_ChoosePokemon.bin",
+      "source_text": "Choose a POKéMON.",
+      "encoded_hex": "bddce3e3e7d900d500cac9c51bc7c9c8adff",
+      "sha256": "f67416a4f1a08ceaefc65d39a678e67d1c78b11a838b51a7a410cbc48e7f3c88",
+      "bytes": 18,
+      "rom_offsets": [
+        4288991,
+        4289281,
+        4317376
+      ]
+    }
+  ],
+  "mail_item_pockets": [
+    {
+      "symbol": "ITEM_ORANGE_MAIL",
+      "source_pocket": "POCKET_ITEMS"
+    },
+    {
+      "symbol": "ITEM_HARBOR_MAIL",
+      "source_pocket": "POCKET_ITEMS"
+    },
+    {
+      "symbol": "ITEM_GLITTER_MAIL",
+      "source_pocket": "POCKET_ITEMS"
+    },
+    {
+      "symbol": "ITEM_MECH_MAIL",
+      "source_pocket": "POCKET_ITEMS"
+    },
+    {
+      "symbol": "ITEM_WOOD_MAIL",
+      "source_pocket": "POCKET_ITEMS"
+    },
+    {
+      "symbol": "ITEM_WAVE_MAIL",
+      "source_pocket": "POCKET_ITEMS"
+    },
+    {
+      "symbol": "ITEM_BEAD_MAIL",
+      "source_pocket": "POCKET_ITEMS"
+    },
+    {
+      "symbol": "ITEM_SHADOW_MAIL",
+      "source_pocket": "POCKET_ITEMS"
+    },
+    {
+      "symbol": "ITEM_TROPIC_MAIL",
+      "source_pocket": "POCKET_ITEMS"
+    },
+    {
+      "symbol": "ITEM_DREAM_MAIL",
+      "source_pocket": "POCKET_ITEMS"
+    },
+    {
+      "symbol": "ITEM_FAB_MAIL",
+      "source_pocket": "POCKET_ITEMS"
+    },
+    {
+      "symbol": "ITEM_RETRO_MAIL",
+      "source_pocket": "POCKET_ITEMS"
+    }
+  ],
+  "dynamic_template": {
+    "symbol": "gText_BagFullCouldNotRemoveItem",
+    "placeholder": "FD 02 = STR_VAR_1",
+    "value_for_all_twelve_mail_items": "gText_MenuBag",
+    "source_function": "BufferBagFullCantTakeItemMessage"
+  },
+  "scope": "Actual source/ROM text only. Oracle message markers 1..6 and Rust expected outputs were not inputs."
+}

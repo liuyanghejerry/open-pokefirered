@@ -18,12 +18,13 @@
 use crate::battle::BattleOutcome;
 use firered_data::abilities;
 use firered_data::battle::{
-    accuracy_eff, calc_damage_ctx, crit_rolls, crit_stage, move_effect, move_high_crit,
+    accuracy_eff, calc_damage_ctx, calc_damage_ctx_with_power, crit_rolls, crit_stage, move_effect, move_high_crit,
     move_hits, secondary_triggers, MoveEffect, StatKind, StatStages, StatusCondition,
 };
 use firered_data::encounters::EncounterRng;
 use firered_data::pokedex::{Mon, Pokedex, MoveData};
 use firered_data::TypeChart;
+
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Side {
@@ -78,8 +79,19 @@ const TARGET_IDENTITIES: [(Side, usize); 4] = [
     (Side::Enemy, 0),
 ];
 
+#[derive(Clone,Copy,Debug)]
+enum RequiredSummaryFlow {
+    PartyOut, Setup(crate::summary_transition::SummarySetup), EnterStart, WaitCry,
+    ExitStart, ExitLink, ExitFade, PartyLoad, PartyIn,
+    Member {old:usize,target:usize,task:crate::summary_transition::MemberSwitch},
+}
+
 pub struct DoubleBattler {
     pub mon: Mon,
+    // Persistent party moves for ASSIST; temporary MIMIC/TRANSFORM copies
+    // belong only to mon.moves. SKETCH updates both representations.
+    party_moves: Vec<(String, u8)>,
+    pre_transform: Option<Mon>,
     pub stages: StatStages,
     pub status: StatusCondition,
     /// HELPING_HAND boost received this turn (cleared at turn start).
@@ -99,8 +111,10 @@ pub struct DoubleBattler {
     /// move that tied it up (`gBattleStruct->wrappedMove`).
     pub bound: u8,
     pub wrap_move: Option<String>,
+    bound_by: Option<(Side,usize)>,
     /// MEAN_LOOK-style escape prevention.
     pub trapped: bool,
+    trapped_by: Option<(Side,usize)>,
     /// CHARGE (STATUS3_CHARGED_UP + gDisableStructs.chargeTimer, Cmd_setcharge
     /// battle_script_commands.c:8709-8714): while the two-turn counter runs,
     /// every electric strike doubles (Cmd_damagecalc :1217). The flag is never
@@ -108,25 +122,36 @@ pub struct DoubleBattler {
     pub charge: u8,
     /// FLINCH_HIT landed: the action is skipped this turn.
     pub flinched: bool,
+    // Native isFirstTurn: 2 on entry, decremented before each new turn.
+    first_turn: u8,
     /// Hyper Beam class: must recharge instead of acting.
     pub recharging: bool,
     /// Charge-up two-turn move prepared (SKULL_BASH class).
     pub charging: bool,
+    locked_action: Option<Action>,
     /// Rampage lock turns remaining (THRASH class) before confusion.
     pub rampage_left: u8,
-    /// Damage taken this turn, by class — feeds COUNTER / MIRROR_COAT.
+    /// Most recent body HP loss this turn, separately by damage class.
     pub took_phys: u16,
     pub took_spec: u16,
+    physical_source: Option<(Side, usize)>,
+    special_source: Option<(Side, usize)>,
     /// ATTRACT: 50% can't act against the infatuator.
     pub infatuated: bool,
-    /// ROLLOUT consecutive-use count (mult ×2^count, cap ×4).
+    infatuated_by: Option<(Side,usize)>,
+    /// ROLLOUT completed hits in the current five-action sequence.
     pub rollout_count: u16,
+    /// STATUS2_DEFENSE_CURL: doubles Rollout power until switch-out.
+    pub defense_curl: bool,
+    pub minimized: bool,
     /// FURY_CUTTER consecutive-use count (power ×2^count, cap ×32).
     pub fury_count: u16,
-    /// BIDE: 0 = idle, 1/2 = biding turns, 3 = release.
+    /// BIDE: 0 = idle, 2 = first storage turn, 3 = release armed.
+    /// These boundaries match singles after its end-turn preparation tick.
     pub bide_phase: u8,
     /// BIDE damage absorbed while biding (released at ×2).
     pub bide_stored: u32,
+    bide_source: Option<(Side,usize)>,
     /// ENCORE: forced (move, turns) — must repeat the locked move.
     pub encored: Option<(String, u8)>,
     /// TAUNT: status moves blocked for N turns.
@@ -137,6 +162,8 @@ pub struct DoubleBattler {
     pub disabled: Option<(String, u8)>,
     /// The last move this battler executed (feeds Encore/Disable).
     pub last_move: Option<String>,
+    // SKETCH reads gLastPrintedMoves, unlike MIMIC's gLastMoves.
+    last_printed_move: Option<String>,
     /// IMPRISON: this battler's moveset is barred to the foe side.
     pub imprison: bool,
     /// SNATCH armed this turn (steals a snatchable move, per-turn).
@@ -146,6 +173,8 @@ pub struct DoubleBattler {
     /// EFFECT_TRANSFORM is in effect (a repeat against this battler
     /// fails; cleared on switch-out, decomp STATUS2_TRANSFORMED).
     pub transformed: bool,
+    // Target personality for temporary sprite shape; Mon retains its own.
+    picture_personality: Option<u32>,
     /// The type of the last move that landed on this battler (feeds
     /// CONVERSION_2, decomp gLastHitByType).
     pub last_hit_type: Option<u8>,
@@ -179,16 +208,16 @@ pub struct DoubleBattler {
     /// MUD_SPORT / WATER_SPORT (STATUS3_MUDSPORT / WATERSPORT,
     /// battle_script_commands.c:9316-9340): halve Electric / Fire *power*
     /// field-wide (pokemon.c:2492-2495) while the setter stays in — the flag
-    /// lives on the battler, so a switch-out drops it.
+    /// lives on the battler; normal switches drop it, BATON PASS retains it.
     pub mud_sport: bool,
     pub water_sport: bool,
     /// INGRAIN (STATUS3_ROOTED, Cmd_trysetroots :8933-8944): heals 1/16 at
     /// turn end and blocks being dragged out (the ROAR script's
     /// `jumpifstatus3 BS_TARGET, STATUS3_ROOTED`, battle_scripts_1.s:599).
     pub rooted: bool,
-    /// LEECH_SEED planted by this battler on `leech_target` (the ROM stores
-    /// the seeder's battler id in STATUS3_LEECHSEED_BATTLER, :6435-6455).
-    pub leech_target: Option<(Side, usize)>,
+    /// Target-side STATUS3_LEECHSEED_BATTLER: the receiver's battle slot
+    /// survives its switch and can be shared by several seeded targets.
+    pub seeded_by: Option<(Side, usize)>,
     /// This battler is seeded: 1/8 max HP drains to the seeder each turn end
     /// (ENDTURN_LEECH_SEED, battle_util.c:789-804).
     pub seeded: bool,
@@ -214,11 +243,11 @@ pub struct DoubleBattler {
     /// `maxHP / (1 << (3 - count))`, both draining it to zero
     /// (battle_script_commands.c:6586-6640).
     pub stockpile: u8,
-    /// LOCK_ON / MIND_READER (STATUS3_ALWAYS_HITS_TURN(2), Cmd_setalwayshitflag
-    /// battle_script_commands.c:7758-7765): the next strike can't miss. Two
-    /// turns of clock, ticked down by ENDTURN_LOCK_ON (battle_util.c:1017-1021)
-    /// and never spent by the strike itself.
+    /// Target-side STATUS3_ALWAYS_HITS timer, never spent by a strike.
+    /// battlerWithSureHit identifies the battler position allowed to bypass
+    /// accuracy against this particular target.
     pub always_hit: u8,
+    sure_hit_by: Option<(Side,usize)>,
     /// TOXIC's stage (`STATUS1_TOXIC_COUNTER`, ENDTURN_BAD_POISON
     /// battle_util.c:817-828): 0 = ordinary poison, n = `maxHP * n / 16` at
     /// the turn's end, +1 each turn, capped at 15. A switch-in builds a fresh
@@ -242,6 +271,8 @@ pub struct DoubleBattler {
     /// battle_util.c:1868-1870 toggles it each turn): 1 = this turn is spent
     /// loafing around (the CANCELLER_TRUANT gate, battle_util.c:1338-1345).
     pub truant_slack: bool,
+    // A faint replacement enters after the current turn's residuals in the ROM.
+    truant_late_entry: bool,
     /// FORESIGHT / ODOR_SLUETH's mark (STATUS2_FORESIGHT): this battler's
     /// evasion no longer counts.
     pub foresight: bool,
@@ -262,11 +293,73 @@ pub struct DoubleBattler {
 }
 
 impl DoubleBattler {
+    fn forced_action(&self) -> Option<&Action> {
+        if self.charging || self.rampage_left>0 || self.bide_phase>0 || self.uproar>0
+            || self.rollout_count>0 || self.recharging {self.locked_action.as_ref()} else {None}
+    }
+
+    fn semi_move(&self)->Option<&str> {
+        if !self.charging {return None;}
+        self.locked_action.as_ref().map(|a|a.move_name.as_str())
+            .filter(|name|matches!(*name,"FLY"|"DIG"|"DIVE"|"BOUNCE"))
+    }
+    /// Cmd_switchineffects sets one only for an incoming TRUANT holder.
+    /// Battle intro instead uses new(), whose disable state starts at zero.
+    /// MOVE_IS_PERMANENT: temporary slots never replace the party move or PP.
+    pub(crate) fn persistent_moves(&self) -> Vec<(String, u8)> {
+        let mut moves = self.party_moves.clone();
+        if !self.transformed && self.pre_transform.is_none() {
+            for (index, entry) in moves.iter_mut().enumerate() {
+                if let Some((name, pp)) = self.mon.moves.get(index) {
+                    if name == &entry.0 { entry.1 = *pp; }
+                }
+            }
+        }
+        moves
+    }
+
+    pub(crate) fn restore_party_moves(&mut self, moves: &[(String, u8)]) {
+        self.party_moves = moves.to_vec();
+        if !self.transformed && self.pre_transform.is_none() {
+            for (index, entry) in self.mon.moves.iter_mut().enumerate() {
+                if let Some((name, pp)) = moves.get(index) {
+                    if name == &entry.0 { entry.1 = *pp; }
+                }
+            }
+        }
+    }
+
+    fn healthbox_mon(&self) -> &Mon {
+        self.pre_transform.as_ref().unwrap_or(&self.mon)
+    }
+
+    fn picture_personality(&self) -> u32 {
+        self.picture_personality.unwrap_or(self.mon.personality)
+    }
+
+    fn outgoing_party_mon(&self) -> Mon {
+        let mut mon = self.pre_transform.clone().unwrap_or_else(|| self.mon.clone());
+        mon.hp = self.mon.hp;
+        mon.status = Some(self.status);
+        mon.held_item = self.mon.held_item.clone();
+        mon.moves = self.persistent_moves();
+        mon
+    }
+
+    fn switch_in(mon: Mon) -> Self {
+        let mut b = Self::new(mon);
+        b.truant_slack = b.mon.ability.as_deref() == Some("TRUANT");
+        b
+    }
+
     fn new(mon: Mon) -> Self {
+        let status = mon.status.unwrap_or(StatusCondition::None);
         Self {
+            party_moves: mon.moves.clone(),
+            pre_transform: None,
             mon,
             stages: StatStages::default(),
-            status: StatusCondition::None,
+            status,
             helping_hand: false,
             fainted: false,
             faint_announced: false,
@@ -274,28 +367,40 @@ impl DoubleBattler {
             confusion: 0,
             bound: 0,
             wrap_move: None,
+            bound_by: None,
             trapped: false,
+            trapped_by: None,
             charge: 0,
             flinched: false,
+            first_turn: 2,
             recharging: false,
             charging: false,
+            locked_action: None,
             rampage_left: 0,
             took_phys: 0,
             took_spec: 0,
+            physical_source: None,
+            special_source: None,
             infatuated: false,
+            infatuated_by: None,
             rollout_count: 0,
+            defense_curl: false,
+            minimized: false,
             fury_count: 0,
             bide_phase: 0,
             bide_stored: 0,
+            bide_source: None,
             encored: None,
             taunted: 0,
             tormented: false,
             disabled: None,
             last_move: None,
+            last_printed_move: None,
             imprison: false,
             snatch: false,
             magic_coat: false,
             transformed: false,
+            picture_personality: None,
             last_hit_type: None,
             last_hit_move: None,
             last_hit_by: None,
@@ -307,7 +412,7 @@ impl DoubleBattler {
             mud_sport: false,
             water_sport: false,
             rooted: false,
-            leech_target: None,
+            seeded_by: None,
             seeded: false,
             foresight: false,
             nightmare: false,
@@ -317,11 +422,13 @@ impl DoubleBattler {
             destiny_bond: false,
             stockpile: 0,
             always_hit: 0,
+            sure_hit_by: None,
             toxic: 0,
             uproar: 0,
             couldnt_move: false,
             sketched: None,
             truant_slack: false,
+            truant_late_entry: false,
             yawn: 0,
             flash_fire: false,
             choiced: None,
@@ -394,9 +501,142 @@ pub enum DPhase {
     /// The send-out: the battle's own lines page through the box (A
     /// fast-forwards) before the four boxes slide in and the menu opens.
     Intro,
+    Entry,
     Choose { slot: usize },
     Resolve,
     Done,
+}
+
+#[derive(Clone, Copy)]
+enum InitialEntryEvent { Weather(usize), Intimidate(usize,usize), Trace(usize) }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum InitialEntryPagePhase { Pause, AnimationBefore, Text, AnimationAfter, Return }
+struct InitialEntryPage {
+    text:String, side:Side, slot:usize, phase:InitialEntryPagePhase, pause:u32,
+    printer:crate::game::BattleLearnPage, se_left:u32,
+    anim:Option<crate::move_anim::MoveAnim<'static>>, before:bool,
+}
+
+struct MoveSelectionPage {
+    text: String,
+    struggle: Option<Action>,
+    printer: crate::game::BattleLearnPage,
+    se_left: u32,
+}
+
+impl MoveSelectionPage {
+    fn new(text: String, struggle: Option<Action>, text_speed: u8) -> Self {
+        let per=crate::game::text_speed_per_char(text_speed) as usize;
+        let printer=crate::game::BattleLearnPage::new_selection(&text.replace('\n',"\\n"),per);
+        Self {text,struggle,printer,se_left:0}
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FocusSetupPhase { Clear, Animation, AnimationController, RegisterText, Text, CallbackPop, Scan, Actions }
+
+struct FocusSetupPage {
+    side: Side,
+    slot: usize,
+    text: String,
+    phase: FocusSetupPhase,
+    printer: crate::game::BattleLearnPage,
+    anim: crate::move_anim::MoveAnim<'static>,
+    se_left: u32,
+    skip_animation: bool,
+}
+
+struct MatchedDoubleStrike {
+    action: Action,mv: MoveData,mv_use: MoveData,foe_side:Side,target_slot:usize,
+    dmg:u32,eff:u16,hh:bool,ohko_hp:Option<u16>,actor_name:String,def_name:String,
+    fixed_damage:Option<u16>,semi_mult:u32,defender:Mon,wonder_guard_blocked:bool,
+    ohko_survival:Option<bool>,
+}
+
+struct PreparedDoubleStrike {
+    action: Action, mv: MoveData, mv_use: MoveData, foe_side: Side, target_slot: usize,
+    dmg: u32, eff: u16, fixed_damage: Option<u16>, actor_name: String, def_name: String,
+    ohko_result: Option<String>, ohko_effectiveness: Option<&'static str>,
+    focus_banded: bool, critical: bool,
+}
+
+use crate::faint_visual::FaintVisual;
+
+enum PostHpKind {
+    User {action:Action,target_side:Side,target_slot:usize,mv:MoveData,dealt:u16},
+    RoughSkin {action:Action,target_side:Side,target_slot:usize,actor_name:String,def_name:String},
+    ShellBell,
+}
+struct PostHpPlan {actor:usize,start:u16,target:u16,kind:PostHpKind,caption:Option<String>}
+
+#[derive(Clone,Copy,Debug)]
+struct StatusVisual {battler:usize,label:&'static str,major:bool,old_icon:Option<StatusCondition>}
+struct StatusVisualCapture {old_icons:[Option<StatusCondition>;4],events:Vec<(usize,StatusVisual)>}
+
+struct SynchronizeRequest {from_contact:bool,victim_side:Side,victim_slot:usize,source_side:Side,source_slot:usize,status:StatusCondition}
+
+struct CommittedDoubleStrike {
+    prepared:PreparedDoubleStrike,hp_before:u16,ko:bool,sub_hp:Option<u16>,results:Vec<String>,
+}
+
+#[derive(Clone,Copy,Debug)]
+enum ImmunityKind {Major,Confusion,Love}
+#[derive(Clone,Copy,Debug)]
+struct ImmunityCure {battler:usize,kind:ImmunityKind,ability:&'static str,reason:&'static str}
+struct StatBoostAction {action:Action,changes:Vec<(StatKind,i8)>,cursor:usize,caption:String,graphical_arg:u16,failed:bool,precommit:bool}
+struct AbilityChangeAction {action:Action,target_side:Side,target_slot:usize,swap:bool,caption:String}
+
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum DoubleStrikePhase {Text,BoostGraphical,BoostGraphicalController,BoostApply,BoostCaptionRegister,BoostCaptionWait,UtilityAnimation,UtilityAnimationController,UtilityFailurePause,UtilityCaptionRegister,UtilityCaptionWait,AttackSubstituteOut,AttackSubstituteOutController,Animation,AttackSubstituteBack,AttackSubstituteBackController,AnimationController,Healthbar,SubstituteDamageCaption,DataHp,SubstituteFadeAnimation,SubstituteFadeController,SubstituteFadeCaption,CriticalRegister,CriticalWait,ResultRegister,ResultWait,Effects,UserHp,Faint,SynchronizeTarget,Contact,ImmunityScan,ImmunityDataController,ImmunityCaptionRegister,ImmunityCaptionWait,ImmunityIcon,ImmunityIconController,SynchronizeAttacker,AttackerItem,Tail,FaintRegistration,PostMessageRegister,PostMessageWait,StatusAnimation,StatusAnimationController,StatusIcon,StatusIconController,PostHpAnimation,PostHpAnimationController,PostHpCaptionRegister,PostHpCaptionWait,PostHpBar,PostHpData,PostHpReturn,FaintCry,FaintPause,FaintStart,FaintSwap,FaintSwapController,FaintSlide,FaintController,FaintClear,FaintCaption,FaintEmpty,FaintReturn,AfterHit}
+
+struct LiveDoubleStrike {
+    stat_boost:Option<StatBoostAction>,
+    ability_change:Option<AbilityChangeAction>,immunity:Option<ImmunityCure>,utility_failed_wait:u32,
+    position: usize, phase: DoubleStrikePhase, matched:Option<MatchedDoubleStrike>, prepared: Option<PreparedDoubleStrike>,
+    printer: crate::game::BattleLearnPage, anim: Option<crate::move_anim::MoveAnim<'static>>,
+    se_left: u32, hp_bar: Option<DoubleHpBar>,
+    committed:Option<CommittedDoubleStrike>,result_cursor:usize,message_active:bool,
+    post_messages:Vec<String>,post_cursor:usize,post_resume:DoubleStrikePhase,
+    synchronize_target:Vec<SynchronizeRequest>,synchronize_attacker:Vec<SynchronizeRequest>,bell_record:u16,
+    post_visuals:Vec<Option<StatusVisual>>,status_visual:Option<StatusVisual>,status_anim:Option<crate::move_anim::MoveAnim<'static>>,
+    icon_holds:[Option<Option<StatusCondition>>;4],
+    hp_effect:Option<PostHpPlan>,post_hp_bar:Option<DoubleHpBar>,hp_resume:DoubleStrikePhase,hp_anim:Option<crate::move_anim::MoveAnim<'static>>,
+    post_faints:Vec<Option<usize>>,faint_visual:Option<FaintVisual>,faint_pause:u32,faint_anim:Option<crate::move_anim::MoveAnim<'static>>,sub_fade_caption:Option<String>,move_substitute:bool,swap_anim:Option<crate::move_anim::MoveAnim<'static>>,
+}
+
+impl LiveDoubleStrike {
+    fn roles(&self)->Option<(&Action,Side,usize)> {
+        self.stat_boost.as_ref().map(|u|(&u.action,u.action.side,u.action.slot))
+            .or_else(||self.ability_change.as_ref().map(|u|(&u.action,u.target_side,u.target_slot)))
+            .or_else(||self.prepared.as_ref().map(|h|(&h.action,h.foe_side,h.target_slot)))
+            .or_else(||self.matched.as_ref().map(|h|(&h.action,h.foe_side,h.target_slot)))
+            .or_else(||self.committed.as_ref().map(|c|{let h=&c.prepared;(&h.action,h.foe_side,h.target_slot)}))
+    }
+    fn new_page(position:usize,printer:crate::game::BattleLearnPage,anim:Option<crate::move_anim::MoveAnim<'static>>)->Self {
+        Self {stat_boost:None,ability_change:None,immunity:None,utility_failed_wait:0,position,phase:DoubleStrikePhase::Text,matched:None,prepared:None,
+            printer,anim,se_left:0,hp_bar:None,committed:None,result_cursor:0,message_active:false,post_messages:Vec::new(),post_cursor:0,post_resume:DoubleStrikePhase::AfterHit,
+            synchronize_target:Vec::new(),synchronize_attacker:Vec::new(),bell_record:0,
+            post_visuals:Vec::new(),status_visual:None,status_anim:None,icon_holds:[None;4],
+            hp_effect:None,post_hp_bar:None,hp_resume:DoubleStrikePhase::AfterHit,hp_anim:None,
+            post_faints:Vec::new(),faint_visual:None,faint_pause:0,faint_anim:None,sub_fade_caption:None,move_substitute:false,swap_anim:None}
+    }
+}
+
+use crate::hp_bar::HpBar as DoubleHpBar;
+
+struct TurnContinuation {
+    actions: [Action; 4],
+    order: [usize; 4],
+    next: usize,
+}
+
+#[derive(Clone)]
+enum LearnEvent {
+    Award { party_index: usize },
+    Exp { party_index: usize, gained: u32, ev_yield: Option<[u8; 6]> },
+    Box { rows: [(i16, u16); 6] },
+    Ask { party_index: usize, name: String },
+    Text { text: String, learned: bool },
 }
 
 pub struct DoubleBattle {
@@ -415,8 +655,26 @@ pub struct DoubleBattle {
     /// opened — handed to the field when the session closes (M825, the same
     /// bank the singles engine keeps).
     pub exp_learns: Vec<(usize, String)>,
+    /// Cmd_getexp case 0: excluded battle types have no EXP/EV controller.
+    pub grants_exp: bool,
+    /// Cmd_tryswapitems: Trainer Tower forbids TRICK by either side.
+    pub trick_allowed: bool,
+    pub move_learn: Option<(usize, String)>,
+    learn_events: Vec<(usize, LearnEvent)>,
+    focus_events: Vec<(usize, Side, usize)>,
+    focus_page: Option<FocusSetupPage>,
+    live_strike: Option<LiveDoubleStrike>,
+    synchronize_capture:Option<Vec<SynchronizeRequest>>,
+    status_visual_capture:Option<StatusVisualCapture>,
+    post_hp_capture:Option<Option<PostHpPlan>>,
+    faint_visual_capture:Option<Vec<(usize,usize)>>,
+    faint_hidden:[bool;4],
+    learn_page: Option<crate::game::BattleLearnPage>,
+    level_box: Option<crate::battle::LevelUpBox>,
+    learn_se_left: u32,
+    learned_recipient: Option<usize>,
+    pub text_speed: u8,
     pub exp_evolutions: Vec<(usize, String, String)>,
-    pub exp_shell: Option<usize>,
     pub trainer_name: String,
     pub trainer_id: Option<String>,
     /// The trainer's battle item tray (`gTrainers[].items` →
@@ -453,6 +711,7 @@ pub struct DoubleBattle {
     /// RUN's refusal in a trainer battle (`BattleScript_PrintCantRunFromTrainer`
     /// prints sText_NoRunningFromTrainers, battle_message.c:332).
     pub menu_msg: Option<String>,
+    move_selection_page: Option<MoveSelectionPage>,
     /// Each side's send-out clock (frames since its balls left the hand):
     /// the player's starts on the "Go! ..." page, the foes' on their
     /// "come on!" line (the ROM throws each active's ball together —
@@ -488,6 +747,8 @@ pub struct DoubleBattle {
     /// "{player} got ¥N…") — the same `{B_PLAYER_NAME}` the singles print
     /// (M713).
     pub player_name: String,
+    pub player_trainer_id: u32,
+    pub player_female: bool,
     /// Badge count and wallet at battle start: the loss pages quote
     /// `ComputeWhiteOutMoneyLoss()` exactly as the field's `DoWhiteOut` will
     /// charge it (M703's shared formula).
@@ -508,7 +769,15 @@ pub struct DoubleBattle {
     pub pending_move: Option<String>,
     /// Choose phase layout: action list (FIGHT/SWITCH) → move or bench.
     pub action_list: bool,
+    hp_numbers_no_bars:[bool;2],
     pub bench_picking: bool,
+    forced_replacement_slot: Option<usize>,
+    required_action_cursor: Option<usize>,
+    required_summary: Option<crate::battle::StartMenu>,
+    required_summary_flow: Option<RequiredSummaryFlow>,
+    required_summary_fade: Option<crate::fade::PaletteFade>,
+    required_refusal: bool,
+    pending_replacements: [bool;4],
     /// The party screen's refusal line ("X is already in battle!"), shown in
     /// its message window until the next input.
     pub bench_msg: Option<String>,
@@ -539,9 +808,10 @@ pub struct DoubleBattle {
     /// the turn as `B_ACTION_USE_ITEM` (battle_main.c:3295-3306; the item's
     /// own effect already ran while the menu was open).
     used_item: Option<String>,
+    flute_script: Option<crate::poke_flute::PokeFluteScript>,
     /// Each active player slot's move info for the move-list window: max PP
     /// and type name per move, captured like the single battle's
-    /// `player_move_info` (`Mon` only carries the current PP). Refreshed
+    /// the single battle move window. Refreshed
     /// whenever the slot's moveset changes (switch-in, Transform).
     pub move_info: [Vec<(u8, String)>; 2],
     /// Battle terrain (sNaturePowerMoves / sTerrainToType /
@@ -550,6 +820,8 @@ pub struct DoubleBattle {
     /// The player's gym badges (ShouldGetStatBadgeBoost, pokemon.c:2381) —
     /// only his own side is boosted.
     pub badges: firered_data::BadgeBoosts,
+    pub speed_badge: bool,
+    pub obedience: firered_data::obedience::TrainerContext,
     /// Battle weather, shared by both sides exactly like the single engine:
     /// 0 none / 1 rain / 2 sun / 3 sandstorm / 4 hail, five turns per use.
     pub weather: u8,
@@ -591,21 +863,66 @@ pub struct DoubleBattle {
     /// The priority of each battler's chosen move this turn, by battler index
     /// (`gChosenMoveByBattler` feeding ENDTURN_ORDER's GetWhoStrikesFirst).
     pub turn_priority: [i32; 4],
-    rng: EncounterRng,
+    pub(crate) rng: EncounterRng,
+    entry_abilities_pending: bool,
+    live_action_callbacks: bool,
+    initial_entry_events: Vec<InitialEntryEvent>,
+    initial_entry_page: Option<InitialEntryPage>,
+    initial_entry_event: Option<InitialEntryEvent>,
+    random_turn_number: u16,
     pending: [Option<Action>; 2],
+    pending_turn: Option<TurnContinuation>,
+    selected_move_slots: [Option<usize>; 4],
+    /// GetMoveTarget has already drawn a random target for a disobedient move.
+    obedience_random_target: Option<(Side, usize)>,
+    current_move_obeyed: bool,
+    /// Called/bounced moves carry NO_PPDEDUCT. Deferred rampage billing must
+    /// preserve that channel instead of charging a copied move's own slot.
+    rampage_pp_allowed: bool,
+}
+
+/// UpdateHpTextInHealthboxInDoubles copies the bold lower glyph tiles to
+/// bar tiles 1..3 (current), 4 (slash) and 5..7 (maximum); tile 0 is clear.
+fn draw_double_hp_numbers(fb:&mut FrameBuffer,x:i32,y:i32,hp:u16,max:u16) {
+    let mask=include_bytes!("../../../assets/font/battle_bold_hp.bin");
+    let ink=firered_data::battle_bg::healthbox_color(1);let shadow=firered_data::battle_bg::healthbox_color(3);
+    for (slot,ch) in format!("{hp:>3}/{max:>3}").chars().enumerate() {
+        let glyph=if ch==' ' {0}else if ch=='/' {11}else {ch.to_digit(10).unwrap_or(0) as usize+1};
+        for py in 0..8 {for px in 0..8 {
+            let index=mask[glyph*64+py*8+px];if index==0 {continue;}
+            let color=if index==1 {ink}else {shadow};let dx=x+8+slot as i32*8+px as i32;let dy=y+py as i32;
+            if (0..240).contains(&dx) && (0..160).contains(&dy) {fb.set_pixel(dx as u32,dy as u32,Rgba::new(color[0],color[1],color[2],255));}
+        }}
+    }
 }
 
 impl DoubleBattle {
     /// Trainer double battle: the enemy's first two party mons start and
     /// the rest wait on the bench; the player fields party slots 0 and 1.
     pub fn new_trainer(
-        dex: &Pokedex,
-        player_party: &[Mon],
-        trainer_id: &str,
-        trainer_name: &str,
-        money_mult: u8,
-        mut enemy_party: Vec<Mon>,
-        seed: u32,
+        dex: &Pokedex, player_party: &[Mon], trainer_id: &str,
+        trainer_name: &str, money_mult: u8, enemy_party: Vec<Mon>, seed: u32,
+    ) -> Self {
+        Self::new_trainer_rng(dex,player_party,trainer_id,trainer_name,money_mult,
+            enemy_party,EncounterRng::new(seed),true)
+    }
+
+    /// Live Game supplies the field Random audit. Entry effects are deferred
+    /// until send-out completes; standalone component constructors keep their
+    /// immediate-entry setup.
+    pub(crate) fn new_trainer_shared(
+        dex: &Pokedex, player_party: &[Mon], trainer_id: &str,
+        trainer_name: &str, money_mult: u8, enemy_party: Vec<Mon>, rng: &mut EncounterRng,
+    ) -> Self {
+        let battle=Self::new_trainer_rng(dex,player_party,trainer_id,trainer_name,
+            money_mult,enemy_party,rng.clone(),false);
+        *rng=battle.rng.clone();
+        battle
+    }
+
+    fn new_trainer_rng(
+        dex: &Pokedex, player_party: &[Mon], trainer_id: &str,
+        trainer_name: &str, money_mult: u8, mut enemy_party: Vec<Mon>, rng: EncounterRng, immediate_entry: bool,
     ) -> Self {
         while enemy_party.len() < 2 {
             enemy_party.push(Mon::new(dex, "GEODUDE", 5, &["TACKLE"]));
@@ -653,8 +970,24 @@ impl DoubleBattle {
                 sent
             },
             exp_learns: Vec::new(),
+            grants_exp: true,
+            trick_allowed: true,
+            move_learn: None,
+            learn_events: Vec::new(),
+            focus_events: Vec::new(),
+            focus_page: None,
+            live_strike: None,
+            synchronize_capture:None,
+            status_visual_capture:None,
+            post_hp_capture:None,
+            faint_visual_capture:None,
+            faint_hidden:[false;4],
+            learn_page: None,
+            level_box: None,
+            learn_se_left: 0,
+            learned_recipient: None,
+            text_speed: 1,
             exp_evolutions: Vec::new(),
-            exp_shell: None,
             trainer_name: trainer_name.to_string(),
             trainer_id: Some(trainer_id.to_string()),
             // The roster's own `.items` list (the ROM copies it at battle
@@ -665,6 +998,8 @@ impl DoubleBattle {
                 .unwrap_or_default(),
             money_mult,
             player_name: String::new(),
+            player_trainer_id: 0,
+            player_female: false,
             badge_count: 0,
             player_money: 0,
             trainer_defeat_text: None,
@@ -676,6 +1011,7 @@ impl DoubleBattle {
             intro_t: 0,
             intro_last: None,
             menu_msg: None,
+            move_selection_page: None,
             sendout: [None, None],
             pending_sfx: Vec::new(),
             pending_second_cry: [None, None],
@@ -692,7 +1028,15 @@ impl DoubleBattle {
             picking_target: false,
             pending_move: None,
             action_list: true,
+            hp_numbers_no_bars:[false;2],
             bench_picking: false,
+            forced_replacement_slot: None,
+            required_action_cursor: None,
+            required_summary: None,
+            required_summary_flow: None,
+            required_summary_fade: None,
+            required_refusal: false,
+            pending_replacements: [false;4],
             bench_msg: None,
             bench_t: 0,
             bag: firered_data::Bag::starter(),
@@ -701,9 +1045,12 @@ impl DoubleBattle {
             pp_move: None,
             item_t: 0,
             used_item: None,
+            flute_script: None,
             move_info: [Vec::new(), Vec::new()],
             terrain: firered_data::battle::TERRAIN_GRASS,
             badges: firered_data::BadgeBoosts::default(),
+            speed_badge: false,
+            obedience: firered_data::obedience::TrainerContext::default(),
             weather: 0,
             weather_turns: 0,
             weather_permanent: false,
@@ -718,21 +1065,49 @@ impl DoubleBattle {
             turn_last: false,
             last_order: [0, 1, 2, 3],
             turn_priority: [0; 4],
-            rng: EncounterRng::new(seed),
+            rng,
+            entry_abilities_pending: !immediate_entry,
+            live_action_callbacks: !immediate_entry,
+            initial_entry_events: Vec::new(),
+            initial_entry_page: None,
+            initial_entry_event: None,
+            random_turn_number: 0,
             pending: [None, None],
+            pending_turn: None,
+            selected_move_slots: [None;4],
+            obedience_random_target: None,
+            current_move_obeyed: true,
+            rampage_pp_allowed: false,
         };
         b.refresh_move_info(dex);
-        // Switch-in abilities at battle start (both actives per side).
-        for (side, slot) in [
-            (Side::Player, 0),
-            (Side::Player, 1),
-            (Side::Enemy, 0),
-            (Side::Enemy, 1),
-        ] {
-            b.entry_abilities(side, slot);
-            b.entry_intimidate(side, slot);
-        }
+        if immediate_entry { b.run_entry_abilities(); }
         b
+    }
+
+    fn initial_entry_order(&mut self) -> [usize;4] {
+        // TryDoEventsBeforeFirstTurn uses GetWhoStrikesFirst(..., TRUE):
+        // native id order, pairwise swaps, fresh Random for each speed tie.
+        let mut order=[0,1,2,3];
+        for i in 0..3 {
+            for j in i+1..4 {
+                let (a_side,a_slot)=battler_at(order[i]);
+                let (b_side,b_slot)=battler_at(order[j]);
+                let a=self.turn_order_speed(a_side,a_slot);
+                let b=self.turn_order_speed(b_side,b_slot);
+                if b>a || (a==b && self.rng.next(2)==1) {order.swap(i,j);}
+            }
+        }
+        order
+    }
+
+    fn run_entry_abilities(&mut self) {
+        self.entry_abilities_pending=false;
+        let order=self.initial_entry_order();
+        // ON_SWITCHIN weather first; Intimidate and Trace are later native
+        // id scans, not interleaved with weather or sorted by speed.
+        for id in order {let (side,slot)=battler_at(id);self.entry_weather(side,slot);}
+        for id in 0..4 {let (side,slot)=battler_at(id);self.entry_intimidate(side,slot);}
+        for id in 0..4 {let (side,slot)=battler_at(id);self.entry_trace(side,slot);}
     }
 
     fn battler(&self, side: Side, slot: usize) -> &DoubleBattler {
@@ -772,8 +1147,15 @@ impl DoubleBattle {
     /// rain, CHLOROPHYLL in sunlight (battle_main.c:3409-3421), on top of
     /// [`DoubleBattler::speed`]'s stage and paralysis handling.
     fn eff_speed(&self, side: Side, slot: usize) -> u32 {
-        let b = self.battler(side, slot);
-        b.speed_with(abilities::weather_speed_percent(b.mon.ability.as_deref(), self.eff_weather()))
+        let b=self.battler(side,slot);
+        let pct=abilities::weather_speed_percent(b.mon.ability.as_deref(),self.eff_weather());
+        let stage=i32::from(b.stages.speed);
+        let (num,den)=if stage>=0 {(10+5*stage,10)} else {(10,10-5*stage)};
+        let mut speed=u32::from(b.mon.speed)*pct/100*num as u32/den as u32;
+        if side==Side::Player && self.speed_badge {speed=speed*110/100;}
+        if b.mon.held_item.as_deref()==Some("MACHO_BRACE") {speed/=2;}
+        if matches!(b.status,StatusCondition::Paralysis) {speed/=4;}
+        speed
     }
 
     /// ABILITYEFFECT_ON_SWITCHIN for one battler (battle_util.c:1748-1774 for
@@ -781,9 +1163,15 @@ impl DoubleBattle {
     /// when a bench mon steps in. Doubles twist for TRACE: either living foe
     /// may be the source, chosen by `Random() & 1` when both are eligible.
     fn entry_abilities(&mut self, side: Side, slot: usize) {
+        self.entry_weather(side,slot);
+        self.entry_intimidate(side,slot);
+        self.entry_trace(side,slot);
+    }
+
+    fn entry_weather(&mut self, side: Side, slot: usize) {
         let (ability, name) = {
             let b = self.battler(side, slot);
-            (b.mon.ability.clone(), b.mon.display_name().to_string())
+            (b.mon.ability.clone(), if side==Side::Enemy {format!("Foe {}",b.mon.display_name())} else {b.mon.display_name().to_string()})
         };
         if let Some(w) = match abilities::entry_weather(ability.as_deref()) {
             0 => None,
@@ -796,12 +1184,16 @@ impl DoubleBattle {
                 self.weather_turns = 0;
                 self.weather_permanent = true;
                 self.messages.push(match w {
-                    1 => format!("{name}'s DRIZZLE made it rain!"),
-                    2 => format!("{name}'s DROUGHT turned the sunlight harsh!"),
-                    _ => format!("{name}'s SAND STREAM whipped up a sandstorm!"),
+                    1 => format!("{name}'s DRIZZLE\nmade it rain!"),
+                    2 => format!("{name}'s DROUGHT\nintensified the sun's rays!"),
+                    _ => format!("{name}'s SAND STREAM\nwhipped up a sandstorm!"),
                 });
             }
         }
+    }
+
+    fn entry_trace(&mut self, side: Side, slot: usize) {
+        let (ability,name)={let b=self.battler(side,slot);(b.mon.ability.clone(),if side==Side::Enemy {format!("Foe {}",b.mon.display_name())} else {b.mon.display_name().to_string()})};
         if ability.as_deref() == Some("TRACE") {
             let foe_side = side.other();
             let candidates: Vec<Option<String>> = (0..2)
@@ -815,11 +1207,15 @@ impl DoubleBattle {
                 })
                 .collect();
             let borrowed: Vec<Option<&str>> = candidates.iter().map(|a| a.as_deref()).collect();
-            let roll = self.rng.next(2);
+            let eligible=borrowed.iter().filter(|a|a.is_some_and(|a|!a.is_empty() && a!="NONE")).count();
+            let roll = if eligible==2 {self.rng.next(2)} else {0};
             if let Some(i) = abilities::trace_pick(&borrowed, roll) {
                 let traced = candidates[i].clone().unwrap_or_default();
                 self.battler_mut(side, slot).mon.ability = Some(traced.clone());
-                self.messages.push(format!("{name} traced the foe's {traced}!"));
+                let target=self.battler(foe_side,i).mon.display_name();
+                let prefix=if foe_side==Side::Enemy {"Foe "} else {""};
+                let display=traced.replace('_'," ");
+                self.messages.push(format!("{name} TRACED\n{prefix}{target}'s {display}!"));
             }
         }
     }
@@ -896,20 +1292,61 @@ impl DoubleBattle {
     /// inside `resolve_turn`, which refreshes this at its end.
     fn refresh_move_info(&mut self, dex: &Pokedex) {
         for slot in 0..2 {
-            self.move_info[slot] = self.player[slot]
-                .mon
-                .moves
-                .iter()
-                .map(|(n, _)| {
-                    let d = dex.move_(n);
-                    (
-                        d.as_ref().map(|d| d.pp).unwrap_or(0),
-                        d.map(|d| d.move_type.clone())
-                            .unwrap_or_else(|| "TYPE_NORMAL".into()),
-                    )
-                })
-                .collect();
+            self.move_info[slot] = crate::battle::move_window_info(dex, &self.player[slot].mon);
         }
+    }
+
+    /// CheckMoveLimitations includes both opponents' active IMPRISON lists.
+    fn move_limited(&self, side: Side, slot: usize, name: &str, pp: u8, mv: &firered_data::MoveData) -> bool {
+        let b=self.battler(side,slot);
+        pp==0 || b.disabled.as_ref().is_some_and(|(n,_)|n==name)
+            || (b.tormented && b.last_move.as_deref()==Some(name))
+            || (b.taunted>0 && mv.power==0)
+            || (0..2).any(|s| {let foe=self.battler(side.other(),s);
+                foe.imprison && foe.mon.moves.iter().any(|(n,_)|n==name)})
+            || b.encored.as_ref().is_some_and(|(n,_)|n!=name)
+            || (b.mon.held_item.as_deref()==Some("CHOICE_BAND")
+                && b.choiced.as_ref().is_some_and(|n|n!=name))
+    }
+
+    fn all_moves_unusable(&self, dex: &Pokedex, side: Side, slot: usize) -> bool {
+        self.battler(side,slot).mon.moves.iter().all(|(name,pp)|dex.move_(name)
+            .is_none_or(|mv|self.move_limited(side,slot,name,*pp,mv)))
+    }
+
+    fn struggle_action(&mut self, side: Side, slot: usize) -> Action {
+        // AreAllMovesUnusable draws Random() & BIT_FLANK, even if absent.
+        let target=(self.rng.next(4) as usize & 2)>>1;
+        Action {side,slot,move_name:"STRUGGLE".into(),target,target_side:side.other(),
+            is_switch:false,is_item:false,item:None}
+    }
+
+    fn struggle_execution_target(&mut self, side: Side) -> Option<usize> {
+        let foes=self.alive_foes(side);
+        if foes.is_empty() {return None;}
+        if let Some(lure)=self.followme[side_index(side.other())].filter(|slot|foes.contains(slot)) {
+            return Some(lure);
+        }
+        // HandleAction_UseMove calls GetMoveTarget again for noValidMoves.
+        loop {
+            let (candidate,slot)=battler_at(self.rng.next(4) as usize);
+            if candidate==side.other() && foes.contains(&slot) {return Some(slot);}
+        }
+    }
+
+    fn move_selection_refusal(&self, dex: &Pokedex, slot: usize, index: usize) -> Option<String> {
+        let b=&self.player[slot];let (name,pp)=b.mon.moves.get(index)?;
+        let mv=dex.move_(name)?;let mon=b.mon.display_name();let label=crate::battle::move_label(name);
+        let mut text=None;
+        if b.disabled.as_ref().is_some_and(|(n,_)|n==name) {text=Some(format!("{mon}'s {label}\nis disabled!"));}
+        if b.tormented && name!="STRUGGLE" && b.last_move.as_ref()==Some(name) {text=Some(format!("{mon} can't use the same\nmove in a row due to the TORMENT!"));}
+        if b.taunted>0 && mv.power==0 {text=Some(format!("{mon} can't use\n{label} after the TAUNT!"));}
+        if (0..2).any(|s| {let foe=&self.enemy[s];foe.imprison && foe.mon.moves.iter().any(|(n,_)|n==name)}) {text=Some(format!("{mon} can't use the\nsealed {label}!"));}
+        if b.mon.held_item.as_deref()==Some("CHOICE_BAND") {
+            if let Some(locked)=b.choiced.as_ref().filter(|n|*n!=name) {text=Some(format!("CHOICE BAND's effect allows only\n{} to be used!",crate::battle::move_label(locked)));}
+        }
+        if *pp==0 {text=Some("There's no PP left for\nthis move!".into());}
+        text
     }
 
     fn alive_foes(&self, side: Side) -> Vec<usize> {
@@ -919,12 +1356,56 @@ impl DoubleBattle {
             .collect()
     }
 
+    /// Party identities remain stable when field slots change. Eligibility
+    /// follows TrySwitchInPokemon / MON_CAN_BATTLE, never the initial row number.
+    fn player_bench_candidate(&self, index: usize) -> bool {
+        !self.slot_party_index.contains(&index)
+            && self.player_party.get(index).is_some_and(|m| m.hp > 0 && !m.is_egg)
+    }
+
+    /// Cmd_assistattackselect reads party move IDs, even for fainted members
+    /// or moves at zero PP. Temporary battle copies never enter this pool.
+    fn assist_pool(&self, side: Side, actor_slot: usize) -> Vec<String> {
+        let mut pool = Vec::new();
+        let mut add = |mon: &Mon, moves: &[(String, u8)]| {
+            if mon.is_egg || mon.species.is_empty() || mon.species == "NONE" { return; }
+            for (name, _) in moves.iter().take(4) {
+                if name.is_empty() || name == "NONE" || name == "MOVE_NONE"
+                    || firered_data::battle::invalid_for_sleep_talk_or_assist(name)
+                    || firered_data::battle::metronome_forbidden(name) { continue; }
+                pool.push(name.clone());
+            }
+        };
+        match side {
+            Side::Player => {
+                for (index, mon) in self.player_party.iter().enumerate().take(6) {
+                    if index == self.slot_party_index[actor_slot] { continue; }
+                    let active = self.slot_party_index.iter().position(|&i| i == index);
+                    let moves = active.map(|slot| self.player[slot].party_moves.as_slice())
+                        .unwrap_or(&mon.moves);
+                    add(mon, moves);
+                }
+            }
+            Side::Enemy => {
+                // Stable enemy party identities/order remain a separate gap.
+                for slot in 0..2 {
+                    if slot == actor_slot { continue; }
+                    let b = &self.enemy[slot];
+                    add(&b.mon, &b.party_moves);
+                }
+                for mon in &self.enemy_bench { add(mon, &mon.moves); }
+            }
+        }
+        pool
+    }
+
     fn any_player_alive(&self) -> bool {
-        self.player.iter().any(|b| b.alive())
+        self.player.iter().any(|b| b.alive()) || (0..self.player_party.len())
+            .any(|i| self.player_bench_candidate(i))
     }
 
     fn any_enemy_alive(&self) -> bool {
-        self.enemy.iter().any(|b| b.alive()) || self.enemy_bench.iter().any(|m| m.hp > 0)
+        self.enemy.iter().any(|b| b.alive()) || self.enemy_bench.iter().any(|m| m.hp > 0 && !m.is_egg)
     }
 
     // ── input ────────────────────────────────────────────────────────────
@@ -958,6 +1439,13 @@ impl DoubleBattle {
     ) {
         if !matches!(self.phase, DPhase::Choose { .. }) || self.outcome.is_some() {
             return;
+        }
+        if let Some(action)=self.player[slot].forced_action().cloned() {
+            self.pending[slot]=Some(action);self.after_action(dex,chart,slot);return;
+        }
+        if move_name=="STRUGGLE" && self.all_moves_unusable(dex,Side::Player,slot) {
+            self.pending[slot]=Some(self.struggle_action(Side::Player,slot));
+            self.after_action(dex,chart,slot);return;
         }
         let has_pp = self.player[slot]
             .mon
@@ -1000,6 +1488,7 @@ impl DoubleBattle {
         self.cursor = 0;
         self.picking_target = false;
         self.pending_move = None;
+        self.move_selection_page=None;
         self.bounce_t = Some(0);
         self.phase = if slot == 0 {
             DPhase::Choose { slot: 1 }
@@ -1031,6 +1520,14 @@ impl DoubleBattle {
     /// A one-word view of which screen owns the input right now, for the
     /// debug server's `dbattle` block (the single battle's `debug_phase`).
     pub fn debug_phase(&self) -> &'static str {
+        if let Some(flow)=self.required_summary_flow {return match flow {
+            RequiredSummaryFlow::PartyOut=>"party_to_summary",RequiredSummaryFlow::Setup(_)=>"summary_loading",
+            RequiredSummaryFlow::EnterStart|RequiredSummaryFlow::WaitCry=>"summary_enter",
+            RequiredSummaryFlow::ExitStart|RequiredSummaryFlow::ExitLink|RequiredSummaryFlow::ExitFade=>"summary_to_party",
+            RequiredSummaryFlow::PartyLoad|RequiredSummaryFlow::PartyIn=>"party_enter",
+            RequiredSummaryFlow::Member {..}=>"summary_switch",
+        };}
+        if self.required_summary.is_some() {return "summary";}
         // The item's target screen rides on top of the bag (the ROM swaps the
         // party menu in and returns to the bag afterwards).
         if self.item_picking.is_some() {
@@ -1044,12 +1541,26 @@ impl DoubleBattle {
         } else {
             match self.phase {
                 DPhase::Intro => "intro",
+                DPhase::Entry => "entry",
                 DPhase::Choose { slot: 0 } => "choose0",
                 DPhase::Choose { .. } => "choose1",
                 DPhase::Resolve => "resolve",
                 DPhase::Done => "done",
             }
         }
+    }
+
+    /// Read-only menu observations for the external keyboard driver. Use
+    /// the battle's current mon and limitations after switches/Transform.
+    pub fn debug_usable_moves(&self, dex: &Pokedex, slot: usize) -> Vec<usize> {
+        self.player[slot].mon.moves.iter().enumerate()
+            .filter(|(_, (name, pp))| dex.move_(name)
+                .is_some_and(|mv| !self.move_limited(Side::Player, slot, name, *pp, mv)))
+            .map(|(index, _)| index).collect()
+    }
+
+    pub fn debug_selection_page(&self) -> bool {
+        self.move_selection_page.is_some()
     }
 
     /// `HandleLowHpMusicChange` for a double battle's two player battlers
@@ -1146,11 +1657,52 @@ impl DoubleBattle {
         if !matches!(self.phase, DPhase::Resolve) {
             return false;
         }
-        if !self.messages.is_empty() {
-            self.messages.remove(0);
+        if self.live_strike.as_ref().is_some_and(|p|p.position==0) {return false;}
+        if self.move_learn.is_some() || self.focus_page.is_some() || self.flute_script.is_some() {return false;}
+        if let Some(up_box)=&mut self.level_box {
+            self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
+            if up_box.page==1 {up_box.page=2;return true;}
+            self.level_box=None;
         }
+        // Normal battle strings use CHAR_PROMPT_SCROLL after the second
+        // line. Keep the message/event index while shifting its two-line window.
+        if self.learn_page.is_none() && !self.learn_events.iter().any(|(p, _)| *p == 0) {
+            if let Some(text) = self.messages.first_mut() {
+                if text.split('\n').count() > 2 {
+                    *text = text.split_once('\n').unwrap().1.to_string();
+                    self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
+                    return true;
+                }
+            }
+        }
+        self.remove_front_message();
+        self.continue_messages()
+    }
+
+    fn continue_messages(&mut self)->bool {
         if !self.messages.is_empty() {
+            self.start_front_learn_event();
             return true;
+        }
+        if self.outcome.is_none() && self.pending_replacements.iter().any(|p|*p) {
+            let dex=Pokedex::load();
+            self.advance_required_replacements(&dex);
+            if self.forced_replacement_slot.is_some() || !self.messages.is_empty() {return true;}
+        }
+        if let Some(turn)=self.pending_turn.take() {
+            let dex=Pokedex::load();let chart=TypeChart::load();
+            self.continue_turn(&dex,&chart,turn.actions,turn.order,turn.next);
+            if !self.messages.is_empty() {
+                self.start_front_learn_event();return true;
+            }
+        }
+        if self.outcome.is_none() {
+            self.check_teams_lost();
+            if !self.messages.is_empty() {return true;}
+        }
+        if self.outcome.is_none() && self.pending_replacements.iter().any(|p|*p) {
+            let dex=Pokedex::load();self.advance_required_replacements(&dex);
+            if self.forced_replacement_slot.is_some() || !self.messages.is_empty() {return true;}
         }
         if self.outcome.is_some() {
             self.phase = DPhase::Done;
@@ -1158,6 +1710,117 @@ impl DoubleBattle {
             self.phase = DPhase::Choose { slot: 0 };
         }
         false
+    }
+
+    fn remove_front_message(&mut self) {
+        self.focus_page = None;
+        self.learn_page=None;
+        self.level_box=None;
+        if self.messages.is_empty() {return;}
+        self.messages.remove(0);
+        if let Some(page)=&mut self.live_strike {page.position=page.position.saturating_sub(1);}
+        self.focus_events.retain(|(position, _, _)| *position != 0);
+        for (position, _, _) in &mut self.focus_events { *position -= 1; }
+        self.learn_events.retain(|(position,_)|*position!=0);
+        for (position,_) in &mut self.learn_events {*position-=1;}
+    }
+
+    fn start_front_learn_event(&mut self) {
+        if !matches!(self.phase,DPhase::Resolve) || self.move_learn.is_some() || self.learn_page.is_some() || self.level_box.is_some() {return;}
+        let Some(event)=self.learn_events.iter().find(|(p,_)|*p==0).map(|(_,e)|e.clone()) else {return;};
+        match event {
+            LearnEvent::Award {party_index} => {
+                if self.player_party[party_index].hp==0 || self.player_party[party_index].level>=100 {
+                    // An earlier simultaneous faint may have reached the cap.
+                    // Native Cmd_getexp skips this recipient's caption too.
+                    self.remove_front_message();
+                    self.remove_front_message();
+                    self.continue_messages();
+                } else {
+                    self.learn_events.retain(|(pos,_)|*pos!=0);
+                }
+            }
+            LearnEvent::Exp {party_index,gained,ev_yield} => {
+                self.apply_exp_pass(party_index,gained,ev_yield);
+            }
+            LearnEvent::Box {rows} => {
+                self.level_box=Some(crate::battle::LevelUpBox::new(rows));
+                self.pending_sfx.push(crate::sfx::SfxRequest::fanfare(firered_data::sfx::MUS_LEVEL_UP));
+            }
+            LearnEvent::Ask {party_index,name} => {
+                if self.player_party[party_index].moves.iter().any(|m|m.0==name) {
+                    self.page();return;
+                }
+                if self.player_party[party_index].moves.len()<4 {
+                    let dex=Pokedex::load();
+                    let pp=dex.move_(&name).map(|m|m.pp).unwrap_or(0);
+                    let row=&mut self.player_party[party_index];
+                    let slot=row.moves.len();row.moves.push((name.clone(),pp));row.pp_ups[slot]=0;
+                    self.refresh_recipient_moves(party_index,Some(slot));
+                    let mon=self.player_party[party_index].display_name();
+                    let text=format!("{mon} learned\\n{}!{{WAIT_SE}}",crate::battle::move_label(&name));
+                    self.learn_events.retain(|(p,_)|*p!=0);
+                    self.learn_events.push((0,LearnEvent::Text {text:text.clone(),learned:true}));
+                    self.messages[0]=crate::game::BattleLearnPage::new(&text,true,1).lines().join("\n");
+                    self.learned_recipient=Some(party_index);
+                    self.refresh_move_info(&dex);self.start_front_learn_event();return;
+                }
+                self.move_learn=Some((party_index,name));
+            }
+            LearnEvent::Text {text,learned} => {
+                let per=match self.text_speed {0=>8,2=>1,_=>4};
+                self.learn_page=Some(crate::game::BattleLearnPage::new(&text,learned,per));
+                if learned {self.pending_sfx.push(crate::sfx::SfxRequest::fanfare(firered_data::sfx::MUS_LEVEL_UP));}
+            }
+        }
+    }
+
+    pub fn move_learning_mon(&self)->Option<(usize,Mon)> {
+        let (index,_)=self.move_learn.as_ref()?;
+        let mut mon=self.player_party.get(*index)?.clone();
+        if let Some(slot)=self.slot_party_index.iter().position(|idx|idx==index) {
+            let b=&self.player[slot];mon.hp=b.mon.hp;mon.status=Some(b.status);
+            crate::battle::sync_battle_pp(&mut mon,&b.persistent_moves());
+        }
+        Some((*index,mon))
+    }
+
+    pub fn finish_move_learning(&mut self,choice:Option<usize>,dex:&Pokedex)->bool {
+        let Some((index,name))=self.move_learn.clone() else {return false;};
+        let mut old_name=None;
+        if let Some(slot)=choice {
+            let Some(old)=self.player_party[index].moves.get(slot).map(|m|m.0.clone()) else {return false;};
+            if crate::bag_use::is_hm_move_name(&old) {return false;}
+            let pp=dex.move_(&name).map(|m|m.pp).unwrap_or(0);
+            let row=&mut self.player_party[index];
+            row.moves[slot]=(name.clone(),pp);row.pp_ups[slot]=0;
+            if !row.known_moves.contains(&old) {row.known_moves.push(old.clone());}
+            if let Some(active)=self.slot_party_index.iter().position(|i|*i==index) {
+                let battler=&mut self.player[active];
+                battler.party_moves=row.moves.clone();
+                if let Some(original)=battler.pre_transform.as_mut() {*original=row.clone();}
+                if !battler.transformed && battler.mon.moves.get(slot).is_some_and(|m|m.0==old) {
+                    battler.mon.moves[slot]=(name.clone(),pp);battler.mon.pp_ups[slot]=0;
+                }
+            }
+            old_name=Some(old);
+        }
+        let mon=self.player_party[index].display_name();let label=crate::battle::move_label(&name);
+        let pages:Vec<(String,bool)>=if let Some(old)=old_name {
+            vec![("{PAUSE 32}1, {PAUSE 15}2, and{PAUSE 15}… {PAUSE 15}… {PAUSE 15}… {PAUSE 15}{PLAY_SE}{SE_BALL_BOUNCE_1}Poof!".into(),false),
+                (format!("{mon} forgot\\n{}.",crate::battle::move_label(&old)),false),
+                ("And…".into(),false),(format!("{mon} learned\\n{label}!{{WAIT_SE}}"),true)]
+        } else {vec![(format!("{mon} did not learn\\n{label}."),false)]};
+        self.learned_recipient=choice.map(|_|index);
+        self.move_learn=None;self.remove_front_message();
+        for (position,_) in &mut self.learn_events {*position+=pages.len();}
+        for (position,(text,learned)) in pages.into_iter().enumerate() {
+            let per=match self.text_speed {0=>8,2=>1,_=>4};
+            let lines=crate::game::BattleLearnPage::new(&text,learned,per).lines().join("\n");
+            self.messages.insert(position,lines);
+            self.learn_events.push((position,LearnEvent::Text {text,learned}));
+        }
+        self.start_front_learn_event();self.refresh_move_info(dex);true
     }
 
     // ── AI ───────────────────────────────────────────────────────────────
@@ -1204,6 +1867,7 @@ impl DoubleBattle {
     }
 
     fn pick_enemy_item(&mut self, slot: usize) -> Option<(usize, crate::battle::AiItemType, u8)> {
+        if self.enemy[slot].forced_action().is_some() {return None;}
         if !self.enemy[slot].alive() {
             return None;
         }
@@ -1211,7 +1875,8 @@ impl DoubleBattle {
             + self.enemy_bench.iter().filter(|m| m.hp > 0).count();
         let ctx = crate::battle::AiItemContext {
             mon: &self.enemy[slot].mon,
-            status: self.enemy[slot].status.clone(),
+            status: self.enemy[slot].status,
+            confusion: self.enemy[slot].confusion,
             valid_mons,
             first_turn: self.turn == 0,
             mist: self.mist[side_index(Side::Enemy)],
@@ -1221,7 +1886,7 @@ impl DoubleBattle {
         let name = self.trainer_items.name(index)?.to_string();
         let flags = match kind {
             crate::battle::AiItemType::CureCondition => {
-                crate::battle::ai_cure_flags(&name, self.enemy[slot].status.clone())
+                crate::battle::ai_battler_cure_flags(&name, self.enemy[slot].status, self.enemy[slot].confusion)
             }
             crate::battle::AiItemType::XStat => crate::battle::ai_x_stat_flags(&name),
             _ => 0,
@@ -1238,12 +1903,16 @@ impl DoubleBattle {
             AiItemType::FullRestore | AiItemType::HealHp | AiItemType::CureCondition => {
                 let mon = self.enemy[slot].mon.clone();
                 let status = self.enemy[slot].status.clone();
-                let Some(after) = crate::battle::apply_ai_medicine(name, &mon, status) else {
+                let Some(after) = crate::battle::apply_ai_medicine(name, &mon, status, &mut self.enemy[slot].confusion) else {
                     return;
                 };
                 self.enemy[slot].mon = after;
                 self.enemy[slot].status =
-                    self.enemy[slot].mon.status.clone().unwrap_or(StatusCondition::None);
+                    self.enemy[slot].mon.status.unwrap_or(StatusCondition::None);
+                if self.enemy[slot].status.is_none() {
+                    self.enemy[slot].toxic = 0;
+                    self.enemy[slot].nightmare = false;
+                }
                 let live = self.enemy[slot].mon.moves.clone();
                 crate::battle::sync_battle_pp(&mut self.enemy[slot].mon, &live);
             }
@@ -1271,6 +1940,12 @@ impl DoubleBattle {
     }
 
     fn enemy_action(&mut self, dex: &Pokedex, chart: &TypeChart, slot: usize) -> Action {
+        if !self.enemy[slot].alive() {
+            return Action {side:Side::Enemy,slot,move_name:"SPLASH".into(),target:0,
+                target_side:Side::Enemy,is_item:false,is_switch:false,item:None};
+        }
+        if let Some(action)=self.enemy[slot].forced_action().cloned() {return action;}
+        if self.all_moves_unusable(dex,Side::Enemy,slot) {return self.struggle_action(Side::Enemy,slot);}
         let alive = self.alive_foes(Side::Enemy);
         let target = if alive.len() > 1 {
             let roll = self.rng.next(2) as usize;
@@ -1282,7 +1957,7 @@ impl DoubleBattle {
             .mon
             .moves
             .iter()
-            .filter(|(_, pp)| *pp > 0)
+            .filter(|(name,pp)|dex.move_(name).is_some_and(|mv|!self.move_limited(Side::Enemy,slot,name,*pp,mv)))
             .cloned()
             .collect();
         let jitter = self.rng.next(8);
@@ -1399,13 +2074,10 @@ impl DoubleBattle {
         slot: usize,
         reserved: Option<usize>,
     ) -> Option<usize> {
-        // :308-312 — wrapped (STATUS2_WRAPPED, the port's `bound`),
-        // escape-prevented (STATUS2_ESCAPE_PREVENTION, `trapped`), rooted
-        // (STATUS3_ROOTED), or pinned by a SHADOW_TAG / ARENA_TRAP on the
-        // other side. MAGNET_PULL's steel check (:313-315) is skipped, as in
-        // the single engine: this port has no such field effect. The doubles
-        // twist is only which battlers the abilities are looked for on — the
-        // whole other side, not one foe.
+        if self.enemy[slot].forced_action().is_some() {return None;}
+        // ShouldSwitch: opposing Shadow Tag / Arena Trap, but field-wide
+        // Magnet Pull for Steel types, including allies and the switching mon.
+        // Preserve the original AI's missing Flying/Levitate exemption.
         if self.enemy[slot].bound > 0
             || self.enemy[slot].trapped
             || self.enemy[slot].rooted
@@ -1415,6 +2087,9 @@ impl DoubleBattle {
                     Some("SHADOW_TAG") | Some("ARENA_TRAP")
                 )
             })
+            || (dex.type_id("TYPE_STEEL").is_some_and(|t| self.enemy[slot].mon.type_ids.contains(&t))
+                && self.player.iter().chain(self.enemy.iter())
+                    .any(|b| b.mon.ability.as_deref() == Some("MAGNET_PULL")))
         {
             return None;
         }
@@ -1623,6 +2298,36 @@ impl DoubleBattle {
         None
     }
 
+    /// Match the ROM's ability search order. Shadow Tag / Arena Trap use
+    /// the last opposing bearer; Magnet Pull uses the first opposing bearer,
+    /// then the partner. The battler's own Magnet Pull never pins manual recall.
+    fn switch_refusal(&self, dex: &Pokedex, slot: usize) -> Option<String> {
+        let mon = &self.player[slot].mon;
+        let flying = dex.type_id("TYPE_FLYING").is_some_and(|t| mon.type_ids.contains(&t));
+        let steel = dex.type_id("TYPE_STEEL").is_some_and(|t| mon.type_ids.contains(&t));
+        for ability in ["SHADOW_TAG", "ARENA_TRAP", "MAGNET_PULL"] {
+            if !abilities::prevents_switch(Some(ability), mon.ability.as_deref(), flying, steel) {
+                continue;
+            }
+            let bearer = if ability == "MAGNET_PULL" {
+                self.enemy.iter().find(|b| b.mon.ability.as_deref() == Some(ability))
+                    .map(|b| (true, b))
+                    .or_else(|| {
+                        let partner = &self.player[1 - slot];
+                        (partner.mon.ability.as_deref() == Some(ability)).then_some((false, partner))
+                    })
+            } else {
+                self.enemy.iter().rfind(|b| b.mon.ability.as_deref() == Some(ability))
+                    .map(|b| (true, b))
+            };
+            if let Some((enemy, b)) = bearer {
+                let prefix = if enemy { "Foe " } else { "" };
+                return Some(format!("{prefix}{}'s {ability}\nprevents switching!", b.mon.display_name()));
+            }
+        }
+        None
+    }
+
     /// Manual replacement (PKMN menu): swapping in a bench member
     /// consumes this slot's turn and happens at its turn-order position.
     pub fn choose_switch(
@@ -1641,11 +2346,20 @@ impl DoubleBattle {
                 .push(format!("{name} can't be switched out!"));
             return;
         }
-        let bench_ok = party_index >= 2
-            && party_index < self.player_party.len()
-            && self.player_party[party_index].hp > 0
-            && self.slot_party_index.iter().all(|&i| i != party_index);
-        if !bench_ok {
+        if let Some(refusal) = self.switch_refusal(dex, slot) {
+            self.messages.push(refusal);
+            return;
+        }
+        if self.player_party.get(party_index).is_some_and(|m| m.is_egg) {
+            self.messages.push("An EGG can't battle!".into());
+            return;
+        }
+        if !self.player_bench_candidate(party_index) {
+            return;
+        }
+        if self.pending[1 - slot].as_ref().is_some_and(|p| p.is_switch && p.target == party_index) {
+            let name = self.player_party[party_index].display_name();
+            self.messages.push(format!("{name} has already been\nselected."));
             return;
         }
         self.pending[slot] = Some(Action {
@@ -1769,16 +2483,18 @@ impl DoubleBattle {
             // VARIOUS_CHECK_POKEFLUTE (battle_script_commands.c:6157-6200):
             // every battler on the field without SOUNDPROOF wakes up, and the
             // player's whole party loses its sleep too.
-            if !self.bag.take(name) {
-                return;
-            }
-            let woke = self.play_poke_flute();
-            self.finish_item_use(slot, name, &woke);
+            if self.bag.count(name) == 0 { return; }
+            // The key item's effect is BattleScript_UsePokeFlute, not medicine
+            // applied inside the bag. The selected action owns its later sweep.
+            self.used_item = Some(name.to_string());
             return;
         }
         // ---- Everything else that can be used in battle wants a party
         // target (medicine / ether / revive / PP-up rows). ----
-        if crate::bag_use::classify_bag_use(&item) == crate::bag_use::BagUseKind::OnPokemon {
+        // The battle hook, not Item.type / fieldUseFunc, selects medicine.
+        // Persim and other berries are BAG_MENU/OakStopsYou in the field but
+        // have battleUsage 1 and BattleUseFunc_Medicine (items.json).
+        if item.battle_usage == 1 {
             self.item_picking = Some(name.to_string());
             self.item_t = 0;
             self.cursor = 0;
@@ -1811,33 +2527,30 @@ impl DoubleBattle {
     /// player's party; the returned line is the ROM's own
     /// (STRINGID_POKEFLUTE / STRINGID_POKEFLUTECATCHY).
     fn play_poke_flute(&mut self) -> String {
+        let dex = Pokedex::load();
+        // Read party sleep before clearing the live fields. The active row's
+        // permanent species/personality supplies its ability gate.
+        for slot in 0..2 {
+            let idx = self.slot_party_index[slot];
+            if let Some(mon) = self.player_party.get_mut(idx) { mon.status = Some(self.player[slot].status); }
+        }
         let mut woke = false;
+        for mon in &mut self.player_party { woke |= crate::bag_use::wake_flute_party_mon(mon, &dex); }
+        for mon in &mut self.enemy_bench { crate::bag_use::wake_flute_party_mon(mon, &dex); }
         for side in [Side::Player, Side::Enemy] {
             for slot in 0..2 {
-                let soundproof = self.battler(side, slot).mon.ability.as_deref()
-                    == Some("SOUNDPROOF");
-                if soundproof {
-                    continue;
-                }
                 let b = self.battler_mut(side, slot);
-                if !matches!(b.status, StatusCondition::None) {
-                    woke = true;
+                let mut party_mon = b.outgoing_party_mon();
+                crate::bag_use::wake_flute_party_mon(&mut party_mon, &dex);
+                b.mon.status = party_mon.status;
+                if b.mon.ability.as_deref() != Some("SOUNDPROOF") {
+                    if matches!(b.status, StatusCondition::Sleep(_)) { b.status = StatusCondition::None; }
+                    b.nightmare = false;
                 }
-                b.status = StatusCondition::None;
-                b.nightmare = false;
             }
         }
-        for mon in self.player_party.iter_mut() {
-            if !matches!(mon.status, Some(StatusCondition::None) | None) {
-                woke = true;
-            }
-            mon.status = Some(StatusCondition::None);
-        }
-        if woke {
-            "The POKéMON hearing the FLUTE awoke!".to_string()
-        } else {
-            "Now, that's a catchy tune!".to_string()
-        }
+        if woke { "The POKéMON hearing the FLUTE awoke!".to_string() }
+        else { "Now, that's a catchy tune!".to_string() }
     }
 
     /// The item's party screen picked a member: apply it there
@@ -1845,6 +2558,10 @@ impl DoubleBattle {
     /// effect runs on the *party* copy, which is also what the live battler
     /// mirrors when the member is on the field).
     fn give_item_to_party(&mut self, dex: &Pokedex, name: &str, idx: usize) {
+        if self.bag.count(name) == 0 {
+            self.bench_msg = Some("It won't have any\neffect.".into());
+            return;
+        }
         let growth = firered_data::Growth::load();
         // An on-field member: the live battler holds the battle's own state
         // (HP, status and the PP its moves have spent) — sync the row the
@@ -1870,11 +2587,19 @@ impl DoubleBattle {
             return;
         }
         let before_hp = mon.hp;
-        let outcome = crate::bag_use::apply_item_to_pokemon(name, mon, &growth, dex);
+        let active = (0..2).find(|&slot| self.slot_party_index[slot] == idx);
+        let outcome = if let Some(slot) = active {
+            crate::bag_use::apply_item_to_battler(name, mon, &mut self.player[slot].confusion, self.player[slot].infatuated, &growth, dex)
+        } else {
+            crate::bag_use::apply_item_to_pokemon(name, mon, &growth, dex)
+        };
         match outcome {
-            crate::bag_use::ItemApplyOutcome::Used { message, consume, .. } => {
+            crate::bag_use::ItemApplyOutcome::Used { message, consume, sfx } => {
                 if consume && !self.bag.take(name) {
                     return;
+                }
+                if sfx == Some(crate::bag_use::ItemUseSfx::GlassFlute) {
+                    self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_GLASS_FLUTE));
                 }
                 let after_hp = self.player_party[idx].hp;
                 let nick = self.player_party[idx].display_name().to_string();
@@ -1892,13 +2617,18 @@ impl DoubleBattle {
                         )
                     };
                     let b = &mut self.player[active];
+                    if name == "RED_FLUTE" { b.infatuated = false; b.infatuated_by = None; }
                     b.mon.hp = hp;
                     b.mon.status = Some(status.clone());
                     b.status = status;
+                    if status.is_none() {
+                        b.toxic = 0;
+                        b.nightmare = false;
+                    }
                     // The battle reads the live copy's moves — an elixir's PP
                     // has to land there too.
-                    b.mon.moves = moves;
-                    b.mon.pp_ups = ups;
+                    b.restore_party_moves(&moves);
+                    if !b.transformed { b.mon.pp_ups = ups; }
                 }
                 self.refresh_move_info(dex);
                 // The party screen's own line: a healed HP bar names the mon
@@ -1962,8 +2692,8 @@ impl DoubleBattle {
                         let m = &self.player_party[idx];
                         (m.moves.clone(), m.pp_ups.clone())
                     };
-                    self.player[active].mon.moves = moves;
-                    self.player[active].mon.pp_ups = ups;
+                    self.player[active].restore_party_moves(&moves);
+                    if !self.player[active].transformed { self.player[active].mon.pp_ups = ups; }
                     self.refresh_move_info(dex);
                 }
                 self.set_bag_msg(message);
@@ -1984,7 +2714,25 @@ impl DoubleBattle {
 
     // ── turn resolution ──────────────────────────────────────────────────
 
+    fn focus_punch_setups(&mut self, dex: &Pokedex, actions: &[Action;4]) {
+        // Native battler ids: player left, foe left, player right, foe right.
+        for id in 0..4 {
+            let (side,slot)=battler_at(id);
+            let Some(action)=actions.iter().find(|a|a.side==side && a.slot==slot) else {continue;};
+            let actor=self.battler(side,slot);
+            if action.is_item || action.is_switch || action.move_name!="FOCUS_PUNCH" || !actor.alive()
+                || matches!(actor.status,StatusCondition::Sleep(_)) || actor.truant_slack
+                || self.all_moves_unusable(dex,side,slot) {continue;}
+            let name=self.prefixed_battler_name(side,slot);
+            self.focus_events.push((self.messages.len(), side, slot));
+            self.messages.push(format!("{name} is tightening\nits focus!"));
+        }
+    }
+
     fn resolve_turn(&mut self, dex: &Pokedex, chart: &TypeChart) {
+        // BattleBeginFirstTurn / BattleTurnPassed: one shared draw before AI,
+        // including turns where none of the four battlers holds a claw.
+        self.random_turn_number = self.rng.next(65536) as u16;
         // AI_TrySwitchOrUseItem runs first at action selection for each of
         // the foe's battlers (battle_ai_switch_items.c:358-400): a battler
         // that changes out spends the turn on `B_ACTION_SWITCH`, one that
@@ -2014,6 +2762,9 @@ impl DoubleBattle {
         let p0 = self.pending[0].take().expect("slot 0 action");
         let p1 = self.pending[1].take().expect("slot 1 action");
         let mut actions = [p0, p1, enemy0, enemy1];
+        for action in &mut actions {
+            if let Some(forced)=self.battler(action.side,action.slot).forced_action().cloned() {*action=forced;}
+        }
         // CHOICE BAND's read side (`CheckMoveLimitations`'s choice arm,
         // battle_util.c:397-399, and the menu's
         // `TrySetCantSelectMoveBattleScript` :345-350): the recorded move is
@@ -2022,7 +2773,8 @@ impl DoubleBattle {
         // because GetWhoStrikesFirst reads the chosen move (the ROM's menu
         // could never hand it another one). The port has no grey-out phase
         // (the single engine's口径, M1075 §2.9); a lock whose move left the
-        // moveset or ran out of PP lapses (`MOVEEND_CHOICE_MOVE`'s re-scan,
+        // moveset lapses; a PP-exhausted choice remains locked and falls
+        // back to STRUGGLE at selection (`MOVEEND_CHOICE_MOVE`'s re-scan,
         // battle_script_commands.c:4155-4161) and STRUGGLE stays STRUGGLE.
         for action in actions.iter_mut() {
             if action.is_switch || action.is_item || action.move_name == "STRUGGLE" {
@@ -2042,7 +2794,7 @@ impl DoubleBattle {
                 .mon
                 .moves
                 .iter()
-                .any(|(n, pp)| *n == locked && *pp > 0);
+                .any(|(n, _)| *n == locked);
             if band && usable {
                 action.move_name = locked;
             } else {
@@ -2050,54 +2802,24 @@ impl DoubleBattle {
             }
         }
 
-        // Turn order: priority desc, then speed desc, then a 50/50 coin
-        // (GetWhoStrikesFirst ends speed ties with `Random() & 1` — the
-        // coin here is drawn once per action per turn).
-        let jitter: [u32; 4] = [
-            self.rng.next(2),
-            self.rng.next(2),
-            self.rng.next(2),
-            self.rng.next(2),
-        ];
-        // QUICK_CLAW (`HOLD_EFFECT_QUICK_CLAW`, param 20): the holder gets to
-        // move first regardless of speed — GetWhoStrikesFirst folds the roll
-        // into the speed value (`speedBattler1 = UINT_MAX`, battle_main.c:
-        // 3447-3480). The singles engine's draw is mirrored: one `% 100 < 20`
-        // per holder per turn, taken in battler order.
-        let quick: [bool; 4] = [0, 1, 2, 3].map(|i| {
-            let (side, slot) = battler_at(i);
-            self.battler(side, slot).mon.held_item.as_deref() == Some("QUICK_CLAW")
-                && self.rng.next(100) < 20
-        });
-        let mut order: [usize; 4] = [0, 1, 2, 3];
-        order.sort_by_key(|&i| {
-            let a = &actions[i];
-            let speed = if quick[battler_index(a.side, a.slot)] {
-                u32::MAX
-            } else {
-                self.eff_speed(a.side, a.slot)
-            };
-            (
-                -i32::from(dex.move_(&a.move_name).map(|m| m.priority).unwrap_or(0)),
-                u32::MAX - speed,
-                u32::MAX - jitter[i],
-            )
-        });
+        for action in &mut actions {
+            if let Some(forced)=self.battler(action.side,action.slot).forced_action().cloned() {*action=forced;}
+        }
 
-        // The turn's action order, as battler indices, and the priority each
-        // action ran at: ENDTURN_ORDER rebuilds the order from these
-        // (battle_util.c:485-509 reads `gChosenMoveByBattler` again).
+        for (index,action) in actions.iter().enumerate() {
+            self.selected_move_slots[index]=self.battler(action.side,action.slot).mon.moves.iter()
+                .position(|m|m.0==action.move_name);
+        }
+
+        let order = self.action_order(dex, &actions);
         for (pos, &i) in order.iter().enumerate() {
             let a = &actions[i];
             self.last_order[pos] = battler_index(a.side, a.slot);
         }
-        for a in actions.iter() {
-            self.turn_priority[battler_index(a.side, a.slot)] =
-                dex.move_(&a.move_name).map(|m| m.priority).unwrap_or(0) as i32;
-        }
 
         // Per-turn flags reset at the start of resolution.
         for b in self.player.iter_mut().chain(self.enemy.iter_mut()) {
+            b.first_turn = b.first_turn.saturating_sub(1);
             b.helping_hand = false;
             // SNATCH/MAGIC_COAT armings are per-turn shields (mirror the
             // single-battle Protect phase clear, battle.rs:1868); IMPRISON
@@ -2106,6 +2828,8 @@ impl DoubleBattle {
             b.magic_coat = false;
             b.took_phys = 0;
             b.took_spec = 0;
+            b.physical_source = None;
+            b.special_source = None;
             // TurnValuesCleanUp(TRUE) clears the PROTECT/ENDURE flags at the
             // turn's end (battle_main.c:3630-3633); clearing them here, as
             // the turn opens, is the same thing from the action's point of
@@ -2116,24 +2840,124 @@ impl DoubleBattle {
             b.couldnt_move = false;
         }
 
-        // TRUANT flips its counter as the turn opens (battle_util.c:1868-1870);
-        // a battler that switched in this battle started at 1
-        // (battle_script_commands.c:5002-5005), so it loafs on its first turn
-        // and every other one after.
+        // A replacement made after the preceding residual pass is now ready
+        // for the new turn. Mid-turn faint replacements set this flag again.
         for b in self.player.iter_mut().chain(self.enemy.iter_mut()) {
-            if b.mon.ability.as_deref() == Some("TRUANT") {
-                b.truant_slack = !b.truant_slack;
-            }
+            b.truant_late_entry = false;
         }
 
+        self.focus_punch_setups(dex,&actions);
+        if !self.focus_events.is_empty() {
+            // CheckFocusPunch runs every preparation script before the first
+            // action: no PP, obedience/accuracy RNG, damage or residual pass yet.
+            self.pending_turn = Some(TurnContinuation { actions, order, next: 0 });
+        } else {
+            self.continue_turn(dex,chart,actions,order,0);
+        }
+    }
+
+    /// SetActionsAndBattlersTurnOrder: item/switch actions in native id
+    /// order, then move actions in native id order; pairwise swaps compare
+    /// only move actions. Speed ties draw a fresh Random() & 1 per pair.
+    fn action_order(&mut self, dex: &Pokedex, actions: &[Action; 4]) -> [usize; 4] {
+        for a in actions {
+            self.turn_priority[battler_index(a.side, a.slot)] = if a.is_item || a.is_switch {
+                0
+            } else {
+                dex.move_(&a.move_name).map(|m| i32::from(m.priority)).unwrap_or(0)
+            };
+        }
+        let native: [usize; 4] = std::array::from_fn(|id| actions.iter()
+            .position(|a| battler_index(a.side, a.slot) == id).expect("four battler actions"));
+        let mut order = native;
+        let mut pos = 0;
+        for special in [true, false] {
+            for &i in &native {
+                if (actions[i].is_item || actions[i].is_switch) == special {
+                    order[pos] = i;
+                    pos += 1;
+                }
+            }
+        }
+        for i in 0..3 {
+            for j in (i + 1)..4 {
+                let a = &actions[order[i]];
+                let b = &actions[order[j]];
+                if !a.is_item && !a.is_switch && !b.is_item && !b.is_switch
+                    && self.rival_strikes_first(battler_index(a.side, a.slot), battler_index(b.side, b.slot)) {
+                    order.swap(i, j);
+                }
+            }
+        }
+        order
+    }
+
+    fn turn_order_speed(&self, side: Side, slot: usize) -> u32 {
+        if self.battler(side, slot).mon.held_item.as_deref() == Some("QUICK_CLAW")
+            && u32::from(self.random_turn_number) < (0xFFFF * 20) / 100 {
+            u32::MAX
+        } else {
+            self.eff_speed(side, slot)
+        }
+    }
+
+    fn pause_turn_for_controllers(&mut self,dex:&Pokedex,actions:&[Action;4],order:[usize;4],next:usize)->bool {
+        let reward=self.learn_events.iter().any(|(_,event)|matches!(event,LearnEvent::Ask {..}|LearnEvent::Exp {..}|LearnEvent::Box {..}|LearnEvent::Award {..}));
+        // Live action controllers finish before the next action pays PP,
+        // spends Random or begins the residual pass.
+        if !reward && !(self.live_action_callbacks && !self.messages.is_empty()) {return false;}
+        self.pending_turn=Some(TurnContinuation {actions:actions.clone(),order,next});
+        self.refresh_move_info(dex);
+        true
+    }
+
+    fn continue_turn(&mut self,dex:&Pokedex,chart:&TypeChart,actions:[Action;4],order:[usize;4],start:usize) {
+        // After the EXP/learn controller returns, check the completed faint
+        // before allowing another selected action to run.
+        self.check_teams_lost();
         // gCurrentTurnActionNumber == gBattlersCount - 1: the battler that
         // moves last in the turn can never raise PROTECT
         // (battle_script_commands.c:6228-6229).
-        for (turn_pos, &i) in order.iter().enumerate() {
+        for (turn_pos, &i) in order.iter().enumerate().skip(start) {
+            if self.outcome.is_some() {break;}
             let mut action = actions[i].clone();
+            // HandleAction_UseMove reads the saved slot again; a lesson may
+            // have replaced its move after selection, without reordering it.
+            if !action.is_item && !action.is_switch && action.move_name!="STRUGGLE" {
+                let battler=self.battler(action.side,action.slot);
+                let locked=battler.charging || battler.rampage_left>0 || battler.bide_phase>0
+                    || battler.uproar>0 || battler.rollout_count>0 || battler.recharging;
+                if !locked {
+                    if let Some(name)=self.selected_move_slots[i].and_then(|pos|battler.mon.moves.get(pos)).map(|m|m.0.clone()) {
+                        if name!=action.move_name {
+                            action.move_name=name;
+                            if let Some(mv)=dex.move_(&action.move_name) {
+                                if mv.target_user || mv.target & firered_data::pokedex::TARGET_USER_OR_SELECTED!=0 {
+                                    action.target_side=action.side;action.target=action.slot;
+                                } else {
+                                    action.target_side=action.side.other();
+                                    let alive=self.alive_foes(action.side);
+                                    if mv.target==firered_data::pokedex::TARGET_SELECTED && !alive.is_empty() {
+                                        if let Some(lure)=self.followme[side_index(action.target_side)].filter(|slot|alive.contains(slot)) {
+                                            action.target=lure;
+                                        } else {
+                                            loop {
+                                                let id=self.rng.next(4) as usize;
+                                                let (side,slot)=battler_at(id);
+                                                if side==action.target_side && alive.contains(&slot) {action.target=slot;break;}
+                                            }
+                                        }
+                                    } else if let Some(slot)=alive.first() {action.target=*slot;}
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             self.turn_pos = turn_pos;
             self.turn_last = turn_pos == order.len() - 1;
-            // ENCORE forces the locked move while the encore lasts.
+            // noValidMoves overrides Encore; an item/switch has no move.
+            if !action.is_item && !action.is_switch && action.move_name!="STRUGGLE" {
             if let Some((mv_name, _turns)) =
                 self.battler(action.side, action.slot).encored.clone()
             {
@@ -2147,48 +2971,21 @@ impl DoubleBattle {
                     action.move_name = mv_name;
                 }
             }
-            // BIDE release: strikes the first living foe for double the
-            // stored damage; a counter that never filled goes to
-            // `BattleScript_BideNoEnergyToAttack` instead
-            // (src/battle_util.c:1497-1507 → data/battle_scripts_1.s:3275-3281,
-            // whose `goto BattleScript_ButItFailed` is the "But it failed!"
-            // line — no damage at all).
-            if self
-                .battler(action.side, action.slot)
-                .bide_phase
-                == 3
-            {
-                let stored = self.battler(action.side, action.slot).bide_stored;
-                let name = self
-                    .battler(action.side, action.slot)
-                    .mon
-                    .display_name()
-                    .to_string();
-                let foes = self.alive_foes(action.side);
-                {
-                    let b2 = self.battler_mut(action.side, action.slot);
-                    b2.bide_phase = 0;
-                    b2.bide_stored = 0;
-                }
-                self.messages
-                    .push(format!("{name} unleashed its energy!"));
-                if stored == 0 {
-                    self.messages.push("But it failed!".into());
-                    continue;
-                }
-                let dmg = stored * 2;
-                if let Some(&t) = foes.first() {
-                    let d = self.battler_mut(action.side.other(), t);
-                    d.mon.hp = d.mon.hp.saturating_sub(dmg.min(u16::MAX as u32) as u16);
-                }
-                self.faint_pass(dex);
-                if self.outcome.is_some() {
+            }
+            if action.is_item {
+                if action.side == Side::Player && action.move_name == "POKE_FLUTE" {
+                    // Let preceding controllers/messages return before this
+                    // script's sweep, rather than hiding them under its page.
+                    if !self.messages.is_empty() {
+                        self.pending_turn = Some(TurnContinuation { actions: actions.clone(), order, next: turn_pos });
+                        return;
+                    }
+                    let woke = self.play_poke_flute().contains("awoke");
+                    self.flute_script = Some(crate::poke_flute::PokeFluteScript::new(&self.player_name, woke, self.text_speed));
+                    self.messages.push(self.flute_script.as_ref().unwrap().text().to_string());
+                    self.pending_turn = Some(TurnContinuation { actions: actions.clone(), order, next: turn_pos + 1 });
                     return;
                 }
-                continue;
-            }
-
-            if action.is_item {
                 // HandleAction_UseItem (battle_main.c:4150-4227): the foe's
                 // item applies *here*, at its turn-order slot, through
                 // `gBattlescriptsForUsingItem` (:36-42) → `useitemonopponent`
@@ -2203,6 +3000,7 @@ impl DoubleBattle {
                         .unwrap_or(crate::battle::AiItemType::NotRecognizable);
                     self.apply_enemy_item(action.slot, &name, kind, flags);
                     self.faint_pass(dex);
+                    if self.pause_turn_for_controllers(dex,&actions,order,turn_pos+1) {return;}
                     if self.outcome.is_some() {
                         return;
                     }
@@ -2223,13 +3021,13 @@ impl DoubleBattle {
                     let idx = action.target;
                     let mon = self.player_party[idx].clone();
                     let name = mon.display_name().to_string();
-                    self.player[action.slot] = DoubleBattler::new(mon);
+                    self.install_battler(Side::Player,action.slot,DoubleBattler::switch_in(mon),false);
                     self.slot_party_index[action.slot] = idx;
                     self.mark_sent_in(idx);
                     self.messages.push(format!("Come back, {old}!"));
                     self.messages.push(format!("Go, {name}!"));
                     self.spikes_bill_chain(Side::Player, action.slot, dex);
-                    self.entry_intimidate(Side::Player, action.slot);
+                    self.entry_abilities(Side::Player, action.slot);
                     self.show_switch_tray(Side::Player);
                 } else if action.side == Side::Enemy && !self.enemy[action.slot].fainted {
                     // The foe's own B_ACTION_SWITCH (AI_TrySwitchOrUseItem,
@@ -2241,14 +3039,10 @@ impl DoubleBattle {
                     let slot = action.slot;
                     let old = self.enemy[slot].mon.display_name().to_string();
                     let idx = action.target;
-                    let outgoing = std::mem::replace(
-                        &mut self.enemy[slot].mon,
-                        self.enemy_bench[idx].clone(),
-                    );
-                    self.enemy_bench[idx] = outgoing;
-                    let mon = self.enemy[slot].mon.clone();
+                    let mon = self.enemy_bench[idx].clone();
+                    self.enemy_bench[idx] = self.enemy[slot].outgoing_party_mon();
                     let name = mon.display_name().to_string();
-                    self.enemy[slot] = DoubleBattler::new(mon);
+                    self.install_battler(Side::Enemy,slot,DoubleBattler::switch_in(mon),false);
                     // sText_Trainer1WithdrewPkmn / sText_Trainer1SentOutPkmn
                     // (battle_message.c:410/391 — STRINGID_RETURNMON and
                     // STRINGID_SWITCHINMON's opponent-side rows).
@@ -2258,101 +3052,26 @@ impl DoubleBattle {
                         .push(format!("{} sent out {name}!", self.trainer_name));
                     self.spikes_bill_chain(Side::Enemy, slot, dex);
                     self.entry_abilities(Side::Enemy, slot);
-                    self.entry_intimidate(Side::Enemy, slot);
                     self.show_switch_tray(Side::Enemy);
                 }
+                if self.pause_turn_for_controllers(dex,&actions,order,turn_pos+1) {return;}
                 continue;
             }
             if !self.battler(action.side, action.slot).alive() {
                 continue;
             }
-            // BIDE: two biding turns absorb damage, then release ×2.
-            {
-                let bp = self
-                    .battler(action.side, action.slot)
-                    .bide_phase;
-                let name = self
-                    .battler(action.side, action.slot)
-                    .mon
-                    .display_name()
-                    .to_string();
-                if bp == 1 {
-                    let b2 = self.battler_mut(action.side, action.slot);
-                    b2.bide_phase = 2;
-                    self.messages
-                        .push(format!("{name} is biding its time!"));
-                    continue;
-                }
-                if bp == 2 {
-                    let b2 = self.battler_mut(action.side, action.slot);
-                    b2.bide_phase = 3;
-                    self.messages
-                        .push(format!("{name} is biding its time!"));
-                    continue;
+            if action.move_name=="STRUGGLE" {
+                if let Some(target)=self.struggle_execution_target(action.side) {
+                    action.target=target;action.target_side=action.side.other();
                 }
             }
-
-            // ATTRACT: 50% of turns the infatuated mon can't act.
-            if let Some(infatuated) = (|| {
-                let b = self.battler(action.side, action.slot);
-                if b.infatuated {
-                    Some(b.mon.display_name().to_string())
-                } else {
-                    None
-                }
-            })() {
-                if self.rng.next(100) < 50 {
-                    self.messages
-                        .push(format!("{infatuated} is in love with its foe!"));
-                    continue;
-                }
-            }
-
-            // Recharge (Hyper Beam class) and FLINCH consume the turn.
-            let recharging = self
-                .battler(action.side, action.slot)
-                .recharging;
-            if recharging {
-                let name = self.battler(action.side, action.slot).mon.display_name().to_string();
-                self.messages.push(format!("{name} must recharge!"));
-                let b = self.battler_mut(action.side, action.slot);
-                b.recharging = false;
-                b.couldnt_move = true;
-                continue;
-            }
-            let flinched = self.battler(action.side, action.slot).flinched;
-            if flinched {
-                let name = self.battler(action.side, action.slot).mon.display_name().to_string();
-                self.messages.push(format!("{name} flinched!"));
-                let b = self.battler_mut(action.side, action.slot);
-                b.flinched = false;
-                b.couldnt_move = true;
-                continue;
-            }
-            // CANCELLER_TRUANT (battle_util.c:1338-1345): a slacking
-            // TRUANT holder loses the whole turn.
-            if self.battler(action.side, action.slot).truant_slack
-                && self.battler(action.side, action.slot).mon.ability.as_deref()
-                    == Some("TRUANT")
-            {
-                let name = self
-                    .battler(action.side, action.slot)
-                    .mon
-                    .display_name()
-                    .to_string();
-                self.messages.push(format!("{name} is loafing around!"));
-                // HITMARKER_UNABLE_TO_USE_MOVE: ENDTURN_UPROAR / THRASH read it.
-                self.battler_mut(action.side, action.slot).couldnt_move = true;
-                self.faint_pass(dex);
-                continue;
-            }
-            if self.immobile(&action) {
-                // A full-turn immobility is HITMARKER_UNABLE_TO_USE_MOVE too.
-                self.battler_mut(action.side, action.slot).couldnt_move = true;
-            } else {
-                self.execute_action(dex, chart, &action);
+            self.execute_action(dex, chart, &action);
+            if self.live_strike.is_some() {
+                self.pending_turn=Some(TurnContinuation {actions:actions.clone(),order,next:turn_pos+1});
+                self.refresh_move_info(dex);return;
             }
             self.faint_pass(dex);
+            if self.pause_turn_for_controllers(dex,&actions,order,turn_pos+1) {return;}
             if self.outcome.is_some() {
                 break;
             }
@@ -2360,9 +3079,10 @@ impl DoubleBattle {
         if self.outcome.is_none() {
             self.residual(dex);
             self.faint_pass(dex);
+            self.replace_fainted(dex);
             self.turn += 1;
             if !self.any_player_alive() {
-                self.outcome = Some(BattleOutcome::Lost);
+                self.outcome = Some(if self.any_enemy_alive() { BattleOutcome::Lost } else { BattleOutcome::Drew });
                 self.messages.extend(self.loss_pages());
             } else if !self.any_enemy_alive() {
                 self.outcome = Some(BattleOutcome::Won);
@@ -2377,79 +3097,255 @@ impl DoubleBattle {
         self.followme = [None, None];
     }
 
-    /// Full-turn immobility: sleep counts down, paralysis skips 25%,
-    /// confusion 50% self-hit (Gen3 40-power typeless blow).
-    /// Returns true when the action is lost.
-    fn immobile(&mut self, action: &Action) -> bool {
-        let confused = self
-            .battler(action.side, action.slot)
-            .confusion
-            > 0;
-        let confused_hit = confused && self.rng.next(100) < 50;
+    /// The primary gate precedes Truant, recharge, flinch and Bide.
+    fn immobile(&mut self, action: &Action, dex: &Pokedex) -> bool {
+        use abilities::PrimaryNotice as N;
+        let b = self.battler(action.side, action.slot);
+        let name = if action.side == Side::Enemy { format!("Foe {}", b.mon.display_name()) }
+            else { b.mon.display_name().to_string() };
+        let uproar = self.player.iter().chain(self.enemy.iter()).any(|b| b.uproar > 0);
+        let thaw_hit = dex.move_(&action.move_name).is_some_and(|m| m.effect == "EFFECT_THAW_HIT");
+        let (status, ability) = (b.status, b.mon.ability.clone());
+        let gate = abilities::primary_action_gate(status, ability.as_deref(), &action.move_name,
+            thaw_hit, uproar, |bound| self.rng.next(bound));
         let b = self.battler_mut(action.side, action.slot);
-        let name = b.mon.display_name().to_string();
-        if confused {
-            b.confusion -= 1;
-            if confused_hit {
-                let (atk, def, level) = (b.mon.attack, b.mon.defense, b.mon.level);
-                let level_term = 2 * level as u32 / 5 + 2;
-                let mut dmg = (atk.max(1) as u32) * 40 * level_term / (def.max(1) as u32) / 50;
-                if dmg == 0 {
-                    dmg = 1;
-                }
-                b.mon.hp = b.mon.hp.saturating_sub(dmg as u16);
-                self.messages.push(format!("{name} is confused!"));
-                self.messages
-                    .push("It hurt itself in its confusion!".into());
-                return true;
-            }
-            self.messages.push(format!("{name} is confused!"));
-            return false;
+        b.status = gate.status;
+        if matches!(gate.notice, N::WokeUp | N::UproarWake) { b.nightmare = false; }
+        if gate.blocked && gate.notice != N::Frozen { b.couldnt_move = true; }
+        match gate.notice {
+            N::None => {},
+            N::Asleep => self.messages.push(format!("{name} is fast asleep!")),
+            N::Frozen => self.messages.push(format!("{name} is frozen solid!")),
+            N::WokeUp => self.messages.push(format!("{name} woke up!")),
+            N::UproarWake => self.messages.push(format!("{name} woke up\nin the UPROAR!")),
+            N::Defrosted => self.messages.push(format!("{name} was\ndefrosted!")),
         }
-        match b.status.clone() {
-            StatusCondition::Sleep(n) => {
-                // EARLY_BIRD burns two sleep turns per round
-                // (battle_util.c:1281).
-                match abilities::sleep_tick_ability(b.mon.ability.as_deref(), n) {
-                    Some(left) => {
-                        b.status = StatusCondition::Sleep(left);
-                        self.messages.push(format!("{name} is fast asleep!"));
-                        // SNORE and SLEEP_TALK are the two moves a sleeper may
-                        // still use (battle_util.c:1290-1296, and the
-                        // `IgnoresWhileAsleep` script at :3181-3185) — the
-                        // turn is not lost for them.
-                        if action.move_name == "SNORE" || action.move_name == "SLEEP_TALK" {
-                            return false;
-                        }
-                        true
+        gate.blocked
+    }
+
+    fn bide_gate(&mut self, dex: &Pokedex, chart: &TypeChart, action: &Action) -> bool {
+        let b = self.battler(action.side, action.slot);
+        let phase = b.bide_phase;
+        if phase == 0 { return false; }
+        let name = b.mon.display_name().to_string();
+        let stored = b.bide_stored;
+        let source=b.bide_source;
+        if phase < 3 {
+            self.battler_mut(action.side, action.slot).bide_phase += 1;
+            self.messages.push(format!("{name} is biding its time!"));
+        } else {
+            let b = self.battler_mut(action.side, action.slot);
+            b.bide_phase = 0; b.bide_stored = 0; b.bide_source=None; b.locked_action=None;
+            self.messages.push(format!("{name} unleashed its energy!"));
+            if stored == 0 { self.messages.push("But it failed!".into()); }
+            else {
+                let target=source.filter(|&(side,slot)|self.battler(side,slot).alive()).or_else(|| {
+                    let foes=self.alive_foes(action.side);
+                    if foes.is_empty() {return None;}
+                    if let Some(slot)=self.followme[side_index(action.side.other())].filter(|slot|foes.contains(slot)) {
+                        return Some((action.side.other(),slot));
                     }
-                    None => {
-                        b.status = StatusCondition::None;
-                        self.messages.push(format!("{name} woke up!"));
-                        false
+                    loop {
+                        let (side,slot)=battler_at(self.rng.next(4) as usize);
+                        if side!=action.side && self.battler(side,slot).alive() {return Some((side,slot));}
                     }
-                }
+                });
+                if let Some((side,slot))=target {
+                    if let Some(mv)=dex.move_("BIDE") {
+                        self.strike_with_fixed_damage(dex,chart,action,side,slot,mv,false,
+                            Some(stored.saturating_mul(2).min(u16::MAX as u32) as u16));
+                    }
+                } else {self.messages.push("But it failed!".into());}
             }
-            StatusCondition::Paralysis => {
-                if self.rng.next(100) < 25 {
-                    self.messages
-                        .push(format!("{name} is paralyzed! It can't move!"));
-                    true
-                } else {
-                    false
-                }
-            }
-            _ => false,
+        }
+        true
+    }
+
+    fn cancel_multi_turn(&mut self, side: Side, slot: usize) {
+        let b = self.battler_mut(side, slot);
+        b.charging = false; b.locked_action=None; b.rampage_left = 0; b.uproar = 0;
+        b.bide_phase = 0; b.bide_stored = 0; b.bide_source=None; b.rollout_count = 0; b.fury_count = 0;
+    }
+
+    fn self_hit(&mut self, action: &Action) {
+        use firered_data::obedience::{self_hit_damage, adjust_self_hit, SelfHitSurvival};
+        let b = self.battler(action.side, action.slot);
+        let base = self_hit_damage(&b.mon, b.stages, b.status,
+            if action.side == Side::Player { self.badges } else { Default::default() }, &action.move_name);
+        let hp = b.mon.hp;
+        let band = b.mon.held_item.as_deref() == Some("FOCUS_BAND");
+        let (endure, sub) = (b.endured, b.sub_hp > 0);
+        let name = if action.side == Side::Player { b.mon.display_name().to_string() }
+            else { format!("Foe {}", b.mon.display_name()) };
+        let (damage, survival) = adjust_self_hit(base, hp, band, endure, sub, |bound| self.rng.next(bound));
+        let b = self.battler_mut(action.side, action.slot);
+        b.mon.hp = hp.saturating_sub(damage); b.couldnt_move = true;
+        self.cancel_multi_turn(action.side, action.slot);
+        self.messages.push("It hurt itself in its\nconfusion!".into());
+        match survival {
+            SelfHitSurvival::None => {},
+            SelfHitSurvival::Endure => self.messages.push(format!("{name} endured the hit!")),
+            SelfHitSurvival::FocusBand => self.messages.push(format!("{name} hung on using\nits FOCUS BAND!")),
         }
     }
 
+    fn late_immobile(&mut self, action: &Action) -> bool {
+        use firered_data::obedience::{tick_confusion, ConfusionAction};
+        let mut turns = self.battler(action.side, action.slot).confusion;
+        if turns > 0 {
+            let outcome = tick_confusion(&mut turns, |bound| self.rng.next(bound));
+            self.battler_mut(action.side, action.slot).confusion = turns;
+            let name = self.battler(action.side, action.slot).mon.display_name().to_string();
+            if outcome == ConfusionAction::Clear {
+                self.messages.push(format!("{name} snapped out of its confusion!"));
+            } else {
+                self.messages.push(format!("{name} is confused!"));
+                if outcome == ConfusionAction::SelfHit { self.self_hit(action); return true; }
+            }
+        }
+        if self.battler(action.side, action.slot).status == StatusCondition::Paralysis && self.rng.next(4) == 0 {
+            let b = self.battler_mut(action.side, action.slot);
+            b.couldnt_move = true;
+            let name = b.mon.display_name().to_string();
+            self.messages.push(format!("{name} is paralyzed! It can't move!"));
+            // FRLG omits the C canceller call but its paralysis script still
+            // executes cancelmultiturnmoves before MoveEnd restores visibility.
+            self.cancel_multi_turn(action.side,action.slot);
+            return true;
+        }
+        if self.battler(action.side, action.slot).infatuated && self.rng.next(2) == 0 {
+            let b = self.battler_mut(action.side, action.slot);
+            b.couldnt_move = true;
+            let name = b.mon.display_name().to_string();
+            self.cancel_multi_turn(action.side, action.slot);
+            self.messages.push(format!("{name} is in love with its foe!"));
+            return true;
+        }
+        false
+    }
+
+    fn counter_target(&self, action: &Action) -> Option<(Side, usize)> {
+        let b = self.battler(action.side, action.slot);
+        let (damage, source) = if action.move_name == "MIRROR_COAT" {
+            (b.took_spec, b.special_source)
+        } else { (b.took_phys, b.physical_source) };
+        let (side, slot) = source?;
+        if damage == 0 || side == action.side || !self.battler(side, slot).alive() { return None; }
+        let target = self.followme[side_index(side)]
+            .filter(|&slot| self.battler(side, slot).alive()).unwrap_or(slot);
+        Some((side, target))
+    }
+
+    fn spend_move_pp(&mut self, dex: &Pokedex, action: &Action) {
+        let mv_target = dex.move_(&action.move_name).map(|m| m.target).unwrap_or(0);
+        let pp_cost = {
+            let foes = action.side.other();
+            let counted: Vec<&DoubleBattler> = match abilities::pressure_scope(mv_target) {
+                abilities::PressureScope::Field => (0..4)
+                    .map(|i| {
+                        let (side, slot) = if i < 2 {
+                            (Side::Player, i)
+                        } else {
+                            (Side::Enemy, i - 2)
+                        };
+                        (side, slot)
+                    })
+                    .filter(|&(side, slot)| {
+                        side != action.side || slot != action.slot
+                    })
+                    .map(|(side, slot)| self.battler(side, slot))
+                    .collect(),
+                abilities::PressureScope::OtherSide => {
+                    (0..2).map(|slot| self.battler(foes, slot)).collect()
+                }
+                // The default branch reads gBattlerTarget alone; the
+                // FOLLOW_ME redirection that may move it happens before
+                // this in the ROM, so the picked slot is the close one —
+                // the cursor's own side included (a partner aimed at).
+                abilities::PressureScope::Target => {
+                    let (tside, tslot) = action.target_battler();
+                    let tslot = tslot.min(1);
+                    if tside == action.side && tslot == action.slot { vec![] }
+                    else { vec![self.battler(tside, tslot)] }
+                }
+            };
+            let abilities: Vec<Option<&str>> =
+                counted.iter().map(|b| b.mon.ability.as_deref()).collect();
+            if matches!(action.move_name.as_str(), "COUNTER" | "MIRROR_COAT")
+                && self.counter_target(action).is_none() { 1 }
+            else { abilities::pressure_pp_cost(&abilities) }
+        };
+        let b = self.battler_mut(action.side, action.slot);
+        if let Some(index) = b.mon.moves.iter().position(|(n, pp)| n == &action.move_name && *pp > 0) {
+            b.mon.moves[index].1 = b.mon.moves[index].1.saturating_sub(pp_cost);
+            if !b.transformed {
+                if let Some(entry) = b.party_moves.get_mut(index) {
+                    if entry.0 == action.move_name { entry.1 = b.mon.moves[index].1; }
+                }
+            }
+        }
+    }
+
+    fn soundproof_blocks(&self, side: Side, slot: usize, move_name: &str) -> bool {
+        crate::battle::is_sound_move(move_name)
+            && self.battler(side, slot).mon.ability.as_deref() == Some("SOUNDPROOF")
+    }
+
+    fn record_attack_string(&mut self, action: &Action) {
+        self.battler_mut(action.side, action.slot).last_printed_move = Some(action.move_name.clone());
+    }
+
+    fn soundproof_message(&mut self, side: Side, slot: usize, move_name: &str) {
+        let mon = &self.battler(side, slot).mon;
+        let name = if side == Side::Enemy { format!("Foe {}", mon.display_name()) }
+            else { mon.display_name().to_string() };
+        self.messages.push(format!("{name}'s SOUNDPROOF\nblocks {}!", crate::battle::move_label(move_name)));
+    }
+
+    /// The first target's blocked script still reaches MOVEEND_NEXT_TARGET.
+    /// It spends PP once; a second live target gets its own canceller and,
+    /// if unblocked, the obedience check skipped by the first target.
+    fn first_soundproof_gate(&mut self, dex: &Pokedex, action: &Action,
+        multi: bool, printed: bool) -> (Option<(Side, usize)>, bool) {
+        let Some(mv) = dex.move_(&action.move_name) else { return (None, false); };
+        if !crate::battle::is_sound_move(&action.move_name) { return (None, false); }
+        let both = mv.target == firered_data::pokedex::TARGET_BOTH;
+        let targets: Vec<(Side, usize)> = if both {
+            self.alive_foes(action.side).into_iter().map(|s| (action.side.other(), s)).collect()
+        } else {
+            let target = self.pick_target(action, mv);
+            self.obedience_random_target = target;
+            target.into_iter().collect()
+        };
+        let Some(&(side, slot)) = targets.first() else { return (None, false); };
+        if !self.soundproof_blocks(side, slot, &action.move_name) { return (None, false); }
+        if !printed {
+            let mon = &self.battler(action.side, action.slot).mon;
+            let actor = if action.side == Side::Enemy { format!("Foe {}", mon.display_name()) }
+                else { mon.display_name().to_string() };
+            self.record_attack_string(action);
+            self.messages.push(format!("{actor} used {}!", crate::battle::move_label(&action.move_name)));
+            if !multi { self.spend_move_pp(dex, action); }
+        }
+        if !printed { self.battler_mut(action.side, action.slot).last_move = None; }
+        self.soundproof_message(side, slot, &action.move_name);
+        if let Some(&(second_side, second_slot)) = targets.get(1) {
+            if !self.soundproof_blocks(second_side, second_slot, &action.move_name) {
+                return (Some((side, slot)), false);
+            }
+            self.soundproof_message(second_side, second_slot, &action.move_name);
+        }
+        (Some((side, slot)), true)
+    }
+
     fn execute_action(&mut self, dex: &Pokedex, chart: &TypeChart, action: &Action) {
-        self.execute_action_inner(dex, chart, action, false)
+        self.execute_action_inner(dex, chart, action, false);
+        self.rampage_pp_allowed = false;
     }
 
     /// `rebound` = the bounce/steal re-execution channel (M352): the move
     /// was already cancelled once by SNATCH/MAGIC_COAT, so the re-run
-    /// skips the atkCanceller gates, spends no PP, pushes no "used"
+    /// skips the mobility/obedience gates, rechecks Soundproof, spends no PP, pushes no "used"
     /// line and touches no last_move (decomp
     /// BattleScript_MagicCoatBounce / BattleScript_SnatchedMove go
     /// straight to the move effect).
@@ -2460,6 +3356,28 @@ impl DoubleBattle {
         action: &Action,
         rebound: bool,
     ) {
+        self.execute_action_checked(dex, chart, action, rebound, false);
+    }
+
+    fn execute_action_checked(
+        &mut self, dex: &Pokedex, chart: &TypeChart, action: &Action,
+        rebound: bool, obedience_checked: bool,
+    ) {
+        self.obedience_random_target = None;
+        if !rebound && !obedience_checked {self.current_move_obeyed=true;}
+        self.rampage_pp_allowed = !rebound;
+        let mut actual_action = action.clone();
+        if !rebound {
+            if let Some(forced)=self.battler(action.side,action.slot).forced_action().cloned() {actual_action=forced;}
+        }
+        let mut disobedient_move = false;
+        let mut first_script_printed = false;
+        let mut skipped_first_target = None;
+        let mut skipped_first_move = String::new();
+        let action = &mut actual_action;
+        if !rebound && !obedience_checked && self.battler(action.side, action.slot).bide_phase > 0 {
+            action.move_name = "BIDE".into();
+        }
         // `{B_ATK_NAME_WITH_PREFIX}` (src/battle_message.c:1951/1807-1813):
         // a doubles session always has a trainer on the far side — wild
         // doubles do not exist in FIRE RED — so the foe's name wears "Foe ".
@@ -2470,7 +3388,30 @@ impl DoubleBattle {
             ),
             Side::Player => self.battler(action.side, action.slot).mon.display_name().to_string(),
         };
+        if rebound {
+            let (blocked, all_blocked) = self.first_soundproof_gate(dex, &action, true, true);
+            if all_blocked { return; }
+            skipped_first_target = blocked;
+            skipped_first_move = action.move_name.clone();
+        }
         if !rebound {
+            if !obedience_checked {
+                if self.immobile(action, dex) { return; }
+                let b = self.battler(action.side, action.slot);
+                let reason = if b.mon.ability.as_deref() == Some("TRUANT") && b.truant_slack {
+                    Some("is loafing around!")
+                } else if b.recharging { Some("must recharge!") }
+                else if b.flinched { Some("flinched!") } else { None };
+                if let Some(reason) = reason {
+                    let b = self.battler_mut(action.side, action.slot);
+                    if reason == "must recharge!" { b.recharging = false; }
+                    if reason == "flinched!" { b.flinched = false; }
+                    b.couldnt_move = true;
+                    self.cancel_multi_turn(action.side, action.slot);
+                    self.messages.push(format!("{actor_name} {reason}"));
+                    return;
+                }
+            }
             // Volatile move gates (decomp atkCanceller, battle_util.c:317+): a
             // DISABLE-locked move, status moves under TAUNT, and repeats under
             // TORMENT fail before spending PP and leave gLastMoves untouched.
@@ -2485,6 +3426,8 @@ impl DoubleBattle {
             };
             if let Some((m, _)) = &locked {
                 if *m == action.move_name {
+                    self.cancel_multi_turn(action.side, action.slot);
+                    self.battler_mut(action.side, action.slot).couldnt_move = true;
                     self.messages
                         .push(format!(
                             "{actor_name}'s {} is disabled!",
@@ -2498,6 +3441,8 @@ impl DoubleBattle {
                 .map(|m| m.power == 0)
                 .unwrap_or(false);
             if taunted > 0 && status_move {
+                self.cancel_multi_turn(action.side, action.slot);
+                    self.battler_mut(action.side, action.slot).couldnt_move = true;
                 self.messages.push(format!(
                     "{actor_name} can't use {} after the TAUNT!",
                     action.move_name
@@ -2520,11 +3465,144 @@ impl DoubleBattle {
                 foe.imprison && foe.mon.moves.iter().any(|(n, _)| *n == action.move_name)
             });
             if sealed {
+                self.cancel_multi_turn(action.side, action.slot);
+                    self.battler_mut(action.side, action.slot).couldnt_move = true;
                 self.messages.push(format!(
                     "{actor_name} can't use the sealed {}!",
                     action.move_name
                 ));
                 return;
+            }
+            if !obedience_checked && self.late_immobile(&action) { return; }
+            if !obedience_checked && self.bide_gate(dex,chart,&action) { return; }
+            let b = self.battler(action.side, action.slot);
+            if b.status == StatusCondition::Freeze && dex.move_(&action.move_name).is_some_and(|m| m.effect == "EFFECT_THAW_HIT") {
+                self.battler_mut(action.side, action.slot).status = StatusCondition::None;
+                self.messages.push(format!("{actor_name} was\ndefrosted by {}!", crate::battle::move_label(&action.move_name)));
+            }
+            let locked_multi = {
+                let b = self.battler(action.side, action.slot);
+                b.charging || b.rampage_left > 0 || b.bide_phase > 0 || b.uproar > 0
+                    || b.rollout_count > 0
+            };
+            let (blocked, all_blocked) = self.first_soundproof_gate(dex, &action, locked_multi, false);
+            if all_blocked { return; }
+            if blocked.is_some() {
+                skipped_first_target = blocked;
+                skipped_first_move = action.move_name.clone();
+                first_script_printed = true;
+            }
+            if !first_script_printed && !locked_multi && action.move_name != "STRUGGLE"
+                && self.battler(action.side, action.slot).mon.moves.iter()
+                    .find(|(n, _)| n == &action.move_name).is_some_and(|(_, pp)| *pp == 0)
+            {
+                self.record_attack_string(action);
+                self.messages.push(format!("{actor_name} used {}!", crate::battle::move_label(&action.move_name)));
+                self.messages.push("But there was no PP left for the move!".into());
+                // NoPPForMove also goes through MOVEEND_NEXT_TARGET. The
+                // partner's script has NO_ATTACKSTRING and may proceed with
+                // zero PP, or stop at its own Soundproof gate.
+                let targets = self.alive_foes(action.side);
+                let both = dex.move_(&action.move_name).is_some_and(|m| m.target == firered_data::pokedex::TARGET_BOTH);
+                if !both || targets.len() < 2 { return; }
+                skipped_first_target = Some((action.side.other(), targets[0]));
+                skipped_first_move = action.move_name.clone();
+                first_script_printed = true;
+                if self.soundproof_blocks(action.side.other(), targets[1], &action.move_name) {
+                    self.soundproof_message(action.side.other(), targets[1], &action.move_name);
+                    self.battler_mut(action.side, action.slot).last_move = None;
+                    return;
+                }
+            }
+            if action.side == Side::Player && !locked_multi && !obedience_checked {
+                use firered_data::obedience::{Check, Decision, decide, loaf_message};
+                let b = self.battler(action.side, action.slot);
+                let mut forbidden = 15u8;
+                for (slot, (name, pp)) in b.mon.moves.iter().take(4).enumerate() {
+                    let barred = name == &action.move_name || *pp == 0
+                        || b.disabled.as_ref().is_some_and(|(n, _)| n == name)
+                        || (b.tormented && b.last_move.as_ref() == Some(name))
+                        || (b.taunted > 0 && dex.move_(name).is_some_and(|m| m.power == 0))
+                        || (0..2).any(|s| { let foe = self.battler(Side::Enemy, s);
+                            foe.imprison && foe.mon.moves.iter().any(|(n, _)| n == name) })
+                        || b.encored.as_ref().is_some_and(|(n, _)| n != name)
+                        || (b.mon.held_item.as_deref() == Some("CHOICE_BAND")
+                            && b.choiced.as_ref().is_some_and(|n| n != name));
+                    if !barred { forbidden &= !(1 << slot); }
+                }
+                let can_nap = matches!(b.status, StatusCondition::None | StatusCondition::Confusion(_))
+                    && !matches!(b.mon.ability.as_deref(), Some("VITAL_SPIRIT" | "INSOMNIA"))
+                    && self.player.iter().chain(self.enemy.iter()).all(|b| b.uproar == 0);
+                let level = b.mon.level;
+                let limit = self.obedience.limit(&b.mon);
+                let asleep = matches!(b.status, StatusCondition::Sleep(_));
+                let decision = decide(Check { level, limit, move_name: &action.move_name,
+                    forbidden, asleep, can_nap }, |bound| self.rng.next(bound));
+                match decision {
+                    Decision::Obey => {},
+                    Decision::RandomMove(slot) => {
+                        self.current_move_obeyed=false;
+                        self.obedience_random_target = None;
+                        action.move_name = self.battler(action.side, action.slot).mon.moves[slot].0.clone();
+                        let mv = dex.move_(&action.move_name).expect("legal move");
+                        action.target_side = Side::Enemy;
+                        action.target = 0;
+                        if mv.target == firered_data::pokedex::TARGET_SELECTED {
+                            if let Some(lure) = self.followme[side_index(Side::Enemy)]
+                                .filter(|&s| self.enemy[s].alive()) {
+                                action.target = lure;
+                            } else {
+                                loop {
+                                    let id = self.rng.next(4) as usize;
+                                    if id & 1 != 0 && self.enemy[id / 2].alive() {
+                                        action.target = id / 2; break;
+                                    }
+                                }
+                            }
+                        } else if mv.target & firered_data::pokedex::TARGET_RANDOM != 0 {
+                            action.target = if let Some(lure) = self.followme[side_index(Side::Enemy)]
+                                .filter(|&s| self.enemy[s].alive()) { lure }
+                            else {
+                                let picked = if self.rng.next(2) != 0 { 0 } else { 1 };
+                                if self.enemy[picked].alive() { picked } else { picked ^ 1 }
+                            };
+                            self.obedience_random_target = Some((Side::Enemy, action.target));
+                        } else if mv.target_user
+                            || mv.target & firered_data::pokedex::TARGET_USER_OR_SELECTED != 0 {
+                            action.target_side = Side::Player;
+                            action.target = action.slot;
+                        }
+                        disobedient_move = true;
+                        self.messages.push(format!("{actor_name} ignored\norders!"));
+                    },
+                    Decision::IgnoreAsleep => {
+                        self.messages.push(format!("{actor_name} ignored\norders while asleep!"));
+                        return;
+                    },
+                    Decision::Nap => {
+                        let sleep = (2 + self.rng.next(4)) as u8;
+                        self.battler_mut(action.side, action.slot).status = StatusCondition::Sleep(sleep);
+                        self.messages.push(format!("{actor_name} began to nap!"));
+                        return;
+                    },
+                    Decision::SelfHit => {
+                        self.messages.push(loaf_message(&actor_name, 1));
+                        self.self_hit(&action);
+                        return;
+                    },
+                    Decision::Loaf(index) => {
+                        self.messages.push(loaf_message(&actor_name, index)); return;
+                    },
+                }
+            }
+            if disobedient_move {
+                let (blocked, all_blocked) = self.first_soundproof_gate(dex, &action, locked_multi, first_script_printed);
+                if all_blocked { return; }
+                if blocked.is_some() {
+                    skipped_first_target = blocked;
+                    skipped_first_move = action.move_name.clone();
+                    first_script_printed = true;
+                }
             }
             // SNATCH: a snatchable move (ROM FLAG_SNATCH_AFFECTED — REST yes,
             // GROWL no) is stolen: the armed battler executes it in the
@@ -2559,6 +3637,8 @@ impl DoubleBattle {
                     is_item: false,
                     item: None,
                 };
+                if !first_script_printed && !locked_multi { self.spend_move_pp(dex, action); }
+                self.battler_mut(action.side, action.slot).last_move = Some(action.move_name.clone());
                 // Rebound channel: straight to the move effect (no gates, no
                 // PP, no last_move — gLastMoves stays the snatcher's own).
                 self.execute_action_inner(dex, chart, &stolen, true);
@@ -2589,58 +3669,23 @@ impl DoubleBattle {
                     is_item: false,
                     item: None,
                 };
+                if !first_script_printed && !locked_multi { self.spend_move_pp(dex, action); }
+                self.battler_mut(action.side, action.slot).last_move = Some(action.move_name.clone());
                 self.execute_action_inner(dex, chart, &bounced, true);
                 return;
             }
             // Record the move as this battler's last used move (gLastMoves).
             self.battler_mut(action.side, action.slot).last_move = Some(action.move_name.clone());
-            // Spend PP: `Cmd_ppreduce`'s target-class switch
-            // (battle_script_commands.c:1123-1144) bills one extra PP per
-            // PRESSURE bearer the move's scope covers — the opposing side for
-            // MOVE_TARGET_BOTH / OPPONENTS_FIELD, every other battler for
-            // FOES_AND_ALLY, otherwise just the chosen slot.
-            let mv_target = dex.move_(&action.move_name).map(|m| m.target).unwrap_or(0);
-            let pp_cost = {
-                let foes = action.side.other();
-                let counted: Vec<&DoubleBattler> = match abilities::pressure_scope(mv_target) {
-                    abilities::PressureScope::Field => (0..4)
-                        .map(|i| {
-                            let (side, slot) = if i < 2 {
-                                (Side::Player, i)
-                            } else {
-                                (Side::Enemy, i - 2)
-                            };
-                            (side, slot)
-                        })
-                        .filter(|&(side, slot)| {
-                            side != action.side || slot != action.slot
-                        })
-                        .map(|(side, slot)| self.battler(side, slot))
-                        .collect(),
-                    abilities::PressureScope::OtherSide => {
-                        (0..2).map(|slot| self.battler(foes, slot)).collect()
-                    }
-                    // The default branch reads gBattlerTarget alone; the
-                    // FOLLOW_ME redirection that may move it happens before
-                    // this in the ROM, so the picked slot is the close one —
-                    // the cursor's own side included (a partner aimed at).
-                    abilities::PressureScope::Target => {
-                        let (tside, tslot) = action.target_battler();
-                        vec![self.battler(tside, tslot.min(1))]
-                    }
-                };
-                let abilities: Vec<Option<&str>> =
-                    counted.iter().map(|b| b.mon.ability.as_deref()).collect();
-                abilities::pressure_pp_cost(&abilities)
-            };
-            if let Some((_, pp)) = self
-                .battler_mut(action.side, action.slot)
-                .mon
-                .moves
-                .iter_mut()
-                .find(|(n, pp)| n == &action.move_name && *pp > 0)
-            {
-                *pp = pp.saturating_sub(pp_cost);
+            if matches!(action.move_name.as_str(), "COUNTER" | "MIRROR_COAT") {
+                if let Some((side, slot)) = self.counter_target(action) {
+                    action.target_side = side; action.target = slot;
+                }
+            }
+            // Charge-up's second-turn script sets NO_PPDEDUCT; Rampage,
+            // Uproar and Rollout skip ppreduce while MULTIPLETURNS is set.
+            if !first_script_printed && !locked_multi
+                && !dex.move_(&action.move_name).is_some_and(|m|move_effect(m)==MoveEffect::Rampage) {
+                self.spend_move_pp(dex, action);
             }
             // MOVEEND_CHOICE_MOVE (battle_script_commands.c:4133-4162): a
             // CHOICE BAND holder that *got to move* records the move it picked
@@ -2662,6 +3707,7 @@ impl DoubleBattle {
                 .choiced
                 .is_some();
             if holds_band
+                && !disobedient_move
                 && !recorded
                 && !matches!(action.move_name.as_str(), "STRUGGLE" | "BATON_PASS")
             {
@@ -2681,12 +3727,30 @@ impl DoubleBattle {
             return;
         };
         let mv = &mv;
-        if !rebound {
+        // EffectFocusPunch prints no attack string/animation on interruption;
+        // its PP was paid above, after the attack-canceller gates.
+        if mv.effect=="EFFECT_FOCUS_PUNCH" {
+            let actor=self.battler(action.side,action.slot);
+            if actor.took_phys!=0 || actor.took_spec!=0 {
+                self.messages.push(format!("{actor_name} lost its\nfocus and couldn't move!"));
+                return;
+            }
+        }
+        if !rebound && !first_script_printed {
+            self.record_attack_string(action);
             self.messages
                 .push(format!(
                     "{actor_name} used {}!",
                     crate::battle::move_label(&action.move_name)
                 ));
+        }
+        // BattleScript_EffectFakeOut tests isFirstTurn after attackcanceler;
+        // its failure script still prints the attack and deducts PP above.
+        if move_effect(mv) == firered_data::battle::MoveEffect::FakeOut
+            && self.battler(action.side, action.slot).first_turn == 0
+        {
+            self.messages.push("But it failed!".into());
+            return;
         }
         // NATURE_POWER: the move becomes the terrain's attack (decomp
         // sNaturePowerMoves + Cmd_callterrainattack) — the called move
@@ -2706,7 +3770,7 @@ impl DoubleBattle {
                 is_item: false,
                 item: None,
             };
-            return self.execute_action_inner(dex, chart, &called_action, rebound);
+            return self.execute_action_checked(dex, chart, &called_action, rebound, true);
         }
         // Weather moves: five turns of the chosen weather, battle-wide
         // (battle_script_commands.c Cmd_setrain/setsunny/setsandstorm/
@@ -2732,11 +3796,12 @@ impl DoubleBattle {
             self.messages.push(text.into());
             return;
         }
-        // BIDE: starts the 2-turn biding lock (release handled in the
-        // turn-order loop at phase 3).
+        // Cmd_setbide starts a two-turn counter; the late cancellation
+        // gate releases it on the third action (phase 3).
         if let firered_data::battle::MoveEffect::Bide = move_effect(mv) {
             let b = self.battler_mut(action.side, action.slot);
-            b.bide_phase = 1;
+            b.bide_phase = 2; b.bide_stored=0; b.bide_source=None;
+            b.locked_action=Some(action.clone());
             self.messages
                 .push(format!("{actor_name} is biding its time!"));
             return;
@@ -2744,42 +3809,30 @@ impl DoubleBattle {
 
         // Charge-up two-turn moves (SKULL_BASH/RAZOR_WIND/SKY_ATTACK):
         // the first use only prepares; the next consecutive use releases.
-        if let firered_data::battle::MoveEffect::ChargeUp = move_effect(mv) {
+        if matches!(move_effect(mv),MoveEffect::ChargeUp | MoveEffect::SemiInvul)
+            || move_effect(mv)==MoveEffect::SolarBeam
+                && (self.eff_weather()!=2 || self.battler(action.side,action.slot).charging)
+        {
             let prepared = self.battler(action.side, action.slot).charging;
             if !prepared {
                 let b = self.battler_mut(action.side, action.slot);
                 b.charging = true;
-                self.messages
-                    .push(format!("{actor_name} began charging!"));
+                b.locked_action=Some(action.clone());
+                let line=match action.move_name.as_str() {
+                    "FLY"=>format!("{actor_name} flew\nup high!"),
+                    "DIG"=>format!("{actor_name} dug a hole!"),
+                    "DIVE"=>format!("{actor_name} hid\nunderwater!"),
+                    "BOUNCE"=>format!("{actor_name} sprang up!"),
+                    "SOLAR_BEAM"=>format!("{actor_name} absorbed
+light!"),
+                    _=>format!("{actor_name} began charging!"),
+                };
+                self.messages.push(line);
                 return;
             }
             let b = self.battler_mut(action.side, action.slot);
             b.charging = false;
-        }
-
-        // Rampage lock (THRASH/PETAL_DANCE/OUTRAGE): 2..3 attacking turns
-        // then self-confusion.
-        if let firered_data::battle::MoveEffect::Rampage = move_effect(mv) {
-            let left = self.battler(action.side, action.slot).rampage_left;
-            if left == 0 {
-                let next = 1 + self.rng.next(2) as u8;
-                let b = self.battler_mut(action.side, action.slot);
-                b.rampage_left = next;
-                self.messages
-                    .push(format!("{actor_name} is thrashing about!"));
-            } else {
-                let next = left - 1;
-                let confusion = if next == 0 {
-                    (2 + self.rng.next(4)) as u8
-                } else {
-                    0
-                };
-                let b = self.battler_mut(action.side, action.slot);
-                b.rampage_left = next;
-                if confusion > 0 {
-                    b.confusion = confusion;
-                }
-            }
+            b.locked_action=None;
         }
 
         // HELPING_HAND: the ally's damage ×15/10 this turn
@@ -2934,6 +3987,7 @@ impl DoubleBattle {
             if self.battler(action.side, action.slot).uproar == 0 {
                 let turns = 2 + self.rng.next(4) as u8;
                 self.battler_mut(action.side, action.slot).uproar = turns;
+                self.battler_mut(action.side,action.slot).locked_action=Some(action.clone());
                 // STRINGID_PKMNCAUSEDUPROAR = "{X} caused an UPROAR!"
                 // (battle_message.c:166).
                 self.messages
@@ -3004,7 +4058,7 @@ impl DoubleBattle {
                 let a = self.battler(action.side, action.slot);
                 let d = self.battler(foe_side, target);
                 let acc = accuracy_eff(mv.accuracy, a.stages.accuracy, d.stages.evasion);
-                if !move_hits(acc, self.rng.next(100)) {
+                if !self.sure_hit(action,foe_side,target) && (self.battler(foe_side,target).semi_move().is_some() || !move_hits(acc, self.rng.next(100))) {
                     self.messages
                         .push(format!("{actor_name}'s attack missed!"));
                     return;
@@ -3075,25 +4129,44 @@ impl DoubleBattle {
                 return;
             };
             let foe_side = tgt_side;
+            let target_mon=self.battler(foe_side,target);
+            if target_mon.sub_hp>0 {
+                // attackcanceler's protected MISS flag survives the script's
+                // substitute jump and wins in Cmd_resultmessage.
+                if target_mon.protected && mv.protect_affected {
+                    let name=target_mon.mon.display_name().to_string();self.messages.push(format!("{name}\nprotected itself!"));
+                } else {self.messages.push("But it failed!".into());}
+                return;
+            }
+            let hit=if target_mon.protected && mv.protect_affected {false}
+                else if self.sure_hit(action,foe_side,target) {true}
+                else if target_mon.semi_move().is_some() {false}
+                else {
+                    let actor=self.battler(action.side,action.slot);
+                    let chance=firered_data::battle::status_accuracy(&actor.mon,actor.stages.accuracy,
+                        &target_mon.mon,target_mon.stages.evasion,target_mon.foresight,self.eff_weather(),90,false);
+                    move_hits(chance,self.rng.next(100))
+                };
             let grass = self
                 .battler(foe_side, target)
                 .mon
                 .type_ids
                 .iter()
                 .any(|&t| dex.type_name(t) == Some("TYPE_GRASS"));
-            if self.battler(foe_side, target).seeded {
-                self.messages.push("But it failed!".into());
+            if !hit || self.battler(foe_side, target).seeded {
+                let name=self.battler(foe_side,target).mon.display_name().to_string();
+                self.messages.push(format!("{name} evaded\nthe attack!"));
                 return;
             }
             let dname = self.battler(foe_side, target).mon.display_name().to_string();
             if grass {
                 self.messages
-                    .push(format!("It doesn't affect {dname}..."));
+                    .push(format!("It doesn't affect\n{dname}…"));
                 return;
             }
             let d = self.battler_mut(foe_side, target);
             d.seeded = true;
-            self.battler_mut(action.side, action.slot).leech_target = Some((foe_side, target));
+            d.seeded_by = Some((action.side, action.slot));
             self.messages
                 .push(format!("{dname} was seeded!"));
             return;
@@ -3208,7 +4281,7 @@ impl DoubleBattle {
                 let a = self.battler(action.side, action.slot);
                 let d = self.battler(foe_side, target);
                 let acc = accuracy_eff(mv.accuracy, a.stages.accuracy, d.stages.evasion);
-                if !move_hits(acc, self.rng.next(100)) {
+                if !self.sure_hit(action,foe_side,target) && (self.battler(foe_side,target).semi_move().is_some() || !move_hits(acc, self.rng.next(100))) {
                     self.messages
                         .push(format!("{actor_name}'s attack missed!"));
                     return;
@@ -3287,6 +4360,11 @@ impl DoubleBattle {
         // battle_scripts_1.s:2341-2351): the user's ability becomes the
         // target's, unless that ability is one of the uncopyable ones.
         if let MoveEffect::RolePlay = move_effect(mv) {
+            if self.live_action_callbacks && !rebound {
+                if let Some((side,slot))=self.pick_target(action,mv) {self.start_live_ability_change(action,side,slot,false);}
+                else {self.messages.push("But it failed!".into());}
+                return;
+            }
             let Some((foe_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
@@ -3294,7 +4372,7 @@ impl DoubleBattle {
             let ability = self.battler(foe_side, target).mon.ability.clone();
             let copyable = matches!(
                 ability.as_deref(),
-                Some("TRACE") | Some("WONDER_GUARD") | None
+                Some("NONE") | Some("WONDER_GUARD") | None
             ) == false;
             if !copyable {
                 self.messages.push("But it failed!".into());
@@ -3449,12 +4527,14 @@ impl DoubleBattle {
                 self.messages.push("But it failed!".into());
                 return;
             };
+            if !self.normal_status_target_lands(action,mv,tgt_side,target) {return;}
             let dname = self
                 .battler(tgt_side, target)
                 .mon
                 .display_name()
                 .to_string();
-            self.battler_mut(action.side, action.slot).always_hit = 2;
+            let marked=self.battler_mut(tgt_side,target);
+            marked.always_hit=2;marked.sure_hit_by=Some((action.side,action.slot));
             self.messages
                 .push(format!("{actor_name} took aim at {dname}!"));
             return;
@@ -3468,14 +4548,27 @@ impl DoubleBattle {
                 self.messages.push("But it failed!".into());
                 return;
             };
+            if self.battler(tgt_side,target).semi_move().is_some() {
+                self.messages.push("But it failed!".into());return;
+            }
+            // NO_ACC_CALC checks protection, never rolls ordinary accuracy.
+            // Target escape-prevention and substitute guards follow it.
+            if self.battler(tgt_side,target).protected && mv.protect_affected {
+                let name=self.battler(tgt_side,target).mon.display_name().to_string();
+                self.messages.push(format!("{name}\nprotected itself!"));return;
+            }
+            if self.battler(tgt_side,target).trapped || self.battler(tgt_side,target).sub_hp>0 {
+                self.messages.push("But it failed!".into());return;
+            }
             let dname = self
                 .battler(tgt_side, target)
                 .mon
                 .display_name()
                 .to_string();
-            self.battler_mut(action.side.other(), target).trapped = true;
+            let marked=self.battler_mut(tgt_side,target);
+            marked.trapped=true;marked.trapped_by=Some((action.side,action.slot));
             self.messages
-                .push(format!("{dname} can no longer escape!"));
+                .push(format!("{dname} can't\nescape now!"));
             return;
         }
 
@@ -3510,6 +4603,7 @@ impl DoubleBattle {
                 self.messages.push("But it failed!".into());
                 return;
             };
+            self.battler_mut(action.side, action.slot).last_printed_move = Some(last.clone());
             self.messages.push(format!("{actor_name} used {last}!"));
             let echoed = Action {
                 side: action.side,
@@ -3521,25 +4615,43 @@ impl DoubleBattle {
                 is_item: false,
                 item: None,
             };
-            self.execute_action_inner(dex, chart, &echoed, true);
+            self.execute_action_checked(dex, chart, &echoed, true, true);
             return;
         }
 
         // TRICK (Cmd_tryswapitems): the two battlers trade held items.
         if let MoveEffect::Trick = move_effect(mv) {
-            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But it failed!".into());
-                return;
+            let Some((tgt_side,target))=self.pick_target(action,mv) else {
+                self.messages.push("But it failed!".into());return;
             };
+            if !self.normal_status_target_lands(action,mv,tgt_side,target) {return;}
+            // Even a tower/opponent failure occurs after accuracycheck.
+            if !self.trick_allowed || action.side==Side::Enemy {
+                self.messages.push("But it failed!".into());return;
+            }
             let foe_side = tgt_side;
             let (mine, theirs) = {
                 let a = self.battler(action.side, action.slot);
                 let d = self.battler(foe_side, target);
                 (a.mon.held_item.clone(), d.mon.held_item.clone())
             };
+            let check=firered_data::battle::trick_item_check(&self.battler(action.side,action.slot).mon,&self.battler(foe_side,target).mon);
+            match check {
+                firered_data::battle::TrickItemCheck::Failed => {
+                    self.messages.push("But it failed!".into());return;
+                }
+                firered_data::battle::TrickItemCheck::StickyHold => {
+                    let mon=self.battler(foe_side,target).mon.display_name();
+                    let prefix=if foe_side==Side::Enemy {"Foe "} else {""};
+                    self.messages.push(format!("{prefix}{mon}'s STICKY HOLD\nmade {} ineffective!",crate::battle::move_label(&mv.name)));return;
+                }
+                firered_data::battle::TrickItemCheck::Allowed => {}
+            }
             let dname = self.battler(foe_side, target).mon.display_name().to_string();
             self.battler_mut(action.side, action.slot).mon.held_item = theirs;
             self.battler_mut(foe_side, target).mon.held_item = mine;
+            self.battler_mut(action.side,action.slot).choiced=None;
+            self.battler_mut(foe_side,target).choiced=None;
             self.messages
                 .push(format!("{actor_name} switched items with {dname}!"));
             return;
@@ -3626,16 +4738,13 @@ impl DoubleBattle {
         }
 
         // BATON_PASS (Cmd_batonpass / BattleScript_EffectBatonPass): the
-        // user hands its stat stages to whoever replaces it. The ROM opens
+        // user hands its stages and transferable volatile state to the receiver. The ROM opens
         // the party screen for the choice; the skeleton picks the first
         // battler that can still fight.
         if let MoveEffect::BatonPass = move_effect(mv) {
-            let stages = self.battler(action.side, action.slot).stages.clone();
             let side = action.side;
             let passed = self.baton_pass_switch(side, action.slot, dex);
             if passed {
-                let b = self.battler_mut(side, action.slot);
-                b.stages = stages;
                 self.messages.push("The baton was passed!".into());
             } else {
                 self.messages.push("But it failed!".into());
@@ -3708,6 +4817,11 @@ impl DoubleBattle {
         // 8999-9017): the two abilities trade places, unless either side is
         // ability-less or holds WONDER_GUARD.
         if let MoveEffect::SkillSwap = move_effect(mv) {
+            if self.live_action_callbacks && !rebound {
+                if let Some((side,slot))=self.pick_target(action,mv) {self.start_live_ability_change(action,side,slot,true);}
+                else {self.messages.push("But it failed!".into());}
+                return;
+            }
             let Some((foe_side, target)) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
@@ -3720,7 +4834,7 @@ impl DoubleBattle {
             let blocked = |ab: &Option<String>| {
                 ab.as_deref() == Some("WONDER_GUARD")
             };
-            if (mine.is_none() && theirs.is_none()) || blocked(&mine) || blocked(&theirs) {
+            if (matches!(mine.as_deref(),None|Some("NONE")) && matches!(theirs.as_deref(),None|Some("NONE"))) || blocked(&mine) || blocked(&theirs) {
                 self.messages.push("But it failed!".into());
                 return;
             }
@@ -3768,7 +4882,8 @@ impl DoubleBattle {
                     continue;
                 }
                 let called = candidate.name.clone();
-                self.messages.push(format!("{actor_name} used {called}!"));
+                self.battler_mut(action.side, action.slot).last_printed_move = Some(called.clone());
+            self.messages.push(format!("{actor_name} used {called}!"));
                 let echoed = Action {
                     side: action.side,
                     slot: action.slot,
@@ -3779,35 +4894,39 @@ impl DoubleBattle {
                     is_item: false,
                     item: None,
                 };
-                self.execute_action_inner(dex, chart, &echoed, true);
+                self.execute_action_checked(dex, chart, &echoed, true, true);
                 return;
             }
         }
 
-        // MIMIC / SKETCH (Cmd_mimicattackcopy, battle_script_commands.c:
-        // 7478-7516): copy the target's last move into this slot — the MIMIC
-        // segment of the forbidden table and a TRANSFORM user both block it,
-        // and the copied PP is min(the move's PP, 5).
+        // MIMIC reads gLastMoves and caps PP at 5. SKETCH instead reads
+        // gLastPrintedMoves, bars only STRUGGLE/SKETCH/empty, and writes the
+        // copied move's full base PP permanently (Cmd_copymovepermanently).
         if let MoveEffect::Mimic = move_effect(mv) {
             let Some(target) = self.pick_target(action, mv) else {
                 self.messages.push("But it failed!".into());
                 return;
             };
             let (t_side, t_slot) = target;
+            let is_sketch = mv.effect == "EFFECT_SKETCH";
             let (last, transformed) = {
                 let t = self.battler(t_side, t_slot);
                 let me = self.battler(action.side, action.slot);
-                (t.last_move.clone(), me.transformed)
+                (if is_sketch { t.last_printed_move.clone() } else { t.last_move.clone() }, me.transformed)
             };
+            let subbed = self.battler(t_side, t_slot).sub_hp > 0;
             let copy = last.filter(|name| {
-                !firered_data::battle::mimic_forbidden(name) && !transformed
+                !subbed && !transformed && dex.move_(name).is_some()
+                    && !matches!(name.as_str(), "NONE" | "MOVE_NONE" | "UNAVAILABLE" | "MOVE_UNAVAILABLE")
+                    && if is_sketch { !matches!(name.as_str(), "STRUGGLE" | "SKETCH") }
+                    else { !firered_data::battle::mimic_forbidden(name) }
             });
-            let is_sketch = mv.effect == "EFFECT_SKETCH";
             let Some(copy) = copy else {
                 self.messages.push("But it failed!".into());
                 return;
             };
-            let pp = dex.move_(&copy).map(|m| m.pp.min(5)).unwrap_or(5);
+            let base_pp = dex.move_(&copy).unwrap().pp;
+            let pp = if is_sketch { base_pp } else { base_pp.min(5) };
             let slot = self
                 .battler(action.side, action.slot)
                 .mon
@@ -3832,12 +4951,17 @@ impl DoubleBattle {
                     // SKETCH is the permanent one (copymovepermanently): the
                     // game layer writes this slot back over the party row.
                     b.sketched = Some((slot, copy.clone(), pp));
+                    b.party_moves[slot] = (copy.clone(), pp);
                 }
             }
-            self.messages.push(format!(
-                "{actor_name} learned {}!",
-                crate::battle::move_label(&copy)
-            ));
+            if is_sketch && action.side == Side::Player {
+                let index = self.slot_party_index[action.slot];
+                if let Some(row) = self.player_party.get_mut(index) {
+                    if let Some(entry) = row.moves.get_mut(slot) { *entry = (copy.clone(), pp); }
+                }
+            }
+            let verb = if is_sketch { "SKETCHED" } else { "learned" };
+            self.messages.push(format!("{actor_name} {verb}\n{}!", crate::battle::move_label(&copy)));
             return;
         }
 
@@ -3882,6 +5006,7 @@ impl DoubleBattle {
                 slot = (self.rng.next(4) & 3) as usize;
             }
             let called = own[slot].0.clone();
+            self.battler_mut(action.side, action.slot).last_printed_move = Some(called.clone());
             self.messages.push(format!("{actor_name} used {called}!"));
             let echoed = Action {
                 side: action.side,
@@ -3893,7 +5018,7 @@ impl DoubleBattle {
                 is_item: false,
                 item: None,
             };
-            self.execute_action_inner(dex, chart, &echoed, true);
+            self.execute_action_checked(dex, chart, &echoed, true, true);
             return;
         }
 
@@ -3904,47 +5029,7 @@ impl DoubleBattle {
         // and call one of them. The pick is the ROM's shift scale,
         // `validMoves[((Random() & 0xFF) * n) >> 8]`, not a modulo.
         if let MoveEffect::Assist = move_effect(mv) {
-            let mut pool: Vec<String> = Vec::new();
-            let mut consider = |moves: &[(String, u8)], skip: bool| {
-                if skip {
-                    return;
-                }
-                for (n, _) in moves {
-                    if firered_data::battle::invalid_for_sleep_talk_or_assist(n) {
-                        continue;
-                    }
-                    if firered_data::battle::metronome_forbidden(n) {
-                        continue;
-                    }
-                    pool.push(n.clone());
-                }
-            };
-            match action.side {
-                Side::Player => {
-                    // The live movesets of the two actives (the battle copy is
-                    // the ROM's `gPlayerParty` while they are out), then the
-                    // bench rows that are not on the field.
-                    for slot in 0..2 {
-                        let moves = self.battler(Side::Player, slot).mon.moves.clone();
-                        consider(&moves, slot == action.slot);
-                    }
-                    for (i, mon) in self.player_party.iter().enumerate() {
-                        if self.slot_party_index.contains(&i) || i >= self.player_party.len() {
-                            continue;
-                        }
-                        consider(&mon.moves, false);
-                    }
-                }
-                Side::Enemy => {
-                    for slot in 0..2 {
-                        let b = self.battler(Side::Enemy, slot);
-                        consider(&b.mon.moves, slot == action.slot);
-                    }
-                    for mon in self.enemy_bench.iter() {
-                        consider(&mon.moves, false);
-                    }
-                }
-            }
+            let pool = self.assist_pool(action.side, action.slot);
             if pool.is_empty() {
                 self.messages.push("But it failed!".into());
                 return;
@@ -3952,6 +5037,7 @@ impl DoubleBattle {
             let n = pool.len() as u32;
             let idx = ((self.rng.next(0x100) * n) >> 8) as usize;
             let called = pool[idx.min(pool.len() - 1)].clone();
+            self.battler_mut(action.side, action.slot).last_printed_move = Some(called.clone());
             self.messages.push(format!("{actor_name} used {called}!"));
             let echoed = Action {
                 side: action.side,
@@ -3963,7 +5049,7 @@ impl DoubleBattle {
                 is_item: false,
                 item: None,
             };
-            self.execute_action_inner(dex, chart, &echoed, true);
+            self.execute_action_checked(dex, chart, &echoed, true, true);
             return;
         }
 
@@ -3984,8 +5070,31 @@ impl DoubleBattle {
                 b.mon.hp = hp - cost;
                 b.sub_hp = cost;
                 b.bound = 0;
+                b.bound_by=None;b.wrap_move=None;
                 self.messages.push("It put in a substitute!".into());
             }
+            return;
+        }
+
+        // BattleScript_EffectExplosion: Damp scans the whole field, then
+        // setatkhptozero precedes the target loop. The dead user still runs
+        // every target's hit script; its faint is announced after the sweep.
+        if move_effect(mv) == MoveEffect::Explosion {
+            for (side, slot) in [(Side::Player, 0), (Side::Enemy, 0), (Side::Player, 1), (Side::Enemy, 1)] {
+                let holder = self.battler(side, slot);
+                if abilities::blocks_explosion(holder.mon.ability.as_deref()) {
+                    self.messages.push(format!("{}'s DAMP prevents {actor_name} from using {}!",
+                        holder.mon.display_name(), action.move_name));
+                    return;
+                }
+            }
+            let sweep = self.sweep_targets(action.side, action.slot);
+            self.battler_mut(action.side, action.slot).mon.hp = 0;
+            for (side, slot) in sweep {
+                self.strike(dex, chart, action, side, slot, mv, false);
+            }
+            self.battler_mut(action.side, action.slot).faint_announced = true;
+            self.messages.push(format!("{actor_name} fainted!"));
             return;
         }
 
@@ -4011,6 +5120,12 @@ impl DoubleBattle {
                     .collect()
             };
             for (side, slot) in sweep {
+                if skipped_first_target == Some((side, slot)) && skipped_first_move == action.move_name { continue; }
+                if self.soundproof_blocks(side, slot, &action.move_name) {
+                    self.soundproof_message(side, slot, &action.move_name);
+                    hit_any = true; // a blocked script is not an accuracy miss
+                    continue;
+                }
                 // CountAliveMonsInBattle(BATTLE_ALIVE_DEF_SIDE) is read per
                 // hit, so a first target that faints lifts the halving off
                 // the second one (the ROM re-runs the whole hit script).
@@ -4026,6 +5141,16 @@ impl DoubleBattle {
         // Self-targeting boosts, resolved through the generic effect
         // table (EFFECT_<STAT>[_2]_UP).
         if mv.target_user {
+            // Cmd_setminimize precedes attackstring/statbuffchange and is
+            // conditional on HITMARKER_OBEYS, including called-move context.
+            if mv.effect=="EFFECT_MINIMIZE" && self.current_move_obeyed {self.battler_mut(action.side,action.slot).minimized=true;}
+            if self.live_action_callbacks {
+                if let MoveEffect::MultiBoost {a,b}=move_effect(mv) {
+                    self.start_live_stat_boost(action,vec![(a,1),(b,1)],false);return;
+                }
+                let single=parse_stat_effects(&mv.effect).filter(|v|v.len()==1&&v[0].1>0).or_else(||if mv.effect=="EFFECT_DEFENSE_CURL" {Some(vec![(StatKind::Defense,1)])}else if mv.effect=="EFFECT_MINIMIZE" {Some(vec![(StatKind::Evasion,1)])}else{None});
+                if let Some(changes)=single {self.start_live_stat_boost(action,changes,true);return;}
+            }
             // HealHalf (RECOVER / SOFT_BOILED / MILK_DRINK — the effect id
             // covers all three, battle_script_commands.c
             // Cmd_tryhealhalfhealth).
@@ -4121,6 +5246,9 @@ impl DoubleBattle {
                     // (Cmd_setfocusenergy, battle_script_commands.c:7385).
                     None => match move_effect(mv) {
                         MoveEffect::StatStage { stat, stages } => {
+                            if mv.effect == "EFFECT_DEFENSE_CURL" {
+                                self.battler_mut(action.side, action.slot).defense_curl = true;
+                            }
                             self.apply_stage(action.side, action.slot, stat, stages);
                         }
                         MoveEffect::MultiBoost { a, b } => {
@@ -4215,24 +5343,13 @@ impl DoubleBattle {
                 (t.mon.clone(), t.stages.clone())
             };
             let a = self.battler_mut(action.side, action.slot);
-            a.mon.species = t_mon.species.clone();
-            a.mon.attack = t_mon.attack;
-            a.mon.defense = t_mon.defense;
-            a.mon.speed = t_mon.speed;
-            a.mon.sp_atk = t_mon.sp_atk;
-            a.mon.sp_def = t_mon.sp_def;
-            a.mon.type_ids = t_mon.type_ids.clone();
-            a.mon.ability = t_mon.ability.clone();
-            a.mon.moves = t_mon
-                .moves
-                .iter()
-                .map(|(n, pp)| (n.clone(), (*pp).min(5)))
-                .collect();
-            a.stages = t_stages;
+            if a.pre_transform.is_none() { a.pre_transform = Some(a.mon.clone()); }
+            crate::battle::apply_transform(dex, &mut a.mon, &mut a.stages, &t_mon, &t_stages);
             a.transformed = true;
+            a.picture_personality = Some(t_mon.personality);
             a.disabled = None;
             self.messages
-                .push(format!("{actor_name} transformed into {}!", t_mon.display_name()));
+                .push(format!("{actor_name} transformed into {}!", firered_data::pokedex::species_display_name(&t_mon.species)));
             return;
         }
         // ATTRACT: opposite-gender foes fall in love (50% turn skip).
@@ -4242,23 +5359,42 @@ impl DoubleBattle {
                 return;
             };
             let foe_side = tgt_side;
+            if self.battler(foe_side,target).protected && mv.protect_affected {
+                let name=self.battler(foe_side,target).mon.display_name().to_string();
+                self.messages.push(format!("{name}\nprotected itself!"));return;
+            }
+            if !self.sure_hit(action,foe_side,target) {
+                if self.battler(foe_side,target).semi_move().is_some() {
+                    self.messages.push(format!("{actor_name}'s\nattack missed!"));return;
+                }
+                let actor=self.battler(action.side,action.slot);let defender=self.battler(foe_side,target);
+                let chance=firered_data::battle::normal_status_accuracy(&actor.mon,actor.stages.accuracy,
+                    &defender.mon,defender.stages.evasion,defender.foresight,self.eff_weather());
+                if !move_hits(chance,self.rng.next(100)) {self.messages.push(format!("{actor_name}'s\nattack missed!"));return;}
+            }
             let (a_gender, t_gender) = (
                 self.battler(action.side, action.slot).mon.female,
                 self.battler(foe_side, target).mon.female,
             );
-            if a_gender != t_gender && t_gender.is_some() {
+            if abilities::oblivious(self.battler(foe_side,target).mon.ability.as_deref()) {
+                let name=self.battler(foe_side,target).mon.display_name().to_string();
+                self.messages.push(format!("{name}'s OBLIVIOUS\nprevents romance!"));return;
+            }
+            if a_gender.is_some() && t_gender.is_some() && a_gender != t_gender
+                && !self.battler(foe_side,target).infatuated {
                 let d = self.battler_mut(foe_side, target);
                 d.infatuated = true;
+                d.infatuated_by=Some((action.side,action.slot));
                 let dname = d.mon.display_name().to_string();
                 self.messages
-                    .push(format!("{dname} fell in love!"));
+                    .push(format!("{dname}\nfell in love!"));
             } else {
                 self.messages.push("But it failed!".into());
             }
             return;
         }
-        // COUNTER / MIRROR_COAT: reflect double the physical/special
-        // damage taken this turn onto the first living foe.
+        // COUNTER / MIRROR_COAT reflect the last body hit of their class
+        // onto its living opposing source, subject to FOLLOW_ME.
         if let firered_data::battle::MoveEffect::Counter
         | firered_data::battle::MoveEffect::MirrorCoat = move_effect(mv)
         {
@@ -4268,25 +5404,17 @@ impl DoubleBattle {
             );
             let took = self.battler(action.side, action.slot);
             let took = if special { took.took_spec } else { took.took_phys };
-            let reflects = took * 2;
+            let reflects = took.saturating_mul(2);
             if reflects == 0 {
-                self.messages.push("The counter failed!".into());
+                self.messages.push("But it failed!".into());
                 return;
             }
-            let Some((tgt_side, target)) = self.pick_target(action, mv) else {
-                self.messages.push("But nothing happened!".into());
+            let Some((tgt_side, target)) = self.counter_target(action) else {
+                self.messages.push("But it failed!".into());
                 return;
             };
-            let d = self.battler_mut(tgt_side, target);
-            let dname = d.mon.display_name().to_string();
-            d.mon.hp = d.mon.hp.saturating_sub(reflects as u16);
-            let ko = d.mon.hp == 0;
-            self.messages
-                .push(format!("{reflects} damage reflected onto {dname}!"));
-            if ko {
-                self.battler_mut(tgt_side, target).faint_announced = true;
-                self.messages.push(format!("{dname} fainted!"));
-            }
+            self.strike_with_fixed_damage(dex, chart, action, tgt_side, target, mv, false,
+                Some(reflects));
             return;
         }
 
@@ -4335,6 +5463,10 @@ impl DoubleBattle {
                 return;
             }
             for (foe_side, target) in reach {
+                if skipped_first_target == Some((foe_side, target)) && skipped_first_move == action.move_name { continue; }
+                if self.soundproof_blocks(foe_side, target, &action.move_name) {
+                    self.soundproof_message(foe_side, target, &action.move_name); continue;
+                }
                 let def_name = self
                     .battler(foe_side, target)
                     .mon
@@ -4361,7 +5493,7 @@ impl DoubleBattle {
                     let a = self.battler(action.side, action.slot);
                     let d = self.battler(foe_side, target);
                     let acc = accuracy_eff(mv.accuracy, a.stages.accuracy, d.stages.evasion);
-                    if !move_hits(acc, self.rng.next(100)) {
+                    if !self.sure_hit(action,foe_side,target) && (self.battler(foe_side,target).semi_move().is_some() || !move_hits(acc, self.rng.next(100))) {
                         self.messages
                             .push(format!("{actor_name}'s attack missed!"));
                         continue;
@@ -4437,6 +5569,7 @@ impl DoubleBattle {
                     .push(format!("{def_name} {}", status_verb(&st)));
                 if st.clone() != StatusCondition::Confusion(0) {
                     self.synchronize_reflect(
+                        dex, false,
                         foe_side,
                         target,
                         action.side,
@@ -4564,7 +5697,8 @@ impl DoubleBattle {
         // handled by the status block above, per-target accuracy included.
 
         // Trapping damage moves (WRAP/BIND class): on a hit the target is
-        // bound for 2..5 turns (1/16 chip per turn end).
+        // starts at 3..6 internally; the first residual decrements it before
+        // damage, giving 2..5 damaging residuals and a final release tick.
         if matches!(
             action.move_name.as_str(),
             "WRAP" | "BIND" | "FIRE_SPIN" | "CLAMP" | "WHIRLPOOL" | "SAND_TOMB"
@@ -4575,18 +5709,7 @@ impl DoubleBattle {
                 return;
             };
             let foe_side = tgt_side;
-            if self.strike(dex, chart, action, foe_side, target, mv, false) {
-                let turns = (2 + self.rng.next(4)) as u8;
-                let d = self.battler_mut(foe_side, target);
-                d.bound = turns;
-                d.wrap_move = Some(action.move_name.clone());
-                let dname = d.mon.display_name().to_string();
-                self.messages
-                    .push(format!(
-                        "{dname} was bound by {}!",
-                        crate::battle::move_label(&action.move_name)
-                    ));
-            }
+            self.strike(dex, chart, action, foe_side, target, mv, false);
             return;
         }
 
@@ -4613,6 +5736,10 @@ impl DoubleBattle {
                     return;
                 }
                 for (t_side, target) in targets {
+                    if skipped_first_target == Some((t_side, target)) && skipped_first_move == action.move_name { continue; }
+                    if self.soundproof_blocks(t_side, target, &action.move_name) {
+                        self.soundproof_message(t_side, target, &action.move_name); continue;
+                    }
                     for (kind, delta) in &changes {
                         self.lower_stage(t_side, target, *kind, *delta);
                     }
@@ -4735,10 +5862,11 @@ impl DoubleBattle {
     /// count behind `forcerandomswitch`, battle_script_commands.c:6935-6950).
     fn side_party_alive(&self, side: Side) -> usize {
         match side {
-            Side::Player => self.player_party.iter().filter(|m| m.hp > 0).count(),
+            Side::Player => self.player.iter().filter(|b| b.alive()).count()
+                + (0..self.player_party.len()).filter(|&i| self.player_bench_candidate(i)).count(),
             Side::Enemy => {
                 self.enemy.iter().filter(|b| b.alive()).count()
-                    + self.enemy_bench.iter().filter(|m| m.hp > 0).count()
+                    + self.enemy_bench.iter().filter(|m| m.hp > 0 && !m.is_egg).count()
             }
         }
     }
@@ -4751,20 +5879,20 @@ impl DoubleBattle {
     fn force_switch(&mut self, side: Side, slot: usize, dex: &Pokedex) {
         match side {
             Side::Player => {
-                let taken = self.slot_party_index;
                 let candidates: Vec<usize> = (0..self.player_party.len())
-                    .filter(|&i| self.player_party[i].hp > 0 && !taken.contains(&i))
+                    .filter(|&i| self.player_bench_candidate(i))
                     .collect();
                 if candidates.is_empty() {
                     self.messages.push("But it failed!".into());
                     return;
                 }
                 let pick = candidates[self.rng.next(candidates.len() as u32) as usize];
+                self.store_battler(slot);
                 let mon = self.player_party[pick].clone();
                 let name = mon.display_name().to_string();
                 self.slot_party_index[slot] = pick;
                 self.mark_sent_in(pick);
-                self.player[slot] = DoubleBattler::new(mon);
+                self.install_battler(Side::Player,slot,DoubleBattler::switch_in(mon),false);
                 self.messages.push(format!("Go, {name}!"));
                 self.spikes_bill_chain(Side::Player, slot, dex);
                 self.entry_intimidate(Side::Player, slot);
@@ -4772,7 +5900,7 @@ impl DoubleBattle {
             }
             Side::Enemy => {
                 let candidates: Vec<usize> = (0..self.enemy_bench.len())
-                    .filter(|&i| self.enemy_bench[i].hp > 0)
+                    .filter(|&i| self.enemy_bench[i].hp > 0 && !self.enemy_bench[i].is_egg)
                     .collect();
                 if candidates.is_empty() {
                     self.messages.push("But it failed!".into());
@@ -4781,8 +5909,9 @@ impl DoubleBattle {
                 let pick = candidates[self.rng.next(candidates.len() as u32) as usize];
                 let mon = self.enemy_bench.remove(pick);
                 let name = mon.display_name().to_string();
-                let out = std::mem::replace(&mut self.enemy[slot], DoubleBattler::new(mon));
-                self.enemy_bench.push(out.mon);
+                let incoming = DoubleBattler::switch_in(mon);
+                let out = self.install_battler(Side::Enemy,slot,incoming,false);
+                self.enemy_bench.push(out.outgoing_party_mon());
                 self.messages
                     .push(format!("{} sent out {name}!", self.trainer_name));
                 self.spikes_bill_chain(Side::Enemy, slot, dex);
@@ -4824,43 +5953,42 @@ impl DoubleBattle {
     }
 
     /// BATON_PASS's hand-off (Cmd_batonpass): the user steps aside for the
-    /// next battler that can still fight on its side — the caller copies the
-    /// stat stages over, which is the whole point of the move (the ROM lets
-    /// the player pick the receiver; the skeleton takes the first one).
+    /// next battler that can still fight on its side. install_battler copies
+    /// the native transferable state before entry effects (the ROM lets the
+    /// player pick the receiver; the skeleton takes the first one).
     fn baton_pass_switch(&mut self, side: Side, slot: usize, dex: &Pokedex) -> bool {
         match side {
             Side::Player => {
-                let taken = self.slot_party_index;
                 let Some(i) = (0..self.player_party.len())
-                    .find(|&i| self.player_party[i].hp > 0 && !taken.contains(&i))
+                    .find(|&i| self.player_bench_candidate(i))
                 else {
                     return false;
                 };
+                self.store_battler(slot);
                 let mon = self.player_party[i].clone();
                 let name = mon.display_name().to_string();
                 self.slot_party_index[slot] = i;
                 self.mark_sent_in(i);
-                self.player[slot] = DoubleBattler::new(mon);
+                self.install_battler(Side::Player,slot,DoubleBattler::switch_in(mon),true);
                 self.messages.push(format!("Go, {name}!"));
                 self.spikes_bill_chain(Side::Player, slot, dex);
                 self.entry_abilities(Side::Player, slot);
-                self.entry_intimidate(Side::Player, slot);
                 true
             }
             Side::Enemy => {
-                let Some(i) = (0..self.enemy_bench.len()).find(|&i| self.enemy_bench[i].hp > 0)
+                let Some(i) = (0..self.enemy_bench.len()).find(|&i| self.enemy_bench[i].hp > 0 && !self.enemy_bench[i].is_egg)
                 else {
                     return false;
                 };
                 let mon = self.enemy_bench.remove(i);
                 let name = mon.display_name().to_string();
-                let out = std::mem::replace(&mut self.enemy[slot], DoubleBattler::new(mon));
-                self.enemy_bench.push(out.mon);
+                let incoming = DoubleBattler::switch_in(mon);
+                let out = self.install_battler(Side::Enemy,slot,incoming,true);
+                self.enemy_bench.push(out.outgoing_party_mon());
                 self.messages
                     .push(format!("{} sent out {name}!", self.trainer_name));
                 self.spikes_bill_chain(Side::Enemy, slot, dex);
                 self.entry_abilities(Side::Enemy, slot);
-                self.entry_intimidate(Side::Enemy, slot);
                 true
             }
         }
@@ -4884,6 +6012,7 @@ impl DoubleBattle {
     /// keeps for a slot it finds down, instead of being left standing on the
     /// field at 0 HP.
     fn spikes_bill_chain(&mut self, side: Side, slot: usize, dex: &Pokedex) {
+        let late_entry = self.battler(side, slot).truant_late_entry;
         loop {
             self.spikes_bill(side, slot, dex);
             if self.battler(side, slot).mon.hp > 0 {
@@ -4902,6 +6031,7 @@ impl DoubleBattle {
                 b.fainted = true;
                 b.faint_announced = true;
             }
+            self.clear_departing_links(side,slot,false);
             self.messages.push(format!("{name} fainted!"));
             match side {
                 Side::Enemy => {
@@ -4914,11 +6044,14 @@ impl DoubleBattle {
                 // session writes `player_party` back.
                 Side::Player => self.store_battler(slot),
             }
+            if side==Side::Player && self.live_action_callbacks {
+                self.pending_replacements[battler_index(side,slot)]=true;
+                break;
+            }
             match side {
                 Side::Player => {
-                    let taken = self.slot_party_index;
                     let Some(i) = (0..self.player_party.len())
-                        .find(|&i| self.player_party[i].hp > 0 && !taken.contains(&i))
+                        .find(|&i| self.player_bench_candidate(i))
                     else {
                         break;
                     };
@@ -4926,12 +6059,13 @@ impl DoubleBattle {
                     let name = mon.display_name().to_string();
                     self.slot_party_index[slot] = i;
                     self.mark_sent_in(i);
-                    self.player[slot] = DoubleBattler::new(mon);
+                    self.install_battler(Side::Player,slot,DoubleBattler::switch_in(mon),false);
+                    self.player[slot].truant_late_entry = late_entry;
                     self.messages.push(format!("Go, {name}!"));
                 }
                 Side::Enemy => {
                     let Some(i) = (0..self.enemy_bench.len())
-                        .find(|&i| self.enemy_bench[i].hp > 0)
+                        .find(|&i| self.enemy_bench[i].hp > 0 && !self.enemy_bench[i].is_egg)
                     else {
                         break;
                     };
@@ -4941,7 +6075,8 @@ impl DoubleBattle {
                     // traded back onto the bench (`faint_pass` leaves a downed
                     // battler out of the party the same way) — a 0 HP row would
                     // only ever be skipped again.
-                    self.enemy[slot] = DoubleBattler::new(mon);
+                    self.install_battler(Side::Enemy,slot,DoubleBattler::switch_in(mon),false);
+                    self.enemy[slot].truant_late_entry = late_entry;
                     // STRINGID_SWITCHINMON's opponent-side row.
                     self.messages
                         .push(format!("{} sent out {name}!", self.trainer_name));
@@ -4989,12 +6124,19 @@ impl DoubleBattle {
     /// is not involved.
     fn synchronize_reflect(
         &mut self,
+        dex: &Pokedex,
+        from_contact: bool,
         victim_side: Side,
         victim_slot: usize,
         source_side: Side,
         source_slot: usize,
         status: &StatusCondition,
     ) {
+        if let Some(requests)=&mut self.synchronize_capture {
+            requests.push(SynchronizeRequest {from_contact,victim_side,victim_slot,source_side,source_slot,status:status.clone()});
+            return;
+        }
+
         if self.battler(victim_side, victim_slot).mon.ability.as_deref() != Some("SYNCHRONIZE") {
             return;
         }
@@ -5004,27 +6146,50 @@ impl DoubleBattle {
             StatusCondition::Poison => StatusCondition::Poison,
             _ => return,
         };
-        {
-            let src = self.battler(source_side, source_slot);
-            if !src.alive() || !matches!(src.status, StatusCondition::None) {
-                return;
+        let receiver = self.battler(source_side, source_slot);
+        if !receiver.alive() { return; }
+        let victim_name = self.prefixed_battler_name(victim_side, victim_slot);
+        let receiver_name = self.prefixed_battler_name(source_side, source_slot);
+        if firered_data::status_immune(dex, receiver.mon.ability.as_deref(), &receiver.mon.type_ids, reflected) {
+            let prevention = match reflected {
+                StatusCondition::Poison => "IMMUNITY", StatusCondition::Burn => "WATER_VEIL",
+                StatusCondition::Paralysis => "LIMBER", _ => unreachable!(),
+            };
+            if receiver.mon.ability.as_deref() == Some(prevention) {
+                let prevention = prevention.replace('_', " ");
+                // STRINGID_PKMNSXPREVENTSYSZ uses fixed attacker/defender
+                // placeholders, including attacker-side contact Synchronize.
+                let (atk, atk_ability, def, def_ability) = if from_contact {
+                    (&victim_name, "SYNCHRONIZE", &receiver_name, prevention.as_str())
+                } else { (&receiver_name, prevention.as_str(), &victim_name, "SYNCHRONIZE") };
+                self.messages.push(format!("{atk}'s {atk_ability}\nprevents {def}'s\n{def_ability} from working!"));
+            } else {
+                self.messages.push(format!("{victim_name}'s SYNCHRONIZE\nhad no effect on {receiver_name}!"));
             }
+            return;
         }
-        let victim_name = self
-            .battler(victim_side, victim_slot)
-            .mon
-            .display_name()
-            .to_string();
-        let src_name = self
-            .battler(source_side, source_slot)
-            .mon
-            .display_name()
-            .to_string();
-        self.battler_mut(source_side, source_slot).status = reflected.clone();
-        self.messages.push(format!(
-            "{victim_name}'s SYNCHRONIZE {src_name} {}",
-            status_verb(&reflected)
-        ));
+        // Primary immunity prevention is selected before the existing-status gate.
+        if !receiver.status.is_none() { return; }
+        self.battler_mut(source_side, source_slot).status = reflected;
+        self.messages.push(Self::ability_status_text(&victim_name, "SYNCHRONIZE", &receiver_name, reflected));
+        self.record_major_status_visual(source_side,source_slot,reflected);
+    }
+
+    fn prefixed_battler_name(&self, side: Side, slot: usize) -> String {
+        let name = self.battler(side, slot).healthbox_mon().display_name();
+        if side == Side::Enemy { format!("Foe {name}") } else { name.to_string() }
+    }
+
+    fn ability_status_text(source: &str, ability: &str, target: &str, status: StatusCondition) -> String {
+        let ability = ability.replace('_', " ");
+        let effect = match status {
+            StatusCondition::Sleep(_) => format!("made {target} sleep!"),
+            StatusCondition::Poison => format!("poisoned {target}!"),
+            StatusCondition::Burn => format!("burned {target}!"),
+            StatusCondition::Paralysis => format!(r"paralyzed {target}!\lIt may be unable to move!"),
+            _ => unreachable!("ability status table supports sleep, poison, burn and paralysis"),
+        };
+        format!("{source}'s {ability}\n{effect}")
     }
 
     /// ABILITYEFFECT_FIELD_SPORT (battle_util.c:2327-2345): the sport flag is
@@ -5135,6 +6300,54 @@ impl DoubleBattle {
         true
     }
 
+    fn bounce_paralysis(&mut self, dex: &Pokedex, action: &Action, side: Side, slot: usize,
+        had_sub: bool, chance: u8) {
+        let chance = chance as u32 * abilities::secondary_chance_percent(
+            self.battler(action.side, action.slot).mon.ability.as_deref()) / 100;
+        let roll = self.rng.next(100);
+        let target = self.battler(side, slot);
+        let par = StatusCondition::Paralysis;
+        if roll > chance || had_sub || !target.alive() || !target.status.is_none()
+            || self.safeguarded(side) || abilities::blocks_secondary(target.mon.ability.as_deref())
+            || firered_data::status_immune(dex, target.mon.ability.as_deref(), &target.mon.type_ids, par) { return; }
+        let name = target.mon.display_name().to_string();
+        self.battler_mut(side, slot).status = par;
+        self.messages.push(format!("{name} {}", status_verb(&par)));
+        self.record_major_status_visual(side,slot,par);
+        self.synchronize_reflect(dex, false, side, slot, action.side, action.slot, &par);
+    }
+
+    fn secondary_flinch(&mut self, action: &Action, side: Side, slot: usize, had_sub: bool, chance: u8) {
+        let chance=chance as u32 * abilities::secondary_chance_percent(
+            self.battler(action.side,action.slot).mon.ability.as_deref()) / 100;
+        let roll=self.rng.next(100);
+        if roll>chance {return;}
+        self.apply_flinch(action, side, slot, had_sub, chance>=100);
+    }
+
+    // MOVE_EFFECT_CERTAIN skips the chance draw (Fake Out), but retains
+    // secondary-effect immunities and the target's turn-order check.
+    fn apply_flinch(&mut self, action: &Action, side: Side, slot: usize, had_sub: bool, certain: bool) {
+        let target=self.battler(side,slot);
+        if had_sub || !target.alive()
+            || abilities::blocks_secondary(target.mon.ability.as_deref()) {return;}
+        if target.flinched {return;}
+        if target.mon.ability.as_deref()==Some("INNER_FOCUS") {
+            if certain {
+                let name=self.prefixed_battler_name(side,slot);
+                self.messages.push(format!("{name}'s INNER FOCUS\nprevents flinching!"));
+            }
+            return;
+        }
+        if self.target_action_pending(action,side,slot) {self.battler_mut(side,slot).flinched=true;}
+    }
+
+    fn target_action_pending(&self, action: &Action, side: Side, slot: usize) -> bool {
+        let actor_order=self.last_order.iter().position(|i|*i==battler_index(action.side,action.slot)).unwrap_or(4);
+        let target_order=self.last_order.iter().position(|i|*i==battler_index(side,slot)).unwrap_or(0);
+        target_order>actor_order
+    }
+
     /// SAFEGUARD covers the whole side (SIDE_STATUS_SAFEGUARD is read with
     /// GET_BATTLER_SIDE, battle_script_commands.c:2136 and the status
     /// scripts' `jumpifsideaffecting BS_TARGET, SIDE_STATUS_SAFEGUARD`).
@@ -5169,15 +6382,25 @@ impl DoubleBattle {
     /// move aimed at the *other* side's business — `gBattlerTarget` stands
     /// as the controller emitted it (battle_controller_player.c:339-346).
     fn pick_target(&mut self, action: &Action, mv: &MoveData) -> Option<(Side, usize)> {
+        if let Some((side, slot)) = self.obedience_random_target {
+            return self.battler(side, slot).alive().then_some((side, slot));
+        }
         use firered_data::pokedex::{TARGET_BOTH, TARGET_FOES_AND_ALLY, TARGET_RANDOM, TARGET_SELECTED};
         let t_side = action.target_side;
         if t_side == action.side {
-            // Aimed at its own side: taken as given, live partner only.
             let slot = action.target.min(1);
-            return self
-                .battler(t_side, slot)
-                .alive()
-                .then_some((t_side, slot));
+            if self.battler(t_side, slot).alive() {
+                return Some((t_side, slot));
+            }
+            // HandleAction_UseMove replaces an absent ally with the foe
+            // opposite the ATTACKER's flank, then the other foe if absent.
+            // This happens after redirection: do not run Follow Me or
+            // Lightning Rod again for the replacement target.
+            let foe_side = action.side.other();
+            let flank = action.slot.min(1);
+            return [flank, flank ^ 1].into_iter()
+                .find(|&s| self.battler(foe_side, s).alive())
+                .map(|s| (foe_side, s));
         }
         let alive = self.alive_foes(action.side);
         if alive.is_empty() {
@@ -5223,8 +6446,9 @@ impl DoubleBattle {
         // (3) MOVE_TARGET_RANDOM: `Random() & 1` between the two foes
         // (B_POSITION_OPPONENT/PLAYER_LEFT vs RIGHT).
         if mv.target & TARGET_RANDOM != 0 {
-            let roll = self.rng.next(2) as usize;
-            let picked = alive.get(roll).copied().unwrap_or(alive[0]);
+            let roll = self.rng.next(2);
+            let slot = if roll & 1 != 0 { 0 } else { 1 };
+            let picked = if alive.contains(&slot) { slot } else { slot ^ 1 };
             return Some((t_side, picked));
         }
         // (4) The chosen target, else the foe still standing.
@@ -5246,7 +6470,7 @@ impl DoubleBattle {
     /// battler that was just hit, once per target of a sweep:
     ///
     /// 1. **COLOR_CHANGE** (`:1967-1980`): a damaging hit of another type
-    ///    retypes the bearer — `{def}'s COLOR CHANGE made it the {type}
+    ///    retypes the living bearer (except STRUGGLE) — `{def}'s COLOR CHANGE made it the {type}
     ///    type!` (`sText_PkmnChangedTypeWith`).
     /// 2. **ROUGH_SKIN** (`:1982-1996`): every contact hit costs the
     ///    attacker `maxHP / 16` (`sText_PkmnHurtsWith`), no roll.
@@ -5255,10 +6479,77 @@ impl DoubleBattle {
     ///    paralysis), POISON_POINT (`% 3`, poison), FLAME_BODY (`% 3`, burn),
     ///    EFFECT_SPORE (`% 10`, then a `Random() & 3` re-roll until non-zero
     ///    picking sleep/poison/paralysis), CUTE_CHARM (`% 3`, infatuation —
-    ///    skipped for a genderless pair, an already-infatuated attacker, or
-    ///    one with OBLIVIOUS, `:2073`).
+    ///    requires a living target before the roll, then vetoes genderless
+    ///    pairs, existing infatuation and OBLIVIOUS, `:2065-2082`).
+    /// EffectRecoil/Absorb update the user before target tryfaintmon and
+    /// contact hooks. Their gHpDealt input is actual body or substitute loss.
+    fn user_hp_before_target_faint(&mut self, action: &Action, target_side: Side,
+        target_slot: usize, mv: &MoveData, dealt: u16) {
+        let effect=move_effect(mv);
+        let recoil=if abilities::ignores_recoil(self.battler(action.side,action.slot).mon.ability.as_deref(),&mv.name) {None}
+            else if effect==MoveEffect::Recoil {Some(4)} else if mv.effect=="EFFECT_DOUBLE_EDGE" {Some(3)} else {None};
+        let drain=effect==MoveEffect::Absorb;
+        if recoil.is_none() && !drain {return;}
+        if !self.battler(action.side,action.slot).alive() {return;}
+        let ooze=drain && mv.effect!="EFFECT_DREAM_EATER"
+            && abilities::liquid_ooze(self.battler(target_side,target_slot).mon.ability.as_deref());
+        let amount=(dealt/recoil.unwrap_or(2)).max(1);
+        let harmful=recoil.is_some() || ooze;
+        if let Some(capture)=&mut self.post_hp_capture {
+            let mon=match action.side {Side::Player=>&self.player[action.slot].mon,Side::Enemy=>&self.enemy[action.slot].mon};
+            let target=if harmful {mon.hp.saturating_sub(amount)} else {mon.hp.saturating_add(amount).min(mon.max_hp)};
+            assert!(capture.is_none());*capture=Some(PostHpPlan {actor:battler_index(action.side,action.slot),start:mon.hp,target,
+                kind:PostHpKind::User {action:action.clone(),target_side,target_slot,mv:mv.clone(),dealt},caption:None});
+            return;
+        }
+        let name=self.prefixed_battler_name(action.side,action.slot);
+        let target_name=self.prefixed_battler_name(target_side,target_slot);
+        let actor=self.battler_mut(action.side,action.slot);let before=actor.mon.hp;
+        actor.mon.hp=if harmful {before.saturating_sub(amount)} else {before.saturating_add(amount).min(actor.mon.max_hp)};
+        if harmful && actor.bide_phase>0 {
+            actor.bide_stored=actor.bide_stored.saturating_add(u32::from(amount));
+            actor.bide_source=Some((target_side,target_slot));
+        }
+        // Recoil has PASSIVE_DAMAGE; Liquid Ooze has only IGNORE_SUBSTITUTE.
+        if ooze {
+            let lost=before.saturating_sub(actor.mon.hp);
+            if is_physical_type(mv) {actor.took_phys=lost;actor.physical_source=Some((target_side,target_slot));}
+            else {actor.took_spec=lost;actor.special_source=Some((target_side,target_slot));}
+        }
+        let faint=harmful && actor.mon.hp==0 && !actor.faint_announced;
+        if faint {actor.faint_announced=true;}
+        self.messages.push(if recoil.is_some() {format!("{name} is hit\nwith recoil!")}
+            else if ooze {"It sucked up the\nLIQUID OOZE!".into()} else {format!("{target_name} had its\nenergy drained!")});
+        if faint {self.messages.push(format!("{name} fainted!"));self.record_faint_visual(action.side,action.slot);}
+    }
+
+    fn commit_rough_skin_hp(&mut self,action:&Action,foe_side:Side,target_slot:usize,_actor_name:&str,_def_name:&str) {
+            let actor_name=self.prefixed_battler_name(action.side,action.slot);
+            let def_name=self.prefixed_battler_name(foe_side,target_slot);
+            let max = self.battler(action.side, action.slot).mon.max_hp;
+            let chip = abilities::rough_skin_damage(max);
+            let a = self.battler_mut(action.side, action.slot);
+            a.mon.hp = a.mon.hp.saturating_sub(chip);
+            // RoughSkinActivates ignores Substitute but marks passive damage:
+            // gTakenDmg includes the full chip, even on overkill; Counter and
+            // Mirror Coat retain their previous physical/special records.
+            if a.bide_phase > 0 {
+                a.bide_stored = a.bide_stored.saturating_add(u32::from(chip));
+                a.bide_source = Some((foe_side, target_slot));
+            }
+            let down = a.mon.hp == 0;
+            self.messages
+                .push(format!("{def_name}'s ROUGH SKIN\nhurt {actor_name}!"));
+            if down {
+                self.battler_mut(action.side, action.slot).faint_announced = true;
+                self.messages.push(format!("{actor_name} fainted!"));
+                self.record_faint_visual(action.side,action.slot);
+            }
+    }
+
     fn move_end_other_hook(
         &mut self,
+        dex: &Pokedex,
         action: &Action,
         foe_side: Side,
         target_slot: usize,
@@ -5275,7 +6566,9 @@ impl DoubleBattle {
             (d.mon.ability.clone(), d.mon.type_ids.clone())
         };
         // (1) COLOR_CHANGE.
-        if abilities::color_changes_to(ability.as_deref(), mv.power, mv.type_id, &def_types) {
+        if self.battler(foe_side, target_slot).alive()
+            && mv.name != "STRUGGLE"
+            && abilities::color_changes_to(ability.as_deref(), mv.power, mv.type_id, &def_types) {
             let d = self.battler_mut(foe_side, target_slot);
             d.mon.type_ids = vec![mv.type_id];
             self.messages.push(format!(
@@ -5287,51 +6580,14 @@ impl DoubleBattle {
         let attacker_alive = self.battler(action.side, action.slot).alive();
         // (2) ROUGH_SKIN.
         if contact && attacker_alive && ability.as_deref() == Some("ROUGH_SKIN") {
-            let max = self.battler(action.side, action.slot).mon.max_hp;
-            let chip = abilities::rough_skin_damage(max);
-            let a = self.battler_mut(action.side, action.slot);
-            a.mon.hp = a.mon.hp.saturating_sub(chip);
-            let down = a.mon.hp == 0;
-            self.messages
-                .push(format!("{def_name}'s ROUGH SKIN hurt {actor_name}!"));
-            if down {
-                self.battler_mut(action.side, action.slot).faint_announced = true;
-                self.messages.push(format!("{actor_name} fainted!"));
+            if let Some(capture)=&mut self.post_hp_capture {
+                let mon=match action.side {Side::Player=>&self.player[action.slot].mon,Side::Enemy=>&self.enemy[action.slot].mon};
+                let chip=abilities::rough_skin_damage(mon.max_hp);
+                assert!(capture.is_none());*capture=Some(PostHpPlan {actor:battler_index(action.side,action.slot),start:mon.hp,target:mon.hp.saturating_sub(chip),
+                    kind:PostHpKind::RoughSkin {action:action.clone(),target_side:foe_side,target_slot,actor_name:actor_name.into(),def_name:def_name.into()},caption:None});
+                return;
             }
-        }
-        // ITEMEFFECT_KINGSROCK_SHELLBELL (battle_util.c:2994-3030) — the
-        // attacker's own held item reacting to the hit it just landed:
-        //   * KING'S ROCK rolls `Random() % 100 < 10` on the flagged moves and
-        //     flinches the target that took the damage;
-        //   * SHELL BELL hands the striker back `damage / 8` (param 8) when it
-        //     isn't at full HP and the hit actually landed.
-        {
-            let item = self
-                .battler(action.side, action.slot)
-                .mon
-                .held_item
-                .clone();
-            match item.as_deref() {
-                Some("KINGS_ROCK") if mv.kings_rock => {
-                    if self.battler(foe_side, target_slot).alive() && self.rng.next(100) < 10 {
-                        self.battler_mut(foe_side, target_slot).flinched = true;
-                    }
-                }
-                Some("SHELL_BELL") => {
-                    let (hp, max) = {
-                        let a = self.battler(action.side, action.slot);
-                        (a.mon.hp, a.mon.max_hp)
-                    };
-                    if hp > 0 && hp < max {
-                        let heal = ((dmg / 8).max(1)) as u16;
-                        let a = self.battler_mut(action.side, action.slot);
-                        a.mon.hp = (a.mon.hp + heal).min(a.mon.max_hp);
-                        self.messages
-                            .push(format!("{actor_name} regained health with its SHELL BELL!"));
-                    }
-                }
-                _ => {}
-            }
+            self.commit_rough_skin_hp(action,foe_side,target_slot,actor_name,def_name);
         }
         // (3) The contact-status family.
         if !contact || !attacker_alive {
@@ -5355,23 +6611,44 @@ impl DoubleBattle {
                     roll = self.rng.next(4);
                 }
                 match roll {
-                    1 => Some(StatusCondition::Sleep(self.rng.next(3) as u8 + 1)),
+                    // Duration is drawn only after SetMoveEffect accepts sleep.
+                    1 => Some(StatusCondition::Sleep(0)),
                     2 => Some(StatusCondition::Poison),
                     _ => Some(StatusCondition::Paralysis),
                 }
             }
             _ => None,
         };
-        if let Some(st) = st {
-            if fresh {
-                self.battler_mut(action.side, action.slot).status = st.clone();
-                self.messages
-                    .push(format!("{def_name}'s ability gave {actor_name} {}", status_verb(&st)));
+        if let Some(mut st) = st {
+            let actor = self.battler(action.side, action.slot);
+            let immune = firered_data::status_immune(dex, actor.mon.ability.as_deref(), &actor.mon.type_ids, st);
+            let sleeping = matches!(st, StatusCondition::Sleep(_));
+            // Ability status effects bypass Safeguard and Shield Dust, but
+            // keep SetMoveEffect's type/ability/existing-status and Uproar gates.
+            let uproar_blocks = sleeping && actor.mon.ability.as_deref() != Some("SOUNDPROOF")
+                && self.player.iter().chain(self.enemy.iter()).any(|b| b.uproar > 0);
+            if fresh && !immune && !uproar_blocks {
+                if sleeping {
+                    self.cancel_multi_turn(action.side, action.slot);
+                    st = StatusCondition::Sleep(firered_data::roll_sleep_duration(self.rng.next(4)));
+                }
+                self.battler_mut(action.side, action.slot).status = st;
+                let source_name = self.prefixed_battler_name(foe_side, target_slot);
+                let target_name = self.prefixed_battler_name(action.side, action.slot);
+                self.messages.push(Self::ability_status_text(&source_name, ability.as_deref().unwrap(), &target_name, st));
+                self.record_major_status_visual(action.side,action.slot,st);
+                // MOVEEND_SYNCHRONIZE_ATTACKER follows on-damage abilities.
+                // The status source is the struck bearer, even if it fainted;
+                // SetMoveEffect then rejects a fainted or immune receiver.
+                self.synchronize_reflect(dex, true, action.side, action.slot, foe_side, target_slot, &st);
             }
             return;
         }
         // CUTE_CHARM (battle_util.c:2065-2082).
         if ability.as_deref() == Some("CUTE_CHARM")
+            // Native target-HP gate precedes the contact roll. Other contact
+            // abilities may still trigger after their bearer has fainted.
+            && self.battler(foe_side, target_slot).alive()
             && self.rng.next(3) == 0
             && !abilities::oblivious(
                 self.battler(action.side, action.slot).mon.ability.as_deref(),
@@ -5383,11 +6660,143 @@ impl DoubleBattle {
                 self.battler(foe_side, target_slot).mon.female,
             );
             if a_gender.is_some() && d_gender.is_some() && a_gender != d_gender {
-                self.battler_mut(action.side, action.slot).infatuated = true;
-                self.messages.push(format!(
-                    "{def_name}'s CUTE CHARM infatuated {actor_name}!"
-                ));
+                let marked=self.battler_mut(action.side,action.slot);
+                marked.infatuated=true;marked.infatuated_by=Some((foe_side,target_slot));
+                let source_name=self.prefixed_battler_name(foe_side,target_slot);
+                let target_name=self.prefixed_battler_name(action.side,action.slot);
+                self.messages.push(format!("{source_name}'s CUTE CHARM\ninfatuated {target_name}!"));
+                self.record_status_visual(action.side,action.slot,"Status_Infatuation",false);
             }
+        }
+    }
+
+    /// HitFromAtkAnimation applies seteffectwithchance before tryfaintmon and
+    /// move-end contact/item hooks. Roll before SetMoveEffect's rejection gates.
+    fn record_faint_visual(&mut self,side:Side,slot:usize) {
+        if let Some(capture)=&mut self.faint_visual_capture {capture.push((self.messages.len().saturating_sub(1),battler_index(side,slot)));}
+    }
+
+    fn record_status_visual(&mut self,side:Side,slot:usize,label:&'static str,major:bool) {
+        if let Some(capture)=&mut self.status_visual_capture {
+            let battler=battler_index(side,slot);
+            capture.events.push((self.messages.len().saturating_sub(1),StatusVisual {battler,label,major,old_icon:capture.old_icons[battler]}));
+        }
+    }
+    fn record_major_status_visual(&mut self,side:Side,slot:usize,status:StatusCondition) {
+        let label=match status {
+            StatusCondition::Poison=>"Status_Poison",StatusCondition::Burn=>"Status_Burn",
+            StatusCondition::Paralysis=>"Status_Paralysis",StatusCondition::Freeze=>"Status_Freeze",
+            StatusCondition::Sleep(_)=>"Status_Sleep",_=>return,
+        };
+        self.record_status_visual(side,slot,label,true);
+    }
+
+    fn secondary_status_hit(&mut self, dex: &Pokedex, action: &Action, side: Side,
+        slot: usize, mv: &MoveData, had_sub: bool) {
+        use firered_data::battle::{move_effect, MoveEffect};
+        let MoveEffect::StatusHit { mut status, chance } = move_effect(mv) else { return; };
+        let percent = u32::from(chance) * abilities::secondary_chance_percent(
+            self.battler(action.side, action.slot).mon.ability.as_deref()) / 100;
+        if self.rng.next(100) > percent { return; }
+        let target = self.battler(side, slot);
+        if had_sub || !target.alive() || abilities::blocks_secondary(target.mon.ability.as_deref()) { return; }
+        let tri = mv.effect == "EFFECT_TRI_ATTACK";
+        // Tri Attack's outer effect is outside Safeguard's range; it first
+        // rejects existing status, then rolls burn/freeze/paralysis and recurses.
+        if tri {
+            if !target.status.is_none() { return; }
+            status = match self.rng.next(3) { 0 => StatusCondition::Burn,
+                1 => StatusCondition::Freeze, _ => StatusCondition::Paralysis };
+        }
+        if self.safeguarded(side) { return; }
+        let target = self.battler(side, slot);
+        let name = self.prefixed_battler_name(side, slot);
+        if matches!(status, StatusCondition::Confusion(_)) {
+            if target.confusion > 0 || target.mon.ability.as_deref() == Some("OWN_TEMPO") { return; }
+            let turns = self.rng.next(4) as u8 + 2;
+            self.battler_mut(side, slot).confusion = turns;
+            self.messages.push(format!("{name} became\nconfused!"));
+            self.record_status_visual(side,slot,"Status_Confusion",false);
+            return;
+        }
+        let immune = firered_data::status_immune(dex, target.mon.ability.as_deref(), &target.mon.type_ids, status);
+        if immune {
+            // Certain ordinary effects print ability prevention, unlike
+            // Tri Attack's recursive SetMoveEffect(FALSE, 0) and type immunity.
+            let prevention = match status { StatusCondition::Poison => Some(("IMMUNITY", "poisoning")),
+                StatusCondition::Burn => Some(("WATER_VEIL", "burns")),
+                StatusCondition::Paralysis => Some(("LIMBER", "paralysis")), _ => None };
+            if percent >= 100 && !tri {
+                if let Some((ability, effect)) = prevention.filter(|(a, _)| target.mon.ability.as_deref() == Some(*a)) {
+                    self.messages.push(format!("{name}'s {}\nprevents {effect}!", ability.replace('_', " ")));
+                }
+            }
+            return;
+        }
+        if !target.status.is_none() { return; }
+        if matches!(status, StatusCondition::Sleep(_)) {
+            if target.mon.ability.as_deref() != Some("SOUNDPROOF")
+                && self.player.iter().chain(self.enemy.iter()).any(|b| b.uproar > 0) { return; }
+            self.cancel_multi_turn(side, slot);
+            status = StatusCondition::Sleep(firered_data::roll_sleep_duration(self.rng.next(4)));
+        } else if status == StatusCondition::Freeze {
+            if self.eff_weather() == 2 { return; }
+            self.cancel_multi_turn(side, slot);
+        }
+        let toxic = mv.effect == "EFFECT_POISON_FANG";
+        let target = self.battler_mut(side, slot); target.status = status;
+        if toxic { target.toxic = 1; }
+        let text = match status {
+            StatusCondition::Sleep(_) => format!("{name}\nfell asleep!"),
+            StatusCondition::Poison if toxic => format!("{name} is badly\npoisoned!"),
+            StatusCondition::Poison => format!("{name}\nwas poisoned!"),
+            StatusCondition::Burn => format!("{name} was burned!"),
+            StatusCondition::Freeze => format!("{name} was\nfrozen solid!"),
+            StatusCondition::Paralysis => format!("{name} is paralyzed!\nIt may be unable to move!"),
+            _ => unreachable!(),
+        };
+        self.messages.push(text);
+        self.record_major_status_visual(side,slot,status);
+        self.synchronize_reflect(dex, false, side, slot, action.side, action.slot, &status);
+    }
+
+    /// MOVEEND_KINGSROCK_SHELLBELL follows contact abilities and Synchronize.
+    /// `dealt` is the HP actually removed from the body or substitute.
+    fn move_end_attacker_item(&mut self, action: &Action, target_side: Side,
+        target_slot: usize, mv: &MoveData, dealt: u16, body_damaged: bool, actor_name: &str) {
+        if dealt == 0 { return; }
+        let item = self.battler(action.side, action.slot).mon.held_item.clone();
+        match item.as_deref() {
+            Some("KINGS_ROCK") if body_damaged => {
+                // Native draw precedes the affected-move and target-HP gates;
+                // even an unflagged move or a KO spends this draw.
+                if self.rng.next(100) < 10 && mv.kings_rock
+                    && self.battler(target_side, target_slot).alive()
+                    && self.battler(target_side, target_slot).mon.ability.as_deref() != Some("INNER_FOCUS")
+                    && !abilities::blocks_secondary(self.battler(target_side, target_slot).mon.ability.as_deref())
+                    && self.target_action_pending(action, target_side, target_slot) {
+                    self.battler_mut(target_side, target_slot).flinched = true;
+                }
+            }
+            Some("SHELL_BELL") if dealt != u16::MAX
+                && (action.side, action.slot) != (target_side, target_slot) => {
+                if let Some(capture)=&mut self.post_hp_capture {
+                    let mon=match action.side {Side::Player=>&self.player[action.slot].mon,Side::Enemy=>&self.enemy[action.slot].mon};
+                    if mon.hp>0 && mon.hp<mon.max_hp {
+                        let target=mon.hp.saturating_add((dealt/8).max(1)).min(mon.max_hp);
+                        assert!(capture.is_none());*capture=Some(PostHpPlan {actor:battler_index(action.side,action.slot),start:mon.hp,target,kind:PostHpKind::ShellBell,
+                            caption:Some(format!("{actor_name}'s SHELL BELL\nrestored its HP a little!"))});
+                    }
+                    return;
+                }
+                let actor = self.battler_mut(action.side, action.slot);
+                if actor.mon.hp > 0 && actor.mon.hp < actor.mon.max_hp {
+                    let heal = (dealt / 8).max(1);
+                    actor.mon.hp = actor.mon.hp.saturating_add(heal).min(actor.mon.max_hp);
+                    self.messages.push(format!("{actor_name} regained health with its SHELL BELL!"));
+                }
+            }
+            _ => {}
         }
     }
 
@@ -5405,8 +6814,174 @@ impl DoubleBattle {
         mv: &MoveData,
         spread_half: bool,
     ) -> bool {
+        self.strike_with_fixed_damage(dex, chart, action, def_side, target_slot, mv, spread_half, None)
+    }
+
+    fn strike_with_fixed_damage(
+        &mut self, dex: &Pokedex, chart: &TypeChart, action: &Action,
+        def_side: Side, target_slot: usize, mv: &MoveData, spread_half: bool,
+        reflected_damage: Option<u16>,
+    ) -> bool {
+        use firered_data::battle::{MoveEffect, move_effect};
+        if self.live_action_callbacks
+            && !matches!(move_effect(mv),MoveEffect::MultiHit {..}|MoveEffect::MultiHitStatus {..}|MoveEffect::Explosion)
+            && mv.target & (firered_data::pokedex::TARGET_BOTH|firered_data::pokedex::TARGET_FOES_AND_ALLY)==0 {
+            let Some(matched)=self.match_strike(dex,chart,action,def_side,target_slot,mv,
+                spread_half,reflected_damage,false,None,&mut 0) else {return false;};
+            let mut anim=crate::move_anim::MoveAnim::new(firered_data::move_anims::MoveAnimsDb::shared(),
+                &mv.name,action.side==Side::Player,def_side==Side::Player,self.turn);
+            if let Some(anim)=&mut anim {
+                anim.bind_double_participants(battler_index(action.side,action.slot),battler_index(def_side,target_slot),
+                    std::array::from_fn(|id|{let (side,slot)=battler_at(id);self.battler(side,slot).mon.species.clone()}));
+                anim.move_power=matched.mv_use.power;
+            }
+            let position=self.messages.len().saturating_sub(1);
+            let text=self.messages.get(position).cloned().unwrap_or_default();
+            let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+            let mut page=LiveDoubleStrike::new_page(position,crate::game::BattleLearnPage::new_script_wait(&text.replace(char::from(10),r"\n"),1,per),anim);
+            page.matched=Some(matched);self.live_strike=Some(page);
+            return true;
+        }
+        let mut bell_record=0;
+        if !matches!(move_effect(mv), MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. }) {
+            return self.strike_once(dex, chart, action, def_side, target_slot, mv,
+                spread_half, reflected_damage, false, None, &mut bell_record);
+        }
+        let triple_kick = mv.effect == "EFFECT_TRIPLE_KICK";
+        let started_asleep = matches!(self.battler(action.side, action.slot).status, StatusCondition::Sleep(_));
+        let mut hits = 1;
+        let mut landed = 0;
+        let mut no_effect = false;
+        while landed < hits {
+            if (!self.battler(action.side, action.slot).alive() && move_effect(mv) != MoveEffect::Explosion)
+                || !self.battler(def_side, target_slot).alive()
+                || (!started_asleep && matches!(self.battler(action.side, action.slot).status, StatusCondition::Sleep(_)))
+            { break; }
+            let had_sub = self.battler(def_side, target_slot).sub_hp > 0;
+            let mut strike = mv.clone();
+            if triple_kick { strike.power = 10 * (landed + 1) as u8; }
+            let before_messages = self.messages.len();
+            let success = self.strike_once(dex, chart, action, def_side, target_slot,
+                &strike, spread_half, None, landed > 0 && !triple_kick,
+                if landed == 0 { Some(&mut hits) } else { None }, &mut bell_record);
+            if !success {
+                no_effect = self.messages[before_messages..].iter().any(|m|
+                    m.contains("doesn't affect") || m.contains("damage with WONDER GUARD"));
+                // A later Triple Kick accuracy miss ends its series; the ROM
+                // prints the landed count instead of an ordinary miss line.
+                if triple_kick && landed > 0 && self.messages.len() > before_messages
+                    && self.messages.last().is_some_and(|m| m.ends_with("'s attack missed!"))
+                {
+                    self.messages.pop();
+                }
+                break;
+            }
+            landed += 1;
+            let target = self.battler(def_side, target_slot);
+            if !had_sub && target.endured && target.mon.hp == 1 { break; }
+        }
+        if landed > 0 && !no_effect && self.battler(action.side, action.slot).alive() {
+            self.messages.push(format!("Hit {landed} time(s)!"));
+        }
+        // Both series end scripts call seteffectwithchance once, including
+        // the zero-effect random draw for ordinary multi-hit / Triple Kick.
+        if hits > 1 || triple_kick {
+            let roll = self.rng.next(100);
+            if let MoveEffect::MultiHitStatus { status, chance, .. } = move_effect(mv) {
+                let chance = chance as u32 * abilities::secondary_chance_percent(
+                    self.battler(action.side, action.slot).mon.ability.as_deref()) / 100;
+                let target = self.battler(def_side, target_slot);
+                if landed > 0 && !no_effect && roll <= chance && target.alive() && target.sub_hp == 0
+                    && matches!(target.status, StatusCondition::None)
+                    && !abilities::blocks_secondary(target.mon.ability.as_deref())
+                    && !self.safeguarded(def_side)
+                    && !firered_data::status_immune(dex, target.mon.ability.as_deref(), &target.mon.type_ids, status)
+                {
+                    let name = target.mon.display_name().to_string();
+                    self.battler_mut(def_side, target_slot).status = status.clone();
+                    self.messages.push(format!("{name} {}", status_verb(&status)));
+                    self.synchronize_reflect(dex, false, def_side, target_slot, action.side, action.slot, &status);
+                }
+            }
+        }
+        landed > 0
+    }
+
+    /// Rampage's Cmd_seteffectwithchance always draws, including an already
+    /// locked continuation or a typecalc NO_EFFECT result. The duration draw
+    /// follows only a first successful hit, before tryfaintmon/contact hooks.
+    fn rampage_hit_effect(&mut self, action: &Action, mv: &MoveData, affected: bool) {
+        if move_effect(mv) != MoveEffect::Rampage { return; }
+        self.rng.next(100);
+        let actor = self.battler(action.side, action.slot);
+        if !affected || !actor.alive() || actor.rampage_left > 0 { return; }
+        let turns = 2 + self.rng.next(2) as u8;
+        let actor = self.battler_mut(action.side, action.slot);
+        actor.rampage_left = turns;
+        actor.locked_action = Some(action.clone());
+    }
+
+    /// The miss script has an unconditional ppreduce even when the successful
+    /// rampage script would skip it for MULTIPLETURNS.
+    fn rampage_miss_pp(&mut self, dex: &Pokedex, action: &Action, mv: &MoveData, def_side: Side, target_slot: usize) {
+        if self.rampage_pp_allowed && move_effect(mv) == MoveEffect::Rampage
+            && self.battler(action.side, action.slot).rampage_left > 0 {
+            let mut picked = action.clone(); picked.target_side = def_side; picked.target = target_slot;
+            self.spend_move_pp(dex, &picked);
+        }
+    }
+
+    fn strike_once(
+        &mut self, dex: &Pokedex, chart: &TypeChart, action: &Action,
+        def_side: Side, target_slot: usize, mv: &MoveData, spread_half: bool,
+        reflected_damage: Option<u16>, skip_accuracy: bool, hit_count: Option<&mut u16>,
+        bell_record: &mut u16,
+    ) -> bool {
+        let Some(prepared)=self.prepare_strike(dex,chart,action,def_side,target_slot,mv,
+            spread_half,reflected_damage,skip_accuracy,hit_count,bell_record) else {return false;};
+        self.apply_prepared_strike(dex,prepared,bell_record)
+    }
+
+    fn prepare_strike(
+        &mut self, dex: &Pokedex, chart: &TypeChart, action: &Action,
+        def_side: Side, target_slot: usize, mv: &MoveData, spread_half: bool,
+        reflected_damage: Option<u16>, skip_accuracy: bool, hit_count: Option<&mut u16>,
+        bell_record: &mut u16,
+    ) -> Option<PreparedDoubleStrike> {
+        let matched=self.match_strike(dex,chart,action,def_side,target_slot,mv,
+            spread_half,reflected_damage,skip_accuracy,hit_count,bell_record)?;
+        self.calculate_strike(dex,chart,matched)
+    }
+
+    fn match_strike(
+        &mut self, dex: &Pokedex, chart: &TypeChart, action: &Action,
+        def_side: Side, target_slot: usize, mv: &MoveData, spread_half: bool,
+        reflected_damage: Option<u16>, skip_accuracy: bool, hit_count: Option<&mut u16>,
+        bell_record: &mut u16,
+    ) -> Option<MatchedDoubleStrike> {
         use firered_data::battle::{MoveEffect, move_effect};
         let effect = move_effect(mv);
+        if self.rampage_pp_allowed && effect == MoveEffect::Rampage
+            && self.battler(action.side,action.slot).rampage_left == 0 {
+            let mut picked = action.clone(); picked.target_side = def_side; picked.target = target_slot;
+            self.spend_move_pp(dex, &picked);
+        }
+        let multi_hit = matches!(effect, MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. });
+        if effect == MoveEffect::Endeavor
+            && self.battler(def_side, target_slot).mon.hp <= self.battler(action.side, action.slot).mon.hp
+        {
+            self.messages.push("But it failed!".into());
+            return None;
+        }
+        let mut fixed_damage = reflected_damage.or_else(|| match effect {
+            MoveEffect::FixedDamage(amount) => Some(amount),
+            MoveEffect::LevelDamage => Some(self.battler(action.side, action.slot).mon.level as u16),
+            MoveEffect::HalfTargetHp => Some((self.battler(def_side, target_slot).mon.hp / 2).max(1)),
+            MoveEffect::Endeavor => Some(self.battler(def_side, target_slot).mon.hp
+                - self.battler(action.side, action.slot).mon.hp),
+            MoveEffect::Psywave => Some(0), // roll after the accuracy gate
+            _ => None,
+        });
         let foe_side = def_side;
         // PROTECT / DETECT (Cmd_attackcanceler, battle_script_commands.c:896-905):
         // a shield up on *this* battler swallows the move before the accuracy
@@ -5414,16 +6989,30 @@ impl DoubleBattle {
         // unprotected partner (the ROM re-runs the whole hit script per
         // target and each one checks its own shield).
         if self.battler(foe_side, target_slot).protected && mv.protect_affected {
+            self.rampage_miss_pp(dex, action, mv, foe_side, target_slot);
+            if matches!(effect, MoveEffect::Rollout | MoveEffect::Rampage) { self.cancel_multi_turn(action.side, action.slot); }
             let dname = self
                 .battler(foe_side, target_slot)
                 .mon
                 .display_name()
                 .to_string();
             self.messages.push(format!("{dname} protected itself!"));
-            return false;
+            return None;
         }
-        // Streak-adjusted base power: ROLLOUT doubles per consecutive use
-        // (×4 cap), FURY_CUTTER doubles per consecutive use (power cap
+        let semi_mult=match (self.battler(foe_side,target_slot).semi_move(),action.move_name.as_str()) {
+            (Some("FLY"|"BOUNCE"),"GUST"|"TWISTER")
+            | (Some("DIG"),"EARTHQUAKE"|"MAGNITUDE")
+            | (Some("DIVE"),"SURF"|"WHIRLPOOL")=>2,
+            (Some("FLY"|"BOUNCE"),"THUNDER"|"SKY_UPPERCUT")=>1,
+            (Some(_),_)=>0,
+            (None,_)=>1,
+        };
+        if semi_mult==0 && !self.sure_hit(action,foe_side,target_slot) {
+            self.rampage_miss_pp(dex, action, mv, foe_side, target_slot);
+            self.messages.push(format!("{}'s attack missed!",self.battler(action.side,action.slot).mon.display_name()));return None;
+        }
+        // Streak-adjusted base power: ROLLOUT doubles over five hits,
+        // FURY_CUTTER doubles per consecutive use (power cap
         // 255), FLAIL scales with the attacker's remaining HP
         // (remaininghptopower: 48 fractions → 200/150/100/80/40/20).
         // HIDDEN_POWER's power and type come from the attacker's IVs
@@ -5469,18 +7058,16 @@ impl DoubleBattle {
             let count = self.battler(action.side, action.slot).stockpile;
             if count == 0 {
                 self.messages.push("But it failed!".into());
-                return false;
+                return None;
             }
             mv_use.power = (mv_use.power.saturating_mul(count)).min(255);
             self.battler_mut(action.side, action.slot).stockpile = 0;
         }
-        let rollout_mult: u32 = match effect {
+        let dynamic_power = match effect {
             MoveEffect::Rollout => {
-                let n = self
-                    .battler(action.side, action.slot)
-                    .rollout_count
-                    .min(2);
-                1u32 << n
+                let actor = self.battler(action.side, action.slot);
+                Some((mv_use.power as u16) << (actor.rollout_count.min(4)
+                    + u16::from(actor.defense_curl)))
             }
             MoveEffect::FuryCutter => {
                 let n = self
@@ -5488,7 +7075,7 @@ impl DoubleBattle {
                     .fury_count
                     .min(5) as u32;
                 mv_use.power = ((mv_use.power as u32 * (1u32 << n)).min(255)) as u8;
-                1
+                None
             }
             MoveEffect::Flail => {
                 let a = self.battler(action.side, action.slot);
@@ -5502,9 +7089,9 @@ impl DoubleBattle {
                     17..=32 => 40,
                     _ => 20,
                 } as u8;
-                1
+                None
             }
-            _ => 1,
+            _ => None,
         };
         // MUD_SPORT / WATER_SPORT (pokemon.c:2492-2495): while any battler on
         // the field holds the sport, Electric / Fire *power* is halved — the
@@ -5521,27 +7108,49 @@ impl DoubleBattle {
                 self.battler(foe_side, target_slot).status,
                 StatusCondition::Sleep(_)
             );
-            if !asleep {
+            if !asleep || self.battler(foe_side,target_slot).sub_hp>0 {
                 self.messages.push("But it failed!".into());
-                return false;
+                return None;
             }
         }
         // Snapshot everything the immutable borrows feed.
+        // typecalc/typecalc2 test the current dynamic type, independently
+        // for each target. Status moves and ordinary type immunity take
+        // their own script paths rather than Wonder Guard's notice.
+        let mut defender = self.battler(foe_side, target_slot).mon.clone();
+        if (fixed_damage.is_some() || multi_hit || effect == MoveEffect::Ohko)
+            && self.battler(foe_side, target_slot).foresight
+            && matches!(mv_use.move_type.as_str(), "TYPE_NORMAL" | "TYPE_FIGHTING")
+        {
+            defender.type_ids.retain(|t| Some(*t) != dex.type_id("TYPE_GHOST"));
+        }
+        let wonder_guard_blocked = chart.effectiveness(dex, mv_use.type_id, &defender) != 0
+            && firered_data::wonder_guard_blocks(dex, chart, &mv_use, &defender);
+        // Fixed-damage scripts run typecalc/typecalc2 after accuracy.
+        // Psywave still rolls its number before reporting those flags.
+        let typecalc_after_accuracy = fixed_damage.is_some() || multi_hit || effect == MoveEffect::Rampage;
+        if wonder_guard_blocked && !typecalc_after_accuracy {
+            let name = if foe_side == Side::Enemy { format!("Foe {}", defender.display_name()) }
+                else { defender.display_name().to_string() };
+            if effect == MoveEffect::Rollout { self.cancel_multi_turn(action.side, action.slot); }
+            self.messages.push(format!("{name} avoided\ndamage with WONDER GUARD!"));
+            return None;
+        }
         let (dmg, eff, acc, hh, ohko_hp, actor_name, def_name) = {
             let a = self.battler(action.side, action.slot);
             let d = self.battler(foe_side, target_slot);
             if !d.alive() {
-                return false;
+                return None;
             }
             // LEVITATE: ground moves never touch the floating defender.
             let ground = dex.type_id("TYPE_GROUND");
             let floating = d.mon.ability.as_deref() == Some("LEVITATE")
                 && Some(mv_use.type_id) == ground;
-            if floating {
+            if floating && !multi_hit {
                 let dname = d.mon.display_name().to_string();
                 self.messages
                     .push(format!("It doesn't affect {dname}..."));
-                return false;
+                return None;
             }
             // FLASH_FIRE (battle_util.c:1918-1943): the fire strike is
             // swallowed and arms the bearer's own ×1.5 (pokemon.c:2644).
@@ -5557,16 +7166,10 @@ impl DoubleBattle {
                 } else {
                     format!("The fire move was absorbed by {dname}!")
                 });
-                return false;
+                return None;
             }
             // STURDY: an OHKO move is stopped before it can land
             // (Cmd_tryohko, battle_script_commands.c:7127).
-            if effect == MoveEffect::Ohko && abilities::blocks_ohko(d.mon.ability.as_deref()) {
-                let dname = d.mon.display_name().to_string();
-                self.messages
-                    .push(format!("{dname} was protected by STURDY!"));
-                return false;
-            }
             // ShouldGetStatBadgeBoost (pokemon.c:2381): the player's badges
             // lift his own side's stats, exactly as in the singles engine.
             let attacker = crate::battle::badge_boosted(
@@ -5579,8 +7182,9 @@ impl DoubleBattle {
                 action.side != Side::Player,
                 self.badges,
             );
-            let (dmg0, eff) = calc_damage_ctx(
+            let (dmg0, eff) = calc_damage_ctx_with_power(
                 dex, chart, &attacker, &a.stages, a.status.clone(), &defender, &d.stages, &mv_use,
+                dynamic_power.unwrap_or(mv_use.power as u16),
             );
             // The item / ability damage modifiers the shared core does not
             // carry: the type-boost family (SILK_SCARF / MYSTIC_WATER /
@@ -5653,10 +7257,8 @@ impl DoubleBattle {
                     _ => base,
                 }
             };
-            // `Cmd_tryKO` (battle_script_commands.c:7104-7126) is its own
-            // script: the OHKO's damage is the target's whole HP, pushed
-            // straight through the damage channel — which is what lets the
-            // ordinary gates (ENDURE, FOCUS_BAND, :7108) catch it.
+            // Snapshot the full-HP OHKO number; Cmd_tryKO below chooses
+            // success and replaces it with its own survival-adjusted value.
             let ohko_hp = if effect == MoveEffect::Ohko {
                 Some(d.mon.hp)
             } else {
@@ -5709,16 +7311,49 @@ impl DoubleBattle {
         } else {
             eff
         };
-        if eff == 0 {
+        if eff == 0 && !typecalc_after_accuracy {
+            if effect == MoveEffect::Rollout { self.cancel_multi_turn(action.side, action.slot); }
             self.messages.push(format!("It doesn't affect {def_name}..."));
-            return false;
+            return None;
+        }
+        // OHKO's NO_ACC_CALC_CHECK_LOCK_ON has already checked Protect
+        // and semi-invulnerability. Cmd_tryKO draws the band before Sturdy
+        // and its own level-based chance, without accuracy/evasion modifiers.
+        let mut ohko_survival = None;
+        if effect == MoveEffect::Ohko {
+            let band = self.battler(foe_side, target_slot).mon.held_item.as_deref() == Some("FOCUS_BAND")
+                && self.rng.next(100) < 10;
+            if abilities::blocks_ohko(self.battler(foe_side, target_slot).mon.ability.as_deref()) {
+                self.messages.push(format!("{def_name} was protected by STURDY!"));
+                return None;
+            }
+            let level = i32::from(self.battler(action.side, action.slot).mon.level);
+            let target_level = i32::from(self.battler(foe_side, target_slot).mon.level);
+            let hit = if self.sure_hit(action, foe_side, target_slot) && level >= target_level {
+                true
+            } else {
+                let draw = self.rng.next(100) + 1;
+                (draw as i32) < i32::from(mv.accuracy) + level - target_level && level >= target_level
+            };
+            if !hit {
+                let defender=if foe_side==Side::Enemy {format!("Foe {def_name}")} else {def_name.clone()};
+                let actor=if action.side==Side::Enemy {format!("Foe {actor_name}")} else {actor_name.clone()};
+                self.messages.push(if level < target_level { format!("{defender} is\nunaffected!") }
+                    else { format!("{actor}'s\nattack missed!") });
+                return None;
+            }
+            let target = self.battler(foe_side, target_slot);
+            let endured = target.endured;
+            fixed_damage = Some(if endured || band { target.mon.hp.saturating_sub(1) } else { target.mon.hp });
+            if endured || band { ohko_survival = Some(endured); }
         }
         // Always-hit class (SWIFT family) skips the accuracy roll, and so
         // does a LOCK_ON / MIND_READER mark (STATUS3_ALWAYS_HITS). The mark
         // itself is never spent here — ENDTURN_LOCK_ON runs it down.
         let always = mv.effect == "EFFECT_ALWAYS_HIT"
-            || self.battler(action.side, action.slot).always_hit > 0;
-        if !always && !move_hits(acc, self.rng.next(100)) {
+            || self.sure_hit(action,foe_side,target_slot);
+        if effect != MoveEffect::Ohko && !skip_accuracy && !always && !move_hits(acc, self.rng.next(100)) {
+            self.rampage_miss_pp(dex, action, mv, foe_side, target_slot);
             self.messages
                 .push(format!("{actor_name}'s attack missed!"));
             if matches!(effect, MoveEffect::Rollout | MoveEffect::FuryCutter) {
@@ -5726,15 +7361,77 @@ impl DoubleBattle {
                 a.rollout_count = 0;
                 a.fury_count = 0;
             }
-            return false;
+            return None;
         }
-        let mut dmg = dmg as u32;
-        // Damage spread (battle_script_commands.c Cmd_damagecalc: the
-        // 85..=100% roll) — the singles engine applies it in the same place,
-        // right after the accuracy roll and before crits. An OHKO never runs
-        // `Cmd_damagecalc` at all, so it takes no spread roll.
-        if ohko_hp.is_none() {
-            dmg = firered_data::damage_spread(dmg, self.rng.next(16) as u8);
+        if let Some(count) = hit_count {
+            *count = match effect {
+                MoveEffect::MultiHit { min_hits, max_hits, .. } if min_hits != max_hits => {
+                    // Cmd_setmultihitcounter: first Random()&3 selects 2/3
+                    // directly, or a second draw selects 2..5.
+                    let first = self.rng.next(4) as u16;
+                    if first < 2 { first + 2 } else { self.rng.next(4) as u16 + 2 }
+                }
+                MoveEffect::MultiHit { min_hits, .. }
+                | MoveEffect::MultiHitStatus { min_hits, .. } => min_hits,
+                _ => 1,
+            };
+        }
+        if (fixed_damage.is_some() && effect != MoveEffect::Psywave) || multi_hit {
+            if eff == 0 {
+                self.messages.push(format!("It doesn't affect {def_name}..."));
+                return None;
+            }
+            if wonder_guard_blocked {
+                let name = if foe_side == Side::Enemy { format!("Foe {def_name}") }
+                    else { def_name.clone() };
+                self.messages.push(format!("{name} avoided\ndamage with WONDER GUARD!"));
+                return None;
+            }
+        }
+        // Rollout's script advances before damage reaches a substitute,
+        // secondary effects or tryfaintmon, not only after a body hit.
+        if effect == MoveEffect::Rollout {
+            let a = self.battler_mut(action.side, action.slot);
+            a.rollout_count = (a.rollout_count + 1) % 5;
+            a.locked_action=if a.rollout_count>0 {Some(action.clone())} else {None};
+        }
+        if effect == MoveEffect::Psywave {
+            // Cmd_psywavedamageeffect rejects 11..15 from Random()%16,
+            // then computes level*(50 + bucket*10)/100, using integers.
+            let bucket = loop {
+                let draw = self.rng.next(16);
+                if draw <= 10 { break draw; }
+            };
+            let level = self.battler(action.side, action.slot).mon.level as u32;
+            fixed_damage = Some((level * (50 + bucket * 10) / 100) as u16);
+            // typecalc only sets flags: Psywave still rolls before the
+            // script reports immunity/Wonder Guard, after successful accuracy.
+            if wonder_guard_blocked {
+                let name = if foe_side == Side::Enemy { format!("Foe {def_name}") }
+                    else { def_name.clone() };
+                self.messages.push(format!("{name} avoided\ndamage with WONDER GUARD!"));
+                return None;
+            }
+            if eff == 0 {
+                self.messages.push(format!("It doesn't affect {def_name}..."));
+                return None;
+            }
+        }
+        Some(MatchedDoubleStrike {action:action.clone(),mv:mv.clone(),mv_use,foe_side,target_slot,
+            dmg:dmg as u32,eff,hh,ohko_hp,actor_name,def_name,fixed_damage,semi_mult,
+            defender,wonder_guard_blocked,ohko_survival})
+    }
+
+    fn calculate_strike(&mut self,dex:&Pokedex,chart:&TypeChart,matched:MatchedDoubleStrike)->Option<PreparedDoubleStrike> {
+        let MatchedDoubleStrike {action,mv,mv_use,foe_side,target_slot,dmg,eff,hh,ohko_hp,
+            actor_name,def_name,fixed_damage,semi_mult,defender,wonder_guard_blocked,ohko_survival}=matched;
+        let action=&action;let mv=&mv;let effect=move_effect(mv);
+        let mut dmg = dmg;
+        if fixed_damage.is_none() {
+            dmg*=semi_mult.max(1);
+            // BattleScript_EffectStomp sets sDMG_MULTIPLIER before damagecalc.
+            // Gen3 does not bypass accuracy/evasion or apply this to Body Slam.
+            if mv.effect=="EFFECT_FLINCH_MINIMIZE_HIT" && self.battler(foe_side,target_slot).minimized {dmg*=2;}
         }
         // CHARGE (Cmd_damagecalc:1217): an electric strike doubles while the
         // STATUS3_CHARGED_UP timer runs; ENDTURN_CHARGE is what clears it.
@@ -5745,18 +7442,36 @@ impl DoubleBattle {
         if charged {
             dmg *= 2;
         }
-        // Critical hit: ×2 (stage 0 = 1/16, high-crit moves 1/8).
-        let stage = crit_stage(
-            self.battler(action.side, action.slot).focus_energy,
-            move_high_crit(&mv.effect),
-        );
+        // Revenge's script matches each nonzero class bucket to the actual
+        // target (after Follow Me), including a selected ally.
+        if fixed_damage.is_none() && effect==MoveEffect::Revenge {
+            let actor=self.battler(action.side,action.slot);
+            let target=Some((foe_side,target_slot));
+            if actor.took_phys!=0 && actor.physical_source==target
+                || actor.took_spec!=0 && actor.special_source==target {
+                dmg*=2;
+            }
+        }
+        // Cmd_critcalc adds live-species held-item stages to Focus Energy
+        // and the move's critical stage, then clamps to the five-entry table.
+        let actor = self.battler(action.side, action.slot);
+        let held_crit = match actor.mon.held_item.as_deref() {
+            Some("SCOPE_LENS") => 1,
+            Some("LUCKY_PUNCH") if actor.mon.species == "CHANSEY" => 2,
+            Some("STICK") if actor.mon.species == "FARFETCHD" => 2,
+            _ => 0,
+        };
+        let stage = crit_stage(actor.focus_energy, move_high_crit(&mv.effect))
+            .saturating_add(held_crit).min(4);
         // BATTLE_ARMOR/SHELL_ARMOR: gCritMultiplier stays 1
         // (battle_script_commands.c:1196).
-        let crit = !abilities::crit_immune(self.battler(foe_side, target_slot).mon.ability.as_deref())
+        let rampage_no_effect = effect == MoveEffect::Rampage && (eff == 0 || wonder_guard_blocked);
+        let crit = fixed_damage.is_none()
+            && !abilities::crit_immune(self.battler(foe_side, target_slot).mon.ability.as_deref())
             && crit_rolls(stage, self.rng.next(65536));
         if crit {
             dmg *= 2;
-            self.messages.push("A critical hit!".into());
+
         }
         // REFLECT / LIGHT_SCREEN (physical branch pokemon.c:2543-2548,
         // special :2594-2599) — skipped on a crit, exactly like the ROM's
@@ -5785,6 +7500,12 @@ impl DoubleBattle {
         if hh {
             dmg = dmg * 15 / 10;
         }
+        // Hit scripts run critcalc before damagecalc/typecalc, then apply
+        // the 100-(Random()%16) spread in adjustnormaldamage. In particular,
+        // screens and Helping Hand must be rounded before this final roll.
+        if ohko_hp.is_none() && fixed_damage.is_none() {
+            dmg = firered_data::damage_spread(dmg, self.rng.next(16) as u8);
+        }
         // The OHKO's number replaces everything the ordinary pipeline built:
         // `Cmd_tryKO` lands the target's whole HP, untouched by screens, the
         // crit grade, weather or Helping Hand.
@@ -5792,8 +7513,64 @@ impl DoubleBattle {
             Some(hp) => hp as u32,
             None => dmg,
         };
-        let dmg = dmg * rollout_mult;
-        let dmg = dmg.max(1);
+        // setword/dmgtolevel/Counter scripts enter at attackanimation:
+        // no critical, spread, STAB, weather, screen or Helping Hand scaling.
+        let dmg = fixed_damage.map(u32::from).unwrap_or(dmg);
+        let dmg = if effect == MoveEffect::Ohko { dmg } else { dmg.max(1) };
+        // adjustnormaldamage/adjustsetdamage draw Focus Band before testing
+        // Substitute or whether the hit is lethal. Super Fang has neither
+        // adjustment command; OHKO already drew its band in Cmd_tryKO.
+        let focus_banded = effect != MoveEffect::HalfTargetHp && effect != MoveEffect::Ohko
+            && self.battler(foe_side, target_slot).mon.held_item.as_deref() == Some("FOCUS_BAND")
+            && self.rng.next(100) < 10;
+        if rampage_no_effect {
+            self.messages.push(if wonder_guard_blocked {
+                let name = if foe_side == Side::Enemy {format!("Foe {def_name}")} else {def_name.clone()};
+                format!("{name} avoided\ndamage with WONDER GUARD!")
+            } else {format!("It doesn't affect {def_name}...")});
+            self.rampage_hit_effect(action, mv, false);
+            return None;
+        }
+        let ohko_result = if effect == MoveEffect::Ohko {
+            let defender=if foe_side==Side::Enemy {format!("Foe {def_name}")} else {def_name.clone()};
+            Some(match ohko_survival {
+                Some(true)=>format!("{defender} ENDURED\nthe hit!"),
+                Some(false)=>format!("{defender} hung on\nusing its FOCUS BAND!"),
+                None=>"It's a one-hit KO!".into(),
+            })
+        } else {None};
+        let ohko_effectiveness = if effect==MoveEffect::Ohko && ohko_survival.is_some() {
+            let target=self.battler(foe_side,target_slot);
+            let mut positive=false;let mut negative=false;
+            for ty in &defender.type_ids {
+                let mut mono=target.mon.clone();mono.type_ids=vec![*ty];
+                let eff=chart.effectiveness(dex,mv_use.type_id,&mono);
+                positive |= eff>10;negative |= eff<10;
+            }
+            if positive && !negative {Some("It's super effective!")}
+            else if negative && !positive {Some("It's not very effective…")} else {None}
+        } else {None};
+        Some(PreparedDoubleStrike {
+            action: action.clone(), mv: mv.clone(), mv_use, foe_side, target_slot,
+            dmg, eff, fixed_damage, actor_name, def_name, ohko_result,
+            ohko_effectiveness, focus_banded, critical: crit,
+        })
+    }
+
+    fn apply_prepared_strike(&mut self,dex:&Pokedex,prepared:PreparedDoubleStrike,bell_record:&mut u16)->bool {
+        let committed=self.commit_strike_hp(prepared);
+        if committed.prepared.critical {self.messages.push("A critical hit!".into());}
+        self.messages.extend(committed.results.iter().cloned());
+        self.finish_strike_effects(dex,committed,bell_record)
+    }
+
+    fn commit_strike_hp(&mut self, prepared: PreparedDoubleStrike)->CommittedDoubleStrike {
+        let action=&prepared.action;let mv=&prepared.mv;let mv_use=&prepared.mv_use;
+        let effect=move_effect(mv);let foe_side=prepared.foe_side;let target_slot=prepared.target_slot;
+        let dmg=prepared.dmg;let eff=prepared.eff;let fixed_damage=prepared.fixed_damage;
+        let focus_banded=prepared.focus_banded;let def_name=&prepared.def_name;
+        let ohko_result=prepared.ohko_result.clone();let ohko_effectiveness=prepared.ohko_effectiveness;
+        let mut results=Vec::new();
         // A SUBSTITUTE doll soaks the entire hit — the doll loses the HP and
         // the bearer takes nothing, even when the blow exceeds the doll
         // (Cmd_datahpupdate, battle_script_commands.c:1715-1785).
@@ -5807,15 +7584,22 @@ impl DoubleBattle {
                 let d = self.battler_mut(foe_side, target_slot);
                 d.sub_hp = d.sub_hp.saturating_sub(dmg as u16);
             }
-            self.messages
+            results
                 .push(format!("The SUBSTITUTE took damage for {def_name}!"));
             if broke {
                 self.battler_mut(foe_side, target_slot).sub_hp = 0;
-                self.messages
+                results
                     .push(format!("{def_name}'s SUBSTITUTE faded!"));
             }
-            return true;
+            if let Some(result)=ohko_result {results.push(result);}
+            if let Some(result)=ohko_effectiveness {results.push(result.into());}
+            let hp_before=self.battler(foe_side,target_slot).mon.hp;
+            return CommittedDoubleStrike {prepared,hp_before,ko:false,sub_hp:Some(sub_dmg.0),results};
         }
+        let hp_before = self.battler(foe_side, target_slot).mon.hp;
+        let dmg = if mv.effect == "EFFECT_FALSE_SWIPE" {
+            dmg.min(u32::from(hp_before.saturating_sub(1)))
+        } else { dmg };
         let mut ko;
         // `Cmd_datahpupdate`'s physical/special buckets
         // (battle_script_commands.c:1751-1756/:1827/:1841) read the dynamic
@@ -5835,49 +7619,102 @@ impl DoubleBattle {
             // landed on it and who threw it.
             d.last_hit_move = Some(mv.name.clone());
             d.last_hit_by = Some((action.side, action.slot));
-            if class_phys {
-                d.took_phys = d.took_phys.saturating_add(dmg as u16);
-            } else {
-                d.took_spec = d.took_spec.saturating_add(dmg as u16);
-            }
-            if d.bide_phase > 0 {
-                // While biding, incoming damage is stored (Gen3 BIDE).
-                d.bide_stored = d.bide_stored.saturating_add(dmg as u32);
-            }
             ko = d.mon.hp == 0;
         }
         // ENDURE (Cmd_setprotectlike's B_MSG_BRACED_ITSELF): the braced
         // battler keeps 1 HP instead of going down.
-        if ko && self.battler(foe_side, target_slot).endured {
+        if ko && effect != MoveEffect::HalfTargetHp && self.battler(foe_side, target_slot).endured {
             let d = self.battler_mut(foe_side, target_slot);
             d.mon.hp = 1;
-            self.messages
+            results
                 .push(format!("{def_name} endured the hit!"));
             ko = false;
         }
-        // FOCUS BAND (`Cmd_adjustnormaldamage`'s `focusBanded` arm,
-        // battle_script_commands.c:1587-1612): the defender's 10%
-        // (`(Random() % 100) < param`) is drawn on *every* damaging hit that
-        // reaches the script, and a save clamps the blow to `hp - 1` without
-        // ever spending the band. The single engine's placement is mirrored
-        // here (after ENDURE, before the faint branch); the doll's branch
-        // returned above, so a substitute never reaches this.
-        if ko
-            && self.battler(foe_side, target_slot).mon.held_item.as_deref() == Some("FOCUS_BAND")
-            && self.rng.next(100) < 10
-        {
+        // Endure takes precedence over a successful band roll's message.
+        if ko && focus_banded {
             self.battler_mut(foe_side, target_slot).mon.hp = 1;
-            self.messages.push("The FOCUS BAND saved it!".into());
+            results.push("The FOCUS BAND saved it!".into());
             ko = false;
         }
-        if eff >= 20 {
-            self.messages.push("It's super effective!".into());
-        } else if eff <= 5 {
-            self.messages.push("It's not very effective...".into());
+        if eff >= 20 && fixed_damage.is_none() {
+            results.push("It's super effective!".into());
+        } else if eff <= 5 && fixed_damage.is_none() {
+            results.push("It's not very effective...".into());
         }
+        {
+            let d = self.battler_mut(foe_side, target_slot);
+            let dealt = hp_before.saturating_sub(d.mon.hp);
+            if d.bide_phase>0 {
+                // gTakenDmg uses adjusted gBattleMoveDamage, while Counter
+                // uses gHpDealt. Preserve unadjusted overkill when no survival
+                // clamp applied; substitute returned before either record.
+                let tracked = if d.mon.hp == 1 { dmg.min(u32::from(hp_before.saturating_sub(1))) }
+                    else { dmg };
+                d.bide_stored=d.bide_stored.saturating_add(tracked);
+                d.bide_source=Some((action.side,action.slot));
+            }
+            if class_phys {
+                d.took_phys = dealt; d.physical_source = Some((action.side, action.slot));
+            } else {
+                d.took_spec = dealt; d.special_source = Some((action.side, action.slot));
+            }
+        }
+        if let Some(result)=ohko_result {results.push(result);}
+        if let Some(result)=ohko_effectiveness {results.push(result.into());}
+        CommittedDoubleStrike {prepared,hp_before,ko,sub_hp:None,results}
+    }
+
+    fn finish_strike_effects(&mut self,dex:&Pokedex,hit:CommittedDoubleStrike,bell_record:&mut u16)->bool {
+        self.apply_hit_riders(dex,&hit);
+        self.apply_hit_user_hp(&hit);
+        self.announce_hit_faint(&hit);
+        self.apply_hit_contact(dex,&hit);
+        self.apply_hit_attacker_item(&hit,bell_record);
+        self.apply_hit_tail(&hit);
+        true
+    }
+
+    fn apply_hit_riders(&mut self,dex:&Pokedex,hit:&CommittedDoubleStrike) {
+        let prepared=&hit.prepared;
+        let action=&prepared.action;
+        let mv=&prepared.mv;
+        let mv_use=&prepared.mv_use;
+        let foe_side=prepared.foe_side;
+        let target_slot=prepared.target_slot;
+        let effect=move_effect(mv);
+        let had_sub=hit.sub_hp.is_some();
+        // EffectHit applies the user-side certain effect before tryfaintmon
+        // and move-end contact hooks, including a lethal hit on the target.
+        self.rampage_hit_effect(action, mv, true);
+        self.secondary_status_hit(dex, action, foe_side, target_slot, &mv_use, had_sub);
+        if effect==MoveEffect::RapidSpin {self.rapid_spin_free(action.side,action.slot);}
+        if mv.name == "BOUNCE" { self.bounce_paralysis(dex, action, foe_side, target_slot, had_sub, mv.secondary_effect_chance); }
+        if mv.name == "SKY_ATTACK" { self.secondary_flinch(action, foe_side, target_slot, had_sub, mv.secondary_effect_chance); }
+        if let MoveEffect::FlinchHit {chance}=effect {self.secondary_flinch(action,foe_side,target_slot,had_sub,chance);}
+        if effect == MoveEffect::FakeOut {self.apply_flinch(action,foe_side,target_slot,had_sub,true);}
+    }
+
+    fn apply_hit_user_hp(&mut self,hit:&CommittedDoubleStrike) {
+        let prepared=&hit.prepared;
+        let action=&prepared.action;
+        let mv_use=&prepared.mv_use;
+        let foe_side=prepared.foe_side;
+        let target_slot=prepared.target_slot;
+        let hp_before=hit.hp_before;
+        let dealt=hit.sub_hp.map_or_else(||hp_before.saturating_sub(self.battler(foe_side,target_slot).mon.hp),
+            |sub|u32::from(sub).min(prepared.dmg) as u16);
+        self.user_hp_before_target_faint(action,foe_side,target_slot,mv_use,dealt);
+    }
+
+    fn announce_hit_faint(&mut self,hit:&CommittedDoubleStrike) {
+        let prepared=&hit.prepared;
+        let action=&prepared.action;
+        let foe_side=prepared.foe_side;
+        let target_slot=prepared.target_slot;
+        let actor_name=&prepared.actor_name;
+        let def_name=&prepared.def_name;
+        let ko=hit.ko;
         if ko {
-            self.battler_mut(foe_side, target_slot).faint_announced = true;
-            self.messages.push(format!("{def_name} fainted!"));
             // GRUDGE (battle_script_commands.c:2894-2910): the move that
             // finished a grudged battler loses every PP it had.
             if self.battler(foe_side, target_slot).grudge
@@ -5886,8 +7723,9 @@ impl DoubleBattle {
             {
                 let name = action.move_name.clone();
                 let a = self.battler_mut(action.side, action.slot);
-                if let Some((_, pp)) = a.mon.moves.iter_mut().find(|(n, _)| *n == name) {
-                    *pp = 0;
+                if let Some(index)=a.mon.moves.iter().position(|(n,_)|n==&name) {
+                    a.mon.moves[index].1=0;
+                    if !a.transformed {if let Some(row)=a.party_moves.get_mut(index) {if row.0==name {row.1=0;}}}
                 }
                 self.messages.push(format!(
                     "{actor_name}'s {name} lost all of its PP!"
@@ -5899,19 +7737,60 @@ impl DoubleBattle {
             {
                 let a = self.battler_mut(action.side, action.slot);
                 a.mon.hp = 0;
-                self.messages
-                    .push(format!("{actor_name} took its attacker down with it!"));
+                a.faint_announced=true;
+                self.messages.push(format!("{def_name} took its attacker with it!"));
+                self.messages.push(format!("{actor_name} fainted!"));
+                self.record_faint_visual(action.side,action.slot);
             }
+            let target=self.battler_mut(foe_side,target_slot);
+            target.grudge=false;target.destiny_bond=false;target.faint_announced=true;
+            self.messages.push(format!("{def_name} fainted!"));
+            self.record_faint_visual(foe_side,target_slot);
         }
-        // ABILITYEFFECT_MOVE_END_OTHER (battle_util.c:1967-2083): the
-        // *defender's* ability gets its say once the hit has landed — the
-        // hook every "after being hit" effect hangs off. COLOR_CHANGE
-        // retypes the bearer, ROUGH_SKIN bills the attacker, and the
-        // contact family (STATIC / POISON_POINT / FLAME_BODY / EFFECT_SPORE
-        // / CUTE_CHARM) rolls against the striker. Doubles reads the same
-        // way as singles here — the ability belongs to the battler that was
-        // struck, whoever it is, and a sweep runs the hook once per target.
-        self.move_end_other_hook(action, foe_side, target_slot, &mv_use, dmg, &actor_name, &def_name);
+    }
+
+    fn apply_hit_contact(&mut self,dex:&Pokedex,hit:&CommittedDoubleStrike) {
+        let prepared=&hit.prepared;
+        let action=&prepared.action;
+        let mv_use=&prepared.mv_use;
+        let foe_side=prepared.foe_side;
+        let target_slot=prepared.target_slot;
+        let actor_name=&prepared.actor_name;
+        let def_name=&prepared.def_name;
+        let hp_before=hit.hp_before;
+        if hit.sub_hp.is_some() {return;}
+        let dealt=hp_before.saturating_sub(self.battler(foe_side,target_slot).mon.hp);
+        self.move_end_other_hook(dex,action,foe_side,target_slot,mv_use,u32::from(dealt),actor_name,def_name);
+    }
+
+    fn apply_hit_attacker_item(&mut self,hit:&CommittedDoubleStrike,bell_record:&mut u16) {
+        let prepared=&hit.prepared;
+        let action=&prepared.action;
+        let mv_use=&prepared.mv_use;
+        let foe_side=prepared.foe_side;
+        let target_slot=prepared.target_slot;
+        let actor_name=&prepared.actor_name;
+        let hp_before=hit.hp_before;
+        let item_dealt=hit.sub_hp.map_or_else(||hp_before.saturating_sub(self.battler(foe_side,target_slot).mon.hp),
+            |sub|u32::from(sub).min(prepared.dmg) as u16);
+        if *bell_record==0 {*bell_record=item_dealt;}
+        let before_item=self.battler(action.side,action.slot).mon.hp;
+        let bell=self.battler(action.side,action.slot).mon.held_item.as_deref()==Some("SHELL_BELL");
+        if item_dealt>0 {
+            self.move_end_attacker_item(action,foe_side,target_slot,mv_use,
+                if bell {*bell_record} else {item_dealt},hit.sub_hp.is_none(),actor_name);
+        }
+        if bell && self.battler(action.side,action.slot).mon.hp>before_item {*bell_record=0;}
+    }
+
+    fn apply_hit_tail(&mut self,hit:&CommittedDoubleStrike) {
+        let prepared=&hit.prepared;
+        let action=&prepared.action;
+        let mv=&prepared.mv;
+        let foe_side=prepared.foe_side;
+        let target_slot=prepared.target_slot;
+        let effect=move_effect(mv);
+        if hit.sub_hp.is_some() {return;}
         // SHIELD_DUST refuses every secondary rider of an incoming move and
         // SERENE_GRACE doubles the attacker's listed chance
         // (battle_script_commands.c:2132 and :2778).
@@ -5930,102 +7809,34 @@ impl DoubleBattle {
         };
         // Post-hit effect chain (effect-driven resolution).
         match effect {
-            MoveEffect::Absorb => {
-                let amount = ((dmg as u32) / 2).max(1) as u16;
-                // LIQUID_OOZE (data/battle_scripts_1.s:347): the drained
-                // health lands on the drainer as damage instead.
-                let ooze = abilities::liquid_ooze(
-                    self.battler(foe_side, target_slot).mon.ability.as_deref(),
-                );
-                let a = self.battler_mut(action.side, action.slot);
-                if ooze {
-                    a.mon.hp = a.mon.hp.saturating_sub(amount);
-                    let name = a.mon.display_name().to_string();
-                    self.messages
-                        .push(format!("{name} sucked up the liquid ooze!"));
-                } else {
-                    a.mon.hp = (a.mon.hp + amount).min(a.mon.max_hp);
-                }
-            }
-            // ROCK_HEAD skips the recoil (data/battle_scripts_1.s:3901).
-            MoveEffect::Recoil
-                if !abilities::ignores_recoil(
-                    self.battler(action.side, action.slot).mon.ability.as_deref(),
-                    &mv.name,
-                ) =>
-            {
-                let chip = ((dmg as u32) / 4).max(1) as u16;
-                let a = self.battler_mut(action.side, action.slot);
-                a.mon.hp = a.mon.hp.saturating_sub(chip);
-            }
-            MoveEffect::StatusHit { status, chance } => {
-                if secondary(self, chance) {
-                    let d = self.battler_mut(foe_side, target_slot);
-                    if matches!(d.status, StatusCondition::None) && d.alive() {
-                        d.status = status.clone();
-                        let dname = d.mon.display_name().to_string();
-                        self.messages
-                            .push(format!("{dname} {}", status_verb(&status)));
-                        self.synchronize_reflect(
-                            foe_side,
-                            target_slot,
-                            action.side,
-                            action.slot,
-                            &status,
-                        );
-                    }
-                }
-            }
-            MoveEffect::MultiHitStatus { status, chance, min_hits, .. } => {
-                // TWINEEDLE: two strikes — the generic path landed the
-                // first, the second repeats its damage; poison rolls
-                // after every strike (decomp sMULTIHIT_EFFECT in the
-                // multihit loop).
-                {
-                    let d = self.battler_mut(foe_side, target_slot);
-                    if d.alive() {
-                        d.mon.hp = d.mon.hp.saturating_sub(dmg as u16);
-                    }
-                }
-                for _ in 0..min_hits {
-                    if secondary(self, chance) {
-                        let d = self.battler_mut(foe_side, target_slot);
-                        if matches!(d.status, StatusCondition::None) && d.alive() {
-                            d.status = status.clone();
-                            let dname = d.mon.display_name().to_string();
-                            self.messages
-                                .push(format!("{dname} {}", status_verb(&status)));
-                        }
-                    }
-                }
-            }
+            MoveEffect::Absorb | MoveEffect::Recoil => {} // Already applied before target faint.
+            MoveEffect::StatusHit { .. } => {} // Applied before faint/contact hooks above.
+            // Multi-hit secondary effects are applied once by the series
+            // wrapper, after the last strike (BattleScript_MultiHitEnd).
+            MoveEffect::MultiHitStatus { .. } => {}
             MoveEffect::StatDownHit { stat, stages } => {
                 if secondary(self, mv.secondary_effect_chance) {
                     self.lower_stage(foe_side, target_slot, stat, stages);
                 }
             }
-            MoveEffect::FlinchHit { chance } => {
-                if secondary(self, chance) {
-                    let d = self.battler_mut(foe_side, target_slot);
-                    if d.alive() {
-                        d.flinched = true;
-                    }
-                }
-            }
-            MoveEffect::Rollout | MoveEffect::FuryCutter => {
+            MoveEffect::FlinchHit { .. } => {} // Applied before faint/contact hooks.
+            MoveEffect::FuryCutter => {
                 let a = self.battler_mut(action.side, action.slot);
-                if effect == MoveEffect::Rollout {
-                    a.rollout_count += 1;
-                } else {
-                    a.fury_count = (a.fury_count + 1).min(5);
-                }
+                a.fury_count = (a.fury_count + 1).min(5);
             }
             MoveEffect::TrapHit { chance } => {
-                if secondary(self, chance) {
-                    let turns = (2 + self.rng.next(4)) as u8;
+                // Cmd_seteffectwithchance still draws before SetMoveEffect's
+                // already-wrapped guard. SHIELD DUST's native effect range
+                // excludes WRAP, so it does not veto this rider.
+                let chance=(chance as u32*grace/100).min(100) as u8;
+                if secondary_triggers(chance,self.rng.next(65536)) && self.battler(foe_side,target_slot).bound==0 {
+                    let turns = (3 + self.rng.next(4)) as u8;
                     let d = self.battler_mut(foe_side, target_slot);
                     d.bound = turns;
                     d.wrap_move = Some(mv.name.clone());
+                    d.bound_by=Some((action.side,action.slot));
+                    let name=d.mon.display_name().to_string();
+                    self.messages.push(format!("{name} was bound by {}!",crate::battle::move_label(&mv.name)));
                 }
             }
             MoveEffect::StatUpHit { stat, stages } => {
@@ -6053,12 +7864,11 @@ impl DoubleBattle {
             MoveEffect::Recharge => {
                 let a = self.battler_mut(action.side, action.slot);
                 a.recharging = true;
+                a.locked_action=Some(action.clone());
             }
-            // OHKO's own damage was built above (`ohko_hp`), so ENDURE and
-            // FOCUS BAND have already had their say.
+            // OHKO's Cmd_tryKO branch already handled Endure and Focus Band.
             _ => {}
         }
-        true
     }
 
     /// The reverse of [`Self::store_battler`]: an on-field row takes the live
@@ -6075,13 +7885,7 @@ impl DoubleBattle {
         let (hp, status, moves) = (
             b.mon.hp,
             b.status.clone(),
-            // A TRANSFORM copy's moveset is the *target's*: the row keeps its
-            // own (the ROM reverts the copy when the battler changes out).
-            if b.transformed {
-                None
-            } else {
-                Some(b.mon.moves.clone())
-            },
+            Some(b.persistent_moves()),
         );
         let m = &mut self.player_party[idx];
         m.hp = hp;
@@ -6091,82 +7895,97 @@ impl DoubleBattle {
         }
     }
 
-    /// `Cmd_getexp` (src/battle_script_commands.c:3113-3230) for one fainted
-    /// foe: the exp lands on the party rows (`player_party` is the record the
-    /// session writes back), the ROM's own lines go on the page queue, and a
-    /// level-up refreshes the *active* battler that earned it (level, exp, HP
-    /// and max HP — the port leaves its five stats alone the way the singles
-    /// engine does, M824). The learn asks and the evolutions the level-up
-    /// opened are banked for the field, which takes them up when the session
-    /// closes (and only on a win).
+    /// Queue the native double-battle EXP controller. Each threshold lands
+    /// only after its preceding message, then stats/learning precede the
+    /// remaining EXP. Doubles never animate an EXP bar or play SE_EXP.
     fn grant_faint_exp(&mut self, dex: &Pokedex, species: &str, level: u8) {
-        let Some(sp) = dex.species(species) else { return };
-        let g = firered_data::Growth::load();
-        let participants: Vec<usize> = (0..self.player_party.len())
-            .filter(|i| self.sent_in.get(*i).copied().unwrap_or(false))
-            .collect();
-        let base = g.exp_gain(sp.exp_yield, level);
-        let awards = firered_data::battle::exp_awards(
-            &self.player_party,
-            base,
-            &participants,
-            true,
-        );
+        if !self.grants_exp {return;}
+        let Some(sp)=dex.species(species) else {return;};
+        for slot in 0..2 {
+            let idx=self.slot_party_index[slot];
+            self.sync_party_row_from_live(idx);
+            if let Some(row)=self.player_party.get_mut(idx) {row.held_item=self.player[slot].mon.held_item.clone();}
+        }
+        let g=firered_data::Growth::load();
+        let participants:Vec<usize>=(0..self.player_party.len())
+            .filter(|i|self.sent_in.get(*i).copied().unwrap_or(false)).collect();
+        let awards=firered_data::battle::exp_awards(&self.player_party,g.exp_gain(sp.exp_yield,level),&participants,true);
         for award in awards {
-            let idx = award.slot;
-            let macho = self.player_party[idx].held_item.as_deref() == Some("MACHO_BRACE");
-            let ev_yield = sp.ev_yield;
-            firered_data::growth::gain_evs(
-                &mut self.player_party[idx].evs,
-                &ev_yield,
-                macho,
-            );
-            let name = self.player_party[idx].display_name().to_string();
-            let result = g.grant_exp(&mut self.player_party[idx], award.gained, dex);
-            // An active that earned the exp catches up (the ROM's
-            // `gBattleMons` refresh block).
-            if let Some(slot) = (0..2).find(|&s| self.slot_party_index[s] == idx) {
-                if self.player[slot].mon.hp > 0 {
-                    let (lvl, exp, hp, max_hp) = {
-                        let row = &self.player_party[idx];
-                        (row.level, row.exp, row.hp, row.max_hp)
-                    };
-                    let live = &mut self.player[slot].mon;
-                    live.level = lvl;
-                    live.exp = exp;
-                    if max_hp > live.max_hp {
-                        let gain = max_hp - live.max_hp;
-                        live.max_hp = max_hp;
-                        live.hp = (live.hp + gain).min(live.max_hp);
-                    }
-                    self.player_party[idx].hp = live.hp;
-                }
-            }
-            self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_EXP));
-            let word = if award.boosted { "gained a boosted" } else { "gained" };
-            self.messages
-                .push(format!("{name} {word}\n{} EXP. Points!", award.gained));
-            if result.levels > 0 {
-                self.pending_sfx
-                    .push(crate::sfx::SfxRequest::fanfare(firered_data::sfx::MUS_LEVEL_UP));
-                self.messages
-                    .push(format!("{name} grew to level {}!", result.level));
-            }
-            for mv in result.asks {
-                self.exp_learns.push((idx, mv));
-            }
-            if let Some(to) = result.evolves_to {
-                let from = self.player_party[idx].species.clone();
-                if from != to {
-                    if from == "NINCADA" && to == "NINJASK" {
-                        self.exp_shell = Some(idx);
-                    }
-                    if !self.exp_evolutions.iter().any(|(who, _, _)| *who == idx) {
-                        self.exp_evolutions.push((idx, from, to));
+            let idx=award.slot;let name=self.player_party[idx].display_name();
+            let word=if award.boosted {"gained a boosted"} else {"gained"};
+            self.learn_events.push((self.messages.len(),LearnEvent::Award {party_index:idx}));
+            self.messages.push(format!("{name} {word}\n{} EXP. Points!",award.gained));
+            let pos=self.messages.len();self.messages.push(String::new());
+            self.learn_events.push((pos,LearnEvent::Exp {party_index:idx,gained:award.gained,ev_yield:Some(sp.ev_yield)}));
+        }
+    }
+
+    fn refresh_recipient_moves(&mut self,index:usize,appended:Option<usize>) {
+        if let Some(active)=self.slot_party_index.iter().position(|i|*i==index) {
+            let row=&self.player_party[index];let battler=&mut self.player[active];
+            battler.party_moves=row.moves.clone();
+            if let Some(original)=battler.pre_transform.as_mut() {*original=row.clone();}
+            if !battler.transformed {
+                if let Some(slot)=appended {
+                    if slot==battler.mon.moves.len() {
+                        battler.mon.moves.push(row.moves[slot].clone());battler.mon.pp_ups[slot]=row.pp_ups[slot];
                     }
                 }
             }
         }
+    }
+
+    fn apply_exp_pass(&mut self,index:usize,gained:u32,ev_yield:Option<[u8;6]>) {
+        self.remove_front_message();
+        let dex=Pokedex::load();let growth=firered_data::Growth::load();
+        self.sync_party_row_from_live(index);
+        if self.player_party[index].hp==0 || self.player_party[index].level>=100 {
+            self.continue_messages();return;
+        }
+        let row=&mut self.player_party[index];
+        if let Some(yield_)=ev_yield {
+            firered_data::growth::gain_evs_with_pokerus(&mut row.evs,&yield_,row.held_item.as_deref()==Some("MACHO_BRACE"),row.pokerus);
+        }
+        let before=crate::battle::level_box_stats(row);
+        let threshold=growth.exp_for_level(&row.species,row.level+1);
+        let chunk=gained.min(threshold.saturating_sub(row.exp));
+        row.exp=row.exp.saturating_add(chunk);
+        let leveled=row.exp>=threshold;
+        if leveled {
+            row.level+=1;growth.recalc_stats(row,&dex);
+            row.friendship=row.friendship.saturating_add(if row.friendship<100 {5} else if row.friendship<200 {3} else {2});
+            if let Some(to)=growth.evolve_normal_target(row) {
+                if row.species!=to && !self.exp_evolutions.iter().any(|(idx,_,_)|*idx==index) {
+                    self.exp_evolutions.push((index,row.species.clone(),to));
+                }
+            }
+        }
+        if let Some(slot)=self.slot_party_index.iter().position(|i|*i==index) {
+            let live=&mut self.player[slot].mon;live.exp=row.exp;
+            if leveled && live.hp>0 {
+                live.level=row.level;live.hp=row.hp;live.max_hp=row.max_hp;
+                live.attack=row.attack;live.defense=row.defense;live.speed=row.speed;live.sp_atk=row.sp_atk;
+                // Retail BPRE rev0 duplicates right SPEED and omits SPDEF.
+                if slot==0 {live.sp_def=row.sp_def;}
+            }
+        }
+        let mut pages=Vec::new();
+        if leveled {
+            let rows=crate::battle::level_box_rows(before,crate::battle::level_box_stats(row));
+            pages.push((format!("{} grew to\nLV. {}!",row.display_name(),row.level),LearnEvent::Box {rows}));
+            for name in growth.moves_at_exact_level(&row.species,row.level) {
+                pages.push((format!("{} is trying to\nlearn {}.",row.display_name(),crate::battle::move_label(&name)),LearnEvent::Ask {party_index:index,name}));
+            }
+            if gained>chunk && row.level<100 {
+                pages.push((String::new(),LearnEvent::Exp {party_index:index,gained:gained-chunk,ev_yield:None}));
+            }
+        }
+        self.refresh_recipient_moves(index,None);
+        for (pos,_) in &mut self.learn_events {*pos+=pages.len();}
+        for (pos,(text,event)) in pages.into_iter().enumerate() {
+            self.messages.insert(pos,text);self.learn_events.push((pos,event));
+        }
+        self.refresh_move_info(&dex);self.continue_messages();
     }
 
     /// `gSentPokesToOpponent |= gBitTable[i]`: a row that came out is an exp
@@ -6186,110 +8005,294 @@ impl DoubleBattle {
         if idx >= self.player_party.len() {
             return;
         }
-        let transformed = self.player[slot].transformed;
         let b = &self.player[slot];
         let (hp, status, held) = (
             b.mon.hp,
             b.status.clone(),
             b.mon.held_item.clone(),
         );
-        let live_moves = (!transformed).then(|| b.mon.moves.clone());
+        let live_moves = b.persistent_moves();
         let mon = &mut self.player_party[idx];
         mon.hp = hp;
         mon.status = Some(status);
         mon.held_item = held;
         // Spent PP rides the party row; a TRANSFORM copy's moveset does not.
-        if let Some(live) = live_moves {
-            crate::battle::sync_battle_pp(mon, &live);
-        }
+        crate::battle::sync_battle_pp(mon, &live_moves);
     }
 
-    /// After each action: mark fainted actives, pull replacements from the
-    /// benches, and end the battle when a side is exhausted.
+    /// A faint is recorded after its action, but replacements wait for
+    /// HandleFaintedMonActions after field/battler residuals.
     fn faint_pass(&mut self, dex: &Pokedex) {
-        for slot in 0..2 {
-            let down = !self.enemy[slot].alive() && !self.enemy[slot].fainted;
-            if !down {
-                continue;
+        for (side,slot) in [(Side::Player,0),(Side::Enemy,0),(Side::Player,1),(Side::Enemy,1)] {
+            if !self.battler(side,slot).alive() && !self.battler(side,slot).fainted {
+                self.clear_fainted_battler(dex,side,slot);
             }
+        }
+        // Synchronize every fallen player before awarding enemy experience;
+        // simultaneous KOs must not award a stale living party row experience.
+        for slot in 0..2 {
+            if self.player[slot].alive() || self.player[slot].fainted { continue; }
+            self.player[slot].fainted = true;
+            if !self.player[slot].faint_announced {
+                self.messages.push(format!("{} fainted!", self.player[slot].mon.display_name()));
+                self.player[slot].faint_announced = true;
+            }
+            self.store_battler(slot);
+        }
+        for slot in 0..2 {
+            if self.enemy[slot].alive() || self.enemy[slot].fainted { continue; }
             self.enemy[slot].fainted = true;
-            // The residual chain's kills had nothing to print (the move paths
-            // push their own line and set the flag): STRINGID_ATTACKERFAINTED
-            // = "{X}\nfainted!" runs inside `BattleScript_FaintTarget`
-            // (data/battle_scripts_1.s:2805-2817), i.e. before any
-            // replacement's send-out line.
             if !self.enemy[slot].faint_announced {
-                self.messages
-                    .push(format!("{} fainted!", self.enemy[slot].mon.display_name()));
+                self.messages.push(format!("{} fainted!", self.enemy[slot].mon.display_name()));
                 self.enemy[slot].faint_announced = true;
             }
             let species = self.enemy[slot].mon.species.clone();
             let level = self.enemy[slot].mon.level;
             self.fainted_foes.push((species.clone(), level));
-            // `Cmd_getexp` runs at the faint, inside the battle (M825): the
-            // exp lands on the party rows now, with this moment's
-            // participants (`gSentPokesToOpponent`), and the level-up's own
-            // messages ride the session's page queue.
             self.grant_faint_exp(dex, &species, level);
-            let bench = self
-                .enemy_bench
-                .iter()
-                .position(|m| m.hp > 0)
-                .map(|i| self.enemy_bench.remove(i));
-            match bench {
-                Some(m) => {
-                    let name = m.display_name().to_string();
-                    self.enemy[slot] = DoubleBattler::new(m);
-                    self.messages
-                        .push(format!("{} sent out {}!", self.trainer_name, name));
-                    self.spikes_bill_chain(Side::Enemy, slot, dex);
-                    self.entry_abilities(Side::Enemy, slot);
-                    self.entry_intimidate(Side::Enemy, slot);
-                }
-                None => {
-                    // Stays down; the outcome check ends the battle.
-                }
-            }
         }
-        for slot in 0..2 {
-            let down = !self.player[slot].alive() && !self.player[slot].fainted;
-            if !down {
-                continue;
-            }
-            self.player[slot].fainted = true;
-            if !self.player[slot].faint_announced {
-                self.messages.push(format!(
-                    "{} fainted!",
-                    self.player[slot].mon.display_name()
-                ));
-                self.player[slot].faint_announced = true;
-            }
-            // The downed mon's party row takes the battle's own state (0 HP):
-            // the session writes `player_party` back, so a stale row would
-            // resurrect it at the battle's end.
-            self.store_battler(slot);
-            let bench = (2..self.player_party.len())
-                .find(|&i| self.player_party[i].hp > 0);
-            if let Some(i) = bench {
-                let mon = self.player_party[i].clone();
-                let name = mon.display_name().to_string();
-                self.slot_party_index[slot] = i;
-                self.mark_sent_in(i);
-                self.player[slot] = DoubleBattler::new(mon);
-                self.messages.push(format!("Go, {name}!"));
-                self.spikes_bill_chain(Side::Player, slot, dex);
-                self.entry_abilities(Side::Player, slot);
-                self.entry_intimidate(Side::Player, slot);
-            }
-        }
-        if self.outcome.is_none() && !self.any_enemy_alive() {
+        self.check_teams_lost();
+    }
+
+    fn check_teams_lost(&mut self) {
+        if self.outcome.is_some() || self.move_learn.is_some() || self.learn_page.is_some()
+            || self.learn_events.iter().any(|(_,event)|matches!(event,LearnEvent::Ask {..}|LearnEvent::Exp {..}|LearnEvent::Box {..}|LearnEvent::Award {..})) {return;}
+        // checkteamslost combines the WON/LOST bits (DREW=3); local
+        // draws share the loss pages and whiteout route.
+        if !self.any_player_alive() {
+            self.outcome = Some(if self.any_enemy_alive() { BattleOutcome::Lost } else { BattleOutcome::Drew });
+            self.messages.extend(self.loss_pages());
+        } else if !self.any_enemy_alive() {
             self.outcome = Some(BattleOutcome::Won);
             self.messages.extend(self.win_pages());
         }
-        if self.outcome.is_none() && !self.any_player_alive() {
-            self.outcome = Some(BattleOutcome::Lost);
-            self.messages.extend(self.loss_pages());
+    }
+
+    fn replace_fainted(&mut self, dex: &Pokedex) {
+        if self.outcome.is_some() { return; }
+        if self.live_action_callbacks {
+            for id in 0..4 {let (side,slot)=battler_at(id);if !self.battler(side,slot).alive() {self.pending_replacements[id]=true;}}
+            return;
         }
+        // Original battler-index order is player-left, enemy-left,
+        // player-right, enemy-right. Never reuse a currently occupied row.
+        for (side, slot) in [(Side::Player, 0), (Side::Enemy, 0), (Side::Player, 1), (Side::Enemy, 1)] {
+            if self.battler(side, slot).alive() { continue; }
+            match side {
+                Side::Player => {
+                    let next = (0..self.player_party.len()).find(|&i|
+                        self.player_bench_candidate(i));
+                    let Some(i) = next else { continue };
+                    let mon = self.player_party[i].clone();
+                    let name = mon.display_name().to_string();
+                    self.slot_party_index[slot] = i;
+                    self.mark_sent_in(i);
+                    self.install_battler(Side::Player,slot,DoubleBattler::switch_in(mon),false);
+                    self.player[slot].truant_late_entry = true;
+                    self.messages.push(format!("Go, {name}!"));
+                },
+                Side::Enemy => {
+                    let next = self.enemy_bench.iter().position(|m| m.hp > 0 && !m.is_egg);
+                    let Some(i) = next else { continue };
+                    let mon = self.enemy_bench.remove(i);
+                    let name = mon.display_name().to_string();
+                    self.install_battler(Side::Enemy,slot,DoubleBattler::switch_in(mon),false);
+                    self.enemy[slot].truant_late_entry = true;
+                    self.messages.push(format!("{} sent out {name}!", self.trainer_name));
+                },
+            }
+            self.spikes_bill_chain(side, slot, dex);
+            self.entry_abilities(side, slot);
+            self.check_teams_lost();
+            if self.outcome.is_some() { return; }
+        }
+    }
+
+    /// HandleFaintedMon's mandatory party screen is a controller barrier,
+    /// not a new turn action. Native battler IDs order simultaneous slots.
+    fn advance_required_replacements(&mut self,dex:&Pokedex) {
+        // Live strike callbacks return before the ordinary menu sync.
+        // The required party page must show committed HP, status and PP.
+        for slot in 0..2 {self.store_battler(slot);}
+        self.check_teams_lost();
+        if self.outcome.is_some() {self.pending_replacements=[false;4];return;}
+        for id in 0..4 {
+            if !self.pending_replacements[id] {continue;}
+            let (side,slot)=battler_at(id);
+            if self.battler(side,slot).alive() {self.pending_replacements[id]=false;continue;}
+            if side==Side::Player {
+                if (0..self.player_party.len()).any(|i|self.player_bench_candidate(i)) {
+                    self.forced_replacement_slot=Some(slot);self.bench_picking=true;
+                    self.bench_t=0;self.cursor=0;self.bench_msg=None;self.required_action_cursor=None;self.required_refusal=false;self.phase=DPhase::Resolve;
+                    return;
+                }
+                self.pending_replacements[id]=false;continue;
+            }
+            self.pending_replacements[id]=false;
+            let Some(i)=self.enemy_bench.iter().position(|m|m.hp>0 && !m.is_egg) else {continue;};
+            let mon=self.enemy_bench.remove(i);let name=mon.display_name().to_string();
+            self.install_battler(side,slot,DoubleBattler::switch_in(mon),false);
+            self.enemy[slot].truant_late_entry=true;
+            self.messages.push(format!("{} sent out {name}!",self.trainer_name));
+            self.spikes_bill_chain(side,slot,dex);
+            if self.battler(side,slot).alive() {self.entry_abilities(side,slot);}
+            self.check_teams_lost();self.refresh_move_info(dex);
+            return;
+        }
+    }
+
+    fn required_action_rows(&self)->&'static [&'static str] {
+        let egg=self.bench_order().get(self.cursor).and_then(|i|self.player_party.get(*i)).is_some_and(|m|m.is_egg);
+        if egg {&["SUMMARY","CANCEL"]} else {&["SEND OUT","SUMMARY","CANCEL"]}
+    }
+
+    fn update_required_summary_flow(&mut self)->bool {
+        use RequiredSummaryFlow as F;
+        use crate::summary_transition::SetupEvent as E;
+        let Some(flow)=self.required_summary_flow.take() else {return false;};
+        let mut next=Some(flow);
+        let active=self.required_summary_fade.as_ref().is_some_and(|f|f.active());
+        let mut tick=false;
+        if matches!(flow,F::PartyOut) || (matches!(flow,F::PartyIn) && active) {self.bench_t=self.bench_t.saturating_add(1);}
+        match flow {
+            F::Member {old,target,mut task}=>{
+                use crate::summary_transition::MemberEvent as M;
+                match task.tick(false) {
+                    M::Stop=>{self.pending_sfx.push(crate::sfx::SfxRequest::stop_cry_and_clear(false));let menu=self.required_summary.as_mut().unwrap();menu.summary_cursor_row=0;menu.summary_swap=None;}
+                    M::Read=>{self.required_summary.as_mut().unwrap().party_cursor=target;}
+                    M::Recreate=>{
+                        let order=self.bench_order();let mon=&self.player_party[order[target]];
+                        if let Some(mode)=firered_data::cries::summary_mode(mon) {self.pending_sfx.push(crate::sfx::SfxRequest::cry(cry_id(&mon.species),mode,0));}
+                    }
+                    M::Done=>{next=None;},M::Wait|M::Destroy|M::Clear|M::Copy=>{},
+                }
+                if next.is_some() {next=Some(F::Member {old,target,task});}
+            }
+            F::PartyOut=>{
+                if active {tick=true;} else {
+                    let order=self.bench_order();let menu=self.required_summary.as_ref().unwrap();let egg=self.player_party[order[menu.party_cursor]].summary_is_egg();
+                    self.required_summary_fade=None;next=Some(F::Setup(crate::summary_transition::SummarySetup::new(egg)));
+                }
+            }
+            F::Setup(mut setup)=>{
+                // Converted assets are already resident; no DMA job is pending.
+                match setup.tick(false) {
+                    E::BeginFade=>self.required_summary_fade=Some(crate::fade::PaletteFade::begin(0,16,0,crate::fade::FadeColor::Black,false)),
+                    E::Done=>{next=Some(F::EnterStart);},
+                    E::Wait=>{},
+                }
+                if !matches!(next,Some(F::EnterStart)) {next=Some(F::Setup(setup));}
+            }
+            // CB2_RunPokemonSummaryScreen: RunTasks before UpdatePaletteFade.
+            F::EnterStart=>{next=Some(F::WaitCry);tick=true;}
+            F::WaitCry=>{
+                if active {tick=true;} else {
+                    let order=self.bench_order();let menu=self.required_summary.as_ref().unwrap();let mon=&self.player_party[order[menu.party_cursor]];
+                    if let Some(mode)=firered_data::cries::summary_mode(mon) {
+                        self.pending_sfx.push(crate::sfx::SfxRequest::cry(cry_id(&mon.species),mode,0));
+                    }
+                    self.required_summary_fade=None;next=None;
+                }
+            }
+            F::ExitStart=>{self.required_summary_fade=Some(crate::fade::PaletteFade::begin(0,0,16,crate::fade::FadeColor::Black,false));next=Some(F::ExitLink);tick=true;}
+            F::ExitLink=>{next=Some(F::ExitFade);tick=true;}
+            F::ExitFade=>{
+                if active {tick=true;} else {
+                    self.pending_sfx.push(crate::sfx::SfxRequest::stop_cry_and_clear(true));
+                    let menu=self.required_summary.take().unwrap();self.cursor=menu.party_cursor;self.required_action_cursor=Some(0);
+                    next=Some(F::PartyLoad);
+                }
+            }
+            // CB2_InitPartyMenu loops the resident loaders until ShowPartyMenu
+            // completes; the first party fade pass starts there, not in PSS.
+            F::PartyLoad=>{self.bench_t=0;self.required_summary_fade=Some(crate::fade::PaletteFade::begin(-2,16,0,crate::fade::FadeColor::Black,false));next=Some(F::PartyIn);}
+            F::PartyIn=>{
+                if active {tick=true;} else {self.required_summary_fade=None;self.required_summary_flow=None;return false;}
+            }
+        }
+        if tick {if let Some(fade)=self.required_summary_fade.as_mut() {fade.tick();}}
+        if let Some(menu)=self.required_summary.as_mut() {menu.summary_palette_fade=self.required_summary_fade.clone();}
+        self.required_summary_flow=next;
+        true
+    }
+
+    pub(crate) fn required_summary_menu(&self) -> Option<&crate::battle::StartMenu> {
+        self.required_summary.as_ref()
+    }
+
+    fn update_required_summary(&mut self,input:&InputState)->bool {
+        let Some(mut menu)=self.required_summary.take() else {return false;};
+        use crate::summary::Page;
+        let mut leave=false;let mut sounds=0u8;let mut member_started=false;
+        let order=self.bench_order();
+        let party:Vec<_>=order.iter().map(|&i|&self.player_party[i]).collect();
+        if let Some(count)=menu.update_summary_generic(input,&party) {sounds=count;}
+        else if let Some(count)=menu.update_summary_details(input,&party,false) {sounds=count;}
+        else if input.is_just_pressed(GbButton::Up) || input.is_just_pressed(GbButton::Down) {
+            let back=input.is_just_pressed(GbButton::Up);let candidates:Vec<_>=if back {(0..menu.party_cursor).rev().collect()} else {(menu.party_cursor+1..order.len()).collect()};
+            if let Some(i)=candidates.into_iter().find(|&i|menu.summary_page==Page::Info || !self.player_party[order[i]].is_egg) {self.required_summary_flow=Some(RequiredSummaryFlow::Member {old:menu.party_cursor,target:i,task:crate::summary_transition::MemberSwitch::new()});member_started=true;}
+        } else if input.is_just_pressed(GbButton::A) {
+            if menu.summary_page==Page::Moves {menu.begin_summary_details(&party);sounds=1;}
+            else if menu.summary_page==Page::Info {leave=true;sounds=1;}
+            // The original A branch returns on SKILLS and suppresses B.
+        } else if input.is_just_pressed(GbButton::B) {
+            leave=true;
+        }
+        for _ in 0..sounds {self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));}
+        if leave {self.required_summary_flow=Some(RequiredSummaryFlow::ExitStart);}
+        self.required_summary=Some(menu);
+        // RunTasks follows the newly inserted same-priority task this frame.
+        if member_started {self.update_required_summary_flow();}
+        true
+    }
+
+    fn update_required_party(&mut self,dex:&Pokedex,input:&InputState)->bool {
+        let Some(slot)=self.forced_replacement_slot else {return false;};
+        if self.update_required_summary_flow() {return true;}
+        if self.update_required_summary(input) {return true;}
+        self.bench_t=self.bench_t.saturating_add(1);
+        let a=input.is_just_pressed(GbButton::A);let b=input.is_just_pressed(GbButton::B);
+        if self.required_refusal {
+            if a || b {self.required_refusal=false;self.bench_msg=None;self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));}
+            return true;
+        }
+        let action=if let Some(mut row)=self.required_action_cursor {
+            let rows=self.required_action_rows();
+            if input.is_just_pressed(GbButton::Up) && row>0 {row-=1;self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));}
+            else if input.is_just_pressed(GbButton::Down) && row+1<rows.len() {row+=1;self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));}
+            self.required_action_cursor=Some(row);
+            if b {self.required_action_cursor=None;self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));return true;}
+            if !a {return true;}
+            self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
+            let action=rows[row];self.required_action_cursor=None;action
+        } else {
+            let before=self.cursor;self.bench_cursor_move(input);
+            if before!=self.cursor {self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));}
+            if b || (a && self.cursor==BENCH_CANCEL) {self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_FAILURE));return true;}
+            if a {self.required_action_cursor=Some(0);self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));}
+            return true;
+        };
+        if action=="CANCEL" {return true;}
+        if action=="SUMMARY" {
+            let mut menu=crate::battle::StartMenu::new(self.text_speed,true);menu.state=crate::battle::MenuState::Summary;menu.party_cursor=self.cursor;menu.summary_in_battle=true;
+            menu.summary_move_cursors.show(false);
+            self.required_summary=Some(menu);self.required_summary_flow=Some(RequiredSummaryFlow::PartyOut);
+            let mut fade=crate::fade::PaletteFade::begin(-2,0,16,crate::fade::FadeColor::Black,false);fade.tick();self.required_summary_fade=Some(fade);return true;
+        }
+        let Some(&index)=self.bench_order().get(self.cursor) else {return true;};
+        let mon=&self.player_party[index];let name=mon.display_name().to_string();
+        if mon.hp==0 {self.bench_msg=Some(format!("{name} has no energy\nleft to battle!"));self.required_refusal=true;return true;}
+        if !self.player_bench_candidate(index) {self.bench_msg=Some(format!("{name} is already\nin battle!"));self.required_refusal=true;return true;}
+        let mon=mon.clone();self.slot_party_index[slot]=index;self.mark_sent_in(index);
+        self.install_battler(Side::Player,slot,DoubleBattler::switch_in(mon),false);
+        self.player[slot].truant_late_entry=true;
+        self.pending_replacements[battler_index(Side::Player,slot)]=false;
+        self.forced_replacement_slot=None;self.bench_picking=false;self.bench_msg=None;self.cursor=0;
+        self.messages.push(format!("Go, {name}!"));
+        self.spikes_bill_chain(Side::Player,slot,dex);
+        if self.player[slot].alive() {self.entry_abilities(Side::Player,slot);}
+        self.check_teams_lost();self.refresh_move_info(dex);
+        true
     }
 
     /// End-of-turn: poison/burn chip (1/8 max HP), LEFTOVERS heal (1/16)
@@ -6312,6 +8315,15 @@ impl DoubleBattle {
     /// item batch); LOCK_ON / CHARGE / TAUNT tick silently inside their own
     /// slot functions — the ROM prints nothing for any of the three.
     fn residual(&mut self, dex: &Pokedex) {
+        // BattleBeginTurn cancels sleeping MULTIPLETURNS before residuals.
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {
+            let b=self.battler(side,slot);
+            if matches!(b.status,StatusCondition::Sleep(_))
+                && (b.charging || b.bide_phase>0 || b.rampage_left>0 || b.uproar>0 || b.rollout_count>0) {
+                self.cancel_multi_turn(side,slot);
+            }
+        }}
+
         let order = self.endturn_order();
         // ── ENDTURN_ORDER: `order` is the strike order ──
         // ── ENDTURN_REFLECT / LIGHT_SCREEN / MIST / SAFEGUARD ──
@@ -6324,6 +8336,9 @@ impl DoubleBattle {
         for (side, slot) in order {
             self.ent_battler_chain(side, slot);
         }
+        self.faint_pass(dex);
+        self.replace_fainted(dex);
+        if self.outcome.is_some() { return; }
         // ── HandleWishPerishSongOnTurnEnd (:1063): battler index order ──
         for (side, slot) in [
             (Side::Player, 0),
@@ -6342,12 +8357,9 @@ impl DoubleBattle {
     /// whenever a pair ties on both). The strike order itself is not reused,
     /// so a same-speed pair can run its residuals the other way round.
     fn endturn_order(&mut self) -> Vec<(Side, usize)> {
-        let mut order: Vec<usize> = (0..4)
-            .filter(|&i| {
-                let (side, slot) = battler_at(i);
-                self.battler(side, slot).alive()
-            })
-            .collect();
+        // Native sorts every battler id, including fainted/absent slots;
+        // the weather and battler-effect handlers skip their effects later.
+        let mut order: Vec<usize> = (0..4).collect();
         for i in 0..order.len().saturating_sub(1) {
             for j in (i + 1)..order.len() {
                 if self.rival_strikes_first(order[i], order[j]) {
@@ -6355,23 +8367,13 @@ impl DoubleBattle {
                 }
             }
         }
-        // A slot that fainted mid-turn still occupies an index; the ROM's loop
-        // skips absent battlers (`gAbsentBattlerFlags`) but keeps going.
-        if order.is_empty() {
-            return vec![
-                (Side::Player, 0),
-                (Side::Player, 1),
-                (Side::Enemy, 0),
-                (Side::Enemy, 1),
-            ];
-        }
         order.iter().map(|&i| battler_at(i)).collect()
     }
 
     /// `GetWhoStrikesFirst(a, b, FALSE) != 0` (battle_main.c:3400-3522): does
     /// `b` strike before `a`? Priorities first, then effective speed, then a
     /// fresh coin when the two tie — the same comparison the turn's own sort
-    /// uses, minus the cached jitter.
+    /// uses, with the same shared turn value and fresh tie draws.
     fn rival_strikes_first(&mut self, a: usize, b: usize) -> bool {
         let (pa, pb) = (self.turn_priority[a], self.turn_priority[b]);
         if pa != pb {
@@ -6380,7 +8382,7 @@ impl DoubleBattle {
         let (sa, sb) = {
             let (a_side, a_slot) = battler_at(a);
             let (b_side, b_slot) = battler_at(b);
-            (self.eff_speed(a_side, a_slot), self.eff_speed(b_side, b_slot))
+            (self.turn_order_speed(a_side, a_slot), self.turn_order_speed(b_side, b_slot))
         };
         if sa == sb {
             // `Random() & 1` hands the tie to the second argument.
@@ -6531,13 +8533,22 @@ impl DoubleBattle {
         self.ent_rain_dish(side, slot); // ENDTURN_ABILITIES
         self.ent_shed_skin(side, slot); // ENDTURN_ABILITIES
         self.ent_speed_boost(side, slot); // ENDTURN_ABILITIES
+        let b = self.battler_mut(side, slot);
+        if b.alive() && b.mon.ability.as_deref() == Some("TRUANT") && !b.truant_late_entry {
+            b.truant_slack = !b.truant_slack;
+        }
         self.ent_leftovers(side, slot); // ENDTURN_ITEMS1
         self.ent_items(side, slot, false); // ENDTURN_ITEMS1
-        self.ent_leech_seed(side, slot); // ENDTURN_LEECH_SEED
-        self.ent_poison_burn(side, slot); // ENDTURN_POISON / BAD_POISON / BURN
-        self.ent_nightmares(side, slot); // ENDTURN_NIGHTMARES
-        self.ent_curse(side, slot); // ENDTURN_CURSE
-        self.ent_wrap(side, slot); // ENDTURN_WRAP
+        self.ent_leech_seed(side, slot);
+        if !self.battler(side, slot).alive() { return; } // ENDTURN_LEECH_SEED
+        self.ent_poison_burn(side, slot);
+        if !self.battler(side, slot).alive() { return; } // ENDTURN_POISON / BAD_POISON / BURN
+        self.ent_nightmares(side, slot);
+        if !self.battler(side, slot).alive() { return; } // ENDTURN_NIGHTMARES
+        self.ent_curse(side, slot);
+        if !self.battler(side, slot).alive() { return; } // ENDTURN_CURSE
+        self.ent_wrap(side, slot);
+        if !self.battler(side, slot).alive() { return; } // ENDTURN_WRAP
         self.ent_uproar(side, slot); // ENDTURN_UPROAR
         self.ent_thrash(side, slot); // ENDTURN_THRASH
         self.ent_disable(side, slot); // ENDTURN_DISABLE
@@ -6830,6 +8841,7 @@ impl DoubleBattle {
             }
             if cure_attract {
                 b.infatuated = false;
+                b.infatuated_by=None;
             }
             b.last_consumed = b.mon.held_item.take();
         }
@@ -6884,27 +8896,40 @@ impl DoubleBattle {
         // (`gBattleMons[gStatuses3[gActiveBattler] & STATUS3_LEECHSEED_BATTLER]
         // .hp != 0`, battle_util.c:789-793): a felled planter neither saps
         // nor heals, while the port used to chip and print anyway.
-        let seeder = (0..4).find_map(|i| {
-            let (s2, sl2) = if i < 2 { (Side::Player, i) } else { (Side::Enemy, i - 2) };
-            let b = self.battler(s2, sl2);
-            (b.alive() && b.leech_target == Some((side, slot))).then_some((s2, sl2))
-        });
+        let seeder = self.battler(side,slot).seeded_by
+            .filter(|&(s2,sl2)| self.battler(s2,sl2).alive());
         let Some((s2, sl2)) = seeder else {
             return;
         };
-        let (drain, name) = {
+        let (drain, name, ooze) = {
             let b = self.battler(side, slot);
-            ((b.mon.max_hp / 8).max(1), b.mon.display_name().to_string())
+            ((b.mon.max_hp / 8).max(1), b.mon.display_name().to_string(), abilities::liquid_ooze(b.mon.ability.as_deref()))
         };
+        let transferred = drain.min(hp);
         {
             let b = self.battler_mut(side, slot);
             b.mon.hp = b.mon.hp.saturating_sub(drain);
+            // First residual HP update consumes SKIP_DMG_TRACK.
         }
-        self.messages
-            .push(format!("{name}'s health was sapped by LEECH SEED!"));
         {
             let b = self.battler_mut(s2, sl2);
-            b.mon.hp = (b.mon.hp + drain).min(b.mon.max_hp);
+            if ooze {
+                b.mon.hp = b.mon.hp.saturating_sub(transferred);
+                if b.bide_phase > 0 { b.bide_stored = b.bide_stored.saturating_add(transferred as u32); b.bide_source=Some((side,slot)); }
+            } else {
+                b.mon.hp = (b.mon.hp + transferred).min(b.mon.max_hp);
+            }
+        }
+        self.messages.push(if ooze { "It sucked up the\nLIQUID OOZE!".into() }
+            else { format!("{name}'s health was sapped by LEECH SEED!") });
+        // BattleScript_LeechSeedTurnDrain tries the victim, then the planter.
+        for (s, sl) in [(side, slot), (s2, sl2)] {
+            let b = self.battler_mut(s, sl);
+            if !b.alive() && !b.faint_announced {
+                let name = b.mon.display_name().to_string();
+                b.faint_announced = true;
+                self.messages.push(format!("{name} fainted!"));
+            }
         }
     }
 
@@ -6967,6 +8992,23 @@ impl DoubleBattle {
             .push(format!("{name} is afflicted by the curse!"));
     }
 
+    /// Cmd_rapidspinfree: user-side effects survive hitting a substitute.
+    fn rapid_spin_free(&mut self,side:Side,slot:usize) {
+        let user=self.battler(side,slot);
+        let name=user.mon.display_name().to_string();
+        let bound=user.bound;
+        let source=user.bound_by.map(|(s,i)|self.battler(s,i).mon.display_name().to_string());
+        let label=user.wrap_move.as_deref().map(|mv|crate::battle::move_label(mv).to_string()).unwrap_or_else(||"the bind".into());
+        let seeded=user.seeded;
+        let user=self.battler_mut(side,slot);
+        user.bound=0;user.bound_by=None;user.wrap_move=None;
+        user.seeded=false;user.seeded_by=None;
+        if bound>0 {self.messages.push(format!("{name} got free of\n{}'s {label}!",source.unwrap_or_else(||"the foe".into())));}
+        if seeded {self.messages.push(format!("{name} shed\nLEECH SEED!"));}
+        let idx=usize::from(side==Side::Enemy);
+        if self.spikes[idx]>0 {self.spikes[idx]=0;self.messages.push(format!("{name} blew away\nSPIKES!"));}
+    }
+
     /// ENDTURN_WRAP (battle_util.c:872-903): the bind bites for 1/16 of the
     /// victim's max HP while the counter still has turns on it, and the ROM
     /// prints the move that tied it up (`gBattleStruct->wrappedMove`) when it
@@ -6984,6 +9026,7 @@ impl DoubleBattle {
         {
             let b = self.battler_mut(side, slot);
             b.bound = left;
+            if left==0 {b.bound_by=None;b.wrap_move=None;}
         }
         if left > 0 {
             let chip = (self.battler(side, slot).mon.max_hp / 16).max(1);
@@ -7056,7 +9099,7 @@ impl DoubleBattle {
         }
         let couldnt = self.battler(side, slot).couldnt_move;
         if couldnt {
-            self.battler_mut(side, slot).rampage_left = 0;
+            self.cancel_multi_turn(side, slot);
             return;
         }
         let left = left - 1;
@@ -7064,11 +9107,12 @@ impl DoubleBattle {
         if left > 0 {
             return;
         }
-        let (already, name) = {
+        self.battler_mut(side, slot).locked_action = None;
+        let (blocked, name) = {
             let b = self.battler(side, slot);
-            (b.confusion > 0, b.mon.display_name().to_string())
+            (b.confusion > 0 || b.mon.ability.as_deref() == Some("OWN_TEMPO"), b.mon.display_name().to_string())
         };
-        if already {
+        if blocked {
             return;
         }
         let turns = (2 + self.rng.next(4)) as u8;
@@ -7136,11 +9180,117 @@ impl DoubleBattle {
         }
     }
 
+    /// Both native scripts check substitute before ACC_CURR_MOVE. Their
+    /// Normal-type, 100-accuracy calculation is shared with the singles port.
+    fn normal_status_target_lands(&mut self,action:&Action,mv:&MoveData,side:Side,slot:usize)->bool {
+        let defender=self.battler(side,slot);
+        if defender.sub_hp>0 {self.messages.push("But it failed!".into());return false;}
+        if defender.protected && mv.protect_affected {
+            let name=defender.mon.display_name().to_string();
+            self.messages.push(format!("{name}\nprotected itself!"));return false;
+        }
+        if self.sure_hit(action,side,slot) {return true;}
+        if defender.semi_move().is_some() {
+            let actor=self.battler(action.side,action.slot).mon.display_name().to_string();
+            self.messages.push(format!("{actor}'s\nattack missed!"));return false;
+        }
+        let actor=self.battler(action.side,action.slot);
+        let chance=firered_data::battle::normal_status_accuracy(&actor.mon,actor.stages.accuracy,
+            &defender.mon,defender.stages.evasion,defender.foresight,self.eff_weather());
+        let name=actor.mon.display_name().to_string();
+        if !move_hits(chance,self.rng.next(100)) {
+            self.messages.push(format!("{name}'s\nattack missed!"));return false;
+        }
+        true
+    }
+
+    fn sure_hit(&self,action:&Action,target_side:Side,target:usize)->bool {
+        let marked=self.battler(target_side,target);
+        marked.always_hit>0 && marked.sure_hit_by==Some((action.side,action.slot))
+    }
+
+    /// SwitchInClearSetData: normal switches clear outgoing owners' marks;
+    /// BATON PASS keeps incoming marks and refreshes opposing targets only.
+    fn install_battler(&mut self,side:Side,slot:usize,mut incoming:DoubleBattler,baton:bool)->DoubleBattler {
+        self.faint_hidden[battler_index(side,slot)]=false;
+        if baton {
+            let outgoing=self.battler(side,slot);
+            // Native status2/status3 masks and copied DisableStruct fields.
+            // Apply before spikes and entry abilities, never to a later
+            // replacement if the intended receiver faints on entry.
+            incoming.stages=outgoing.stages.clone();
+            incoming.confusion=outgoing.confusion;
+            incoming.focus_energy=outgoing.focus_energy;
+            incoming.sub_hp=outgoing.sub_hp;
+            incoming.trapped=outgoing.trapped;
+            incoming.trapped_by=outgoing.trapped_by;
+            incoming.cursed=outgoing.cursed;
+            incoming.seeded=outgoing.seeded;
+            incoming.seeded_by=outgoing.seeded_by;
+            incoming.perish=outgoing.perish;
+            incoming.rooted=outgoing.rooted;
+            incoming.mud_sport=outgoing.mud_sport;
+            incoming.water_sport=outgoing.water_sport;
+            incoming.always_hit=outgoing.always_hit;
+            incoming.sure_hit_by=outgoing.sure_hit_by;
+        }
+        self.clear_departing_links(side,slot,baton);
+        for (target_side,target) in [(Side::Player,0),(Side::Enemy,0),(Side::Player,1),(Side::Enemy,1)] {
+            let marked=self.battler_mut(target_side,target);
+            if marked.always_hit>0 && marked.sure_hit_by==Some((side,slot)) {
+                if !baton {marked.always_hit=0;marked.sure_hit_by=None;}
+                else if target_side!=side {marked.always_hit=2;}
+            }
+        }
+        std::mem::replace(self.battler_mut(side,slot),incoming)
+    }
+
+    /// SwitchInClearSetData / FaintClearSetData: escape prevention stays
+    /// attached to a BATON PASS source slot, but wraps and attraction end
+    /// on every departure. Unrelated users' marks remain intact.
+    fn clear_departing_links(&mut self,side:Side,slot:usize,baton:bool) {
+        for (target_side,target) in [(Side::Player,0),(Side::Enemy,0),(Side::Player,1),(Side::Enemy,1)] {
+            let marked=self.battler_mut(target_side,target);
+            if !baton && marked.trapped_by==Some((side,slot)) {marked.trapped=false;marked.trapped_by=None;}
+            if marked.bound_by==Some((side,slot)) {marked.bound=0;marked.bound_by=None;marked.wrap_move=None;}
+            if marked.infatuated_by==Some((side,slot)) {marked.infatuated=false;marked.infatuated_by=None;}
+        }
+    }
+
+    /// Cmd_cleareffectsonfaint / FaintClearSetData (battle_main.c:2433).
+    /// Keep battle-mon identity and ProtectStruct damage buckets: the ROM
+    /// resets only the named flags, not the whole battler or protect struct.
+    fn clear_fainted_battler(&mut self,dex:&Pokedex,side:Side,slot:usize) {
+        self.clear_departing_links(side,slot,false);
+        self.cancel_multi_turn(side,slot);
+        let b=self.battler_mut(side,slot);
+        b.status=StatusCondition::None;b.mon.status=Some(StatusCondition::None);
+        b.stages=StatStages::default();
+        b.confusion=0;b.bound=0;b.wrap_move=None;b.bound_by=None;
+        b.trapped=false;b.trapped_by=None;b.charge=0;b.flinched=false;
+        b.recharging=false;b.infatuated=false;b.infatuated_by=None;
+        b.defense_curl=false;b.minimized=false;b.encored=None;b.taunted=0;b.tormented=false;b.disabled=None;
+        b.imprison=false;b.snatch=false;b.magic_coat=false;b.transformed=false;
+        // pre_transform and party_moves are persistence metadata, not STATUS2.
+        b.picture_personality=None;b.protected=false;b.endured=false;b.helping_hand=false;
+        b.protect_uses=0;b.sub_hp=0;b.focus_energy=false;
+        b.mud_sport=false;b.water_sport=false;b.rooted=false;b.seeded=false;b.seeded_by=None;
+        b.perish=0;b.nightmare=false;b.cursed=false;b.grudge=false;b.destiny_bond=false;
+        b.stockpile=0;b.always_hit=0;b.sure_hit_by=None;b.toxic=0;
+        b.truant_slack=false;b.truant_late_entry=false;b.foresight=false;b.yawn=0;
+        b.flash_fire=false;b.choiced=None;b.first_turn=2;b.couldnt_move=false;
+        b.last_move=None;b.last_printed_move=None;b.last_hit_move=None;b.last_hit_type=None;b.last_hit_by=None;
+        if let Some(species)=dex.species(&b.mon.species) {
+            b.mon.type_ids=species.types.iter().filter_map(|ty|dex.type_id(ty)).collect();
+        }
+    }
+
     /// ENDTURN_LOCK_ON (battle_util.c:1017-1021): the sure-hit mark runs down;
     /// the ROM prints nothing when it lapses.
     fn ent_lock_on(&mut self, side: Side, slot: usize) {
         let b = self.battler_mut(side, slot);
         b.always_hit = b.always_hit.saturating_sub(1);
+        if b.always_hit==0 {b.sure_hit_by=None;}
     }
 
     /// ENDTURN_CHARGE (battle_util.c:1022-1026): the charge counter runs down
@@ -7312,6 +9462,10 @@ impl DoubleBattle {
     /// SUBSTITUTE / CLEAR_BODY / HYPER_CUTTER / WHITE_SMOKE gates
     /// (`BattleScript_IntimidateActivates`, data/battle_scripts_1.s:3985-4011).
     fn entry_intimidate(&mut self, side: Side, slot: usize) {
+        for target in 0..2 {self.entry_intimidate_target(side,slot,target);}
+    }
+
+    fn entry_intimidate_target(&mut self, side: Side, slot: usize, s:usize) {
         let holder = self.battler(side, slot);
         if holder.mon.ability.as_deref() != Some("INTIMIDATE") {
             return;
@@ -7321,7 +9475,6 @@ impl DoubleBattle {
             Side::Player => holder.mon.display_name().to_string(),
         };
         let foe_side = side.other();
-        for s in 0..2 {
             let (target, alive, sub, attack, guard) = {
                 let d = self.battler(foe_side, s);
                 let target = match foe_side {
@@ -7344,19 +9497,18 @@ impl DoubleBattle {
             // `jumpifstatus2 BS_TARGET, STATUS2_SUBSTITUTE, BattleScript_IntimidateFail`
             // prints nothing (:3990).
             if !alive || sub || attack <= -6 {
-                continue;
+                return;
             }
             if let Some(text) = guard {
                 // `BattleScript_IntimidateAbilityFail` (:4007-4011).
                 self.messages.push(text);
-                continue;
+                return;
             }
             self.battler_mut(foe_side, s).stages.attack = attack - 1;
             // `sText_PkmnCutsAttackWith` (src/battle_message.c:276) — the
             // same line the singles print (M711).
             self.messages
-                .push(format!("{name}'s INTIMIDATE\ncut {target}'s ATTACK!"));
-        }
+                .push(format!("{name}'s INTIMIDATE\ncuts {target}'s ATTACK!"));
     }
 }
 
@@ -7432,6 +9584,2283 @@ mod tests {
         m.max_hp = 200;
         m.hp = 200;
         m
+    }
+
+    #[test]
+    fn last_foe_lesson_defers_victory_and_never_executes_the_remaining_player_action() {
+        let d=dex();let c=chart();let growth=firered_data::Growth::load();
+        let mut lead=Mon::new(&d,"SNORLAX",50,&["ROCK_SLIDE"]);lead.speed=500;lead.attack=500;
+        let mut learner=Mon::new(&d,"CHARMANDER",18,&["DIVE","GROWL","EMBER","METAL_CLAW"]);
+        learner.exp=growth.exp_for_level("CHARMANDER",19)-1;learner.speed=400;learner.moves[2].1=7;
+        let mut foes=vec![Mon::new(&d,"RATTATA",5,&["TACKLE"]),Mon::new(&d,"PIDGEY",5,&["TACKLE"])];
+        for mon in &mut foes {mon.hp=1;mon.speed=1;}
+        let mut b=DoubleBattle::new_trainer(&d,&[lead,learner],"TEST","TEST",1,foes,42);
+        b.messages.clear();b.phase=DPhase::Choose {slot:0};b.player[0].stages.accuracy=6;b.reflect[0]=2;
+        b.choose_action_at(&d,&c,0,"ROCK_SLIDE",Side::Enemy,0);
+        b.choose_action_at(&d,&c,1,"EMBER",Side::Enemy,1);
+        assert!(b.enemy.iter().all(|e|e.mon.hp==0));assert!(b.pending_turn.is_some());
+        assert!(b.outcome.is_none(),"victory waits for the faint's learn controller");
+        let mut input=InputState::default();
+        for _ in 0..100 {
+            if b.move_learn.is_some() {break;}
+            input.begin_frame();input.press(GbButton::A);b.update_ui(&d,&c,&input);input.release(GbButton::A);
+        }
+        assert_eq!(b.move_learn,Some((1,"SMOKESCREEN".into())));
+        assert!(b.finish_move_learning(None,&d));
+        for _ in 0..2000 {
+            if b.phase==DPhase::Done {break;}
+            input.begin_frame();input.press(GbButton::A);b.update_ui(&d,&c,&input);input.release(GbButton::A);
+        }
+        assert_eq!(b.phase,DPhase::Done);assert_eq!(b.outcome,Some(BattleOutcome::Won));
+        assert_eq!(b.player[1].mon.moves[2].1,7,"battle ends before the unused selected EMBER");
+        assert_eq!(b.turn,0);assert_eq!(b.reflect[0],2,"no residual pass after victory");
+    }
+
+    #[test]
+    fn live_lesson_defers_remaining_doubles_actions_pp_rng_and_residuals() {
+        for forgotten_slot in [1,2] {
+        let d=dex();let c=chart();let growth=firered_data::Growth::load();
+        let mut lead=Mon::new(&d,"SNORLAX",50,&["TACKLE"]);lead.speed=500;lead.attack=500;
+        let mut learner=Mon::new(&d,"CHARMANDER",18,&["DIVE","GROWL","EMBER","METAL_CLAW"]);
+        learner.exp=growth.exp_for_level("CHARMANDER",19)-1;learner.speed=400;learner.moves[2].1=7;
+        learner.max_hp=500;learner.hp=500;
+        let mut foes=vec![Mon::new(&d,"RATTATA",5,&["TACKLE"]),Mon::new(&d,"SNORLAX",30,&["TACKLE"])];
+        foes[0].hp=1;foes[0].speed=1;foes[1].hp=1000;foes[1].max_hp=1000;foes[1].speed=1;
+        let mut b=DoubleBattle::new_trainer(&d,&[lead,learner],"TEST","TEST",1,foes,42);
+        b.messages.clear();b.phase=DPhase::Choose {slot:0};b.reflect[0]=2;
+        b.choose_action_at(&d,&c,0,"TACKLE",Side::Enemy,0);
+        b.choose_action_at(&d,&c,1,"EMBER",Side::Enemy,1);
+        assert!(b.pending_turn.is_some());assert!(b.outcome.is_none());
+        assert_eq!(b.enemy[1].mon.hp,1000,"later target has not been hit");
+        assert_eq!(b.player[1].mon.moves[2].1,7,"later action has not spent PP");
+        assert_eq!(b.reflect[0],2);assert_eq!(b.turn,0);
+        let order=b.last_order;let calls=b.rng.calls();
+        let mut input=InputState::default();
+        for _ in 0..100 {
+            if b.move_learn.is_some() {break;}
+            input.begin_frame();input.press(GbButton::A);b.update_ui(&d,&c,&input);input.release(GbButton::A);
+        }
+        assert_eq!(b.move_learn,Some((1,"SMOKESCREEN".into())));
+        for _ in 0..120 {b.update_ui(&d,&c,&InputState::default());}
+        assert_eq!(b.enemy[1].mon.hp,1000);assert_eq!(b.player[1].mon.moves[2].1,7);
+        assert_eq!(b.rng.calls(),calls);assert_eq!(b.reflect[0],2);assert_eq!(b.last_order,order);
+        b.player[1].choiced=Some("GROWL".into());
+        assert!(b.finish_move_learning(Some(forgotten_slot),&d));
+        assert_eq!(b.player[1].choiced.as_deref(),Some("GROWL"),"choice cleanup belongs to learned-page completion");
+        for _ in 0..4000 {
+            if b.phase!=DPhase::Resolve {break;}
+            input.begin_frame();input.press(GbButton::A);b.update_ui(&d,&c,&input);input.release(GbButton::A);
+        }
+        assert_eq!(b.phase,DPhase::Choose {slot:0});assert!(b.pending_turn.is_none());
+        if forgotten_slot==1 {assert!(b.enemy[1].mon.hp<1000);} else {assert_eq!(b.enemy[1].mon.hp,1000,"replacement SMOKESCREEN does not deal EMBER damage");}
+        assert_eq!(b.player[1].last_move.as_deref(),Some(if forgotten_slot==1 {"EMBER"} else {"SMOKESCREEN"}));
+        assert_eq!(b.player[1].mon.moves[2].1,if forgotten_slot==1 {6} else {19});
+        assert!(b.rng.calls()>calls);assert_eq!(b.turn,1);assert_eq!(b.reflect[0],1);
+        assert_eq!(b.last_order,order);assert_eq!(b.player[1].choiced,if forgotten_slot==1 {None} else {Some("GROWL".into())});
+        assert_eq!(b.player_party[1].moves[forgotten_slot].0,"SMOKESCREEN");
+        }
+    }
+
+    #[test]
+    fn lock_on_binds_only_the_marked_target_and_original_user() {
+        let d=dex();let c=chart();
+        for side in [Side::Player,Side::Enemy] {for owner in 0..2 {
+            let target_side=if side==Side::Player {Side::Enemy} else {Side::Player};
+            let mut b=setup();b.messages.clear();
+            for mon in b.player.iter_mut().chain(b.enemy.iter_mut()) {mon.mon.ability=None;mon.mon.held_item=Some("CHARCOAL".into());}
+            b.battler_mut(side,owner).mon.moves=vec![("LOCK_ON".into(),5),("TRICK".into(),10)];
+            b.battler_mut(side,1-owner).mon.moves=vec![("TRICK".into(),10)];
+            let mut action=Action {side,slot:owner,move_name:"LOCK_ON".into(),target_side,target:0,is_switch:false,is_item:false,item:None};
+            let calls=b.rng.calls();b.execute_action(&d,&c,&action);
+            assert_eq!(b.rng.calls(),calls+1,"LOCK ON itself checks accuracy");
+            assert_eq!(b.battler(target_side,0).always_hit,2);assert_eq!(b.battler(target_side,0).sure_hit_by,Some((side,owner)));
+            assert_eq!(b.battler(side,owner).always_hit,0);assert_eq!(b.battler(target_side,1).always_hit,0);
+            action.move_name="TRICK".into();action.target=1;
+            let calls=b.rng.calls();b.execute_action(&d,&c,&action);
+            assert_eq!(b.rng.calls(),calls+1,"the other target does not inherit sure-hit");
+            action.slot=1-owner;action.target=0;
+            let calls=b.rng.calls();b.execute_action(&d,&c,&action);
+            assert_eq!(b.rng.calls(),calls+1,"the partner is not the recorded user");
+            action.slot=owner;
+            for _ in 0..2 {
+                let calls=b.rng.calls();b.execute_action(&d,&c,&action);
+                assert_eq!(b.rng.calls(),calls);assert_eq!(b.battler(target_side,0).always_hit,2,"a strike does not spend the timer");
+            }
+            b.ent_lock_on(target_side,0);assert_eq!(b.battler(target_side,0).always_hit,1);
+            b.ent_lock_on(target_side,0);assert_eq!(b.battler(target_side,0).sure_hit_by,None);
+            let calls=b.rng.calls();b.execute_action(&d,&c,&action);assert_eq!(b.rng.calls(),calls+1);
+        }}
+    }
+
+    #[test]
+    fn lock_on_switch_and_baton_follow_target_and_owner_native_rules() {
+        let d=dex();
+        for baton in [false,true] {
+            let mut b=setup();b.player_party.push(Mon::new(&d,"PIDGEY",30,&["SPLASH"]));
+            b.enemy[0].always_hit=1;b.enemy[0].sure_hit_by=Some((Side::Player,0));
+            b.player[1].always_hit=1;b.player[1].sure_hit_by=Some((Side::Player,0));
+            b.player[0].always_hit=1;b.player[0].sure_hit_by=Some((Side::Enemy,1));
+            if baton {assert!(b.baton_pass_switch(Side::Player,0,&d));}
+            else {b.force_switch(Side::Player,0,&d);}
+            assert_eq!(b.player[0].mon.species,"PIDGEY");
+            assert_eq!(b.enemy[0].always_hit,if baton {2} else {0});
+            assert_eq!(b.player[1].always_hit,if baton {1} else {0});
+            assert_eq!(b.player[0].always_hit,if baton {1} else {0});
+            assert_eq!(b.player[0].sure_hit_by,if baton {Some((Side::Enemy,1))} else {None});
+        }
+        let mut b=setup();b.enemy_bench.push(Mon::new(&d,"PIDGEY",30,&["SPLASH"]));
+        b.enemy[0].always_hit=2;b.enemy[0].sure_hit_by=Some((Side::Player,0));
+        b.force_switch(Side::Enemy,0,&d);
+        assert_eq!(b.enemy[0].mon.species,"PIDGEY");assert_eq!(b.enemy[0].always_hit,0);assert_eq!(b.enemy[0].sure_hit_by,None);
+    }
+
+    #[test]
+    fn lock_on_failure_does_not_replace_an_existing_other_users_mark() {
+        let d=dex();let c=chart();let mut saw_hit=false;let mut saw_miss=false;
+        for seed in 0..16 {for guard in 0..3 {
+            let mut b=setup();b.rng=EncounterRng::new(seed);b.messages.clear();
+            b.player[0].mon.moves=vec![("MIND_READER".into(),5)];b.player[0].mon.ability=None;
+            b.enemy[0].mon.ability=None;b.enemy[0].mon.held_item=None;
+            b.enemy[0].always_hit=1;b.enemy[0].sure_hit_by=Some((Side::Player,1));
+            b.enemy[0].sub_hp=if guard==1 {10} else {0};b.enemy[0].protected=guard==2;
+            b.enemy[0].stages.evasion=6;
+            let mut expected=b.rng.clone();let hit=expected.next(100)<33;
+            let action=Action {side:Side::Player,slot:0,move_name:"MIND_READER".into(),target_side:Side::Enemy,target:0,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);
+            let success=guard==0 && hit;
+            assert_eq!(b.rng.calls(),u64::from(guard==0));assert_eq!(b.player[0].mon.moves[0].1,4);
+            assert_eq!(b.enemy[0].always_hit,if success {2} else {1});
+            assert_eq!(b.enemy[0].sure_hit_by,Some((Side::Player,if success {0} else {1})));
+            if guard==0 {saw_hit|=hit;saw_miss|=!hit;}
+        }}
+        assert!(saw_hit && saw_miss);
+    }
+
+    #[test]
+    fn baton_transfers_native_volatile_mask_before_entry_and_normal_switch_clears_it() {
+        let d=dex();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for baton in [false,true] {
+            let mut b=setup();
+            let receiver=Mon::new(&d,"PIDGEY",30,&["SPLASH"]);
+            if side==Side::Player {b.player_party.push(receiver);} else {b.enemy_bench.push(receiver);}
+            let old=b.battler_mut(side,slot);
+            old.stages.attack=3;old.stages.evasion=-2;
+            old.confusion=3;old.focus_energy=true;old.sub_hp=37;old.trapped=true;
+            old.cursed=true;old.seeded=true;old.seeded_by=Some((side.other(),1));
+            old.perish=2;old.rooted=true;old.mud_sport=true;old.water_sport=true;
+            old.nightmare=true;old.bound=3;old.charge=2;old.yawn=2;
+            old.foresight=true;old.defense_curl=true;old.stockpile=3;
+            old.choiced=Some("SPLASH".into());old.taunted=2;old.infatuated=true;
+            if baton {assert!(b.baton_pass_switch(side,slot,&d));}
+            else {b.force_switch(side,slot,&d);}
+            let new=b.battler(side,slot);
+            assert_eq!(new.mon.species,"PIDGEY");
+            assert_eq!(new.stages.attack,if baton {3} else {0});
+            assert_eq!(new.stages.evasion,if baton {-2} else {0});
+            assert_eq!(new.confusion,if baton {3} else {0});
+            assert_eq!(new.sub_hp,if baton {37} else {0});
+            assert_eq!(new.perish,if baton {2} else {0});
+            for flag in [new.focus_energy,new.trapped,new.cursed,new.seeded,new.rooted,new.mud_sport,new.water_sport] {
+                assert_eq!(flag,baton);
+            }
+            assert_eq!(new.seeded_by,baton.then_some((side.other(),1)));
+            assert!(!new.nightmare && !new.foresight && !new.defense_curl && !new.infatuated);
+            assert_eq!((new.bound,new.charge,new.yawn,new.stockpile,new.taunted),(0,0,0,0,0));
+            assert_eq!(new.choiced,None);
+        }}}
+    }
+
+    #[test]
+    fn leech_seed_records_each_target_and_heals_the_receivers_replacement() {
+        let d=dex();let c=chart();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {
+            let mut b=setup();
+            b.battler_mut(side,slot).mon.moves=vec![("LEECH_SEED".into(),10)];
+            for target in 0..2 {
+                let action=Action {side,slot,move_name:"LEECH_SEED".into(),target_side:side.other(),target,is_switch:false,is_item:false,item:None};
+                let marked=b.battler_mut(side.other(),target);marked.always_hit=2;marked.sure_hit_by=Some((side,slot));
+                b.execute_action(&d,&c,&action);
+                assert!(b.battler(side.other(),target).seeded);
+                assert_eq!(b.battler(side.other(),target).seeded_by,Some((side,slot)));
+            }
+            let receiver=Mon::new(&d,"PIDGEY",30,&["SPLASH"]);
+            if side==Side::Player {b.player_party.push(receiver);} else {b.enemy_bench.push(receiver);}
+            b.force_switch(side,slot,&d);
+            b.battler_mut(side,slot).mon.hp=1;
+            let max=b.battler(side,slot).mon.max_hp;let mut heal=0;
+            for target in 0..2 {
+                let before=b.battler(side.other(),target).mon.hp;
+                let drain=(b.battler(side.other(),target).mon.max_hp/8).max(1);
+                b.ent_leech_seed(side.other(),target);
+                assert_eq!(b.battler(side.other(),target).mon.hp,before.saturating_sub(drain));
+                heal+=drain.min(before);
+            }
+            assert_eq!(b.battler(side,slot).mon.hp,(1+heal).min(max));
+        }}
+    }
+
+    #[test]
+    fn baton_receiver_fainting_on_spikes_does_not_pass_stages_to_next_replacement() {
+        let d=dex();let c=chart();let mut b=setup();
+        let mut receiver=Mon::new(&d,"RATTATA",30,&["SPLASH"]);receiver.hp=1;
+        b.player_party.push(receiver);b.spikes[0]=1;
+        b.player[0].mon.moves=vec![("BATON_PASS".into(),10)];
+        b.player[0].stages.attack=4;b.player[0].focus_energy=true;
+        let action=Action {side:Side::Player,slot:0,move_name:"BATON_PASS".into(),target_side:Side::Player,target:0,is_switch:false,is_item:false,item:None};
+        b.execute_action(&d,&c,&action);
+        assert_eq!(b.player_party[2].hp,0);
+        assert_ne!(b.player[0].mon.species,"RATTATA");
+        assert_eq!(b.player[0].stages.attack,0);assert!(!b.player[0].focus_energy);
+        assert!(b.messages.iter().any(|m| m=="RATTATA fainted!"));
+    }
+
+    #[test]
+    fn departing_source_clears_only_its_links_and_baton_keeps_escape_prevention() {
+        let d=dex();let c=chart();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for exit in 0..3 {
+            let mut b=setup();
+            b.battler_mut(side,slot).mon.moves=vec![("MEAN_LOOK".into(),5),("ATTRACT".into(),5)];
+            b.battler_mut(side,slot).mon.female=Some(false);
+            b.battler_mut(side.other(),0).mon.female=Some(true);
+            b.battler_mut(side.other(),0).mon.ability=None;
+            let mut action=Action {side,slot,move_name:"MEAN_LOOK".into(),target_side:side.other(),target:0,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);
+            assert_eq!(b.battler(side.other(),0).trapped_by,Some((side,slot)));
+            b.battler_mut(side,1-slot).mon.moves=vec![("MEAN_LOOK".into(),5)];
+            let other=Action {slot:1-slot,..action.clone()};b.execute_action(&d,&c,&other);
+            assert_eq!(b.battler(side.other(),0).trapped_by,Some((side,slot)),"already trapped target keeps original owner");
+            action.move_name="ATTRACT".into();b.execute_action(&d,&c,&action);
+            assert_eq!(b.battler(side.other(),0).infatuated_by,Some((side,slot)));
+            let marked=b.battler_mut(side.other(),0);marked.bound=4;marked.bound_by=Some((side,slot));marked.wrap_move=Some("WRAP".into());
+            let unrelated=b.battler_mut(side.other(),1);
+            unrelated.trapped=true;unrelated.trapped_by=Some((side,1-slot));
+            unrelated.bound=4;unrelated.bound_by=Some((side,1-slot));unrelated.wrap_move=Some("BIND".into());
+            unrelated.infatuated=true;unrelated.infatuated_by=Some((side,1-slot));
+            let receiver=Mon::new(&d,"PIDGEY",30,&["SPLASH"]);
+            if side==Side::Player {b.player_party.push(receiver);} else {b.enemy_bench.push(receiver);}
+            match exit {0=>b.force_switch(side,slot,&d),1=>assert!(b.baton_pass_switch(side,slot,&d)),_=>{b.battler_mut(side,slot).mon.hp=0;b.faint_pass(&d);}}
+            let marked=b.battler(side.other(),0);
+            assert_eq!(marked.trapped,exit==1);
+            assert_eq!(marked.trapped_by,(exit==1).then_some((side,slot)));
+            assert_eq!(marked.bound,0);assert_eq!(marked.bound_by,None);assert_eq!(marked.wrap_move,None);
+            assert!(!marked.infatuated);assert_eq!(marked.infatuated_by,None);
+            let unrelated=b.battler(side.other(),1);
+            assert!(unrelated.trapped && unrelated.infatuated);assert_eq!(unrelated.bound,4);
+        }}}
+    }
+
+    #[test]
+    fn wrap_initializes_once_and_repeated_hits_preserve_source_and_duration() {
+        let d=dex();let c=chart();let mut durations=std::collections::BTreeSet::new();
+        for seed in 0..32 {
+            let mut b=setup();b.player[0].mon.moves=vec![("WRAP".into(),20)];
+            b.player[0].mon.ability=None;
+            b.enemy[0].mon.ability=Some("SHIELD_DUST".into());
+            b.enemy[0].mon.max_hp=10000;b.enemy[0].mon.hp=10000;
+            b.enemy[0].always_hit=2;b.enemy[0].sure_hit_by=Some((Side::Player,0));
+            b.rng=EncounterRng::new(seed);
+            let action=Action {side:Side::Player,slot:0,move_name:"WRAP".into(),target_side:Side::Enemy,target:0,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);
+            let calls=b.rng.calls();let duration=b.enemy[0].bound;durations.insert(duration);
+            assert!((3..=6).contains(&duration));assert_eq!(b.enemy[0].bound_by,Some((Side::Player,0)));
+            b.rng=EncounterRng::new(seed);b.execute_action(&d,&c,&action);
+            assert_eq!(b.rng.calls()+1,calls,"repeat hit skips only duration draw");
+            assert_eq!(b.enemy[0].bound,duration);
+            let before=b.enemy[0].mon.hp;b.ent_wrap(Side::Enemy,0);
+            assert_eq!(b.enemy[0].bound,duration-1);assert_eq!(b.enemy[0].mon.hp,before-625);
+            b.enemy[0].bound=1;b.ent_wrap(Side::Enemy,0);
+            assert_eq!(b.enemy[0].bound_by,None);assert_eq!(b.enemy[0].wrap_move,None);
+        }
+        assert_eq!(durations,std::collections::BTreeSet::from([3,4,5,6]));
+    }
+
+    #[test]
+    fn rapid_spin_clears_only_user_wrap_seed_and_own_side_spikes_on_landed_hits() {
+        let d=dex();let c=chart();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for guard in 0..6 {
+            let mut b=setup();b.messages.clear();
+            let actor=b.battler_mut(side,slot);
+            actor.mon.moves=vec![("RAPID_SPIN".into(),10)];actor.mon.ability=None;
+            actor.bound=4;actor.wrap_move=Some("BIND".into());actor.bound_by=Some((side.other(),1));
+            actor.seeded=true;actor.seeded_by=Some((side.other(),1));actor.trapped=true;
+            actor.trapped_by=Some((side.other(),1));actor.cursed=true;
+            if guard==4 {actor.stages.accuracy=-6;}
+            let target=b.battler_mut(side.other(),0);target.mon.ability=Some("SHIELD_DUST".into());target.mon.held_item=None;
+            target.mon.max_hp=10000;target.mon.hp=if guard==5 {1} else {10000};
+            target.mon.type_ids=vec![d.type_id(if guard==2 {"TYPE_GHOST"} else {"TYPE_NORMAL"}).unwrap()];
+            target.sub_hp=if guard==1 {10000} else {0};target.protected=guard==3;
+            let partner=b.battler_mut(side,1-slot);partner.bound=4;partner.seeded=true;
+            let idx=usize::from(side==Side::Enemy);
+            b.spikes[idx]=3;b.spikes[1-idx]=2;b.reflect[idx]=5;b.light_screen[idx]=5;
+            if guard==4 {
+                let seed=(0..100).find(|seed|EncounterRng::new(*seed).next(100)>=33).unwrap();
+                b.rng=EncounterRng::new(seed);
+            }
+            let action=Action {side,slot,move_name:"RAPID_SPIN".into(),target_side:side.other(),target:0,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);
+            let landed=matches!(guard,0|1|5);let actor=b.battler(side,slot);
+            assert_eq!(actor.bound,if landed {0} else {4},"{side:?}/{slot}/{guard}");
+            assert_eq!(actor.seeded,!landed);
+            assert_eq!(actor.bound_by,(!landed).then_some((side.other(),1)));
+            assert_eq!(actor.seeded_by,(!landed).then_some((side.other(),1)));
+            assert_eq!(b.spikes[idx],if landed {0} else {3});assert_eq!(b.spikes[1-idx],2);
+            assert_eq!(b.reflect[idx],5);assert_eq!(b.light_screen[idx],5);
+            assert!(actor.trapped && actor.cursed);assert_eq!(actor.mon.moves[0].1,9);
+            assert_eq!(b.battler(side,1-slot).bound,4);assert!(b.battler(side,1-slot).seeded);
+            let pages:Vec<_>=b.messages.iter().filter(|m|m.contains("got free of") || m.contains("shed\nLEECH") || m.contains("blew away\nSPIKES")).collect();
+            assert_eq!(pages.len(),if landed {3} else {0});
+            if landed {assert!(pages[0].contains("got free of"));assert!(pages[1].contains("shed\nLEECH"));assert!(pages[2].contains("blew away\nSPIKES"));}
+            if guard==5 {
+                let spin=b.messages.iter().position(|m|m.contains("blew away\nSPIKES")).unwrap();
+                let faint=b.messages.iter().position(|m|m.ends_with("fainted!")).unwrap();
+                assert!(spin<faint,"certain user effect precedes target faint");
+            }
+            if guard==1 {assert_eq!(b.battler(side.other(),0).mon.hp,10000);}
+        }}}
+    }
+
+    #[test]
+    fn mean_look_family_uses_no_accuracy_roll_and_respects_protect_before_substitute() {
+        let d=dex();let c=chart();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for target_side in [side,side.other()] {
+        for name in ["MEAN_LOOK","SPIDER_WEB","BLOCK"] {for guard in 0..6 {
+            let mut b=setup();b.messages.clear();
+            let target=if target_side==side {1-slot} else {0};
+            let actor=b.battler_mut(side,slot);
+            actor.mon.moves=vec![(name.into(),5)];actor.mon.ability=Some("HUSTLE".into());actor.stages.accuracy=-6;
+            let marked=b.battler_mut(target_side,target);
+            marked.mon.ability=Some("SAND_VEIL".into());marked.mon.held_item=Some("BRIGHT_POWDER".into());marked.stages.evasion=6;
+            marked.sub_hp=if guard==1 || guard==3 {20} else {0};marked.protected=matches!(guard,2|3|5);
+            marked.trapped=guard>=4;marked.trapped_by=(guard>=4).then_some((side,1-slot));
+            let action=Action {side,slot,move_name:name.into(),target_side,target,is_switch:false,is_item:false,item:None};
+            let calls=b.rng.calls();b.execute_action(&d,&c,&action);
+            assert_eq!(b.rng.calls(),calls,"NO_ACC_CALC never draws ordinary accuracy");
+            let marked=b.battler(target_side,target);
+            assert_eq!(marked.trapped,guard==0 || guard>=4);
+            assert_eq!(marked.trapped_by,if guard==0 {Some((side,slot))} else if guard>=4 {Some((side,1-slot))} else {None});
+            assert_eq!(b.battler(side,slot).mon.moves[0].1,4);
+            if matches!(guard,2|3|5) {assert!(b.messages.iter().any(|m|m.ends_with("protected itself!")));}
+            else if guard!=0 {assert!(b.messages.iter().any(|m|m=="But it failed!"));}
+            else {assert!(b.messages.iter().any(|m|m.ends_with("can't\nescape now!")));}
+        }}}}}
+    }
+
+    #[test]
+    fn attract_accuracy_precedes_oblivious_gender_and_repeat_and_passes_substitutes() {
+        let d=dex();let c=chart();let mut saw_hit=false;let mut saw_miss=false;
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for seed in 0..8 {for guard in 0..4 {for gate in 0..5 {
+            let mut b=setup();b.messages.clear();b.rng=EncounterRng::new(seed);
+            let actor=b.battler_mut(side,slot);actor.mon.moves=vec![("ATTRACT".into(),5)];actor.mon.female=Some(false);actor.mon.ability=None;
+            let target=b.battler_mut(side.other(),0);target.mon.ability=if gate==1 {Some("OBLIVIOUS".into())} else {None};
+            target.mon.held_item=None;target.stages.evasion=6;
+            target.mon.female=if gate==2 {Some(false)} else if gate==3 {None} else {Some(true)};
+            target.sub_hp=if guard==1 {20} else {0};target.protected=guard==2;
+            target.always_hit=if guard==3 {2} else {0};target.sure_hit_by=(guard==3).then_some((side,slot));
+            target.infatuated=gate==4;target.infatuated_by=(gate==4).then_some((side,1-slot));
+            let mut predicted=b.rng.clone();let hit=guard==3 || (guard!=2 && predicted.next(100)<33);
+            let action=Action {side,slot,move_name:"ATTRACT".into(),target_side:side.other(),target:0,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);
+            assert_eq!(b.rng.calls(),u64::from(guard<2));
+            let success=hit && gate==0;let target=b.battler(side.other(),0);
+            assert_eq!(target.infatuated,success || gate==4);
+            assert_eq!(target.infatuated_by,if success {Some((side,slot))} else if gate==4 {Some((side,1-slot))} else {None});
+            assert_eq!(target.sub_hp,if guard==1 {20} else {0});
+            assert_eq!(b.battler(side,slot).mon.moves[0].1,4);
+            assert_eq!(b.messages.iter().any(|m|m.contains("OBLIVIOUS")),hit && gate==1);
+            if guard==2 {assert!(b.messages.iter().any(|m|m.ends_with("protected itself!")));}
+            else if !hit {assert!(b.messages.iter().any(|m|m.ends_with("attack missed!")));}
+            else if gate==0 {assert!(b.messages.iter().any(|m|m.ends_with("\nfell in love!")));}
+            else if gate!=1 {assert!(b.messages.iter().any(|m|m=="But it failed!"));}
+            if guard<2 {saw_hit|=hit;saw_miss|=!hit;}
+        }}}}}
+        assert!(saw_hit && saw_miss);
+    }
+
+    #[test]
+    fn leech_seed_cast_checks_sub_then_accuracy_before_repeat_and_grass() {
+        let d=dex();let c=chart();let mut saw_hit=false;let mut saw_miss=false;
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for seed in 0..8 {for guard in 0..6 {for kind in 0..3 {
+            let mut b=setup();b.messages.clear();b.rng=EncounterRng::new(seed);
+            let actor=b.battler_mut(side,slot);actor.mon.moves=vec![("LEECH_SEED".into(),5)];actor.mon.ability=Some("HUSTLE".into());
+            let target=b.battler_mut(side.other(),0);target.mon.ability=None;target.mon.held_item=None;target.stages.evasion=6;
+            target.mon.type_ids=vec![d.type_id(if kind==1 {"TYPE_GRASS"} else {"TYPE_NORMAL"}).unwrap()];
+            target.seeded=kind==2;target.seeded_by=(kind==2).then_some((side,1-slot));
+            target.sub_hp=if matches!(guard,1|4|5) {20} else {0};target.protected=guard==2 || guard==5;
+            target.always_hit=if guard==3 || guard==4 {2} else {0};target.sure_hit_by=(guard==3 || guard==4).then_some((side,slot));
+            let mut predicted=b.rng.clone();let hit=guard==3 || (guard==0 && predicted.next(100)<29);
+            let action=Action {side,slot,move_name:"LEECH_SEED".into(),target_side:side.other(),target:0,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);
+            assert_eq!(b.rng.calls(),u64::from(guard==0));
+            let target=b.battler(side.other(),0);let success=hit && kind==0;
+            assert_eq!(target.seeded,success || kind==2);
+            assert_eq!(target.seeded_by,if success {Some((side,slot))} else if kind==2 {Some((side,1-slot))} else {None});
+            assert_eq!(b.battler(side,slot).mon.moves[0].1,4);
+            if guard==5 {assert!(b.messages.iter().any(|m|m.ends_with("protected itself!")));}
+            else if guard==1 || guard==4 {assert!(b.messages.iter().any(|m|m=="But it failed!"));}
+            else if !hit || kind==2 {assert!(b.messages.iter().any(|m|m.ends_with("evaded\nthe attack!")));}
+            else if kind==1 {assert!(b.messages.iter().any(|m|m.starts_with("It doesn't affect\n")));}
+            else {assert!(b.messages.iter().any(|m|m.ends_with("was seeded!")));}
+            if guard==0 {saw_hit|=hit;saw_miss|=!hit;}
+        }}}}}
+        assert!(saw_hit && saw_miss);
+    }
+
+    #[test]
+    fn bounce_release_draws_paralysis_after_damage_and_respects_guards() {
+        let d=dex();let c=chart();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for grace in [false,true] {for guard in 0..7 {for seed in 0..8 {
+            let mut b=setup();b.messages.clear();
+            let actor=b.battler_mut(side,slot);actor.mon.moves=vec![("BOUNCE".into(),1)];
+            actor.mon.ability=if grace {Some("SERENE_GRACE".into())} else {None};
+            let target=b.battler_mut(side.other(),0);target.mon.hp=5000;target.mon.max_hp=5000;
+            target.mon.type_ids=vec![d.type_id("TYPE_NORMAL").unwrap()];
+            target.mon.ability=Some("BATTLE_ARMOR".into());target.always_hit=2;target.sure_hit_by=Some((side,slot));
+            let action=Action {side,slot,move_name:"BOUNCE".into(),target_side:side.other(),target:0,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);
+            assert_eq!(b.battler(side.other(),0).status,StatusCondition::None);
+            if guard==1 {b.battler_mut(side.other(),0).mon.ability=Some("SHIELD_DUST".into());}
+            if guard==2 {b.battler_mut(side.other(),0).mon.ability=Some("LIMBER".into());}
+            if guard==3 {b.safeguard[side_index(side.other())]=5;}
+            if guard==4 {b.battler_mut(side.other(),0).sub_hp=1;}
+            if guard==5 {b.battler_mut(side.other(),0).mon.hp=1;}
+            if guard==6 {b.battler_mut(side.other(),0).status=StatusCondition::Burn;}
+            b.rng=EncounterRng::new(seed);let calls=b.rng.calls();
+            b.execute_action(&d,&c,&action);
+            assert_eq!(b.rng.calls(),calls+if guard==1 || guard==2 {3} else {2});
+            let mut expected=EncounterRng::new(seed);
+            // Removing Battle Armor restores the ordinary critical draw.
+            if guard==1 || guard==2 {expected.next(65536);}
+            expected.next(16);let roll=expected.next(100);
+            assert_eq!(b.battler(side.other(),0).status==StatusCondition::Paralysis,
+                guard==0 && roll<=if grace {60} else {30});
+            assert_eq!(b.battler(side,slot).mon.moves[0].1,0);
+        }}}}}
+    }
+
+    #[test]
+    fn sky_attack_release_draws_flinch_and_only_stops_unspent_target() {
+        let d=dex();let c=chart();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for grace in [false,true] {for guard in 0..7 {for seed in 0..8 {
+            let mut b=setup();b.messages.clear();
+            let actor=b.battler_mut(side,slot);actor.mon.moves=vec![("SKY_ATTACK".into(),1)];
+            actor.mon.ability=if grace {Some("SERENE_GRACE".into())} else {None};
+            let target=b.battler_mut(side.other(),0);target.mon.hp=5000;target.mon.max_hp=5000;
+            target.mon.type_ids=vec![d.type_id("TYPE_NORMAL").unwrap()];target.mon.ability=Some("BATTLE_ARMOR".into());
+            target.always_hit=2;target.sure_hit_by=Some((side,slot));
+            let actor_index=battler_index(side,slot);let target_index=battler_index(side.other(),0);
+            let first=b.last_order.iter().position(|i|*i==actor_index).unwrap();b.last_order.swap(0,first);
+            if guard==5 {let p=b.last_order.iter().position(|i|*i==target_index).unwrap();b.last_order.swap(0,p);}
+            let action=Action {side,slot,move_name:"SKY_ATTACK".into(),target_side:side.other(),target:0,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);assert!(!b.battler(side.other(),0).flinched);
+            if guard==1 {b.battler_mut(side.other(),0).mon.ability=Some("SHIELD_DUST".into());}
+            if guard==2 {b.battler_mut(side.other(),0).mon.ability=Some("INNER_FOCUS".into());}
+            if guard==3 {b.battler_mut(side.other(),0).sub_hp=1;}
+            if guard==4 {b.battler_mut(side.other(),0).mon.hp=1;}
+            if guard==6 {b.safeguard[side_index(side.other())]=5;}
+            b.rng=EncounterRng::new(seed);let calls=b.rng.calls();b.execute_action(&d,&c,&action);
+            assert_eq!(b.rng.calls(),calls+if guard==1 || guard==2 {3} else {2});
+            let mut expected=EncounterRng::new(seed);
+            if guard==1 || guard==2 {expected.next(65536);}expected.next(16);let roll=expected.next(100);
+            assert_eq!(b.battler(side.other(),0).flinched,matches!(guard,0|6) && roll<=if grace {60} else {30});
+            assert_eq!(b.battler(side,slot).mon.moves[0].1,0);
+        }}}}}
+    }
+
+    #[test]
+    fn solar_beam_double_charge_respects_field_weather_suppression() {
+        let d=dex();let c=chart();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for weather in [0,1,2,3,4] {for suppress in 0..5 {
+            let mut b=setup();b.messages.clear();b.weather=weather;b.weather_turns=5;
+            for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {x.mon.ability=None;}
+            let actor=b.battler_mut(side,slot);actor.mon.moves=vec![("SOLAR_BEAM".into(),1),("TACKLE".into(),35)];
+            let target=b.battler_mut(side.other(),0);target.mon.hp=5000;target.mon.max_hp=5000;
+            target.mon.type_ids=vec![d.type_id("TYPE_NORMAL").unwrap()];target.mon.ability=Some("BATTLE_ARMOR".into());
+            target.always_hit=2;target.sure_hit_by=Some((side,slot));
+            if suppress>0 {let (s,i)=match suppress {1=>(side,slot),2=>(side,slot^1),3=>(side.other(),0),_=>(side.other(),1)};
+                b.battler_mut(s,i).mon.ability=Some(if suppress%2==0 {"AIR_LOCK"} else {"CLOUD_NINE"}.into());}
+            let action=Action {side,slot,move_name:"SOLAR_BEAM".into(),target_side:side.other(),target:0,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);let instant=weather==2 && suppress==0;
+            assert_eq!(b.battler(side.other(),0).mon.hp<5000,instant);
+            assert_eq!(b.battler(side,slot).charging,!instant);assert!(b.battler(side,slot).semi_move().is_none());
+            assert_eq!(b.battler(side,slot).mon.moves[0].1,0);
+            if !instant {
+                b.weather=2;
+                let mut other=action.clone();other.move_name="TACKLE".into();other.target=1;
+                let partner_hp=b.battler(side.other(),1).mon.hp;
+                b.execute_action(&d,&c,&other);
+                assert!(b.battler(side.other(),0).mon.hp<5000);
+                assert_eq!(b.battler(side.other(),1).mon.hp,partner_hp);
+                assert!(!b.battler(side,slot).charging);
+                assert_eq!(b.battler(side,slot).mon.moves[0].1,0);
+                assert_eq!(b.battler(side,slot).mon.moves[1].1,35);
+            }
+        }}}}
+    }
+
+    #[test]
+    fn endturn_sleep_cancels_multi_turn_state_for_all_double_slots() {
+        let d=dex();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {
+            let mut b=setup();let actor=b.battler_mut(side,slot);
+            actor.status=StatusCondition::Sleep(2);actor.charging=true;
+            actor.locked_action=Some(Action {side,slot,move_name:"FLY".into(),target_side:side.other(),target:0,is_switch:false,is_item:false,item:None});
+            actor.bide_phase=2;actor.bide_stored=50;actor.rampage_left=2;actor.uproar=2;actor.rollout_count=2;
+            b.residual(&d);let actor=b.battler(side,slot);
+            assert!(!actor.charging && actor.locked_action.is_none());
+            assert_eq!((actor.bide_phase,actor.bide_stored,actor.rampage_left,actor.uproar,actor.rollout_count),(0,0,0,0,0));
+            assert!(matches!(actor.status,StatusCondition::Sleep(_)));
+        }}
+    }
+
+    #[test]
+    fn all_double_multi_turn_actions_keep_move_and_auto_queue_without_enemy_ai_draws() {
+        let d=dex();let c=chart();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for name in ["BIDE","ROLLOUT","THRASH","UPROAR","HYPER_BEAM"] {
+            let mut b=setup();b.messages.clear();
+            for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                x.mon.ability=None;x.mon.hp=20000;x.mon.max_hp=20000;
+                x.always_hit=2;x.sure_hit_by=Some((side,slot));
+            }
+            let actor=b.battler_mut(side,slot);actor.mon.moves=vec![(name.into(),5),("SCRATCH".into(),35)];
+            actor.stages.accuracy=6;
+            let original=Action {side,slot,move_name:name.into(),target_side:side.other(),target:0,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&original);
+            let saved=b.battler(side,slot).forced_action().unwrap();
+            assert_eq!((saved.move_name.as_str(),saved.target_side,saved.target),(name,side.other(),0));
+            if side==Side::Enemy {
+                let calls=b.rng.calls();let chosen=b.enemy_action(&d,&c,slot);
+                assert_eq!(chosen.move_name,name);assert_eq!(chosen.target,0);assert_eq!(b.rng.calls(),calls);
+                assert!(b.pick_enemy_item(slot).is_none());
+                assert!(b.enemy_should_switch(&d,&c,slot,None).is_none());
+                assert_eq!(b.rng.calls(),calls);
+            } else if slot==0 {
+                b.phase=DPhase::Choose {slot:0};b.update_ui(&d,&c,&InputState::new());
+                assert_eq!(b.pending[0].as_ref().unwrap().move_name,name);
+                assert_eq!(b.pending[0].as_ref().unwrap().target,0);
+                assert!(matches!(b.phase,DPhase::Choose {slot:1}));
+            }
+            b.messages.clear();let mut other=original.clone();other.move_name="SCRATCH".into();other.target=1;
+            b.execute_action(&d,&c,&other);
+            assert!(!b.messages.iter().any(|m|m.contains("SCRATCH")),"{side:?}/{slot}/{name}");
+            assert_eq!(b.battler(side,slot).mon.moves[0].1,4);
+            assert_eq!(b.battler(side,slot).mon.moves[1].1,35);
+            if name=="BIDE" {assert_eq!(b.battler(side,slot).bide_phase,3);}
+            if name=="ROLLOUT" {assert_eq!(b.battler(side,slot).rollout_count,2);}
+            if name=="HYPER_BEAM" {assert!(b.battler(side,slot).forced_action().is_none());}
+            b.cancel_multi_turn(side,slot);b.battler_mut(side,slot).recharging=false;
+            assert!(b.battler(side,slot).forced_action().is_none());
+        }}}
+        let mut b=setup();
+        for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {x.mon.hp=20000;x.mon.max_hp=20000;x.mon.ability=None;}
+        b.player[0].mon.moves=vec![("ROLLOUT".into(),5),("SCRATCH".into(),35)];
+        b.player[0].stages.accuracy=6;
+        let mut action=Action {side:Side::Player,slot:0,move_name:"ROLLOUT".into(),target_side:Side::Enemy,target:0,is_switch:false,is_item:false,item:None};
+        b.execute_action(&d,&c,&action);action.move_name="SCRATCH".into();
+        for _ in 0..4 {b.execute_action(&d,&c,&action);}
+        assert_eq!(b.player[0].rollout_count,0);assert!(b.player[0].forced_action().is_none());
+        b.execute_action(&d,&c,&action);assert_eq!(b.player[0].mon.moves[1].1,34);
+    }
+
+    #[test]
+    fn bide_double_returns_to_last_damage_source_and_uses_fixed_hit_gates() {
+        let d=dex();let c=chart();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for ally in [false,true] {for guard in 0..8 {
+            let mut b=setup();b.messages.clear();
+            for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                x.mon.ability=Some("BATTLE_ARMOR".into());x.mon.hp=5000;x.mon.max_hp=5000;
+                x.mon.type_ids=vec![d.type_id("TYPE_NORMAL").unwrap()];x.stages.accuracy=6;
+                x.mon.moves=vec![("TACKLE".into(),35)];
+            }
+            b.battler_mut(side,slot).mon.moves=vec![("BIDE".into(),10)];
+            let action=Action {side,slot,move_name:"BIDE".into(),target_side:side,target:slot,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);
+            let hit=Action {side:side.other(),slot:1,move_name:"TACKLE".into(),target_side:side,target:slot,is_switch:false,is_item:false,item:None};
+            let before=b.battler(side,slot).mon.hp;b.execute_action(&d,&c,&hit);
+            let mut amount=before-b.battler(side,slot).mon.hp;
+            let source=if ally {(side,slot^1)} else {(side.other(),1)};
+            if ally {
+                let hit=Action {side:source.0,slot:source.1,..hit.clone()};
+                let before=b.battler(side,slot).mon.hp;b.execute_action(&d,&c,&hit);
+                amount+=before-b.battler(side,slot).mon.hp;
+            }
+            assert_eq!(b.battler(side,slot).bide_stored,amount as u32);
+            assert_eq!(b.battler(side,slot).bide_source,Some(source));
+            b.battler_mut(side,slot).bide_phase=3;
+            b.weather=3;b.weather_turns=5;b.reflect=[5,5];b.light_screen=[5,5];
+            let target=b.battler_mut(source.0,source.1);
+            match guard {
+                1=>target.protected=true,
+                2=>target.sub_hp=20,
+                3|4=>{target.mon.type_ids=vec![d.type_id("TYPE_GHOST").unwrap()];target.foresight=guard==4;}
+                5|6=>{target.charging=true;target.locked_action=Some(Action {side:source.0,slot:source.1,move_name:"FLY".into(),..action.clone()});
+                    if guard==6 {target.always_hit=2;target.sure_hit_by=Some((side,slot));}}
+                7=>{target.mon.hp=1;target.endured=true;}
+                _=>{}
+            }
+            let before=b.battler(source.0,source.1).mon.hp;
+            b.execute_action(&d,&c,&action);
+            let after=b.battler(source.0,source.1).mon.hp;
+            let expected=match guard {1|2|3|5=>before,7=>1,_=>before.saturating_sub(amount*2)};
+            assert_eq!(after,expected,"{side:?}/{slot}/ally={ally}/guard={guard}");
+            if guard==2 {assert_eq!(b.battler(source.0,source.1).sub_hp,20u16.saturating_sub(amount*2));}
+            let actor=b.battler(side,slot);assert_eq!(actor.bide_phase,0);assert_eq!(actor.bide_stored,0);
+            assert!(actor.bide_source.is_none());assert_eq!(actor.mon.moves[0].1,9);
+        }}}}
+    }
+
+    #[test]
+    fn bide_double_absent_source_falls_back_with_native_target_draws() {
+        let d=dex();let c=chart();
+        for lure in [false,true] {for seed in 0..16 {
+            let mut b=setup();
+            for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {x.mon.ability=Some("BATTLE_ARMOR".into());}
+            b.enemy[0].mon.type_ids=vec![d.type_id("TYPE_NORMAL").unwrap()];
+            b.enemy[0].mon.hp=5000;b.enemy[0].mon.max_hp=5000;b.enemy[1].mon.hp=0;
+            b.player[0].bide_phase=3;b.player[0].bide_stored=10;b.player[0].bide_source=Some((Side::Enemy,1));
+            b.player[0].stages.accuracy=6;
+            if lure {b.followme[1]=Some(0);}
+            let action=Action {side:Side::Player,slot:0,move_name:"BIDE".into(),target_side:Side::Player,target:0,is_switch:false,is_item:false,item:None};
+            b.rng=EncounterRng::new(seed);let mut expected=b.rng.clone();
+            if !lure {loop {if expected.next(4)==1 {break;}}}
+            expected.next(100);
+            b.execute_action(&d,&c,&action);
+            assert_eq!(b.enemy[0].mon.hp,4980);
+            assert_eq!(b.rng.calls(),expected.calls());assert_eq!(b.rng.state(),expected.state());
+        }}
+    }
+
+    #[test]
+    fn double_fake_out_certain_flinch_has_no_chance_draw() {
+        let d=dex();let c=chart();let mv=d.move_("FAKE_OUT").unwrap();
+        assert!(!mv.makes_contact); // Gen III Fake Out has no contact flag.
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for guard in 0..7 {for target_first in [false,true] {
+            let mut b=setup();b.messages.clear();
+            for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                x.mon.hp=160;x.mon.max_hp=160;x.mon.ability=None;x.mon.held_item=None;
+                x.mon.type_ids=vec![d.type_id("TYPE_NORMAL").unwrap()];x.status=StatusCondition::None;
+            }
+            let target=b.battler_mut(side.other(),slot);target.mon.nickname="TARGET".into();
+            target.mon.ability=match guard {1=>Some("SHIELD_DUST"),2=>Some("INNER_FOCUS"),5=>Some("STATIC"),_=>None}.map(str::to_string);
+            target.sub_hp=if guard==3 {10} else {0};target.mon.hp=if guard==4 {1} else {100};
+            target.flinched=guard==6;target.always_hit=2;target.sure_hit_by=Some((side,slot));
+            let index=if target_first {battler_index(side.other(),slot)} else {battler_index(side,slot)};
+            let first=b.last_order.iter().position(|i|*i==index).unwrap();b.last_order.swap(0,first);
+            b.rng=EncounterRng::new(42);let expected=b.rng.clone();
+            let contact=false;
+            let action=Action {side,slot,move_name:"FAKE_OUT".into(),target_side:side.other(),target:slot,is_switch:false,is_item:false,item:None};
+            b.strike_with_fixed_damage(&d,&c,&action,side.other(),slot,mv,false,Some(16));
+            assert_eq!(b.battler(side.other(),slot).flinched,guard==6 || (!target_first && !matches!(guard,1|2|3|4)));
+            assert_eq!(b.battler(side,slot).status,if contact {StatusCondition::Paralysis} else {StatusCondition::None});
+            let name=if side==Side::Player {"Foe TARGET"} else {"TARGET"};
+            assert_eq!(b.messages.iter().any(|m|m==&format!("{name}'s INNER FOCUS\nprevents flinching!")),guard==2);
+            assert_eq!(b.rng.calls(),expected.calls());assert_eq!(b.rng.state(),expected.state());
+        }}}}
+    }
+
+    #[test]
+    fn double_fake_out_late_use_fails_after_pp_without_hit_draws() {
+        let d=dex();let c=chart();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for pressure in [false,true] {
+            let mut b=setup();b.messages.clear();
+            for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {x.mon.ability=None;x.status=StatusCondition::None;}
+            let actor=b.battler_mut(side,slot);actor.first_turn=0;actor.mon.moves=vec![("FAKE_OUT".into(),10)];
+            if pressure {b.battler_mut(side.other(),slot).mon.ability=Some("PRESSURE".into());}
+            let hp=b.battler(side.other(),slot).mon.hp;
+            b.rng=EncounterRng::new(42);let expected=b.rng.clone();
+            let action=Action {side,slot,move_name:"FAKE_OUT".into(),target_side:side.other(),target:slot,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);
+            assert_eq!(b.battler(side,slot).mon.moves[0].1,if pressure {8} else {9});
+            assert_eq!(b.battler(side.other(),slot).mon.hp,hp);assert!(!b.battler(side.other(),slot).flinched);
+            assert_eq!(b.messages.last().map(String::as_str),Some("But it failed!"));
+            assert!(b.messages.iter().any(|m|m.contains("used FAKE OUT!")));
+            assert_eq!(b.rng.calls(),expected.calls());assert_eq!(b.rng.state(),expected.state());
+        }}}
+    }
+
+    #[test]
+    fn double_fake_out_entry_window_expires_even_without_moving() {
+        let d=dex();let c=chart();let mut b=setup();
+        for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {x.mon.moves=vec![("SPLASH".into(),20)];x.mon.ability=None;}
+        b.player[0].status=StatusCondition::Sleep(4);
+        for remaining in [1,0] {
+            b.phase=DPhase::Choose {slot:0};b.messages.clear();
+            b.choose_action(&d,&c,0,"SPLASH",0);b.choose_action(&d,&c,1,"SPLASH",0);
+            for x in b.player.iter().chain(b.enemy.iter()) {assert_eq!(x.first_turn,remaining);}
+        }
+        let mon=b.player[0].mon.clone();b.player[0]=DoubleBattler::switch_in(mon);
+        assert_eq!(b.player[0].first_turn,2);
+        b.phase=DPhase::Choose {slot:0};b.messages.clear();
+        b.choose_action(&d,&c,0,"SPLASH",0);b.choose_action(&d,&c,1,"SPLASH",0);
+        assert_eq!(b.player[0].first_turn,1);assert_eq!(b.player[1].first_turn,0);
+        // Exercise the actual manual-switch turn, then its first move turn.
+        let mut reserve=b.player[0].mon.clone();reserve.status=None;
+        reserve.moves=vec![("FAKE_OUT".into(),10)];b.player_party.push(reserve);
+        for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {x.mon.hp=5000;x.mon.max_hp=5000;}
+        b.phase=DPhase::Choose {slot:0};b.messages.clear();
+        b.choose_switch(&d,&c,0,2);b.choose_action(&d,&c,1,"SPLASH",0);
+        assert_eq!(b.slot_party_index[0],2);assert_eq!(b.player[0].first_turn,2);
+        for remaining in [1,0] {
+            b.phase=DPhase::Choose {slot:0};b.messages.clear();let hp=b.enemy[0].mon.hp;
+            b.choose_action(&d,&c,0,"FAKE_OUT",0);b.choose_action(&d,&c,1,"SPLASH",0);
+            assert_eq!(b.player[0].first_turn,remaining);
+            assert_eq!(b.messages.iter().any(|m|m=="But it failed!"),remaining==0);
+            if remaining==1 {assert!(b.enemy[0].mon.hp<hp);} else {assert_eq!(b.enemy[0].mon.hp,hp);}
+        }
+    }
+
+    #[test]
+    fn double_secondary_flinch_uses_native_roll_order_immunity_and_action_order() {
+        let mut b = setup();
+        let seeds: Vec<_> = [0, 1, 29, 30, 31, 59, 60, 61, 99].into_iter().map(|roll|
+            (0..10000).find(|s| EncounterRng::new(*s).next(100) == roll).unwrap()).collect();
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 { for target_slot in 0..2 {
+            for target_first in [false, true] { for guard in 0..9 { for chance in [0, 30, 100] {
+                for &seed in &seeds {
+                    b.messages.clear(); b.safeguard = [0, 0];
+                    for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                        x.mon.hp = 160; x.mon.ability = None; x.flinched = false;
+                    }
+                    if guard == 6 {b.battler_mut(side,slot).mon.ability=Some("SERENE_GRACE".into());}
+                    let target=b.battler_mut(side.other(),target_slot);target.mon.nickname="TARGET".into();
+                    target.mon.ability=match guard {1=>Some("SHIELD_DUST"),2|8=>Some("INNER_FOCUS"),_=>None}.map(str::to_string);
+                    if guard==4 {target.mon.hp=0;} target.flinched=guard==7 || guard==8;
+                    if guard==5 {b.safeguard[side_index(side.other())]=5;}
+                    b.last_order=[0,1,2,3];
+                    let index=if target_first {battler_index(side.other(),target_slot)} else {battler_index(side,slot)};
+                    let first=b.last_order.iter().position(|i|*i==index).unwrap();b.last_order.swap(0,first);
+                    b.rng=EncounterRng::new(seed);let mut expected=b.rng.clone();
+                    let percent=u32::from(chance)*if guard==6 {2} else {1};
+                    let gate=expected.next(100)<=percent && !matches!(guard,1|3|4);
+                    let new_flinch=gate && !matches!(guard,2|8) && !target_first;
+                    let prevention=gate && guard==2 && percent>=100;
+                    let action=Action {side,slot,move_name:"HEADBUTT".into(),target_side:side.other(),target:target_slot,
+                        is_switch:false,is_item:false,item:None};
+                    b.secondary_flinch(&action,side.other(),target_slot,guard==3,chance);
+                    let label=format!("{side:?}/{slot}/{target_slot}/{target_first}/{guard}/{chance}/{seed}");
+                    assert_eq!(b.battler(side.other(),target_slot).flinched,guard==7 || guard==8 || new_flinch,"{label}");
+                    let name=if side==Side::Player {"Foe TARGET"} else {"TARGET"};
+                    assert_eq!(b.messages,if prevention {vec![format!("{name}'s INNER FOCUS\nprevents flinching!")]} else {vec![]},"{label}");
+                    assert_eq!(b.rng.calls(),expected.calls(),"{label}");assert_eq!(b.rng.state(),expected.state(),"{label}");
+                }
+            }}}
+        }}}
+        // Headbutt has no King's Rock flag; separately exercise a flagged
+        // move with a successful item draw in both action-order directions.
+        let d=dex();let mv=d.move_("SCRATCH").unwrap();assert!(mv.kings_rock);
+        let seed=(0..10000).find(|s|EncounterRng::new(*s).next(100)<10).unwrap();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for target_slot in 0..2 {for target_first in [false,true] {
+            b.battler_mut(side,slot).mon.held_item=Some("KINGS_ROCK".into());
+            let target=b.battler_mut(side.other(),target_slot);target.mon.hp=100;target.mon.ability=None;target.flinched=false;
+            b.last_order=[0,1,2,3];
+            let index=if target_first {battler_index(side.other(),target_slot)} else {battler_index(side,slot)};
+            let first=b.last_order.iter().position(|i|*i==index).unwrap();b.last_order.swap(0,first);
+            b.rng=EncounterRng::new(seed);let mut expected=b.rng.clone();expected.next(100);
+            let action=Action {side,slot,move_name:"SCRATCH".into(),target_side:side.other(),target:target_slot,
+                is_switch:false,is_item:false,item:None};
+            b.move_end_attacker_item(&action,side.other(),target_slot,mv,20,true,"actor");
+            assert_eq!(b.battler(side.other(),target_slot).flinched,!target_first);
+            assert_eq!(b.rng.calls(),expected.calls());assert_eq!(b.rng.state(),expected.state());
+        }}}}
+    }
+
+    #[test]
+    fn double_flinch_precedes_contact_and_kings_rock_waits_for_target_action() {
+        let d=dex();let c=chart();let mv=d.move_("HEADBUTT").unwrap();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for target_first in [false,true] {
+            for guard in 0..5 {for sample in 0..8u32 {
+                let mut b=setup();b.messages.clear();
+                for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                    x.mon.hp=160;x.mon.max_hp=160;x.mon.ability=None;x.mon.held_item=None;
+                    x.mon.type_ids=vec![d.type_id("TYPE_NORMAL").unwrap()];x.status=StatusCondition::None;
+                }
+                let actor=b.battler_mut(side,slot);actor.mon.held_item=Some("KINGS_ROCK".into());
+                let target=b.battler_mut(side.other(),slot);target.mon.hp=if guard==3 {1} else {100};
+                target.mon.ability=Some(match guard {1=>"SHIELD_DUST",4=>"INNER_FOCUS",_=>"STATIC"}.into());
+                target.sub_hp=if guard==2 {10} else {0};target.always_hit=2;target.sure_hit_by=Some((side,slot));
+                let index=if target_first {battler_index(side.other(),slot)} else {battler_index(side,slot)};
+                let first=b.last_order.iter().position(|i|*i==index).unwrap();b.last_order.swap(0,first);
+                b.rng=EncounterRng::new(sample.wrapping_mul(0x9e37_79b9));let mut expected=b.rng.clone();
+                let secondary=expected.next(100)<=u32::from(mv.secondary_effect_chance);
+                let contact=!matches!(guard,1|2|4) && expected.next(3)==0;
+                let king=if guard!=2 {expected.next(100)<10} else {false};
+                let flinch=!target_first && !matches!(guard,1|2|3|4) && (secondary || (king && mv.kings_rock));
+                let action=Action {side,slot,move_name:"HEADBUTT".into(),target_side:side.other(),target:slot,
+                    is_switch:false,is_item:false,item:None};
+                b.strike_with_fixed_damage(&d,&c,&action,side.other(),slot,mv,false,Some(16));
+                let label=format!("{side:?}/{slot}/{target_first}/{guard}/{sample}");
+                assert_eq!(b.battler(side.other(),slot).flinched,flinch,"{label}");
+                assert_eq!(b.battler(side,slot).status,if contact {StatusCondition::Paralysis} else {StatusCondition::None},"{label}");
+                assert_eq!(b.rng.calls(),expected.calls(),"{label}");assert_eq!(b.rng.state(),expected.state(),"{label}");
+            }}
+        }}}
+    }
+
+    #[test]
+    fn double_secondary_status_gates_and_extra_draws_follow_native_scripts() {
+        let d = dex(); let mut b = setup(); let mut durations = [false; 4]; let mut tri_kinds = [false; 3];
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 { for kind in 0..8 {
+            let name = ["POISON_STING", "FIRE_PUNCH", "ICE_PUNCH", "THUNDER_SHOCK", "PSYBEAM", "SCRATCH", "TRI_ATTACK", "POISON_FANG"][kind];
+            let mut mv = d.move_(name).unwrap().clone();
+            if kind == 5 { mv.effect = "EFFECT_SLEEP_HIT".into(); mv.secondary_effect_chance = 30; }
+            for guard in 0..26 { for sample in 0..512u32 {
+                b.messages.clear(); b.safeguard = [0, 0]; b.weather = if guard == 18 || guard == 19 { 2 } else { 0 };
+                for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                    x.mon.hp = 160; x.mon.ability = None; x.mon.held_item = None; x.status = StatusCondition::None;
+                    x.mon.type_ids = vec![d.type_id("TYPE_NORMAL").unwrap()]; x.sub_hp = 0; x.toxic = 0; x.confusion = 0;
+                    x.uproar = 0; x.charging = false; x.locked_action = None; x.bide_phase = 0; x.bide_stored = 0;
+                    x.rampage_left = 0; x.rollout_count = 0;
+                }
+                if guard == 22 { b.battler_mut(side, slot).mon.ability = Some("SERENE_GRACE".into()); }
+                if guard == 19 { b.battler_mut(side, slot ^ 1).mon.ability = Some("AIR_LOCK".into()); }
+                if guard == 20 || guard == 21 { b.battler_mut(side, slot ^ 1).uproar = 2; }
+                let target = b.battler_mut(side.other(), slot);
+                target.charging = true; target.bide_phase = 2; target.bide_stored = 50; target.rampage_left = 2;
+                if guard == 1 { target.status = StatusCondition::Burn; }
+                if guard == 4 { target.sub_hp = 20; } if guard == 5 { target.mon.hp = 0; }
+                if guard == 17 { target.confusion = 3; }
+                target.mon.ability = match guard { 2 => Some("SHIELD_DUST"), 10 => Some("IMMUNITY"),
+                    11 => Some("WATER_VEIL"), 12 => Some("MAGMA_ARMOR"), 13 => Some("LIMBER"),
+                    14 => Some("INSOMNIA"), 15 => Some("VITAL_SPIRIT"), 16 => Some("OWN_TEMPO"),
+                    21 => Some("SOUNDPROOF"), 23 => Some("SYNCHRONIZE"), _ => None }.map(str::to_string);
+                target.mon.type_ids = vec![d.type_id(match guard { 6 => "TYPE_POISON", 7 => "TYPE_STEEL",
+                    8 => "TYPE_FIRE", 9 => "TYPE_ICE", 24 => "TYPE_GROUND", 25 => "TYPE_ELECTRIC", _ => "TYPE_NORMAL" }).unwrap()];
+                if guard == 3 { b.safeguard[side_index(side.other())] = 5; }
+                b.rng = EncounterRng::new(sample.wrapping_mul(0x9e37_79b9)); let mut expected = b.rng.clone();
+                let percent = u32::from(mv.secondary_effect_chance) * if guard == 22 { 2 } else { 1 };
+                let chance = expected.next(100) <= percent;
+                let outer = chance && !matches!(guard, 2 | 4 | 5) && !(kind == 6 && guard == 1);
+                let picked = if outer && kind == 6 { let pick = expected.next(3); tri_kinds[pick as usize] = true;
+                    [1, 2, 3][pick as usize] } else { kind };
+                let accepted = outer && guard != 3 && match picked {
+                    0 | 7 => guard != 1 && !matches!(guard, 6 | 7 | 10),
+                    1 => guard != 1 && !matches!(guard, 8 | 11),
+                    2 => guard != 1 && !matches!(guard, 9 | 12 | 18),
+                    3 => guard != 1 && guard != 13,
+                    4 => !matches!(guard, 16 | 17),
+                    5 => guard != 1 && !matches!(guard, 14 | 15 | 20), _ => false,
+                };
+                let status = if picked == 4 { if guard == 1 { StatusCondition::Burn } else { StatusCondition::None } } else if accepted { match picked {
+                    0 | 7 => StatusCondition::Poison, 1 => StatusCondition::Burn, 2 => StatusCondition::Freeze,
+                    3 => StatusCondition::Paralysis, 5 => { let turns = expected.next(4) as u8 + 2;
+                        durations[(turns - 2) as usize] = true; StatusCondition::Sleep(turns) }, _ => StatusCondition::None,
+                }} else if guard == 1 { StatusCondition::Burn } else { StatusCondition::None };
+                let confusion = if accepted && picked == 4 { expected.next(4) as u8 + 2 } else if guard == 17 { 3 } else { 0 };
+                let action = Action { side, slot, move_name: name.into(), target_side: side.other(), target: slot,
+                    is_switch: false, is_item: false, item: None };
+                b.secondary_status_hit(&d, &action, side.other(), slot, &mv, guard == 4);
+                let target = b.battler(side.other(), slot); let label = format!("{side:?}/{slot}/{kind}/{guard}/{sample}");
+                assert_eq!(target.status, status, "{label}"); assert_eq!(target.confusion, confusion, "{label}");
+                assert_eq!(target.toxic, u8::from(accepted && kind == 7), "{label}");
+                let cancelled = accepted && (picked == 2 || picked == 5);
+                assert_eq!(target.charging, !cancelled, "{label}");
+                assert_eq!((target.bide_phase, target.bide_stored, target.rampage_left),
+                    if cancelled { (0, 0, 0) } else { (2, 50, 2) }, "{label}");
+                let reflected = accepted && guard == 23 && matches!(status, StatusCondition::Poison | StatusCondition::Burn | StatusCondition::Paralysis);
+                assert_eq!(b.battler(side, slot).status, if reflected { status } else { StatusCondition::None }, "{label}");
+                assert_eq!(b.rng.calls(), expected.calls(), "{label}"); assert_eq!(b.rng.state(), expected.state(), "{label}");
+            }}
+        }}}
+        assert!(durations.into_iter().all(|seen| seen)); assert!(tri_kinds.into_iter().all(|seen| seen));
+    }
+
+    #[test]
+    fn double_secondary_status_precedes_contact_synchronize_and_kings_rock_in_strikes() {
+        let d = dex(); let c = chart();
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 {
+            for name in ["FIRE_PUNCH", "ICE_PUNCH", "THUNDER_PUNCH", "POISON_FANG"] {
+                let mv = d.move_(name).unwrap();
+                for guard in 0..5 { for sample in 0..8u32 {
+                    let mut b = setup(); b.messages.clear();
+                    let first=b.last_order.iter().position(|i|*i==battler_index(side,slot)).unwrap();b.last_order.swap(0,first);
+                    for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                        x.mon.hp = 160; x.mon.max_hp = 160; x.mon.ability = None; x.mon.held_item = None;
+                        x.mon.type_ids = vec![d.type_id("TYPE_NORMAL").unwrap()]; x.status = StatusCondition::None;
+                    }
+                    let actor = b.battler_mut(side, slot); actor.mon.ability = Some("SYNCHRONIZE".into());
+                    actor.mon.held_item = Some("KINGS_ROCK".into());
+                    let target = b.battler_mut(side.other(), slot); target.mon.hp = if guard == 3 { 1 } else { 100 };
+                    target.mon.ability = Some(if guard == 1 { "SHIELD_DUST" } else { "STATIC" }.into());
+                    target.sub_hp = if guard == 2 { 10 } else { 0 }; if guard == 4 { target.status = StatusCondition::Burn; }
+                    target.always_hit = 2; target.sure_hit_by = Some((side, slot));
+                    b.rng = EncounterRng::new(sample.wrapping_mul(0x9e37_79b9)); let mut expected = b.rng.clone();
+                    let proc = expected.next(100) <= u32::from(mv.secondary_effect_chance);
+                    let primary = proc && guard == 0;
+                    let mut target_status = if guard == 4 { StatusCondition::Burn } else if primary { match name {
+                        "FIRE_PUNCH" => StatusCondition::Burn, "ICE_PUNCH" => StatusCondition::Freeze,
+                        "THUNDER_PUNCH" => StatusCondition::Paralysis, _ => StatusCondition::Poison,
+                    }} else { StatusCondition::None };
+                    let body = guard != 2;
+                    let contact_status = body && guard != 1 && expected.next(3) == 0;
+                    if contact_status && guard != 3 && target_status.is_none() { target_status = StatusCondition::Paralysis; }
+                    let king = if body { expected.next(100) < 10 } else { false };
+                    let action = Action { side, slot, move_name: name.into(), target_side: side.other(), target: slot,
+                        is_switch: false, is_item: false, item: None };
+                    assert!(b.strike_with_fixed_damage(&d, &c, &action, side.other(), slot, mv, false, Some(16)));
+                    let target = b.battler(side.other(), slot); let label = format!("{side:?}/{slot}/{name}/{guard}/{sample}");
+                    assert_eq!(target.mon.hp, if guard == 2 { 100 } else if guard == 3 { 0 } else { 84 }, "{label}");
+                    assert_eq!(target.status, target_status, "{label}");
+                    assert_eq!(target.toxic, u8::from(primary && name == "POISON_FANG"), "{label}");
+                    assert_eq!(target.flinched, king && mv.kings_rock && !matches!(guard, 1 | 3), "{label}");
+                    assert_eq!(b.battler(side, slot).status, if contact_status { StatusCondition::Paralysis } else { StatusCondition::None }, "{label}");
+                    assert_eq!(b.rng.calls(), expected.calls(), "{label}"); assert_eq!(b.rng.state(), expected.state(), "{label}");
+                    if primary && contact_status {
+                        let primary = b.messages.iter().position(|m| match name {
+                            "FIRE_PUNCH" => m.ends_with("was burned!"), "ICE_PUNCH" => m.ends_with("frozen solid!"),
+                            "THUNDER_PUNCH" => m.contains(" is paralyzed!"), _ => m.contains(" is badly\npoisoned!"),
+                        }).unwrap();
+                        let contact = b.messages.iter().position(|m| m.contains("'s STATIC\nparalyzed ")).unwrap();
+                        assert!(primary < contact, "{label}");
+                    }
+                }}
+            }
+        }}
+    }
+
+    #[test]
+    fn double_certain_status_hit_prints_ability_prevention_and_king_respects_shield_dust() {
+        let d = dex(); let mut b = setup(); b.messages.clear();
+        b.enemy[0].mon.nickname = "TARGET".into(); b.enemy[0].mon.ability = Some("LIMBER".into());
+        b.enemy[0].status = StatusCondition::Burn;
+        let action = Action { side: Side::Player, slot: 0, move_name: "ZAP_CANNON".into(), target_side: Side::Enemy,
+            target: 0, is_switch: false, is_item: false, item: None };
+        b.rng = EncounterRng::new(42); let mut expected = b.rng.clone(); expected.next(100);
+        b.secondary_status_hit(&d, &action, Side::Enemy, 0, d.move_("ZAP_CANNON").unwrap(), false);
+        assert_eq!(b.messages, vec!["Foe TARGET's LIMBER\nprevents paralysis!"]);
+        assert_eq!(b.enemy[0].status, StatusCondition::Burn); assert_eq!(b.rng.state(), expected.state());
+        b.enemy[0].mon.ability = Some("SHIELD_DUST".into()); b.enemy[0].flinched = false;
+        b.player[0].mon.held_item = Some("KINGS_ROCK".into());
+        let seed = (0..10000).find(|s| EncounterRng::new(*s).next(100) < 10).unwrap(); b.rng = EncounterRng::new(seed);
+        b.move_end_attacker_item(&action, Side::Enemy, 0, d.move_("SCRATCH").unwrap(), 20, true, "actor");
+        assert!(!b.enemy[0].flinched); assert_eq!(b.rng.calls(), 1);
+    }
+
+    #[test]
+    fn double_bounce_synchronize_immunity_uses_primary_prevention_message() {
+        let d = dex(); let mut b = setup(); b.messages.clear();
+        b.player[0].mon.nickname = "ATTACKER".into(); b.player[0].mon.ability = Some("LIMBER".into());
+        b.player[0].status = StatusCondition::None;
+        b.enemy[0].mon.nickname = "TARGET".into(); b.enemy[0].mon.ability = Some("SYNCHRONIZE".into());
+        b.enemy[0].status = StatusCondition::None;
+        let action = Action { side: Side::Player, slot: 0, move_name: "BOUNCE".into(), target_side: Side::Enemy,
+            target: 0, is_switch: false, is_item: false, item: None };
+        let seed = (0..10000).find(|s| EncounterRng::new(*s).next(100) <= 30).unwrap();
+        b.rng = EncounterRng::new(seed); let mut expected = b.rng.clone(); expected.next(100);
+        b.bounce_paralysis(&d, &action, Side::Enemy, 0, false, 30);
+        assert_eq!(b.enemy[0].status, StatusCondition::Paralysis); assert_eq!(b.player[0].status, StatusCondition::None);
+        assert_eq!(b.messages.last().map(String::as_str), Some("ATTACKER's LIMBER\nprevents Foe TARGET's\nSYNCHRONIZE from working!"));
+        assert_eq!(b.rng.calls(), expected.calls()); assert_eq!(b.rng.state(), expected.state());
+    }
+
+    #[test]
+    fn double_three_line_status_message_scrolls_without_popping_the_queue() {
+        let mut b = setup(); b.phase = DPhase::Resolve; b.messages.clear();
+        let text = "HOLDER's STATIC\nparalyzed SOURCE!\nIt may be unable to move!";
+        b.messages = vec![text.into(), "NEXT".into()]; b.pending_sfx.clear();
+        let render = |b: &DoubleBattle| {
+            let mut fb = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::BLACK);
+            b.draw(&mut fb); fb
+        };
+        let first = render(&b);
+        b.messages[0] = "HOLDER's STATIC\nparalyzed SOURCE!".into();
+        let mut expected = render(&b); crate::battle::draw_battle_wait_arrow(&mut expected, "paralyzed SOURCE!", 1, 0);
+        assert_eq!(first.data, expected.data, "third line must not be drawn over line two");
+        b.messages[0] = text.into();
+        assert!(b.page()); assert_eq!(b.messages, vec!["paralyzed SOURCE!\nIt may be unable to move!", "NEXT"]);
+        assert_eq!(b.phase, DPhase::Resolve);
+        assert_eq!(b.take_sfx_requests().iter().filter(|s| s.id == firered_data::sfx::SE_SELECT).count(), 1);
+        let shifted = render(&b); assert_ne!(first.data, shifted.data, "scroll exposes the final line");
+        assert!(b.page()); assert_eq!(b.messages, vec!["NEXT"]);
+        assert!(!b.page()); assert!(matches!(b.phase, DPhase::Choose { .. }));
+    }
+
+    #[test]
+    fn double_contact_and_synchronize_use_native_status_and_prevention_strings() {
+        let d = dex(); let mut b = setup();
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 {
+            for (ability, effect) in [("EFFECT_SPORE", "made"), ("POISON_POINT", "poisoned"),
+                ("FLAME_BODY", "burned"), ("STATIC", "paralyzed")] {
+                b.messages.clear();
+                for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                    x.mon.hp = 160; x.mon.ability = None; x.mon.held_item = None; x.status = StatusCondition::None;
+                    x.mon.type_ids = vec![d.type_id("TYPE_NORMAL").unwrap()]; x.uproar = 0;
+                }
+                let actor = b.battler_mut(side, slot); actor.mon.nickname = "HOLDER".into(); actor.mon.ability = Some("SYNCHRONIZE".into());
+                let source = b.battler_mut(side.other(), slot); source.mon.nickname = "SOURCE".into(); source.mon.ability = Some(ability.into());
+                let seed = (0..10000).find(|seed| {
+                    let mut r = EncounterRng::new(*seed);
+                    if ability != "EFFECT_SPORE" { return r.next(3) == 0; }
+                    if r.next(10) != 0 { return false; }
+                    let mut pick = r.next(4); while pick == 0 { pick = r.next(4); } pick == 1
+                }).unwrap(); b.rng = EncounterRng::new(seed);
+                let action = Action { side, slot, move_name: "SCRATCH".into(), target_side: side.other(), target: slot,
+                    is_switch: false, is_item: false, item: None };
+                b.move_end_other_hook(&d, &action, side.other(), slot, d.move_("SCRATCH").unwrap(), 20, "unused", "unused");
+                let holder = if side == Side::Enemy { "Foe HOLDER" } else { "HOLDER" };
+                let source = if side == Side::Player { "Foe SOURCE" } else { "SOURCE" };
+                let contact = match effect {
+                    "made" => format!("{source}'s EFFECT SPORE\nmade {holder} sleep!"),
+                    "poisoned" => format!("{source}'s POISON POINT\npoisoned {holder}!"),
+                    "burned" => format!("{source}'s FLAME BODY\nburned {holder}!"),
+                    _ => format!("{source}'s STATIC\nparalyzed {holder}!\\lIt may be unable to move!"),
+                };
+                let mut expected = vec![contact];
+                if effect != "made" { expected.push(format!("{holder}'s SYNCHRONIZE\n{effect} {source}!{}",
+                    if effect == "paralyzed" { r"\lIt may be unable to move!" } else { "" })); }
+                assert_eq!(b.messages, expected, "{side:?}/{slot}/{ability}");
+            }
+            for from_contact in [false, true] { for (status, prevention, type_name, verb) in [
+                (StatusCondition::Poison, "IMMUNITY", "TYPE_STEEL", "poisoned"),
+                (StatusCondition::Burn, "WATER_VEIL", "TYPE_FIRE", "burned"),
+                (StatusCondition::Paralysis, "LIMBER", "TYPE_NORMAL", "paralyzed"),
+            ] { for mode in 0..6 {
+                b.messages.clear();
+                let holder = b.battler_mut(side, slot); holder.mon.hp = 160; holder.mon.nickname = "HOLDER".into();
+                holder.mon.ability = Some("SYNCHRONIZE".into()); holder.status = status;
+                let receiver = b.battler_mut(side.other(), slot); receiver.mon.hp = if mode == 4 { 0 } else { 160 };
+                receiver.mon.nickname = "SOURCE".into(); receiver.status = if mode == 3 || mode == 5 { StatusCondition::Burn } else { StatusCondition::None };
+                receiver.mon.ability = (mode == 1 || mode == 3 || mode == 4).then(|| prevention.into());
+                receiver.mon.type_ids = vec![d.type_id(if mode == 2 { type_name } else { "TYPE_NORMAL" }).unwrap()];
+                let holder = if side == Side::Enemy { "Foe HOLDER" } else { "HOLDER" };
+                let source = if side == Side::Player { "Foe SOURCE" } else { "SOURCE" };
+                let expected = match mode {
+                    1 | 3 => { let prevention = prevention.replace('_', " ");
+                        Some(if from_contact { format!("{holder}'s SYNCHRONIZE\nprevents {source}'s\n{prevention} from working!") }
+                            else { format!("{source}'s {prevention}\nprevents {holder}'s\nSYNCHRONIZE from working!") }) },
+                    2 if status != StatusCondition::Paralysis => Some(format!("{holder}'s SYNCHRONIZE\nhad no effect on {source}!")),
+                    4 | 5 => None,
+                    _ => Some(format!("{holder}'s SYNCHRONIZE\n{verb} {source}!{}",
+                        if status == StatusCondition::Paralysis { r"\lIt may be unable to move!" } else { "" })),
+                };
+                b.rng = EncounterRng::new(42); let rng = b.rng.clone();
+                b.synchronize_reflect(&d, from_contact, side, slot, side.other(), slot, &status);
+                assert_eq!(b.messages, expected.into_iter().collect::<Vec<_>>(), "{side:?}/{slot}/{from_contact}/{status:?}/{mode}");
+                assert_eq!(b.rng.state(), rng.state()); assert_eq!(b.rng.calls(), rng.calls());
+            }}}
+        }}
+    }
+
+    #[test]
+    fn double_rough_skin_feeds_bide_but_preserves_counter_records() {
+        let d = dex(); let mut b = setup();
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 { for target_slot in 0..2 {
+            for phase in [0, 1, 2] { for mode in 0..7 { for name in ["SCRATCH", "DRAGON_CLAW"] {
+                b.messages.clear();
+                for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                    x.mon.hp = 160; x.mon.max_hp = 160; x.mon.ability = None; x.mon.held_item = None;
+                    x.status = StatusCondition::None; x.sub_hp = 0; x.faint_announced = false;
+                }
+                let actor = b.battler_mut(side, slot);
+                actor.bide_phase = phase; actor.bide_stored = 7;
+                actor.bide_source = Some((side, slot ^ 1));
+                actor.took_phys = 23; actor.took_spec = 31;
+                actor.physical_source = Some((side, slot ^ 1)); actor.special_source = Some((side.other(), target_slot ^ 1));
+                if mode == 1 { actor.sub_hp = 50; }
+                if mode == 2 { actor.mon.hp = 1; }
+                if mode == 3 { actor.mon.max_hp = 8; actor.mon.hp = 8; }
+                if mode == 4 { actor.mon.hp = 0; }
+                let target = b.battler_mut(side.other(), target_slot);
+                target.mon.ability = Some("ROUGH_SKIN".into()); if mode == 5 { target.mon.hp = 0; }
+                let action = Action { side, slot, move_name: name.into(), target_side: side.other(), target: target_slot,
+                    is_switch: false, is_item: false, item: None };
+                let seed = EncounterRng::new(42); b.rng = seed.clone();
+                b.move_end_other_hook(&d, &action, side.other(), target_slot, d.move_(name).unwrap(), if mode == 6 { 0 } else { 20 }, "actor", "target");
+                let actor = b.battler(side, slot); let chip = if mode == 3 { 1 } else { 10 };
+                let expected_hp = match mode { 2 | 4 => 0, 3 => 7, 6 => 160, _ => 150 };
+                assert_eq!(actor.mon.hp, expected_hp, "{side:?}/{slot}/{target_slot}/{phase}/{mode}/{name}");
+                let feeds = phase > 0 && mode != 4 && mode != 6;
+                let initial: u32 = 7;
+                assert_eq!(actor.bide_stored, if feeds { initial.saturating_add(chip) } else { initial });
+                assert_eq!(actor.bide_source, Some(if feeds { (side.other(), target_slot) } else { (side, slot ^ 1) }));
+                assert_eq!((actor.took_phys, actor.took_spec), (23, 31));
+                assert_eq!(actor.physical_source, Some((side, slot ^ 1)));
+                assert_eq!(actor.special_source, Some((side.other(), target_slot ^ 1)));
+                assert_eq!(actor.sub_hp, if mode == 1 { 50 } else { 0 });
+                assert_eq!(b.rng.calls(), seed.calls()); assert_eq!(b.rng.state(), seed.state());
+            }}}
+        }}}
+    }
+
+    #[test]
+    fn double_rough_skin_bide_record_reaches_release_and_source_fallback() {
+        let d = dex(); let c = chart();
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 { for target_slot in 0..2 { for lethal in [false, true] {
+            let mut b = setup(); b.messages.clear();
+            for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                x.mon.hp = 160; x.mon.max_hp = 160; x.mon.ability = None; x.mon.held_item = None;
+                x.mon.type_ids = vec![d.type_id("TYPE_NORMAL").unwrap()]; x.status = StatusCondition::None;
+            }
+            let actor = b.battler_mut(side, slot); actor.bide_phase = 1; actor.bide_stored = 7;
+            actor.bide_source = Some((side, slot ^ 1)); actor.took_phys = 23; actor.took_spec = 31;
+            let source = b.battler_mut(side.other(), target_slot); source.mon.hp = 100;
+            source.mon.ability = Some("ROUGH_SKIN".into()); source.always_hit = 2; source.sure_hit_by = Some((side, slot));
+            let action = Action { side, slot, move_name: "SCRATCH".into(), target_side: side.other(), target: target_slot,
+                is_switch: false, is_item: false, item: None };
+            // Exercise the damage + move-end path with a prepared Bide tracker,
+            // then the normal release gate; this is not a legal move-choice fixture.
+            assert!(b.strike_with_fixed_damage(&d, &c, &action, side.other(), target_slot,
+                d.move_("SCRATCH").unwrap(), false, Some(if lethal { 1000 } else { 16 })));
+            let actor = b.battler_mut(side, slot);
+            assert_eq!(actor.mon.hp, 150); assert_eq!(actor.bide_stored, 17);
+            assert_eq!(actor.bide_source, Some((side.other(), target_slot)));
+            assert_eq!((actor.took_phys, actor.took_spec), (23, 31)); actor.bide_phase = 3;
+            let release = Action { move_name: "BIDE".into(), target: target_slot ^ 1, ..action };
+            b.execute_action(&d, &c, &release);
+            assert_eq!(b.battler(side, slot).bide_phase, 0); assert_eq!(b.battler(side, slot).bide_stored, 0);
+            assert_eq!(b.battler(side.other(), target_slot).mon.hp, if lethal { 0 } else { 50 });
+            assert_eq!(b.battler(side.other(), target_slot ^ 1).mon.hp, if lethal { 126 } else { 160 });
+            assert_eq!(b.battler(side, slot ^ 1).mon.hp, 160);
+        }}}}
+    }
+
+    #[test]
+    fn double_kings_rock_draw_follows_contact_and_precedes_move_and_hp_gates() {
+        let d = dex(); let c = chart();
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 {
+            for ability in ["STATIC", "EFFECT_SPORE", "CUTE_CHARM", "ROUGH_SKIN", "INNER_FOCUS", "NONE"] {
+                for mode in 0..6 { for sample in 0..4u32 {
+                    let mut b = setup(); b.messages.clear();
+                    for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                        x.mon.hp = 160; x.mon.max_hp = 160; x.mon.ability = None; x.mon.held_item = None;
+                        x.mon.type_ids = vec![d.type_id("TYPE_NORMAL").unwrap()]; x.status = StatusCondition::None;
+                    }
+                    let name = if mode == 4 { "FISSURE" } else { "GUILLOTINE" };
+                    let actor = b.battler_mut(side, slot); actor.mon.level = 30;
+                    actor.mon.moves = vec![(name.into(), 20)]; actor.mon.held_item = Some("KINGS_ROCK".into());
+                    actor.mon.female = Some(false); if mode == 5 { actor.mon.hp = 1; }
+                    let target = b.battler_mut(side.other(), slot); target.mon.level = 30;
+                    target.mon.hp = if mode == 3 { 1 } else { 100 }; target.endured = mode != 1;
+                    target.mon.ability = (ability != "NONE").then(|| ability.into()); target.mon.female = Some(true);
+                    target.sub_hp = if mode == 2 { 10 } else { 0 }; target.always_hit = 2; target.sure_hit_by = Some((side, slot));
+                    // Cover a closed Spore gate and each of its three outcomes,
+                    // so changing the order of item/ability rolls is observable.
+                    let seed = if sample == 0 { 0 } else { (0..10000).find(|seed| {
+                        let mut r = EncounterRng::new(*seed); if r.next(10) != 0 { return false; }
+                        let mut pick = r.next(4); while pick == 0 { pick = r.next(4); } pick == sample
+                    }).unwrap() };
+                    b.rng = EncounterRng::new(seed); let mut expected = b.rng.clone();
+                    let body = mode != 2 && mode != 3; let contact = body && mode != 4;
+                    let mut status = StatusCondition::None; let mut charm = false;
+                    if contact { match ability {
+                        "STATIC" => { if expected.next(3) == 0 { status = StatusCondition::Paralysis; } },
+                        "EFFECT_SPORE" => { if expected.next(10) == 0 {
+                            let mut pick = expected.next(4); while pick == 0 { pick = expected.next(4); }
+                            status = match pick { 1 => StatusCondition::Sleep(expected.next(4) as u8 + 2),
+                                2 => StatusCondition::Poison, _ => StatusCondition::Paralysis };
+                        }},
+                        "CUTE_CHARM" if mode != 1 => { charm = expected.next(3) == 0; }, _ => {}
+                    }}
+                    if body { expected.next(100); } // Unflagged OHKO and KO still draw.
+                    let action = Action { side, slot, move_name: name.into(), target_side: side.other(),
+                        target: slot, is_switch: false, is_item: false, item: None };
+                    b.execute_action(&d, &c, &action);
+                    let label = format!("{side:?}/{slot}/{ability}/{mode}/{sample}");
+                    assert_eq!(b.battler(side, slot).status, status, "{label}");
+                    assert_eq!(b.battler(side, slot).infatuated, charm, "{label}");
+                    assert!(!b.battler(side.other(), slot).flinched, "unflagged move: {label}");
+                    assert_eq!(b.rng.calls(), expected.calls(), "{label}"); assert_eq!(b.rng.state(), expected.state(), "{label}");
+                }}
+            }
+        }}
+        // Successful draws still respect the move flag, target HP and Inner Focus.
+        let mut b = setup(); let seed = (0..10000).find(|s| EncounterRng::new(*s).next(100) < 10).unwrap();
+        for flagged in [false, true] { for alive in [false, true] { for immune in [false, true] {
+            let mut mv = d.move_("SCRATCH").unwrap().clone(); mv.kings_rock = flagged;
+            b.player[0].mon.held_item = Some("KINGS_ROCK".into()); b.enemy[0].mon.hp = if alive { 10 } else { 0 };
+            b.enemy[0].mon.ability = immune.then(|| "INNER_FOCUS".into()); b.enemy[0].flinched = false;
+            b.rng = EncounterRng::new(seed); let mut expected = b.rng.clone(); expected.next(100);
+            let action = Action { side: Side::Player, slot: 0, move_name: "SCRATCH".into(), target_side: Side::Enemy,
+                target: 0, is_switch: false, is_item: false, item: None };
+            b.move_end_attacker_item(&action, Side::Enemy, 0, &mv, 20, true, "actor");
+            assert_eq!(b.enemy[0].flinched, flagged && alive && !immune);
+            assert_eq!(b.rng.state(), expected.state()); assert_eq!(b.rng.calls(), expected.calls());
+        }}}
+    }
+
+    #[test]
+    fn double_shell_bell_uses_actual_body_or_substitute_damage_after_contact() {
+        let d = dex(); let c = chart();
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 { for mode in 0..8 {
+            let mut b = setup(); b.messages.clear();
+            for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                x.mon.hp = 160; x.mon.max_hp = 160; x.mon.ability = None; x.mon.held_item = None;
+                x.mon.type_ids = vec![d.type_id("TYPE_NORMAL").unwrap()]; x.status = StatusCondition::None;
+            }
+            let name = if mode == 5 { "FALSE_SWIPE" } else { "SCRATCH" };
+            let actor = b.battler_mut(side, slot); actor.mon.held_item = Some("SHELL_BELL".into());
+            actor.mon.hp = if mode == 3 || mode == 6 { 160 } else if mode == 4 { 1 } else { 80 };
+            let target = b.battler_mut(side.other(), slot);
+            target.mon.hp = if mode == 3 { 100 } else if mode == 5 { 1 } else if mode == 7 { 3 } else { 10 };
+            target.sub_hp = if mode == 1 { 10 } else { 0 };
+            if mode == 2 || mode == 3 || mode == 4 { target.mon.ability = Some("ROUGH_SKIN".into()); }
+            target.always_hit = 2; target.sure_hit_by = Some((side, slot));
+            let action = Action { side, slot, move_name: name.into(), target_side: side.other(),
+                target: slot, is_switch: false, is_item: false, item: None };
+            assert!(b.strike_with_fixed_damage(&d, &c, &action, side.other(), slot,
+                d.move_(name).unwrap(), false, Some(1000)));
+            let hp = match mode { 0 | 1 | 7 => 81, 2 => 71, 3 | 6 => 160, 4 => 0, _ => 80 };
+            assert_eq!(b.battler(side, slot).mon.hp, hp, "{side:?}/{slot}/{mode}");
+            let heals = b.messages.iter().filter(|m| m.contains("regained health with its SHELL BELL")).count();
+            assert_eq!(heals, usize::from(!matches!(mode, 4 | 5 | 6)));
+            if mode == 2 || mode == 3 {
+                let contact = b.messages.iter().position(|m| m.contains("ROUGH SKIN\nhurt")).unwrap();
+                let heal = b.messages.iter().position(|m| m.contains("regained health")).unwrap(); assert!(contact < heal);
+            }
+        }}}
+        // Contact status (and its Synchronize reflection) precedes the heal page.
+        let mut b = setup(); b.messages.clear(); b.player[0].mon.hp = 80; b.player[0].mon.max_hp = 160;
+        b.player[0].mon.held_item = Some("SHELL_BELL".into()); b.player[0].mon.ability = Some("SYNCHRONIZE".into());
+        b.enemy[0].mon.ability = Some("STATIC".into()); b.enemy[0].mon.hp = 100;
+        b.enemy[0].always_hit = 2; b.enemy[0].sure_hit_by = Some((Side::Player, 0));
+        b.rng = EncounterRng::new((0..10000).find(|s| EncounterRng::new(*s).next(3) == 0).unwrap());
+        let action = Action { side: Side::Player, slot: 0, move_name: "SCRATCH".into(), target_side: Side::Enemy,
+            target: 0, is_switch: false, is_item: false, item: None };
+        b.strike_with_fixed_damage(&d, &c, &action, Side::Enemy, 0, d.move_("SCRATCH").unwrap(), false, Some(16));
+        let contact = b.messages.iter().position(|m| m.contains("\npoisoned ") || m.contains("\nburned ") || m.contains("\nparalyzed ") || m.contains(" sleep!")).unwrap();
+        let reflect = b.messages.iter().position(|m| m.contains("'s SYNCHRONIZE\n") && (m.contains("\npoisoned ") || m.contains("\nburned ") || m.contains("\nparalyzed "))).unwrap();
+        let heal = b.messages.iter().position(|m| m.contains("regained health")).unwrap(); assert!(contact < reflect && reflect < heal);
+    }
+
+    #[test]
+    fn double_contact_synchronize_reflects_only_to_living_status_source() {
+        let d = dex(); let c = chart();
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 {
+            for (ability, pick) in [("STATIC", 3), ("POISON_POINT", 2), ("FLAME_BODY", 4),
+                ("EFFECT_SPORE", 1), ("EFFECT_SPORE", 2), ("EFFECT_SPORE", 3)] {
+                let seed = (0..10000).find(|seed| {
+                    let mut r = EncounterRng::new(*seed);
+                    if ability != "EFFECT_SPORE" { return r.next(3) == 0; }
+                    if r.next(10) != 0 { return false; }
+                    let mut selected = r.next(4); while selected == 0 { selected = r.next(4); }
+                    selected == pick
+                }).unwrap();
+                for mode in 0..8 {
+                    let mut b = setup(); b.messages.clear();
+                    for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                        x.mon.hp = 160; x.mon.max_hp = 160; x.mon.ability = None; x.mon.held_item = None;
+                        x.mon.type_ids = vec![d.type_id("TYPE_NORMAL").unwrap()]; x.status = StatusCondition::None;
+                    }
+                    let actor = b.battler_mut(side, slot);
+                    actor.mon.level = 30; actor.mon.moves = vec![("GUILLOTINE".into(), 20)];
+                    actor.mon.ability = (mode != 5).then(|| "SYNCHRONIZE".into());
+                    if mode == 2 { actor.status = StatusCondition::Burn; }
+                    let target = b.battler_mut(side.other(), slot);
+                    target.mon.level = 30; target.mon.hp = if mode == 7 { 1 } else { 100 };
+                    target.endured = mode != 1; target.mon.ability = Some(ability.into());
+                    target.always_hit = 2; target.sure_hit_by = Some((side, slot));
+                    if mode == 3 { target.mon.type_ids = vec![d.type_id(match pick {
+                        2 => "TYPE_STEEL", 4 => "TYPE_FIRE", 3 => "TYPE_GROUND", _ => "TYPE_GRASS",
+                    }).unwrap()]; }
+                    if mode == 4 { target.status = StatusCondition::Burn; }
+                    if mode == 6 { target.sub_hp = 10; }
+                    b.rng = EncounterRng::new(seed); let mut expected = b.rng.clone();
+                    let contact = mode != 6 && mode != 7;
+                    let inflict = contact && mode != 2;
+                    let status = if contact {
+                        if ability == "EFFECT_SPORE" {
+                            assert_eq!(expected.next(10), 0);
+                            let mut selected = expected.next(4); while selected == 0 { selected = expected.next(4); }
+                            assert_eq!(selected, pick);
+                        } else { assert_eq!(expected.next(3), 0); }
+                        if inflict { match pick {
+                            1 => StatusCondition::Sleep(expected.next(4) as u8 + 2),
+                            2 => StatusCondition::Poison, 3 => StatusCondition::Paralysis, _ => StatusCondition::Burn,
+                        }} else { StatusCondition::Burn }
+                    } else { StatusCondition::None };
+                    let reflect = inflict && pick != 1 && mode != 1 && mode != 4 && mode != 5
+                        && !(mode == 3 && (pick == 2 || pick == 4));
+                    let action = Action { side, slot, move_name: "GUILLOTINE".into(), target_side: side.other(),
+                        target: slot, is_switch: false, is_item: false, item: None };
+                    b.execute_action(&d, &c, &action);
+                    let label = format!("{side:?}/{slot}/{ability}/{pick}/{mode}");
+                    assert_eq!(b.battler(side, slot).status, status, "{label}");
+                    assert_eq!(b.battler(side.other(), slot).status,
+                        if mode == 4 { StatusCondition::Burn } else if reflect { status } else { StatusCondition::None }, "{label}");
+                    assert_eq!(b.battler(side, slot ^ 1).status, StatusCondition::None, "{label}");
+                    assert_eq!(b.battler(side.other(), slot ^ 1).status, StatusCondition::None, "{label}");
+                    assert_eq!(b.rng.calls(), expected.calls(), "{label}"); assert_eq!(b.rng.state(), expected.state(), "{label}");
+                    assert_eq!(b.messages.iter().any(|m| m.contains("'s SYNCHRONIZE\n") && (m.contains("\npoisoned ") || m.contains("\nburned ") || m.contains("\nparalyzed "))), reflect, "{label}");
+                    if reflect {
+                        let contact = b.messages.iter().position(|m| m.contains("\npoisoned ") || m.contains("\nburned ") || m.contains("\nparalyzed ") || m.contains(" sleep!")).unwrap();
+                        let bounce = b.messages.iter().position(|m| m.contains("'s SYNCHRONIZE\n") && (m.contains("\npoisoned ") || m.contains("\nburned ") || m.contains("\nparalyzed "))).unwrap();
+                        assert!(contact < bounce, "{label}");
+                    }
+                }
+            }
+        }}
+    }
+
+    #[test]
+    fn double_synchronize_receiver_immunity_matches_native_primary_effect() {
+        let d = dex(); let mut b = setup();
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 {
+            for status in [StatusCondition::Poison, StatusCondition::Burn, StatusCondition::Paralysis,
+                StatusCondition::Sleep(3), StatusCondition::Freeze] {
+                for guard in 0..16 {
+                    b.messages.clear(); b.safeguard = [0, 0];
+                    for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                        x.mon.hp = 160; x.mon.ability = None; x.mon.held_item = None; x.sub_hp = 0;
+                        x.mon.type_ids = vec![d.type_id("TYPE_NORMAL").unwrap()]; x.status = StatusCondition::None;
+                    }
+                    let holder = b.battler_mut(side, slot); holder.mon.ability = Some("SYNCHRONIZE".into());
+                    holder.status = status; if guard == 15 { holder.mon.hp = 0; }
+                    let receiver = b.battler_mut(side.other(), slot);
+                    receiver.mon.ability = match guard {
+                        2 => Some("IMMUNITY"), 3 => Some("WATER_VEIL"), 4 => Some("LIMBER"),
+                        10 => Some("SHIELD_DUST"), 13 => Some("SYNCHRONIZE"), _ => None,
+                    }.map(str::to_string);
+                    receiver.mon.type_ids = vec![d.type_id(match guard {
+                        5 => "TYPE_POISON", 6 => "TYPE_STEEL", 7 => "TYPE_FIRE", 8 => "TYPE_GROUND", 9 => "TYPE_ELECTRIC", _ => "TYPE_NORMAL",
+                    }).unwrap()];
+                    if guard == 11 { receiver.status = StatusCondition::Poison; }
+                    if guard == 12 { receiver.mon.hp = 0; }
+                    if guard == 14 { receiver.sub_hp = 10; } // Affects-user reflection ignores user substitute.
+                    if guard == 10 { b.safeguard[side_index(side.other())] = 5; }
+                    let reflected = !matches!(status, StatusCondition::Sleep(_) | StatusCondition::Freeze)
+                        && guard != 11 && guard != 12 && match status {
+                            StatusCondition::Poison => !matches!(guard, 2 | 5 | 6),
+                            StatusCondition::Burn => !matches!(guard, 3 | 7),
+                            StatusCondition::Paralysis => guard != 4, _ => false,
+                        };
+                    b.rng = EncounterRng::new(42); let expected = b.rng.clone();
+                    b.synchronize_reflect(&d, false, side, slot, side.other(), slot, &status);
+                    let label = format!("{side:?}/{slot}/{status:?}/{guard}");
+                    assert_eq!(b.battler(side.other(), slot).status,
+                        if guard == 11 { StatusCondition::Poison } else if reflected { status } else { StatusCondition::None }, "{label}");
+                    assert_eq!(b.messages.iter().any(|m| m.contains("'s SYNCHRONIZE\n") && (m.contains("\npoisoned ") || m.contains("\nburned ") || m.contains("\nparalyzed "))), reflected, "{label}");
+                    assert_eq!(b.rng.calls(), expected.calls()); assert_eq!(b.rng.state(), expected.state());
+                }
+            }
+        }}
+    }
+
+    #[test]
+    fn double_contact_statuses_follow_native_immunity_and_sleep_rng() {
+        let d = dex(); let mut b = setup();
+        let mv = d.move_("SCRATCH").unwrap();
+        let mut durations = [false; 4]; let mut rerolled = false;
+        let mut successes = 0; let mut rejected = 0;
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 {
+            for ability in ["STATIC", "POISON_POINT", "FLAME_BODY", "EFFECT_SPORE"] {
+                for guard in 0..14 { for sample in 0..512u32 {
+                    b.messages.clear(); b.safeguard = [0, 0];
+                    for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                        x.mon.hp = 160; x.mon.max_hp = 160; x.mon.ability = None; x.mon.held_item = None;
+                        x.mon.type_ids = vec![d.type_id("TYPE_NORMAL").unwrap()]; x.status = StatusCondition::None;
+                        x.charging = false; x.locked_action = None; x.bide_phase = 0; x.bide_stored = 0;
+                        x.bide_source = None; x.rampage_left = 0; x.rollout_count = 0; x.uproar = 0;
+                    }
+                    let actor = b.battler_mut(side, slot);
+                    actor.charging = true; actor.bide_phase = 2; actor.bide_stored = 50;
+                    actor.rampage_left = 2; actor.rollout_count = 2;
+                    actor.mon.ability = match guard {
+                        2 => Some("LIMBER"), 3 => Some("IMMUNITY"), 4 => Some("WATER_VEIL"),
+                        5 => Some("INSOMNIA"), 6 => Some("VITAL_SPIRIT"),
+                        10 => Some("SHIELD_DUST"), 12 => Some("SOUNDPROOF"), _ => None,
+                    }.map(str::to_string);
+                    actor.mon.type_ids = vec![d.type_id(match guard {
+                        7 => "TYPE_FIRE", 8 => "TYPE_POISON", 9 => "TYPE_STEEL", 13 => "TYPE_GRASS", _ => "TYPE_NORMAL",
+                    }).unwrap()];
+                    if guard == 1 { actor.status = StatusCondition::Burn; }
+                    if guard == 10 { b.safeguard[side_index(side)] = 5; }
+                    if guard == 11 || guard == 12 { b.battler_mut(side, slot ^ 1).uproar = 2; }
+                    b.battler_mut(side.other(), slot).mon.ability = Some(ability.into());
+                    let seed = sample.wrapping_mul(0x9e37_79b9);
+                    b.rng = EncounterRng::new(seed); let mut expected = b.rng.clone();
+                    // Independent transcription of battle_util.c and SetMoveEffect:
+                    // ability roll, optional nonzero status pick, acceptance, duration.
+                    let selected = if ability == "EFFECT_SPORE" {
+                        if expected.next(10) == 0 {
+                            let mut pick = expected.next(4);
+                            while pick == 0 { rerolled = true; pick = expected.next(4); }
+                            Some(pick)
+                        } else { None }
+                    } else if expected.next(3) == 0 {
+                        Some(match ability { "POISON_POINT" => 2, "FLAME_BODY" => 4, _ => 3 })
+                    } else { None };
+                    let accepted = selected.is_some_and(|pick| guard != 1 && match pick {
+                        1 => !matches!(guard, 5 | 6 | 11),
+                        2 => !matches!(guard, 3 | 8 | 9),
+                        3 => guard != 2,
+                        4 => !matches!(guard, 4 | 7), _ => unreachable!(),
+                    });
+                    let expected_status = if accepted {
+                        match selected.unwrap() {
+                            1 => { let turns = expected.next(4) as u8 + 2; durations[(turns - 2) as usize] = true; StatusCondition::Sleep(turns) },
+                            2 => StatusCondition::Poison, 3 => StatusCondition::Paralysis, _ => StatusCondition::Burn,
+                        }
+                    } else if guard == 1 { StatusCondition::Burn } else { StatusCondition::None };
+                    let sleeping = matches!(expected_status, StatusCondition::Sleep(_));
+                    let action = Action { side, slot, move_name: "SCRATCH".into(), target_side: side.other(),
+                        target: slot, is_switch: false, is_item: false, item: None };
+                    b.move_end_other_hook(&d, &action, side.other(), slot, mv, 20, "actor", "target");
+                    let actor = b.battler(side, slot); let label = format!("{side:?}/{slot}/{ability}/{guard}/{sample}");
+                    assert_eq!(actor.status, expected_status, "{label}");
+                    assert_eq!(actor.charging, !sleeping, "{label}");
+                    assert_eq!((actor.bide_phase, actor.bide_stored, actor.rampage_left, actor.rollout_count),
+                        if sleeping { (0, 0, 0, 0) } else { (2, 50, 2, 2) }, "{label}");
+                    assert_eq!(b.rng.calls(), expected.calls(), "{label}"); assert_eq!(b.rng.state(), expected.state(), "{label}");
+                    assert_eq!(b.messages.iter().any(|m| m.contains("\npoisoned ") || m.contains("\nburned ") || m.contains("\nparalyzed ") || m.contains(" sleep!")), accepted, "{label}");
+                    successes += usize::from(accepted); rejected += usize::from(selected.is_some() && !accepted);
+                }}
+            }
+        }}
+        assert!(durations.into_iter().all(|seen| seen)); assert!(rerolled && successes > 0 && rejected > 0);
+    }
+
+    #[test]
+    fn double_ohko_effect_spore_uses_accepted_status_rng_in_real_actions() {
+        let d = dex(); let c = chart(); let mut samples = Vec::new();
+        for pick in 1..=3 { for turns in if pick == 1 { vec![2, 3, 4, 5] } else { vec![0] } {
+            let seed = (0..10000).find(|seed| {
+                let mut r = EncounterRng::new(*seed);
+                if r.next(10) != 0 { return false; }
+                let mut selected = r.next(4); while selected == 0 { selected = r.next(4); }
+                selected == pick && (pick != 1 || r.next(4) as u8 + 2 == turns)
+            }).unwrap();
+            samples.push((seed, pick, turns));
+        }}
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 { for guard in 0..6 {
+            for &(seed, pick, turns) in &samples {
+                let mut b = setup(); b.messages.clear(); b.safeguard = [0, 0];
+                for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                    x.mon.hp = 160; x.mon.max_hp = 160; x.mon.ability = None; x.mon.held_item = None;
+                    x.mon.type_ids = vec![d.type_id("TYPE_NORMAL").unwrap()]; x.status = StatusCondition::None;
+                }
+                let actor = b.battler_mut(side, slot);
+                actor.mon.level = 30; actor.mon.moves = vec![("GUILLOTINE".into(), 20)];
+                if guard == 1 { actor.status = StatusCondition::Burn; }
+                actor.mon.ability = match guard {
+                    2 => Some(match pick { 1 => "INSOMNIA", 2 => "IMMUNITY", _ => "LIMBER" }),
+                    3 => Some("SHIELD_DUST"), 5 => Some("SOUNDPROOF"), _ => None,
+                }.map(str::to_string);
+                if guard == 3 { b.safeguard[side_index(side)] = 5; }
+                if guard == 4 || guard == 5 { b.battler_mut(side, slot ^ 1).uproar = 2; }
+                let target = b.battler_mut(side.other(), slot);
+                target.mon.level = 30; target.mon.hp = 100; target.mon.ability = Some("EFFECT_SPORE".into());
+                target.always_hit = 2; target.sure_hit_by = Some((side, slot));
+                b.rng = EncounterRng::new(seed); let mut expected = b.rng.clone();
+                assert_eq!(expected.next(10), 0);
+                let mut selected = expected.next(4); while selected == 0 { selected = expected.next(4); }
+                assert_eq!(selected, pick);
+                let accepted = guard != 1 && guard != 2 && !(guard == 4 && pick == 1);
+                let status = if accepted { match pick {
+                    1 => { assert_eq!(expected.next(4) as u8 + 2, turns); StatusCondition::Sleep(turns) },
+                    2 => StatusCondition::Poison, _ => StatusCondition::Paralysis,
+                }} else if guard == 1 { StatusCondition::Burn } else { StatusCondition::None };
+                let action = Action { side, slot, move_name: "GUILLOTINE".into(), target_side: side.other(),
+                    target: slot, is_switch: false, is_item: false, item: None };
+                b.execute_action(&d, &c, &action);
+                let label = format!("{side:?}/{slot}/{guard}/{pick}/{turns}");
+                assert_eq!(b.battler(side.other(), slot).mon.hp, 0, "{label}");
+                assert_eq!(b.battler(side, slot).status, status, "{label}");
+                assert_eq!(b.rng.calls(), expected.calls(), "{label}"); assert_eq!(b.rng.state(), expected.state(), "{label}");
+            }
+        }}}
+    }
+
+    #[test]
+    fn double_ohko_contact_hooks_use_native_target_life_gates() {
+        let d = dex(); let c = chart();
+        let mut charms = 0; let mut static_hits = 0;
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 {
+            for ability in ["CUTE_CHARM", "COLOR_CHANGE", "ROUGH_SKIN", "STATIC"] {
+                for mode in 0..6 { for sample in 0..8u32 {
+                    let mut b = setup(); b.messages.clear();
+                    for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                        x.mon.hp = 160; x.mon.max_hp = 160;
+                        x.mon.ability = None; x.mon.held_item = None;
+                        x.status = StatusCondition::None;
+                        x.mon.type_ids = vec![d.type_id("TYPE_NORMAL").unwrap()];
+                    }
+                    let name = if mode == 4 { "FISSURE" } else { "GUILLOTINE" };
+                    let a = b.battler_mut(side, slot);
+                    a.mon.moves = vec![(name.into(), 20)]; a.mon.level = 30;
+                    a.mon.female = Some(false);
+                    let t = b.battler_mut(side.other(), slot);
+                    t.mon.hp = if mode == 3 { 1 } else { 100 }; t.mon.level = 30;
+                    t.mon.ability = Some(ability.into()); t.mon.female = Some(true);
+                    t.mon.type_ids = vec![d.type_id("TYPE_GRASS").unwrap()];
+                    t.endured = mode == 1 || mode == 3; t.sub_hp = if mode == 2 { 10 } else { 0 };
+                    t.protected = mode == 5; t.always_hit = 2; t.sure_hit_by = Some((side, slot));
+                    b.rng = EncounterRng::new(sample.wrapping_mul(0x9e37_79b9));
+                    let mut expected = b.rng.clone();
+                    // Static/Rough Skin can trigger after a lethal hit. Cute Charm
+                    // requires remaining target HP, and tests that before RNG.
+                    let body_damaged = mode == 0 || mode == 1;
+                    let charm = ability == "CUTE_CHARM" && mode == 1 && expected.next(3) == 0;
+                    let paralysis = ability == "STATIC" && body_damaged && expected.next(3) == 0;
+                    let action = Action { side, slot, move_name: name.into(), target_side: side.other(),
+                        target: slot, is_switch: false, is_item: false, item: None };
+                    b.execute_action(&d, &c, &action);
+                    let label = format!("{side:?}/{slot}/{ability}/{mode}/{sample}");
+                    assert_eq!(b.battler(side, slot).infatuated, charm, "{label}");
+                    assert_eq!(b.battler(side, slot).status,
+                        if paralysis { StatusCondition::Paralysis } else { StatusCondition::None }, "{label}");
+                    assert_eq!(b.battler(side, slot).mon.hp,
+                        if ability == "ROUGH_SKIN" && body_damaged { 150 } else { 160 }, "{label}");
+                    assert_eq!(b.battler(side.other(), slot).mon.type_ids,
+                        vec![d.type_id(if ability == "COLOR_CHANGE" && mode == 1 { "TYPE_NORMAL" } else { "TYPE_GRASS" }).unwrap()], "{label}");
+                    assert_eq!(b.rng.calls(), expected.calls(), "{label}");
+                    assert_eq!(b.rng.state(), expected.state(), "{label}");
+                    charms += usize::from(charm); static_hits += usize::from(paralysis);
+                    if mode == 0 && ability == "STATIC" && paralysis {
+                        let faint = b.messages.iter().position(|m| m.contains("fainted!")).unwrap();
+                        let status = b.messages.iter().position(|m| m.contains("\npoisoned ") || m.contains("\nburned ") || m.contains("\nparalyzed ") || m.contains(" sleep!")).unwrap();
+                        assert!(faint < status, "move-end ability follows target faint: {label}");
+                    }
+                }}
+            }
+        }}
+        assert!(charms > 0 && static_hits > 0);
+    }
+
+    #[test]
+    fn double_color_change_ignores_struggle_even_on_a_surviving_target() {
+        let d = dex(); let mut b = setup(); b.messages.clear();
+        b.enemy[0].mon.ability = Some("COLOR_CHANGE".into());
+        let grass = d.type_id("TYPE_GRASS").unwrap(); b.enemy[0].mon.type_ids = vec![grass];
+        let action = Action { side: Side::Player, slot: 0, move_name: "STRUGGLE".into(),
+            target_side: Side::Enemy, target: 0, is_switch: false, is_item: false, item: None };
+        let mv = d.move_("STRUGGLE").unwrap();
+        b.move_end_other_hook(&d, &action, Side::Enemy, 0, mv, 10, "actor", "target");
+        assert_eq!(b.enemy[0].mon.type_ids, vec![grass]);
+        assert!(!b.messages.iter().any(|m| m.contains("COLOR CHANGE")));
+    }
+
+    #[test]
+    fn double_ohko_survival_retains_type_messages_after_primary_result() {
+        let d=dex();let c=chart();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for kind in 0..4 {for mode in 0..4 {
+            let mut b=setup();b.messages.clear();
+            let actor=b.battler_mut(side,slot);actor.mon.moves=vec![("FISSURE".into(),20)];actor.mon.level=30;actor.mon.ability=None;
+            let target=b.battler_mut(side.other(),slot);target.mon.level=30;target.mon.hp=100;target.mon.ability=None;
+            target.mon.type_ids=match kind {0=>vec!["TYPE_NORMAL"],1=>vec!["TYPE_ROCK"],2=>vec!["TYPE_GRASS"],_=>vec!["TYPE_ROCK","TYPE_GRASS"]}
+                .iter().map(|ty|d.type_id(ty).unwrap()).collect();
+            target.endured=mode==1;target.mon.held_item=(mode>=2).then(||"FOCUS_BAND".into());
+            target.sub_hp=if mode==3 {10} else {0};target.always_hit=2;target.sure_hit_by=Some((side,slot));
+            let seed=(0..10000).find(|seed|EncounterRng::new(*seed).next(100)<10).unwrap();b.rng=EncounterRng::new(seed);
+            let action=Action {side,slot,move_name:"FISSURE".into(),target_side:side.other(),target:slot,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);
+            let expected=if mode!=0 && kind==1 {Some("It's super effective!")}
+                else if mode!=0 && kind==2 {Some("It's not very effective…")} else {None};
+            let effects:Vec<_>=b.messages.iter().filter(|m|m.as_str()=="It's super effective!" || m.as_str()=="It's not very effective…").map(String::as_str).collect();
+            assert_eq!(effects,expected.into_iter().collect::<Vec<_>>());
+            if let Some(text)=expected {let primary=b.messages.iter().position(|m|m.contains("ENDURED\n") || m.contains("hung on\n")).unwrap();
+                let extra=b.messages.iter().position(|m|m==text).unwrap();assert!(primary<extra);}
+            assert_eq!(b.battler(side.other(),slot).mon.hp,if mode==0 {0} else if mode==3 {100} else {1});
+        }}}}
+    }
+
+    #[test]
+    fn double_ohko_uses_tryko_level_band_and_lock_on_order() {
+        let d=dex();let c=chart();let mut hits=0;let mut misses=0;let mut saves=0;
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for guard in 0..17 {
+            for sample in 0..if guard==7 {32u32} else {8u32} {
+                let mut b=setup();b.messages.clear();
+                for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                    x.mon.hp=5000;x.mon.max_hp=5000;x.mon.ability=None;x.mon.held_item=None;
+                    x.mon.type_ids=vec![d.type_id("TYPE_NORMAL").unwrap()];
+                }
+                let name=if guard==11 {"GUILLOTINE"} else {"FISSURE"};
+                let low=guard==5 || guard==8;
+                let locked=matches!(guard,7|8|10|13);
+                let band=matches!(guard,1|3|4|5|6|7|8|9|11|12|13|15);
+                let endured=matches!(guard,2|3|10);
+                let initial_hp=if guard==10 {1} else {100};
+                let sub=guard==9;
+                let actor=b.battler_mut(side,slot);actor.mon.moves=vec![(name.into(),20)];
+                actor.mon.level=if low {20} else if guard==16 {70} else {30};actor.focus_energy=true;
+                actor.mon.held_item=Some("SCOPE_LENS".into());actor.stages.accuracy=if guard==14 {-6} else {6};
+                if guard==14 {actor.mon.ability=Some("HUSTLE".into());}
+                let target=b.battler_mut(side.other(),slot);target.mon.hp=initial_hp;target.mon.level=30;
+                target.mon.held_item=if band {Some("FOCUS_BAND".into())} else if guard==14 {Some("BRIGHT_POWDER".into())} else {None};
+                target.endured=endured;target.sub_hp=if sub {20} else {0};target.protected=guard==15;
+                target.bide_phase=2;target.bide_stored=7;target.bide_source=Some((side.other(),slot^1));
+                if guard==4 {target.mon.ability=Some("STURDY".into());}
+                if guard==14 {target.mon.ability=Some("SAND_VEIL".into());target.stages.evasion=6;}
+                if guard==11 {target.mon.type_ids=vec![d.type_id("TYPE_GHOST").unwrap()];}
+                if locked || guard==6 {target.always_hit=2;target.sure_hit_by=Some((side,if guard==6 {slot^1} else {slot}));}
+                if guard==12 || guard==13 {target.charging=true;target.locked_action=Some(Action {
+                    side:side.other(),slot,move_name:"FLY".into(),target_side:side,target:slot,is_switch:false,is_item:false,item:None});}
+                b.rng=EncounterRng::new(sample.wrapping_mul(0x9e37_79b9));
+                let mut expected=b.rng.clone();let blocked=matches!(guard,11|12|15);
+                let mut band_saved=false;
+                let hit=if blocked {false} else {
+                    band_saved=band && expected.next(100)<10;
+                    if guard==4 {false} else if locked && !low {true}
+                    else {let draw=expected.next(100)+1;draw<if low {20} else if guard==16 {70} else {30} && !low}
+                };
+                let damage=if endured || band_saved {initial_hp-1} else {initial_hp};
+                let action=Action {side,slot,move_name:name.into(),target_side:side.other(),target:slot,is_switch:false,is_item:false,item:None};
+                b.execute_action(&d,&c,&action);
+                let target=b.battler(side.other(),slot);
+                assert_eq!(target.mon.hp,if hit && !sub {initial_hp-damage} else {initial_hp},"{side:?}/{slot}/{guard}/{sample}");
+                assert_eq!(target.sub_hp,if sub && !hit {20} else {0});
+                assert_eq!(target.bide_stored,7+if hit && !sub {u32::from(damage)} else {0});
+                assert_eq!(target.bide_source,Some(if hit && !sub {(side,slot)} else {(side.other(),slot^1)}));
+                assert!(!b.messages.iter().any(|m|m=="A critical hit!"));
+                let defender=if side==Side::Player {format!("Foe {}",target.mon.display_name())} else {target.mon.display_name().to_string()};
+                let actor=b.battler(side,slot).mon.display_name();
+                let actor=if side==Side::Enemy {format!("Foe {actor}")} else {actor.to_string()};
+                assert_eq!(b.messages.iter().any(|m|m==&format!("{defender} hung on\nusing its FOCUS BAND!")),hit && band_saved && !endured);
+                assert_eq!(b.messages.iter().any(|m|m==&format!("{defender} ENDURED\nthe hit!")),hit && endured);
+                assert_eq!(b.messages.iter().filter(|m|*m=="It's a one-hit KO!").count(),usize::from(hit && !band_saved && !endured));
+                if !blocked && guard!=4 && !hit {
+                    assert!(b.messages.iter().any(|m|m==&if low {format!("{defender} is\nunaffected!")} else {format!("{actor}'s\nattack missed!")}));
+                }
+                if hit {
+                    let result=b.messages.iter().position(|m|m=="It's a one-hit KO!" || m.contains("ENDURED\n") || m.contains("hung on\n")).unwrap();
+                    if sub {let taken=b.messages.iter().position(|m|m.contains("SUBSTITUTE took")).unwrap();assert!(taken<result);}
+                    if let Some(faint)=b.messages.iter().position(|m|m.ends_with("fainted!")) {assert!(result<faint);}
+                }
+                assert_eq!(b.rng.calls(),expected.calls());assert_eq!(b.rng.next(65536),expected.next(65536));
+                if hit {hits+=1;if band_saved && !endured {saves+=1;}} else {misses+=1;}
+            }
+        }}}
+        assert!(hits>0 && misses>0 && saves>0);
+    }
+
+    #[test]
+    fn double_critical_items_use_live_species_stage_caps_and_rom_rng() {
+        let d=dex();let c=chart();
+        let cases=[("RATTATA",None,0), ("RATTATA",Some("SCOPE_LENS"),1),
+            ("CHANSEY",Some("LUCKY_PUNCH"),2), ("RATTATA",Some("LUCKY_PUNCH"),0),
+            ("FARFETCHD",Some("STICK"),2), ("RATTATA",Some("STICK"),0),
+            ("CHANSEY",Some("SCOPE_LENS"),1)];
+        let mut crits=0;let mut normal=0;
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {
+            for (species,item,held_stage) in cases {for focus in [false,true] {for high in [false,true] {for sample in 0..8u32 {
+                let mut b=setup();b.messages.clear();b.badges=Default::default();
+                let name=if high {"SLASH"} else {"POUND"};
+                let actor=b.battler_mut(side,slot);
+                actor.mon=Mon::new(&d,species,40,&[name]);actor.mon.ability=None;
+                actor.mon.hp=5000;actor.mon.max_hp=5000;actor.mon.held_item=item.map(str::to_owned);
+                actor.stages=Default::default();actor.stages.accuracy=6;actor.focus_energy=focus;
+                let target=b.battler_mut(side.other(),slot);target.mon.ability=None;target.mon.held_item=None;
+                target.mon.hp=5000;target.mon.max_hp=5000;target.stages=Default::default();
+                target.mon.type_ids=vec![d.type_id("TYPE_NORMAL").unwrap()];
+                b.rng=EncounterRng::new(sample.wrapping_mul(0x9e37_79b9));
+                let mut expected=b.rng.clone();expected.next(100);
+                let stage=(u8::from(focus)*2+u8::from(high)+held_stage).min(4);
+                let crit=expected.next(65536)%[16,8,4,3,2][stage as usize]==0;
+                let actor=b.battler(side,slot);let target=b.battler(side.other(),slot);
+                let base=calc_damage_ctx(&d,&c,&actor.mon,&actor.stages,StatusCondition::None,
+                    &target.mon,&target.stages,d.move_(name).unwrap()).0 as u32;
+                let damage=(base*if crit {2} else {1}*(100-expected.next(16))/100).max(1);
+                let action=Action {side,slot,move_name:name.into(),target_side:side.other(),target:slot,is_switch:false,is_item:false,item:None};
+                b.execute_action(&d,&c,&action);
+                assert_eq!(b.messages.iter().any(|m|m=="A critical hit!"),crit,"{side:?}/{slot}/{species}/{item:?}/{focus}/{high}/{sample}");
+                assert_eq!(b.battler(side.other(),slot).mon.hp,5000-damage as u16);
+                assert_eq!(b.rng.calls(),expected.calls());assert_eq!(b.rng.next(65536),expected.next(65536));
+                if crit {crits+=1;} else {normal+=1;}
+            }}}}
+            for ability in [Some("BATTLE_ARMOR"),Some("SHELL_ARMOR"),None] {
+                for name in ["POUND","DRAGON_RAGE"] {
+                    let mut b=setup();b.messages.clear();
+                    let actor=b.battler_mut(side,slot);actor.mon.species="CHANSEY".into();
+                    actor.mon.moves=vec![(name.into(),20)];actor.mon.ability=None;
+                    actor.mon.held_item=Some("LUCKY_PUNCH".into());actor.focus_energy=true;actor.stages.accuracy=6;
+                    let target=b.battler_mut(side.other(),slot);target.mon.hp=5000;target.mon.max_hp=5000;
+                    target.mon.ability=ability.map(str::to_owned);target.mon.held_item=None;
+                    let mut expected=b.rng.clone();expected.next(100);
+                    let fixed=name=="DRAGON_RAGE";
+                    let crit=!fixed && ability.is_none() && expected.next(65536)%2==0;
+                    if !fixed {expected.next(16);}
+                    let action=Action {side,slot,move_name:name.into(),target_side:side.other(),target:slot,is_switch:false,is_item:false,item:None};
+                    b.execute_action(&d,&c,&action);
+                    assert_eq!(b.messages.iter().any(|m|m=="A critical hit!"),crit);
+                    assert_eq!(b.rng.calls(),expected.calls());assert_eq!(b.rng.next(65536),expected.next(65536));
+                    if fixed {assert_eq!(b.battler(side.other(),slot).mon.hp,4960);}
+                }
+            }
+        }}
+        assert!(crits>0 && normal>0);
+    }
+
+    #[test]
+    fn double_variable_damage_draws_crit_before_final_spread() {
+        let d=dex();let c=chart();let mut crits=0;let mut ordinary=0;
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for kind in 0..6 {for sample in 0..16u32 {
+            let mut b=setup();b.messages.clear();b.badges=Default::default();
+            for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                x.mon.hp=5000;x.mon.max_hp=5000;x.mon.ability=None;x.mon.held_item=None;
+                x.mon.type_ids=vec![d.type_id("TYPE_NORMAL").unwrap()];
+                x.stages=Default::default();x.status=StatusCondition::None;
+            }
+            let name=if kind==5 {"WATER_GUN"} else {"POUND"};
+            let actor=b.battler_mut(side,slot);actor.mon.moves=vec![(name.into(),20)];
+            actor.stages.accuracy=6;actor.focus_energy=true;actor.helping_hand=kind==3 || kind==4;
+            let target=b.battler_mut(side.other(),slot);target.mon.held_item=Some("FOCUS_BAND".into());
+            if kind==1 || kind==4 {target.mon.ability=Some("BATTLE_ARMOR".into());}
+            if kind==2 || kind==3 {b.reflect[side_index(side.other())]=5;}
+            if kind==5 {b.light_screen[side_index(side.other())]=5;}
+            b.rng=EncounterRng::new(sample.wrapping_mul(0x9e37_79b9));
+            let mut expected=b.rng.clone();expected.next(100);
+            let crit=kind!=1 && kind!=4 && expected.next(65536)%4==0;
+            let actor=b.battler(side,slot);let target=b.battler(side.other(),slot);
+            let mv=d.move_(name).unwrap();
+            let base=calc_damage_ctx(&d,&c,&actor.mon,&actor.stages,StatusCondition::None,
+                &target.mon,&target.stages,mv).0 as u32;
+            let mut damage=base;
+            if crit {damage*=2;crits+=1;} else {ordinary+=1;
+                if kind==2 || kind==3 || kind==5 {damage=2*(damage/3);}}
+            if kind==3 || kind==4 {damage=damage*15/10;}
+            let pct=100-expected.next(16);
+            damage=(damage*pct/100).max(1);expected.next(100); // Focus Band, even nonlethal.
+            let action=Action {side,slot,move_name:name.into(),target_side:side.other(),target:slot,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);
+            assert_eq!(b.battler(side.other(),slot).mon.hp,5000-damage as u16,"{side:?}/{slot}/{kind}/{sample}");
+            assert_eq!(b.messages.iter().any(|m|m=="A critical hit!"),crit);
+            assert_eq!(b.rng.calls(),expected.calls());assert_eq!(b.rng.next(65536),expected.next(65536));
+        }}}}
+        assert!(crits>0 && ordinary>0);
+    }
+
+    #[test]
+    fn double_bide_adjusted_damage_and_focus_band_draws_match_hp_updates() {
+        let d=dex();let c=chart();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for guard in 0..10 {
+            let mut saves=0;let mut failures=0;
+            for sample in 0..if guard==0 {32u32} else {2u32} {
+                let mut base_calls=None;
+                for band in [false,true] {
+                    let mut b=setup();b.messages.clear();
+                    for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                        x.mon.hp=5000;x.mon.max_hp=5000;x.mon.ability=Some("BATTLE_ARMOR".into());
+                        x.mon.type_ids=vec![d.type_id("TYPE_NORMAL").unwrap()];x.stages.accuracy=6;
+                    }
+                    let prepare=Action {side,slot,move_name:"BIDE".into(),target_side:side,target:slot,is_switch:false,is_item:false,item:None};
+                    b.battler_mut(side,slot).mon.moves=vec![("BIDE".into(),10)];
+                    b.execute_action(&d,&c,&prepare);
+                    let prior=Some((side,slot^1));
+                    let target=b.battler_mut(side,slot);
+                    target.bide_stored=7;target.bide_source=prior;
+                    target.mon.hp=if guard==4 {100} else if guard==7 || guard==8 || guard==9 {1} else {20};
+                    target.mon.defense=1;target.endured=guard==1 || guard==5 || guard==8;
+                    target.sub_hp=if guard==3 || guard==9 {1} else {0};target.protected=guard==2;
+                    target.mon.held_item=band.then(|| "FOCUS_BAND".into());
+                    let hit=match guard {6|7|9=>"FALSE_SWIPE",8=>"SUPER_FANG",_=>"DRAGON_RAGE"};
+                    let source=(side.other(),slot^1);
+                    let actor=b.battler_mut(source.0,source.1);
+                    actor.mon.moves=vec![(hit.into(),20)];actor.mon.attack=1000;actor.mon.level=100;
+                    b.rng=EncounterRng::new(sample.wrapping_mul(0x9e37_79b9));
+                    let action=Action {side:source.0,slot:source.1,move_name:hit.into(),target_side:side,target:slot,is_switch:false,is_item:false,item:None};
+                    b.execute_action(&d,&c,&action);
+                    let calls=b.rng.calls();let target=b.battler(side,slot);
+                    let (expected_hp,bank)=match guard {
+                        1|5|6=>(1,19),2|3=>(20,0),4=>(60,40),7|9=>(1,0),8=>(0,1),
+                        _=>if target.mon.hp==1 {(1,19)} else {(0,40)},
+                    };
+                    assert_eq!(target.mon.hp,expected_hp,"{side:?}/{slot}/{guard}/{sample}/{band}");
+                    assert_eq!(target.bide_stored,7+bank);
+                    assert_eq!(target.bide_source,if guard==2 || guard==3 || guard==9 {prior} else {Some(source)});
+                    assert_eq!(target.sub_hp,0);
+                    assert_eq!(target.took_spec+target.took_phys,if guard==2 || guard==3 || guard==9 {0}
+                        else if guard==4 {40} else if guard==7 {0} else if guard==8 {1}
+                        else if target.mon.hp==1 {19} else {20});
+                    if band {
+                        assert_eq!(calls,base_calls.unwrap()+u64::from(guard!=2 && guard!=8),"band draws even for substitute, Endure or nonlethal hits");
+                        assert_eq!(target.mon.held_item.as_deref(),Some("FOCUS_BAND"));
+                        if guard==0 {if target.mon.hp==1 {saves+=1;} else {failures+=1;}}
+                    } else {base_calls=Some(calls);}
+                    if guard==1 || guard==5 {assert!(b.messages.iter().any(|m|m.ends_with("endured the hit!")));}
+                }
+            }
+            if guard==0 {assert!(saves>0 && failures>0);}
+        }}}
+    }
+
+    #[test]
+    fn double_bide_skips_residuals_and_only_ooze_receiver_tracks_damage() {
+        let d=dex();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for kind in 0..10 {
+            let mut b=setup();
+            for x in b.player.iter_mut().chain(b.enemy.iter_mut()) {x.mon.hp=2000;x.mon.max_hp=2000;
+                x.mon.ability=None;x.bide_phase=2;x.bide_stored=13;x.bide_source=Some((Side::Player,0));x.sub_hp=1;
+                x.mon.type_ids=vec![d.type_id("TYPE_NORMAL").unwrap()];}
+            b.battler_mut(side,slot).bide_stored=37;
+            match kind {
+                0|1|2=>{let actor=b.battler_mut(side,slot);actor.status=if kind==1 {StatusCondition::Burn} else {StatusCondition::Poison};
+                    if kind==2 {actor.toxic=3;}b.ent_poison_burn(side,slot);}
+                3=>{b.battler_mut(side,slot).cursed=true;b.ent_curse(side,slot);}
+                4=>{b.battler_mut(side,slot).bound=3;b.ent_wrap(side,slot);}
+                5|6=>{b.weather=if kind==5 {3} else {4};b.weather_turns=5;b.ent_weather(&d,&[(side,slot)]);}
+                7|8=>{let actor=b.battler_mut(side,slot);actor.seeded=true;actor.seeded_by=Some((side.other(),0));
+                    if kind==8 {actor.mon.ability=Some("LIQUID_OOZE".into());}b.ent_leech_seed(side,slot);}
+                _=>{let actor=b.battler_mut(side,slot);actor.nightmare=true;actor.status=StatusCondition::Sleep(2);b.ent_nightmares(side,slot);}
+            }
+            let actor=b.battler(side,slot);assert!(actor.mon.hp<2000);
+            assert_eq!(actor.bide_stored,37);assert_eq!(actor.bide_source,Some((Side::Player,0)));assert_eq!(actor.sub_hp,1);
+            let receiver=b.battler(side.other(),0);
+            assert_eq!(receiver.bide_stored,if kind==8 {263} else {13});
+            assert_eq!(receiver.bide_source,if kind==8 {Some((side,slot))} else {Some((Side::Player,0))});
+        }}}
+    }
+
+    #[test]
+    fn semi_invulnerable_two_turn_action_keeps_move_target_and_spends_pp_once() {
+        let d=dex();let c=chart();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for name in ["FLY","DIG","DIVE","BOUNCE"] {
+            let mut b=setup();b.messages.clear();
+            b.battler_mut(side,slot).mon.moves=vec![(name.into(),1),("SCRATCH".into(),5)];
+            let target=b.battler_mut(side.other(),0);target.mon.type_ids=vec![d.type_id("TYPE_NORMAL").unwrap()];
+            target.mon.hp=5000;target.mon.max_hp=5000;target.always_hit=2;target.sure_hit_by=Some((side,slot));
+            let before=target.mon.hp;let partner_before=b.battler(side.other(),1).mon.hp;
+            let mut action=Action {side,slot,move_name:name.into(),target_side:side.other(),target:0,is_switch:false,is_item:false,item:None};
+            let calls=b.rng.calls();b.execute_action(&d,&c,&action);
+            assert_eq!(b.rng.calls(),calls);assert_eq!(b.battler(side.other(),0).mon.hp,before);
+            assert_eq!(b.battler(side,slot).semi_move(),Some(name));assert_eq!(b.battler(side,slot).mon.moves[0].1,0);
+            action.move_name="SCRATCH".into();action.target=1;
+            b.execute_action(&d,&c,&action);
+            assert!(b.battler(side.other(),0).mon.hp<before);
+            assert_eq!(b.battler(side.other(),1).mon.hp,partner_before);
+            let actor=b.battler(side,slot);assert!(!actor.charging);assert!(actor.locked_action.is_none());
+            assert_eq!(actor.mon.moves[0].1,0);assert_eq!(actor.mon.moves[1].1,5);
+        }}}
+    }
+
+    #[test]
+    fn semi_invulnerable_target_evades_swift_but_exact_lock_and_native_exceptions_connect() {
+        let d=dex();let c=chart();
+        let make=|prepared:&str| {
+            let mut b=setup();b.enemy[0].mon.moves=vec![(prepared.into(),5)];
+            b.enemy[1].mon.hp=0; // isolate the marked target of spread SWIFT
+            b.enemy[0].mon.hp=10000;b.enemy[0].mon.max_hp=10000;
+            b.enemy[0].mon.type_ids=vec![d.type_id("TYPE_NORMAL").unwrap()];
+            b.enemy[0].mon.ability=Some("BATTLE_ARMOR".into());b.player[1].mon.ability=None;
+            let action=Action {side:Side::Enemy,slot:0,move_name:prepared.into(),target_side:Side::Player,target:0,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);b.messages.clear();b
+        };
+        for prepared in ["FLY","DIG","DIVE"] {
+            let mut b=make(prepared);b.player[1].mon.moves=vec![("SWIFT".into(),5)];
+            let action=Action {side:Side::Player,slot:1,move_name:"SWIFT".into(),target_side:Side::Enemy,target:0,is_switch:false,is_item:false,item:None};
+            let calls=b.rng.calls();b.execute_action(&d,&c,&action);
+            assert_eq!(b.rng.calls(),calls);assert_eq!(b.enemy[0].mon.hp,10000);
+            b.enemy[0].always_hit=2;b.enemy[0].sure_hit_by=Some((Side::Player,0));
+            b.execute_action(&d,&c,&action);assert_eq!(b.enemy[0].mon.hp,10000,"partner's lock cannot bypass semi-invulnerability");
+            b.enemy[0].sure_hit_by=Some((Side::Player,1));b.execute_action(&d,&c,&action);
+            assert!(b.enemy[0].mon.hp<10000);
+        }
+        for (prepared,name,mult) in [("FLY","GUST",2),("FLY","TWISTER",2),("FLY","THUNDER",1),("FLY","SKY_UPPERCUT",1),("DIG","EARTHQUAKE",2),("DIVE","SURF",2),("DIVE","WHIRLPOOL",2)] {
+            let mut airborne=make(prepared);let mut grounded=make(prepared);grounded.cancel_multi_turn(Side::Enemy,0);
+            airborne.player[1].stages.accuracy=6;grounded.player[1].stages.accuracy=6;
+            airborne.rng=EncounterRng::new(5);grounded.rng=EncounterRng::new(5);
+            let action=Action {side:Side::Player,slot:1,move_name:name.into(),target_side:Side::Enemy,target:0,is_switch:false,is_item:false,item:None};
+            assert!(airborne.strike(&d,&c,&action,Side::Enemy,0,d.move_(name).unwrap(),false));
+            assert!(grounded.strike(&d,&c,&action,Side::Enemy,0,d.move_(name).unwrap(),false));
+            let boosted=10000-airborne.enemy[0].mon.hp;let plain=10000-grounded.enemy[0].mon.hp;
+            assert!((boosted as i32-plain as i32*mult).abs()<=1,"{prepared}/{name}: {boosted}/{plain}");
+            assert_eq!(airborne.rng.calls(),grounded.rng.calls());
+        }
+    }
+
+    #[test]
+    fn semi_invulnerable_action_auto_queues_and_cancellation_clears_saved_state() {
+        let d=dex();let c=chart();let mut b=setup();
+        b.player[0].mon.moves=vec![("DIG".into(),1)];
+        let action=Action {side:Side::Player,slot:0,move_name:"DIG".into(),target_side:Side::Enemy,target:1,is_switch:false,is_item:false,item:None};
+        b.execute_action(&d,&c,&action);b.messages.clear();b.phase=DPhase::Choose {slot:0};
+        b.update_ui(&d,&c,&InputState::default());
+        let saved=b.pending[0].as_ref().unwrap();assert_eq!(saved.move_name,"DIG");assert_eq!(saved.target,1);
+        assert!(matches!(b.phase,DPhase::Choose {slot:1}));
+        b.player[0].flinched=true;b.execute_action(&d,&c,&action);
+        assert_eq!(b.player[0].semi_move(),None);assert!(b.player[0].locked_action.is_none());
+        b.player[0].flinched=false;b.player[0].mon.moves[0].1=1;b.execute_action(&d,&c,&action);
+        b.player[0].status=StatusCondition::Paralysis;
+        let seed=(0..100).find(|seed|EncounterRng::new(*seed).next(4)==0).unwrap();b.rng=EncounterRng::new(seed);
+        b.execute_action(&d,&c,&action);assert!(b.player[0].locked_action.is_none());assert_eq!(b.player[0].semi_move(),None);
+        b.player[0].status=StatusCondition::None;b.player[0].mon.moves[0].1=1;b.execute_action(&d,&c,&action);
+        b.player_party.push(Mon::new(&d,"PIDGEY",30,&["SPLASH"]));b.force_switch(Side::Player,0,&d);
+        assert!(b.player[0].locked_action.is_none());assert_eq!(b.player[0].semi_move(),None);
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {
+            let mut b=setup();b.battler_mut(side,slot).mon.moves=vec![("FLY".into(),5)];
+            b.sendout=[None,None]; // settled sprites, not still inside intro balls
+            let render=|b:&DoubleBattle| {
+                let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32,SCREEN_H as u32),Rgba::BLACK);
+                b.draw_field(&mut fb);fb.data
+            };
+            let visible=render(&b);
+            let action=Action {side,slot,move_name:"FLY".into(),target_side:side.other(),target:0,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);let hidden=render(&b);
+            assert!(visible.iter().zip(&hidden).filter(|(a,b)|a!=b).count()>100,"prepared sprite disappears for {side:?}/{slot}");
+            b.cancel_multi_turn(side,slot);assert_eq!(render(&b),visible,"cancellation restores the full field image");
+        }}
+    }
+
+    #[test]
+    fn trick_double_substitute_protect_lock_and_tower_preserve_rng_order() {
+        let d=dex();let c=chart();let mut saw_hit=false;let mut saw_miss=false;
+        for seed in 0..32 {for target_side in [Side::Player,Side::Enemy] {
+            for guard in 0..4 {for allowed in [true,false] {
+                let mut b=setup();b.rng=EncounterRng::new(seed);b.messages.clear();b.trick_allowed=allowed;
+                b.player[0].mon.moves=vec![("TRICK".into(),10)];b.player[0].mon.held_item=Some("CHARCOAL".into());
+                b.player[0].mon.ability=None;b.player[0].always_hit=0;
+                let target=b.battler_mut(target_side,1);target.mon.held_item=Some("SILK_SCARF".into());
+                target.mon.ability=None;target.stages.evasion=6;
+                target.sub_hp=if guard==1 {10} else {0};target.protected=guard==2;
+                target.always_hit=if guard==3 {2} else {0};target.sure_hit_by=(guard==3).then_some((Side::Player,0));
+                let mut predicted=b.rng.clone();let hit=predicted.next(100)<33;
+                let action=Action {side:Side::Player,slot:0,move_name:"TRICK".into(),target_side,target:1,is_switch:false,is_item:false,item:None};
+                b.execute_action(&d,&c,&action);
+                let rolled=guard==0;assert_eq!(b.rng.calls(),u64::from(rolled));
+                let success=allowed && (guard==3 || (rolled && hit));
+                assert_eq!(b.player[0].mon.moves[0].1,9);
+                assert_eq!(b.player[0].mon.held_item.as_deref(),Some(if success {"SILK_SCARF"} else {"CHARCOAL"}));
+                assert_eq!(b.battler(target_side,1).mon.held_item.as_deref(),Some(if success {"CHARCOAL"} else {"SILK_SCARF"}));
+                assert_eq!(b.messages.iter().any(|text|text.ends_with("attack missed!")),rolled && !hit);
+                assert_eq!(b.messages.iter().any(|text|text.ends_with("protected itself!")),guard==2);
+                if rolled {saw_hit|=hit;saw_miss|=!hit;}
+            }}
+        }}
+        assert!(saw_hit && saw_miss);
+    }
+
+    #[test]
+    fn trick_items_and_target_only_sticky_hold_protect_double_slots() {
+        let d=dex();let c=chart();
+        for target_side in [Side::Enemy,Side::Player] {for slot in 0..2 {
+        for (mine,theirs,actor_sticky,target_sticky,success,ability_page) in [
+            (Some("CHARCOAL"),Some("SILK_SCARF"),true,false,true,false),
+            (None,Some("SILK_SCARF"),false,false,true,false),
+            (Some("CHARCOAL"),None,false,false,true,false),
+            (None,None,false,true,false,false),
+            (Some("CHARCOAL"),Some("SILK_SCARF"),false,true,false,true),
+            (Some("ORANGE_MAIL"),Some("SILK_SCARF"),false,true,false,false),
+            (Some("CHARCOAL"),Some("RETRO_MAIL"),false,true,false,false),
+            (Some("ENIGMA_BERRY"),Some("SILK_SCARF"),false,false,false,false),
+            (Some("CHARCOAL"),Some("ENIGMA_BERRY"),false,false,false,false),
+        ] {
+            let target=1-slot;let mut b=setup();b.messages.clear();
+            b.player[slot].mon.moves=vec![("TRICK".into(),10)];
+            b.player[slot].mon.held_item=mine.map(str::to_string);
+            b.battler_mut(target_side,target).mon.held_item=theirs.map(str::to_string);
+            b.player[slot].mon.ability=if actor_sticky {Some("STICKY_HOLD".into())} else {None};
+            b.battler_mut(target_side,target).mon.ability=if target_sticky {Some("STICKY_HOLD".into())} else {None};
+            let action=Action {side:Side::Player,slot,move_name:"TRICK".into(),target_side,target,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);
+            assert_eq!(b.player[slot].mon.moves[0].1,9);
+            assert_eq!(b.player[slot].mon.held_item.as_deref(),if success {theirs} else {mine});
+            assert_eq!(b.battler(target_side,target).mon.held_item.as_deref(),if success {mine} else {theirs});
+            assert_eq!(b.messages.iter().any(|text|text.contains("STICKY HOLD\nmade TRICK ineffective!")),ability_page);
+            assert_eq!(b.messages.iter().any(|text|text=="But it failed!"),!success && !ability_page);
+        }}}
+    }
+
+    #[test]
+    fn trick_battle_type_gate_preserves_both_double_battlers_items() {
+        let d=dex();let c=chart();
+        for allowed in [false,true] {for side in [Side::Player,Side::Enemy] {for slot in 0..2 {
+            let mut b=setup();b.messages.clear();b.trick_allowed=allowed;
+            let target=1-slot;
+            b.battler_mut(side,slot).mon.moves=vec![("TRICK".into(),10)];
+            b.battler_mut(side,slot).mon.held_item=Some("CHOICE_BAND".into());
+            b.battler_mut(side,slot).choiced=Some("TRICK".into());
+            b.battler_mut(side.other(),target).choiced=Some("SPLASH".into());
+            b.battler_mut(side.other(),target).mon.held_item=Some("SILK_SCARF".into());
+            let before:Vec<_>=b.player.iter().chain(b.enemy.iter()).map(|b|b.mon.held_item.clone()).collect();
+            let action=Action {side,slot,move_name:"TRICK".into(),target_side:side.other(),target,is_switch:false,is_item:false,item:None};
+            b.execute_action(&d,&c,&action);
+            let succeeds=allowed && side==Side::Player;
+            assert_eq!(b.battler(side,slot).mon.moves[0].1,9,"failed TRICK still spends PP");
+            assert_eq!(b.battler(side,slot).mon.held_item.as_deref(),Some(if succeeds {"SILK_SCARF"} else {"CHOICE_BAND"}));
+            assert_eq!(b.battler(side.other(),target).mon.held_item.as_deref(),Some(if succeeds {"CHOICE_BAND"} else {"SILK_SCARF"}));
+            assert_eq!(b.messages.iter().any(|text|text=="But it failed!"),!succeeds);
+            assert_eq!(b.battler(side,slot).choiced,if succeeds {None} else {Some("TRICK".into())});
+            assert_eq!(b.battler(side.other(),target).choiced,if succeeds {None} else {Some("SPLASH".into())});
+            if !succeeds {
+                assert_eq!(b.player.iter().chain(b.enemy.iter()).map(|b|b.mon.held_item.clone()).collect::<Vec<_>>(),before);
+            }
+        }}}
+    }
+
+    #[test]
+    fn live_full_move_learning_pauses_doubles_and_updates_only_the_recipient() {
+        let d=dex();let c=chart();let growth=firered_data::Growth::load();
+        for (active,temporary) in [(Some(0),0),(Some(1),0),(Some(1),1),(Some(1),2),(None,0)] {
+            let mut recipient=Mon::new(&d,"CHARMANDER",18,&["DIVE","GROWL","EMBER","METAL_CLAW"]);
+            recipient.nickname="FLAME".into();recipient.exp=growth.exp_for_level("CHARMANDER",19)-1;
+            recipient.pp_ups=[3,1,2,3];
+            if active.is_none() {recipient.held_item=Some("EXP_SHARE".into());}
+            let party=vec![Mon::new(&d,"SQUIRTLE",40,&["TACKLE"]),
+                Mon::new(&d,"PIDGEY",40,&["TACKLE"]),recipient];
+            let mut b=DoubleBattle::new_trainer(&d,&party,"TEST","TEST",1,
+                vec![Mon::new(&d,"RATTATA",5,&["TACKLE"]),Mon::new(&d,"PIDGEY",5,&["TACKLE"])],42);
+            b.messages.clear();b.phase=DPhase::Resolve;b.sent_in.fill(false);
+            if let Some(slot)=active {
+                b.player[slot]=DoubleBattler::new(party[2].clone());b.slot_party_index[slot]=2;b.sent_in[2]=true;
+                if temporary==1 {b.player[slot].mon.moves[1]=("TWISTER".into(),5);}
+                if temporary==2 {b.player[slot].transformed=true;b.player[slot].pre_transform=Some(party[2].clone());}
+            }
+            let before:Vec<_>=b.player.iter().map(|b|b.mon.moves.clone()).collect();
+            b.grant_faint_exp(&d,"RATTATA",5);b.take_sfx_requests();
+            let mut input=InputState::default();
+            for _ in 0..100 {
+                if b.move_learn.is_some() {break;}
+                input.begin_frame();input.press(GbButton::A);b.update_ui(&d,&c,&input);input.release(GbButton::A);
+            }
+            assert_eq!(b.move_learn,Some((2,"SMOKESCREEN".into())));assert!(b.exp_learns.is_empty());
+            let messages=b.messages.clone();let clock=b.box_entry_t;
+            for _ in 0..120 {assert!(b.update_ui(&d,&c,&InputState::default()));}
+            assert_eq!(b.messages,messages);assert_eq!(b.box_entry_t,clock);assert_eq!(b.phase,DPhase::Resolve);
+            assert!(!b.finish_move_learning(Some(0),&d),"eight-HM guard rejects DIVE");
+            assert_eq!(b.move_learn,Some((2,"SMOKESCREEN".into())));
+            assert!(b.finish_move_learning(Some(1),&d));
+            assert_eq!(b.player_party[2].moves[1],("SMOKESCREEN".into(),20));
+            assert_eq!(b.player_party[2].pp_ups,[3,0,2,3]);
+            for slot in 0..2 {
+                if active==Some(slot) && temporary==0 {assert_eq!(b.player[slot].mon.moves[1],("SMOKESCREEN".into(),20));}
+                else {assert_eq!(b.player[slot].mon.moves,before[slot]);}
+            }
+            if let Some(slot)=active {
+                assert_eq!(b.player[slot].party_moves[1].0,"SMOKESCREEN");
+                if temporary==2 {assert_eq!(b.player[slot].pre_transform.as_ref().unwrap().moves[1].0,"SMOKESCREEN");}
+            }
+            let mut seen=Vec::new();
+            for _ in 0..2000 {
+                if b.phase!=DPhase::Resolve {break;}
+                seen.push(b.messages[0].clone());
+                input.begin_frame();input.press(GbButton::A);b.update_ui(&d,&c,&input);input.release(GbButton::A);
+            }
+            assert_eq!(b.phase,DPhase::Choose {slot:0});
+            for page in ["1, 2, and… … … Poof!","FLAME forgot\nGROWL.","And…","FLAME learned\nSMOKESCREEN!"] {
+                assert!(seen.iter().any(|p|p==page),"missing success page {page}");
+            }
+        }
+    }
+
+    #[test]
+    fn summary_indicators_double_exp_uses_cured_pokerus_on_active_and_share_recipients() {
+        let d=dex();
+        for index in 0..3 {for (raw,macho,speed_ev) in [(0,false,1),(0x31,false,2),(0x10,false,2),(0x10,true,4)] {
+            let mut party=vec![Mon::new(&d,"CHARMANDER",50,&["SCRATCH"]),
+                Mon::new(&d,"SQUIRTLE",50,&["TACKLE"]),Mon::new(&d,"PIDGEY",50,&["TACKLE"])];
+            party[index].pokerus=raw;party[index].markings=0xb7;
+            if macho {party[index].held_item=Some("MACHO_BRACE".into());}
+            // An EXP SHARE bench recipient uses the same EV route as an active slot.
+            if index==2 {party[index].held_item=Some("EXP_SHARE".into());}
+            let mut b=DoubleBattle::new_trainer(&d,&party,"TEST","TEST",1,
+                vec![Mon::new(&d,"RATTATA",2,&["TACKLE"]),Mon::new(&d,"PIDGEY",2,&["TACKLE"])],42);
+            b.messages.clear();b.phase=DPhase::Resolve;b.sent_in.fill(false);
+            if index<2 {b.sent_in[index]=true;}
+            b.grant_faint_exp(&d,"RATTATA",2);
+            assert_eq!(b.player_party[index].evs,[0;6]);
+            for _ in 0..200 {if b.phase!=DPhase::Resolve {break;}b.page();}
+            let expected=if index==2 && macho {2} else {speed_ev};
+            assert_eq!(b.player_party[index].evs,[0,0,0,expected,0,0]);
+            assert_eq!((b.player_party[index].markings,b.player_party[index].pokerus),(0xb7,raw));
+            if index<2 {b.store_battler(index);b.sync_party_row_from_live(index);}
+            assert_eq!((b.player_party[index].markings,b.player_party[index].pokerus),(0xb7,raw));
+        }}
+    }
+
+    #[test]
+    fn doubles_exp_commits_each_level_after_its_box_and_live_lesson() {
+        let d=dex();let c=chart();let growth=firered_data::Growth::load();
+        for active in [Some(0),Some(1),None] {
+            let mut recipient=Mon::new(&d,"CHARMANDER",18,&["DIVE","SCARY_FACE","EMBER","METAL_CLAW"]);
+            recipient.exp=growth.exp_for_level("CHARMANDER",19)-1;
+            if active.is_none() {recipient.held_item=Some("EXP_SHARE".into());}
+            let party=vec![Mon::new(&d,"SQUIRTLE",40,&["TACKLE"]),
+                Mon::new(&d,"PIDGEY",40,&["TACKLE"]),recipient.clone()];
+            let mut b=DoubleBattle::new_trainer(&d,&party,"TEST","TEST",1,
+                vec![Mon::new(&d,"RATTATA",5,&["TACKLE"]),Mon::new(&d,"PIDGEY",5,&["TACKLE"])],42);
+            b.messages.clear();b.phase=DPhase::Resolve;b.sent_in.fill(false);b.box_entry_t=BOX_ENTRY_FRAMES;
+            if let Some(slot)=active {b.player[slot]=DoubleBattler::new(recipient.clone());b.slot_party_index[slot]=2;b.sent_in[2]=true;}
+            let participants:Vec<_>=b.sent_in.iter().enumerate().filter_map(|(i,s)|s.then_some(i)).collect();
+            let base=growth.exp_gain(d.species("BLISSEY").unwrap().exp_yield,100);
+            let gained=firered_data::battle::exp_awards(&b.player_party,base,&participants,true)
+                .into_iter().find(|a|a.slot==2).unwrap().gained;
+            let mut expected=recipient.clone();
+            for _ in 0..3 {
+                firered_data::growth::gain_evs(&mut expected.evs,&d.species("BLISSEY").unwrap().ev_yield,false);
+                growth.grant_exp(&mut expected,gained,&d);
+                b.grant_faint_exp(&d,"BLISSEY",100);
+            }
+            assert_eq!(b.player_party[2].exp,recipient.exp);assert_eq!(b.player_party[2].level,18);
+            assert_eq!(b.player_party[2].evs,recipient.evs);assert!(b.level_box.is_none());
+            let mut input=InputState::new();let mut seen_boxes=Vec::new();let mut asks=Vec::new();
+            for _ in 0..20000 {
+                if b.phase!=DPhase::Resolve {break;}
+                if let Some(up_box)=b.level_box {
+                    let level=b.player_party[2].level;
+                    assert_eq!(b.player_party[2].exp,growth.exp_for_level("CHARMANDER",level));
+                    if !seen_boxes.contains(&(level,up_box.page)) {
+                        seen_boxes.push((level,up_box.page));
+                        if active==Some(1) && level==19 {
+                            if let Ok(dir)=std::env::var("FRLG_DOUBLE_LEVEL_SCREENSHOT_DIR") {
+                                let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32,SCREEN_H as u32),Rgba::BLACK);b.draw(&mut fb);
+                                fb.save_png(&std::path::Path::new(&dir).join(format!("double-level-page-{}.png",up_box.page))).unwrap();
+                            }
+                        }
+                    }
+                    let exp=b.player_party[2].exp;let evs=b.player_party[2].evs;let rng=b.rng.calls();
+                    b.update_ui(&d,&c,&InputState::new());
+                    assert_eq!(b.player_party[2].exp,exp);assert_eq!(b.player_party[2].evs,evs);assert_eq!(b.rng.calls(),rng);
+                }
+                if let Some((idx,name))=b.move_learn.clone() {
+                    assert_eq!(idx,2);asks.push((b.player_party[idx].level,name.clone()));
+                    assert_eq!(b.player_party[idx].exp,growth.exp_for_level("CHARMANDER",b.player_party[idx].level));
+                    if name=="SMOKESCREEN" {assert!(b.finish_move_learning(Some(1),&d));}
+                    else {assert!(b.finish_move_learning(None,&d));}
+                }
+                input.begin_frame();input.press(GbButton::A);b.update_ui(&d,&c,&input);input.release(GbButton::A);
+            }
+            assert_eq!(b.phase,DPhase::Choose {slot:0});assert!(b.player_party[2].level>=25);
+            assert!(asks.contains(&(19,"SMOKESCREEN".into())));
+            assert!(asks.contains(&(25,"SCARY_FACE".into())),"forgetting the future move must allow its later live offer");
+            for level in 19..=b.player_party[2].level {
+                assert!(seen_boxes.contains(&(level,1)));assert!(seen_boxes.contains(&(level,2)));
+            }
+            assert_eq!(seen_boxes.len(),2*(b.player_party[2].level as usize-18));
+            assert_eq!(b.player_party[2].moves[1].0,"SMOKESCREEN");
+            assert_eq!(b.player_party[2].exp,expected.exp);assert_eq!(b.player_party[2].level,expected.level);
+            assert_eq!(b.player_party[2].evs,expected.evs,"each faint awards EVs once, not once per EXP pass");
+            assert_eq!(crate::battle::level_box_stats(&b.player_party[2]),crate::battle::level_box_stats(&expected));
+        }
+    }
+
+    #[test]
+    fn doubles_level_cap_discards_leftover_and_later_queued_awards() {
+        let d=dex();let growth=firered_data::Growth::load();
+        let mut recipient=Mon::new(&d,"SNORLAX",99,&["TACKLE"]);
+        recipient.exp=growth.exp_for_level("SNORLAX",100)-1;
+        let party=vec![recipient,Mon::new(&d,"PIDGEY",40,&["TACKLE"])];
+        let mut b=DoubleBattle::new_trainer(&d,&party,"TEST","TEST",1,
+            vec![Mon::new(&d,"RATTATA",5,&["TACKLE"]),Mon::new(&d,"PIDGEY",5,&["TACKLE"])],42);
+        b.messages.clear();b.phase=DPhase::Resolve;b.sent_in.fill(false);b.sent_in[0]=true;
+        b.grant_faint_exp(&d,"BLISSEY",100);b.grant_faint_exp(&d,"BLISSEY",100);
+        assert_eq!(b.player_party[0].level,99);
+        let mut boxes=0;let mut captions=0;
+        for _ in 0..200 {
+            if b.phase!=DPhase::Resolve {break;}
+            if b.level_box.is_some_and(|box_|box_.page==1) {boxes+=1;}
+            if b.messages.first().is_some_and(|text|text.contains("EXP. Points!")) {captions+=1;}
+            b.page();
+        }
+        assert_eq!(b.phase,DPhase::Choose {slot:0});assert_eq!(boxes,1);assert_eq!(captions,1,"capped recipient gets no second reward caption");
+        assert_eq!(b.player_party[0].level,100);
+        assert_eq!(b.player_party[0].exp,growth.exp_for_level("SNORLAX",100));
+        let mut evs=party[0].evs;
+        firered_data::growth::gain_evs(&mut evs,&d.species("BLISSEY").unwrap().ev_yield,false);
+        assert_eq!(b.player_party[0].evs,evs);
+    }
+
+    #[test]
+    fn level_up_refreshes_live_stats_with_retail_right_sp_def_omission() {
+        let d=dex();let growth=firered_data::Growth::load();
+        for slot in 0..2 {for transformed in [false,true] {for level_up in [false,true] {
+            let mut recipient=Mon::new(&d,"SNORLAX",30,&["TACKLE"]);
+            if level_up {recipient.exp=growth.exp_for_level("SNORLAX",31)-1;}
+            recipient.hp=recipient.max_hp-10;
+            let party=vec![Mon::new(&d,"SQUIRTLE",40,&["TACKLE"]),
+                Mon::new(&d,"PIDGEY",40,&["TACKLE"]),recipient.clone()];
+            let mut b=DoubleBattle::new_trainer(&d,&party,"TEST","TEST",1,
+                vec![Mon::new(&d,"RATTATA",5,&["TACKLE"]),Mon::new(&d,"PIDGEY",5,&["TACKLE"])],42);
+            b.player[slot]=DoubleBattler::new(recipient.clone());b.slot_party_index[slot]=2;
+            b.sent_in.fill(false);b.sent_in[2]=true;
+            b.player[slot].stages.attack=2;b.player[slot].stages.speed=-1;
+            b.player[slot].status=StatusCondition::Poison;
+            // Distinct copied stats expose a missing refresh even when a
+            // normal one-level stat increment would round to zero.
+            let live=&mut b.player[slot].mon;
+            live.attack=501;live.defense=502;live.speed=503;live.sp_atk=504;live.sp_def=505;
+            if transformed {
+                b.player[slot].transformed=true;b.player[slot].pre_transform=Some(recipient.clone());
+                b.player[slot].mon.moves=vec![("SURF".into(),5)];
+                b.player[slot].mon.type_ids=vec![11];
+            }
+            let moves=b.player[slot].mon.moves.clone();let types=b.player[slot].mon.type_ids.clone();
+            let partner=b.player[1-slot].mon.clone();
+            b.take_sfx_requests();
+            b.messages.clear();b.phase=DPhase::Resolve;
+            b.grant_faint_exp(&d,"RATTATA",5);
+            assert_eq!(b.player_party[2].exp,recipient.exp,"queueing is not granting EXP");
+            while b.phase==DPhase::Resolve {b.page();}
+            let sounds=b.take_sfx_requests();
+            assert!(!sounds.iter().any(|s|s.id==firered_data::sfx::SE_EXP));
+            assert_eq!(sounds.iter().any(|s|s.id==firered_data::sfx::MUS_LEVEL_UP),level_up);
+            let row=&b.player_party[2];let live=&b.player[slot].mon;
+            assert_eq!(row.level,if level_up {31} else {30});assert_eq!(live.level,row.level);
+            assert_eq!(live.exp,row.exp);assert!(live.exp>recipient.exp);
+            assert_eq!(live.hp,recipient.hp+row.max_hp-recipient.max_hp);assert_eq!(live.max_hp,row.max_hp);
+            let expected=if level_up {[row.attack,row.defense,row.speed,row.sp_atk]} else {[501,502,503,504]};
+            assert_eq!([live.attack,live.defense,live.speed,live.sp_atk],expected);
+            assert_eq!(live.sp_def,if level_up && slot==0 {row.sp_def} else {505});
+            assert_eq!(live.moves,moves);assert_eq!(live.type_ids,types);
+            assert_eq!(b.player[slot].stages.attack,2);assert_eq!(b.player[slot].stages.speed,-1);
+            assert_eq!(b.player[slot].status,StatusCondition::Poison);
+            assert_eq!(b.player[1-slot].mon.hp,partner.hp);assert_eq!(b.player[1-slot].mon.exp,partner.exp);
+            assert_eq!(b.player[1-slot].mon.sp_def,partner.sp_def);
+        }}}
+    }
+
+    #[test]
+    fn free_level_move_follows_the_recipients_field_slot_and_permanent_cache() {
+        let d=dex();let growth=firered_data::Growth::load();
+        for active in 0..2 {for transformed in [false,true] {
+            let mut recipient=Mon::new(&d,"CHARMANDER",6,&["SCRATCH","GROWL"]);
+            recipient.exp=growth.exp_for_level("CHARMANDER",7)-1;
+            recipient.moves[0].1=0;recipient.moves[1].1=0;recipient.pp_ups=[3,1,0,0];
+            let party=vec![Mon::new(&d,"SQUIRTLE",10,&["TACKLE"]),
+                Mon::new(&d,"PIKACHU",10,&["THUNDERSHOCK"]),recipient];
+            let mut b=DoubleBattle::new_trainer(&d,&party,"TEST","TEST",1,
+                vec![Mon::new(&d,"RATTATA",5,&["TACKLE"]),Mon::new(&d,"PIDGEY",5,&["TACKLE"])],42);
+            b.player[active]=DoubleBattler::new(party[2].clone());b.slot_party_index[active]=2;
+            b.sent_in.fill(false);b.sent_in[2]=true;
+            let partner=b.player[1-active].mon.moves.clone();
+            b.player[active].mon.moves[1]=("TWISTER".into(),5);
+            if transformed {b.player[active].pre_transform=Some(party[2].clone());}
+            b.player[active].transformed=transformed;
+            let temporary=b.player[active].mon.moves.clone();
+            b.messages.clear();b.phase=DPhase::Resolve;
+            b.grant_faint_exp(&d,"RATTATA",5);
+            assert_eq!(b.player_party[2].level,6);
+            while b.phase==DPhase::Resolve {b.page();}
+            assert!(b.outcome.is_none());assert_eq!(b.player_party[2].level,7);
+            assert_eq!(b.player[1-active].mon.moves,partner,"partner must not learn recipient's move");
+            assert_eq!(&b.player[active].mon.moves[..2],temporary.as_slice());
+            if transformed {
+                assert_eq!(b.player[active].mon.moves,temporary);
+                assert_eq!(b.player[active].pre_transform.as_ref().unwrap().level,7);
+                assert_eq!(b.move_info[active].len(),2);
+            } else {
+                assert_eq!(b.player[active].mon.moves[2],("EMBER".into(),25));
+                assert_eq!(b.player[active].mon.pp_ups,[3,1,0,0]);
+                assert_eq!(b.move_info[active].len(),3,"move window is refreshed");
+            }
+            assert_eq!(b.player[active].party_moves[2],("EMBER".into(),25));
+            b.store_battler(active);b.sync_party_row_from_live(2);
+            assert_eq!(b.player_party[2].moves,vec![("SCRATCH".into(),0),("GROWL".into(),0),("EMBER".into(),25)]);
+            assert_eq!(b.player[active].outgoing_party_mon().moves,b.player_party[2].moves);
+            assert!(b.exp_learns.is_empty());
+        }}
+    }
+
+    #[test]
+    fn exp_share_bench_free_move_does_not_change_either_active_moveset() {
+        let d=dex();let growth=firered_data::Growth::load();
+        let mut bench=Mon::new(&d,"CHARMANDER",6,&["SCRATCH","GROWL"]);
+        bench.exp=growth.exp_for_level("CHARMANDER",7)-1;
+        bench.held_item=Some("EXP_SHARE".into());
+        let party=vec![Mon::new(&d,"SQUIRTLE",10,&["TACKLE"]),
+            Mon::new(&d,"PIKACHU",10,&["THUNDERSHOCK"]),bench];
+        let mut b=DoubleBattle::new_trainer(&d,&party,"TEST","TEST",1,
+            vec![Mon::new(&d,"RATTATA",5,&["TACKLE"]),Mon::new(&d,"PIDGEY",5,&["TACKLE"])],42);
+        let moves=[b.player[0].mon.moves.clone(),b.player[1].mon.moves.clone()];
+        b.messages.clear();b.phase=DPhase::Resolve;
+        b.grant_faint_exp(&d,"RATTATA",5);
+        assert_eq!(b.player_party[2].level,6);
+        while b.phase==DPhase::Resolve {b.page();}
+        assert_eq!(b.player_party[2].level,7);
+        assert_eq!(b.player_party[2].moves[2],("EMBER".into(),25));
+        for slot in 0..2 {
+            assert_eq!(b.player[slot].mon.moves,moves[slot]);
+            assert_eq!(b.player[slot].party_moves,moves[slot]);
+            assert_eq!(b.move_info[slot].len(),moves[slot].len());
+        }
+        let incoming=DoubleBattler::switch_in(b.player_party[2].clone());
+        assert_eq!(incoming.mon.moves[2],("EMBER".into(),25));
+        assert_eq!(incoming.party_moves,incoming.mon.moves);
     }
 
     fn setup() -> DoubleBattle {
@@ -7762,12 +12191,13 @@ mod tests {
                 battler(&d, "MEOWTH", 24, &["TACKLE"], 10),
                 battler(&d, "RATTATA", 24, &["TACKLE"], 20),
             ];
-            let b = doubles_with(&d, &c, player, enemy, 42);
+            let mut b=DoubleBattle::new_trainer(&d,&player,"TEST","TEST",0,enemy,42);
             let announced = b.messages.iter().any(|m| {
                 m.contains("made it rain")
-                    || m.contains("sunlight harsh")
+                    || m.contains("intensified the sun")
                     || m.contains("whipped up a sandstorm")
             });
+            settle_intro(&mut b,&d,&c);assert!(b.messages.is_empty());
             (b.weather, b.weather_permanent, announced)
         };
         assert_eq!(weather(None), (0, false, false), "control: clear sky");
@@ -7955,8 +12385,9 @@ mod tests {
             e0.ability = foe_ability.map(String::from);
             let mut e1 = battler(&d, "RATTATA", 24, &["TACKLE"], 20);
             e1.ability = other.map(String::from);
-            let b = doubles_with(&d, &c, player, vec![e0, e1], 42);
-            let traced = b.messages.iter().any(|m| m.contains("traced"));
+            let mut b=DoubleBattle::new_trainer(&d,&player,"TEST","TEST",0,vec![e0,e1],42);
+            let traced = b.messages.iter().any(|m| m.contains("TRACED"));
+            settle_intro(&mut b,&d,&c);assert!(b.messages.is_empty());
             (b.player[0].mon.ability.clone(), traced)
         };
         let (ability, traced) = copied(Some("LEVITATE"), Some("DAMP"));
@@ -7984,6 +12415,7 @@ mod tests {
         b.choose_action(&d, &c, 0, "EARTHQUAKE", 0);
         b.choose_action(&d, &c, 1, "TAIL_WHIP", 0);
         assert_eq!(b.fainted_foes.len(), 2, "both foes recorded");
+        finish_exp_interruption(&mut b);
         assert!(b.enemy[0].alive() || b.enemy[1].alive(), "bench stepped in");
         // Second quake: no bench left — the battle ends.
         b.phase = DPhase::Choose { slot: 0 };
@@ -7994,6 +12426,8 @@ mod tests {
         }
         b.choose_action(&d, &c, 0, "EARTHQUAKE", 0);
         b.choose_action(&d, &c, 1, "TAIL_WHIP", 0);
+        assert!(b.outcome.is_none(),"victory waits for EXP");
+        finish_exp_interruption(&mut b);
         assert_eq!(b.outcome, Some(BattleOutcome::Won), "no bench, no fight");
         assert_eq!(b.phase, DPhase::Resolve, "pages still playing out");
     }
@@ -8143,7 +12577,7 @@ fn should_play_normal(b: &DoubleBattler) -> bool {
     firered_data::cries::should_play_normal(
         b.mon.hp,
         b.mon.max_hp,
-        !matches!(b.status, StatusCondition::None),
+        firered_data::cries::has_major_status(b.status),
     )
 }
 
@@ -8321,9 +12755,819 @@ fn blit_sprite(fb: &mut FrameBuffer, art: &[u8], w: i32, h: i32, ox: i32, oy: i3
 }
 
 impl DoubleBattle {
+    fn begin_initial_entry(&mut self) {
+        self.phase=DPhase::Entry;self.bounce_t=None;
+    }
+
+    fn advance_initial_entry(&mut self,dex:&Pokedex) {
+        if self.entry_abilities_pending {
+            self.entry_abilities_pending=false;
+            let order=self.initial_entry_order();
+            self.initial_entry_events.extend(order.map(InitialEntryEvent::Weather));
+            self.initial_entry_events.extend((0..4).flat_map(|id|(0..2).map(move |target|InitialEntryEvent::Intimidate(id,target))));
+            self.initial_entry_events.extend((0..4).map(InitialEntryEvent::Trace));
+        }
+
+        while self.messages.is_empty() && !self.initial_entry_events.is_empty() {
+            let event=self.initial_entry_events.remove(0);self.initial_entry_event=Some(event);
+            let id=match event {InitialEntryEvent::Weather(id)|InitialEntryEvent::Intimidate(id,_)|InitialEntryEvent::Trace(id)=>id};
+            let (side,slot)=battler_at(id);
+            match event {InitialEntryEvent::Weather(_)=>self.entry_weather(side,slot),InitialEntryEvent::Intimidate(_,target)=>self.entry_intimidate_target(side,slot,target),InitialEntryEvent::Trace(_)=>self.entry_trace(side,slot)}
+        }
+        if let Some(text)=self.messages.first().cloned() {
+            let event=self.initial_entry_event.unwrap_or(InitialEntryEvent::Trace(0));
+            let id=match event {InitialEntryEvent::Weather(id)|InitialEntryEvent::Intimidate(id,_)|InitialEntryEvent::Trace(id)=>id};
+            let (side,slot)=battler_at(id);let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+            let label=match event {
+                InitialEntryEvent::Weather(_)=>Some(match self.weather {1=>"General_Rain",2=>"General_Sun",_=>"General_Sandstorm"}),
+                InitialEntryEvent::Intimidate(_,_)=>if text.contains("cuts ") {Some("General_StatsChange")} else {None},
+                InitialEntryEvent::Trace(_)=>None,
+            };
+            let before=matches!(event,InitialEntryEvent::Intimidate(_,_));
+            let anim_side=if before {side.other()} else {side};
+            let anim_slot=match event {InitialEntryEvent::Intimidate(_,target)=>target,_=>slot};
+            let mut anim=label.map(|label|crate::move_anim::MoveAnim::from_label(firered_data::move_anims::MoveAnimsDb::shared(),label,anim_side==Side::Player,anim_side==Side::Player,0).expect("native initial entry animation"));
+            if let Some(anim)=&mut anim {
+                anim.bind_double_participants(battler_index(anim_side,anim_slot), battler_index(anim_side,anim_slot), std::array::from_fn(|id| {let (side,slot)=battler_at(id);self.battler(side,slot).mon.species.clone()}));
+                anim.species=[self.player[anim_slot].mon.species.clone(),self.enemy[anim_slot].mon.species.clone()];
+                if before {anim.set_table_arguments(&[22,0]);}
+            }
+            let wait=if matches!(event,InitialEntryEvent::Weather(_)) {1} else {64};
+            self.initial_entry_page=Some(InitialEntryPage {text:text.clone(),side:anim_side,slot:anim_slot,phase:InitialEntryPagePhase::Pause,pause:if matches!(event,InitialEntryEvent::Intimidate(_,1)) {0} else {32},
+                printer:crate::game::BattleLearnPage::new_script_wait(&text.replace(char::from(10),r"\n"),wait,per),se_left:0,anim,before});
+        } else {
+            self.initial_entry_page=None;self.refresh_move_info(dex);self.phase=DPhase::Choose {slot:0};self.bounce_t=Some(0);
+        }
+    }
+
+    fn update_initial_entry(&mut self,dex:&Pokedex,input:&InputState) {
+        let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+        let Some(page)=&mut self.initial_entry_page else {
+            let ready=self.sendout.iter().enumerate().all(|(side,t)|t.is_some_and(|t|t>=SendOutPath::for_side(side).materialize()+mon_shift(true)+crate::battle::SEND_OUT_MATERIALIZE_LEN));
+            if ready {self.advance_initial_entry(dex);}
+            return;
+        };
+        let done=match page.phase {
+            InitialEntryPagePhase::Pause=>{page.pause=page.pause.saturating_sub(1);if page.pause==0 {page.phase=if page.before && page.anim.is_some() {InitialEntryPagePhase::AnimationBefore} else {InitialEntryPagePhase::Text};}false}
+            InitialEntryPagePhase::AnimationBefore|InitialEntryPagePhase::AnimationAfter=>{
+                let anim=page.anim.as_mut().unwrap();anim.tick_shared(&mut self.rng);
+                for event in anim.sfx_log.drain(..) {self.pending_sfx.push(crate::sfx::SfxRequest::panned(event.song as u16,event.pan.clamp(-64,63) as i8,crate::sfx::SfxSource::Battle));}
+                if anim.is_done() {page.phase=if page.before {InitialEntryPagePhase::Text} else {InitialEntryPagePhase::Return};}false
+            }
+            InitialEntryPagePhase::Text=>{let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);
+                if done {page.phase=if !page.before && page.anim.is_some() {InitialEntryPagePhase::AnimationAfter} else {InitialEntryPagePhase::Return};}false}
+            InitialEntryPagePhase::Return=>true,
+        };
+        if done {self.messages.remove(0);self.initial_entry_page=None;self.advance_initial_entry(dex);}
+    }
+
+    fn begin_live_post_stage(&mut self)->usize {
+        self.post_hp_capture=Some(None);
+        self.faint_visual_capture=Some(Vec::new());
+        self.status_visual_capture=Some(StatusVisualCapture {old_icons:std::array::from_fn(|id|{let (side,slot)=battler_at(id);box_status(self.battler(side,slot))}),events:Vec::new()});
+        self.messages.len()
+    }
+
+    fn boost_stat_label(stat:StatKind)->&'static str {match stat {StatKind::Attack=>"ATTACK",StatKind::Defense=>"DEFENSE",StatKind::Speed=>"SPEED",StatKind::SpAtk=>"SP. ATK",StatKind::SpDef=>"SP. DEF",StatKind::Accuracy=>"ACCURACY",StatKind::Evasion=>"EVASION"}}
+
+    fn start_live_stat_boost(&mut self,action:&Action,changes:Vec<(StatKind,i8)>,precommit:bool) {
+        let position=self.messages.len().saturating_sub(1);let text=self.messages[position].clone();let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+        let available:Vec<_>=changes.iter().filter(|(stat,_)|stage_of(&self.battler(action.side,action.slot).stages,*stat)<6).collect();
+        let failed=available.is_empty();let stat_id=|s:StatKind|match s {StatKind::Attack=>1,StatKind::Defense=>2,StatKind::Speed=>3,StatKind::SpAtk=>4,StatKind::SpDef=>5,StatKind::Accuracy=>6,StatKind::Evasion=>7};
+        let graphical_arg=if available.len()>1 {55} else {available.first().map_or(0,|(s,delta)|if *delta==2 {38+stat_id(*s)}else{14+stat_id(*s)})};
+        let caption=if precommit {let stat=changes[0].0;format!("{}'s {}\nwon't go higher!",self.prefixed_battler_name(action.side,action.slot),Self::boost_stat_label(stat))}else{format!("{}'s stats won't\ngo any higher!",self.prefixed_battler_name(action.side,action.slot))};
+        let id=battler_index(action.side,action.slot);let mut anim=crate::move_anim::MoveAnim::new(firered_data::move_anims::MoveAnimsDb::shared(),&action.move_name,id&1==0,id&1==0,self.turn);
+        if let Some(anim)=anim.as_mut() {anim.bind_double_participants(id,id,std::array::from_fn(|n|{let (side,slot)=battler_at(n);self.battler(side,slot).mon.species.clone()}));}
+        let mut page=LiveDoubleStrike::new_page(position,crate::game::BattleLearnPage::new_script_wait(&text.replace(char::from(10),r"\n"),1,per),anim);
+        page.stat_boost=Some(StatBoostAction {action:action.clone(),changes,cursor:0,caption,graphical_arg,failed,precommit});self.live_strike=Some(page);
+    }
+
+    fn start_live_ability_change(&mut self,action:&Action,target_side:Side,target_slot:usize,swap:bool) {
+        let position=self.messages.len().saturating_sub(1);let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+        let text=format!("{} used\n{}!",self.prefixed_battler_name(action.side,action.slot),crate::battle::move_label(&action.move_name));
+        if let Some(message)=self.messages.get_mut(position) {*message=text.clone();}
+        let mut anim=crate::move_anim::MoveAnim::new(firered_data::move_anims::MoveAnimsDb::shared(),&action.move_name,action.side==Side::Player,target_side==Side::Player,self.turn);
+        if let Some(a)=anim.as_mut() {a.bind_double_participants(battler_index(action.side,action.slot),battler_index(target_side,target_slot),std::array::from_fn(|id|{let (s,i)=battler_at(id);self.battler(s,i).mon.species.clone()}));}
+        let mut page=LiveDoubleStrike::new_page(position,crate::game::BattleLearnPage::new_script_wait(&text.replace(char::from(10),r"\n"),1,per),anim);
+        page.ability_change=Some(AbilityChangeAction {action:action.clone(),target_side,target_slot,swap,caption:String::new()});self.live_strike=Some(page);
+    }
+
+    fn commit_ability_change(&mut self,u:&mut AbilityChangeAction,dex:&Pokedex)->bool {
+        let a=&u.action;let target=self.battler(u.target_side,u.target_slot);
+        // NO_ACC_CALC_CHECK_LOCK_ON: no accuracy draw; matching sure-hit bypasses the following gates.
+        if !self.sure_hit(a,u.target_side,u.target_slot)
+            && (target.semi_move().is_some() || target.protected && dex.move_(&a.move_name).is_some_and(|m|m.protect_affected)) {
+            u.caption="But it failed!".into();return false;
+        }
+        let mine=self.battler(a.side,a.slot).mon.ability.clone();let theirs=target.mon.ability.clone();
+        let none=|v:&Option<String>|matches!(v.as_deref(),None|Some("NONE"));
+        let blocked=if u.swap {(none(&mine) && none(&theirs)) || mine.as_deref()==Some("WONDER_GUARD") || theirs.as_deref()==Some("WONDER_GUARD")}
+            else {none(&theirs) || theirs.as_deref()==Some("WONDER_GUARD")};
+        if blocked {u.caption="But it failed!".into();return false;}
+        let actor_name=self.prefixed_battler_name(a.side,a.slot);let target_name=self.prefixed_battler_name(u.target_side,u.target_slot);
+        if u.swap {
+            self.battler_mut(a.side,a.slot).mon.ability=theirs;
+            self.battler_mut(u.target_side,u.target_slot).mon.ability=mine;
+            u.caption=format!("{actor_name} swapped abilities\nwith its opponent!");
+        } else {
+            let ability=theirs.as_deref().unwrap().replace('_'," ");self.battler_mut(a.side,a.slot).mon.ability=theirs;
+            u.caption=format!("{actor_name} copied\n{target_name}'s {ability}!");
+        }
+        true
+    }
+
+    fn next_immunity_cure(&self)->Option<ImmunityCure> {
+        for id in 0..4 {
+            let (side,slot)=battler_at(id);let b=self.battler(side,slot);
+            let Some(ability)=b.mon.ability.as_deref() else {continue;};
+            let (kind,ability,reason)=match ability {
+                "IMMUNITY" if b.status==StatusCondition::Poison || b.toxic>0=>(ImmunityKind::Major,"IMMUNITY","poison"),
+                "OWN_TEMPO" if b.confusion>0=>(ImmunityKind::Confusion,"OWN_TEMPO","confusion"),
+                "LIMBER" if b.status==StatusCondition::Paralysis=>(ImmunityKind::Major,"LIMBER","paralysis"),
+                "INSOMNIA"|"VITAL_SPIRIT" if matches!(b.status,StatusCondition::Sleep(n) if n>0)=>(ImmunityKind::Major,if ability=="INSOMNIA" {"INSOMNIA"} else {"VITAL_SPIRIT"},"sleep"),
+                "WATER_VEIL" if b.status==StatusCondition::Burn=>(ImmunityKind::Major,"WATER_VEIL","burn"),
+                "MAGMA_ARMOR" if b.status==StatusCondition::Freeze=>(ImmunityKind::Major,"MAGMA_ARMOR","ice"),
+                "OBLIVIOUS" if b.infatuated=>(ImmunityKind::Love,"OBLIVIOUS","love"),
+                _=>continue,
+            };
+            return Some(ImmunityCure {battler:id,kind,ability,reason});
+        }
+        None
+    }
+
+    fn apply_immunity_cure(&mut self,cure:ImmunityCure) {
+        let (side,slot)=battler_at(cure.battler);let b=self.battler_mut(side,slot);
+        match cure.kind {
+            ImmunityKind::Major=>{if matches!(cure.ability,"INSOMNIA"|"VITAL_SPIRIT") {b.nightmare=false;}b.status=StatusCondition::None;b.toxic=0;}
+            ImmunityKind::Confusion=>b.confusion=0,
+            ImmunityKind::Love=>{b.infatuated=false;b.infatuated_by=None;}
+        }
+    }
+    fn write_immunity_status(&mut self,cure:ImmunityCure) {
+        let (side,slot)=battler_at(cure.battler);let status=self.battler(side,slot).status;
+        self.battler_mut(side,slot).mon.status=Some(status);
+        if side==Side::Player {let index=self.slot_party_index[slot];if let Some(mon)=self.player_party.get_mut(index) {mon.status=Some(status);}}
+    }
+
+    fn attack_substitute_swap(&self,page:&LiveDoubleStrike,load_mon:bool)->crate::move_anim::MoveAnim<'static> {
+        let (action,_,_)=page.roles().unwrap();let id=battler_index(action.side,action.slot);
+        let label=if load_mon {"Special_SubstituteToMon"} else {"Special_MonToSubstitute"};
+        let mut anim=crate::move_anim::MoveAnim::from_label(firered_data::move_anims::MoveAnimsDb::shared(),label,id&1==0,id&1==0,self.turn).expect("native attack substitute swap");
+        anim.bind_double_participants(id,id,std::array::from_fn(|n|{let (side,slot)=battler_at(n);self.battler(side,slot).mon.species.clone()}));
+        let mut pictures=std::array::from_fn(|n|{let (side,slot)=battler_at(n);self.battler(side,slot).sub_hp>0});
+        pictures[id]=load_mon;anim.bind_substitute_pictures(pictures);anim
+    }
+
+    fn faint_caption(&self,side:Side,slot:usize)->String {
+        // Original placeholders read party identity, including after Transform.
+        let name=self.battler(side,slot).healthbox_mon().display_name();
+        let prefix=if side==Side::Enemy {"Foe "} else {""};
+        format!(r"{prefix}{name}\nfainted!\p")
+    }
+
+    fn shown_substitute(&self,side:Side,slot:usize,anim:Option<&crate::move_anim::MoveAnim<'static>>)->bool {
+        let id=battler_index(side,slot);
+        if let Some(picture)=anim.and_then(|a|a.drawn_substitute_picture(id)) {return picture;}
+        self.battler(side,slot).sub_hp>0 && !self.live_strike.as_ref().and_then(|p|p.faint_visual.as_ref()).is_some_and(|v|v.battler==id && v.converted)
+    }
+    fn substitute_art(player:bool)->&'static [u8] {
+        if player {include_bytes!("../../../assets/battle_substitute/back.rgba")} else {include_bytes!("../../../assets/battle_substitute/front.rgba")}
+    }
+    fn substitute_origin(side:Side,slot:usize)->(i32,i32) {
+        let (x,y)=[(32,80),(200,40),(90,88),(152,32)][battler_index(side,slot)];
+        (x-32,y+if side==Side::Player {17} else {16}-32)
+    }
+
+    fn faint_art<'a>(&self,id:usize,art:&'a [u8])->(std::borrow::Cow<'a,[u8]>,i32) {
+        let Some(visual)=self.live_strike.as_ref().and_then(|p|p.faint_visual.as_ref()).filter(|v|v.battler==id) else {return (std::borrow::Cow::Borrowed(art),0);};
+        if visual.player || visual.offset==0 {return (std::borrow::Cow::Borrowed(art),visual.offset);}
+        let mut cropped=art.to_vec();let keep=(visual.rows.max(0)*8).min(64) as usize;
+        for px in cropped[keep*64*4..].chunks_exact_mut(4) {px[3]=0;}
+        (std::borrow::Cow::Owned(cropped),visual.offset)
+    }
+
+    fn shown_box_status(&self,side:Side,slot:usize)->Option<StatusCondition> {
+        self.live_strike.as_ref().and_then(|page|page.icon_holds[battler_index(side,slot)])
+            .unwrap_or_else(||box_status(self.battler(side,slot)))
+    }
+
+    fn live_status_anim(&self)->Option<(usize,&crate::move_anim::MoveAnim<'static>)> {
+        let page=self.live_strike.as_ref()?;
+        if page.position!=0 || !matches!(page.phase,DoubleStrikePhase::StatusAnimation|DoubleStrikePhase::StatusAnimationController) {return None;}
+        Some((page.status_visual?.battler,page.status_anim.as_ref()?))
+    }
+
+    fn finish_live_post_stage(&mut self,page:&mut LiveDoubleStrike,before:usize,next:DoubleStrikePhase) {
+        let faints=self.faint_visual_capture.take().unwrap();
+        if let Some(plan)=self.post_hp_capture.take().flatten() {
+            let visual=self.status_visual_capture.take().unwrap();assert!(visual.events.is_empty() && faints.is_empty());assert_eq!(self.messages.len(),before);
+            let (side,slot)=battler_at(plan.actor);
+            page.hp_resume=next;page.post_hp_bar=Some(DoubleHpBar::new(self.battler(side,slot).mon.max_hp,plan.start,plan.target));
+            if matches!(plan.kind,PostHpKind::ShellBell) {
+                let skip=crate::move_anim::general_animation_skipped_behind_substitute("General_HeldItemEffect",self.battler(side,slot).sub_hp>0);
+                if !skip {
+                    let mut anim=crate::move_anim::MoveAnim::from_label(firered_data::move_anims::MoveAnimsDb::shared(),"General_HeldItemEffect",side==Side::Player,side==Side::Player,self.turn).unwrap();
+                    anim.bind_double_participants(plan.actor,plan.actor,std::array::from_fn(|id|{let (side,slot)=battler_at(id);self.battler(side,slot).mon.species.clone()}));page.hp_anim=Some(anim);
+                }
+                page.phase=if page.hp_anim.is_some() {DoubleStrikePhase::PostHpAnimation} else {DoubleStrikePhase::PostHpCaptionRegister};
+            } else {page.phase=DoubleStrikePhase::PostHpBar;}
+            page.hp_effect=Some(plan);return;
+        }
+        page.post_messages=self.messages.split_off(before);page.post_cursor=0;page.post_resume=next;
+        page.post_visuals=vec![None;page.post_messages.len()];page.post_faints=vec![None;page.post_messages.len()];
+        for (position,id) in faints {let index=position.checked_sub(before).unwrap();assert!(index<page.post_faints.len());page.post_faints[index]=Some(id);}
+        for (position,visual) in self.status_visual_capture.take().unwrap().events {
+            let index=position.checked_sub(before).expect("visual belongs to current post-hit helper");
+            assert!(index<page.post_visuals.len());page.post_visuals[index]=Some(visual);
+            if visual.major {page.icon_holds[visual.battler]=Some(visual.old_icon);}
+        }
+        page.status_visual=None;page.status_anim=None;
+        page.phase=if page.post_messages.is_empty() {next} else {DoubleStrikePhase::PostMessageRegister};
+    }
+
+    fn update_live_strike(&mut self,dex:&Pokedex,input:&InputState)->bool {
+        if !self.live_strike.as_ref().is_some_and(|p|p.position==0) {return false;}
+        let mut page=self.live_strike.take().unwrap();
+        match page.phase {
+            DoubleStrikePhase::Text=>{
+                let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);
+                if done {
+                    if page.stat_boost.is_some() {
+                        let boost=page.stat_boost.as_mut().unwrap();
+                        let curl=boost.precommit&&boost.action.move_name=="DEFENSE_CURL";
+                        if curl {self.battler_mut(boost.action.side,boost.action.slot).defense_curl=true;}
+                        if boost.precommit && !boost.failed {
+                            let (stat,delta)=boost.changes[0];let a=&boost.action;self.apply_stage(a.side,a.slot,stat,delta);self.messages.pop().expect("single stat caption");boost.cursor=1;
+                            boost.caption=format!("{}'s {}\n{}rose!",self.prefixed_battler_name(a.side,a.slot),Self::boost_stat_label(stat),if delta==2 {"sharply "}else{""});
+                        }
+                        if boost.failed {page.anim=None;if curl {page.phase=DoubleStrikePhase::BoostCaptionRegister;}else{page.utility_failed_wait=32;page.phase=DoubleStrikePhase::UtilityFailurePause;}}
+                        else {let a=&boost.action;page.move_substitute=self.battler(a.side,a.slot).sub_hp>0;
+                            if page.move_substitute {page.swap_anim=Some(self.attack_substitute_swap(&page,true));page.phase=DoubleStrikePhase::AttackSubstituteOut;}
+                            else {page.phase=DoubleStrikePhase::UtilityAnimation;}}
+                    } else if let Some(mut utility)=page.ability_change.take() {
+                        let success=self.commit_ability_change(&mut utility,dex);page.ability_change=Some(utility);
+                        if success {
+                            let (a,_,_)=page.roles().unwrap();page.move_substitute=self.battler(a.side,a.slot).sub_hp>0;
+                            if page.move_substitute {page.swap_anim=Some(self.attack_substitute_swap(&page,true));page.phase=DoubleStrikePhase::AttackSubstituteOut;}
+                            else {page.phase=DoubleStrikePhase::UtilityAnimation;}
+                        } else {page.utility_failed_wait=32;page.anim=None;page.phase=DoubleStrikePhase::UtilityFailurePause;}
+                    } else {
+                    let chart=TypeChart::load();
+                    page.prepared=self.calculate_strike(dex,&chart,page.matched.take().unwrap());
+                    if let Some(hit)=page.prepared.as_ref() {
+                        page.move_substitute=self.battler(hit.action.side,hit.action.slot).sub_hp>0;
+                        if page.move_substitute {page.swap_anim=Some(self.attack_substitute_swap(&page,true));page.phase=DoubleStrikePhase::AttackSubstituteOut;}
+                        else {page.phase=DoubleStrikePhase::Animation;}
+                    }
+                    else {self.remove_front_message();page.phase=DoubleStrikePhase::AfterHit;}
+                    }
+                }
+            }
+            DoubleStrikePhase::AttackSubstituteOut|DoubleStrikePhase::AttackSubstituteBack=>{
+                let anim=page.swap_anim.as_mut().unwrap();anim.tick_shared(&mut self.rng);
+                if anim.is_done() {page.phase=if page.phase==DoubleStrikePhase::AttackSubstituteOut {DoubleStrikePhase::AttackSubstituteOutController} else {DoubleStrikePhase::AttackSubstituteBackController};}
+            }
+            DoubleStrikePhase::AttackSubstituteOutController=>{
+                let (action,_,_)=page.roles().unwrap();let actor=battler_index(action.side,action.slot);
+                let mut pictures=std::array::from_fn(|id|{let (side,slot)=battler_at(id);self.battler(side,slot).sub_hp>0});pictures[actor]=false;
+                if let Some(anim)=page.anim.as_mut() {anim.bind_substitute_pictures(pictures);}
+                page.swap_anim=None;page.phase=if page.ability_change.is_some() || page.stat_boost.is_some() {DoubleStrikePhase::UtilityAnimation} else {DoubleStrikePhase::Animation};
+            }
+            DoubleStrikePhase::AttackSubstituteBackController=>{
+                page.swap_anim=None;page.anim=None;page.phase=if page.stat_boost.is_some() {DoubleStrikePhase::UtilityAnimationController} else if page.ability_change.is_some() {DoubleStrikePhase::UtilityCaptionRegister} else {DoubleStrikePhase::AnimationController};
+            }
+            DoubleStrikePhase::UtilityAnimation=>{
+                let done=page.anim.as_mut().map_or(true,|anim|{anim.tick_shared(&mut self.rng);
+                    for event in anim.sfx_log.drain(..) {self.pending_sfx.push(crate::sfx::SfxRequest::panned(event.song as u16,event.pan.clamp(-64,63) as i8,crate::sfx::SfxSource::MoveAnim));}
+                    anim.is_done()});
+                if done {
+                    if page.move_substitute {page.swap_anim=Some(self.attack_substitute_swap(&page,false));page.phase=DoubleStrikePhase::AttackSubstituteBack;}
+                    else {page.phase=DoubleStrikePhase::UtilityAnimationController;}
+                }
+            }
+            DoubleStrikePhase::UtilityAnimationController=>{
+                page.anim=None;
+                if page.stat_boost.is_some() {
+                    let boost=page.stat_boost.as_ref().unwrap();let id=battler_index(boost.action.side,boost.action.slot);
+                    let mut anim=crate::move_anim::MoveAnim::from_label(firered_data::move_anims::MoveAnimsDb::shared(),"General_StatsChange",id&1==0,id&1==0,self.turn).expect("native stat-change animation");
+                    anim.bind_battle_animation_arg(boost.graphical_arg);anim.bind_battler_visibility(std::array::from_fn(|n|{let (side,slot)=battler_at(n);let b=self.battler(side,slot);b.mon.hp>0 && b.semi_move().is_none()}));
+                    anim.bind_double_participants(id,id,std::array::from_fn(|n|{let (side,slot)=battler_at(n);self.battler(side,slot).mon.species.clone()}));
+                    anim.bind_substitute_pictures(std::array::from_fn(|n|{let (side,slot)=battler_at(n);self.battler(side,slot).sub_hp>0}));
+                    page.anim=Some(anim);page.phase=DoubleStrikePhase::BoostGraphical;
+                } else {page.phase=DoubleStrikePhase::UtilityCaptionRegister;}
+            }
+            DoubleStrikePhase::BoostGraphical=>{
+                let anim=page.anim.as_mut().unwrap();anim.tick_shared(&mut self.rng);
+                for event in anim.sfx_log.drain(..) {self.pending_sfx.push(crate::sfx::SfxRequest::panned(event.song as u16,event.pan.clamp(-64,63) as i8,crate::sfx::SfxSource::MoveAnim));}
+                if anim.is_done() {page.phase=DoubleStrikePhase::BoostGraphicalController;}
+            }
+            DoubleStrikePhase::BoostGraphicalController=>{page.anim=None;page.phase=if page.stat_boost.as_ref().unwrap().precommit {DoubleStrikePhase::BoostCaptionRegister}else{DoubleStrikePhase::BoostApply};}
+            DoubleStrikePhase::BoostApply=>{
+                let boost=page.stat_boost.as_mut().unwrap();let a=&boost.action;
+                while boost.cursor<boost.changes.len() {
+                    let (stat,delta)=boost.changes[boost.cursor];boost.cursor+=1;
+                    if stage_of(&self.battler(a.side,a.slot).stages,stat)>=6 {continue;}
+                    self.apply_stage(a.side,a.slot,stat,delta);
+                    self.messages.pop().expect("stat change caption");
+                    let label=match stat {StatKind::Attack=>"ATTACK",StatKind::Defense=>"DEFENSE",StatKind::Speed=>"SPEED",StatKind::SpAtk=>"SP. ATK",StatKind::SpDef=>"SP. DEF",StatKind::Accuracy=>"ACCURACY",StatKind::Evasion=>"EVASION"};
+                    boost.caption=format!("{}'s {label}\nrose!",self.prefixed_battler_name(a.side,a.slot));page.phase=DoubleStrikePhase::BoostCaptionRegister;break;
+                }
+                if page.phase==DoubleStrikePhase::BoostApply {self.remove_front_message();page.phase=DoubleStrikePhase::ImmunityScan;}
+            }
+            DoubleStrikePhase::BoostCaptionRegister=>{
+                let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                page.printer=crate::game::BattleLearnPage::new_script_wait(&page.stat_boost.as_ref().unwrap().caption.replace(char::from(10),r"\n"),64,per);page.phase=DoubleStrikePhase::BoostCaptionWait;
+            }
+            DoubleStrikePhase::BoostCaptionWait=>{
+                let per=crate::game::text_speed_per_char(self.text_speed) as usize;let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);
+                if done || page.printer.script_wait_finished() {
+                    if page.stat_boost.as_ref().unwrap().failed || page.stat_boost.as_ref().unwrap().precommit {self.remove_front_message();page.phase=DoubleStrikePhase::ImmunityScan;}
+                    else {page.phase=DoubleStrikePhase::BoostApply;}
+                }
+            }
+            DoubleStrikePhase::UtilityFailurePause=>{page.utility_failed_wait-=1;if page.utility_failed_wait==0 {page.phase=if page.stat_boost.is_some() {DoubleStrikePhase::BoostCaptionRegister} else {DoubleStrikePhase::UtilityCaptionRegister};}}
+            DoubleStrikePhase::UtilityCaptionRegister=>{
+                self.remove_front_message();let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                page.printer=crate::game::BattleLearnPage::new_script_wait(&page.ability_change.as_ref().unwrap().caption.replace(char::from(10),r"\n"),64,per);page.phase=DoubleStrikePhase::UtilityCaptionWait;
+            }
+            DoubleStrikePhase::UtilityCaptionWait=>{
+                let per=crate::game::text_speed_per_char(self.text_speed) as usize;let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);
+                if done || page.printer.script_wait_finished() {page.phase=DoubleStrikePhase::ImmunityScan;}
+            }
+            DoubleStrikePhase::Animation=>{
+                let hit=page.prepared.as_ref().unwrap();
+                let actor=battler_index(hit.action.side,hit.action.slot);
+                let target=battler_index(hit.foe_side,hit.target_slot);
+                let cry_ids:[u16;4]=std::array::from_fn(|id|{let (side,slot)=battler_at(id);cry_id(&self.battler(side,slot).mon.species)});
+                let done=page.anim.as_mut().map_or(true,|anim| {
+                    anim.tick_shared(&mut self.rng);
+                    for event in anim.sfx_log.drain(..) {self.pending_sfx.push(crate::sfx::SfxRequest::panned(event.song as u16,event.pan.clamp(-64,63) as i8,crate::sfx::SfxSource::MoveAnim));}
+                    for cue in anim.cry_log.drain(..) {
+                        let id=match cue.side {1=>target,2=>actor^2,3=>target^2,_=>actor};
+                        self.pending_sfx.push(crate::sfx::SfxRequest::cry(cry_ids[id],cue.mode,if id&1==0 {-25} else {25}));
+                    }
+                    anim.is_done()
+                });
+                if done {
+                    if page.move_substitute {page.swap_anim=Some(self.attack_substitute_swap(&page,false));page.phase=DoubleStrikePhase::AttackSubstituteBack;}
+                    else {page.phase=DoubleStrikePhase::AnimationController;}
+                }
+            }
+            DoubleStrikePhase::AnimationController=>{
+                let hit=page.prepared.as_ref().unwrap();let defender=self.battler(hit.foe_side,hit.target_slot);
+                let effect=move_effect(&hit.mv);
+                let damage=if hit.mv.effect=="EFFECT_FALSE_SWIPE" {hit.dmg.min(u32::from(defender.mon.hp.saturating_sub(1)))} else {hit.dmg};
+                let mut target=if defender.sub_hp>0 {defender.mon.hp} else {defender.mon.hp.saturating_sub(damage as u16)};
+                if target==0 && (defender.endured && effect!=MoveEffect::HalfTargetHp || hit.focus_banded) {target=1;}
+                if defender.sub_hp>0 {
+                    let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                    page.printer=crate::game::BattleLearnPage::new_script_wait(&format!(r"The SUBSTITUTE took damage\nfor {}!\p",hit.def_name),1,per);
+                    page.phase=DoubleStrikePhase::SubstituteDamageCaption;
+                } else {page.hp_bar=Some(DoubleHpBar::new(defender.mon.max_hp,defender.mon.hp,target));page.phase=DoubleStrikePhase::Healthbar;}
+            }
+            DoubleStrikePhase::SubstituteDamageCaption=>{
+                let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);
+                if done || page.printer.script_wait_finished() {page.phase=DoubleStrikePhase::DataHp;}
+            }
+            DoubleStrikePhase::Healthbar=>{
+                if page.hp_bar.as_mut().unwrap().tick() {page.phase=DoubleStrikePhase::DataHp;}
+            }
+            DoubleStrikePhase::DataHp=>{
+                self.remove_front_message();
+                page.committed=Some(self.commit_strike_hp(page.prepared.take().unwrap()));
+                let committed=page.committed.as_mut().unwrap();
+                if committed.sub_hp.is_some() {
+                    committed.results.remove(0); // already printed by healthbarupdate's substitute branch
+                    let hit=&committed.prepared;
+                    if self.battler(hit.foe_side,hit.target_slot).sub_hp==0 {
+                        committed.results.remove(0);
+                        let caption=format!(r"{}'s\nSUBSTITUTE faded!\p",committed.prepared.def_name);
+                        let id=battler_index(hit.foe_side,hit.target_slot);
+                        let mut anim=crate::move_anim::MoveAnim::from_label(firered_data::move_anims::MoveAnimsDb::shared(),"General_SubstituteFade",id&1==0,id&1==0,self.turn).expect("native substitute fade");
+                        anim.bind_double_participants(id,id,std::array::from_fn(|n|{let (side,slot)=battler_at(n);self.battler(side,slot).mon.species.clone()}));
+                        let mut pictures=std::array::from_fn(|n|{let (side,slot)=battler_at(n);self.battler(side,slot).sub_hp>0});pictures[id]=true;anim.bind_substitute_pictures(pictures);
+                        page.swap_anim=Some(anim);
+                        page.sub_fade_caption=Some(caption);page.phase=DoubleStrikePhase::SubstituteFadeAnimation;
+                    } else {page.phase=DoubleStrikePhase::CriticalRegister;}
+                } else {page.phase=DoubleStrikePhase::CriticalRegister;}
+                self.refresh_move_info(dex);
+            }
+            DoubleStrikePhase::SubstituteFadeAnimation=>{
+                let anim=page.swap_anim.as_mut().unwrap();anim.tick_shared(&mut self.rng);
+                if anim.is_done() {page.phase=DoubleStrikePhase::SubstituteFadeController;}
+            }
+            DoubleStrikePhase::SubstituteFadeController=>{
+                page.swap_anim=None;let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                page.printer=crate::game::BattleLearnPage::new_script_wait(&page.sub_fade_caption.take().unwrap(),1,per);page.phase=DoubleStrikePhase::SubstituteFadeCaption;
+            }
+            DoubleStrikePhase::SubstituteFadeCaption=>{
+                let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);
+                if done || page.printer.script_wait_finished() {page.phase=DoubleStrikePhase::CriticalRegister;}
+            }
+            DoubleStrikePhase::CriticalRegister=>{
+                page.message_active=page.committed.as_ref().unwrap().prepared.critical;
+                if page.message_active {
+                    let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                    page.printer=crate::game::BattleLearnPage::new_script_wait("A critical hit!",64,per);
+                }
+                page.phase=DoubleStrikePhase::CriticalWait;
+            }
+            DoubleStrikePhase::CriticalWait=>{
+                let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                let done=if page.message_active {
+                    let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);done || page.printer.script_wait_finished()
+                } else {true};
+                if done {page.phase=DoubleStrikePhase::ResultRegister;}
+            }
+            DoubleStrikePhase::ResultRegister=>{
+                let results=&page.committed.as_ref().unwrap().results;
+                page.message_active=page.result_cursor<results.len();
+                if page.message_active {
+                    let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                    page.printer=crate::game::BattleLearnPage::new_script_wait(&results[page.result_cursor].replace(char::from(10),r"\n"),64,per);
+                }
+                page.phase=DoubleStrikePhase::ResultWait;
+            }
+            DoubleStrikePhase::ResultWait=>{
+                let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                let done=if page.message_active {
+                    let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);done || page.printer.script_wait_finished()
+                } else {true};
+                if done {
+                    page.result_cursor+=usize::from(page.message_active);
+                    page.phase=if page.result_cursor<page.committed.as_ref().unwrap().results.len() {DoubleStrikePhase::ResultRegister} else {DoubleStrikePhase::Effects};
+                }
+            }
+            DoubleStrikePhase::Effects=>{
+                let before=self.begin_live_post_stage();self.synchronize_capture=Some(Vec::new());
+                self.apply_hit_riders(dex,page.committed.as_ref().unwrap());
+                page.synchronize_target=self.synchronize_capture.take().unwrap();
+                self.finish_live_post_stage(&mut page,before,DoubleStrikePhase::UserHp);
+            }
+            DoubleStrikePhase::UserHp=>{
+                let before=self.begin_live_post_stage();self.apply_hit_user_hp(page.committed.as_ref().unwrap());
+                self.finish_live_post_stage(&mut page,before,DoubleStrikePhase::Faint);
+            }
+            DoubleStrikePhase::Faint=>{
+                let before=self.begin_live_post_stage();self.announce_hit_faint(page.committed.as_ref().unwrap());
+                self.finish_live_post_stage(&mut page,before,DoubleStrikePhase::SynchronizeTarget);
+            }
+            DoubleStrikePhase::SynchronizeTarget|DoubleStrikePhase::SynchronizeAttacker=>{
+                let target=page.phase==DoubleStrikePhase::SynchronizeTarget;let before=self.begin_live_post_stage();
+                let requests=if target {&mut page.synchronize_target} else {&mut page.synchronize_attacker};
+                if !requests.is_empty() {
+                    let r=requests.remove(0);self.synchronize_reflect(dex,r.from_contact,r.victim_side,r.victim_slot,r.source_side,r.source_slot,&r.status);
+                }
+                let next=if !requests.is_empty() {page.phase} else if target {DoubleStrikePhase::Contact} else {DoubleStrikePhase::AttackerItem};
+                self.finish_live_post_stage(&mut page,before,next);
+            }
+            DoubleStrikePhase::Contact=>{
+                let before=self.begin_live_post_stage();self.synchronize_capture=Some(Vec::new());
+                self.apply_hit_contact(dex,page.committed.as_ref().unwrap());
+                page.synchronize_attacker=self.synchronize_capture.take().unwrap();
+                self.finish_live_post_stage(&mut page,before,DoubleStrikePhase::ImmunityScan);
+            }
+            DoubleStrikePhase::ImmunityScan=>{
+                if let Some(cure)=self.next_immunity_cure() {
+                    let (side,slot)=battler_at(cure.battler);page.icon_holds[cure.battler]=Some(box_status(self.battler(side,slot)));
+                    self.apply_immunity_cure(cure);page.immunity=Some(cure);page.phase=DoubleStrikePhase::ImmunityDataController;
+                } else {page.phase=if page.ability_change.is_some() || page.stat_boost.is_some() {DoubleStrikePhase::AfterHit} else {DoubleStrikePhase::SynchronizeAttacker};}
+            }
+            DoubleStrikePhase::ImmunityDataController=>{self.write_immunity_status(page.immunity.unwrap());page.phase=DoubleStrikePhase::ImmunityCaptionRegister;}
+            DoubleStrikePhase::ImmunityCaptionRegister=>{
+                let cure=page.immunity.unwrap();let (side,slot)=battler_at(cure.battler);
+                let caption=format!("{}'s {}\ncured its {} problem!",self.prefixed_battler_name(side,slot),cure.ability.replace('_'," "),cure.reason);
+                let per=crate::game::text_speed_per_char(self.text_speed) as usize;page.printer=crate::game::BattleLearnPage::new_script_wait(&caption.replace(char::from(10),r"\n"),64,per);page.phase=DoubleStrikePhase::ImmunityCaptionWait;
+            }
+            DoubleStrikePhase::ImmunityCaptionWait=>{
+                let per=crate::game::text_speed_per_char(self.text_speed) as usize;let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);
+                if done || page.printer.script_wait_finished() {page.phase=DoubleStrikePhase::ImmunityIcon;}
+            }
+            DoubleStrikePhase::ImmunityIcon=>{page.icon_holds[page.immunity.unwrap().battler]=None;page.phase=DoubleStrikePhase::ImmunityIconController;}
+            DoubleStrikePhase::ImmunityIconController=>{page.immunity=None;page.phase=DoubleStrikePhase::ImmunityScan;}
+            DoubleStrikePhase::AttackerItem=>{
+                let before=self.begin_live_post_stage();self.apply_hit_attacker_item(page.committed.as_ref().unwrap(),&mut page.bell_record);
+                self.finish_live_post_stage(&mut page,before,DoubleStrikePhase::Tail);
+            }
+            DoubleStrikePhase::Tail=>{
+                let before=self.begin_live_post_stage();self.apply_hit_tail(page.committed.as_ref().unwrap());
+                self.finish_live_post_stage(&mut page,before,DoubleStrikePhase::FaintRegistration);
+            }
+            DoubleStrikePhase::FaintRegistration=>{
+                self.faint_pass(dex);self.refresh_move_info(dex);page.phase=DoubleStrikePhase::AfterHit;
+            }
+            DoubleStrikePhase::PostMessageRegister=>{
+                if let Some(id)=page.post_faints[page.post_cursor].take() {
+                    let (side,slot)=battler_at(id);let (coords,_)=firered_data::battle_bg::mon_coords(&self.battler(side,slot).mon.species);
+                    let center=if slot==0 {80} else {88};
+                    page.faint_visual=Some(FaintVisual {converted:false,battler:id,player:side==Side::Player,center_y:center+i32::from(coords.back_y),offset:0,rows:8-i32::from(coords.front_y)/8,delay:1,initialized:false});
+                    page.phase=DoubleStrikePhase::FaintCry;
+                } else if let Some(visual)=page.post_visuals[page.post_cursor].take() {
+                    if visual.major {page.icon_holds[visual.battler]=Some(visual.old_icon);}
+                    page.status_visual=Some(visual);
+                    let (side,slot)=battler_at(visual.battler);let host=self.battler(side,slot);
+                    if host.sub_hp==0 && host.semi_move().is_none() {
+                        let mut anim=crate::move_anim::MoveAnim::from_label(firered_data::move_anims::MoveAnimsDb::shared(),visual.label,side==Side::Player,side==Side::Player,self.turn).expect("original status animation label");
+                        anim.bind_double_participants(visual.battler,visual.battler,std::array::from_fn(|id|{let (side,slot)=battler_at(id);self.battler(side,slot).mon.species.clone()}));
+                        page.status_anim=Some(anim);page.phase=DoubleStrikePhase::StatusAnimation;
+                    }
+                    // A denied statusanimation command advances straight to the
+                    // following print command on its next script callback.
+                } else {
+                    let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                    page.printer=crate::game::BattleLearnPage::new_script_wait(&page.post_messages[page.post_cursor].replace(char::from(10),r"\n"),64,per);
+                    page.message_active=true;page.phase=DoubleStrikePhase::PostMessageWait;
+                }
+            }
+            DoubleStrikePhase::StatusAnimation=>{
+                let anim=page.status_anim.as_mut().unwrap();anim.tick_shared(&mut self.rng);
+                for event in anim.sfx_log.drain(..) {self.pending_sfx.push(crate::sfx::SfxRequest::panned(event.song as u16,event.pan.clamp(-64,63) as i8,crate::sfx::SfxSource::MoveAnim));}
+                if anim.is_done() {page.phase=DoubleStrikePhase::StatusAnimationController;}
+            }
+            DoubleStrikePhase::StatusAnimationController=>{page.status_anim=None;page.phase=DoubleStrikePhase::PostMessageRegister;}
+            DoubleStrikePhase::PostMessageWait=>{
+                let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);
+                if done || page.printer.script_wait_finished() {
+                    if page.status_visual.is_some_and(|visual|visual.major) {page.phase=DoubleStrikePhase::StatusIcon;}
+                    else {
+                        page.status_visual=None;page.post_cursor+=1;
+                        page.phase=if page.post_cursor<page.post_messages.len() {DoubleStrikePhase::PostMessageRegister} else {page.post_resume};
+                    }
+                }
+            }
+            DoubleStrikePhase::StatusIcon=>{
+                let visual=page.status_visual.unwrap();page.icon_holds[visual.battler]=None;page.phase=DoubleStrikePhase::StatusIconController;
+            }
+            DoubleStrikePhase::StatusIconController=>{
+                page.status_visual=None;page.post_cursor+=1;
+                page.phase=if page.post_cursor<page.post_messages.len() {DoubleStrikePhase::PostMessageRegister} else {page.post_resume};
+            }
+            DoubleStrikePhase::PostHpAnimation=>{
+                let anim=page.hp_anim.as_mut().unwrap();anim.tick_shared(&mut self.rng);
+                for event in anim.sfx_log.drain(..) {self.pending_sfx.push(crate::sfx::SfxRequest::panned(event.song as u16,event.pan.clamp(-64,63) as i8,crate::sfx::SfxSource::MoveAnim));}
+                if anim.is_done() {page.phase=DoubleStrikePhase::PostHpAnimationController;}
+            }
+            DoubleStrikePhase::PostHpAnimationController=>{page.hp_anim=None;page.phase=DoubleStrikePhase::PostHpCaptionRegister;}
+            DoubleStrikePhase::PostHpCaptionRegister=>{
+                let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                page.printer=crate::game::BattleLearnPage::new_script_wait(&page.hp_effect.as_ref().unwrap().caption.as_ref().unwrap().replace(char::from(10),r"\n"),64,per);
+                page.phase=DoubleStrikePhase::PostHpCaptionWait;
+            }
+            DoubleStrikePhase::PostHpCaptionWait=>{
+                let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);
+                if done || page.printer.script_wait_finished() {page.phase=DoubleStrikePhase::PostHpBar;}
+            }
+            DoubleStrikePhase::PostHpBar=>{if page.post_hp_bar.as_mut().unwrap().tick() {page.phase=DoubleStrikePhase::PostHpData;}}
+            DoubleStrikePhase::PostHpData=>{
+                let plan=page.hp_effect.take().unwrap();let (side,slot)=battler_at(plan.actor);
+                assert_eq!(self.battler(side,slot).mon.hp,plan.start,"pending HP command owns the unchanged endpoint");
+                let before=self.begin_live_post_stage();self.post_hp_capture=None;
+                match plan.kind {
+                    PostHpKind::User {action,target_side,target_slot,mv,dealt}=>self.user_hp_before_target_faint(&action,target_side,target_slot,&mv,dealt),
+                    PostHpKind::RoughSkin {action,target_side,target_slot,actor_name,def_name}=>self.commit_rough_skin_hp(&action,target_side,target_slot,&actor_name,&def_name),
+                    PostHpKind::ShellBell=>{self.battler_mut(side,slot).mon.hp=plan.target;page.bell_record=0;}
+                }
+                assert_eq!(self.battler(side,slot).mon.hp,plan.target);
+                self.finish_live_post_stage(&mut page,before,DoubleStrikePhase::PostHpReturn);
+            }
+            DoubleStrikePhase::PostHpReturn=>{page.post_hp_bar=None;page.phase=page.hp_resume;}
+            DoubleStrikePhase::FaintCry=>{
+                let id=page.faint_visual.as_ref().unwrap().battler;let (side,slot)=battler_at(id);
+                self.pending_sfx.push(crate::sfx::SfxRequest::cry(cry_id(&self.battler(side,slot).mon.species),firered_data::cries::CryMode::Faint,if side==Side::Player {-25} else {25}));
+                page.faint_pause=64;page.phase=DoubleStrikePhase::FaintPause;
+            }
+            DoubleStrikePhase::FaintPause=>{page.faint_pause-=1;if page.faint_pause==0 {page.phase=DoubleStrikePhase::FaintStart;}}
+            DoubleStrikePhase::FaintStart=>{
+                let id=page.faint_visual.as_ref().unwrap().battler;let (side,slot)=battler_at(id);
+                if self.battler(side,slot).sub_hp>0 {
+                    let mut anim=crate::move_anim::MoveAnim::from_label(firered_data::move_anims::MoveAnimsDb::shared(),"Special_SubstituteToMon",side==Side::Player,side==Side::Player,self.turn).expect("native substitute swap script");
+                    anim.bind_double_participants(id,id,std::array::from_fn(|n|{let (s,i)=battler_at(n);self.battler(s,i).mon.species.clone()}));
+                    anim.bind_substitute_pictures(std::array::from_fn(|n|{let (s,i)=battler_at(n);self.shown_substitute(s,i,None)}));
+                    page.faint_anim=Some(anim);page.phase=DoubleStrikePhase::FaintSwap;
+                } else {page.phase=DoubleStrikePhase::FaintSwapController;}
+            }
+            DoubleStrikePhase::FaintSwap=>{
+                let anim=page.faint_anim.as_mut().unwrap();anim.tick_shared(&mut self.rng);
+                if anim.is_done() {page.phase=DoubleStrikePhase::FaintSwapController;}
+            }
+            DoubleStrikePhase::FaintSwapController=>{
+                let v=page.faint_visual.as_mut().unwrap();v.converted=true;page.faint_anim=None;
+                self.pending_sfx.push(crate::sfx::SfxRequest::panned(firered_data::sfx::SE_FAINT,if v.player {-64} else {63},crate::sfx::SfxSource::Battle));page.phase=DoubleStrikePhase::FaintSlide;
+            }
+            DoubleStrikePhase::FaintSlide=>{if page.faint_visual.as_mut().unwrap().tick() {page.phase=DoubleStrikePhase::FaintController;}}
+            DoubleStrikePhase::FaintController=>{self.faint_hidden[page.faint_visual.as_ref().unwrap().battler]=true;page.phase=DoubleStrikePhase::FaintClear;}
+            DoubleStrikePhase::FaintClear=>{
+                let (side,slot)=battler_at(page.faint_visual.as_ref().unwrap().battler);self.clear_fainted_battler(dex,side,slot);
+                let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                page.printer=crate::game::BattleLearnPage::new_script_wait(&self.faint_caption(side,slot),1,per);page.phase=DoubleStrikePhase::FaintCaption;
+            }
+            DoubleStrikePhase::FaintCaption=>{
+                let per=crate::game::text_speed_per_char(self.text_speed) as usize;let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);
+                if done || page.printer.script_wait_finished() {page.printer=crate::game::BattleLearnPage::new_script_wait("",1,per);page.phase=DoubleStrikePhase::FaintEmpty;}
+            }
+            DoubleStrikePhase::FaintEmpty=>{
+                let per=crate::game::text_speed_per_char(self.text_speed) as usize;let (done,audio)=page.printer.update(per,input,&mut page.se_left);self.pending_sfx.extend(audio);
+                if done || page.printer.script_wait_finished() {
+                    let (side,slot)=battler_at(page.faint_visual.as_ref().unwrap().battler);
+                    // tryfaintmon's movie returns to moveend. GiveExp belongs to
+                    // HandleFaintedMonActions after contact/item effects, not here.
+                    if side==Side::Player {self.store_battler(slot);}
+                    page.phase=DoubleStrikePhase::FaintReturn;
+                }
+            }
+            DoubleStrikePhase::FaintReturn=>{
+                page.faint_visual=None;page.post_cursor+=1;
+                page.phase=if page.post_cursor<page.post_messages.len() {DoubleStrikePhase::PostMessageRegister} else {page.post_resume};
+            }
+            DoubleStrikePhase::AfterHit=>{self.continue_messages();return true;}
+        }
+        self.live_strike=Some(page);true
+    }
+
+    fn start_front_focus_event(&mut self) -> bool {
+        if self.phase != DPhase::Resolve || self.focus_page.is_some() { return false; }
+        let Some((_, side, slot)) = self.focus_events.iter().find(|(position, _, _)| *position == 0).copied() else { return false; };
+        let player = side == Side::Player;
+        let mut anim = crate::move_anim::MoveAnim::from_label(
+            firered_data::move_anims::MoveAnimsDb::shared(),
+            "General_FocusPunchSetUp", player, player, 0,
+        ).expect("native Focus Punch setup animation must be present");
+        anim.bind_double_participants(battler_index(side,slot), battler_index(side,slot), std::array::from_fn(|id| {let (side,slot)=battler_at(id);self.battler(side,slot).mon.species.clone()}));
+        anim.species = [self.player[slot].mon.species.clone(), self.enemy[slot].mon.species.clone()];
+        let per = crate::game::text_speed_per_char(self.text_speed) as usize;
+        self.focus_page = Some(FocusSetupPage {
+            side, slot, text: self.messages[0].clone(), phase: FocusSetupPhase::Clear,
+            printer: crate::game::BattleLearnPage::new_script_wait("", 1, per), anim, se_left: 0,
+            skip_animation: crate::move_anim::general_animation_skipped_behind_substitute(
+                "General_FocusPunchSetUp", self.battler(side, slot).sub_hp > 0,
+            ),
+        });
+        self.bounce_t = None;
+        true
+    }
+
+    fn update_focus_page(&mut self, input: &InputState) -> bool {
+        let Some(page) = &mut self.focus_page else { return false; };
+        let per = crate::game::text_speed_per_char(self.text_speed) as usize;
+        let done = match page.phase {
+            FocusSetupPhase::Clear => {
+                let (done, audio) = page.printer.update(per, input, &mut page.se_left);
+                self.pending_sfx.extend(audio);
+                if done {
+                    // TryHandleLaunchBattleTableAnimation bypasses this table
+                    // animation behind Substitute, but still prints the page.
+                    page.phase = if page.skip_animation { FocusSetupPhase::RegisterText } else { FocusSetupPhase::Animation };
+                }
+                false
+            }
+            FocusSetupPhase::Animation => {
+                page.anim.tick_shared(&mut self.rng);
+                if page.anim.is_done() { page.phase = FocusSetupPhase::AnimationController; }
+                for event in page.anim.sfx_log.drain(..) {
+                    self.pending_sfx.push(crate::sfx::SfxRequest::panned(
+                        event.song as u16, event.pan.clamp(-64, 63) as i8, crate::sfx::SfxSource::Battle,
+                    ));
+                }
+                false
+            }
+            FocusSetupPhase::AnimationController => { page.phase = FocusSetupPhase::RegisterText; false }
+            FocusSetupPhase::RegisterText => {
+                page.printer = crate::game::BattleLearnPage::new_script_wait(&page.text.replace('\n', "\\n"), 64, per);
+                page.phase = FocusSetupPhase::Text;
+                false
+            }
+            FocusSetupPhase::Text => {
+                let (done, audio) = page.printer.update(per, input, &mut page.se_left);
+                self.pending_sfx.extend(audio);
+                if done { page.phase = FocusSetupPhase::CallbackPop; }
+                false
+            }
+            FocusSetupPhase::CallbackPop => { page.phase = FocusSetupPhase::Scan; false }
+            FocusSetupPhase::Scan => {
+                if self.focus_events.len() == 1 && self.messages.len() == 1 {
+                    // The final scan installs RunTurnActionsFunctions; its
+                    // first action runs on the following gBattleMainFunc call.
+                    page.phase = FocusSetupPhase::Actions;
+                    false
+                } else { true }
+            }
+            FocusSetupPhase::Actions => true,
+        };
+        if done { self.remove_front_message(); self.continue_messages(); }
+        true
+    }
+
+    fn focus_anim(&self) -> Option<(&FocusSetupPage, &crate::move_anim::MoveAnim<'static>)> {
+        self.focus_page.as_ref().filter(|page| page.phase == FocusSetupPhase::Animation).map(|page| (page, &page.anim))
+    }
+
+    pub(crate) fn debug_strike_controller(&self)->Option<serde_json::Value> {
+        self.live_strike.as_ref().map(|page| {
+            let ids=page.roles();
+            serde_json::json!({"phase":format!("{:?}",page.phase),"position":page.position,
+                "attacker":ids.map(|(a,_,_)|battler_index(a.side,a.slot)),"target":ids.map(|(_,side,slot)|battler_index(side,slot)),
+                "stat_boost":page.stat_boost.as_ref().map(|u|serde_json::json!({"move":u.action.move_name,"cursor":u.cursor,"graphical_arg":u.graphical_arg,"minimized":self.battler(u.action.side,u.action.slot).minimized,"obeyed":self.current_move_obeyed,"failed":u.failed,"precommit":u.precommit,"stages":format!("{:?}",self.battler(u.action.side,u.action.slot).stages)})),"immunity":page.immunity.map(|c|serde_json::json!({"battler":c.battler,"ability":c.ability,"reason":c.reason})),"utility":page.ability_change.as_ref().map(|u|u.action.move_name.clone()),"party_statuses":self.player_party.iter().map(|m|format!("{:?}",m.status)).collect::<Vec<_>>(),
+                "damage":page.prepared.as_ref().map(|h|h.dmg).or_else(||page.committed.as_ref().map(|c|c.prepared.dmg)),
+                "caption":page.printer.lines(),"visible_caption":page.printer.visible_lines(),"text_scroll":({let (top,pixels,moving)=page.printer.scroll_view();serde_json::json!({"top":top,"pixels":pixels,"moving":moving})}),"revealed":page.printer.revealed(),"typed":page.printer.typed(),"waiting":page.printer.waiting(),
+                "result_cursor":page.result_cursor,"message_active":page.message_active,
+                "post_resume":format!("{:?}",page.post_resume),"post_cursor":page.post_cursor,
+                "faint":page.faint_visual.as_ref().map(|v|serde_json::json!({"battler":v.battler,"converted":v.converted,"offset":v.offset,"rows":v.rows,"pause":page.faint_pause,"hidden":self.faint_hidden[v.battler]})),
+                "fainted_foes":self.fainted_foes.len(),"experience":self.player_party.iter().map(|p|p.exp).collect::<Vec<_>>(),
+                "picture_alpha":page.swap_anim.as_ref().map(|a|(0..4).map(|id|a.drawn_picture_alpha(id)).collect::<Vec<_>>()),
+                "substitute_hp":(0..4).map(|id|{let (side,slot)=battler_at(id);self.battler(side,slot).sub_hp}).collect::<Vec<_>>(),
+                "substitute_pictures":(0..4).map(|id|{let (side,slot)=battler_at(id);self.shown_substitute(side,slot,page.swap_anim.as_ref().or(page.faint_anim.as_ref()).or_else(||if matches!(page.phase,DoubleStrikePhase::Animation|DoubleStrikePhase::UtilityAnimation|DoubleStrikePhase::BoostGraphical) {page.anim.as_ref()} else {None}))}).collect::<Vec<_>>(),
+                "hp_effect":page.hp_effect.as_ref().map(|p|serde_json::json!({"actor":p.actor,"start":p.start,"target":p.target,"caption_before":p.caption.is_some()})),
+                "post_healthbar":page.post_hp_bar.as_ref().map(|bar|serde_json::json!({"shown":bar.shown,"target":bar.target,"pixels":bar.pixels(),"current":bar.current})),
+                "status_visual":page.status_visual.map(|v|serde_json::json!({"battler":v.battler,"label":v.label,"major":v.major})),
+                "visible_statuses":(0..4).map(|id|{let (side,slot)=battler_at(id);format!("{:?}",self.shown_box_status(side,slot))}).collect::<Vec<_>>(),
+                "synchronize_pending":[page.synchronize_target.len(),page.synchronize_attacker.len()],
+                "statuses":[format!("{:?}",self.player[0].status),format!("{:?}",self.enemy[0].status),format!("{:?}",self.player[1].status),format!("{:?}",self.enemy[1].status)],
+                "healthbar":page.hp_bar.as_ref().map(|bar|serde_json::json!({"shown":bar.shown,"target":bar.target,"pixels":bar.pixels(),"current":bar.current}))})
+        })
+    }
+
+    pub(crate) fn debug_animation(&self)->Option<serde_json::Value> {
+        let active=if let Some((page,anim))=self.focus_anim() {Some((page.side,page.slot,anim))}
+            else {self.initial_entry_page.as_ref().filter(|p|matches!(p.phase,InitialEntryPagePhase::AnimationBefore|InitialEntryPagePhase::AnimationAfter))
+                .and_then(|p|p.anim.as_ref().map(|a|(p.side,p.slot,a)))};
+        let active=active.or_else(||self.live_strike.as_ref().filter(|p|p.position==0 && matches!(p.phase,DoubleStrikePhase::Animation|DoubleStrikePhase::UtilityAnimation|DoubleStrikePhase::BoostGraphical))
+            .and_then(|p|p.anim.as_ref().map(|a|{let (action,_,_)=p.roles().unwrap();(action.side,action.slot,a)})));
+        let active=active.or_else(||self.live_status_anim().map(|(id,anim)|{let (side,slot)=battler_at(id);(side,slot,anim)}));
+        let active=active.or_else(||self.live_strike.as_ref().filter(|p|matches!(p.phase,DoubleStrikePhase::AttackSubstituteOut|DoubleStrikePhase::AttackSubstituteOutController|DoubleStrikePhase::AttackSubstituteBack|DoubleStrikePhase::AttackSubstituteBackController|DoubleStrikePhase::SubstituteFadeAnimation|DoubleStrikePhase::SubstituteFadeController))
+            .and_then(|p|p.swap_anim.as_ref().map(|a|{if p.ability_change.is_some() || p.stat_boost.is_some() || p.prepared.is_some() {let (action,_,_)=p.roles().unwrap();(action.side,action.slot,a)} else {let h=&p.committed.as_ref().unwrap().prepared;(h.foe_side,h.target_slot,a)}})));
+        let active=active.or_else(||self.live_strike.as_ref().filter(|p|matches!(p.phase,DoubleStrikePhase::FaintSwap|DoubleStrikePhase::FaintSwapController))
+            .and_then(|p|p.faint_anim.as_ref().map(|a|{let (side,slot)=battler_at(p.faint_visual.as_ref().unwrap().battler);(side,slot,a)})));
+        let active=active.or_else(||self.live_strike.as_ref().filter(|p|matches!(p.phase,DoubleStrikePhase::PostHpAnimation|DoubleStrikePhase::PostHpAnimationController))
+            .and_then(|p|p.hp_anim.as_ref().map(|a|{let (side,slot)=battler_at(p.hp_effect.as_ref().unwrap().actor);(side,slot,a)})));
+        active.map(|(side,slot,anim)| {
+            let attacker=anim.anchor(crate::move_anim::ANIM_ATTACKER);
+            let target=anim.anchor(crate::move_anim::ANIM_TARGET);
+            serde_json::json!({"label":anim.script_label(),"frame":anim.frame,"background":anim.bg_state(),"bg_scroll":anim.drawn_bg_scroll_state(),"minimize":anim.drawn_minimize().map(|m|serde_json::json!({"actor":m.actor,"matrix":m.matrix,"phase":m.phase,"counter":m.counter,"cycles":m.cycles,"clones":m.clones.iter().map(|c|serde_json::json!({"matrix":c.matrix,"offset":c.offset,"subpriority":c.subpriority,"remaining":c.remaining,"serial":c.serial})).collect::<Vec<_>>()})),"stat_mask":anim.drawn_stat_change().map(|m|serde_json::json!({"actor":m.actor,"partner":m.higher_partner,"down":m.down,"stat":m.stat,"sharp":m.sharp,"enabled":m.enabled,"scroll":m.scroll,"alpha":m.alpha})),
+                "actor_side":if side==Side::Player {"player"} else {"enemy"},"actor_slot":slot,
+                "attacker":[attacker.coord_x(),attacker.coord_y()],"target":[target.coord_x(),target.coord_y()],
+                "pair":[[anim.battlers[slot*2].x,anim.battlers[slot*2].y],[anim.battlers[slot*2+1].x,anim.battlers[slot*2+1].y]],"battlers":anim.battlers.map(|b|[b.x,b.y]),
+                "mon_bg":anim.drawn_mon_bg_copies().map(|c|serde_json::json!({"id":c.id,"bank":c.bank,"pos":[c.x,c.y],"hidden":anim.battler_hidden(c.id)})).collect::<Vec<_>>(),
+                "role_play_silhouette":anim.drawn_role_play().map(|p|serde_json::json!({"species":p.species,"back":p.back,"pos":[p.x,p.y],"alpha":p.alpha,"matrix":[p.x_scale,p.y_scale],"double":p.double_size,"priority":p.priority})),
+                "skill_swap_orbs":anim.sprites().iter().filter(|s|s.template=="sSkillSwapOrbSpriteTemplate").map(|s| {
+                    let (dx,dy)=crate::move_anim::MoveAnim::offset(s);
+                    serde_json::json!({"side":s.side,"age":s.age,
+                        "pos":[anim.anchor(s.side).coord_x()+s.x as i32+dx,anim.pic_offset_y_side(s.side)+s.y as i32+dy],
+                        "affine":s.affine.as_ref().map(|a|[a.anim_num as i32,a.x_scale,a.y_scale,a.rotation])})
+                }).collect::<Vec<_>>()})
+        })
+    }
+
     /// One frame of menu/resolution input. Returns false when the session
     /// is Done and the game layer should close it out.
     pub fn update_ui(&mut self, dex: &Pokedex, chart: &TypeChart, input: &InputState) -> bool {
+        if self.update_required_party(dex,input) {return true;}
+        if let Some(flute) = &mut self.flute_script {
+            let (done, audio) = flute.update(self.text_speed, input);
+            self.pending_sfx.extend(audio);
+            if let Some(text) = self.messages.first_mut() { *text = flute.text().to_string(); }
+            if done {
+                self.flute_script = None;
+                self.remove_front_message();
+                self.continue_messages();
+            }
+            return true;
+        }
+
+        if self.update_live_strike(dex,input) {return true;}
+        if self.start_front_focus_event() { return true; }
+        if self.update_focus_page(input) { return true; }
+        self.start_front_learn_event();
+        if self.move_learn.is_some() {return true;}
+        if let Some(up_box)=&mut self.level_box {
+            up_box.t=up_box.t.saturating_add(1);
+            if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {self.page();}
+            return true;
+        }
+        if let Some(page)=&mut self.learn_page {
+            let per=match self.text_speed {0=>8,2=>1,_=>4};
+            let (done,audio)=page.update(per,input,&mut self.learn_se_left);
+            self.pending_sfx.extend(audio);
+            if done {
+                let learned=self.learn_events.iter().any(|(p,e)|*p==0 && matches!(e,LearnEvent::Text {learned:true,..}));
+                if learned {
+                    if let Some(index)=self.learned_recipient.take() {
+                        if let Some(slot)=self.slot_party_index.iter().position(|i|*i==index) {
+                            let battler=&mut self.player[slot];
+                            if battler.choiced.as_ref().is_some_and(|name|!battler.mon.moves.iter().any(|m|&m.0==name)) {
+                                battler.choiced=None;
+                            }
+                        }
+                    }
+                }
+                self.page();
+            }
+            return true;
+        }
         // The four boxes only start walking in once the send-out's lines are
         // through (the ROM's StartHealthboxSlideIn runs behind them).
         if !matches!(self.phase, DPhase::Intro) {
@@ -8402,21 +13646,19 @@ impl DoubleBattle {
                     if self.intro_page >= self.intro_pages {
                         // The send-out's own lines leave the queue (the last
                         // one stays in the box while the four boxes walk in);
-                        // anything an entry ability queued behind them stays
-                        // for the first turn's pages.
+                        // entry ability pages then own their separate stage
+                        // before action selection is allowed.
                         self.intro_last = self
                             .messages
                             .get(self.intro_pages.saturating_sub(1))
                             .cloned();
                         self.messages.drain(0..self.intro_pages.min(self.messages.len()));
-                        self.phase = DPhase::Choose { slot: 0 };
-                        // The action menu is up: the first battler's bounce
-                        // starts with it (HandleInputChooseAction).
-                        self.bounce_t = Some(0);
+                        self.begin_initial_entry();
                     }
                 }
                 true
             }
+            DPhase::Entry => { self.update_initial_entry(dex,input); true }
             DPhase::Done => {
                 if a || b {
                     return false;
@@ -8430,6 +13672,21 @@ impl DoubleBattle {
                 true
             }
             DPhase::Choose { slot } => {
+                if let Some(page)=&mut self.move_selection_page {
+                    let per=crate::game::text_speed_per_char(self.text_speed) as usize;
+                    let (done,audio)=page.printer.update(per,input,&mut page.se_left);
+                    self.pending_sfx.extend(audio);
+                    if done {
+                        let page=self.move_selection_page.take().unwrap();
+                        if let Some(action)=page.struggle {
+                            self.pending[slot]=Some(action);self.after_action(dex,chart,slot);
+                        } else {self.action_list=false;}
+                    }
+                    return true;
+                }
+                if let Some(action)=self.player[slot].forced_action().cloned() {
+                    self.pending[slot]=Some(action);self.after_action(dex,chart,slot);return true;
+                }
                 let moves = self.player[slot].mon.moves.clone();
                 // The refusal line ("No! There's no running…") lives in the box
                 // until the next input, like the ROM's printed message.
@@ -8539,7 +13796,12 @@ impl DoubleBattle {
                     self.bag_state = Some(state);
                     match action {
                         crate::battle::BattleBagAction::Use(name) => {
-                            self.use_battle_item(dex, slot, &name)
+                            self.use_battle_item(dex, slot, &name);
+                            if name == "POKE_FLUTE" && self.used_item.as_deref() == Some(&name) {
+                                self.bag_state = None;
+                                self.used_item = None;
+                                self.commit_item_action(dex, chart, slot, &name);
+                            }
                         }
                         crate::battle::BattleBagAction::Close => {
                             // Closing the bag: an item used inside it already
@@ -8576,6 +13838,8 @@ impl DoubleBattle {
                                     Some(format!("{name} has no energy\nleft to battle!"));
                             } else if self.cursor < 2 {
                                 self.bench_msg = Some(format!("{name} is already\nin battle!"));
+                            } else if mon.is_egg {
+                                self.bench_msg = Some("An EGG can't battle!".into());
                             } else if self.pending[1 - slot]
                                 .as_ref()
                                 .is_some_and(|p| p.is_switch && p.target == idx)
@@ -8596,6 +13860,13 @@ impl DoubleBattle {
                     return true;
                 }
                 if self.action_list {
+                    // HandleInputChooseAction: START is below A/B/D-pad.
+                    // SwapHpBarsWithHpText only toggles ready player boxes.
+                    let directional=[GbButton::Left,GbButton::Right,GbButton::Up,GbButton::Down].iter().any(|k|input.is_just_pressed(*k));
+                    if !a && !b && !directional && input.is_just_pressed(GbButton::Start) {
+                        for slot in 0..2 {if self.box_slide_dx(slot*2,false)==0 {self.hp_numbers_no_bars[slot]=!self.hp_numbers_no_bars[slot];}}
+                        return true;
+                    }
                     // FIGHT / BAG / POKéMON / RUN — the ROM's 2x2 grid.
                     // HandleInputChooseAction walks it by toggling the cursor's
                     // bit 0 (the column) on LEFT/RIGHT and bit 2 (the row) on
@@ -8627,8 +13898,13 @@ impl DoubleBattle {
                     if a {
                         match self.cursor {
                             0 => {
-                                self.action_list = false;
-                                self.cursor = 0;
+                                if self.all_moves_unusable(dex,Side::Player,slot) {
+                                    let text=format!("{} has no\nmoves left!",self.player[slot].mon.display_name());
+                                    let struggle=Some(self.struggle_action(Side::Player,slot));
+                                    self.move_selection_page=Some(MoveSelectionPage::new(text,struggle,self.text_speed));
+                                } else if let Some((name,_))=self.player[slot].encored.clone() {
+                                    self.choose_action(dex,chart,slot,&name,0);
+                                } else {self.action_list = false;self.cursor = 0;}
                             }
                             // BAG: `PlayerHandleChooseItem` hands the action
                             // off to the bag menu (battle_controller_player.c:
@@ -8695,6 +13971,10 @@ impl DoubleBattle {
                 }
                 if a {
                     if let Some((name, pp)) = moves.get(self.cursor) {
+                        if let Some(text)=self.move_selection_refusal(dex,slot,self.cursor) {
+                            if self.player[slot].tormented && self.player[slot].last_move.as_ref()==Some(name) {self.cancel_multi_turn(Side::Player,slot);}
+                            self.move_selection_page=Some(MoveSelectionPage::new(text,None,self.text_speed));return true;
+                        }
                         if *pp > 0 {
                             if self.needs_target(dex, slot, name) {
                                 self.pending_move = Some(name.clone());
@@ -8868,8 +14148,10 @@ impl DoubleBattle {
     ///   front one);
     /// - done: the battle's last line, as the ROM leaves it up.
     pub fn box_text(&self) -> Option<String> {
+        if let Some(page)=&self.move_selection_page {return Some(page.text.clone());}
         match self.phase {
             DPhase::Intro => self.messages.get(self.intro_page).cloned(),
+            DPhase::Entry => self.initial_entry_page.as_ref().map(|p|p.text.clone()).or_else(||self.intro_last.clone()),
             DPhase::Choose { .. } if !self.entry_done() => self.intro_last.clone(),
             DPhase::Choose { .. } if self.menu_msg.is_some() => self.menu_msg.clone(),
             DPhase::Choose { slot } if self.entry_done() => {
@@ -8971,6 +14253,122 @@ impl DoubleBattle {
         }
     }
 
+    /// A preparation animation names one actual doubles battler. The
+    /// interpreter keeps four native anchor/palette identities;
+    /// all four pictures and its particles share the native OAM rank order.
+    fn draw_entry_battlers(&self, fb: &mut FrameBuffer, _actor_side:Side, _actor_slot:usize, anim: &crate::move_anim::MoveAnim<'static>) {
+        let icons = firered_data::icons::IconDb::shared();
+        let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared();
+        let (background,level)=anim.bg_state();
+        let effect=background.and_then(firered_data::battle_bg::move_anim_bg);
+        for y in 0..112u32 {for x in 0..240u32 {
+            if let Some(c)=fb.get_pixel(x,y) {
+                let c=if let Some(image)=effect.as_ref() {
+                    anim.effect_background_pixel(image,x as usize,y as usize).unwrap_or_else(||anim.field_palette_pixel(c))
+                } else {anim.field_palette_pixel(c)};
+                let dark=|v:u8|(v as u32*(16-level)/16) as u8;
+                fb.set_pixel(x,y,Rgba::rgb(dark(c.r),dark(c.g),dark(c.b)));
+            }
+        }}
+        let mut copies:Vec<_>=anim.drawn_mon_bg_copies().collect();copies.sort_by_key(|c|std::cmp::Reverse(c.bank));
+        for copy in copies {
+            let (side,slot)=battler_at(copy.id);let b=self.battler(side,slot);
+            if self.faint_hidden[copy.id] || b.semi_move().is_some() {continue;}
+            let player=side==Side::Player;let substitute=self.shown_substitute(side,slot,Some(anim));
+            let art=if substitute {Some(std::borrow::Cow::Borrowed(Self::substitute_art(player)))}else if player {icons.back_for(&b.mon.species,b.picture_personality()).map(std::borrow::Cow::Borrowed)}else{icons.front_for(&b.mon.species,b.picture_personality())};
+            if let Some(art)=art {
+                let shiny=if b.mon.shiny&&!substitute {firered_data::battle_bg::tint_shiny(&b.mon.species,&art)}else{None};
+                crate::battle::draw_mon_bg_copy(fb,anim,copy,shiny.as_deref().unwrap_or(&art));
+            }
+        }
+        let minimize_background=anim.drawn_minimize().map(|_|fb.data.clone());
+        let mut layers: Vec<(i32, Option<usize>, Option<usize>)> = [30, 40, 20, 50]
+            .into_iter().enumerate().map(|(id, sub)| (sub | ((if anim.drawn_stat_change().is_some_and(|m|m.higher_partner==Some(id)) {1}else{2}) << 8), Some(id), None)).collect();
+        for (index, sprite) in anim.sprites().iter().enumerate() {
+            let rank = (sprite.subpriority.max(3) & 255) | (sprite.oam_priority << 8);
+            layers.push((rank, None, Some(index)));
+        }
+        let silhouette=anim.drawn_role_play();
+        let silhouette_background=silhouette.map(|_|fb.data.clone());
+        if let Some(p)=silhouette {layers.push((5|(p.priority<<8),None,None));}
+        layers.sort_by_key(|layer| std::cmp::Reverse(layer.0));
+        for (_, battler, sprite) in layers {
+            if battler.is_none() && sprite.is_none() {
+                if let (Some(p),Some(background))=(silhouette,silhouette_background.as_deref()) {
+                    crate::battle::draw_role_play_silhouette(fb,p,background);
+                }
+                continue;
+            }
+            if let Some(id) = battler {
+                let (side, slot) = battler_at(id);
+                let b = self.battler(side, slot);
+                if self.faint_hidden[id] || b.semi_move().is_some() || anim.battler_hidden(id) { continue; }
+                let player = side == Side::Player;
+                let (mut x, mut y) = if player {
+                    firered_data::battle_bg::player_pic_origin_doubles(&b.mon.species, slot == 1)
+                } else {
+                    firered_data::battle_bg::enemy_pic_origin_doubles(&b.mon.species, slot == 1)
+                };
+                if player { y -= 1; }
+                let substitute=self.shown_substitute(side,slot,Some(anim));
+                if substitute {(x,y)=Self::substitute_origin(side,slot);}
+                let (dx,dy) = anim.drawn_battler_offset(id);
+                x += dx; y += dy;
+                let art = if substitute {Some(std::borrow::Cow::Borrowed(Self::substitute_art(player)))} else if player { icons.back_for(&b.mon.species, b.picture_personality()).map(std::borrow::Cow::Borrowed) }
+                    else { icons.front_for(&b.mon.species, b.picture_personality()) };
+                let Some(art) = art else { continue; };
+                let shiny = if b.mon.shiny && !self.shown_substitute(side,slot,Some(anim)) { firered_data::battle_bg::tint_shiny(&b.mon.species, &art) } else { None };
+                let art = shiny.as_deref().unwrap_or(&art);
+                let (faint_art,drop)=self.faint_art(id,art);let art=faint_art.as_ref();y+=drop;
+                if let Some(matrix)=anim.drawn_picture_matrix(id) {
+                    crate::battle::blit_affine_mon_matrix(fb,x+32,y+32,matrix,art,|r,g,b|anim.mon_palette_pixel(Rgba::rgb(r,g,b),id));
+                } else if anim.drawn_minimize().is_some_and(|v|v.actor==id) {
+                    let matrix=anim.drawn_battler_matrix(id);crate::battle::blit_affine_mon_matrix(fb,x+32,y+32,(matrix,0,0,matrix),art,|r,g,b|anim.mon_palette_pixel(Rgba::rgb(r,g,b),id));
+                } else {
+                crate::battle::blit_affine_mon_alpha(fb,x+32,y+32,256,anim.drawn_battler_rotation(id),art,anim.drawn_picture_alpha(id),|r,g,b| {
+                    let color=anim.mon_palette_pixel(Rgba::rgb(r,g,b),id);
+                    color
+                });                }
+
+            } else if let Some(index) = sprite {
+                let sprite = &anim.sprites()[index];
+                if crate::move_anim::MoveAnim::sprite_hidden(sprite) { continue; }
+                let anchor = sprite.anchor_override.unwrap_or(sprite.side);
+                let (ox, oy) = crate::move_anim::MoveAnim::offset(sprite);
+                let x = anim.anchor(anchor).coord_x() + sprite.x as i32 + ox;
+                let y = anim.pic_offset_y_side(anchor) + sprite.y as i32 + oy;
+                crate::battle::draw_anim_sprite_blended(fb, gfx, sprite, x, y, anim.alpha_blend());
+            }
+        }
+        if let (Some(view),Some(under))=(anim.drawn_minimize(),minimize_background.as_deref()) {
+            let mut objects=Vec::new();
+            for id in 0..4 {
+                let (side,slot)=battler_at(id);let b=self.battler(side,slot);if self.faint_hidden[id]||b.semi_move().is_some() {continue;}
+                let player=side==Side::Player;let sub=self.shown_substitute(side,slot,Some(anim));
+                let art=if sub {Some(std::borrow::Cow::Borrowed(Self::substitute_art(player)))}else if player {icons.back_for(&b.mon.species,b.picture_personality()).map(std::borrow::Cow::Borrowed)}else{icons.front_for(&b.mon.species,b.picture_personality())};
+                if let Some(mut art)=art {
+                    if b.mon.shiny && !sub {if let Some(shiny)=firered_data::battle_bg::tint_shiny(&b.mon.species,&art) {art=std::borrow::Cow::Owned(shiny);}}
+                    let (x,mut y)=if sub {Self::substitute_origin(side,slot)}else if player {firered_data::battle_bg::player_pic_origin_doubles(&b.mon.species,slot==1)}else{firered_data::battle_bg::enemy_pic_origin_doubles(&b.mon.species,slot==1)};if player && !sub {y-=1;}objects.push((id,x,y,art));
+                }
+            }
+            let blockers:Vec<_>=objects.iter().map(|(id,x,y,art)|{let (dx,dy)=anim.drawn_battler_offset(*id);crate::battle::MinimizeOccluder {rank:512+[30,40,20,50][*id],origin:(*x+dx,*y+dy),matrix:anim.drawn_battler_matrix(*id),art:art.as_ref()}}).collect();
+            if let Some((_,x,y,art))=objects.iter().find(|o|o.0==view.actor) {crate::battle::draw_minimize_clones(fb,anim,(*x,*y),art,under,&blockers);}
+        }
+        if let Some(mask)=anim.drawn_stat_change() {
+            let window=|id:usize| {
+                let (side,slot)=battler_at(id);let b=self.battler(side,slot);let player=side==Side::Player;let sub=self.shown_substitute(side,slot,Some(anim));
+                let art=if sub {Some(std::borrow::Cow::Borrowed(Self::substitute_art(player)))}else if player {icons.back_for(&b.mon.species,b.picture_personality()).map(std::borrow::Cow::Borrowed)}else{icons.front_for(&b.mon.species,b.picture_personality())};
+                let (mut x,mut y)=if sub {Self::substitute_origin(side,slot)}else if player {firered_data::battle_bg::player_pic_origin_doubles(&b.mon.species,slot==1)}else{firered_data::battle_bg::enemy_pic_origin_doubles(&b.mon.species,slot==1)};
+                if player && !sub {y-=1;}let (dx,dy)=anim.drawn_battler_offset(id);x+=dx;y+=dy;
+                art.map(|art|(x,y,art))
+            };
+            if let Some((x,y,art))=window(mask.actor) {
+                let other=mask.higher_partner.and_then(window);
+                crate::battle::draw_stat_change_mask(fb,anim,mask,(x,y),&art,other.as_ref().map(|(x,y,a)|(*x,*y,a.as_ref())));
+            }
+        }
+    }
+
     /// The double battle's field: the same terrain art as a single battle and
     /// the four battlers at `sBattlerCoords[IS_DOUBLE_BATTLE]` — player left
     /// (32,80), opponent left (200,40), player right (90,88), opponent right
@@ -9027,72 +14425,102 @@ impl DoubleBattle {
                 }
             }
         }
-        let icons = firered_data::icons::IconDb::shared();
-        // Player's two backs (bottom-left pair), then the foes' two fronts.
-        // The send-out: each side's two balls fly together and their mons
-        // stay inside until the burst (`sendout_blend`).
-        let mut player_origins = [(0, 0); 2];
-        for (i, b) in self.player.iter().enumerate() {
-            let right = i == 1;
-            let (ox, oy) =
-                firered_data::battle_bg::player_pic_origin_doubles(&b.mon.species, right);
-            player_origins[i] = (ox, oy);
-            // The commanded battler's own sprite rides the same bounce as its
-            // box (`DoBounceEffect(gActiveBattler, BOUNCE_MON, …)`), half a
-            // cycle behind it — index 192 against the box's 128. With nothing
-            // bouncing the ROM pins `y2 = 0`, one pixel above the art's
-            // calibrated (y2 = 1) place: the partner's sprite, which no menu
-            // ever bounces, carries that lift permanently — the same rule the
-            // single battle's `bounce_off` implements.
-            let oy = oy
-                + if self.bouncing_slot() == Some(i) {
-                    self.bounce_off(true)
-                } else {
-                    -1
-                };
-            // The picker hides the chosen battler every other 8 frames, and
-            // its own side's back is on screen too.
-            if self.target_blink_off(Side::Player, i) {
-                continue;
+        if let Some(page)=self.initial_entry_page.as_ref().filter(|p|matches!(p.phase,InitialEntryPagePhase::AnimationBefore|InitialEntryPagePhase::AnimationAfter)) {
+            self.draw_entry_battlers(fb,page.side,page.slot,page.anim.as_ref().unwrap());
+        } else if let Some(page)=self.live_strike.as_ref().filter(|p|p.position==0 && p.anim.is_some() && matches!(p.phase,DoubleStrikePhase::Animation|DoubleStrikePhase::AnimationController|DoubleStrikePhase::UtilityAnimation|DoubleStrikePhase::UtilityAnimationController|DoubleStrikePhase::BoostGraphical|DoubleStrikePhase::BoostGraphicalController)) {
+            if let Some(anim)=&page.anim {
+                let (action,_,_)=page.roles().unwrap();
+                self.draw_entry_battlers(fb,action.side,action.slot,anim);
             }
-            let art = icons.back_for(&b.mon.species, b.mon.personality);
-            let Some(blend) = self.sendout_blend(0, right) else { continue };
-            if let Some(art) = art {
-                let release = SendOutPath::Throw.release() + mon_shift(right);
-                let (scale, rise) = self
-                    .sendout[0]
-                    .and_then(|t| crate::battle::sendout_emergence(t, release))
-                    .unwrap_or((1.0, 0));
-                blit_mon_emerging(fb, art, 64, scale, rise, ox, oy, Some(blend).filter(|b| *b < 16));
-            } else if let Some(icon) = icons.icon_for(&b.mon.species, b.mon.personality) {
-                blit_mon(fb, icon, 32, ox + 8, oy);
+        } else if let Some(page)=self.live_strike.as_ref().filter(|p|matches!(p.phase,DoubleStrikePhase::AttackSubstituteOut|DoubleStrikePhase::AttackSubstituteOutController|DoubleStrikePhase::AttackSubstituteBack|DoubleStrikePhase::AttackSubstituteBackController|DoubleStrikePhase::SubstituteFadeAnimation|DoubleStrikePhase::SubstituteFadeController)) {
+            if let Some(anim)=&page.swap_anim {let (side,slot)=if page.ability_change.is_some() || page.stat_boost.is_some() || page.prepared.is_some() {let (action,_,_)=page.roles().unwrap();(action.side,action.slot)} else {let h=&page.committed.as_ref().unwrap().prepared;(h.foe_side,h.target_slot)};self.draw_entry_battlers(fb,side,slot,anim);}
+        } else if let Some(page)=self.live_strike.as_ref().filter(|p|matches!(p.phase,DoubleStrikePhase::FaintSwap|DoubleStrikePhase::FaintSwapController)) {
+            if let Some(anim)=&page.faint_anim {let (side,slot)=battler_at(page.faint_visual.as_ref().unwrap().battler);self.draw_entry_battlers(fb,side,slot,anim);}
+        } else if let Some(page)=self.live_strike.as_ref().filter(|p|matches!(p.phase,DoubleStrikePhase::PostHpAnimation|DoubleStrikePhase::PostHpAnimationController)) {
+            if let Some(anim)=&page.hp_anim {let (side,slot)=battler_at(page.hp_effect.as_ref().unwrap().actor);self.draw_entry_battlers(fb,side,slot,anim);}
+        } else if let Some((id,anim))=self.live_status_anim() {
+            let (side,slot)=battler_at(id);self.draw_entry_battlers(fb,side,slot,anim);
+        } else if let Some((page, anim)) = self.focus_anim() {
+            self.draw_entry_battlers(fb,page.side,page.slot,anim);
+        } else {
+            let icons = firered_data::icons::IconDb::shared();
+            // Player's two backs (bottom-left pair), then the foes' two fronts.
+            // The send-out: each side's two balls fly together and their mons
+            // stay inside until the burst (`sendout_blend`).
+            let mut player_origins = [(0, 0); 2];
+            for (i, b) in self.player.iter().enumerate() {
+                let right = i == 1;
+                let (ox, oy) =
+                    firered_data::battle_bg::player_pic_origin_doubles(&b.mon.species, right);
+                player_origins[i] = (ox, oy);
+                // The commanded battler's own sprite rides the same bounce as its
+                // box (`DoBounceEffect(gActiveBattler, BOUNCE_MON, …)`), half a
+                // cycle behind it — index 192 against the box's 128. With nothing
+                // bouncing the ROM pins `y2 = 0`, one pixel above the art's
+                // calibrated (y2 = 1) place: the partner's sprite, which no menu
+                // ever bounces, carries that lift permanently — the same rule the
+                // single battle's `bounce_off` implements.
+                let oy = oy
+                    + if self.bouncing_slot() == Some(i) {
+                        self.bounce_off(true)
+                    } else {
+                        -1
+                    };
+                // The picker hides the chosen battler every other 8 frames, and
+                // its own side's back is on screen too.
+                if self.faint_hidden[i*2] || b.semi_move().is_some() || self.target_blink_off(Side::Player, i) {
+                    continue;
+                }
+                let substitute=self.shown_substitute(Side::Player,i,None);
+                let (ox,oy)=if substitute {Self::substitute_origin(Side::Player,i)} else {(ox,oy)};
+                let art = if substitute {Some(Self::substitute_art(true))} else {icons.back_for(&b.mon.species, b.picture_personality())};
+                let Some(blend) = self.sendout_blend(0, right) else { continue };
+                if let Some(art) = art {
+                    let shiny = if b.mon.shiny && !substitute { firered_data::battle_bg::tint_shiny(&b.mon.species, &art) } else { None };
+                    let art = shiny.as_deref().unwrap_or(&art);
+                    let (faint_art,drop)=self.faint_art(i*2,art);let art=faint_art.as_ref();
+                    let release = SendOutPath::Throw.release() + mon_shift(right);
+                    let (scale, rise) = self
+                        .sendout[0]
+                        .and_then(|t| crate::battle::sendout_emergence(t, release))
+                        .unwrap_or((1.0, 0));
+                    blit_mon_emerging(fb, art, 64, scale, rise, ox, oy+drop, Some(blend).filter(|b| *b < 16));
+                } else if let Some(icon) = icons.icon_for(&b.mon.species, b.picture_personality()) {
+                    blit_mon(fb, icon, 32, ox + 8, oy);
+                }
             }
+            self.draw_sendout_balls(fb, 0, player_origins);
+            let mut foe_origins = [(0, 0); 2];
+            for (i, b) in self.enemy.iter().enumerate() {
+                // The target cursor blinks the chosen battler off (the ROM hides
+                // the sprite every other 8 frames while a target is picked).
+                if self.faint_hidden[i*2+1] || b.semi_move().is_some() || self.target_blink_off(Side::Enemy, i) {
+                    continue;
+                }
+                let right = i == 1;
+                let (ox, oy) = firered_data::battle_bg::enemy_pic_origin_doubles(
+                    &b.mon.species,
+                    right,
+                );
+                foe_origins[i] = (ox, oy);
+                let Some(blend) = self.sendout_blend(1, right) else { continue };
+                let substitute=self.shown_substitute(Side::Enemy,i,None);
+                let (ox,oy)=if substitute {Self::substitute_origin(Side::Enemy,i)} else {(ox,oy)};
+                let art=if substitute {Some(std::borrow::Cow::Borrowed(Self::substitute_art(false)))} else {icons.front_for(&b.mon.species,b.picture_personality())};
+                if let Some(art) = art {
+                    let shiny = if b.mon.shiny && !substitute { firered_data::battle_bg::tint_shiny(&b.mon.species, &art) } else { None };
+                    let art = shiny.as_deref().unwrap_or(&art);
+                    let (faint_art,drop)=self.faint_art(i*2+1,art);let art=faint_art.as_ref();
+                    let release = SendOutPath::Static.release() + mon_shift(right);
+                    let (scale, rise) = self
+                        .sendout[1]
+                        .and_then(|t| crate::battle::sendout_emergence(t, release))
+                        .unwrap_or((1.0, 0));
+                    blit_mon_emerging(fb, art, 64, scale, rise, ox, oy+drop, Some(blend).filter(|b| *b < 16));
+                }
+            }
+            self.draw_sendout_balls(fb, 1, foe_origins);
         }
-        self.draw_sendout_balls(fb, 0, player_origins);
-        let mut foe_origins = [(0, 0); 2];
-        for (i, b) in self.enemy.iter().enumerate() {
-            // The target cursor blinks the chosen battler off (the ROM hides
-            // the sprite every other 8 frames while a target is picked).
-            if self.target_blink_off(Side::Enemy, i) {
-                continue;
-            }
-            let right = i == 1;
-            let (ox, oy) = firered_data::battle_bg::enemy_pic_origin_doubles(
-                &b.mon.species,
-                right,
-            );
-            foe_origins[i] = (ox, oy);
-            let Some(blend) = self.sendout_blend(1, right) else { continue };
-            if let Some(art) = icons.front_for(&b.mon.species, b.mon.personality) {
-                let release = SendOutPath::Static.release() + mon_shift(right);
-                let (scale, rise) = self
-                    .sendout[1]
-                    .and_then(|t| crate::battle::sendout_emergence(t, release))
-                    .unwrap_or((1.0, 0));
-                blit_mon_emerging(fb, art, 64, scale, rise, ox, oy, Some(blend).filter(|b| *b < 16));
-            }
-        }
-        self.draw_sendout_balls(fb, 1, foe_origins);
         // Both sides' party trays sit under the battlers and behind the boxes
         // (OAM priority: balls 9 / bar 10 against the boxes' 1), each six
         // balls sliding on from ±120 px — `CreatePartyStatusSummarySprites`
@@ -9130,33 +14558,34 @@ impl DoubleBattle {
                 centers[0],
                 false,
                 &self.player[0].mon,
-                box_status(&self.player[0]),
+                self.shown_box_status(Side::Player,0),
             ),
             (
                 firered_data::battle_bg::healthbox_doubles_opponent(),
                 centers[1],
                 true,
                 &self.enemy[0].mon,
-                box_status(&self.enemy[0]),
+                self.shown_box_status(Side::Enemy,0),
             ),
             (
                 firered_data::battle_bg::healthbox_doubles_player(),
                 centers[2],
                 false,
                 &self.player[1].mon,
-                box_status(&self.player[1]),
+                self.shown_box_status(Side::Player,1),
             ),
             (
                 firered_data::battle_bg::healthbox_doubles_opponent(),
                 centers[3],
                 true,
                 &self.enemy[1].mon,
-                box_status(&self.enemy[1]),
+                self.shown_box_status(Side::Enemy,1),
             ),
         ]
         .into_iter()
         .enumerate()
         {
+            if self.faint_hidden[slot] {continue;}
             let (ox0, oy) = firered_data::battle_bg::healthbox_origin(center);
             let ox = ox0 + self.box_slide_dx(slot, is_foe);
             // The action menu's bounce carries the commanded battler's box —
@@ -9203,15 +14632,9 @@ impl DoubleBattle {
             } else {
                 (16, 72, 16, 32, 48)
             };
-            let label = if is_foe {
-                firered_data::unown::display_suffix(&mon.species, mon.personality)
-                    .map(|suffix| format!("{}{suffix}", mon.display_name()))
-                    .unwrap_or_else(|| mon.display_name().to_string())
-            } else {
-                mon.display_name().to_string()
-            };
+            let label = mon.display_name().to_string();
             crate::battle::draw_text_small(fb, ox + nick_x, oy + 3, &label, ink, shadow);
-            if let Some(code) = crate::battle::gender_symbol(mon) {
+            if let Some(code) = crate::battle::gender_symbol(self.battler(box_side, box_slot).healthbox_mon()) {
                 // `UpdateNickInHealthbox` appends the gender character to the
                 // nickname run before pasting it (battle_interface.c:1518-1529
                 // for the CHAR_MALE/CHAR_FEMALE branch, drawn by both the
@@ -9241,12 +14664,30 @@ impl DoubleBattle {
             if let Some(status) = &status {
                 crate::battle::draw_status_badge(fb, ox + stat_x, oy + 16, status);
             }
-            crate::battle::draw_hp_bar(fb, ox + bar_x, oy + 16, 48, mon.hp, mon.max_hp, None, |c| c);
-            crate::battle::blit_element(fb, "hp_bar_hp_text", ox + hp_label_x, oy + 16, None);
+            let active_bar=self.live_strike.as_ref().filter(|p|p.position==0).and_then(|p| {
+                if let Some(plan)=&p.hp_effect {if plan.actor==slot {return p.post_hp_bar.as_ref();}}
+                let hit=p.prepared.as_ref()?;
+                (battler_index(hit.foe_side,hit.target_slot)==slot).then(||p.hp_bar.as_ref()).flatten()
+            });
+            if !is_foe && self.hp_numbers_no_bars[box_slot] {
+                draw_double_hp_numbers(fb,ox+hp_label_x,oy+16,active_bar.map_or(mon.hp,|bar|bar.shown),mon.max_hp);
+                blit_sprite(fb,include_bytes!("../../../assets/battle_interface/hp_text_corner.bin"),8,8,ox+96,oy+16);
+            } else {
+                let (hp,max)=active_bar.map_or((mon.hp,mon.max_hp),|bar|(bar.pixels(),48));
+                crate::battle::draw_hp_bar(fb, ox + bar_x, oy + 16, 48, hp, max, None, |c| c);
+                crate::battle::draw_healthbar_label(fb,ox + hp_label_x,oy + 16,status.as_ref().is_some_and(crate::battle::healthbox_has_major_status),None,|c|c);
+            }
         }
     }
 
     pub fn draw(&self, fb: &mut FrameBuffer) {
+        if let Some(RequiredSummaryFlow::Member {old,target,task})=self.required_summary_flow {
+            let party:Vec<_>=self.bench_order().iter().map(|&i|self.player_party[i].clone()).collect();self.required_summary.as_ref().unwrap().draw_summary_member_switch(fb,&party,old,target,task.step,&self.player_name,self.player_trainer_id);return;
+        }
+        if matches!(self.required_summary_flow,Some(RequiredSummaryFlow::Setup(_)|RequiredSummaryFlow::PartyLoad)) {fb.clear(Rgba::BLACK);return;}
+        if !matches!(self.required_summary_flow,Some(RequiredSummaryFlow::PartyOut)) {
+            if let Some(menu)=&self.required_summary {let party:Vec<_>=self.bench_order().iter().map(|&i|self.player_party[i].clone()).collect();menu.draw_summary(fb,&party,&self.player_name,self.player_trainer_id);return;}
+        }
         // The party screen (the bench picker, or the bag item's target) rides
         // on top of everything: the ROM swaps it in over the bag and returns
         // to the bag afterwards (`EnterPartyFromItemMenuInBattle` →
@@ -9278,13 +14719,10 @@ impl DoubleBattle {
                     // strings.c:312).
                     firered_data::party_menu::USE_ON_WHICH_MON.to_string()
                 } else {
-                    firered_data::party_menu::choose_mon_message(usable, false).to_string()
+                    firered_data::party_menu::choose_mon_message(usable, self.forced_replacement_slot.is_some()).to_string()
                 }
             });
-            crate::party_menu::draw(
-                fb,
-                firered_data::party_menu::Layout::Double,
-                &crate::party_menu::PartyScreen {
+            let screen=crate::party_menu::PartyScreen {
                     party: &party,
                     age: if self.item_picking.is_some() {
                         self.item_t
@@ -9298,7 +14736,7 @@ impl DoubleBattle {
                     },
                     on_field: &[0, 1],
                     message: &msg,
-                    action_menu: None,
+                    action_menu: if matches!(self.required_summary_flow,Some(RequiredSummaryFlow::PartyOut)) {Some(crate::party_menu::ActionMenu::rows(&[],0))} else {self.required_action_cursor.map(|cursor|crate::party_menu::ActionMenu::rows(self.required_action_rows(),cursor))},
                     move_window: self.pp_move.as_ref().map(|(_, _, cursor)| {
                         crate::party_menu::MoveWindow {
                             moves: &moves,
@@ -9306,15 +14744,16 @@ impl DoubleBattle {
                         }
                     }),
                     field_move_desc: None,
-                },
-            );
+                };
+            if let Some(fade)=&self.required_summary_fade {crate::party_menu::draw_palette_faded(fb,firered_data::party_menu::Layout::Double,&screen,fade);}
+            else {crate::party_menu::draw(fb,firered_data::party_menu::Layout::Double,&screen);}
             return;
         }
         // The battle bag swaps the whole screen in (`CB2_BagMenuFromBattle`,
         // item_menu.c:350-353) — the same page a single battle and the field
         // show.
         if let Some(state) = &self.bag_state {
-            crate::battle::draw_battle_bag(fb, &self.bag, state);
+            crate::battle::draw_battle_bag(fb, &self.bag, state, self.player_female);
             return;
         }
         for y in 0..SCREEN_H {
@@ -9346,16 +14785,34 @@ impl DoubleBattle {
             firered_data::battle_bg::textbox_color(firered_data::battle_bg::TEXTBOX_INK_SHADOW);
         let msg_ink = Rgba::new(msg_ink_c[0], msg_ink_c[1], msg_ink_c[2], 255);
         let msg_shadow = Rgba::new(msg_shadow_c[0], msg_shadow_c[1], msg_shadow_c[2], 255);
-        if let Some(text) = self.box_text() {
-            let (head, tail) = match text.split_once('\n') {
-                Some((a, b)) => (a, b),
-                None => (text.as_str(), ""),
-            };
+        if let Some(page)=&self.initial_entry_page {
+            if !matches!(page.phase,InitialEntryPagePhase::Pause|InitialEntryPagePhase::AnimationBefore) {page.printer.draw_message(fb);}
+        } else if let Some(page)=self.live_strike.as_ref().filter(|p|p.position==0) {
+            page.printer.draw_message(fb);
+        } else if let Some(page) = &self.focus_page {
+            if matches!(page.phase, FocusSetupPhase::Text | FocusSetupPhase::CallbackPop | FocusSetupPhase::Scan | FocusSetupPhase::Actions) {
+                page.printer.draw_message(fb);
+            }
+        } else if self.phase == DPhase::Resolve && self.focus_events.iter().any(|(position, _, _)| *position == 0) {
+            // Do not flash the full queued caption before its EMPTYSTRING3
+            // registration or between two battlers' preparation scripts.
+        } else if let Some(flute) = &self.flute_script {
+            flute.draw(fb);
+        } else if let Some(page)=&self.move_selection_page {
+            page.printer.draw_message(fb);
+        } else if let Some(page)=&self.learn_page {
+            page.draw_message(fb);
+        } else if let Some(text) = self.box_text() {
+            let mut lines = text.split('\n');
+            let head = lines.next().unwrap_or("");
+            let tail = lines.next().unwrap_or("");
+            let scroll_pending = lines.next().is_some();
             crate::battle::draw_text_shadow_ls(fb, 10, 122, head, msg_ink, msg_shadow, 0);
             crate::battle::draw_text_shadow_ls(fb, 10, 138, tail, msg_ink, msg_shadow, 0);
+            if scroll_pending { crate::battle::draw_battle_wait_arrow(fb, tail, 1, 0); }
         }
         match self.phase {
-            DPhase::Choose { slot } if self.entry_done() => {
+            DPhase::Choose { slot } if self.entry_done() && self.move_selection_page.is_none() => {
                 // Target picking draws no window: its cursor is the chosen
                 // battler's blinking sprite (draw_field), and the box keeps
                 // the action prompt up.
@@ -9401,10 +14858,23 @@ impl DoubleBattle {
             }
             // The send-out and the boxes' slide-in draw no windows: the box
             // carries the intro's own line, then the prompt.
-            DPhase::Intro | DPhase::Choose { .. } => {}
+            DPhase::Intro | DPhase::Entry | DPhase::Choose { .. } => {}
             DPhase::Resolve | DPhase::Done => {}
         }
+        if let Some(up_box)=self.level_box {crate::battle::draw_level_up_box(fb,up_box);}
     }
+}
+
+/// Complete an EXP interruption before inspecting the remainder of a turn.
+/// These fixtures have no full-set lesson; a new ask must not be hidden.
+#[cfg(test)]
+fn finish_exp_interruption(b:&mut DoubleBattle) {
+    for _ in 0..2000 {
+        if b.pending_turn.is_none() {return;}
+        assert!(b.move_learn.is_none(),"fixture needs an explicit lesson choice");
+        b.page();
+    }
+    panic!("EXP interruption failed to return to its saved action");
 }
 
 /// Test helper: page the send-out through (A skips a line) and let the four
@@ -9412,14 +14882,12 @@ impl DoubleBattle {
 /// UI test wants and what the ROM reaches after its own intro.
 #[cfg(test)]
 fn settle_intro(b: &mut DoubleBattle, dex: &Pokedex, chart: &TypeChart) {
-    let mut taps = 0;
-    while matches!(b.phase, DPhase::Intro) && taps < 16 {
-        let mut i = InputState::new();
-        i.begin_frame();
-        i.press(GbButton::A);
-        b.update_ui(dex, chart, &i);
-        taps += 1;
+    for _ in 0..3000 {
+        if matches!(b.phase,DPhase::Choose {..}) && b.entry_done() {return;}
+        let mut input=InputState::new();input.begin_frame();input.press(GbButton::A);
+        b.update_ui(dex,chart,&input);
     }
+    panic!("send-out and initial ability scripts did not reach action selection");
 }
 
 #[cfg(test)]
@@ -9550,6 +15018,28 @@ mod tests320 {
             vec![(shock.pp, shock.move_type.clone())],
             "the slot's move info refreshed to the replacement"
         );
+    }
+
+    #[test]
+    fn pp_window_refreshes_both_live_slots_with_bonuses() {
+        let d = dex();
+        let c = chart();
+        let mut b = session();
+        b.player[0].mon.moves = vec![("TACKLE".into(), 45)];
+        b.player[0].mon.pp_ups[0] = 3;
+        b.player[1].mon.moves = vec![("RECOVER".into(), 21)];
+        b.player[1].mon.pp_ups[0] = 1;
+        b.refresh_move_info(&d);
+        assert_eq!(b.move_info[0][0].0, 56);
+        assert_eq!(b.move_info[1][0].0, 24);
+        // The switch path refreshes the live replacement's own bonus slots.
+        let mut reserve = Mon::new(&d, "PIKACHU", 50, &["THUNDER_SHOCK"]);
+        reserve.pp_ups[0] = 2;
+        b.player_party.push(reserve);
+        b.choose_switch(&d, &c, 0, 2);
+        b.choose_action(&d, &c, 1, "RECOVER", 1);
+        assert_eq!(b.player[0].mon.species, "PIKACHU");
+        assert_eq!(b.move_info[0][0].0, 42);
     }
 
     #[test]
@@ -9883,6 +15373,7 @@ mod tests325 {
         use dotzuki_engine::render_config::RenderConfig;
         let (d, c) = (dex(), chart());
         let mut b = session();
+        b.box_entry_t=0; // Isolate healthbox slide after a completed entry.
         let mut fb = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::BLACK,
@@ -10382,16 +15873,15 @@ mod tests325 {
             a.press(GbButton::A);
             b.update_ui(&d, &c, &a);
         }
-        assert!(matches!(b.phase, DPhase::Choose { slot: 0 }));
+        assert!(matches!(b.phase,DPhase::Entry),"A cannot skip the send-out controller or ability stage");
         assert_eq!(b.box_text().unwrap(), "RATTATA, come on!", "the last line stays");
         assert!(
             !b.messages.iter().any(|m| m.contains("come on!")),
             "the send-out's lines are not resolution pages"
         );
         // The boxes then walk in; the prompt replaces the line once they land.
-        for _ in 0..BOX_ENTRY_FRAMES + 2 {
-            b.update_ui(&d, &c, &InputState::new());
-        }
+        settle_intro(&mut b,&d,&c);
+        assert!(matches!(b.phase,DPhase::Choose {slot:0}));
         assert!(b.entry_done());
         assert_eq!(b.box_text().unwrap(), "What will\nCHARMANDER do?");
         assert_eq!(b.box_slide_dx(0, false), 0, "the boxes landed");
@@ -10624,6 +16114,7 @@ mod tests325 {
     #[test]
     fn boxes_slide_in_with_the_rom_timing() {
         let mut b = session();
+        b.box_entry_t=0; // Test the slide clock, independent of ability waits.
         let dx = |b: &DoubleBattle, slot: usize, foe: bool| b.box_slide_dx(slot, foe);
         assert_eq!(dx(&b, 0, false), 115, "the player's left box starts off-screen");
         assert_eq!(dx(&b, 1, true), -115, "the foe's boxes too");
@@ -10776,7 +16267,7 @@ mod tests325 {
             3,
         );
         let c = chart();
-        settle_intro(&mut b, &d, &c);
+
         assert_eq!(b.enemy[0].stages.attack, -1);
         assert_eq!(b.enemy[1].stages.attack, -1);
         assert!(
@@ -10786,6 +16277,8 @@ mod tests325 {
             "the ROM's own line (`sText_PkmnCutsAttackWith`): {:?}",
             b.messages
         );
+        settle_intro(&mut b,&d,&c);
+        assert!(b.messages.is_empty(),"initial messages are consumed before the action menu");
     }
 
     /// KNOCKOUT floors: the trainer's whole team fights as one continuous
@@ -10823,6 +16316,7 @@ mod tests325 {
         b.choose_action(&d, &c, 1, "EARTHQUAKE", 1);
         let seen = b.fainted_foes.len();
         assert!(seen >= 2, "sweep cleared the actives");
+        finish_exp_interruption(&mut b);
         // The gauntlet continues from the bench.
         assert!(
             b.enemy.iter().any(|e| e.alive()),
@@ -11022,6 +16516,294 @@ mod tests328 {
     /// consumed on the 50% self-hit (40-power typeless blow), and both
     /// confusion branches occur across a seed-driven sequence.
     #[test]
+    fn soundproof_blocks_all_original_sound_moves_before_obedience() {
+        let d = dex(); let c = chart();
+        for name in ["GROWL", "ROAR", "SING", "SUPERSONIC", "SCREECH", "SNORE",
+            "UPROAR", "METAL_SOUND", "GRASS_WHISTLE", "HYPER_VOICE"] {
+            let mut b = session();
+            b.player[0].mon = Mon::new(&d, "MEW", 100, &[name]);
+            b.player[0].mon.held_item = Some("CHOICE_BAND".into());
+            for enemy in &mut b.enemy { enemy.mon.ability = Some("SOUNDPROOF".into()); }
+            let action = Action { side: Side::Player, slot: 0, move_name: name.into(),
+                target: 0, target_side: Side::Enemy, is_switch: false, is_item: false, item: None };
+            let pp = b.player[0].mon.moves[0].1; let hp = b.player[0].mon.hp;
+            let calls = b.rng.calls(); b.messages.clear();
+            b.execute_action(&d, &c, &action);
+            assert_eq!(b.player[0].mon.hp, hp, "{name}");
+            assert_eq!(b.player[0].mon.moves[0].1, pp - 1, "{name}");
+            assert_eq!(b.rng.calls() - calls, if name == "UPROAR" { 1 } else { 0 }, "{name}: no obedience/accuracy draw");
+            assert!(b.player[0].choiced.is_none());
+            assert!(b.messages.iter().any(|m| m.contains("SOUNDPROOF")), "{name}");
+            assert_eq!(b.messages.iter().filter(|m| m.contains(" used ")).count(), 1);
+            for enemy in &b.enemy { assert_eq!(enemy.stages, StatStages::default()); }
+        }
+    }
+
+    #[test]
+    fn soundproof_spread_still_reaches_other_target_and_spends_pp_once() {
+        let d = dex(); let c = chart();
+        for name in ["GROWL", "HYPER_VOICE"] {
+            for blocked_slot in 0..2 {
+              for initial_pp in [0u8, 1, 7] {
+                let mut b = session();
+                b.player[0].mon = Mon::new(&d, "MEW", 100, &[name]);
+                b.player[0].mon.modern_fateful_encounter = true;
+                b.player[0].mon.moves[0].1 = initial_pp;
+                b.enemy[blocked_slot].mon.ability = Some("SOUNDPROOF".into());
+                b.enemy[blocked_slot ^ 1].mon.ability = Some("PRESSURE".into());
+                let hp = b.enemy[blocked_slot].mon.hp;
+                let other_hp = b.enemy[blocked_slot ^ 1].mon.hp;
+                let action = Action { side: Side::Player, slot: 0, move_name: name.into(),
+                    target: 0, target_side: Side::Enemy, is_switch: false, is_item: false, item: None };
+                b.messages.clear(); b.execute_action(&d, &c, &action);
+                assert_eq!(b.player[0].mon.moves[0].1, initial_pp.saturating_sub(2));
+                assert_eq!(b.enemy[blocked_slot].mon.hp, hp);
+                assert_eq!(b.enemy[blocked_slot].stages, StatStages::default());
+                let no_pp_on_first = initial_pp == 0 && blocked_slot == 1;
+                if no_pp_on_first {
+                    assert_eq!(b.enemy[0].stages, StatStages::default());
+                    assert_eq!(b.enemy[0].mon.hp, other_hp);
+                } else if name == "GROWL" { assert_eq!(b.enemy[blocked_slot ^ 1].stages.attack, -1); }
+                else { assert!(b.enemy[blocked_slot ^ 1].mon.hp < other_hp); }
+                assert_eq!(b.messages.iter().filter(|m| m.contains("SOUNDPROOF")).count(), 1);
+                assert_eq!(b.messages.iter().filter(|m| m.contains(" used ")).count(), 1);
+                assert_eq!(b.messages.iter().any(|m| m.contains("no PP")), no_pp_on_first);
+              }
+            }
+        }
+    }
+
+    #[test]
+    fn zero_pp_spread_continues_to_second_unblocked_target() {
+        let d = dex(); let c = chart(); let mut b = session();
+        b.player[0].mon = Mon::new(&d, "MEW", 100, &["GROWL"]);
+        b.player[0].mon.modern_fateful_encounter = true;
+        b.player[0].mon.moves[0].1 = 0;
+        for enemy in &mut b.enemy { enemy.mon.ability = None; }
+        let action = Action { side: Side::Player, slot: 0, move_name: "GROWL".into(),
+            target: 0, target_side: Side::Enemy, is_switch: false, is_item: false, item: None };
+        b.messages.clear(); b.execute_action(&d, &c, &action);
+        assert_eq!(b.enemy[0].stages.attack, 0);
+        assert_eq!(b.enemy[1].stages.attack, -1);
+        assert_eq!(b.player[0].mon.moves[0].1, 0);
+        assert_eq!(b.messages.iter().filter(|m| m.contains(" used ")).count(), 1);
+        assert!(b.messages.iter().any(|m| m.contains("no PP")));
+    }
+
+    #[test]
+    fn soundproof_first_target_still_checks_obedience_on_second_target() {
+        let d = dex(); let c = chart(); let mut b = session();
+        b.player[0].mon = Mon::new(&d, "MEW", 100, &["GROWL"]);
+        b.enemy[0].mon.ability = Some("SOUNDPROOF".into());
+        b.enemy[1].mon.ability = None;
+        b.messages.clear();
+        let calls = b.rng.calls(); let pp = b.player[0].mon.moves[0].1;
+        let action = Action { side: Side::Player, slot: 0, move_name: "GROWL".into(),
+            target: 0, target_side: Side::Enemy, is_switch: false, is_item: false, item: None };
+        b.execute_action(&d, &c, &action);
+        assert!(b.rng.calls() >= calls + 3, "second target reaches event disobedience");
+        assert_eq!(b.enemy[1].stages, StatStages::default());
+        assert_eq!(b.player[0].mon.moves[0].1, pp - 1);
+        let block = b.messages.iter().position(|m| m.contains("SOUNDPROOF")).unwrap();
+        assert!(b.messages.len() > block + 1, "the refusal follows the first block");
+    }
+
+    #[test]
+    fn soundproof_random_target_draw_is_cached_and_forced_uproar_keeps_pp() {
+        let d = dex(); let c = chart(); let mut b = session();
+        b.player[0].mon = Mon::new(&d, "MEW", 100, &["UPROAR"]);
+        b.player[0].uproar = 3;
+        let mut oracle = EncounterRng::new(17); let target = if oracle.next(2) == 1 { 0 } else { 1 };
+        b.enemy[target].mon.ability = Some("SOUNDPROOF".into());
+        b.enemy[target ^ 1].mon.ability = None;
+        b.rng = EncounterRng::new(17);
+        let pp = b.player[0].mon.moves[0].1;
+        let action = Action { side: Side::Player, slot: 0, move_name: "UPROAR".into(),
+            target: 0, target_side: Side::Enemy, is_switch: false, is_item: false, item: None };
+        b.execute_action(&d, &c, &action);
+        assert_eq!(b.rng.calls(), 1);
+        assert_eq!(b.player[0].mon.moves[0].1, pp);
+        assert!(b.messages.iter().any(|m| m.contains("SOUNDPROOF")));
+    }
+
+    #[test]
+    fn soundproof_rechecks_bounced_target_without_double_pp_or_obedience() {
+        let d = dex(); let c = chart(); let mut b = session();
+        b.player[0].mon = Mon::new(&d, "MEW", 100, &["SCREECH"]);
+        b.player[0].mon.modern_fateful_encounter = true;
+        b.player[0].mon.ability = Some("SOUNDPROOF".into());
+        b.enemy[0].magic_coat = true; b.enemy[0].mon.ability = Some("PRESSURE".into());
+        let pp = b.player[0].mon.moves[0].1; let calls = b.rng.calls();
+        let action = Action { side: Side::Player, slot: 0, move_name: "SCREECH".into(),
+            target: 0, target_side: Side::Enemy, is_switch: false, is_item: false, item: None };
+        b.messages.clear(); b.execute_action(&d, &c, &action);
+        assert_eq!(b.player[0].stages, StatStages::default());
+        assert_eq!(b.player[0].mon.moves[0].1, pp - 2);
+        assert_eq!(b.rng.calls(), calls);
+        assert_eq!(b.messages.iter().filter(|m| m.contains("SOUNDPROOF")).count(), 1);
+        assert!(b.messages.iter().any(|m| m.contains("MEW's SOUNDPROOF\nblocks SCREECH!")));
+    }
+
+    #[test]
+    fn soundproof_checks_called_sleep_talk_and_ally_targets() {
+        let d = dex(); let c = chart(); let mut b = session();
+        b.player[0].mon = Mon::new(&d, "MEW", 100, &["SLEEP_TALK", "SING"]);
+        b.player[0].mon.modern_fateful_encounter = true;
+        b.player[0].status = StatusCondition::Sleep(3);
+        b.player[1].mon.ability = Some("SOUNDPROOF".into());
+        let pp = b.player[0].mon.moves.clone();
+        let action = Action { side: Side::Player, slot: 0, move_name: "SLEEP_TALK".into(),
+            target: 1, target_side: Side::Player, is_switch: false, is_item: false, item: None };
+        b.messages.clear(); b.execute_action(&d, &c, &action);
+        assert_eq!(b.player[0].mon.moves[0].1, pp[0].1 - 1);
+        assert_eq!(b.player[0].mon.moves[1].1, pp[1].1);
+        assert_eq!(b.player[1].status, StatusCondition::None);
+        assert_eq!(b.messages.iter().filter(|m| m.contains("SOUNDPROOF")).count(), 1);
+        assert!(b.messages.iter().any(|m| m.contains("blocks SING!")));
+    }
+
+    #[test]
+    fn primary_sleep_precedes_flinch_and_bide_in_doubles() {
+        let d = dex(); let c = chart(); let mut b = session();
+        let action = Action { side: Side::Player, slot: 0, move_name: "TACKLE".into(),
+            target: 0, target_side: Side::Enemy, is_switch: false, is_item: false, item: None };
+        b.player[0].status = StatusCondition::Sleep(3);
+        b.player[0].flinched = true; b.player[0].bide_phase = 1; b.player[0].bide_stored = 10;
+        let pp = b.player[0].mon.moves[0].1;
+        b.execute_action(&d, &c, &action);
+        assert_eq!(b.player[0].status, StatusCondition::Sleep(2));
+        assert!(b.player[0].flinched, "sleep blocks before flinch is consumed");
+        assert_eq!(b.player[0].bide_phase, 1);
+        assert_eq!(b.player[0].mon.moves[0].1, pp);
+        b.player[0].status = StatusCondition::Sleep(1);
+        b.execute_action(&d, &c, &action);
+        assert_eq!(b.player[0].status, StatusCondition::None);
+        assert_eq!(b.player[0].bide_phase, 0, "after wake, flinch cancels the Bide lock");
+        assert!(!b.player[0].flinched);
+        assert!(b.player[0].couldnt_move);
+    }
+
+    #[test]
+    fn primary_early_bird_wakes_and_attacks_in_doubles() {
+        let d = dex(); let c = chart(); let mut b = session();
+        let action = Action { side: Side::Player, slot: 0, move_name: "TACKLE".into(),
+            target: 0, target_side: Side::Enemy, is_switch: false, is_item: false, item: None };
+        b.player[0].status = StatusCondition::Sleep(2); b.player[0].nightmare = true;
+        b.player[0].mon.ability = Some("EARLY_BIRD".into());
+        let hp = b.enemy[0].mon.hp;
+        b.execute_action(&d, &c, &action);
+        assert_eq!(b.player[0].status, StatusCondition::None);
+        assert!(!b.player[0].nightmare);
+        assert!(b.enemy[0].mon.hp < hp);
+    }
+
+    #[test]
+    fn primary_thaw_hit_in_doubles_waits_for_flinch_or_disable() {
+        let d = dex(); let c = chart();
+        let seed = (0..1000).find(|seed| EncounterRng::new(*seed).next(5) != 0).unwrap();
+        for block in ["none", "flinch", "disable"] {
+            let blocked = block != "none";
+            let mut b = session(); b.rng = EncounterRng::new(seed);
+            b.player[0].mon = Mon::new(&d, "GROWLITHE", 30, &["FLAME_WHEEL"]);
+            b.player[0].status = StatusCondition::Freeze; b.player[0].flinched = block == "flinch";
+            if block == "disable" { b.player[0].disabled = Some(("FLAME_WHEEL".into(), 2)); }
+            let pp = b.player[0].mon.moves[0].1;
+            let action = Action { side: Side::Player, slot: 0, move_name: "FLAME_WHEEL".into(),
+                target: 0, target_side: Side::Enemy, is_switch: false, is_item: false, item: None };
+            b.execute_action(&d, &c, &action);
+            assert_eq!(b.player[0].status, if blocked { StatusCondition::Freeze } else { StatusCondition::None });
+            assert_eq!(b.player[0].mon.moves[0].1, pp - if blocked { 0 } else { 1 });
+            if blocked {
+                assert_eq!(b.rng.calls(), 1, "natural thaw draw occurs before flinch");
+                assert!(b.player[0].couldnt_move);
+            }
+        }
+    }
+
+    #[test]
+    fn primary_freeze_blocks_without_the_unable_to_move_marker() {
+        let d = dex(); let c = chart(); let mut b = session();
+        let seed = (0..1000).find(|seed| EncounterRng::new(*seed).next(5) != 0).unwrap();
+        b.rng = EncounterRng::new(seed);
+        b.player[0].status = StatusCondition::Freeze; b.player[0].bide_phase = 3;
+        let hp = b.enemy[0].mon.hp;
+        let action = Action { side: Side::Player, slot: 0, move_name: "TACKLE".into(),
+            target: 0, target_side: Side::Enemy, is_switch: false, is_item: false, item: None };
+        b.execute_action(&d, &c, &action);
+        assert_eq!(b.rng.calls(), 1);
+        assert_eq!(b.enemy[0].mon.hp, hp);
+        assert_eq!(b.player[0].bide_phase, 3);
+        assert!(!b.player[0].couldnt_move, "FRLG freeze sets NO_ATTACKSTRING, not UNABLE_TO_USE_MOVE");
+    }
+
+    #[test]
+    fn primary_bide_release_waits_for_confusion_gate() {
+        let d = dex(); let c = chart(); let mut b = session();
+        let seed = (0..1000).find(|seed| EncounterRng::new(*seed).next(2) == 0).unwrap();
+        b.rng = EncounterRng::new(seed);
+        b.player[0].bide_phase = 3; b.player[0].bide_stored = 10; b.player[0].confusion = 3;
+        let hp = b.enemy[0].mon.hp;
+        let action = Action { side: Side::Player, slot: 0, move_name: "BIDE".into(),
+            target: 0, target_side: Side::Enemy, is_switch: false, is_item: false, item: None };
+        b.execute_action(&d, &c, &action);
+        assert_eq!(b.enemy[0].mon.hp, hp);
+        assert_eq!(b.player[0].bide_phase, 0);
+        assert!(b.messages.iter().any(|m| m.contains("hurt itself")));
+    }
+
+    #[test]
+    fn confusion_gate_preserves_count_behind_disable_and_clears_last_count() {
+        let d = dex(); let c = chart(); let mut b = session();
+        let action = Action { side: Side::Player, slot: 0, move_name: "TACKLE".into(),
+            target: 0, target_side: Side::Enemy, is_switch: false, is_item: false, item: None };
+        b.player[0].confusion = 3;
+        b.player[0].disabled = Some(("TACKLE".into(), 2));
+        b.execute_action(&d, &c, &action);
+        assert_eq!(b.player[0].confusion, 3);
+        b.player[0].disabled = None; b.player[0].confusion = 1;
+        let hp = b.player[0].mon.hp;
+        assert!(!b.late_immobile(&action));
+        assert_eq!(b.player[0].confusion, 0);
+        assert_eq!(b.player[0].mon.hp, hp);
+        assert!(b.messages.iter().any(|m| m.contains("snapped out")));
+    }
+
+    #[test]
+    fn continued_confusion_still_checks_paralysis() {
+        let mut b = session();
+        let action = Action { side: Side::Player, slot: 0, move_name: "TACKLE".into(),
+            target: 0, target_side: Side::Enemy, is_switch: false, is_item: false, item: None };
+        let seed = (0..1000).find(|seed| {
+            let mut rng = EncounterRng::new(*seed);
+            rng.next(2) == 1 && rng.next(4) == 0
+        }).expect("continue then paralysis seed");
+        b.rng = EncounterRng::new(seed);
+        b.player[0].confusion = 3; b.player[0].status = StatusCondition::Paralysis;
+        let hp = b.player[0].mon.hp;
+        assert!(b.late_immobile(&action));
+        assert_eq!(b.player[0].confusion, 2);
+        assert_eq!(b.player[0].mon.hp, hp);
+        assert!(b.messages.iter().any(|m| m.contains("paralyzed")));
+        assert!(!b.messages.iter().any(|m| m.contains("hurt itself")));
+    }
+
+    #[test]
+    fn confusion_self_hit_cancels_multi_turn_and_does_not_hit_substitute() {
+        let mut b = session();
+        let action = Action { side: Side::Enemy, slot: 0, move_name: "TACKLE".into(),
+            target: 0, target_side: Side::Player, is_switch: false, is_item: false, item: None };
+        let mon = &mut b.enemy[0];
+        mon.mon.ability = None; mon.sub_hp = 10;
+        mon.bide_phase = 2; mon.bide_stored = 30; mon.uproar = 3; mon.rampage_left = 2;
+        let hp = mon.mon.hp;
+        b.self_hit(&action);
+        let mon = &b.enemy[0];
+        assert!(mon.mon.hp < hp); assert_eq!(mon.sub_hp, 10);
+        assert_eq!((mon.bide_phase, mon.bide_stored, mon.uproar, mon.rampage_left), (0, 0, 0, 0));
+        assert!(mon.couldnt_move);
+    }
+
+    #[test]
     fn confusion_inflicts_and_self_hits() {
         let d = dex();
         let c = chart();
@@ -11047,7 +16829,7 @@ mod tests328 {
         };
         for _ in 0..40 {
             b.enemy[0].confusion = 2;
-            if b.immobile(&action) {
+            if b.late_immobile(&action) {
                 self_hits += 1;
             } else {
                 normal += 1;
@@ -11315,12 +17097,16 @@ mod tests330 {
         let mut b = session();
         // Give the rampage a short fuse for determinism.
         b.rng = firered_data::EncounterRng::new(77);
-        b.player[0].mon.max_hp = 600;
-        b.player[0].mon.hp = 600;
+        // Isolate rampage expiry from random foe damage or ending the battle.
+        for actor in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+            actor.mon.hp = 5000; actor.mon.max_hp = 5000; actor.stages.accuracy = 6;
+        }
+        b.player[0].mon.max_hp = 5000;
+        b.player[0].mon.hp = 5000;
         b.choose_action(&d, &c, 0, "OUTRAGE", 0);
         b.choose_action(&d, &c, 1, "TACKLE", 1);
         assert!(b.player[0].rampage_left > 0, "lock started");
-        assert!(b.messages.iter().any(|m| m.contains("thrashing")));
+        assert!(b.messages.iter().any(|m| m.contains("used OUTRAGE!")));
         // Keep rampaging: confusion must eventually land (2..3 turns).
         let mut confused = false;
         for _ in 0..6 {
@@ -11357,6 +17143,10 @@ mod tests330 {
         b.player[1].mon.speed = 90;
         b.player[0].mon.moves = vec![("COUNTER".to_string(), 20)];
         b.player[1].mon.moves = vec![("TACKLE".to_string(), 35)];
+        b.enemy[0].mon.moves = vec![("TACKLE".into(),35)];
+        b.enemy[0].stages.accuracy = 6;
+        b.enemy[1].mon.moves = vec![("SPLASH".into(),40)];
+        b.followme[0] = Some(0); // One known physical damage source for COUNTER.
         let f0 = b.enemy[0].mon.hp;
         b.choose_action(&d, &c, 0, "COUNTER", 0);
         b.choose_action(&d, &c, 1, "TACKLE", 1);
@@ -12162,24 +17952,16 @@ mod tests333 {
         // T1: start the bide.
         b.choose_action(&d, &c, 0, "BIDE", 0);
         b.choose_action(&d, &c, 1, "TACKLE", 1);
-        assert_eq!(b.player[0].bide_phase, 1);
+        assert_eq!(b.player[0].bide_phase, 2);
         assert!(b.messages.iter().any(|m| m.contains("biding its time")));
-        // T2: the lock consumes the turn (phase 1 → 2).
+        // T2: the lock consumes the turn (phase 2 → 3).
         b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
         while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
             b.page();
         }
         b.choose_action(&d, &c, 0, "TACKLE", 0);
         b.choose_action(&d, &c, 1, "TACKLE", 1);
-        assert_eq!(b.player[0].bide_phase, 2, "second biding turn");
-        // T3: phase 2 → 3.
-        b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
-        while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
-            b.page();
-        }
-        b.choose_action(&d, &c, 0, "TACKLE", 0);
-        b.choose_action(&d, &c, 1, "TACKLE", 1);
-        assert_eq!(b.player[0].bide_phase, 3, "second biding turn");
+        assert_eq!(b.player[0].bide_phase, 3, "second biding turn; release armed");
         // T3: phase 3 = release armed.
         b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
         while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
@@ -12189,11 +17971,13 @@ mod tests333 {
         // Resolve the release: the stored damage strikes back ×2.
         b.choose_action(&d, &c, 0, "BIDE", 0);
         let stored = b.player[0].bide_stored;
-        let _ = stored;
-        let f0 = b.enemy[0].mon.hp;
-        b.choose_action(&d, &c, 1, "TACKLE", 1);
+        assert!(stored > 0);
+        let (source_side,source_slot)=b.player[0].bide_source.unwrap();
+        let f0=b.battler(source_side,source_slot).mon.hp;
+        b.player[1].mon.moves=vec![("SPLASH".into(),40)];
+        b.choose_action(&d, &c, 1, "SPLASH", 1);
         let db = b;
-        assert!(db.enemy[0].mon.hp < f0, "release strikes the foe");
+        assert_eq!(db.battler(source_side,source_slot).mon.hp, f0.saturating_sub((stored * 2).min(u16::MAX as u32) as u16), "third action releases double the stored damage");
         assert!(db.messages.iter().any(|m| m.contains("unleashed")), "{:?}", db.messages);
         assert_eq!(db.player[0].bide_phase, 0);
     }
@@ -12217,9 +18001,9 @@ mod tests333 {
         // T1: arm the bide.
         b.choose_action(&d, &c, 0, "BIDE", 0);
         b.choose_action(&d, &c, 1, "GROWL", 1);
-        assert_eq!(b.player[0].bide_phase, 1);
-        // T2/T3: the lock keeps charging (phase 1 → 2 → 3).
-        for _ in 0..2 {
+        assert_eq!(b.player[0].bide_phase, 2);
+        // T2: one continuation arms the T3 release (phase 2 → 3).
+        for _ in 0..1 {
             b.phase = crate::double_battle::DPhase::Choose { slot: 0 };
             while matches!(b.phase, crate::double_battle::DPhase::Resolve) {
                 b.page();
@@ -12302,6 +18086,130 @@ mod tests354 {
     /// types, ability, stat stages and moves (5 PP) in doubles too
     /// (decomp Cmd_transformdataexecution).
     #[test]
+    fn transform_pp_ignores_target_exhaustion_on_both_sides() {
+        let d = dex(); let c = chart();
+        for side in [Side::Player, Side::Enemy] {
+            for slot in 0..2 {
+                let mut b = session(0, &["TRANSFORM"], "MEOWTH");
+                let target_side = if side == Side::Player { Side::Enemy } else { Side::Player };
+                let mut actor = Mon::new(&d, "SMEARGLE", 40, &["TRANSFORM"]);
+                actor.ivs = [0; 6];
+                actor.pp_ups = [3, 2, 1, 0];
+                let mut target = Mon::new(&d, "MAGIKARP", 40,
+                    &["TACKLE", "RECOVER", "SKETCH", "SPLASH"]);
+                for (index, (_, pp)) in target.moves.iter_mut().enumerate() { *pp = [0, 1, 0, 4][index]; }
+                target.ivs = [31; 6];
+                *b.battler_mut(side, slot) = DoubleBattler::new(actor);
+                *b.battler_mut(target_side, 0) = DoubleBattler::new(target);
+                b.execute_action(&d, &c, &Action { side, slot, move_name: "TRANSFORM".into(), target: 0,
+                    target_side, is_switch: false, is_item: false, item: None });
+                let live = b.battler(side, slot);
+                assert!(live.transformed);
+                assert_eq!(live.mon.moves.iter().map(|(_, pp)| *pp).collect::<Vec<_>>(), [5, 5, 1, 5]);
+                assert_eq!(live.mon.pp_ups, [3, 2, 1, 0]);
+                assert_eq!(live.mon.ivs, [31; 6]);
+                let hidden = crate::battle::dynamic_move_view(&d, d.move_("HIDDEN_POWER").unwrap(), &live.mon.ivs, 0).unwrap();
+                assert_eq!((hidden.power, hidden.type_id), (70, 17));
+                assert_eq!(live.outgoing_party_mon().ivs, [0; 6], "outgoing mon restores original IVs");
+                assert_eq!(live.persistent_moves(), [("TRANSFORM".into(), 9)]);
+            }
+        }
+    }
+
+    #[test]
+    fn transform_picture_uses_target_form_and_own_palette_in_doubles() {
+        let d = dex(); let c = chart();
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 { for shiny in [false, true] {
+            let mut b = session(0, &["TRANSFORM"], "MEOWTH");
+            let target_side = if side == Side::Player { Side::Enemy } else { Side::Player };
+            let mut actor = Mon::new(&d, "UNOWN", 40, &["TRANSFORM"]);
+            actor.personality = 0; actor.shiny = shiny;
+            let mut target = Mon::new(&d, "UNOWN", 40, &["SPLASH"]);
+            target.personality = 1; target.shiny = !shiny;
+            *b.battler_mut(side, slot) = DoubleBattler::new(actor);
+            *b.battler_mut(target_side, 0) = DoubleBattler::new(target);
+            b.execute_action(&d, &c, &Action { side, slot, move_name: "TRANSFORM".into(), target: 0,
+                target_side, is_switch: false, is_item: false, item: None });
+            assert_eq!(b.battler(side, slot).mon.personality, 0);
+            assert_eq!(b.battler(side, slot).mon.shiny, shiny);
+            assert_eq!(b.battler(side, slot).picture_personality(), 1);
+            assert_eq!(b.battler(side, slot).outgoing_party_mon().personality, 0);
+            let framebuffer = || FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240, 160), Rgba::rgb(0,0,0));
+            // The intro taps finish its text before the send-out materializes.
+            for _ in 0..300 { b.update_ui(&d, &c, &InputState::new()); }
+            assert_eq!(b.sendout_blend(if side == Side::Player { 0 } else { 1 }, slot == 1), Some(16));
+            let mut actual = framebuffer(); b.draw(&mut actual);
+            if shiny {
+                b.battler_mut(side, slot).mon.shiny = false;
+                let mut plain = framebuffer(); b.draw(&mut plain);
+                let changed = actual.data.chunks_exact(4).zip(plain.data.chunks_exact(4))
+                    .filter(|(a, p)| a != p).count();
+                assert!(changed > 20, "own shiny palette changes rendered pixels: {changed}");
+                b.battler_mut(side, slot).mon.shiny = true;
+            }
+            let reference = b.battler_mut(side, slot);
+            reference.picture_personality = None; reference.mon.personality = 1;
+            let mut expected = framebuffer(); b.draw(&mut expected);
+            let (ox, oy) = if side == Side::Player {
+                firered_data::battle_bg::player_pic_origin_doubles("UNOWN", slot == 1)
+            } else { firered_data::battle_bg::enemy_pic_origin_doubles("UNOWN", slot == 1) };
+            for y in oy.max(0)..(oy+64).min(114) { for x in ox.max(0)..(ox+64).min(240) {
+                let i = (y as usize * 240 + x as usize) * 4;
+                assert_eq!(&actual.data[i..i+4], &expected.data[i..i+4]);
+            } }
+        } } }
+    }
+
+    #[test]
+    fn transform_name_keeps_actor_and_reports_species_in_doubles() {
+        let d = dex(); let c = chart();
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 { for nickname in ["", "INK"] {
+            let mut b = session(0,&["TRANSFORM"],"MEOWTH");
+            let target_side = if side == Side::Player { Side::Enemy } else { Side::Player };
+            let mut actor = Mon::new(&d,"SMEARGLE",40,&["TRANSFORM"]); actor.nickname = nickname.into();
+            let mut target = Mon::new(&d,"MAGIKARP",40,&["SPLASH"]); target.nickname = "BUBBLES".into();
+            *b.battler_mut(side,slot) = DoubleBattler::new(actor);
+            *b.battler_mut(target_side,0) = DoubleBattler::new(target);
+            let name = if nickname.is_empty() { "SMEARGLE" } else { nickname };
+            let mut action = Action { side, slot, move_name: "TRANSFORM".into(), target: 0,
+                target_side, is_switch:false, is_item:false, item:None };
+            b.execute_action(&d,&c,&action);
+            let prefix = if side == Side::Enemy { "Foe " } else { "" };
+            assert!(b.messages.iter().any(|t| t == &format!("{prefix}{name} transformed into MAGIKARP!")));
+            assert_eq!(b.battler(side,slot).mon.display_name(),name);
+            assert_eq!(b.battler(side,slot).outgoing_party_mon().nickname,nickname);
+            b.messages.clear(); action.move_name = "SPLASH".into(); b.execute_action(&d,&c,&action);
+            assert!(b.messages.iter().any(|t| t.contains(name) && t.contains("used") && t.contains("SPLASH")));
+        } } }
+    }
+
+    #[test]
+    fn transform_gender_healthbox_and_attract_keep_original_members_in_doubles() {
+        let d = dex(); let c = chart();
+        for side in [Side::Player,Side::Enemy] { for slot in 0..2 {
+            for (original, copied, succeeds) in [("DITTO","NIDORAN_M",false),("NIDORAN_M","DITTO",true)] {
+                let mut b = session(0,&["TRANSFORM"],"MEOWTH");
+                let target_side = if side == Side::Player { Side::Enemy } else { Side::Player };
+                let mut actor = Mon::new(&d,original,40,&["TRANSFORM"]); actor.nickname = "ORIGINAL".into();
+                let target = Mon::new(&d,copied,40,&["ATTRACT","SPLASH"]);
+                *b.battler_mut(side,slot) = DoubleBattler::new(actor);
+                *b.battler_mut(target_side,0) = DoubleBattler::new(target);
+                let mut action = Action {side,slot,move_name:"TRANSFORM".into(),target:0,
+                    target_side,is_switch:false,is_item:false,item:None};
+                b.execute_action(&d,&c,&action);
+                let live = b.battler(side,slot);
+                assert_eq!(live.mon.species,copied);
+                assert_eq!(crate::battle::gender_symbol(live.healthbox_mon()),
+                    if succeeds {Some(crate::battle::CHAR_MALE)} else {None});
+                let mut female = Mon::new(&d,"NIDORAN_F",40,&["SPLASH"]); female.nickname = "QUEEN".into();
+                *b.battler_mut(target_side,0) = DoubleBattler::new(female);
+                action.move_name = "ATTRACT".into(); b.execute_action(&d,&c,&action);
+                assert_eq!(b.battler(target_side,0).infatuated,succeeds,"original={original},copied={copied}");
+            }
+        } }
+    }
+
+    #[test]
     fn transform_copies_in_doubles() {
         let d = dex();
         let c = chart();
@@ -12325,8 +18233,8 @@ mod tests354 {
         assert_ne!(b.player[0].mon.hp, 350, "HP wasn't copied from the target");
     }
 
-    /// M354: TWINEEDLE strikes twice and rolls its poison per strike
-    /// (decomp sMULTIHIT_EFFECT in the multihit loop).
+    /// TWINEEDLE strikes twice, then applies the saved poison effect at
+    /// BattleScript_MultiHitEnd.
     #[test]
     fn twineedle_strikes_twice_in_doubles() {
         let d = dex();
@@ -12344,7 +18252,7 @@ mod tests354 {
                 break;
             }
         }
-        assert!(poisoned, "the per-strike poison triggers in some grain");
+        assert!(poisoned, "the final poison effect triggers across seeds");
     }
 
     /// M355: NATURE_POWER calls the terrain's move (SURF over water,
@@ -12554,7 +18462,7 @@ mod tests354 {
         let mut b = session(8, &["SPLASH"], "MEOWTH");
         b.player[0].seeded = true;
         b.player[0].mon.hp = 200;
-        b.enemy[0].leech_target = Some((Side::Player, 0));
+        b.player[0].seeded_by = Some((Side::Enemy, 0));
         b.enemy[0].mon.hp = 0;
         b.ent_leech_seed(Side::Player, 0);
         assert_eq!(b.player[0].mon.hp, 200, "no sap from a corpse");
@@ -13165,7 +19073,7 @@ mod tests515 {
         let d = dex();
         let c = chart();
         let (mut hit0, mut hit1) = (0, 0);
-        for seed in 0..12u32 {
+        for seed in 0..128u32 {
             let mut b = inert();
             b.player[0].mon.moves = vec![("THRASH".to_string(), 20)];
             b.rng = firered_data::EncounterRng::new(seed * 97 + 11);
@@ -13360,6 +19268,9 @@ mod tests516 {
             let mut clean = None;
             for seed in 0..40u32 {
                 let mut b = session(seed * 13 + 3, &["LIGHT_SCREEN"], &[foe_move]);
+                // Measure one known hit, rather than zero/two randomly elected targets.
+                b.enemy[1].mon.moves = vec![("SPLASH".into(),40)];
+                b.enemy[0].stages.accuracy = 6; b.followme[0] = Some(0);
                 let before = b.player[0].mon.hp;
                 b.choose_action(&d, &c, 0, "LIGHT_SCREEN", 0);
                 b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
@@ -13438,13 +19349,19 @@ mod tests516 {
         let d = dex();
         let c = chart();
         let mut b = session(6, &["SUBSTITUTE"], &["TACKLE"]);
+        // Delay the sole attacker for the construction turn, then direct its
+        // hits to the doll. A second attack after it breaks may hit the body.
+        b.enemy[0].status = StatusCondition::Sleep(2);
+        b.enemy[0].stages.accuracy = 6;
+        b.enemy[1].mon.moves = vec![("SPLASH".into(),40)];
+        b.followme[0] = Some(0);
         b.choose_action(&d, &c, 0, "SUBSTITUTE", 0);
         b.choose_action(&d, &c, 1, "SWORDS_DANCE", 0);
         assert_eq!(b.player[0].sub_hp, 100, "a quarter of 400 HP");
         assert_eq!(b.player[0].mon.hp, 300, "…paid for out of pocket");
         let mut turns = 0;
         while b.player[0].sub_hp > 0 && turns < 8 {
-            turns += 1;
+            turns += 1; b.followme[0] = Some(0);
             b.phase = DPhase::Choose { slot: 0 };
             while matches!(b.phase, DPhase::Resolve) {
                 b.page();
@@ -13701,7 +19618,7 @@ mod tests526 {
         b.choose_action(&d, &c, 0, "SCRATCH", 0);
         b.choose_action(&d, &c, 1, "SPLASH", 0);
         assert!(
-            b.messages.iter().any(|m| m.contains("ROUGH SKIN hurt")),
+            b.messages.iter().any(|m| m.contains("ROUGH SKIN\nhurt")),
             "the rough skin line shows: {:?}",
             b.messages
         );
@@ -13950,6 +19867,7 @@ mod tests526b {
         b.enemy_bench = vec![strong("RATTATA", &["SPLASH"], 20)];
         b.enemy[0].mon.hp = 0;
         next_turn(&mut b, &d, &c, "SPLASH");
+        finish_exp_interruption(&mut b);
         assert!(
             b.messages.iter().any(|m| m.contains("hurt by SPIKES")),
             "the switch-in is billed: {:?}",
@@ -13961,6 +19879,7 @@ mod tests526b {
         b.enemy_bench = vec![strong("PIDGEY", &["SPLASH"], 20)];
         b.enemy[1].mon.hp = 0;
         next_turn(&mut b, &d, &c, "SPLASH");
+        finish_exp_interruption(&mut b);
         assert_eq!(b.enemy[1].mon.hp, 400, "PIDGEY floats over the spikes");
         assert!(
             !b.messages.iter().any(|m| m.contains("unaffected")),
@@ -14012,6 +19931,7 @@ mod tests526b {
         let survivor_bill = (b.enemy_bench[1].max_hp / 4).max(1);
         b.enemy[0].mon.hp = 0;
         next_turn(&mut b, &d, &c, "SPLASH");
+        finish_exp_interruption(&mut b);
         let hurt: Vec<(usize, String)> = b
             .messages
             .iter()
@@ -14065,10 +19985,10 @@ mod tests526b {
             "the killed mon is dropped from the bench, the survivor pulled off it"
         );
         assert_eq!(b.enemy_bench[0].hp, 400, "and nobody behind the survivor pays");
-        // The whole walk runs at the switch-in, not in some later faint pass:
-        // the survivor is already billed before the turn's next battler acts.
+        // Faint replacements enter after the remaining actions/residuals;
+        // the SPIKES cascade still resolves completely at their own entry.
         assert!(
-            at("sent out GEODUDE!") < at("SQUIRTLE used SPLASH!"),
+            at("sent out GEODUDE!") > at("SQUIRTLE used SPLASH!"),
             "the cascade resolves at the switch-in: {:?}",
             b.messages
         );
@@ -14154,11 +20074,11 @@ mod tests526b {
         assert_eq!(b.player_party[0].hp, 0, "the lead that went down keeps its 0 HP row");
         assert_eq!(b.player_party[2].hp, 0, "so does the replacement the bill killed");
         assert_eq!(b.player_party[4].hp, 400, "and nobody behind the survivor pays");
-        // The whole walk runs at the switch-in, not in some later faint pass:
-        // the survivor is already out and billed before the first foe acts.
+        // Replacement and its SPIKES cascade run after the remaining actors finish.
+        // The incoming survivor cannot participate in its predecessor's turn.
         assert!(
-            at("Go, GEODUDE!") < at("Foe RATTATA used SPLASH!"),
-            "the cascade resolves at the switch-in: {:?}",
+            at("Go, GEODUDE!") > at("Foe MEOWTH used SPLASH!"),
+            "the cascade resolves after the remaining actors: {:?}",
             b.messages
         );
     }
@@ -14675,43 +20595,81 @@ mod tests527 {
         );
     }
 
-    /// TRUANT loafs on the switch-in turn and every other one after
-    /// (battle_script_commands.c:5002-5005 + battle_util.c:1868-1870,
-    /// gated at 1338-1345).
+    /// Initial battlers start at zero; only actual switches initialize one.
     #[test]
     fn truant_loafs_every_other_turn() {
         let d = dex();
         let c = chart();
         let mut b = session(3, &["SPLASH"], &["SPLASH"]);
-        // The ROM sets truantCounter = 1 on switch-in (battle_script_commands.c
-        // :5002-5005) and toggles it at each turn's end (battle_util.c:1868),
-        // so the battler loafs on its first turn and every other one after.
-        b.player[0].mon.ability = Some("TRUANT".to_string());
-        b.choose_action(&d, &c, 0, "SPLASH", 0);
-        b.choose_action(&d, &c, 1, "SPLASH", 0);
-        assert!(
-            b.messages.iter().any(|m| m.contains("loafing around")),
-            "the loafing line shows: {:?}",
-            b.messages
-        );
-        assert!(
-            !b.messages.iter().any(|m| m.contains("CHARMANDER used SPLASH")),
-            "and the turn is spent"
-        );
-        // Next turn it acts again (the counter toggled back).
-        b.phase = DPhase::Choose { slot: 0 };
-        while matches!(b.phase, DPhase::Resolve) {
-            b.page();
+        b.player[0].mon.ability = Some("TRUANT".into());
+        let initial = b.player[0].mon.moves[0].1;
+        for turn in 0..4 {
+            b.phase = DPhase::Choose { slot: 0 };
+            b.messages.clear();
+            b.choose_action(&d, &c, 0, "SPLASH", 0);
+            b.choose_action(&d, &c, 1, "SPLASH", 0);
+            assert_eq!(b.player[0].mon.moves[0].1, initial - (turn / 2 + 1));
+            assert_eq!(b.messages.iter().any(|m| m.contains("loafing around")), turn % 2 == 1);
+            assert_eq!(b.player[0].truant_slack, turn % 2 == 0);
         }
-        b.messages.clear();
-        set_moves(&mut b, 1, &["SPLASH"]);
-        b.choose_action(&d, &c, 0, "SPLASH", 0);
-        b.choose_action(&d, &c, 1, "SPLASH", 0);
-        assert!(
-            b.messages.iter().any(|m| m.contains("CHARMANDER used SPLASH")),
-            "the next turn is free: {:?}",
-            b.messages
-        );
+    }
+
+    #[test]
+    fn truant_sleep_and_entry_use_endturn_counter() {
+        let d = dex();
+        let c = chart();
+        let mut b = session(3, &["SPLASH"], &["SPLASH"]);
+        b.player[0].mon.ability = Some("TRUANT".into());
+        b.player[0].status = StatusCondition::Sleep(2);
+        let pp = b.player[0].mon.moves[0].1;
+        for turn in 0..3 {
+            b.phase = DPhase::Choose { slot: 0 };
+            b.messages.clear();
+            b.choose_action(&d, &c, 0, "SPLASH", 0);
+            b.choose_action(&d, &c, 1, "SPLASH", 0);
+            assert_eq!(b.player[0].mon.moves[0].1, pp - u8::from(turn == 2));
+            if turn == 1 {
+                assert!(b.messages.iter().any(|m| m.contains("woke up")));
+                assert!(b.messages.iter().any(|m| m.contains("loafing around")));
+            }
+        }
+        b.player[0].truant_slack = true;
+        b.player[0].truant_late_entry = true;
+        b.ent_battler_chain(Side::Player, 0);
+        assert!(b.player[0].truant_slack, "faint send-out occurs after residuals");
+        b.player[0].truant_late_entry = false;
+        b.ent_battler_chain(Side::Player, 0);
+        assert!(!b.player[0].truant_slack, "voluntary send-out gets this turn's residual pass");
+        b.player[0].mon.hp = 0;
+        b.ent_battler_chain(Side::Player, 0);
+        assert!(!b.player[0].truant_slack, "fainted battlers do not tick");
+    }
+
+    #[test]
+    fn truant_voluntary_and_faint_replacement_have_different_first_actions() {
+        let d = dex();
+        let c = chart();
+        for faint_entry in [false, true] {
+            let mut b = session(3, &["SPLASH"], &["SPLASH"]);
+            b.player_party.push(strong("SLAKING", &["SPLASH"], 50));
+            if faint_entry {
+                b.player[0].mon.hp = 1;
+                b.player[0].status = StatusCondition::Poison;
+                b.choose_action(&d, &c, 0, "SPLASH", 0);
+            } else {
+                b.choose_switch(&d, &c, 0, 2);
+            }
+            b.choose_action(&d, &c, 1, "SPLASH", 0);
+            assert_eq!(b.player[0].mon.species, "SLAKING");
+            assert_eq!(b.player[0].truant_slack, faint_entry);
+            let pp = b.player[0].mon.moves[0].1;
+            b.phase = DPhase::Choose { slot: 0 };
+            b.messages.clear();
+            b.choose_action(&d, &c, 0, "SPLASH", 0);
+            b.choose_action(&d, &c, 1, "SPLASH", 0);
+            assert_eq!(b.player[0].mon.moves[0].1, pp - u8::from(!faint_entry));
+            assert_eq!(b.messages.iter().any(|m| m.contains("loafing around")), faint_entry);
+        }
     }
 
     /// SHED_SKIN cures the holder's status a third of the time at the turn's
@@ -15129,9 +21087,6 @@ mod tests527c {
         let c = chart();
         // LOCK_ON: a wildly evasive foe is still struck next turn.
         let mut l = session(5, &["LOCK_ON"], &["SPLASH"]);
-        for e in l.enemy.iter_mut() {
-            e.stages.evasion = 6;
-        }
         l.choose_action(&d, &c, 0, "LOCK_ON", 0);
         l.choose_action(&d, &c, 1, "SPLASH", 0);
         assert!(
@@ -15139,6 +21094,8 @@ mod tests527c {
             "the aim line shows: {:?}",
             l.messages
         );
+        // LOCK ON itself must land before making the marked target evasive.
+        for e in l.enemy.iter_mut() {e.stages.evasion=6;}
         let before = [l.enemy[0].mon.hp, l.enemy[1].mon.hp];
         pass(&mut l, &d, &c, "SCRATCH");
         let hit = (before[0] - l.enemy[0].mon.hp) as u32 + (before[1] - l.enemy[1].mon.hp) as u32;
@@ -15484,7 +21441,7 @@ mod tests535 {
         for t in 1..e.tiles() {
             let tile = e.tile(t);
             for i in (0..tile.len()).step_by(4) {
-                let c = Rgba::new(tile[i], tile[i + 1], tile[i + 2], 255);
+                let c = crate::battle::expand5(Rgba::new(tile[i], tile[i + 1], tile[i + 2], 255));
                 if tile[i + 3] != 0
                     && c.g as i32 > c.r as i32 + 40
                     && c.g > 150
@@ -15500,18 +21457,7 @@ mod tests535 {
     /// Page the send-out through and let the boxes land, so the frame is the
     /// ROM's settled doubles board (the burst and the tray's fade are over).
     fn at_menu(b: &mut DoubleBattle) {
-        let (d, c) = (dex(), chart());
-        let mut taps = 0;
-        while matches!(b.phase, DPhase::Intro) && taps < 16 {
-            let mut i = InputState::new();
-            i.begin_frame();
-            i.press(GbButton::A);
-            b.update_ui(&d, &c, &i);
-            taps += 1;
-        }
-        while !b.entry_done() {
-            b.update_ui(&d, &c, &InputState::new());
-        }
+        let (d,c)=(dex(),chart());settle_intro(b,&d,&c);
     }
 
     /// The four boxes stand where `InitBattlerHealthboxCoords`
@@ -15749,7 +21695,7 @@ mod tests535 {
             let art = if is_foe {
                 icons.front_for(species, battler.mon.personality)
             } else {
-                icons.back_for(species, battler.mon.personality)
+                icons.back_for(species, battler.mon.personality).map(std::borrow::Cow::Borrowed)
             }
             .unwrap_or_else(|| panic!("{species} art"));
             // How many of the art's own opaque pixels the frame reproduces at
@@ -16597,6 +22543,8 @@ mod tests544 {
         let d = dex();
         let c = TypeChart::load();
         let mut b = open_picker();
+        for enemy in &mut b.enemy {enemy.mon.moves = vec![("SPLASH".into(),40)];}
+        b.player[0].stages.accuracy = 6;
         tap(&mut b, GbButton::Right); // the cursor settles on the partner
         assert_eq!(b.target_pick(), (Side::Player, 1));
         tap(&mut b, GbButton::A);
@@ -17105,6 +23053,7 @@ mod tests545 {
                 firered_data::ItemDb::shared(),
                 0,
                 0,
+                false,
             );
             fb
         };
@@ -17483,6 +23432,8 @@ mod tests557 {
         let c = chart();
         // 200 max HP, 40 left: the AI_ITEM_HEAL_HP trigger (`hp < maxHP/4`).
         let mut b = board(&["HYPER_POTION"], 40, StatusCondition::None);
+        b.enemy[1].mon.moves = vec![("SPLASH".into(),40)];
+        let pp = b.enemy[0].mon.moves[0].1;
         assert_eq!(b.trainer_items.len(), 1);
         resolve(&mut b, &d, &c);
         assert!(
@@ -17496,6 +23447,10 @@ mod tests557 {
             b.messages
         );
         assert_eq!(b.trainer_items.len(), 0, "the slot is spent");
+        assert_eq!(b.enemy[0].mon.moves[0].1, pp, "item action spends no move PP");
+        let heal = b.messages.iter().position(|m|m.contains("restored health!")).unwrap();
+        let strike = b.messages.iter().position(|m|m.contains("CHARMANDER used SCRATCH!")).unwrap();
+        assert!(heal < strike, "healing executes before the player's move");
         // 40 + 200 capped at 200, minus whatever the player's own strike took
         // afterwards in the same turn.
         assert!(
@@ -18034,13 +23989,15 @@ mod tests569 {
         let mut b = session(21);
         b.player[0].perish = 1;
         b.player[0].mon.hp = 0; // already down when the end-turn pass runs
+        b.ent_perish(Side::Player, 0);
+        assert_eq!(b.player[0].perish, 1, "the absent/dead battler does not tick");
         b.residual(&d);
         assert!(
             !b.messages.iter().any(|m| m.contains("PERISH")),
             "a fainted mon ticked its doom counter: {:?}",
             b.messages
         );
-        assert_eq!(b.player[0].perish, 1, "its counter is left alone");
+        assert_eq!(b.player[0].perish, 0, "FaintClearSetData subsequently clears the disable timer");
     }
 
     /// Inside one battler's chain LEFTOVERS (ITEMS1) precedes the seed and the
@@ -18055,7 +24012,7 @@ mod tests569 {
         b.player[0].seeded = true;
         // The planter has to be on its feet: the ROM gates the drain on the
         // receiver's HP (battle_util.c:789-793).
-        b.enemy[0].leech_target = Some((Side::Player, 0));
+        b.player[0].seeded_by = Some((Side::Enemy, 0));
         b.player[0].status = StatusCondition::Poison;
         b.choose_action(&d, &c, 0, "SPLASH", 0);
         b.choose_action(&d, &c, 1, "SPLASH", 0);
@@ -18243,12 +24200,12 @@ mod tests570 {
         let d = dex();
         let c = chart();
         let mut b = session(2, &["SKETCH"], &["EMBER"]);
-        b.enemy[0].last_move = Some("EMBER".to_string());
+        b.enemy[0].last_printed_move = Some("EMBER".to_string());
         b.choose_action(&d, &c, 0, "SKETCH", 0);
         b.choose_action(&d, &c, 1, "SPLASH", 0);
         assert_eq!(
             b.player[0].sketched,
-            Some((0, "EMBER".to_string(), 5)),
+            Some((0, "EMBER".to_string(), d.move_("EMBER").unwrap().pp)),
             "the slot is recorded for the write-back: {:?}",
             b.messages
         );
@@ -18291,6 +24248,7 @@ mod tests570 {
         let mut barred = session(5, &["ASSIST"], &["SPLASH"]);
         barred.player[1].mon.moves =
             vec![("METRONOME".to_string(), 10), ("SKETCH".to_string(), 1)];
+        barred.player[1].party_moves = barred.player[1].mon.moves.clone();
         barred.choose_action(&d, &c, 0, "ASSIST", 0);
         barred.choose_action(&d, &c, 1, "METRONOME", 0);
         assert!(
@@ -18301,6 +24259,7 @@ mod tests570 {
         // A legal partner move is fair game (the user's own row is skipped).
         let mut ok = session(6, &["ASSIST"], &["SPLASH"]);
         ok.player[1].mon.moves = vec![("TACKLE".to_string(), 35)];
+        ok.player[1].party_moves = ok.player[1].mon.moves.clone();
         ok.choose_action(&d, &c, 0, "ASSIST", 0);
         ok.choose_action(&d, &c, 1, "TACKLE", 0);
         assert!(
@@ -18548,7 +24507,10 @@ mod tests1076 {
             let saved = b.messages.iter().any(|m| m.contains("FOCUS BAND"));
             // TACKLE is 95% accurate: a miss leaves the 1 HP untouched and is
             // not the band's doing.
-            let missed = b.messages.iter().any(|m| m.contains("attack missed"));
+            let lead = b.messages.iter().position(|m| m.contains("CHARMANDER used TACKLE!")).unwrap();
+            let missed = b.messages.iter().skip(lead + 1)
+                .take_while(|m| !m.contains(" used "))
+                .any(|m| m.contains("attack missed"));
             (
                 b.enemy[0].mon.hp,
                 saved,
@@ -18596,7 +24558,7 @@ mod tests1076 {
             b.enemy[0].mon.held_item = Some("FOCUS_BAND".into());
             // STATUS3_ALWAYS_HITS short-circuits `Cmd_tryKO`'s own accuracy
             // arm (battle_script_commands.c:7137-7141), so every seed lands.
-            b.player[0].always_hit = 2;
+            b.enemy[0].always_hit=2;b.enemy[0].sure_hit_by=Some((Side::Player,0));
             b.choose_action(&d, &c, 0, "FISSURE", 0);
             b.choose_action(&d, &c, 1, "SPLASH", 1);
             if b.messages.iter().any(|m| m.contains("FOCUS BAND")) {
@@ -19036,5 +24998,4602 @@ mod tests1076 {
             Some("MENTAL_HERB"),
             "nothing to cure"
         );
+    }
+}
+
+#[cfg(test)]
+mod switch_ability_tests {
+    use super::*;
+
+    fn board(d: &Pokedex, species: &str) -> DoubleBattle {
+        let make = |s| Mon::new(d, s, 30, &["TACKLE", "SPLASH"]);
+        let mut b = DoubleBattle::new_trainer(
+            d, &[make(species), make("RATTATA"), make("PIDGEY")],
+            "TESTER", "TESTER", 30,
+            vec![make("MEOWTH"), make("RATTATA"), make("PIDGEY")], 558,
+        );
+        b.phase = DPhase::Choose { slot: 0 };
+        for mon in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+            mon.mon.ability = None;
+        }
+        b
+    }
+
+    #[test]
+    fn manual_switch_ability_matrix() {
+        let d = Pokedex::load();
+        let c = TypeChart::load();
+        for (species, own, trap, pinned) in [
+            ("MAGNEMITE", None, "SHADOW_TAG", true),
+            ("PIDGEY", None, "SHADOW_TAG", true),
+            ("MEOWTH", Some("SHADOW_TAG"), "SHADOW_TAG", true),
+            ("MEOWTH", None, "ARENA_TRAP", true),
+            ("PIDGEY", None, "ARENA_TRAP", false),
+            ("MEOWTH", Some("LEVITATE"), "ARENA_TRAP", false),
+            ("MAGNEMITE", None, "MAGNET_PULL", true),
+            ("MAGNEMITE", Some("LEVITATE"), "MAGNET_PULL", true),
+            ("MEOWTH", None, "MAGNET_PULL", false),
+        ] {
+            for foe in 0..2 {
+                let mut b = board(&d, species);
+                b.player[0].mon.ability = own.map(str::to_string);
+                b.enemy[foe].mon.ability = Some(trap.into());
+                b.choose_switch(&d, &c, 0, 2);
+                assert_eq!(b.pending[0].is_none(), pinned, "{species}/{own:?}/{trap}/{foe}");
+                if pinned {
+                    assert!(matches!(b.phase, DPhase::Choose { slot: 0 }));
+                    assert!(b.messages.last().unwrap().contains(trap));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn manual_magnet_pull_checks_partner_but_not_self() {
+        let d = Pokedex::load();
+        let c = TypeChart::load();
+        for ability in ["SHADOW_TAG", "ARENA_TRAP", "MAGNET_PULL"] {
+            let mut b = board(&d, "MAGNEMITE");
+            b.player[1].mon.ability = Some(ability.into());
+            b.choose_switch(&d, &c, 0, 2);
+            assert_eq!(b.pending[0].is_none(), ability == "MAGNET_PULL");
+            if ability == "MAGNET_PULL" {
+                assert_eq!(b.messages.last().unwrap(), "RATTATA's MAGNET_PULL\nprevents switching!");
+            }
+        }
+        let mut b = board(&d, "MAGNEMITE");
+        b.player[0].mon.ability = Some("MAGNET_PULL".into());
+        b.choose_switch(&d, &c, 0, 2);
+        assert!(b.pending[0].as_ref().is_some_and(|a| a.is_switch));
+    }
+
+    #[test]
+    fn ai_magnet_pull_checks_the_entire_field() {
+        let d = Pokedex::load();
+        let c = TypeChart::load();
+        for species in ["MAGNETON", "MEOWTH"] {
+            for bearer in 0..4 {
+                let mut b = board(&d, "RATTATA");
+                b.enemy[0].mon = Mon::new(&d, species, 30, &["TACKLE", "SPLASH"]);
+                b.enemy[0].mon.ability = None;
+                b.enemy[0].perish = 1;
+                let (side, slot) = battler_at(bearer);
+                b.battler_mut(side, slot).mon.ability = Some("MAGNET_PULL".into());
+                b.choose_action(&d, &c, 0, "SPLASH", 0);
+                b.choose_action(&d, &c, 1, "SPLASH", 0);
+                let withdrew = b.messages.iter().any(|m| m.contains(&format!("withdrew {species}!")));
+                assert_eq!(withdrew, species != "MAGNETON", "{species}/{bearer}: {:?}", b.messages);
+            }
+        }
+    }
+
+    #[test]
+    fn ai_arena_trap_preserves_original_flying_levitate_bug() {
+        let d = Pokedex::load();
+        let c = TypeChart::load();
+        for species in ["PIDGEY", "GASTLY"] {
+            let mut b = board(&d, "RATTATA");
+            b.enemy[0].mon = Mon::new(&d, species, 30, &["TACKLE", "SPLASH"]);
+            b.enemy[0].perish = 1;
+            b.player[0].mon.ability = Some("ARENA_TRAP".into());
+            b.choose_action(&d, &c, 0, "SPLASH", 0);
+            b.choose_action(&d, &c, 1, "SPLASH", 0);
+            assert!(!b.messages.iter().any(|m| m.contains("withdrew")));
+        }
+    }
+}
+
+#[cfg(test)]
+mod obedience_tests {
+    use super::*;
+    #[test]
+    fn obedience_in_doubles_naps_hits_self_and_preserves_pp() {
+        let dex = Pokedex::load(); let chart = TypeChart::load();
+        let mut nap = false; let mut hit = false; let mut loaf = false;
+        for seed in 0..512 {
+            let mut mew = Mon::new(&dex, "MEW", 100, &["PROTECT"]);
+            mew.hp = 400; mew.max_hp = 400;
+            let party = vec![mew, Mon::new(&dex, "SQUIRTLE", 20, &["TACKLE"])];
+            let foes = vec![Mon::new(&dex, "MAGIKARP", 5, &["SPLASH"]); 2];
+            let mut b = DoubleBattle::new_trainer(&dex, &party, "TEST", "TEST", 0, foes, seed);
+            b.obedience.badge08 = true;
+            let action = Action { side: Side::Player, slot: 0, move_name: "PROTECT".into(),
+                target: 0, target_side: Side::Player, is_switch: false, is_item: false, item: None };
+            let pp = b.player[0].mon.moves[0].1; b.execute_action(&dex, &chart, &action);
+            assert!(!b.player[0].protected); assert_eq!(b.player[0].mon.moves[0].1, pp);
+            nap |= matches!(b.player[0].status, StatusCondition::Sleep(2..=5));
+            hit |= b.player[0].mon.hp < 400 && b.player[0].couldnt_move;
+            loaf |= b.messages.iter().any(|s| s.contains("loafing") || s.contains("turned away")
+                || s.contains("pretended") || s.contains("won't\nobey"));
+            b.player[0].mon.modern_fateful_encounter = true; b.player[0].status = StatusCondition::None;
+            b.execute_action(&dex, &chart, &action);
+            assert!(b.player[0].protected); assert_eq!(b.player[0].mon.moves[0].1, pp - 1);
+            if nap && hit && loaf { break; }
+        }
+        assert!(nap && hit && loaf, "exercise all refusal outcomes");
+    }
+    #[test]
+    fn obedience_called_moves_retarget_once_and_do_not_recheck_callers() {
+        use firered_data::obedience::{Check, Decision, decide};
+        let dex = Pokedex::load(); let chart = TypeChart::load();
+        for called in ["UPROAR", "NATURE_POWER"] {
+            let mut exercised = false;
+            for seed in 0..512 {
+                let mut expected_rng = EncounterRng::new(seed);
+                let decision = decide(Check { level: 100, limit: Some(10), move_name: "PROTECT",
+                    forbidden: 13, asleep: false, can_nap: false }, |n| expected_rng.next(n));
+                if decision != Decision::RandomMove(1) { continue; }
+                let target = if expected_rng.next(2) != 0 { 0 } else { 1 };
+                let mut mew = Mon::new(&dex, "MEW", 100, &["PROTECT", called]);
+                mew.modern_fateful_encounter = true; mew.traded = true;
+                mew.ability = Some("INSOMNIA".into());
+                let party = vec![mew, Mon::new(&dex, "SQUIRTLE", 20, &["TACKLE"])];
+                let foes = vec![Mon::new(&dex, "MAGIKARP", 5, &["SPLASH"]); 2];
+                let mut b = DoubleBattle::new_trainer(&dex, &party, "TEST", "TEST", 0, foes, seed);
+                b.rng = EncounterRng::new(seed);
+                for foe in &mut b.enemy { foe.mon.hp = 1000; foe.mon.max_hp = 1000; }
+                let pp = b.player[0].mon.moves.clone();
+                let action = Action { side: Side::Player, slot: 0, move_name: "PROTECT".into(),
+                    target: 0, target_side: Side::Player, is_switch: false, is_item: false, item: None };
+                b.execute_action(&dex, &chart, &action);
+                assert_eq!(b.player[0].mon.moves[0].1, pp[0].1);
+                assert_eq!(b.player[0].mon.moves[1].1, pp[1].1 - 1);
+                assert_eq!(b.messages.iter().filter(|m| m.contains("ignored\norders!")).count(), 1);
+                if called == "UPROAR" {
+                    assert_eq!(b.obedience_random_target, Some((Side::Enemy, target)));
+                    assert!(b.enemy[target].mon.hp < 1000);
+                    assert_eq!(b.enemy[target ^ 1].mon.hp, 1000);
+                } else {
+                    assert!(b.messages.iter().any(|m| m.contains("NATURE POWER turned into")));
+                }
+                exercised = true; break;
+            }
+            assert!(exercised, "exercise {called}");
+        }
+    }
+
+}
+
+#[cfg(test)]
+mod tests_deferred_double_faints {
+    use super::*;
+
+    fn mon(d: &Pokedex, species: &str, mv: &str, speed: u16) -> Mon {
+        let mut m = Mon::new(d, species, 40, &[mv]);
+        m.hp = 500;
+        m.max_hp = 500;
+        m.speed = speed;
+        m.moves[0].1 = 40;
+        m
+    }
+
+    fn fixture() -> DoubleBattle {
+        let d = Pokedex::load();
+        let player = vec![mon(&d, "CHARMANDER", "SWIFT", 10), mon(&d, "SQUIRTLE", "SPLASH", 100),
+            mon(&d, "PIDGEY", "SWIFT", 50), mon(&d, "SLAKING", "SWIFT", 40)];
+        let mut b = DoubleBattle::new_trainer(&d, &player, "YOUNG_COUPLE_GIA_JES", "GIA & JES", 20,
+            vec![mon(&d, "MEOWTH", "SWIFT", 999), mon(&d, "RATTATA", "SPLASH", 200)], 23);
+        settle_intro(&mut b, &d, &TypeChart::load());
+        b
+    }
+
+    fn turn(b: &mut DoubleBattle, left: &str) {
+        let d = Pokedex::load();
+        let c = TypeChart::load();
+        b.phase = DPhase::Choose { slot: 0 };
+        b.choose_action(&d, &c, 0, left, 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+    }
+
+    #[test]
+    fn faint_replacement_does_not_execute_old_action_or_take_weather() {
+        let mut b = fixture();
+        b.player[0].mon.hp = 1;
+        b.weather = 3;
+        b.weather_turns = 5;
+        turn(&mut b, "SWIFT");
+        assert_eq!(b.player[0].mon.species, "PIDGEY");
+        assert_eq!(b.player[0].mon.hp, 500);
+        assert_eq!(b.player[0].mon.moves[0].1, 40);
+        assert_eq!(b.enemy[0].mon.hp, 469, "only sandstorm, no dead member's SWIFT");
+        assert!(!b.messages.iter().any(|m| m.contains("PIDGEY used SWIFT") || m.contains("CHARMANDER used SWIFT")));
+        let go = b.messages.iter().position(|m| m.contains("Go, PIDGEY!")).unwrap();
+        let last_chip = b.messages.iter().rposition(|m| m.contains("sandstorm")).unwrap();
+        assert!(go > last_chip);
+    }
+
+    #[test]
+    fn both_player_faints_claim_distinct_bench_members_and_keep_battle_alive() {
+        let mut b = fixture();
+        b.player[0].mon.hp = 1;
+        b.player[1].mon.hp = 1;
+        turn(&mut b, "SWIFT");
+        assert!(b.outcome.is_none());
+        assert_eq!(b.slot_party_index, [2, 3]);
+        assert_eq!(b.player[0].mon.species, "PIDGEY");
+        assert_eq!(b.player[1].mon.species, "SLAKING");
+        assert_eq!(b.player[0].mon.moves[0].1, 40);
+        assert_eq!(b.player[1].mon.moves[0].1, 40);
+        assert_eq!(b.player_party[0].hp, 0);
+        assert_eq!(b.player_party[1].hp, 0);
+    }
+
+    #[test]
+    fn enemy_replacement_waits_for_other_actions_and_all_weather() {
+        let d = Pokedex::load();
+        let mut b = fixture();
+        b.player[0].mon.speed = 2000;
+        b.enemy[0].mon.hp = 1;
+        b.enemy[1].mon.hp = 1;
+        b.enemy_bench.push(mon(&d, "SLAKING", "SWIFT", 300));
+        b.weather = 3;
+        b.weather_turns = 5;
+        turn(&mut b, "SWIFT");
+        assert!(!b.enemy.iter().any(|m|m.mon.species=="SLAKING"));
+        finish_exp_interruption(&mut b);
+        let replacement = b.enemy.iter().find(|m| m.mon.species == "SLAKING").unwrap();
+        assert_eq!(replacement.mon.hp, 500);
+        assert_eq!(replacement.mon.moves[0].1, 40);
+        assert!(replacement.truant_slack);
+        assert!(b.outcome.is_none());
+        assert!(!b.messages.iter().any(|m| m.contains("SLAKING used SWIFT")));
+        let send = b.messages.iter().position(|m| m.contains("sent out SLAKING!")).unwrap();
+        let other_action = b.messages.iter().position(|m| m.contains("SQUIRTLE used SPLASH!")).unwrap();
+        assert!(send > other_action);
+    }
+
+    #[test]
+    fn fainted_party_rows_do_not_receive_simultaneous_ko_experience() {
+        let d = Pokedex::load();
+        let mut b = fixture();
+        let exp = [b.player_party[0].exp, b.player_party[1].exp];
+        for p in &mut b.player { p.mon.hp = 0; }
+        for p in &mut b.enemy { p.mon.hp = 0; }
+        b.enemy_bench.push(mon(&d, "MAGIKARP", "SPLASH", 100));
+        b.faint_pass(&d);
+        assert_eq!([b.player_party[0].exp, b.player_party[1].exp], exp);
+        assert_eq!(b.fainted_foes.len(), 2);
+        b.faint_pass(&d);
+        assert_eq!(b.fainted_foes.len(), 2, "faint/EXP recorded once");
+        assert!(b.outcome.is_none(), "both teams still have bench members");
+    }
+
+    #[test]
+    fn leech_ooze_uses_actual_hp_and_defers_planter_replacement() {
+        let d = Pokedex::load();
+        let mut b = fixture();
+        b.enemy[0].seeded_by = Some((Side::Player, 0));
+        b.player[0].mon.hp = 2;
+        b.enemy[0].seeded = true;
+        b.enemy[0].mon.hp = 1;
+        b.enemy[0].mon.ability = Some("LIQUID_OOZE".into());
+        b.enemy_bench.push(mon(&d, "MAGIKARP", "SPLASH", 200));
+        b.residual(&d);
+        assert_eq!(b.player[0].mon.hp, 1, "only one HP is transferred");
+        assert!(b.outcome.is_none());
+        let mut b = fixture();
+        b.enemy[0].seeded_by = Some((Side::Player, 0));
+        b.player[0].mon.hp = 1;
+        b.enemy[0].seeded = true;
+        b.enemy[0].mon.ability = Some("LIQUID_OOZE".into());
+        b.residual(&d);
+        assert_eq!(b.player[0].mon.species, "PIDGEY");
+        assert_eq!(b.player[0].mon.hp, 500);
+        assert_eq!(b.enemy[0].mon.hp, 438);
+        assert!(b.messages.iter().any(|m| m == "CHARMANDER fainted!"));
+        assert!(b.outcome.is_none());
+    }
+
+    #[test]
+    fn manual_double_switch_rejects_egg_without_spending_action() {
+        let d = Pokedex::load();
+        let mut b = fixture();
+        b.player_party[2].is_egg = true;
+        b.choose_switch(&d, &TypeChart::load(), 0, 2);
+        assert!(b.messages.iter().any(|m| m == "An EGG can't battle!"));
+        assert!(b.pending[0].is_none());
+        assert_eq!(b.player[0].mon.species, "CHARMANDER");
+    }
+
+    #[test]
+    fn egg_only_player_bench_cannot_prevent_loss() {
+        let mut b = fixture();
+        b.player_party[2].is_egg = true;
+        b.player_party[3].is_egg = true;
+        b.player[0].mon.hp = 1;
+        b.player[1].mon.hp = 1;
+        turn(&mut b, "SWIFT");
+        assert_eq!(b.outcome, Some(BattleOutcome::Lost));
+        assert!(!b.messages.iter().any(|m| m.contains("Go, PIDGEY!") || m.contains("Go, SLAKING!")));
+    }
+
+    fn harmless_foes(b: &mut DoubleBattle) {
+        for foe in &mut b.enemy {
+            foe.mon.moves = vec![("SPLASH".into(), 40)];
+            foe.restore_party_moves(&foe.mon.moves.clone());
+            foe.mon.ability = None;
+        }
+    }
+
+    #[test]
+    fn pp_multi_turn_continuations_spend_once_for_both_sides() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for side in [Side::Player, Side::Enemy] {
+            for name in ["SKULL_BASH", "OUTRAGE", "UPROAR", "ROLLOUT"] {
+                let mut b = fixture();
+                for battler in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                    battler.mon.ability = None;
+                    battler.mon.hp = 20000; battler.mon.max_hp = 20000;
+                }
+                let actor = mon(&d, "CHARMANDER", name, 50);
+                *b.battler_mut(side, 0) = DoubleBattler::new(actor);
+                b.battler_mut(side, 0).mon.hp = 20000;
+                b.battler_mut(side, 0).mon.max_hp = 20000;
+                b.battler_mut(side, 0).stages.accuracy = 6;
+                let mut a = assist_action(side); a.move_name = name.into();
+                b.execute_action(&d, &c, &a);
+                assert_eq!(b.battler(side, 0).mon.moves[0].1, 39, "first {side:?} {name}");
+                // Raised accuracy makes Rollout establish a lock rather
+                // than miss; the target has enough HP for both hits.
+                let actor = b.battler(side, 0);
+                assert!(actor.charging || actor.rampage_left > 0 || actor.uproar > 0
+                    || actor.rollout_count > 0, "lock established: {name}");
+                b.execute_action(&d, &c, &a);
+                assert_eq!(b.battler(side, 0).mon.moves[0].1, 39, "continuation {side:?} {name}");
+                assert_eq!(b.battler(side, 0).persistent_moves()[0].1, 39,
+                    "saved PP after continuation {side:?} {name}");
+            }
+        }
+    }
+
+    #[test]
+    fn pp_multi_turn_flinch_interrupts_without_debit_and_restart_spends_again() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "SKULL_BASH", 50));
+        let mut a = assist_action(Side::Player); a.move_name = "SKULL_BASH".into();
+        b.execute_action(&d, &c, &a);
+        b.player[0].flinched = true;
+        b.execute_action(&d, &c, &a);
+        assert!(!b.player[0].charging);
+        assert_eq!(b.player[0].mon.moves[0].1, 39);
+        b.execute_action(&d, &c, &a);
+        assert!(b.player[0].charging);
+        assert_eq!(b.player[0].persistent_moves()[0].1, 38);
+    }
+
+    #[test]
+    fn pp_multi_turn_rollout_five_hits_then_new_use_pays() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "ROLLOUT", 50));
+        b.player[0].stages.accuracy = 6;
+        b.enemy[0].mon.hp = 20000; b.enemy[0].mon.max_hp = 20000;
+        let mut a = assist_action(Side::Player); a.move_name = "ROLLOUT".into();
+        for hit in 1..=5 {
+            b.execute_action(&d, &c, &a);
+            assert_eq!(b.player[0].rollout_count, hit % 5);
+            assert_eq!(b.player[0].persistent_moves()[0].1, 39);
+        }
+        b.execute_action(&d, &c, &a);
+        assert_eq!(b.player[0].rollout_count, 1);
+        assert_eq!(b.player[0].persistent_moves()[0].1, 38);
+    }
+
+    #[test]
+    fn rollout_power_grows_before_damage_division_through_hit_five() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for curled in [false, true] {
+            let mut b = fixture();
+            b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "ROLLOUT", 50));
+            b.player[0].mon.ability = None;
+            b.player[0].mon.attack = 100;
+            b.player[0].defense_curl = curled;
+            b.player[0].stages.accuracy = 6;
+            b.enemy[0].mon.ability = None;
+            b.enemy[0].mon.defense = 100;
+            b.enemy[0].mon.hp = 20000; b.enemy[0].mon.max_hp = 20000;
+            let mut a = assist_action(Side::Player); a.move_name = "ROLLOUT".into();
+            for hit in 0..5 {
+                b.rng = EncounterRng::new(23); b.messages.clear();
+                let before = b.enemy[0].mon.hp;
+                b.execute_action(&d, &c, &a);
+                assert!(!b.messages.iter().any(|m| m.contains("critical")));
+                // Level 40, equal Attack/Defense, neutral Rock, no STAB:
+                // floor(18 * power / 50) + 2, then 85..100% variance.
+                let power = 30u32 << (hit + u32::from(curled));
+                let base = 18 * power / 50 + 2;
+                let damage = (before - b.enemy[0].mon.hp) as u32;
+                assert!((base * 85 / 100..=base).contains(&damage),
+                    "hit {hit}, curl {curled}, power {power}: damage {damage}, base {base}");
+            }
+        }
+    }
+
+    #[test]
+    fn rollout_gates_double_substitute_and_ko_advance_before_early_return() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "ROLLOUT", 50));
+        b.player[0].stages.accuracy = 6; b.player[0].rollout_count = 2;
+        b.enemy[0].sub_hp = 1;
+        let hp = b.enemy[0].mon.hp;
+        let mut a = assist_action(Side::Player); a.move_name = "ROLLOUT".into();
+        b.execute_action(&d, &c, &a);
+        assert_eq!(b.enemy[0].mon.hp, hp); assert_eq!(b.enemy[0].sub_hp, 0);
+        assert_eq!(b.player[0].rollout_count, 3);
+        b.enemy[0].mon.hp = 1;
+        b.execute_action(&d, &c, &a);
+        assert_eq!(b.enemy[0].mon.hp, 0);
+        assert_eq!(b.player[0].rollout_count, 4);
+    }
+
+    #[test]
+    fn rollout_gates_double_protect_and_type_immunity_clear_the_sequence() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "ROLLOUT", 50));
+        b.player[0].rollout_count = 2; b.enemy[0].protected = true;
+        let mut a = assist_action(Side::Player); a.move_name = "ROLLOUT".into();
+        b.execute_action(&d, &c, &a);
+        assert_eq!(b.player[0].rollout_count, 0);
+        assert_eq!(b.player[0].mon.moves[0].1, 40);
+        b.enemy[0].protected = false; b.player[0].rollout_count = 3;
+        // Rock has no natural type immunity. A controlled Ground-typed
+        // Rollout exercises the shared typecalc failure path directly.
+        let mut mv = d.move_("ROLLOUT").unwrap().clone();
+        mv.type_id = d.type_id("TYPE_GROUND").unwrap(); mv.move_type = "TYPE_GROUND".into();
+        b.enemy[0].mon.type_ids = vec![d.type_id("TYPE_FLYING").unwrap()];
+        assert!(!b.strike(&d, &c, &a, Side::Enemy, 0, &mv, false));
+        assert_eq!(b.player[0].rollout_count, 0);
+    }
+
+    #[test]
+    fn wonder_guard_double_neutral_resisted_super_effective_and_status_moves() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for (name, blocked) in [("WATER_GUN", true), ("VINE_WHIP", true), ("EMBER", false)] {
+            let mut b = fixture();
+            b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", name, 50));
+            b.player[0].stages.accuracy = 6;
+            b.enemy[0] = DoubleBattler::new(mon(&d, "SHEDINJA", "SPLASH", 60));
+            let hp = b.enemy[0].mon.hp;
+            let mut a = assist_action(Side::Player); a.move_name = name.into();
+            b.execute_action(&d, &c, &a);
+            assert_eq!(b.enemy[0].mon.hp == hp, blocked, "{name}");
+            assert_eq!(b.player[0].persistent_moves()[0].1, 39);
+            assert_eq!(b.messages.iter().any(|m| m.contains("WONDER GUARD")), blocked);
+            if blocked {
+                assert!(b.messages.iter().any(|m| m == "Foe SHEDINJA avoided\ndamage with WONDER GUARD!"));
+            }
+        }
+        let mut b = fixture();
+        b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "GROWL", 50));
+        b.enemy[0] = DoubleBattler::new(mon(&d, "SHEDINJA", "SPLASH", 60));
+        let mut a = assist_action(Side::Player); a.move_name = "GROWL".into();
+        b.execute_action(&d, &c, &a);
+        assert_eq!(b.enemy[0].stages.attack, -1);
+    }
+
+    #[test]
+    fn wonder_guard_double_spread_keeps_other_target_and_rollout_cancels() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "SURF", 50));
+        b.enemy[0] = DoubleBattler::new(mon(&d, "SHEDINJA", "SPLASH", 60));
+        let hp = [b.enemy[0].mon.hp, b.enemy[1].mon.hp];
+        let mut a = assist_action(Side::Player); a.move_name = "SURF".into();
+        b.execute_action(&d, &c, &a);
+        assert_eq!(b.enemy[0].mon.hp, hp[0]);
+        assert!(b.enemy[1].mon.hp < hp[1]);
+        assert_eq!(b.player[0].persistent_moves()[0].1, 39);
+        b.enemy[0] = DoubleBattler::new(mon(&d, "RATTATA", "SPLASH", 60));
+        b.enemy[0].mon.ability = Some("WONDER_GUARD".into());
+        b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "ROLLOUT", 50));
+        b.player[0].rollout_count = 2;
+        a.move_name = "ROLLOUT".into();
+        b.execute_action(&d, &c, &a);
+        assert_eq!(b.player[0].rollout_count, 0);
+        assert_eq!(b.player[0].persistent_moves()[0].1, 40);
+        assert_eq!(b.enemy[0].mon.hp, 500);
+    }
+
+    #[test]
+    fn fixed_damage_double_exact_amounts_ignore_damage_modifiers() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for (name, amount) in [("SONIC_BOOM", 20), ("DRAGON_RAGE", 40),
+            ("SEISMIC_TOSS", 40), ("NIGHT_SHADE", 40)] {
+            let mut b = fixture();
+            b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", name, 50));
+            b.player[0].stages.accuracy = 6; b.player[0].focus_energy = true;
+            b.player[0].helping_hand = true;
+            b.enemy[0] = DoubleBattler::new(mon(&d, "ABRA", "SPLASH", 60));
+            b.enemy[0].mon.ability = None;
+            b.reflect[1] = 5; b.light_screen[1] = 5;
+            let mut a = assist_action(Side::Player); a.move_name = name.into();
+            b.execute_action(&d, &c, &a);
+            assert_eq!(b.enemy[0].mon.hp, 500 - amount, "{name}");
+            assert!(!b.messages.iter().any(|m| m.contains("critical")));
+        }
+    }
+
+    #[test]
+    fn double_fixed_family_type_checks_follow_accuracy_and_preserve_rng() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for side in [Side::Player, Side::Enemy] {
+            for (name, accuracy) in [("SONIC_BOOM", 29), ("SUPER_FANG", 29),
+                ("SEISMIC_TOSS", 33), ("NIGHT_SHADE", 33), ("DRAGON_RAGE", 33)] {
+                for immune in [false, true] {
+                    if immune && name == "DRAGON_RAGE" { continue; }
+                    let mut missed = false; let mut landed = false;
+                    for seed in 0..8 {
+                        let mut b = fixture();
+                        *b.battler_mut(side, 0) = DoubleBattler::new(mon(&d, "RATTATA", name, 50));
+                        let actor = b.battler_mut(side, 0);
+                        actor.mon.ability = None; actor.stages.accuracy = -6;
+                        let target = b.battler_mut(side.other(), 0);
+                        let ty = if immune { if name == "NIGHT_SHADE" { "TYPE_NORMAL" } else { "TYPE_GHOST" } }
+                            else if name == "SEISMIC_TOSS" { "TYPE_POISON" } else { "TYPE_WATER" };
+                        target.mon.type_ids = vec![d.type_id(ty).unwrap()];
+                        target.mon.ability = (!immune).then(|| "WONDER_GUARD".into());
+                        b.rng = EncounterRng::new(seed);
+                        let mut expected = b.rng.clone(); let hits = expected.next(100) < accuracy;
+                        let mut action = assist_action(side); action.move_name = name.into();
+                        b.messages.clear(); b.execute_action(&d, &c, &action);
+                        assert_eq!(b.battler(side.other(), 0).mon.hp, 500);
+                        assert_eq!(b.battler(side, 0).persistent_moves()[0].1, 39);
+                        assert_eq!(b.messages.iter().any(|m| m.contains("attack missed")), !hits,
+                            "{side:?} {name} immune {immune} seed {seed}: {:?}", b.messages);
+                        assert_eq!(b.messages.iter().any(|m| m.contains("doesn't affect")), hits && immune);
+                        assert_eq!(b.messages.iter().any(|m| m.contains("damage with WONDER GUARD")), hits && !immune);
+                        assert_eq!(b.rng.next(65536), expected.next(65536));
+                        missed |= !hits; landed |= hits;
+                    }
+                    assert!(missed && landed);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn double_fixed_family_foresight_type_checks_use_identified_target() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for side in [Side::Player, Side::Enemy] {
+            for (name, amount) in [("SONIC_BOOM", 20), ("SUPER_FANG", 50),
+                ("SEISMIC_TOSS", 40), ("NIGHT_SHADE", 40), ("DRAGON_RAGE", 40)] {
+                for guard in [false, true] {
+                    let mut b = fixture();
+                    *b.battler_mut(side, 0) = DoubleBattler::new(mon(&d, "RATTATA", name, 50));
+                    let actor = b.battler_mut(side, 0);
+                    actor.mon.ability = None; actor.stages.accuracy = 6;
+                    actor.helping_hand = true; actor.focus_energy = true;
+                    let target = b.battler_mut(side.other(), 0);
+                    target.mon.hp = 101;
+                    target.mon.type_ids = vec![d.type_id("TYPE_GHOST").unwrap(), d.type_id("TYPE_NORMAL").unwrap()];
+                    target.mon.ability = guard.then(|| "WONDER_GUARD".into()); target.foresight = true;
+                    b.reflect[side_index(side.other())] = 5; b.light_screen[side_index(side.other())] = 5;
+                    let mut action = assist_action(side); action.move_name = name.into();
+                    b.messages.clear(); b.execute_action(&d, &c, &action);
+                    let blocked = name == "NIGHT_SHADE" || (guard && name != "SEISMIC_TOSS");
+                    assert_eq!(b.battler(side.other(), 0).mon.hp, if blocked { 101 } else { 101 - amount },
+                        "{side:?}, {name}, guard {guard}");
+                    assert!(!b.messages.iter().any(|m| m.contains("effective") || m.contains("critical")));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn double_multi_hit_series_uses_each_strikes_damage_last_record_and_rom_count_rng() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        let mut observed_counts = [false; 6];
+        for side in [Side::Player, Side::Enemy] {
+            for name in ["DOUBLE_KICK", "DOUBLE_SLAP", "TWINEEDLE", "TRIPLE_KICK"] {
+                for seed_case in 0..16u32 {
+                    let seed = seed_case.wrapping_mul(0x9e3779b9);
+                    let mut b = fixture(); b.badges = Default::default();
+                    *b.battler_mut(side, 0) = DoubleBattler::new(mon(&d, "RATTATA", name, 50));
+                    let actor = b.battler_mut(side, 0);
+                    actor.mon.ability = None; actor.stages.accuracy = 6;
+                    actor.mon.hp = 20000; actor.mon.max_hp = 20000;
+                    let target = b.battler_mut(side.other(), 0);
+                    target.mon.ability = Some("BATTLE_ARMOR".into());
+                    target.mon.hp = 20000; target.mon.max_hp = 20000;
+                    b.rng = EncounterRng::new(seed);
+                    let mut expected = b.rng.clone(); expected.next(100);
+                    let count = if name == "DOUBLE_SLAP" {
+                        let first = expected.next(4);
+                        if first < 2 { first + 2 } else { expected.next(4) + 2 }
+                    } else if name == "TRIPLE_KICK" { 3 } else { 2 };
+                    observed_counts[count as usize] = true;
+                    let mut total = 0; let mut last = 0;
+                    for hit in 0..count {
+                        let mut mv = d.move_(name).unwrap().clone();
+                        if name == "TRIPLE_KICK" {
+                            if hit > 0 { expected.next(100); }
+                            mv.power = (10 * (hit + 1)) as u8;
+                        }
+                        let actor = b.battler(side, 0); let target = b.battler(side.other(), 0);
+                        let base = calc_damage_ctx(&d, &c, &actor.mon, &actor.stages,
+                            StatusCondition::None, &target.mon, &target.stages, &mv).0;
+                        last = firered_data::damage_spread(base as u32, expected.next(16) as u8).max(1) as u16;
+                        total += last;
+                    }
+                    let poison = expected.next(100) <= 20 && name == "TWINEEDLE";
+                    let mut action = assist_action(side); action.move_name = name.into();
+                    b.messages.clear(); b.execute_action(&d, &c, &action);
+                    let target = b.battler(side.other(), 0);
+                    assert_eq!(target.mon.hp, 20000 - total, "{side:?} {name} seed {seed}");
+                    assert_eq!(target.took_phys, last);
+                    assert_eq!(target.physical_source, Some((side, 0)));
+                    assert_eq!(matches!(target.status, StatusCondition::Poison), poison);
+                    assert_eq!(b.battler(side, 0).persistent_moves()[0].1, 39);
+                    assert!(b.messages.iter().any(|m| m == &format!("Hit {count} time(s)!")));
+                    assert_eq!(b.rng.next(65536), expected.next(65536));
+                }
+            }
+        }
+        assert!(observed_counts[2..=5].iter().all(|seen| *seen), "{observed_counts:?}");
+    }
+
+    #[test]
+    fn double_multi_hit_breaks_substitute_then_records_only_last_body_hit_for_counter() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for side in [Side::Player, Side::Enemy] {
+            let mut b = fixture(); b.badges = Default::default();
+            *b.battler_mut(side, 0) = DoubleBattler::new(mon(&d, "RATTATA", "DOUBLE_KICK", 50));
+            b.battler_mut(side, 0).mon.ability = None;
+            b.battler_mut(side, 0).stages.accuracy = 6;
+            *b.battler_mut(side.other(), 0) = DoubleBattler::new(mon(&d, "RATTATA", "COUNTER", 60));
+            let target = b.battler_mut(side.other(), 0);
+            target.mon.ability = Some("BATTLE_ARMOR".into()); target.sub_hp = 1;
+            let mut action = assist_action(side); action.move_name = "DOUBLE_KICK".into();
+            b.execute_action(&d, &c, &action);
+            let target = b.battler(side.other(), 0);
+            assert_eq!(target.sub_hp, 0);
+            let dealt = 500 - target.mon.hp; assert!(dealt > 0);
+            assert_eq!(target.took_phys, dealt);
+            let mut counter = assist_action(side.other()); counter.move_name = "COUNTER".into();
+            b.battler_mut(side.other(), 0).stages.accuracy = 6;
+            b.execute_action(&d, &c, &counter);
+            assert_eq!(b.battler(side, 0).mon.hp, 500 - dealt * 2);
+        }
+    }
+
+    #[test]
+    fn double_multi_hit_stops_at_faint_endure_and_attacker_rough_skin_faint() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for gate in 0..3 {
+            let mut b = fixture();
+            b.player[0] = DoubleBattler::new(mon(&d, "RATTATA", "DOUBLE_KICK", 50));
+            b.player[0].mon.ability = None; b.player[0].stages.accuracy = 6;
+            b.enemy[0].mon.ability = if gate == 2 { Some("ROUGH_SKIN".into()) } else { None };
+            if gate == 2 { b.player[0].mon.hp = 1; }
+            else { b.enemy[0].mon.hp = 1; }
+            b.enemy[0].endured = gate == 1;
+            let mut action = assist_action(Side::Player); action.move_name = "DOUBLE_KICK".into();
+            b.messages.clear(); b.execute_action(&d, &c, &action);
+            if gate == 0 { assert_eq!(b.enemy[0].mon.hp, 0); }
+            if gate == 1 { assert_eq!(b.enemy[0].mon.hp, 1); assert_eq!(b.enemy[0].took_phys, 0); }
+            if gate == 2 {
+                assert_eq!(b.player[0].mon.hp, 0);
+                assert!(!b.messages.iter().any(|m| m.starts_with("Hit ")));
+            } else { assert!(b.messages.iter().any(|m| m == "Hit 1 time(s)!")); }
+        }
+    }
+
+    #[test]
+    fn double_triple_kick_rolls_each_hit_and_stops_after_first_miss() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut counts = [false; 4];
+        for side in [Side::Player, Side::Enemy] {
+            for seed_case in 0..32u32 {
+                let seed = seed_case.wrapping_mul(0x9e3779b9);
+                let mut b = fixture(); b.badges = Default::default();
+                *b.battler_mut(side, 0) = DoubleBattler::new(mon(&d, "RATTATA", "TRIPLE_KICK", 50));
+                b.battler_mut(side, 0).mon.ability = None;
+                let target = b.battler_mut(side.other(), 0);
+                target.mon.hp = 20000; target.mon.max_hp = 20000;
+                target.mon.ability = Some("BATTLE_ARMOR".into());
+                b.rng = EncounterRng::new(seed); let mut expected = b.rng.clone();
+                let mut landed = 0; let mut total = 0;
+                for hit in 1..=3 {
+                    if expected.next(100) >= 90 { break; }
+                    let mut mv = d.move_("TRIPLE_KICK").unwrap().clone(); mv.power = hit * 10;
+                    let a = b.battler(side, 0); let target = b.battler(side.other(), 0);
+                    let base = calc_damage_ctx(&d, &c, &a.mon, &a.stages,
+                        StatusCondition::None, &target.mon, &target.stages, &mv).0;
+                    total += firered_data::damage_spread(base as u32, expected.next(16) as u8).max(1) as u16;
+                    landed += 1;
+                }
+                expected.next(100); // TripleKickEnd seteffectwithchance, even on first miss
+                counts[landed] = true;
+                let mut action = assist_action(side); action.move_name = "TRIPLE_KICK".into();
+                b.messages.clear(); b.execute_action(&d, &c, &action);
+                assert_eq!(b.battler(side.other(), 0).mon.hp, 20000 - total);
+                assert_eq!(b.messages.iter().any(|m| m.contains("attack missed")), landed == 0);
+                assert_eq!(b.messages.iter().any(|m| m == &format!("Hit {landed} time(s)!")), landed > 0);
+                assert_eq!(b.battler(side, 0).persistent_moves()[0].1, 39);
+                assert_eq!(b.rng.next(65536), expected.next(65536));
+            }
+        }
+        assert!(counts.iter().all(|v| *v), "{counts:?}");
+    }
+
+    #[test]
+    fn double_twineedle_final_poison_respects_substitute_safeguard_and_immunities() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for gate in 0..5 {
+            for seed in 0..8 {
+                let mut b = fixture();
+                b.player[0] = DoubleBattler::new(mon(&d, "RATTATA", "TWINEEDLE", 50));
+                b.player[0].mon.ability = None; b.player[0].stages.accuracy = 6;
+                b.enemy[0].mon.hp = 20000; b.enemy[0].mon.max_hp = 20000;
+                b.enemy[0].mon.ability = match gate { 1 => Some("SHIELD_DUST".into()),
+                    2 => Some("IMMUNITY".into()), _ => None };
+                if gate == 0 { b.enemy[0].sub_hp = 10000; }
+                if gate == 3 { b.safeguard[1] = 5; }
+                if gate == 4 { b.enemy[0].mon.type_ids = vec![d.type_id("TYPE_STEEL").unwrap()]; }
+                b.rng = EncounterRng::new(seed);
+                let mut action = assist_action(Side::Player); action.move_name = "TWINEEDLE".into();
+                b.messages.clear(); b.execute_action(&d, &c, &action);
+                assert!(matches!(b.enemy[0].status, StatusCondition::None));
+                assert!(b.messages.iter().any(|m| m == "Hit 2 time(s)!"));
+                if gate == 0 { assert_eq!(b.enemy[0].mon.hp, 20000); assert_eq!(b.enemy[0].took_phys, 0); }
+            }
+        }
+    }
+
+    #[test]
+    fn special_damage_double_super_fang_and_endeavor_use_current_body_hp() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for (name, actor_hp, target_hp, remaining) in [
+            ("SUPER_FANG", 500, 101, 51), ("SUPER_FANG", 500, 1, 0),
+            ("ENDEAVOR", 20, 101, 20), ("ENDEAVOR", 101, 101, 101),
+            ("ENDEAVOR", 102, 101, 101)] {
+            let mut b = fixture();
+            b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", name, 50));
+            b.player[0].mon.hp = actor_hp; b.player[0].stages.accuracy = 6;
+            b.player[0].helping_hand = true; b.reflect[1] = 5;
+            b.enemy[0].mon.hp = target_hp;
+            let mut a = assist_action(Side::Player); a.move_name = name.into();
+            b.execute_action(&d, &c, &a);
+            assert_eq!(b.enemy[0].mon.hp, remaining, "{name}, {actor_hp}, {target_hp}");
+            assert_eq!(b.player[0].persistent_moves()[0].1, 39);
+            if name == "ENDEAVOR" && actor_hp >= target_hp {
+                assert!(b.messages.iter().any(|m| m == "But it failed!"));
+            }
+        }
+        let mut b = fixture();
+        b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "ENDEAVOR", 50));
+        b.player[0].mon.hp = 20; b.enemy[0].sub_hp = 10;
+        let mut a = assist_action(Side::Player); a.move_name = "ENDEAVOR".into();
+        b.execute_action(&d, &c, &a);
+        assert_eq!(b.enemy[0].mon.hp, 500); assert_eq!(b.enemy[0].sub_hp, 0);
+    }
+
+    #[test]
+    fn double_endeavor_accuracy_precedes_type_and_wonder_guard_checks() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for side in [Side::Player, Side::Enemy] {
+            for kind in 0..7 {
+                let mut missed = false; let mut landed = false;
+                for seed in 0..16 {
+                    let mut b = fixture();
+                    *b.battler_mut(side, 0) = DoubleBattler::new(mon(&d, "RATTATA", "ENDEAVOR", 50));
+                    let actor = b.battler_mut(side, 0);
+                    actor.mon.hp = 20; actor.mon.ability = None;
+                    actor.stages.accuracy = -6; actor.focus_energy = true; actor.helping_hand = true;
+                    let target = b.battler_mut(side.other(), 0);
+                    target.mon.hp = 101;
+                    target.mon.type_ids = vec![d.type_id(match kind {
+                        0 | 4 | 5 => "TYPE_GHOST", 3 => "TYPE_ROCK", _ => "TYPE_NORMAL",
+                    }).unwrap()];
+                    target.mon.ability = match kind {
+                        1 | 3 | 4 => Some("WONDER_GUARD".into()),
+                        6 => Some("PRESSURE".into()), _ => None,
+                    };
+                    target.foresight = kind == 4 || kind == 5;
+                    b.reflect[side_index(side.other())] = 5;
+                    b.rng = EncounterRng::new(seed);
+                    let mut expected = b.rng.clone(); let hits = expected.next(100) < 33;
+                    let blocked = matches!(kind, 0 | 1 | 3 | 4);
+                    let mut action = assist_action(side); action.move_name = "ENDEAVOR".into();
+                    b.messages.clear(); b.execute_action(&d, &c, &action);
+                    assert_eq!(b.battler(side.other(), 0).mon.hp,
+                        if hits && !blocked { 20 } else { 101 }, "{side:?} kind {kind} seed {seed}");
+                    assert_eq!(b.battler(side, 0).persistent_moves()[0].1, if kind == 6 { 38 } else { 39 });
+                    assert_eq!(b.messages.iter().any(|m| m.contains("attack missed")), !hits);
+                    assert_eq!(b.messages.iter().any(|m| m.contains("doesn't affect")), hits && kind == 0);
+                    assert_eq!(b.messages.iter().any(|m| m.contains("damage with WONDER GUARD")),
+                        hits && matches!(kind, 1 | 3 | 4));
+                    assert!(!b.messages.iter().any(|m| m.contains("effective") || m.contains("critical")));
+                    assert_eq!(b.rng.next(65536), expected.next(65536));
+                    missed |= !hits; landed |= hits;
+                }
+                assert!(missed && landed);
+            }
+        }
+    }
+
+    #[test]
+    fn double_endeavor_hp_failure_precedes_protect_accuracy_and_type_checks() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for side in [Side::Player, Side::Enemy] {
+            for hp in [101, 102] {
+                for pressure in [false, true] {
+                    let mut b = fixture();
+                    *b.battler_mut(side, 0) = DoubleBattler::new(mon(&d, "RATTATA", "ENDEAVOR", 50));
+                    b.battler_mut(side, 0).mon.hp = hp;
+                    b.battler_mut(side, 0).mon.ability = None;
+                    let target = b.battler_mut(side.other(), 0);
+                    target.mon.hp = 101; target.protected = true;
+                    target.mon.type_ids = vec![d.type_id("TYPE_GHOST").unwrap()];
+                    target.mon.ability = Some(if pressure { "PRESSURE" } else { "WONDER_GUARD" }.into());
+                    let mut expected = b.rng.clone();
+                    let mut action = assist_action(side); action.move_name = "ENDEAVOR".into();
+                    b.messages.clear(); b.execute_action(&d, &c, &action);
+                    assert_eq!(b.battler(side.other(), 0).mon.hp, 101);
+                    assert_eq!(b.battler(side, 0).persistent_moves()[0].1, if pressure { 38 } else { 39 });
+                    assert!(b.messages.iter().any(|m| m == "But it failed!"));
+                    assert!(!b.messages.iter().any(|m| m.contains("protected itself")
+                        || m.contains("doesn't affect") || m.contains("WONDER GUARD") || m.contains("missed")));
+                    assert_eq!(b.rng.next(65536), expected.next(65536));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn special_damage_double_psywave_matches_rejection_rng_and_integer_formula() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        let mut observed_rejection = false;
+        for seed in 0..32 {
+            let mut b = fixture();
+            b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "PSYWAVE", 50));
+            b.player[0].mon.level = 7; b.enemy[0].always_hit=2;b.enemy[0].sure_hit_by=Some((Side::Player,0));
+            b.player[0].focus_energy = true; b.player[0].helping_hand = true;
+            b.light_screen[1] = 5;
+            b.enemy[0].mon.ability = None;
+            b.rng = EncounterRng::new(seed);
+            let mut expected = b.rng.clone();
+            let bucket = loop {
+                let n = expected.next(16);
+                if n <= 10 { break n; }
+                observed_rejection = true;
+            };
+            let amount = (7 * (50 + bucket * 10) / 100).max(1) as u16;
+            let mut a = assist_action(Side::Player); a.move_name = "PSYWAVE".into();
+            b.execute_action(&d, &c, &a);
+            assert_eq!(b.enemy[0].mon.hp, 500 - amount, "seed {seed}");
+            assert_eq!(b.rng.next(65536), expected.next(65536), "no variance/crit draws, seed {seed}");
+        }
+        assert!(observed_rejection);
+    }
+
+    #[test]
+    fn special_exception_psywave_immunity_still_consumes_power_rng() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for species in ["UMBREON", "SHEDINJA"] {
+            for seed in 0..16 {
+                let mut b = fixture();
+                b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "PSYWAVE", 50));
+                b.enemy[0] = DoubleBattler::new(mon(&d, species, "SPLASH", 60));
+                b.enemy[0].always_hit=2;b.enemy[0].sure_hit_by=Some((Side::Player,0));
+                b.rng = EncounterRng::new(seed);
+                let mut expected = b.rng.clone();
+                while expected.next(16) > 10 {}
+                let mut a = assist_action(Side::Player); a.move_name = "PSYWAVE".into();
+                b.execute_action(&d, &c, &a);
+                assert_eq!(b.enemy[0].mon.hp, 500);
+                assert_eq!(b.rng.next(65536), expected.next(65536), "{species} seed {seed}");
+                assert_eq!(b.messages.iter().any(|m| m.contains("WONDER GUARD")), species == "SHEDINJA");
+            }
+        }
+    }
+
+    #[test]
+    fn special_exception_psywave_accuracy_precedes_immune_power_sampling() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        let accuracy = d.move_("PSYWAVE").unwrap().accuracy as u32;
+        let mut missed = false; let mut hit = false;
+        for seed in 0..64 {
+            let mut b = fixture();
+            b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "PSYWAVE", 50));
+            b.enemy[0] = DoubleBattler::new(mon(&d, "UMBREON", "SPLASH", 60));
+            b.rng = EncounterRng::new(seed);
+            let mut expected = b.rng.clone();
+            let lands = move_hits(accuracy, expected.next(100));
+            if lands { while expected.next(16) > 10 {} hit = true; }
+            else { missed = true; }
+            let mut a = assist_action(Side::Player); a.move_name = "PSYWAVE".into();
+            b.execute_action(&d, &c, &a);
+            assert_eq!(b.enemy[0].mon.hp, 500);
+            assert_eq!(b.rng.next(65536), expected.next(65536), "seed {seed}");
+            assert_eq!(b.messages.iter().any(|m| m.contains("attack missed")), !lands);
+        }
+        assert!(missed && hit);
+    }
+
+    #[test]
+    fn special_exception_super_fang_one_hp_bypasses_damage_adjustment() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        let mut final_rng = None;
+        for band in [false, true] {
+            let mut b = fixture();
+            b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "SUPER_FANG", 50));
+            b.enemy[0].always_hit=2;b.enemy[0].sure_hit_by=Some((Side::Player,0));
+            b.enemy[0].mon.hp = 1; b.enemy[0].endured = true;
+            b.enemy[0].mon.ability = None;
+            b.enemy[0].mon.held_item = band.then(|| "FOCUS_BAND".into());
+            b.rng = EncounterRng::new(23);
+            let mut a = assist_action(Side::Player); a.move_name = "SUPER_FANG".into();
+            b.execute_action(&d, &c, &a);
+            assert_eq!(b.enemy[0].mon.hp, 0);
+            assert!(!b.messages.iter().any(|m| m.contains("endured") || m.contains("BAND saved")));
+            let next = b.rng.next(65536);
+            if let Some(expected) = final_rng { assert_eq!(next, expected); }
+            final_rng = Some(next);
+        }
+        let mut b = fixture();
+        b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "DRAGON_RAGE", 50));
+        b.enemy[0].always_hit=2;b.enemy[0].sure_hit_by=Some((Side::Player,0)); b.enemy[0].mon.hp = 20; b.enemy[0].endured = true;
+        let mut a = assist_action(Side::Player); a.move_name = "DRAGON_RAGE".into();
+        b.execute_action(&d, &c, &a);
+        assert_eq!(b.enemy[0].mon.hp, 1, "other fixed scripts call adjustsetdamage");
+    }
+
+    #[test]
+    fn double_selection_all_unusable_fight_keeps_slot_until_struggle_confirmation() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for slot in 0..2 {for gate in 0..7 {
+            let mut b=fixture();b.enemy_bench.clear();b.messages.clear();
+            for mon in b.player.iter_mut().chain(b.enemy.iter_mut()) {mon.mon.hp=4000;mon.mon.max_hp=4000;mon.mon.moves=vec![("SPLASH".into(),30)];}
+            b.player[slot].mon.moves=vec![("FOCUS_PUNCH".into(),5)];
+            match gate {
+                0=>b.player[slot].mon.moves[0].1=0,
+                1=>b.player[slot].disabled=Some(("FOCUS_PUNCH".into(),4)),
+                2=>{b.player[slot].tormented=true;b.player[slot].last_move=Some("FOCUS_PUNCH".into());},
+                3=>{b.player[slot].mon.moves=vec![("SPLASH".into(),30)];b.player[slot].taunted=4;},
+                4=>{b.enemy[1].imprison=true;b.enemy[1].mon.moves.push(("FOCUS_PUNCH".into(),5));b.enemy[1].disabled=Some(("FOCUS_PUNCH".into(),4));},
+                5=>{b.player[slot].mon.moves.push(("SPLASH".into(),30));b.player[slot].encored=Some(("FOCUS_PUNCH".into(),4));b.player[slot].disabled=Some(("FOCUS_PUNCH".into(),4));},
+                _=>{b.player[slot].mon.moves[0].1=0;b.player[slot].mon.moves.push(("SPLASH".into(),30));b.player[slot].mon.held_item=Some("CHOICE_BAND".into());b.player[slot].choiced=Some("FOCUS_PUNCH".into());},
+            }
+            if slot==1 {let mut action=assist_action(Side::Player);action.move_name="SPLASH".into();b.pending[0]=Some(action);}
+            b.phase=DPhase::Choose {slot};b.action_list=true;b.cursor=0;
+            let pp=b.player[slot].mon.moves.clone();let hp=[b.player[0].mon.hp,b.player[1].mon.hp];let turn=b.turn;
+            let mut expected_rng=b.rng.clone();let provisional=(expected_rng.next(4) as usize&2)>>1;
+            let press=|b:&mut DoubleBattle,button| {let mut i=InputState::new();i.begin_frame();i.press(button);b.update_ui(&d,&c,&i);};
+            press(&mut b,GbButton::A);
+            assert_eq!(b.phase,DPhase::Choose {slot});assert!(b.pending[slot].is_none());assert!(!b.picking_target);
+            let page=b.move_selection_page.as_ref().unwrap();assert_eq!(page.struggle.as_ref().unwrap().target,provisional);
+            assert_eq!(b.box_text().unwrap(),format!("{} has no\nmoves left!",b.player[slot].mon.display_name()));
+            assert_eq!(b.rng.state(),expected_rng.state());assert_eq!(b.rng.calls(),expected_rng.calls());
+            press(&mut b,GbButton::Right);assert!(b.move_selection_page.is_some());assert_eq!(b.turn,turn);
+            assert_eq!(b.player[slot].mon.moves,pp);assert_eq!([b.player[0].mon.hp,b.player[1].mon.hp],hp);
+            for _ in 0..600 {b.update_ui(&d,&c,&InputState::new());}
+            assert!(b.move_selection_page.as_ref().unwrap().printer.waiting());
+            press(&mut b,GbButton::B);assert!(b.move_selection_page.is_some());
+            for _ in 0..8 {b.update_ui(&d,&c,&InputState::new());}
+            assert!(b.move_selection_page.is_none());
+            if slot==0 {assert_eq!(b.phase,DPhase::Choose {slot:1});assert_eq!(b.pending[0].as_ref().unwrap().move_name,"STRUGGLE");b.choose_action(&d,&c,1,"SPLASH",0);}
+            assert_eq!(b.phase,DPhase::Resolve);assert!(b.messages.iter().any(|t|t.contains("used STRUGGLE")));
+            assert_eq!(b.player[slot].mon.moves,pp);
+            assert!(!b.messages.iter().any(|t|t.contains("tightening")));
+            if gate==6 {assert_eq!(b.player[slot].choiced.as_deref(),Some("FOCUS_PUNCH"));}
+        }}
+    }
+
+    #[test]
+    fn double_selection_refusals_preserve_each_slot_and_native_precedence() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for slot in 0..2 {for gate in 0..6 {
+            let mut b=fixture();b.phase=DPhase::Choose {slot};b.action_list=true;b.cursor=0;b.messages.clear();
+            b.player[slot].mon.moves=vec![("SPLASH".into(),30),("TACKLE".into(),30)];
+            b.player[slot].disabled=Some(("SPLASH".into(),4));
+            if gate>=1 {b.player[slot].tormented=true;b.player[slot].last_move=Some("SPLASH".into());}
+            if gate>=2 {b.player[slot].taunted=4;}
+            if gate>=3 {b.enemy[1].imprison=true;b.enemy[1].mon.moves=vec![("SPLASH".into(),30)];}
+            if gate>=4 {b.player[slot].mon.held_item=Some("CHOICE_BAND".into());b.player[slot].choiced=Some("TACKLE".into());}
+            if gate>=5 {b.player[slot].mon.moves[0].1=0;}
+            let name=b.player[slot].mon.display_name().to_string();let rng=b.rng.clone();let pp=b.player[slot].mon.moves.clone();let turn=b.turn;
+            let hp=[b.player[0].mon.hp,b.player[1].mon.hp,b.enemy[0].mon.hp,b.enemy[1].mon.hp];
+            let press=|b:&mut DoubleBattle,button| {let mut i=InputState::new();i.begin_frame();i.press(button);b.update_ui(&d,&c,&i);};
+            press(&mut b,GbButton::A);assert!(!b.action_list);press(&mut b,GbButton::A);
+            assert!(b.move_selection_page.as_ref().unwrap().struggle.is_none());assert!(!b.picking_target);
+            let expected=match gate {
+                0=>format!("{name}'s SPLASH\nis disabled!"),
+                1=>format!("{name} can't use the same\nmove in a row due to the TORMENT!"),
+                2=>format!("{name} can't use\nSPLASH after the TAUNT!"),
+                3=>format!("{name} can't use the\nsealed SPLASH!"),
+                4=>"CHOICE BAND's effect allows only\nTACKLE to be used!".into(),
+                _=>"There's no PP left for\nthis move!".into(),
+            };assert_eq!(b.box_text().unwrap(),expected);
+            let frame=||FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);
+            let mut shown=frame();b.draw(&mut shown);b.phase=DPhase::Resolve;let mut control=frame();b.draw(&mut control);b.phase=DPhase::Choose {slot};
+            assert_eq!(&shown.data[112*240*4..],&control.data[112*240*4..]);
+            for _ in 0..600 {b.update_ui(&d,&c,&InputState::new());}
+            assert!(b.move_selection_page.as_ref().unwrap().printer.waiting());
+            press(&mut b,GbButton::B);assert!(b.move_selection_page.is_some());
+            for _ in 0..8 {b.update_ui(&d,&c,&InputState::new());}
+            assert!(b.move_selection_page.is_none());assert!(!b.action_list);assert_eq!(b.cursor,0);
+            assert_eq!(b.phase,DPhase::Choose {slot});assert!(b.pending[slot].is_none());assert_eq!(b.turn,turn);
+            assert_eq!(b.player[slot].mon.moves,pp);assert_eq!(hp,[b.player[0].mon.hp,b.player[1].mon.hp,b.enemy[0].mon.hp,b.enemy[1].mon.hp]);
+            assert_eq!(b.rng.state(),rng.state());assert_eq!(b.rng.calls(),rng.calls());assert_eq!(b.player[slot].disabled.as_ref().unwrap().1,4);
+            press(&mut b,GbButton::Right);press(&mut b,GbButton::A);assert!(b.picking_target);assert!(b.pending[slot].is_none());
+        }}
+    }
+
+    #[test]
+    fn double_selection_enemy_all_invalid_draws_only_native_provisional_target() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for slot in 0..2 {for gate in 0..7 {
+            let mut b=fixture();b.enemy[slot].mon.moves=vec![("FOCUS_PUNCH".into(),5)];
+            match gate {
+                0=>b.enemy[slot].mon.moves[0].1=0,
+                1=>b.enemy[slot].disabled=Some(("FOCUS_PUNCH".into(),4)),
+                2=>{b.enemy[slot].tormented=true;b.enemy[slot].last_move=Some("FOCUS_PUNCH".into());},
+                3=>{b.enemy[slot].mon.moves=vec![("SPLASH".into(),30)];b.enemy[slot].taunted=4;},
+                4=>{b.player[1].imprison=true;b.player[1].mon.moves.push(("FOCUS_PUNCH".into(),5));},
+                5=>{b.enemy[slot].mon.moves.push(("SPLASH".into(),30));b.enemy[slot].encored=Some(("FOCUS_PUNCH".into(),4));b.enemy[slot].disabled=Some(("FOCUS_PUNCH".into(),4));},
+                _=>{b.enemy[slot].mon.moves[0].1=0;b.enemy[slot].mon.moves.push(("SPLASH".into(),30));b.enemy[slot].mon.held_item=Some("CHOICE_BAND".into());b.enemy[slot].choiced=Some("FOCUS_PUNCH".into());},
+            }
+            let mut expected=b.rng.clone();let target=(expected.next(4) as usize&2)>>1;
+            let action=b.enemy_action(&d,&c,slot);assert_eq!(action.move_name,"STRUGGLE");assert_eq!(action.target_side,Side::Player);assert_eq!(action.target,target);
+            assert_eq!(b.rng.state(),expected.state());assert_eq!(b.rng.calls(),expected.calls());
+            b.enemy[slot].mon.hp=0;let rng=b.rng.clone();b.enemy_action(&d,&c,slot);assert_eq!(b.rng.state(),rng.state());assert_eq!(b.rng.calls(),rng.calls());
+        }}
+    }
+
+    #[test]
+    fn double_selection_printer_obeys_three_speeds_and_confirm_sound() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for slot in 0..2 {for speed in 0..3 {for no_moves in [false,true] {
+            let mut b=fixture();b.messages.clear();b.enemy_bench.clear();b.text_speed=speed;
+            for actor in b.player.iter_mut().chain(b.enemy.iter_mut()) {actor.mon.hp=4000;actor.mon.max_hp=4000;actor.mon.moves=vec![("SPLASH".into(),30)];}
+            if no_moves {b.player[slot].mon.moves[0].1=0;}
+            else {b.player[slot].mon.moves.push(("TACKLE".into(),30));b.player[slot].disabled=Some(("SPLASH".into(),4));}
+            if slot==1 {let mut action=assist_action(Side::Player);action.move_name="SPLASH".into();b.pending[0]=Some(action);}
+            b.phase=DPhase::Choose {slot};b.action_list=true;b.cursor=0;
+            let press=|b:&mut DoubleBattle,button| {let mut i=InputState::new();i.begin_frame();i.press(button);b.update_ui(&d,&c,&i);};
+            press(&mut b,GbButton::A);if !no_moves {press(&mut b,GbButton::A);}
+            b.take_sfx_requests();let rng=b.rng.clone();let pp=b.player[slot].mon.moves.clone();let turn=b.turn;
+            let lines=b.move_selection_page.as_ref().unwrap().text.split('\n').map(|l|l.chars().count()).collect::<Vec<_>>();
+            let per=match speed {0=>8,1=>4,_=>1};let second_start=lines[0]*per+per-1;
+            let finish=second_start+(lines[1]-1)*per;
+            for frame in 0..=finish {
+                let expected=if frame<second_start {(1+frame/per).min(lines[0])}
+                    else {lines[0]+1+(frame-second_start)/per};
+                let page=b.move_selection_page.as_ref().unwrap();
+                assert_eq!(page.printer.revealed(),expected,"slot {slot} speed {speed} frame {frame}");
+                assert!(!page.printer.waiting());
+                assert!(b.pending[slot].is_none());assert_eq!(b.turn,turn);assert_eq!(b.player[slot].mon.moves,pp);
+                assert_eq!(b.rng.state(),rng.state());assert_eq!(b.rng.calls(),rng.calls());
+                if frame<finish {b.update_ui(&d,&c,&InputState::new());}
+            }
+            let audio=b.take_sfx_requests();assert!(!audio.iter().any(|r|r.id==firered_data::sfx::SE_SELECT),"printing has no SELECT sound");
+            for _ in 1..per {b.update_ui(&d,&c,&InputState::new());assert!(!b.move_selection_page.as_ref().unwrap().printer.waiting());}
+            b.update_ui(&d,&c,&InputState::new());assert!(b.move_selection_page.as_ref().unwrap().printer.waiting());
+            for phase in 1..=4 {
+                for _ in 0..9 {b.update_ui(&d,&c,&InputState::new());}
+                assert_eq!(b.move_selection_page.as_ref().unwrap().printer.arrow_dy(),[0,-1,0,1][(phase-1)%4]);
+            }
+            press(&mut b,GbButton::B);assert!(b.move_selection_page.is_some());
+            for _ in 0..per+3 {b.update_ui(&d,&c,&InputState::new());}
+            assert!(b.move_selection_page.is_none());
+            let audio=b.take_sfx_requests();assert_eq!(audio.iter().filter(|r|r.id==firered_data::sfx::SE_SELECT).count(),1);
+            if no_moves {
+                if slot==0 {assert_eq!(b.phase,DPhase::Choose {slot:1});assert_eq!(b.pending[0].as_ref().unwrap().move_name,"STRUGGLE");}
+                else {assert_eq!(b.phase,DPhase::Resolve);assert!(b.messages.iter().any(|t|t.contains("used STRUGGLE")));}
+            } else {assert_eq!(b.phase,DPhase::Choose {slot});assert!(!b.action_list);assert_eq!(b.cursor,0);}
+        }}}
+    }
+
+    #[test]
+    fn double_selection_acceleration_cannot_confirm_on_final_glyph_or_held_button() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for button in [GbButton::A,GbButton::B] {
+            let mut b=fixture();b.phase=DPhase::Choose {slot:0};b.action_list=true;b.cursor=0;b.text_speed=0;
+            b.player[0].mon.moves=vec![("SPLASH".into(),30),("TACKLE".into(),30)];b.player[0].disabled=Some(("SPLASH".into(),4));
+            let press=|b:&mut DoubleBattle,button| {let mut i=InputState::new();i.begin_frame();i.press(button);b.update_ui(&d,&c,&i);};
+            press(&mut b,GbButton::A);press(&mut b,GbButton::A);b.take_sfx_requests();
+            let rng=b.rng.clone();let pp=b.player[0].mon.moves.clone();
+            let count=b.move_selection_page.as_ref().unwrap().printer.lines().iter().map(|l|l.chars().count()).sum::<usize>();
+            assert_eq!(b.move_selection_page.as_ref().unwrap().printer.revealed(),1);
+            // Native NEW clears the waiting counter without printing in this frame.
+            press(&mut b,button);assert_eq!(b.move_selection_page.as_ref().unwrap().printer.revealed(),1);
+            assert!(b.pending[0].is_none());
+            for shown in 2..=count {
+                press(&mut b,button);
+                assert!(b.move_selection_page.is_some());assert_eq!(b.move_selection_page.as_ref().unwrap().printer.revealed(),shown);
+                assert!(b.pending[0].is_none());assert_eq!(b.phase,DPhase::Choose {slot:0});
+            }
+            assert!(!b.move_selection_page.as_ref().unwrap().printer.waiting());assert!(b.take_sfx_requests().is_empty());
+            let mut held=InputState::new();held.press(button);held.begin_frame();
+            for _ in 0..20 {held.begin_frame();b.update_ui(&d,&c,&held);assert!(b.move_selection_page.is_some());}
+            assert_eq!(b.rng.state(),rng.state());assert_eq!(b.rng.calls(),rng.calls());assert_eq!(b.player[0].mon.moves,pp);
+            press(&mut b,button);assert!(b.move_selection_page.is_some());
+            for _ in 0..11 {b.update_ui(&d,&c,&InputState::new());}
+            assert!(b.move_selection_page.is_none());assert_eq!(b.phase,DPhase::Choose {slot:0});assert!(!b.action_list);
+            let audio=b.take_sfx_requests();assert_eq!(audio.iter().filter(|r|r.id==firered_data::sfx::SE_SELECT).count(),1);
+        }
+    }
+
+    #[test]
+    fn double_selection_terminal_does_not_commit_before_controller_script_return() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for slot in 0..2 {for speed in 0..3 {for no_moves in [false,true] {
+            let mut b=fixture();b.messages.clear();b.enemy_bench.clear();b.text_speed=speed;
+            for actor in b.player.iter_mut().chain(b.enemy.iter_mut()) {actor.mon.hp=4000;actor.mon.max_hp=4000;actor.mon.moves=vec![("SPLASH".into(),30)];}
+            if no_moves {b.player[slot].mon.moves[0].1=0;}
+            else {b.player[slot].mon.moves.push(("TACKLE".into(),30));b.player[slot].disabled=Some(("SPLASH".into(),4));}
+            if slot==1 {let mut action=assist_action(Side::Player);action.move_name="SPLASH".into();b.pending[0]=Some(action);}
+            b.phase=DPhase::Choose {slot};b.action_list=true;b.cursor=0;
+            let press=|b:&mut DoubleBattle,button| {let mut i=InputState::new();i.begin_frame();i.press(button);b.update_ui(&d,&c,&i);};
+            press(&mut b,GbButton::A);if !no_moves {press(&mut b,GbButton::A);}
+            for _ in 0..600 {b.update_ui(&d,&c,&InputState::new());}
+            assert!(b.move_selection_page.as_ref().unwrap().printer.waiting());b.take_sfx_requests();
+            let rng=b.rng.clone();let pp=b.player[slot].mon.moves.clone();let turn=b.turn;
+            let hp=[b.player[0].mon.hp,b.player[1].mon.hp,b.enemy[0].mon.hp,b.enemy[1].mon.hp];
+            press(&mut b,GbButton::B);
+            assert_eq!(b.phase,DPhase::Choose {slot});assert!(b.pending[slot].is_none());
+            let audio=b.take_sfx_requests();assert_eq!(audio.iter().filter(|r|r.id==firered_data::sfx::SE_SELECT).count(),1);
+            let per=match speed {0=>8,1=>4,_=>1};
+            for frame in 1..=per+3 {
+                b.update_ui(&d,&c,&InputState::new());
+                if frame<per+3 {
+                    assert!(b.move_selection_page.is_some());assert_eq!(b.phase,DPhase::Choose {slot});assert!(b.pending[slot].is_none());
+                    assert_eq!(b.player[slot].mon.moves,pp);assert_eq!(b.turn,turn);assert_eq!(b.rng.state(),rng.state());assert_eq!(b.rng.calls(),rng.calls());
+                    assert_eq!([b.player[0].mon.hp,b.player[1].mon.hp,b.enemy[0].mon.hp,b.enemy[1].mon.hp],hp);
+                } else {assert!(b.move_selection_page.is_none());}
+            }
+            if no_moves {
+                if slot==0 {assert_eq!(b.phase,DPhase::Choose {slot:1});assert_eq!(b.pending[0].as_ref().unwrap().move_name,"STRUGGLE");}
+                else {assert_eq!(b.phase,DPhase::Resolve);assert!(b.messages.iter().any(|t|t.contains("used STRUGGLE")));}
+            } else {assert_eq!(b.phase,DPhase::Choose {slot});assert!(!b.action_list);assert_eq!(b.cursor,0);assert!(b.pending[slot].is_none());}
+        }}}
+    }
+
+    #[test]
+    fn double_selection_encore_commits_before_menu_and_ai_uses_available_alternative() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for slot in 0..2 {
+            let mut b=fixture();b.messages.clear();b.enemy_bench.clear();
+            for actor in b.player.iter_mut().chain(b.enemy.iter_mut()) {actor.mon.moves=vec![("SPLASH".into(),30)];}
+            b.player[slot].mon.moves.push(("FOCUS_PUNCH".into(),5));b.player[slot].encored=Some(("SPLASH".into(),4));
+            b.phase=DPhase::Choose {slot};b.action_list=true;b.cursor=0;
+            if slot==1 {let mut action=assist_action(Side::Player);action.move_name="SPLASH".into();b.pending[0]=Some(action);}
+            let rng=b.rng.clone();let mut i=InputState::new();i.begin_frame();i.press(GbButton::A);b.update_ui(&d,&c,&i);
+            assert!(b.move_selection_page.is_none());assert!(!b.picking_target);
+            if slot==0 {
+                assert_eq!(b.phase,DPhase::Choose {slot:1});let action=b.pending[0].as_ref().unwrap();
+                assert_eq!(action.move_name,"SPLASH");assert_eq!((action.target_side,action.target),(Side::Player,0));
+                assert_eq!(b.rng.state(),rng.state());assert_eq!(b.rng.calls(),rng.calls());
+                b.choose_action(&d,&c,1,"SPLASH",0);
+            }
+            assert_eq!(b.phase,DPhase::Resolve);assert_eq!(b.player[slot].mon.moves[0].1,29);
+            assert!(!b.messages.iter().any(|t|t.contains("tightening") || t.contains("FOCUS PUNCH")));
+        }
+        for slot in 0..2 {for gate in 0..5 {
+            let mut b=fixture();b.enemy[slot].mon.moves=vec![("FOCUS_PUNCH".into(),5),("TACKLE".into(),30)];
+            match gate {
+                0=>b.enemy[slot].mon.moves[0].1=0,
+                1=>b.enemy[slot].disabled=Some(("FOCUS_PUNCH".into(),4)),
+                2=>{b.enemy[slot].tormented=true;b.enemy[slot].last_move=Some("FOCUS_PUNCH".into());},
+                3=>{b.enemy[slot].mon.moves[0]=("SPLASH".into(),30);b.enemy[slot].taunted=4;},
+                _=>{b.player[1].imprison=true;b.player[1].mon.moves=vec![("FOCUS_PUNCH".into(),5)];},
+            }
+            assert_eq!(b.enemy_action(&d,&c,slot).move_name,"TACKLE","legal alternative at slot {slot}, gate {gate}");
+        }}
+    }
+
+    #[test]
+    fn double_selection_struggle_execution_retargets_native_ids_and_follow_me() {
+        for side in [Side::Player,Side::Enemy] {for absent in [None,Some(0),Some(1)] {for seed in 0..32 {
+            let mut b=fixture();b.rng=EncounterRng::new(seed);
+            if let Some(slot)=absent {b.battler_mut(side.other(),slot).mon.hp=0;}
+            let mut expected=b.rng.clone();let target=loop {let (candidate,slot)=battler_at(expected.next(4) as usize);
+                if candidate==side.other() && absent!=Some(slot) {break slot;}};
+            assert_eq!(b.struggle_execution_target(side),Some(target));assert_eq!(b.rng.state(),expected.state());assert_eq!(b.rng.calls(),expected.calls());
+            let lure=absent.map(|s|1-s).unwrap_or(1);b.followme[side_index(side.other())]=Some(lure);
+            let rng=b.rng.clone();assert_eq!(b.struggle_execution_target(side),Some(lure));assert_eq!(b.rng.state(),rng.state());assert_eq!(b.rng.calls(),rng.calls());
+            b.battler_mut(side.other(),lure).mon.hp=0;
+            if absent.is_some() {assert_eq!(b.struggle_execution_target(side),None);assert_eq!(b.rng.state(),rng.state());}
+        }}}
+    }
+
+    #[test]
+    fn double_focus_setups_follow_native_ids_and_pre_action_guards() {
+        let d=Pokedex::load();let mut b=fixture();
+        for id in 0..4 {
+            let (side,slot)=battler_at(id);let species=["SNORLAX","PIDGEY","SQUIRTLE","CHARMANDER"][id];
+            *b.battler_mut(side,slot)=DoubleBattler::new(mon(&d,species,"FOCUS_PUNCH",50));
+            b.battler_mut(side,slot).mon.ability=None;
+        }
+        let actions:[Action;4]=[3,2,1,0].map(|id|{let (side,slot)=battler_at(id);let mut a=assist_action(side);a.slot=slot;a.move_name="FOCUS_PUNCH".into();a});
+        let rng=b.rng.clone();b.messages.clear();b.focus_events.clear();b.focus_punch_setups(&d,&actions);
+        let expected:Vec<_>=(0..4).map(|id|{let (side,slot)=battler_at(id);format!("{} is tightening\nits focus!",b.prefixed_battler_name(side,slot))}).collect();
+        assert_eq!(b.messages,expected);assert_eq!(b.rng.state(),rng.state());assert_eq!(b.rng.calls(),rng.calls());
+        for id in 0..4 {for gate in 0..8 {
+            let (side,slot)=battler_at(id);let actor=b.battler_mut(side,slot);actor.status=match gate {0=>StatusCondition::Sleep(3),3=>StatusCondition::Freeze,4=>StatusCondition::Paralysis,_=>StatusCondition::None};
+            actor.truant_slack=gate==1;actor.mon.moves[0].1=if gate==2 {0} else {5};
+            let mut a=assist_action(side);a.slot=slot;a.move_name=if gate==5 {"STRUGGLE"} else {"FOCUS_PUNCH"}.into();a.is_switch=gate==6;a.is_item=gate==7;
+            let mut all=actions.clone();for other in &mut all {other.move_name="SPLASH".into();}*all.iter_mut().find(|v|v.side==side && v.slot==slot).unwrap()=a;
+            b.messages.clear();b.focus_events.clear();b.focus_punch_setups(&d,&all);assert_eq!(b.messages.len(),usize::from(matches!(gate,3|4)));
+        }}
+    }
+
+    #[test]
+    fn double_focus_setups_are_queued_before_all_actions_in_resolved_turn() {
+        let d=Pokedex::load();let c=TypeChart::load();let mut b=fixture();b.enemy_bench.clear();
+        for id in 0..4 {
+            let (side,slot)=battler_at(id);let species=["SNORLAX","PIDGEY","SQUIRTLE","CHARMANDER"][id];
+            let actor=b.battler_mut(side,slot);*actor=DoubleBattler::new(mon(&d,species,"FOCUS_PUNCH",(id+1) as u16*100));actor.mon.hp=4000;actor.mon.max_hp=4000;actor.mon.ability=None;actor.stages.accuracy=6;
+        }
+        for slot in 0..2 {let mut a=assist_action(Side::Player);a.slot=slot;a.move_name="FOCUS_PUNCH".into();b.pending[slot]=Some(a);}
+        let expected:Vec<_>=(0..4).map(|id|{let (side,slot)=battler_at(id);format!("{} is tightening\nits focus!",b.prefixed_battler_name(side,slot))}).collect();
+        b.messages.clear();b.resolve_turn(&d,&c);assert_eq!(&b.messages[..4],&expected);
+        assert_eq!(b.messages.len(), 4);
+        assert!(b.pending_turn.is_some());
+        b.phase = DPhase::Resolve;
+        for _ in 0..4 { b.page(); }
+        assert!(b.messages.iter().any(|t|t.contains("used FOCUS PUNCH")));
+    }
+
+    #[test]
+    fn double_focus_animation_uses_each_slot_and_waits_before_any_action() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for id in 0..4 { for speed in 0..3 {
+            let mut b = fixture(); b.enemy_bench.clear(); b.messages.clear(); b.text_speed = speed;
+            b.box_entry_t = BOX_ENTRY_FRAMES; b.party_tray = None;
+            for actor_id in 0..4 {
+                let (side, slot) = battler_at(actor_id);
+                let species = ["SNORLAX", "PIDGEY", "SQUIRTLE", "CHARMANDER"][actor_id];
+                let actor = b.battler_mut(side, slot);
+                *actor = DoubleBattler::new(mon(&d, species, if actor_id == id { "FOCUS_PUNCH" } else { "SPLASH" }, 100));
+                actor.mon.hp = 4000; actor.mon.max_hp = 4000; actor.mon.ability = None;
+            }
+            for slot in 0..2 {
+                let mut action = assist_action(Side::Player); action.slot = slot;
+                action.move_name = if slot * 2 == id { "FOCUS_PUNCH" } else { "SPLASH" }.into();
+                b.pending[slot] = Some(action);
+            }
+            b.resolve_turn(&d, &c); b.phase = DPhase::Resolve;
+            assert_eq!(b.messages.len(), 1); assert!(b.pending_turn.is_some());
+            let mut queued = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240, 160), Rgba::BLACK);
+            b.draw(&mut queued);
+            let mut blank = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240, 160), Rgba::BLACK);
+            crate::battle::blit_rgba(&mut blank, firered_data::battle_bg::textbox_frame(), 240, 160, 0, 0);
+            assert_eq!(&queued.data[112*240*4..], &blank.data[112*240*4..], "queued setup must not flash its full caption");
+            let hp: Vec<_> = (0..4).map(|i| { let (s, p) = battler_at(i); b.battler(s, p).mon.hp }).collect();
+            let pp: Vec<_> = (0..4).map(|i| { let (s, p) = battler_at(i); b.battler(s, p).mon.moves.clone() }).collect();
+            let rng = (b.rng.state(), b.rng.calls());
+            b.take_sfx_requests();
+            let mut press = InputState::new(); press.press(GbButton::A);
+            b.update_ui(&d, &c, &press);
+            assert!(b.focus_page.as_ref().unwrap().phase == FocusSetupPhase::Clear);
+            assert!(!b.page(), "manual page cannot bypass the live setup");
+            let mut saw_energy = false; let mut saw_shake = false; let mut saw_red = false;
+            let mut sounds = Vec::new(); let mut checked_spawns = false; let mut text_eos = false;
+            let mut wait_callbacks = 0;
+            let mut captured = false;
+            for _ in 0..2000 {
+                if b.focus_events.is_empty() { break; }
+                assert_eq!((b.rng.state(), b.rng.calls()), rng);
+                for i in 0..4 {
+                    let (side, slot) = battler_at(i); let actor = b.battler(side, slot);
+                    assert_eq!(actor.mon.hp, hp[i]); assert_eq!(actor.mon.moves, pp[i]);
+                }
+                if let Some(page) = &b.focus_page {
+                    assert_eq!((page.side, page.slot), battler_at(id));
+                    if page.phase == FocusSetupPhase::Animation {
+                        let centers = [(32, 80), (200, 40), (90, 88), (152, 32)];
+                        let anchor = page.anim.anchor(crate::move_anim::ANIM_ATTACKER);
+                        assert_eq!((anchor.coord_x(), anchor.coord_y()), centers[id]);
+                        saw_energy |= !page.anim.sprites().is_empty();
+                        saw_shake |= page.anim.drawn_battler_offset(id) != (0, 0);
+                        if let Some(fade) = page.anim.script_fade() {
+                            saw_red |= fade.target5() == [31, 0, 0] && fade.battler_coeff(id) > 0;
+                        }
+                    }
+                    if page.phase == FocusSetupPhase::AnimationController {
+                        let energy: Vec<_> = page.anim.spawn_log.iter().filter(|record| record.name == "gEndureEnergySpriteTemplate").collect();
+                        assert_eq!(energy.len(), 15, "three native EndureEffect calls");
+                        assert!(page.anim.spawn_log.iter().all(|record| !record.default_lifetime));
+                        checked_spawns = true;
+                    }
+                    if page.phase == FocusSetupPhase::Text && page.printer.typed() {
+                        if text_eos { wait_callbacks += 1; } else { text_eos = true; }
+                    }
+                    if page.phase == FocusSetupPhase::CallbackPop {
+                        assert_eq!(wait_callbacks, 65, "controller + waitmessage 64 before end2; NEW cannot shorten them");
+                    }
+                }
+                if b.focus_anim().is_some_and(|(_, anim)| !anim.sprites().is_empty()) {
+                    let mut frame = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240, 160), Rgba::BLACK);
+                    b.draw(&mut frame);
+                    if speed == 2 && !captured && b.focus_anim().is_some_and(|(page, anim)| {
+                        anim.script_fade().is_some_and(|fade| fade.battler_coeff(battler_index(page.side,page.slot)) >= 6)
+                    }) {
+                        if let Some(directory) = std::env::var_os("FIRERED_FOCUS_CAPTURE_DIR") {
+                            let directory = std::path::PathBuf::from(directory);
+                            std::fs::create_dir_all(&directory).unwrap();
+                            frame.save_png(&directory.join(format!("slot-{id}.png"))).unwrap();
+                        }
+                        captured = true;
+                    }
+                    let mut plain = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240, 160), Rgba::BLACK);
+                    let page = b.focus_page.take().unwrap(); b.draw(&mut plain); b.focus_page = Some(page);
+                    assert_ne!(&frame.data[..112*240*4], &plain.data[..112*240*4]);
+                }
+                b.update_ui(&d, &c, &press);
+                sounds.extend(b.take_sfx_requests());
+            }
+            assert!(b.focus_events.is_empty()); assert!(b.focus_page.is_none());
+            assert!(saw_energy && saw_shake && saw_red && checked_spawns && text_eos);
+            let dragon = firered_data::sfx::id_of("SE_M_DRAGON_RAGE").unwrap();
+            let setup: Vec<_> = sounds.iter().filter(|sound| sound.id == dragon).collect();
+            assert_eq!(setup.len(), 1); assert_eq!(setup[0].pan, Some(if id % 2 == 0 { -64 } else { 63 }));
+            assert!(!sounds.iter().any(|sound| sound.id == firered_data::sfx::SE_SELECT));
+            assert!(b.messages.iter().any(|text| text.contains("used FOCUS PUNCH")));
+        } }
+    }
+
+    #[test]
+    fn double_focus_substitute_skips_general_animation_but_keeps_text_and_wait() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for id in 0..4 {
+            let mut b = fixture(); b.messages.clear(); b.phase = DPhase::Resolve;
+            let (side, slot) = battler_at(id);
+            b.battler_mut(side, slot).sub_hp = 40;
+            b.messages.push(format!("{} is tightening\nits focus!", b.prefixed_battler_name(side, slot)));
+            b.focus_events.push((0, side, slot)); b.take_sfx_requests();
+            b.update_ui(&d, &c, &InputState::new());
+            for _ in 0..3 { b.update_ui(&d, &c, &InputState::new()); }
+            assert!(b.focus_page.as_ref().unwrap().phase == FocusSetupPhase::RegisterText);
+            b.update_ui(&d, &c, &InputState::new());
+            assert!(b.focus_page.as_ref().unwrap().phase == FocusSetupPhase::Text);
+            for _ in 0..1000 {
+                if b.focus_events.is_empty() { break; }
+                if let Some(page) = &b.focus_page {
+                    assert!(page.anim.spawn_log.is_empty()); assert_eq!(page.anim.frame, 0);
+                    assert!(!matches!(page.phase, FocusSetupPhase::Animation | FocusSetupPhase::AnimationController));
+                }
+                b.update_ui(&d, &c, &InputState::new());
+            }
+            assert!(b.focus_events.is_empty()); assert!(b.take_sfx_requests().is_empty());
+            assert_eq!(b.battler(side, slot).sub_hp, 40);
+        }
+    }
+
+    #[test]
+    fn double_focus_all_four_ui_scripts_finish_in_native_id_order_before_pp_or_damage() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        b.enemy_bench.clear(); b.messages.clear(); b.text_speed = 2;
+        for id in 0..4 {
+            let (side, slot) = battler_at(id);
+            let actor = b.battler_mut(side, slot);
+            *actor = DoubleBattler::new(mon(&d, "SNORLAX", "FOCUS_PUNCH", (id + 1) as u16 * 100));
+            actor.mon.hp = 4000; actor.mon.max_hp = 4000; actor.mon.ability = None;
+        }
+        for slot in 0..2 { let mut a = assist_action(Side::Player); a.slot = slot; a.move_name = "FOCUS_PUNCH".into(); b.pending[slot] = Some(a); }
+        b.resolve_turn(&d, &c); b.phase = DPhase::Resolve;
+        let rng = (b.rng.state(), b.rng.calls());
+        let pp: Vec<_> = (0..4).map(|id| { let (s, p) = battler_at(id); b.battler(s, p).mon.moves[0].1 }).collect();
+        let mut seen = Vec::new();
+        for _ in 0..3000 {
+            if b.focus_events.is_empty() { break; }
+            b.update_ui(&d, &c, &InputState::new());
+            if let Some(page) = &b.focus_page {
+                let id = battler_index(page.side, page.slot);
+                if seen.last() != Some(&id) { seen.push(id); }
+            }
+            if !b.focus_events.is_empty() {
+                assert_eq!((b.rng.state(), b.rng.calls()), rng);
+                for id in 0..4 { let (s, p) = battler_at(id); assert_eq!(b.battler(s, p).mon.hp, 4000); assert_eq!(b.battler(s, p).mon.moves[0].1, pp[id]); }
+            }
+        }
+        assert_eq!(seen, vec![0, 1, 2, 3]); assert!(b.focus_events.is_empty());
+        assert!(b.messages.iter().any(|text| text.contains("used FOCUS PUNCH")));
+    }
+
+    #[test]
+    fn double_multi_shell_bell_carries_first_substitute_loss_then_clears_on_heal() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for full in [true,false] {
+            let run=|bell:bool| {
+                let mut b=fixture();let target=(side.other(),slot^1);
+                let actor=b.battler_mut(side,slot);*actor=DoubleBattler::new(mon(&d,"SNORLAX","TRIPLE_KICK",50));actor.mon.hp=if full {160} else {100};actor.mon.max_hp=160;actor.mon.attack=200;actor.mon.ability=None;actor.mon.held_item=bell.then(||"SHELL_BELL".into());actor.stages.accuracy=6;
+                let t=b.battler_mut(target.0,target.1);*t=DoubleBattler::new(mon(&d,"SNORLAX","SPLASH",50));t.mon.hp=20000;t.mon.max_hp=20000;t.mon.defense=50;t.mon.ability=Some("ROUGH_SKIN".into());t.sub_hp=8;
+                b.rng=EncounterRng::new(23);b.messages.clear();let mut a=assist_action(side);a.slot=slot;a.move_name="TRIPLE_KICK".into();a.target=target.1;b.execute_action(&d,&c,&a);b
+            };
+            let b=run(true);let control=run(false);let target=(side.other(),slot^1);
+            // Triple Kick's last body hit remains in Counter's bucket. The
+            // middle hit must heal from the first doll's 8 HP when full.
+            let last=b.battler(target.0,target.1).took_phys;
+            let total=20000-b.battler(target.0,target.1).mon.hp;let middle=total-last;
+            let mut hp=if full {160u16} else {101};
+            hp=(hp-10).saturating_add(if full {1} else {(middle/8).max(1)}).min(160);
+            hp=(hp-10).saturating_add((last/8).max(1)).min(160);
+            assert_eq!(b.battler(side,slot).mon.hp,hp,"{side:?}/{slot}/{full}/{middle}/{last}");
+            assert!(b.messages.iter().any(|t|t=="Hit 3 time(s)!"));
+            assert_eq!(b.messages.iter().filter(|t|t.contains("SHELL BELL")).count(),if full {2} else {3});
+            assert_eq!(b.rng.calls(),control.rng.calls());assert_eq!(b.rng.state(),control.rng.state());
+        }}}
+    }
+
+    #[test]
+    fn double_zero_body_loss_skips_contact_color_change_and_item_rng() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for sub in [0,1] {for ability in ["ROUGH_SKIN","STATIC","POISON_POINT","FLAME_BODY","EFFECT_SPORE","CUTE_CHARM","COLOR_CHANGE"] {for king in [true,false] {
+            let target=(side.other(),slot^1);
+            let run=|ability:Option<&str>,king:bool| {
+                let mut b=fixture();let actor=b.battler_mut(side,slot);*actor=DoubleBattler::new(mon(&d,"SNORLAX","BITE",50));actor.mon.hp=100;actor.mon.max_hp=160;actor.mon.ability=None;actor.mon.female=Some(false);actor.stages.accuracy=6;actor.mon.held_item=king.then(||"KINGS_ROCK".into());
+                let t=b.battler_mut(target.0,target.1);*t=DoubleBattler::new(mon(&d,"SNORLAX","SPLASH",50));t.mon.hp=if sub>0 {4} else {1};t.sub_hp=sub;t.endured=true;t.mon.ability=ability.map(String::from);t.mon.female=Some(true);
+                b.rng=EncounterRng::new(23);b.messages.clear();let mut a=assist_action(side);a.slot=slot;a.move_name="BITE".into();a.target=target.1;
+                b.execute_action(&d,&c,&a);b
+            };
+            let control=run(None,false);let b=run(Some(ability),king);
+            assert_eq!(b.battler(side,slot).mon.hp,100);
+            assert_eq!(b.battler(target.0,target.1).mon.hp,control.battler(target.0,target.1).mon.hp);
+            assert_eq!(b.battler(target.0,target.1).mon.type_ids,control.battler(target.0,target.1).mon.type_ids);
+            assert_eq!(b.battler(side,slot).status,StatusCondition::None);assert!(!b.battler(side,slot).infatuated);
+            assert_eq!(b.rng.calls(),control.rng.calls(),"{side:?}/{slot}/{sub}/{ability}/{king}");assert_eq!(b.rng.state(),control.rng.state());
+            assert!(!b.messages.iter().any(|t|t.contains("ROUGH SKIN") || t.contains("COLOR CHANGE")));
+        }}}}}
+    }
+
+    #[test]
+    fn double_color_change_survival_requires_actual_body_loss() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for hp in [1,4] {for name in ["BITE","STRUGGLE"] {
+            let mut b=fixture();let target=(side.other(),slot^1);
+            let actor=b.battler_mut(side,slot);*actor=DoubleBattler::new(mon(&d,"SNORLAX",name,50));actor.mon.hp=100;actor.mon.max_hp=160;actor.mon.ability=None;actor.stages.accuracy=6;
+            let t=b.battler_mut(target.0,target.1);*t=DoubleBattler::new(mon(&d,"SNORLAX","SPLASH",50));t.mon.hp=hp;t.endured=true;t.mon.ability=Some("COLOR_CHANGE".into());let original=t.mon.type_ids.clone();
+            let mut a=assist_action(side);a.slot=slot;a.move_name=name.into();a.target=target.1;b.messages.clear();b.execute_action(&d,&c,&a);
+            let cc=b.messages.iter().position(|t|t.contains("COLOR CHANGE"));assert_eq!(cc.is_some(),hp>1 && name!="STRUGGLE");
+            let expected=if hp>1 && name!="STRUGGLE" {vec![d.type_id("TYPE_DARK").unwrap()]} else {original};assert_eq!(b.battler(target.0,target.1).mon.type_ids,expected);
+            if let Some(cc)=cc {let survived=b.messages.iter().position(|t|t.contains("endured the hit")).unwrap();assert!(survived<cc);}
+        }}}}
+    }
+
+    #[test]
+    fn double_user_hp_actual_loss_passive_records_and_ability_gates() {
+        let d=Pokedex::load();let mut b=fixture();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for name in ["TAKE_DOWN","DOUBLE_EDGE","STRUGGLE","ABSORB","DREAM_EATER","SCRATCH"] {for dealt in [0,1,4,100,u16::MAX] {for hp in [1,100] {for rock in [true,false] {for ooze in [true,false] {
+            let target=(side.other(),slot^1);let mut a=assist_action(side);a.slot=slot;a.move_name=name.into();a.target=target.1;
+            let actor=b.battler_mut(side,slot);*actor=DoubleBattler::new(mon(&d,"SNORLAX",name,50));
+            actor.mon.hp=hp;actor.mon.max_hp=160;actor.mon.ability=rock.then(||"ROCK_HEAD".into());actor.sub_hp=10;
+            actor.bide_phase=1;actor.bide_stored=3;actor.took_phys=17;actor.took_spec=23;
+            actor.physical_source=Some((side,slot^1));actor.special_source=Some((side,slot^1));
+            b.battler_mut(target.0,target.1).mon.ability=ooze.then(||"LIQUID_OOZE".into());
+            b.messages.clear();let rng=b.rng.clone();let mv=d.move_(name).unwrap();
+            b.user_hp_before_target_faint(&a,target.0,target.1,mv,dealt);
+            let recoil=matches!(name,"TAKE_DOWN"|"DOUBLE_EDGE"|"STRUGGLE") && (!rock || name=="STRUGGLE");
+            let drain=matches!(name,"ABSORB"|"DREAM_EATER");let harmful=recoil || drain && ooze && name!="DREAM_EATER";
+            let amount=(dealt/if recoil {if name=="DOUBLE_EDGE" {3} else {4}} else {2}).max(1);
+            let after=if harmful {hp.saturating_sub(amount)} else if drain {hp.saturating_add(amount).min(160)} else {hp};
+            let actor=b.battler(side,slot);assert_eq!(actor.mon.hp,after);assert_eq!(actor.sub_hp,10);
+            assert_eq!(actor.bide_stored,3+if harmful {u32::from(amount)} else {0});
+            assert_eq!(actor.faint_announced,harmful && after==0);
+            assert_eq!(actor.took_phys,17);
+            let ooze_record=drain && ooze && name!="DREAM_EATER";
+            assert_eq!(actor.took_spec,if ooze_record {hp-after} else {23});
+            assert_eq!(actor.special_source,if ooze_record {Some(target)} else {Some((side,slot^1))});
+            assert_eq!(b.messages.len(),usize::from(recoil || drain)+usize::from(harmful && after==0));
+            assert_eq!(b.rng.calls(),rng.calls());assert_eq!(b.rng.state(),rng.state());
+        }}}}}}}
+    }
+
+    #[test]
+    fn double_user_hp_precedes_grudge_destiny_and_contact_on_body_and_substitute() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for name in ["DOUBLE_EDGE","STRUGGLE","ABSORB","DREAM_EATER"] {for ability in ["ROUGH_SKIN","LIQUID_OOZE"] {for hp in [1,100] {for sub in [0,1] {
+            if name=="DREAM_EATER" && sub>0 {continue;}
+            let mut b=fixture();
+            for ts in [Side::Player,Side::Enemy] {for i in 0..2 {
+                let t=b.battler_mut(ts,i);*t=DoubleBattler::new(mon(&d,"SNORLAX","SPLASH",50));t.mon.hp=5000;t.mon.max_hp=5000;t.mon.ability=None;
+            }}
+            let actor=b.battler_mut(side,slot);*actor=DoubleBattler::new(mon(&d,"SNORLAX",name,50));actor.mon.hp=hp;actor.mon.max_hp=160;actor.mon.ability=None;actor.stages.accuracy=6;
+            let target=(side.other(),slot^1);
+            let t=b.battler_mut(target.0,target.1);t.mon=mon(&d,"PIDGEY","SPLASH",50);t.mon.hp=1;t.sub_hp=sub;t.mon.ability=Some(ability.into());t.grudge=true;t.destiny_bond=true;
+            if name=="DREAM_EATER" {t.status=StatusCondition::Sleep(3);}
+            b.messages.clear();let mut a=assist_action(side);a.slot=slot;a.move_name=name.into();a.target=target.1;
+            b.execute_action(&d,&c,&a);
+            let transfer=b.messages.iter().position(|t|t.contains("with recoil") || t.contains("LIQUID OOZE") || t.contains("energy drained")).unwrap();
+            let harmful=matches!(name,"DOUBLE_EDGE"|"STRUGGLE") || name=="ABSORB" && ability=="LIQUID_OOZE";
+            let special=sub==0 && !(harmful && hp==1);
+            let grudge=b.messages.iter().position(|t|t.contains("lost all of its PP"));
+            assert_eq!(grudge.is_some(),special && name!="STRUGGLE");
+            if let Some(g)=grudge {assert!(transfer<g);assert_eq!(b.battler(side,slot).persistent_moves()[0].1,0);}
+            let bond=b.messages.iter().position(|t|t.contains("took its attacker with it"));assert_eq!(bond.is_some(),special);
+            if let Some(bond)=bond {assert!(transfer<bond);if let Some(g)=grudge {assert!(g<bond);}}
+            assert_eq!(b.battler(side,slot).mon.hp==0,sub==0 || harmful && hp==1);
+            assert_eq!(b.battler(target.0,target.1).mon.hp==0,sub==0);
+            assert_eq!(b.messages.iter().filter(|t|t.contains("fainted!")).count(),usize::from(sub==0)+usize::from(sub==0 || harmful && hp==1));
+            if sub==0 {
+                let actor=b.messages.iter().position(|t|t.contains("Snorlax fainted!") || t.contains("SNORLAX fainted!")).unwrap();
+                let target=b.messages.iter().position(|t|t.contains("Pidgey fainted!") || t.contains("PIDGEY fainted!")).unwrap();
+                assert!(transfer<actor && actor<target);
+            }
+            assert!(!b.messages.iter().any(|t|t.contains("rough skin")));
+            if sub>0 && hp>1 {assert_eq!(b.battler(side,slot).mon.hp,if harmful {hp-1} else {hp+1});}
+        }}}}}}
+    }
+
+    #[test]
+    fn double_user_hp_survival_adjustment_and_dream_eater_substitute_gate() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {
+            for name in ["DOUBLE_EDGE","ABSORB","DREAM_EATER"] {for hp in [1,4] {for ooze in [true,false] {
+                let mut b=fixture();let target=(side.other(),slot^1);
+                let actor=b.battler_mut(side,slot);*actor=DoubleBattler::new(mon(&d,"SNORLAX",name,50));actor.mon.hp=100;actor.mon.max_hp=160;actor.mon.ability=None;actor.stages.accuracy=6;
+                let t=b.battler_mut(target.0,target.1);*t=DoubleBattler::new(mon(&d,"SNORLAX","SPLASH",50));t.mon.hp=hp;t.endured=true;t.mon.ability=ooze.then(||"LIQUID_OOZE".into());
+                if name=="DREAM_EATER" {t.status=StatusCondition::Sleep(3);}
+                let mut a=assist_action(side);a.slot=slot;a.move_name=name.into();a.target=target.1;
+                b.execute_action(&d,&c,&a);
+                assert_eq!(b.battler(target.0,target.1).mon.hp,1);
+                assert_eq!(b.battler(side,slot).mon.hp,if name=="DOUBLE_EDGE" || name=="ABSORB" && ooze {99} else {101});
+            }}}
+            for asleep in [true,false] {
+                let mut b=fixture();let target=(side.other(),slot^1);
+                let actor=b.battler_mut(side,slot);*actor=DoubleBattler::new(mon(&d,"SNORLAX","DREAM_EATER",50));actor.mon.hp=100;actor.mon.ability=None;
+                let t=b.battler_mut(target.0,target.1);t.mon.ability=None;t.mon.hp=100;t.sub_hp=1;
+                t.status=if asleep {StatusCondition::Sleep(3)} else {StatusCondition::None};
+                let mut a=assist_action(side);a.slot=slot;a.move_name="DREAM_EATER".into();a.target=target.1;let rng=b.rng.clone();
+                b.execute_action(&d,&c,&a);
+                assert_eq!(b.battler(side,slot).mon.hp,100);assert_eq!(b.battler(target.0,target.1).mon.hp,100);assert_eq!(b.battler(target.0,target.1).sub_hp,1);
+                assert_eq!(b.battler(side,slot).persistent_moves()[0].1,39);
+                assert_eq!(b.rng.calls(),rng.calls());assert_eq!(b.rng.state(),rng.state());
+            }
+        }}
+    }
+
+    #[test]
+    fn double_focus_punch_body_hits_interrupt_but_substitutes_do_not() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for incoming in ["SCRATCH","WATER_GUN"] {for sub in [0,1,5000] {for ally in [true,false] {
+            let mut b=fixture();
+            for ts in [Side::Player,Side::Enemy] {for i in 0..2 {
+                let m=if ts==side && i==slot {"FOCUS_PUNCH"} else {incoming};
+                let t=b.battler_mut(ts,i);*t=DoubleBattler::new(mon(&d,"SNORLAX",m,50));
+                t.mon.hp=20000;t.mon.max_hp=20000;t.mon.ability=None;t.stages.accuracy=6;
+            }}
+            b.battler_mut(side,slot).sub_hp=sub;
+            let source=if ally {(side,slot^1)} else {(side.other(),slot^1)};
+            let mut hit=assist_action(source.0);hit.slot=source.1;hit.move_name=incoming.into();hit.target_side=side;hit.target=slot;
+            b.execute_action(&d,&c,&hit);
+            assert_eq!(b.battler(side,slot).took_phys+b.battler(side,slot).took_spec>0,sub==0);
+            b.messages.clear();let rng=b.rng.clone();
+            let mut a=assist_action(side);a.slot=slot;a.move_name="FOCUS_PUNCH".into();a.target=0;
+            b.enemy[0].mon.ability=if side==Side::Player {Some("PRESSURE".into())} else {None};
+            b.player[0].mon.ability=if side==Side::Enemy {Some("PRESSURE".into())} else {None};
+            let hp=b.battler(side.other(),0).mon.hp;
+            let printed=b.battler(side,slot).last_printed_move.clone();
+            b.execute_action(&d,&c,&a);
+            assert_eq!(b.messages.iter().any(|t|t.contains("lost its\nfocus")),sub==0);
+            assert_eq!(b.messages.iter().any(|t|t.contains(&format!("used {}!",crate::battle::move_label("FOCUS_PUNCH")))),sub!=0);
+            assert_eq!(b.battler(side,slot).persistent_moves()[0].1,38);
+            if sub==0 {
+                assert_eq!(b.battler(side.other(),0).mon.hp,hp);
+                assert_eq!(b.battler(side,slot).last_printed_move,printed);
+                assert_eq!(b.rng.calls(),rng.calls());assert_eq!(b.rng.state(),rng.state());
+            } else {assert!(b.battler(side.other(),0).mon.hp<hp);}
+        }}}}}
+    }
+
+    #[test]
+    fn double_revenge_matches_each_class_source_to_actual_target() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for target_kind in 0..3 {for source_kind in 0..4 {for class in 0..3 {for redirect in [true,false] {
+            let mut b=fixture();
+            for ts in [Side::Player,Side::Enemy] {for i in 0..2 {
+                let t=b.battler_mut(ts,i);*t=DoubleBattler::new(mon(&d,"SNORLAX","REVENGE",50));
+                t.mon.hp=20000;t.mon.max_hp=20000;t.mon.ability=None;t.stages.accuracy=6;
+            }}
+            let target=if target_kind==2 {(side,slot^1)} else {(side.other(),target_kind)};
+            let source=match source_kind {0=>Some((side.other(),0)),1=>Some((side.other(),1)),2=>Some((side,slot^1)),_=>None};
+            let mut a=assist_action(side);a.slot=slot;a.move_name="REVENGE".into();a.target_side=target.0;a.target=target.1;
+            b.rng=EncounterRng::new(23);let mut control=fixture();
+            for ts in [Side::Player,Side::Enemy] {for i in 0..2 {
+                *control.battler_mut(ts,i)=DoubleBattler::new(b.battler(ts,i).mon.clone());
+                control.battler_mut(ts,i).stages.accuracy=6;
+            }}
+            control.rng=EncounterRng::new(23);
+            if redirect {b.followme[side_index(side.other())]=Some(1);control.followme[side_index(side.other())]=Some(1);}
+            let target=if redirect && target.0!=side {(side.other(),1)} else {target};
+            let actor=b.battler_mut(side,slot);
+            actor.took_phys=if class!=1 {7} else {0};actor.physical_source=source;
+            actor.took_spec=if class!=0 {9} else {0};actor.special_source=if class==2 {Some((side.other(),1))} else {source};
+            let doubled=(class!=1 && source==Some(target)) || (class!=0 && (if class==2 {Some((side.other(),1))} else {source})==Some(target));
+            b.execute_action(&d,&c,&a);control.execute_action(&d,&c,&a);
+            let base=20000-u32::from(control.battler(target.0,target.1).mon.hp);
+            let damage=20000-u32::from(b.battler(target.0,target.1).mon.hp);
+            assert!(base>0);
+            if doubled {assert!(damage>=base*2-4 && damage<=base*2+4,"{side:?}/{slot}/{target_kind}/{source_kind}/{class}: {base}/{damage}");}
+            else {assert_eq!(damage,base);}
+            assert_eq!(b.rng.calls(),control.rng.calls());assert_eq!(b.rng.state(),control.rng.state());
+        }}}}}}
+    }
+
+    #[test]
+    fn counter_source_last_hit_and_attacker_override_cursor_for_both_classes() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for (counter, attack, special) in [("COUNTER", "TACKLE", false),
+            ("MIRROR_COAT", "EMBER", true)] {
+            let mut b = fixture();
+            b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", counter, 50));
+            b.player[0].mon.hp = 20000; b.player[0].mon.max_hp = 20000;
+            for slot in 0..2 {
+                b.enemy[slot] = DoubleBattler::new(mon(&d, "MEOWTH", attack, 60));
+                b.enemy[slot].mon.ability = None; b.enemy[slot].stages.accuracy = 6;
+                let mut a = assist_action(Side::Enemy); a.slot = slot;
+                a.move_name = attack.into();
+                let before = b.player[0].mon.hp;
+                b.execute_action(&d, &c, &a);
+                let dealt = before - b.player[0].mon.hp;
+                assert!(dealt > 0);
+                assert_eq!(if special { b.player[0].took_spec } else { b.player[0].took_phys }, dealt);
+            }
+            let last = if special { b.player[0].took_spec } else { b.player[0].took_phys };
+            let hp = [b.enemy[0].mon.hp, b.enemy[1].mon.hp];
+            let mut a = assist_action(Side::Player); a.move_name = counter.into(); a.target = 0;
+            b.execute_action(&d, &c, &a);
+            assert_eq!(b.enemy[0].mon.hp, hp[0]);
+            assert_eq!(b.enemy[1].mon.hp, hp[1] - last * 2);
+        }
+    }
+
+    #[test]
+    fn counter_source_follow_me_controls_target_and_pressure_pp() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "COUNTER", 50));
+        b.player[0].took_phys = 30; b.player[0].physical_source = Some((Side::Enemy, 1));
+        b.enemy[0].mon.ability = Some("PRESSURE".into()); b.followme[1] = Some(0);
+        let mut a = assist_action(Side::Player); a.move_name = "COUNTER".into(); a.target = 1;
+        b.execute_action(&d, &c, &a);
+        assert_eq!(b.enemy[0].mon.hp, 440); assert_eq!(b.enemy[1].mon.hp, 500);
+        assert_eq!(b.player[0].persistent_moves()[0].1, 38);
+    }
+
+    #[test]
+    fn counter_source_ally_or_fainted_attacker_fails_without_pressure_cost() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for source in [(Side::Player, 1), (Side::Enemy, 1)] {
+            let mut b = fixture();
+            b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "COUNTER", 50));
+            b.player[0].took_phys = 30; b.player[0].physical_source = Some(source);
+            if source.0 == Side::Enemy { b.enemy[1].mon.hp = 0; }
+            b.enemy[0].mon.ability = Some("PRESSURE".into());
+            let mut a = assist_action(Side::Player); a.move_name = "COUNTER".into();
+            b.execute_action(&d, &c, &a);
+            assert_eq!(b.enemy[0].mon.hp, 500);
+            assert_eq!(b.player[0].persistent_moves()[0].1, 39);
+            assert!(b.messages.iter().any(|m| m == "But it failed!"));
+        }
+    }
+
+    #[test]
+    fn fixed_damage_double_counter_uses_immunity_substitutes_and_rom_protect_flags() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for (name, special, immune_species) in [("COUNTER", false, "GASTLY"),
+            ("MIRROR_COAT", true, "UMBREON")] {
+            for gate in 0..4 {
+                let mut b = fixture();
+                b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", name, 50));
+                if special {
+                    b.player[0].took_spec = 30; b.player[0].special_source = Some((Side::Enemy, 0));
+                } else {
+                    b.player[0].took_phys = 30; b.player[0].physical_source = Some((Side::Enemy, 0));
+                }
+                b.enemy[0] = DoubleBattler::new(mon(&d,
+                    if gate == 0 { immune_species } else { "MEOWTH" }, "SPLASH", 60));
+                b.enemy[0].mon.ability = if gate == 3 { Some("WONDER_GUARD".into()) } else { None };
+                b.enemy[0].protected = gate == 1;
+                b.enemy[0].sub_hp = if gate == 2 { 1 } else { 0 };
+                let mut a = assist_action(Side::Player); a.move_name = name.into();
+                b.execute_action(&d, &c, &a);
+                // Counter is super effective on Normal; Mirror Coat is neutral.
+                // These two moves lack FLAG_PROTECT_AFFECTED in the ROM.
+                let blocked = gate == 0 || gate == 2 || (gate == 3 && special);
+                assert_eq!(b.enemy[0].mon.hp, if blocked { 500 } else { 440 }, "{name} gate {gate}");
+                if gate == 2 { assert_eq!(b.enemy[0].sub_hp, 0); }
+                assert_eq!(b.player[0].persistent_moves()[0].1, 39);
+            }
+        }
+    }
+
+    #[test]
+    fn double_reflections_keep_fixed_damage_without_effectiveness_messages() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for side in [Side::Player, Side::Enemy] {
+            for mirror in [false, true] {
+                for resisted in [false, true] {
+                    let mut b = fixture();
+                    let reflect = if mirror { "MIRROR_COAT" } else { "COUNTER" };
+                    let incoming = if mirror { "DRAGON_RAGE" } else { "SEISMIC_TOSS" };
+                    *b.battler_mut(side, 0) = DoubleBattler::new(mon(&d, "RATTATA", reflect, 50));
+                    *b.battler_mut(side.other(), 0) = DoubleBattler::new(mon(&d, "RATTATA", incoming, 60));
+                    b.battler_mut(side, 0).mon.ability = None;
+                    b.battler_mut(side.other(), 0).mon.ability = None;
+                    let mut hit = assist_action(side.other()); hit.move_name = incoming.into();
+                    b.execute_action(&d, &c, &hit);
+                    assert_eq!(b.battler(side, 0).mon.hp, 460);
+                    let target_type = match (mirror, resisted) {
+                        (false, false) => "TYPE_NORMAL", (false, true) => "TYPE_POISON",
+                        (true, false) => "TYPE_FIGHTING", (true, true) => "TYPE_STEEL",
+                    };
+                    b.battler_mut(side.other(), 0).mon.type_ids = vec![d.type_id(target_type).unwrap()];
+                    b.battler_mut(side, 0).stages.accuracy = 6;
+                    b.battler_mut(side, 0).focus_energy = true;
+                    b.battler_mut(side, 0).helping_hand = true;
+                    b.reflect[side_index(side.other())] = 5;
+                    b.light_screen[side_index(side.other())] = 5;
+                    b.messages.clear();
+                    let mut action = assist_action(side); action.move_name = reflect.into();
+                    let mut rng = b.rng.clone(); rng.next(100);
+                    b.execute_action(&d, &c, &action);
+                    assert_eq!(b.battler(side.other(), 0).mon.hp, 420);
+                    assert!(!b.messages.iter().any(|m| m.contains("effective") || m.contains("critical")));
+                    assert_eq!(b.rng.next(65536), rng.next(65536));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn double_reflections_check_immunity_and_wonder_guard_after_accuracy() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for side in [Side::Player, Side::Enemy] {
+            for mirror in [false, true] {
+                for immune in [false, true] {
+                    let mut missed = false; let mut landed = false;
+                    for seed in 0..32 {
+                        let mut b = fixture();
+                        let reflect = if mirror { "MIRROR_COAT" } else { "COUNTER" };
+                        let incoming = if mirror { "DRAGON_RAGE" } else { "SEISMIC_TOSS" };
+                        *b.battler_mut(side, 0) = DoubleBattler::new(mon(&d, "RATTATA", reflect, 50));
+                        *b.battler_mut(side.other(), 0) = DoubleBattler::new(mon(&d, "RATTATA", incoming, 60));
+                        b.battler_mut(side, 0).mon.ability = None;
+                        b.battler_mut(side.other(), 0).mon.ability = None;
+                        let mut hit = assist_action(side.other()); hit.move_name = incoming.into();
+                        b.execute_action(&d, &c, &hit);
+                        assert_eq!(b.battler(side, 0).mon.hp, 460);
+                        let target = b.battler_mut(side.other(), 0);
+                        let ty = if immune { if mirror { "TYPE_DARK" } else { "TYPE_GHOST" } }
+                            else { if mirror { "TYPE_NORMAL" } else { "TYPE_POISON" } };
+                        target.mon.type_ids = vec![d.type_id(ty).unwrap()];
+                        if !immune { target.mon.ability = Some("WONDER_GUARD".into()); }
+                        b.battler_mut(side, 0).stages.accuracy = -6;
+                        b.rng = EncounterRng::new(seed);
+                        let mut expected = b.rng.clone(); let hits = expected.next(100) < 33;
+                        let mut action = assist_action(side); action.move_name = reflect.into();
+                        b.messages.clear(); b.execute_action(&d, &c, &action);
+                        assert_eq!(b.battler(side.other(), 0).mon.hp, 500);
+                        assert_eq!(b.messages.iter().any(|m| m.contains("attack missed")), !hits);
+                        assert_eq!(b.messages.iter().any(|m| m.contains("doesn't affect")), hits && immune);
+                        assert_eq!(b.messages.iter().any(|m| m.contains("damage with WONDER GUARD")), hits && !immune);
+                        assert_eq!(b.rng.next(65536), expected.next(65536));
+                        missed |= !hits; landed |= hits;
+                    }
+                    assert!(missed && landed);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn double_counter_foresight_rechecks_wonder_guard_after_ghost_immunity() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for side in [Side::Player, Side::Enemy] {
+            for super_effective in [false, true] {
+                let mut b = fixture();
+                *b.battler_mut(side, 0) = DoubleBattler::new(mon(&d, "RATTATA", "COUNTER", 50));
+                *b.battler_mut(side.other(), 0) = DoubleBattler::new(mon(&d, "GASTLY", "SEISMIC_TOSS", 60));
+                b.battler_mut(side, 0).mon.ability = None;
+                b.battler_mut(side.other(), 0).mon.ability = None;
+                let mut hit = assist_action(side.other()); hit.move_name = "SEISMIC_TOSS".into();
+                b.execute_action(&d, &c, &hit);
+                let target = b.battler_mut(side.other(), 0);
+                target.mon.type_ids = vec![d.type_id("TYPE_GHOST").unwrap()];
+                if super_effective { target.mon.type_ids.push(d.type_id("TYPE_NORMAL").unwrap()); }
+                target.mon.ability = Some("WONDER_GUARD".into()); target.foresight = true;
+                b.battler_mut(side, 0).stages.accuracy = 6;
+                let mut action = assist_action(side); action.move_name = "COUNTER".into();
+                b.execute_action(&d, &c, &action);
+                assert_eq!(b.battler(side.other(), 0).mon.hp, if super_effective { 420 } else { 500 });
+                assert_eq!(b.messages.iter().any(|m| m.contains("damage with WONDER GUARD")), !super_effective);
+            }
+        }
+    }
+
+    #[test]
+    fn defense_curl_flag_survives_haze_and_max_defense_but_clears_on_switch() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        harmless_foes(&mut b);
+        b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "DEFENSE_CURL", 50));
+        b.player[0].stages.defense = 6;
+        let mut a = assist_action(Side::Player); a.move_name = "DEFENSE_CURL".into();
+        b.execute_action(&d, &c, &a);
+        assert!(b.player[0].defense_curl);
+        b.enemy[0] = DoubleBattler::new(mon(&d, "MEOWTH", "HAZE", 60));
+        let mut haze = assist_action(Side::Enemy); haze.move_name = "HAZE".into();
+        b.execute_action(&d, &c, &haze);
+        assert_eq!(b.player[0].stages.defense, 0);
+        assert!(b.player[0].defense_curl);
+        harmless_foes(&mut b);
+        b.choose_switch(&d, &c, 0, 2); b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert!(!b.player[0].defense_curl);
+    }
+
+    #[test]
+    fn pp_pressure_never_charges_the_move_users_own_ability() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "REST", 50));
+        b.player[0].mon.ability = Some("PRESSURE".into());
+        let mut a = assist_action(Side::Player); a.move_name = "REST".into();
+        a.target_side = Side::Player; a.target = 0;
+        b.execute_action(&d, &c, &a);
+        assert_eq!(b.player[0].persistent_moves()[0].1, 39);
+        b.player[0] = DoubleBattler::new(mon(&d, "CHARMANDER", "SWAGGER", 50));
+        b.player[1].mon.ability = Some("PRESSURE".into());
+        a.move_name = "SWAGGER".into(); a.target = 1;
+        b.execute_action(&d, &c, &a);
+        assert_eq!(b.player[0].persistent_moves()[0].1, 38,
+            "a different targeted battler still applies Pressure");
+    }
+
+    #[test]
+    fn double_party_manual_switch_can_return_to_an_original_row() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        harmless_foes(&mut b);
+        b.player[0].mon.hp = 123;
+        b.player[0].mon.moves[0].1 = 17;
+        b.choose_switch(&d, &c, 0, 2);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(b.slot_party_index, [2, 1]);
+        assert_eq!(b.player_party[0].hp, 123);
+        b.phase = DPhase::Choose { slot: 0 };
+        b.bench_picking = true;
+        b.cursor = b.bench_order().iter().position(|&i| i == 0).unwrap();
+        let mut input = InputState::new(); input.begin_frame(); input.press(GbButton::A);
+        b.update_ui(&d, &c, &input);
+        assert!(!b.bench_picking, "the party screen accepts the old lead as a bench member");
+        assert_eq!(b.pending[0].as_ref().unwrap().target, 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(b.slot_party_index, [0, 1]);
+        assert_eq!(b.player[0].mon.species, "CHARMANDER");
+        assert_eq!(b.player[0].mon.hp, 123);
+        assert_eq!(b.player[0].mon.moves[0].1, 17);
+    }
+
+    #[test]
+    fn double_party_switch_reservations_apply_to_the_public_interface() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        harmless_foes(&mut b);
+        b.choose_switch(&d, &c, 0, 2);
+        b.choose_switch(&d, &c, 1, 2);
+        assert!(b.pending[1].is_none());
+        assert_eq!(b.pending[0].as_ref().unwrap().target, 2);
+        assert_eq!(b.phase, DPhase::Choose { slot: 1 });
+        assert!(b.messages.iter().any(|m| m.contains("already been\nselected")));
+        b.choose_switch(&d, &c, 1, 3);
+        assert_eq!(b.slot_party_index, [2, 3]);
+        assert_eq!(b.player[0].mon.species, "PIDGEY");
+        assert_eq!(b.player[1].mon.species, "SLAKING");
+    }
+
+    #[test]
+    fn double_party_egg_refusal_is_visible_on_the_party_screen() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        b.player_party[2].is_egg = true;
+        b.bench_picking = true; b.cursor = 2;
+        let mut input = InputState::new(); input.begin_frame(); input.press(GbButton::A);
+        b.update_ui(&d, &c, &input);
+        assert!(b.bench_picking);
+        assert_eq!(b.bench_msg.as_deref(), Some("An EGG can't battle!"));
+        assert!(b.pending[0].is_none());
+        assert_eq!(b.phase, DPhase::Choose { slot: 0 });
+    }
+
+    #[test]
+    fn double_party_forced_switch_preserves_live_outgoing_state_and_skips_eggs() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        harmless_foes(&mut b);
+        b.player_party[2].is_egg = true;
+        b.player[0].mon.hp = 123;
+        b.player[0].status = StatusCondition::Poison;
+        b.player[0].mon.moves[0].1 = 17;
+        b.force_switch(Side::Player, 0, &d);
+        assert_eq!(b.slot_party_index, [3, 1]);
+        assert_eq!(b.player_party[0].hp, 123);
+        assert_eq!(b.player_party[0].status, Some(StatusCondition::Poison));
+        assert_eq!(b.player_party[0].moves[0].1, 17);
+        b.choose_switch(&d, &c, 0, 0);
+        b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(b.player[0].mon.species, "CHARMANDER");
+        assert_eq!(b.player[0].mon.hp, 61, "the restored lead pays one maxHP/8 poison bill");
+        assert_eq!(b.player[0].status, StatusCondition::Poison);
+        assert_eq!(b.player[0].mon.moves[0].1, 17);
+        let mut egg = mon(&d, "TOGEPI", "SPLASH", 40); egg.is_egg = true;
+        b.enemy_bench = vec![egg, mon(&d, "MAGIKARP", "SPLASH", 40)];
+        b.enemy[0].status = StatusCondition::Poison;
+        b.enemy[0].mon.hp = 123; b.enemy[0].mon.moves[0].1 = 17;
+        b.force_switch(Side::Enemy, 0, &d);
+        assert_eq!(b.enemy[0].mon.species, "MAGIKARP");
+        assert!(!b.enemy[0].mon.is_egg);
+        b.force_switch(Side::Enemy, 0, &d);
+        assert_eq!(b.enemy[0].mon.species, "MEOWTH");
+        assert_eq!(b.enemy[0].status, StatusCondition::Poison);
+        assert_eq!(b.enemy[0].mon.hp, 123);
+        assert_eq!(b.enemy[0].mon.moves[0].1, 17);
+    }
+
+    #[test]
+    fn double_party_baton_pass_preserves_state_and_requires_non_egg_receiver() {
+        let d = Pokedex::load(); let mut b = fixture();
+        b.player_party[2].is_egg = true;
+        b.player[0].mon.hp = 123; b.player[0].status = StatusCondition::Burn;
+        b.player[0].mon.moves[0].1 = 17;
+        assert!(b.baton_pass_switch(Side::Player, 0, &d));
+        assert_eq!(b.slot_party_index, [3, 1]);
+        assert_eq!(b.player_party[0].hp, 123);
+        assert_eq!(b.player_party[0].status, Some(StatusCondition::Burn));
+        assert_eq!(b.player_party[0].moves[0].1, 17);
+        let mut b = fixture(); b.player_party[2].is_egg = true; b.player_party[3].is_egg = true;
+        assert!(!b.baton_pass_switch(Side::Player, 0, &d));
+        assert_eq!(b.player[0].mon.species, "CHARMANDER");
+        let mut egg = mon(&d, "TOGEPI", "SPLASH", 40); egg.is_egg = true;
+        b.enemy_bench = vec![egg.clone()];
+        assert!(!b.baton_pass_switch(Side::Enemy, 0, &d));
+        b.enemy_bench.push(mon(&d, "MAGIKARP", "SPLASH", 40));
+        b.enemy[0].status = StatusCondition::Burn;
+        assert!(b.baton_pass_switch(Side::Enemy, 0, &d));
+        assert_eq!(b.enemy[0].mon.species, "MAGIKARP");
+        assert!(b.baton_pass_switch(Side::Enemy, 0, &d));
+        assert_eq!(b.enemy[0].mon.species, "MEOWTH");
+        assert_eq!(b.enemy[0].status, StatusCondition::Burn);
+    }
+
+    #[test]
+    fn double_party_spikes_chain_skips_egg_and_counts_live_field_members() {
+        let d = Pokedex::load(); let mut b = fixture();
+        b.player_party[2].is_egg = true;
+        b.player[0].mon.hp = 1; b.spikes[0] = 1;
+        b.spikes_bill_chain(Side::Player, 0, &d);
+        assert_eq!(b.slot_party_index, [3, 1]);
+        assert_eq!(b.player[0].mon.hp, 438);
+        assert_eq!(b.player_party[2].hp, 500, "an egg never pays an entry bill");
+        assert!(!b.messages.iter().any(|m| m.contains("Go, PIDGEY!")));
+        assert_eq!(b.side_party_alive(Side::Player), 2);
+        b.player[1].mon.hp = 0;
+        assert_eq!(b.side_party_alive(Side::Player), 1, "a stale positive party row is not a live field member");
+        b.enemy_bench.push(b.player_party[2].clone());
+        assert_eq!(b.side_party_alive(Side::Enemy), 2);
+        b.force_switch(Side::Enemy, 0, &d);
+        assert_eq!(b.enemy[0].mon.species, "MEOWTH", "an egg-only bench cannot be dragged in");
+    }
+
+    #[test]
+    fn double_party_saved_primary_status_survives_intro_and_switch_in() {
+        let d = Pokedex::load();
+        for status in [StatusCondition::Poison, StatusCondition::Burn, StatusCondition::Paralysis,
+            StatusCondition::Sleep(3), StatusCondition::Freeze] {
+            let mut saved = mon(&d, "CHARMANDER", "SWIFT", 40);
+            saved.status = Some(status);
+            let b = DoubleBattler::new(saved.clone());
+            assert_eq!(b.status, status, "intro must load the party primary status");
+            let incoming = DoubleBattler::switch_in(saved);
+            assert_eq!(incoming.status, status, "a switch resets volatile state, not the primary status");
+            assert_eq!(incoming.confusion, 0);
+            assert_eq!(incoming.stages, StatStages::default());
+        }
+    }
+
+    fn assist_action(side: Side) -> Action {
+        Action { side, slot: 0, move_name: "ASSIST".into(), target: 0,
+            target_side: side.other(), is_switch: false, is_item: false, item: None }
+    }
+
+    #[test]
+    fn double_draw_both_whole_parties_exhausted_has_result_three_and_loss_pages() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        for row in b.player_party.iter_mut().skip(2) { row.hp = 0; }
+        b.enemy_bench.clear();
+        for (side,slot) in [(Side::Player,0),(Side::Enemy,0),(Side::Player,1),(Side::Enemy,1)] {
+            let t = b.battler_mut(side,slot); t.mon.hp = 1;
+            t.mon.type_ids = vec![d.type_id("TYPE_NORMAL").unwrap()]; t.mon.ability = Some("BATTLE_ARMOR".into());
+        }
+        b.player[0].mon.ability = None; b.player[0].stages.accuracy = 6;
+        b.player[0].mon.moves = vec![("EXPLOSION".into(),40)]; b.player[0].party_moves = b.player[0].mon.moves.clone();
+        let mut action = assist_action(Side::Player); action.move_name = "EXPLOSION".into();
+        b.execute_action(&d,&c,&action); b.faint_pass(&d);
+        assert_eq!(b.outcome, Some(BattleOutcome::Drew)); assert_eq!(b.outcome.unwrap().code(), 3);
+        assert!(!b.any_player_alive()); assert!(!b.any_enemy_alive());
+        assert!(!b.messages.iter().any(|m| m.contains(" defeated ")));
+        let pages = b.loss_pages(); assert!(b.messages.ends_with(&pages));
+    }
+
+    #[test]
+    fn double_explosion_zero_hp_user_still_hits_all_three_targets_at_full_power() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 { for name in ["SELF_DESTRUCT", "EXPLOSION"] {
+            let mut b = fixture();
+            for (s, sl) in [(Side::Player, 0), (Side::Enemy, 0), (Side::Player, 1), (Side::Enemy, 1)] {
+                let t = b.battler_mut(s, sl);
+                t.mon.hp = 50000; t.mon.max_hp = 50000; t.mon.defense = 50;
+                t.mon.type_ids = vec![d.type_id("TYPE_NORMAL").unwrap()];
+                t.mon.ability = Some("BATTLE_ARMOR".into()); t.mon.held_item = None;
+            }
+            let actor = b.battler_mut(side, slot);
+            actor.mon.moves = vec![(name.into(), 40)]; actor.party_moves = actor.mon.moves.clone();
+            actor.mon.attack = 50; actor.mon.ability = None;
+            actor.mon.held_item = Some("SHELL_BELL".into()); actor.stages.accuracy = 6;
+            let targets = b.sweep_targets(side, slot);
+            let mut action = assist_action(side); action.slot = slot; action.move_name = name.into();
+            b.messages.clear(); b.execute_action(&d, &c, &action);
+            assert_eq!(b.battler(side, slot).mon.hp, 0, "user HP stays zero, Shell Bell cannot revive");
+            assert_eq!(b.battler(side, slot).persistent_moves()[0].1, 39);
+            let whole = if name == "SELF_DESTRUCT" { 219 } else { 273 };
+            for (s, sl) in targets {
+                let t = b.battler(s, sl); let dealt = 50000 - t.mon.hp;
+                assert!((whole * 85 / 100..=whole).contains(&dealt), "{name} {side:?}/{slot} -> {s:?}/{sl}: {dealt}, full spread power");
+                assert_eq!(t.took_phys, dealt);
+                assert_eq!(t.physical_source, Some((side, slot)));
+            }
+            assert!(b.messages.last().unwrap().ends_with("fainted!"));
+            assert!(b.battler(side, slot).faint_announced);
+            b.faint_pass(&d);
+            assert!(b.battler(side, slot).fainted);
+            assert_eq!(b.messages.iter().filter(|m| m.ends_with("fainted!")).count(), 1, "no duplicate user faint");
+        } } }
+    }
+
+    #[test]
+    fn double_explosion_damp_on_any_of_four_slots_blocks_hp_and_targets_after_pp() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 {
+            for holder in [(Side::Player, 0), (Side::Enemy, 0), (Side::Player, 1), (Side::Enemy, 1)] {
+                for name in ["SELF_DESTRUCT", "EXPLOSION"] {
+                    let mut b = fixture();
+                    for (s, sl) in [(Side::Player, 0), (Side::Enemy, 0), (Side::Player, 1), (Side::Enemy, 1)] {
+                        b.battler_mut(s, sl).mon.ability = None;
+                    }
+                    let a = b.battler_mut(side, slot);
+                    a.mon.moves = vec![(name.into(), 40)]; a.party_moves = a.mon.moves.clone();
+                    b.battler_mut(holder.0, holder.1).mon.ability = Some("DAMP".into());
+                    let hp = [b.player[0].mon.hp, b.enemy[0].mon.hp, b.player[1].mon.hp, b.enemy[1].mon.hp];
+                    let mut action = assist_action(side); action.slot = slot; action.move_name = name.into();
+                    b.messages.clear(); b.execute_action(&d, &c, &action);
+                    assert_eq!([b.player[0].mon.hp, b.enemy[0].mon.hp, b.player[1].mon.hp, b.enemy[1].mon.hp], hp);
+                    assert_eq!(b.battler(side, slot).persistent_moves()[0].1, 39);
+                    assert_eq!(b.messages.iter().filter(|m| m.contains("DAMP prevents")).count(), 1);
+                    assert!(!b.messages.iter().any(|m| m.ends_with("fainted!")));
+                }
+            }
+        } }
+    }
+
+    #[test]
+    fn double_explosion_protected_immune_and_substitute_targets_do_not_save_user() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 {
+            let mut b = fixture();
+            for (s, sl) in [(Side::Player, 0), (Side::Enemy, 0), (Side::Player, 1), (Side::Enemy, 1)] {
+                b.battler_mut(s, sl).mon.ability = None;
+            }
+            let a = b.battler_mut(side, slot);
+            a.mon.moves = vec![("EXPLOSION".into(), 40)]; a.party_moves = a.mon.moves.clone(); a.stages.accuracy = 6;
+            let targets = b.sweep_targets(side, slot);
+            b.battler_mut(targets[0].0, targets[0].1).protected = true;
+            b.battler_mut(targets[1].0, targets[1].1).mon.type_ids = vec![d.type_id("TYPE_GHOST").unwrap()];
+            b.battler_mut(targets[2].0, targets[2].1).sub_hp = 1;
+            let hp: Vec<_> = targets.iter().map(|(s,sl)| b.battler(*s,*sl).mon.hp).collect();
+            let mut action = assist_action(side); action.slot = slot; action.move_name = "EXPLOSION".into();
+            b.messages.clear(); b.execute_action(&d, &c, &action);
+            assert_eq!(b.battler(side, slot).mon.hp, 0);
+            for (i,(s,sl)) in targets.iter().enumerate() { assert_eq!(b.battler(*s,*sl).mon.hp, hp[i]); }
+            assert_eq!(b.battler(targets[2].0, targets[2].1).sub_hp, 0);
+            assert!(b.messages.iter().any(|m| m.contains("protected itself")));
+            assert!(b.messages.iter().any(|m| m.contains("doesn't affect")));
+            assert!(b.messages.last().unwrap().ends_with("fainted!"));
+        } }
+    }
+
+    #[test]
+    fn double_explosion_announces_all_target_faints_before_user_and_sleep_cancels_before_pp() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for side in [Side::Player, Side::Enemy] { for slot in 0..2 {
+            let mut b = fixture();
+            for (s, sl) in [(Side::Player, 0), (Side::Enemy, 0), (Side::Player, 1), (Side::Enemy, 1)] {
+                let t = b.battler_mut(s, sl); t.mon.ability = Some("BATTLE_ARMOR".into()); t.mon.hp = 1;
+            }
+            let a = b.battler_mut(side, slot);
+            a.mon.moves = vec![("EXPLOSION".into(), 40)]; a.party_moves = a.mon.moves.clone();
+            a.mon.ability = None; a.stages.accuracy = 6;
+            let targets = b.sweep_targets(side, slot);
+            let mut expected: Vec<_> = targets.iter().map(|(s,sl)| format!("{} fainted!", b.battler(*s,*sl).mon.display_name())).collect();
+            expected.push(format!("{}{} fainted!", if side == Side::Enemy { "Foe " } else { "" }, b.battler(side,slot).mon.display_name()));
+            let mut action = assist_action(side); action.slot = slot; action.move_name = "EXPLOSION".into();
+            b.messages.clear(); b.execute_action(&d, &c, &action);
+            assert_eq!(b.messages.iter().filter(|m| m.ends_with("fainted!")).cloned().collect::<Vec<_>>(), expected);
+            for (s,sl) in targets { assert_eq!(b.battler(s,sl).mon.hp, 0); }
+            assert_eq!(b.battler(side,slot).mon.hp, 0);
+            b.faint_pass(&d);
+            assert_eq!(b.messages.iter().filter(|m| m.ends_with("fainted!")).count(), 4);
+            assert_eq!(b.fainted_foes.len(), 2);
+            let mut sleeping = fixture();
+            let a = sleeping.battler_mut(side,slot);
+            a.mon.moves = vec![("EXPLOSION".into(), 40)]; a.party_moves = a.mon.moves.clone();
+            a.status = StatusCondition::Sleep(4); a.mon.ability = None;
+            let hp = a.mon.hp;
+            sleeping.execute_action(&d, &c, &action);
+            assert_eq!(sleeping.battler(side,slot).mon.hp, hp);
+            assert_eq!(sleeping.battler(side,slot).persistent_moves()[0].1, 40);
+        } }
+    }
+
+    #[test]
+    fn assist_party_excludes_eggs_but_includes_fainted_zero_pp_members_on_both_sides() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for side in [Side::Player, Side::Enemy] {
+            let mut b = fixture();
+            let mut actor = mon(&d, "SMEARGLE", "ASSIST", 50);
+            actor.moves[0].1 = 10;
+            *b.battler_mut(side, 0) = DoubleBattler::new(actor);
+            b.battler_mut(side, 1).party_moves = vec![("METRONOME".into(), 10)];
+            let mut egg = mon(&d, "TOGEPI", "SURF", 40); egg.is_egg = true;
+            let mut fainted = mon(&d, "PIDGEY", "TACKLE", 40);
+            fainted.hp = 0; fainted.moves[0].1 = 0;
+            if side == Side::Player {
+                b.player_party[2] = egg; b.player_party[3] = fainted;
+            } else { b.enemy_bench = vec![egg, fainted]; }
+            b.execute_action(&d, &c, &assist_action(side));
+            assert!(b.messages.iter().any(|m| m.ends_with("used TACKLE!")), "{side:?}: {:?}", b.messages);
+            assert!(!b.messages.iter().any(|m| m.ends_with("used SURF!")));
+            assert_eq!(b.battler(side, 0).mon.moves[0].1, 9);
+        }
+    }
+
+    #[test]
+    fn assist_party_empty_non_egg_pool_fails_without_calling_an_egg_move() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for side in [Side::Player, Side::Enemy] {
+            let mut b = fixture();
+            *b.battler_mut(side, 0) = DoubleBattler::new(mon(&d, "SMEARGLE", "ASSIST", 50));
+            b.battler_mut(side, 1).party_moves = vec![("SKETCH".into(), 1)];
+            let mut egg = mon(&d, "TOGEPI", "SURF", 40); egg.is_egg = true;
+            if side == Side::Player { b.player_party[2] = egg.clone(); b.player_party[3] = egg; }
+            else { b.enemy_bench = vec![egg]; }
+            b.execute_action(&d, &c, &assist_action(side));
+            assert!(b.messages.iter().any(|m| m == "But it failed!"));
+            assert!(!b.messages.iter().any(|m| m.ends_with("used SURF!")));
+        }
+    }
+
+    #[test]
+    fn assist_party_player_order_survives_switches_and_ignores_temporary_copies() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for seed in 0..32 {
+            let mut b = fixture();
+            b.player_party = vec![mon(&d, "CHARMANDER", "EMBER", 40),
+                mon(&d, "SQUIRTLE", "TACKLE", 40), mon(&d, "PIDGEY", "SCRATCH", 40),
+                mon(&d, "SMEARGLE", "ASSIST", 40)];
+            b.player[0] = DoubleBattler::switch_in(b.player_party[3].clone());
+            b.player[1] = DoubleBattler::new(b.player_party[1].clone());
+            b.slot_party_index = [3, 1];
+            // The partner acquired a temporary MIMIC/TRANSFORM moveset.
+            b.player[1].mon.moves = vec![("SURF".into(), 5)];
+            b.rng = EncounterRng::new(seed);
+            let mut expected_rng = EncounterRng::new(seed);
+            let expected = ["EMBER", "TACKLE", "SCRATCH"]
+                [((expected_rng.next(256) * 3) >> 8) as usize];
+            b.execute_action(&d, &c, &assist_action(Side::Player));
+            assert!(b.messages.iter().any(|m| m == &format!("SMEARGLE used {expected}!")),
+                "seed {seed}: {:?}", b.messages);
+            assert!(!b.messages.iter().any(|m| m.ends_with("used SURF!")));
+        }
+    }
+
+    #[test]
+    fn assist_party_sees_a_partners_permanent_sketch_immediately() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        b.player[0] = DoubleBattler::new(mon(&d, "SMEARGLE", "ASSIST", 50));
+        b.player[1] = DoubleBattler::new(mon(&d, "SMEARGLE", "SKETCH", 40));
+        b.player_party[2].is_egg = true; b.player_party[3].is_egg = true;
+        b.enemy[0].last_printed_move = Some("TACKLE".into());
+        let mut sketch = assist_action(Side::Player); sketch.slot = 1; sketch.move_name = "SKETCH".into();
+        b.execute_action(&d, &c, &sketch);
+        assert!(b.player[1].sketched.is_some());
+        b.execute_action(&d, &c, &assist_action(Side::Player));
+        assert!(b.messages.iter().any(|m| m == "SMEARGLE used TACKLE!"));
+    }
+
+    #[test]
+    fn sketch_rules_use_full_pp_and_allow_mimic_and_metronome() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for copied in ["MIMIC", "METRONOME", "TACKLE", "SURF"] {
+            let mut b = fixture();
+            b.player[0] = DoubleBattler::new(mon(&d, "SMEARGLE", "SKETCH", 40));
+            b.player_party[0] = b.player[0].mon.clone();
+            b.enemy[0].last_printed_move = Some(copied.into());
+            let mut a = assist_action(Side::Player); a.move_name = "SKETCH".into();
+            b.execute_action(&d, &c, &a);
+            let expected = (copied.to_string(), d.move_(copied).unwrap().pp);
+            assert_eq!(b.player[0].mon.moves[0], expected);
+            assert_eq!(b.player_party[0].moves[0], expected, "permanent party write is immediate");
+            assert_eq!(b.player[0].party_moves[0], expected);
+        }
+        let mut blocked = fixture(); blocked.player[0] = DoubleBattler::new(mon(&d, "SMEARGLE", "SKETCH", 40));
+        blocked.enemy[0].last_printed_move = Some("EMBER".into()); blocked.enemy[0].sub_hp = 1;
+        let mut a = assist_action(Side::Player); a.move_name = "SKETCH".into();
+        blocked.execute_action(&d, &c, &a);
+        assert!(blocked.player[0].sketched.is_none());
+        for copied in ["SKETCH", "STRUGGLE", "NONE"] {
+            let mut b = fixture(); b.player[0] = DoubleBattler::new(mon(&d, "SMEARGLE", "SKETCH", 40));
+            b.enemy[0].last_printed_move = Some(copied.into());
+            let mut a = assist_action(Side::Player); a.move_name = "SKETCH".into();
+            b.execute_action(&d, &c, &a);
+            assert!(b.player[0].sketched.is_none());
+            assert!(b.messages.iter().any(|m| m == "But it failed!"));
+        }
+    }
+
+    #[test]
+    fn sketch_rules_read_printed_soundproof_move_after_a_later_cancelled_action() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        b.player[0] = DoubleBattler::new(mon(&d, "SMEARGLE", "SKETCH", 40));
+        for player in &mut b.player { player.mon.ability = Some("SOUNDPROOF".into()); }
+        b.enemy[0].mon.moves = vec![("GROWL".into(), 40)];
+        let mut growl = assist_action(Side::Enemy); growl.move_name = "GROWL".into();
+        b.execute_action(&d, &c, &growl);
+        assert!(b.enemy[0].last_move.is_none(), "blocked move is not gLastMoves");
+        assert_eq!(b.enemy[0].last_printed_move.as_deref(), Some("GROWL"));
+        b.enemy[0].status = StatusCondition::Sleep(3);
+        b.execute_action(&d, &c, &growl);
+        assert_eq!(b.enemy[0].last_printed_move.as_deref(), Some("GROWL"));
+        let mut sketch = assist_action(Side::Player); sketch.move_name = "SKETCH".into();
+        b.execute_action(&d, &c, &sketch);
+        assert_eq!(b.player[0].mon.moves[0], ("GROWL".into(), d.move_("GROWL").unwrap().pp));
+    }
+
+    #[test]
+    fn sketch_rules_spent_pp_and_permanent_move_survive_manual_switch() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        harmless_foes(&mut b);
+        b.player[0] = DoubleBattler::new(mon(&d, "SMEARGLE", "SKETCH", 40));
+        b.player_party[0] = b.player[0].mon.clone();
+        b.enemy[0].last_printed_move = Some("TACKLE".into());
+        let mut a = assist_action(Side::Player); a.move_name = "SKETCH".into();
+        b.execute_action(&d, &c, &a);
+        a.move_name = "TACKLE".into(); b.execute_action(&d, &c, &a);
+        let remaining = d.move_("TACKLE").unwrap().pp - 1;
+        b.choose_switch(&d, &c, 0, 2); b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(b.player_party[0].moves[0], ("TACKLE".into(), remaining));
+        b.phase = DPhase::Choose { slot: 0 };
+        b.choose_switch(&d, &c, 0, 0); b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(b.player[0].mon.moves[0], ("TACKLE".into(), remaining));
+    }
+
+    fn copied_mimic() -> DoubleBattle {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        harmless_foes(&mut b);
+        let mut actor = mon(&d, "SMEARGLE", "MIMIC", 50); actor.moves[0].1 = 10;
+        b.player[0] = DoubleBattler::new(actor.clone()); b.player_party[0] = actor;
+        b.enemy[0].mon.ability = Some("PRESSURE".into());
+        b.enemy[0].last_move = Some("SURF".into());
+        let mut a = assist_action(Side::Player); a.move_name = "MIMIC".into();
+        b.execute_action(&d, &c, &a);
+        b
+    }
+
+    #[test]
+    fn copy_persistence_mimic_original_pressure_pp_survives_switching() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = copied_mimic();
+        assert_eq!(b.player[0].mon.moves[0], ("SURF".into(), 5));
+        assert_eq!(b.player[0].persistent_moves()[0], ("MIMIC".into(), 8));
+        b.choose_switch(&d, &c, 0, 2); b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(b.player_party[0].moves[0], ("MIMIC".into(), 8));
+        b.phase = DPhase::Choose { slot: 0 };
+        b.choose_switch(&d, &c, 0, 0); b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(b.player[0].mon.moves[0], ("MIMIC".into(), 8));
+    }
+
+    #[test]
+    fn copy_persistence_items_restore_party_pp_without_erasing_temporary_moves() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = copied_mimic();
+        b.bag.add("ETHER", 1); b.apply_pp_item(&d, "ETHER", 0, 0);
+        assert_eq!(b.player_party[0].moves[0], ("MIMIC".into(), 10));
+        assert_eq!(b.player[0].mon.moves[0], ("SURF".into(), 5));
+        assert_eq!(b.player[0].persistent_moves()[0], ("MIMIC".into(), 10));
+        b.player[0].mon.hp = 100; b.bag.add("POTION", 1);
+        b.give_item_to_party(&d, "POTION", 0);
+        assert!(b.player[0].mon.hp > 100);
+        assert_eq!(b.player[0].mon.moves[0], ("SURF".into(), 5));
+        let mut transform = Mon::new(&d, "DITTO", 40, &["TRANSFORM"]);
+        transform.hp = 500; transform.max_hp = 500;
+        b.player[0] = DoubleBattler::new(transform.clone()); b.player_party[0] = transform;
+        let mut a = assist_action(Side::Player); a.move_name = "TRANSFORM".into();
+        b.execute_action(&d, &c, &a);
+        assert!(b.player[0].transformed);
+        let temporary = b.player[0].mon.moves.clone();
+        b.bag.add("ETHER", 1); b.apply_pp_item(&d, "ETHER", 0, 0);
+        assert_eq!(b.player[0].mon.moves, temporary);
+        assert_eq!(b.player[0].persistent_moves()[0], ("TRANSFORM".into(), 10));
+    }
+
+    #[test]
+    fn copy_persistence_enemy_transform_restores_identity_and_original_pp() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        let original = mon(&d, "DITTO", "TRANSFORM", 40);
+        let mut original = original; original.moves[0].1 = 10; original.ivs = [31; 6];
+        b.player[0].mon.ivs = [0; 6];
+        b.player[0].mon.personality = 1;
+        b.enemy[0] = DoubleBattler::new(original.clone());
+        let mut a = assist_action(Side::Enemy); a.move_name = "TRANSFORM".into();
+        b.execute_action(&d, &c, &a);
+        assert_eq!(b.enemy[0].mon.species, "CHARMANDER");
+        assert_eq!(b.enemy[0].mon.ivs, [0; 6]);
+        assert_eq!(b.enemy[0].picture_personality, Some(1));
+        b.enemy_bench = vec![mon(&d, "MAGIKARP", "SPLASH", 40)];
+        b.force_switch(Side::Enemy, 0, &d); b.force_switch(Side::Enemy, 0, &d);
+        assert_eq!(b.enemy[0].mon.species, "DITTO");
+        assert_eq!(b.enemy[0].mon.ivs, [31; 6], "enemy switch-in restores original IVs");
+        assert_eq!(b.enemy[0].picture_personality, None);
+        assert_eq!(b.enemy[0].mon.personality, original.personality);
+        assert_eq!(b.enemy[0].mon.ability, original.ability);
+        assert_eq!(b.enemy[0].mon.type_ids, original.type_ids);
+        assert_eq!(b.enemy[0].mon.attack, original.attack);
+        assert_eq!(b.enemy[0].mon.moves[0], ("TRANSFORM".into(), 9));
+        assert!(!b.enemy[0].transformed);
+    }
+
+    #[test]
+    fn copy_persistence_sketch_then_transform_retains_permanent_move_on_switch() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = fixture();
+        harmless_foes(&mut b);
+        let actor = Mon::new(&d, "SMEARGLE", 40, &["SKETCH", "TRANSFORM"]);
+        b.player[0] = DoubleBattler::new(actor.clone()); b.player_party[0] = actor;
+        b.enemy[0].last_printed_move = Some("SURF".into());
+        let mut a = assist_action(Side::Player); a.move_name = "SKETCH".into();
+        b.execute_action(&d, &c, &a); a.move_name = "TRANSFORM".into();
+        b.execute_action(&d, &c, &a);
+        assert!(b.player[0].transformed);
+        b.choose_switch(&d, &c, 0, 2); b.choose_action(&d, &c, 1, "SPLASH", 0);
+        assert_eq!(b.player_party[0].moves, vec![("SURF".into(), d.move_("SURF").unwrap().pp), ("TRANSFORM".into(), 9)]);
+        assert_eq!(b.player_party[0].species, "SMEARGLE");
+    }
+}
+
+#[cfg(test)]
+mod tests_native_double_order {
+    use super::*;
+
+    fn board() -> DoubleBattle {
+        let d = Pokedex::load();
+        let mons: Vec<_> = [13, 7, 27, 35].into_iter().map(|speed| {
+            let mut mon = Mon::new(&d, "MAGIKARP", 30, &["FOCUS_PUNCH", "SPLASH"]);
+            mon.speed = speed; mon.hp = 5000; mon.max_hp = 5000; mon.ability = None;
+            mon
+        }).collect();
+        let mut b = DoubleBattle::new_trainer(&d, &mons[..2], "YOUNG_COUPLE_GIA_JES",
+            "GIA & JES", 20, mons[2..].to_vec(), 0);
+        b.trainer_items = Default::default(); b.phase = DPhase::Choose { slot: 0 };
+        b.rng = EncounterRng::new(0);
+        b
+    }
+
+    fn actions() -> [Action; 4] {
+        // The planner's storage order differs from native battler id order.
+        [(Side::Player, 0), (Side::Player, 1), (Side::Enemy, 0), (Side::Enemy, 1)]
+            .map(|(side, slot)| Action { side, slot, move_name: "SPLASH".into(),
+                target_side: side, target: slot, is_switch: false, is_item: false, item: None })
+    }
+
+    fn ids(actions: &[Action; 4], order: [usize; 4]) -> [usize; 4] {
+        order.map(|i| battler_index(actions[i].side, actions[i].slot))
+    }
+
+    #[test]
+    fn native_double_order_shared_claw_threshold_and_six_pair_coins() {
+        let d = Pokedex::load(); let mut b = board(); let actions = actions();
+        for battler in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+            battler.mon.held_item = Some("QUICK_CLAW".into());
+        }
+        for (draw, active) in [(13106, true), (13107, false), (65535, false)] {
+            b.random_turn_number = draw;
+            for id in 0..4 {
+                let (side, slot) = battler_at(id);
+                assert_eq!(b.turn_order_speed(side, slot), if active {u32::MAX} else {b.eff_speed(side, slot)});
+            }
+        }
+        // Native id-seeded pair trace (0,1),(0,2),(0,3),(1,2),(1,3),(2,3),
+        // swapping the current occupants on each odd Random() & 1.
+        for (seed, want, state) in [(0, [2,3,1,0], 0xb6a8fde7),
+            (1, [1,2,3,0], 0xec158210), (2, [3,2,1,0], 0x21820639),
+            (19, [3,0,1,2], 0xadb6ccf2)] {
+            b.random_turn_number = 13106; b.rng = EncounterRng::new(seed);
+            let order = b.action_order(&d, &actions);
+            assert_eq!(ids(&actions, order), want, "seed {seed}");
+            assert_eq!((b.rng.calls(), b.rng.state()), (6, state));
+        }
+        b.random_turn_number = 13107; b.rng = EncounterRng::new(0);
+        let order = b.action_order(&d, &actions);
+        assert_eq!(ids(&actions, order), [3,1,0,2]);
+        assert_eq!(b.rng.calls(), 0, "distinct speeds draw no jitter or coins");
+    }
+
+    #[test]
+    fn native_double_order_items_switches_and_priority_use_native_ids() {
+        let d = Pokedex::load(); let mut b = board(); let mut actions = actions();
+        // Item/switch actions precede even a high-priority fast move.
+        actions[2].is_switch = true; actions[1].is_item = true;
+        actions[0].move_name = "QUICK_ATTACK".into();
+        let order = b.action_order(&d, &actions);
+        assert_eq!(ids(&actions, order), [1,2,0,3]); assert_eq!(b.rng.calls(), 0);
+        assert_eq!(b.turn_priority, [1,0,0,0]);
+        // Input storage order must not replace the ROM's native id order.
+        actions.reverse();
+        let order = b.action_order(&d, &actions);
+        assert_eq!(ids(&actions, order), [1,2,0,3]); assert_eq!(b.rng.calls(), 0);
+        for action in &mut actions {action.is_item = true;}
+        let order = b.action_order(&d, &actions);
+        assert_eq!(ids(&actions, order), [0,1,2,3]); assert_eq!(b.rng.calls(), 0);
+        assert_eq!(b.turn_priority, [0;4]);
+    }
+
+    #[test]
+    fn native_double_order_residuals_reuse_draw_include_faints_and_current_items() {
+        let mut b = board();
+        for battler in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+            battler.mon.held_item = Some("QUICK_CLAW".into());
+        }
+        b.enemy[0].mon.hp = 0; b.random_turn_number = 13106;
+        assert_eq!(b.endturn_order().into_iter().map(|(side,slot)|battler_index(side,slot)).collect::<Vec<_>>(), [2,3,1,0]);
+        assert_eq!((b.rng.calls(), b.rng.state()), (6, 0xb6a8fde7));
+        assert_eq!(b.random_turn_number, 13106);
+        b.enemy[1].mon.held_item = None;
+        let mut expected = b.rng.clone(); for _ in 0..3 {expected.next(2);}
+        let order = b.endturn_order();
+        assert_eq!(order.last(), Some(&(Side::Enemy,1)), "losing the claw loses UINT_MAX this same turn");
+        assert_eq!((b.rng.calls(), b.rng.state()), (expected.calls(), expected.state()));
+        assert_eq!(b.random_turn_number, 13106, "residual order never redraws the turn value");
+    }
+
+    #[test]
+    fn native_double_order_rampage_ticks_only_at_turn_end_and_confuses_once() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut durations = [false;2];
+        for name in ["THRASH", "PETAL_DANCE", "OUTRAGE"] {
+            for side in [Side::Player, Side::Enemy] {for slot in 0..2 {for seed in 0..16 {
+                let mut b = board(); b.rng = EncounterRng::new(seed);
+                let action = Action {side, slot, move_name:name.into(), target_side:side.other(),
+                    target:0, is_switch:false, is_item:false, item:None};
+                b.battler_mut(side,slot).mon.moves = vec![(name.into(),20)];
+                b.battler_mut(side,slot).stages.accuracy = 6;
+                b.execute_action(&d,&c,&action);
+                let count = b.battler(side,slot).rampage_left;
+                assert!((2..=3).contains(&count), "{name}/{side:?}/{slot}/{seed}");
+                durations[(count-2) as usize] = true;
+                b.ent_thrash(side,slot);
+                for remaining in (1..count).rev() {
+                    assert_eq!(b.battler(side,slot).rampage_left,remaining);
+                    assert_eq!(b.battler(side,slot).confusion,0);
+                    b.execute_action(&d,&c,&action);
+                    assert_eq!(b.battler(side,slot).rampage_left,remaining,"execution never decrements");
+                    let mut expected=b.rng.clone(); let confusion=if remaining==1 {2+expected.next(4) as u8} else {0};
+                    b.ent_thrash(side,slot);
+                    assert_eq!(b.battler(side,slot).confusion,confusion);
+                    assert_eq!((b.rng.state(),b.rng.calls()),(expected.state(),expected.calls()));
+                }
+                assert!(b.battler(side,slot).locked_action.is_none());
+                assert_eq!(b.messages.iter().filter(|m|m.contains("confused due to fatigue")).count(),1);
+            }}}}
+        assert_eq!(durations,[true,true]);
+        for gate in 0..3 {
+            let mut b=board();let actor=&mut b.player[0];actor.rampage_left=1;
+            actor.locked_action=Some(actions()[0].clone());
+            if gate==0 {actor.mon.ability=Some("OWN_TEMPO".into());}
+            if gate==1 {actor.confusion=3;}
+            if gate==2 {actor.couldnt_move=true;}
+            let rng=b.rng.clone();b.ent_thrash(Side::Player,0);
+            assert_eq!(b.player[0].rampage_left,0);assert!(b.player[0].locked_action.is_none());
+            assert_eq!(b.player[0].confusion,if gate==1 {3} else {0});
+            assert_eq!((b.rng.state(),b.rng.calls()),(rng.state(),rng.calls()));
+            assert!(!b.messages.iter().any(|m|m.contains("confused due to fatigue")));
+        }
+    }
+
+    #[test]
+    fn native_double_order_runtime_draw_precedes_ai_and_focus_continuation() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for seed in 0..32 {
+            let mut b = board(); b.rng = EncounterRng::new(seed);
+            let mut expected = b.rng.clone(); let draw = expected.next(65536);
+            // The current independent enemy_action controller draws a target
+            // and its scoring value for each one-move choice. Ordering adds no
+            // coins because these four speeds are distinct.
+            for _ in 0..2 {expected.next(2); expected.next(8);}
+            b.choose_action(&d, &c, 0, "FOCUS_PUNCH", 0);
+            assert_eq!(b.rng.calls(), 0, "the first pending player choice does not commit a turn");
+            b.choose_action(&d, &c, 1, "FOCUS_PUNCH", 0);
+            assert_eq!(u32::from(b.random_turn_number), draw);
+            assert_eq!((b.rng.state(),b.rng.calls()), (expected.state(),expected.calls()));
+            assert_eq!(b.last_order, [3,1,0,2]); assert!(b.pending_turn.is_some());
+            assert_eq!(b.focus_events.len(),4);
+            let before = b.random_turn_number;
+            // Resume the saved actions directly after the preparation barrier;
+            // existing UI tests cover the controllers completing that barrier.
+            let turn = b.pending_turn.take().unwrap(); b.focus_events.clear();
+            b.continue_turn(&d,&c,turn.actions,turn.order,turn.next);
+            assert_eq!(b.random_turn_number, before);
+        }
+    }
+    fn rampage_action(side: Side, slot: usize, name: &str) -> Action {
+        Action {side,slot,move_name:name.into(),target_side:side.other(),target:0,
+            is_switch:false,is_item:false,item:None}
+    }
+
+    #[test]
+    fn native_rampage_hit_effect_roll_order_substitutes_ko_and_continuations() {
+        let d=Pokedex::load();let c=TypeChart::load();let mut durations=[false;2];
+        for name in ["THRASH","PETAL_DANCE","OUTRAGE"] {for side in [Side::Player,Side::Enemy] {
+            for slot in 0..2 {for guard in 0..6 {for locked in [false,true] {for seed in 0..8 {
+                let mut b=board();let action=rampage_action(side,slot,name);let mv=d.move_(name).unwrap();
+                b.battler_mut(side,slot).mon.moves=vec![(name.into(),20)];
+                b.battler_mut(side,slot).stages.accuracy=6;
+                if locked {let actor=b.battler_mut(side,slot);actor.rampage_left=2;actor.locked_action=Some(action.clone());}
+                if guard==1 {b.battler_mut(side.other(),0).sub_hp=20;}
+                if guard==2 {b.battler_mut(side,slot).sub_hp=20;}
+                if guard==3 || guard==5 {b.battler_mut(side.other(),0).mon.hp=1;}
+                if guard==4 {
+                    b.battler_mut(side.other(),0).mon.held_item=Some("FOCUS_BAND".into());
+                    b.battler_mut(side,slot).mon.held_item=Some("KINGS_ROCK".into());
+                }
+                if guard==5 {b.battler_mut(side.other(),0).destiny_bond=true;}
+                b.rng=EncounterRng::new(seed);let mut expected=b.rng.clone();
+                expected.next(100);expected.next(65536);expected.next(16);
+                if guard==4 {expected.next(100);}
+                expected.next(100); // seteffectwithchance, even with effect byte zero on continuation
+                let turns=if locked {2} else {2+expected.next(2) as u8};
+                if guard==4 {expected.next(100);} // King's Rock is a later move-end item hook
+                assert!(b.strike(&d,&c,&action,side.other(),0,mv,false));
+                assert_eq!(b.battler(side,slot).rampage_left,turns,"{name}/{side:?}/{slot}/{guard}/{locked}/{seed}");
+                assert!(b.battler(side,slot).locked_action.is_some());
+                assert_eq!((b.rng.state(),b.rng.calls()),(expected.state(),expected.calls()));
+                if !locked {durations[(turns-2) as usize]=true;}
+                if guard==5 {assert_eq!(b.battler(side,slot).mon.hp,0,"duration effect precedes Destiny Bond");}
+                if guard==3 {assert_eq!(b.battler(side.other(),0).mon.hp,0,"a target KO still initializes user effect");}
+                assert!(!b.messages.iter().any(|m|m.contains("thrashing about")),"no invented rampage-start page");
+            }}}}}}
+        assert_eq!(durations,[true,true]);
+    }
+
+    #[test]
+    fn native_rampage_no_effect_hits_spend_script_rolls_without_starting_lock() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for name in ["THRASH","PETAL_DANCE","OUTRAGE"] {for locked in [false,true] {for ghost in [false,true] {
+            if ghost && name!="THRASH" {continue;}
+            for seed in 0..16 {
+                let mut b=board();let action=rampage_action(Side::Player,0,name);let mv=d.move_(name).unwrap();
+                b.player[0].stages.accuracy=6;
+                b.enemy[0].mon.type_ids=vec![d.type_id(if ghost {"TYPE_GHOST"} else {"TYPE_NORMAL"}).unwrap()];
+                b.enemy[0].mon.ability=if ghost {None} else {Some("WONDER_GUARD".into())};
+                b.enemy[0].mon.held_item=Some("FOCUS_BAND".into());
+                if locked {b.player[0].rampage_left=2;b.player[0].locked_action=Some(action.clone());}
+                b.rng=EncounterRng::new(seed);let mut expected=b.rng.clone();
+                expected.next(100);expected.next(65536);expected.next(16);expected.next(100);expected.next(100);
+                assert!(!b.strike(&d,&c,&action,Side::Enemy,0,mv,false));
+                assert_eq!(b.enemy[0].mon.hp,5000);
+                assert_eq!(b.player[0].rampage_left,if locked {2} else {0});
+                assert_eq!(b.player[0].locked_action.is_some(),locked);
+                assert_eq!((b.rng.state(),b.rng.calls()),(expected.state(),expected.calls()));
+                assert!(!b.messages.iter().any(|m|m.contains("critical hit")));
+                assert!(b.messages.iter().any(|m|m.contains(if ghost {"doesn't affect"} else {"WONDER GUARD"})));
+            }
+        }}}
+    }
+
+    #[test]
+    fn native_rampage_miss_protect_and_semi_invulnerability_never_start_lock() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {for name in ["THRASH","PETAL_DANCE","OUTRAGE"] {
+            for locked in [false,true] {for guard in 0..3 {
+                let mut b=board();let action=rampage_action(side,slot,name);
+                b.battler_mut(side,slot).mon.moves=vec![(name.into(),20)];
+                if locked {let actor=b.battler_mut(side,slot);actor.rampage_left=2;actor.locked_action=Some(action.clone());}
+                for target in 0..2 {
+                    let defender=b.battler_mut(side.other(),target);
+                    if guard==0 {defender.protected=true;}
+                    if guard==1 {defender.charging=true;defender.locked_action=Some(rampage_action(side.other(),target,"FLY"));}
+                    if guard==2 {defender.stages.evasion=6;}
+                }
+                if guard==2 {b.battler_mut(side,slot).stages.accuracy=-6;}
+                let seed=(0..1000).find(|seed|{let mut rng=EncounterRng::new(*seed);rng.next(2);
+                    guard!=2 || rng.next(100)>=11}).unwrap();
+                b.rng=EncounterRng::new(seed);let mut expected=b.rng.clone();expected.next(2);
+                if guard==2 {expected.next(100);}
+                b.execute_action(&d,&c,&action);
+                assert_eq!(b.battler(side,slot).mon.moves[0].1,19,"miss path always bills one PP");
+                assert_eq!(b.battler(side,slot).rampage_left,if locked && guard!=0 {2} else {0});
+                assert_eq!(b.battler(side,slot).locked_action.is_some(),locked && guard!=0);
+                assert_eq!((b.rng.state(),b.rng.calls()),(expected.state(),expected.calls()));
+                assert_eq!((b.battler(side.other(),0).mon.hp,b.battler(side.other(),1).mon.hp),(5000,5000));
+            }}
+        }}}
+    }
+
+    #[test]
+    fn native_rampage_pressure_bills_actual_random_target_on_first_hit_and_misses() {
+        let d=Pokedex::load();let c=TypeChart::load();let mut picked=[false;2];
+        for guard in 0..3 {for locked in [false,true] {for seed in 0..32 {
+            let mut b=board();let mut action=rampage_action(Side::Player,0,"THRASH");action.target=1;
+            b.player[0].mon.moves=vec![("THRASH".into(),20)];b.player[0].stages.accuracy=6;
+            b.enemy[0].mon.ability=Some("PRESSURE".into());
+            if locked {b.player[0].rampage_left=2;b.player[0].locked_action=Some(action.clone());}
+            if guard==1 {for defender in &mut b.enemy {defender.protected=true;}}
+            if guard==2 {b.player[0].stages.accuracy=-6;for defender in &mut b.enemy {defender.stages.evasion=6;}}
+            b.rng=EncounterRng::new(seed);let mut expected=b.rng.clone();let target=if expected.next(2)!=0 {0} else {1};
+            picked[target]=true;
+            let hit=guard==0 || (guard==2 && expected.next(100)<11);
+            let cost=if locked && hit {0} else if target==0 {2} else {1};
+            b.execute_action(&d,&c,&action);
+            assert_eq!(b.player[0].mon.moves[0].1,20-cost,"guard {guard} locked {locked} seed {seed} target {target}");
+        }}}
+        assert_eq!(picked,[true,true]);
+    }
+
+    #[test]
+    fn native_rampage_called_mirror_move_never_bills_the_copied_move_slot() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for name in ["THRASH","PETAL_DANCE","OUTRAGE"] {for side in [Side::Player,Side::Enemy] {
+            for slot in 0..2 {for protected in [false,true] {for seed in 0..8 {
+                let mut b=board();let actor=b.battler_mut(side,slot);
+                actor.mon.moves=vec![("MIRROR_MOVE".into(),20),(name.into(),20)];
+                actor.party_moves=actor.mon.moves.clone();actor.stages.accuracy=6;
+                for target in 0..2 {
+                    let defender=b.battler_mut(side.other(),target);
+                    defender.last_move=Some(name.into());defender.protected=protected;
+                }
+                b.rng=EncounterRng::new(seed);
+                let action=rampage_action(side,slot,"MIRROR_MOVE");
+                b.execute_action(&d,&c,&action);
+                let actor=b.battler(side,slot);
+                assert_eq!(actor.mon.moves,[("MIRROR_MOVE".into(),19),(name.into(),20)]);
+                assert_eq!(actor.party_moves,actor.mon.moves);
+                assert_eq!(actor.rampage_left>0,!protected);
+                assert_eq!(actor.locked_action.is_some(),!protected);
+                assert!(!b.rampage_pp_allowed,"execution channel must not leak into a later action");
+            }}}}
+        }
+    }
+
+}
+
+#[cfg(test)]
+mod tests_double_medicine_confusion {
+    use super::*;
+
+    fn board(d: &Pokedex) -> DoubleBattle {
+        let mut party: Vec<_> = ["SNORLAX", "RATTATA", "PIDGEY", "SQUIRTLE"].into_iter()
+            .map(|name| Mon::new(d, name, 40, &["SPLASH"])).collect();
+        for mon in &mut party { mon.hp = 1000; mon.max_hp = 1000; mon.ability = None; }
+        let mut b = DoubleBattle::new_trainer(d, &party, "YOUNG_COUPLE_GIA_JES", "GIA & JES", 20,
+            vec![party[2].clone(), party[3].clone()], 13);
+        settle_intro(&mut b, d, &TypeChart::load());
+        b.trainer_items = crate::battle::TrainerItems::from_names(&[]);
+        b.bag = firered_data::Bag::default();
+        for mon in b.player.iter_mut().chain(b.enemy.iter_mut()) { mon.mon.ability = None; }
+        b
+    }
+
+    #[test]
+    fn double_medicine_confusion_active_cures_preserve_independent_conditions() {
+        let d = Pokedex::load();
+        for slot in 0..2 {
+            for (status, specific) in [(StatusCondition::Poison, "ANTIDOTE"), (StatusCondition::Burn, "BURN_HEAL"),
+                (StatusCondition::Paralysis, "PARALYZE_HEAL"), (StatusCondition::Sleep(3), "AWAKENING"),
+                (StatusCondition::Freeze, "ICE_HEAL")] {
+                for item in ["PERSIM_BERRY", specific, "FULL_HEAL", "FULL_RESTORE", "LUM_BERRY"] {
+                    let mut b = board(&d); let idx = b.slot_party_index[slot];
+                    b.player[slot].status = status; b.player[slot].confusion = 4;
+                    b.player[slot].toxic = u8::from(status == StatusCondition::Poison) * 3;
+                    b.player[slot].nightmare = matches!(status, StatusCondition::Sleep(_));
+                    // The live mirror, not this deliberately stale row, is the medicine's input.
+                    b.player_party[idx].status = None;
+                    b.bag.add(item, 2); let rng = (b.rng.state(), b.rng.calls());
+                    b.give_item_to_party(&d, item, idx);
+                    let primary = if item == "PERSIM_BERRY" { status } else { StatusCondition::None };
+                    assert_eq!(b.player[slot].status, primary, "{slot}/{status:?}/{item}");
+                    assert_eq!(b.player[slot].confusion, if item == specific { 4 } else { 0 });
+                    assert_eq!(b.player_party[idx].status.unwrap_or(StatusCondition::None), primary);
+                    assert_eq!(b.player[slot].mon.status, Some(primary));
+                    assert_eq!(b.bag.count(item), 1); assert_eq!(b.used_item.as_deref(), Some(item));
+                    assert_eq!((b.rng.state(), b.rng.calls()), rng, "medicine introduces no RNG");
+                    assert_eq!(b.player[slot].toxic, if item == "PERSIM_BERRY" && status == StatusCondition::Poison { 3 } else { 0 });
+                    assert_eq!(b.player[slot].nightmare, item == "PERSIM_BERRY" && matches!(status, StatusCondition::Sleep(_)));
+                    assert_eq!((b.player[1-slot].status, b.player[1-slot].confusion), (StatusCondition::None, 0));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn double_medicine_confusion_full_hp_refusals_and_bench_targets() {
+        let d = Pokedex::load();
+        for slot in 0..2 { for item in ["PERSIM_BERRY", "FULL_HEAL", "FULL_RESTORE", "LUM_BERRY"] {
+            let mut b = board(&d); let idx = b.slot_party_index[slot];
+            b.player[slot].confusion = 4; b.bag.add(item, 1); b.give_item_to_party(&d, item, idx);
+            assert_eq!((b.player[slot].status, b.player[slot].confusion), (StatusCondition::None, 0));
+            assert_eq!(b.player[slot].mon.hp, 1000); assert_eq!(b.bag.count(item), 0);
+            b.sync_party_row_from_live(idx); assert_eq!(b.player_party[idx].status, Some(StatusCondition::None));
+        }}
+        for item in ["FULL_HEAL", "FULL_RESTORE", "LUM_BERRY", "PERSIM_BERRY"] {
+            let mut b = board(&d); b.bag.add(item, 1);
+            b.give_item_to_party(&d, item, b.slot_party_index[0]);
+            assert_eq!(b.bag.count(item), 1, "Some(None) in a synchronized healthy party row is not an ailment: {item}");
+            assert!(b.used_item.is_none()); assert!(b.bench_msg.is_some());
+        }
+        let mut b = board(&d); b.player[0].confusion = 4; b.bag.add("ANTIDOTE", 1);
+        b.give_item_to_party(&d, "ANTIDOTE", b.slot_party_index[0]);
+        assert_eq!(b.bag.count("ANTIDOTE"), 1); assert_eq!(b.player[0].confusion, 4);
+        assert!(b.used_item.is_none()); assert!(b.bench_msg.is_some());
+        b.player[0].status = StatusCondition::Poison;
+        b.give_item_to_party(&d, "FULL_HEAL", b.slot_party_index[0]); // missing inventory
+        assert_eq!((b.player[0].status, b.player[0].confusion), (StatusCondition::Poison, 4));
+        b.player[1].status = StatusCondition::Burn; b.player[1].confusion = 3;
+        b.player_party[2].status = Some(StatusCondition::Poison); b.bag.add("FULL_HEAL", 1);
+        b.give_item_to_party(&d, "FULL_HEAL", 2);
+        assert_eq!(b.player_party[2].status, None);
+        assert_eq!((b.player[0].status, b.player[0].confusion), (StatusCondition::Poison, 4));
+        assert_eq!((b.player[1].status, b.player[1].confusion), (StatusCondition::Burn, 3));
+        b.used_item = None; b.bag.add("PERSIM_BERRY", 1); b.give_item_to_party(&d, "PERSIM_BERRY", 2);
+        assert_eq!(b.bag.count("PERSIM_BERRY"), 1); assert!(b.used_item.is_none(), "bench records never contain volatile confusion");
+    }
+
+    #[test]
+    fn double_medicine_confusion_uses_party_mapping_after_replacement() {
+        let d = Pokedex::load(); let mut b = board(&d);
+        b.slot_party_index[1] = 2;
+        b.player[1] = DoubleBattler::new(b.player_party[2].clone());
+        b.player[1].status = StatusCondition::Poison; b.player[1].confusion = 4;
+        let old_row = b.player_party[1].status;
+        b.player[0].confusion = 3; b.bag.add("PERSIM_BERRY", 1);
+        b.give_item_to_party(&d, "PERSIM_BERRY", 2);
+        assert_eq!((b.player[1].status, b.player[1].confusion), (StatusCondition::Poison, 0));
+        assert_eq!(b.player[0].confusion, 3);
+        assert_eq!(b.player_party[2].status, Some(StatusCondition::Poison));
+        assert_eq!(b.player_party[1].status, old_row, "former slot occupant is untouched");
+    }
+
+    #[test]
+    fn double_medicine_confusion_trainer_decision_flags_and_effects() {
+        let d = Pokedex::load();
+        for slot in 0..2 { for poison in [false, true] { for item in ["FULL_HEAL", "PERSIM_BERRY", "ANTIDOTE", "FULL_RESTORE"] {
+            let mut b = board(&d); b.enemy[slot].confusion = 4;
+            b.enemy[slot].status = if poison { StatusCondition::Poison } else { StatusCondition::None };
+            b.enemy[slot].toxic = if poison { 3 } else { 0 };
+            if item == "FULL_RESTORE" { b.enemy[slot].mon.hp = 100; }
+            b.trainer_items = crate::battle::TrainerItems::from_names(&[item]);
+            let rng = (b.rng.state(), b.rng.calls());
+            let choice = b.pick_enemy_item(slot);
+            if item == "ANTIDOTE" && !poison { assert!(choice.is_none()); continue; }
+            let (index, kind, flags) = choice.expect("confusion alone is a cure-condition trigger");
+            let expected = if item == "FULL_RESTORE" { 0 } else {
+                (if poison && item != "PERSIM_BERRY" { crate::battle::ai_item_flags::POISON } else { 0 })
+                | (if item != "ANTIDOTE" { crate::battle::ai_item_flags::CONFUSION } else { 0 })
+            };
+            assert_eq!(flags, expected); b.trainer_items.spend(index);
+            b.apply_enemy_item(slot, item, kind, flags);
+            assert_eq!(b.enemy[slot].status, if item == "PERSIM_BERRY" && poison { StatusCondition::Poison } else { StatusCondition::None });
+            assert_eq!(b.enemy[slot].confusion, if item == "ANTIDOTE" { 4 } else { 0 });
+            assert_eq!(b.enemy[slot].toxic, if item == "PERSIM_BERRY" && poison { 3 } else { 0 });
+            assert_eq!((b.enemy[1-slot].status, b.enemy[1-slot].confusion), (StatusCondition::None, 0));
+            assert_eq!((b.rng.state(), b.rng.calls()), rng);
+            assert!(b.messages.iter().any(|m| m.contains("used"))); assert_eq!(b.trainer_items.len(), 0);
+        }}}
+    }
+
+
+    #[test]
+    fn double_flutes_colored_reusable_partner_and_bench_targets() {
+        let d = Pokedex::load();
+        for slot in 0..2 { for item in ["BLUE_FLUTE", "YELLOW_FLUTE", "RED_FLUTE"] {
+            let mut b = board(&d); let idx = b.slot_party_index[slot]; b.bag.add(item, 1);
+            b.player[slot].status = if item == "BLUE_FLUTE" { StatusCondition::Sleep(3) } else { StatusCondition::Burn };
+            b.player[slot].confusion = 4; b.player[slot].infatuated = true;
+            b.player[slot].infatuated_by = Some((Side::Enemy, 1));
+            for _ in 0..2 {
+                b.give_item_to_party(&d, item, idx);
+                assert_eq!(b.player[slot].status, if item == "BLUE_FLUTE" { StatusCondition::None } else { StatusCondition::Burn });
+                assert_eq!(b.player[slot].confusion, if item == "YELLOW_FLUTE" { 0 } else { 4 });
+                assert_eq!(b.player[slot].infatuated, item != "RED_FLUTE");
+                assert_eq!(b.player[slot].infatuated_by, if item == "RED_FLUTE" { None } else { Some((Side::Enemy, 1)) });
+                assert_eq!(b.bag.count(item), 1); assert_eq!(b.used_item.as_deref(), Some(item));
+                assert!(b.take_sfx_requests().iter().any(|s| s.id == firered_data::sfx::SE_GLASS_FLUTE));
+                if item == "BLUE_FLUTE" { b.player[slot].status = StatusCondition::Sleep(2); }
+                if item == "YELLOW_FLUTE" { b.player[slot].confusion = 3; }
+                if item == "RED_FLUTE" { b.player[slot].infatuated = true; }
+            }
+            b.used_item = None; b.player_party[2].status = Some(StatusCondition::Sleep(2));
+            b.give_item_to_party(&d, item, 2);
+            assert_eq!(b.player_party[2].status, if item == "BLUE_FLUTE" { None } else { Some(StatusCondition::Sleep(2)) });
+            assert_eq!(b.used_item.is_some(), item == "BLUE_FLUTE"); assert_eq!(b.bag.count(item), 1);
+        }}
+    }
+    #[test]
+    fn double_flutes_script_bag_exit_defers_sweep_and_following_actions() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for actor in 0..2 {
+            let mut b = board(&d); b.player_name = "LEAF".into(); b.bag.add("POKE_FLUTE",1);
+            b.player[actor].status = StatusCondition::Sleep(3); b.player[actor].confusion = 4;
+            if actor == 1 { b.choose_action(&d,&c,0,"SPLASH",0); }
+            tap(&mut b,&d,&c,GbButton::Right); tap(&mut b,&d,&c,GbButton::A);
+            for _ in 0..4 {tap(&mut b,&d,&c,GbButton::Right);}
+            tap(&mut b,&d,&c,GbButton::A); tap(&mut b,&d,&c,GbButton::A);
+            assert!(b.bag_state.is_none()); assert_eq!(b.bag.count("POKE_FLUTE"),1);
+            if actor == 0 {
+                assert_eq!(b.player[actor].status,StatusCondition::Sleep(3), "no sweep during selection");
+                assert!(b.flute_script.is_none()); b.choose_action(&d,&c,1,"SPLASH",0);
+            }
+            assert!(b.flute_script.is_some()); assert_eq!(b.player[actor].status,StatusCondition::None);
+            let rng = (b.rng.state(),b.rng.calls()); let pp:Vec<_> = b.player.iter().chain(b.enemy.iter()).map(|v|v.mon.moves[0].1).collect();
+            let mut heard = false; let mut ended = false;
+            for _ in 0..2000 {
+                tap(&mut b,&d,&c,GbButton::A);
+                heard |= b.take_sfx_requests().iter().any(|s|s.id == firered_data::sfx::MUS_POKE_FLUTE);
+                if b.flute_script.is_none() {ended = true;break;}
+                assert_eq!((b.rng.state(),b.rng.calls()),rng);
+                assert_eq!(b.player.iter().chain(b.enemy.iter()).map(|v|v.mon.moves[0].1).collect::<Vec<_>>(),pp);
+                assert!(!b.page());
+            }
+            assert!(heard && ended); assert!(b.pending_turn.is_none());
+            assert_eq!(b.bag.count("POKE_FLUTE"),1); assert_eq!(b.player[actor].confusion,4);
+            assert_eq!(b.player[actor].mon.moves[0].1,pp[actor]);
+            assert!(b.enemy.iter().all(|e|e.mon.moves[0].1 < 40));
+        }
+    }
+    #[test]
+    fn double_flutes_script_waits_for_preceding_switch_message_before_sweep() {
+        let d = Pokedex::load(); let c = TypeChart::load(); let mut b = board(&d);
+        b.player[1].status = StatusCondition::Sleep(3); b.bag.add("POKE_FLUTE",1);
+        b.choose_switch(&d,&c,0,2); b.commit_item_action(&d,&c,1,"POKE_FLUTE");
+        assert!(b.pending_turn.is_some()); assert!(b.flute_script.is_none());
+        assert_eq!(b.player[1].status,StatusCondition::Sleep(3));
+        assert!(b.messages.iter().any(|m|m.starts_with("Go, ")), "the switch controller owns its page");
+        for _ in 0..20 { if b.flute_script.is_some() {break;} b.page(); }
+        assert!(b.flute_script.is_some()); assert_eq!(b.player[1].status,StatusCondition::None);
+        assert!(b.messages.first().is_some_and(|s|s.contains("POKé FLUTE")));
+        assert_eq!(b.bag.count("POKE_FLUTE"),1);
+    }
+    #[test]
+    fn double_flutes_poke_preserves_other_ailments_and_wakes_both_benches() {
+        let d = Pokedex::load();
+        for status in [StatusCondition::Poison, StatusCondition::Burn, StatusCondition::Paralysis,
+            StatusCondition::Freeze, StatusCondition::Sleep(3), StatusCondition::None] {
+            let mut b = board(&d);
+            for battler in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+                battler.status = status; battler.confusion = 4; battler.infatuated = true; battler.toxic = 3; battler.nightmare = true;
+            }
+            b.player_party[2].status = Some(StatusCondition::Sleep(3));
+            let mut bench = b.player_party[2].clone(); bench.status = Some(StatusCondition::Sleep(2));
+            let mut proof = Mon::new(&d, "MR_MIME", 30, &["SPLASH"]); proof.status = Some(StatusCondition::Sleep(3));
+            let mut egg = bench.clone(); egg.is_egg = true;
+            b.enemy_bench = vec![bench, proof, egg];
+            let rng = (b.rng.state(), b.rng.calls());
+            assert!(b.play_poke_flute().contains("awoke"));
+            for battler in b.player.iter().chain(b.enemy.iter()) {
+                assert_eq!(battler.status, if matches!(status, StatusCondition::Sleep(_)) { StatusCondition::None } else { status });
+                assert_eq!((battler.confusion, battler.infatuated, battler.toxic, battler.nightmare), (4, true, 3, false));
+            }
+            assert_eq!(b.enemy_bench[0].status, None);
+            assert_eq!(b.enemy_bench[1].status, Some(StatusCondition::Sleep(3)));
+            assert_eq!(b.enemy_bench[2].status, Some(StatusCondition::Sleep(2)));
+            assert_eq!((b.rng.state(), b.rng.calls()), rng);
+        }
+        let mut b = board(&d); b.enemy[0].status = StatusCondition::Sleep(3);
+        assert!(b.play_poke_flute().contains("catchy")); assert_eq!(b.enemy[0].status, StatusCondition::None);
+        b.player[0].status = StatusCondition::Sleep(3); b.player[0].mon.ability = Some("SOUNDPROOF".into());
+        b.player[0].nightmare = true; b.bag.add("POKE_FLUTE", 1); b.use_battle_item(&d, 0, "POKE_FLUTE");
+        assert_eq!(b.bag.count("POKE_FLUTE"), 1); assert!(b.player[0].nightmare); assert_eq!(b.player[0].status, StatusCondition::Sleep(3));
+        assert_eq!(b.used_item.as_deref(), Some("POKE_FLUTE"));
+    }
+
+    fn tap(b: &mut DoubleBattle, d: &Pokedex, c: &TypeChart, button: GbButton) {
+        let mut input = InputState::new(); input.begin_frame(); input.press(button); b.update_ui(d, c, &input);
+    }
+
+    #[test]
+    fn double_flutes_colored_bag_ui_spends_user_action_once() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for actor in 0..2 { for item in ["BLUE_FLUTE", "YELLOW_FLUTE", "RED_FLUTE"] {
+            let partner = 1 - actor; let mut b = board(&d); b.bag.add(item, 1);
+            b.player[actor].confusion = 4;
+            b.player[partner].status = if item == "BLUE_FLUTE" { StatusCondition::Sleep(3) } else { StatusCondition::Burn };
+            b.player[partner].confusion = 3; b.player[partner].infatuated = true;
+            if actor == 1 { b.choose_action(&d, &c, 0, "SPLASH", 0); }
+            tap(&mut b, &d, &c, GbButton::Right); tap(&mut b, &d, &c, GbButton::A);
+            assert!(b.bag_state.is_some());
+            tap(&mut b, &d, &c, GbButton::A); tap(&mut b, &d, &c, GbButton::A);
+            assert_eq!(b.item_picking.as_deref(), Some(item));
+            if partner == 1 { tap(&mut b, &d, &c, GbButton::Down); }
+            tap(&mut b, &d, &c, GbButton::A);
+            assert_eq!(b.bag.count(item), 1); assert_eq!(b.player[actor].confusion, 4);
+            assert_eq!(b.player[partner].status, if item == "BLUE_FLUTE" { StatusCondition::None } else { StatusCondition::Burn });
+            assert_eq!(b.player[partner].confusion, if item == "YELLOW_FLUTE" { 0 } else { 3 });
+            assert_eq!(b.player[partner].infatuated, item != "RED_FLUTE");
+            tap(&mut b, &d, &c, GbButton::B);
+            if actor == 0 {
+                assert!(b.pending[0].as_ref().is_some_and(|a| a.is_item && a.move_name == item));
+                b.choose_action(&d, &c, 1, "SPLASH", 0);
+            }
+            assert!(matches!(b.phase, DPhase::Resolve)); assert_eq!(b.bag.count(item), 1);
+            assert_eq!(b.player[actor].confusion, 4);
+        }}
+    }
+    #[test]
+    fn double_medicine_confusion_bag_ui_partner_target_spends_only_user_action() {
+        let d = Pokedex::load(); let c = TypeChart::load();
+        for actor in 0..2 {
+            let partner = 1 - actor; let mut b = board(&d);
+            b.player[actor].confusion = 4; b.player[partner].confusion = 3;
+            b.player[partner].status = StatusCondition::Burn; b.bag.add("PERSIM_BERRY", 2);
+            if actor == 1 { b.choose_action(&d, &c, 0, "SPLASH", 0); }
+            tap(&mut b, &d, &c, GbButton::Right); tap(&mut b, &d, &c, GbButton::A);
+            assert!(b.bag_state.is_some());
+            for _ in 0..3 { tap(&mut b, &d, &c, GbButton::Right); }
+            assert_eq!(b.bag_state.as_ref().unwrap().pocket, 3);
+            tap(&mut b, &d, &c, GbButton::A); tap(&mut b, &d, &c, GbButton::A);
+            assert_eq!(b.item_picking.as_deref(), Some("PERSIM_BERRY"));
+            if partner == 1 { tap(&mut b, &d, &c, GbButton::Down); }
+            tap(&mut b, &d, &c, GbButton::A);
+            assert_eq!((b.player[partner].status, b.player[partner].confusion), (StatusCondition::Burn, 0));
+            assert_eq!(b.player[actor].confusion, 4); assert_eq!(b.bag.count("PERSIM_BERRY"), 1);
+            assert!(b.item_picking.is_none());
+            tap(&mut b, &d, &c, GbButton::B);
+            if actor == 0 {
+                assert!(b.pending[0].as_ref().is_some_and(|a| a.is_item && a.move_name == "PERSIM_BERRY"));
+                assert!(matches!(b.phase, DPhase::Choose { slot: 1 }));
+                b.choose_action(&d, &c, 1, "SPLASH", 0);
+            }
+            assert!(matches!(b.phase, DPhase::Resolve));
+            assert_eq!(b.player[actor].confusion, 4, "item action does not tick the user's confusion gate");
+            assert_eq!(b.bag.count("PERSIM_BERRY"), 1, "resolving the action never applies a second dose");
+            assert_eq!((b.player[partner].status, b.player[partner].confusion), (StatusCondition::Burn, 0));
+            assert_eq!(b.player[partner].mon.hp, 875, "the uncured burn still deals residual damage");
+        }
+    }
+}
+
+#[cfg(test)]
+mod initial_entry_order_tests {
+    use super::*;
+    fn shared(dex:&Pokedex, specs:[(u16,&str);4])->DoubleBattle {
+        let mons:Vec<_>=specs.iter().map(|(speed,ability)|{
+            let mut mon=Mon::new(dex,"PORYGON",30,&["TACKLE"]);
+            mon.speed=*speed;mon.ability=Some((*ability).into());mon
+        }).collect();
+        let mut rng=EncounterRng::from_native_state(1);
+        DoubleBattle::new_trainer_shared(dex,&[mons[0].clone(),mons[2].clone()],"TEST","TEST",0,vec![mons[1].clone(),mons[3].clone()],&mut rng)
+    }
+    #[test]
+    fn initial_weather_is_speed_sorted_before_native_intimidate_and_trace_scans() {
+        let dex=Pokedex::load();
+        let mut b=shared(&dex,[(100,"DRIZZLE"),(10,"DROUGHT"),(40,"TRACE"),(80,"INTIMIDATE")]);
+        b.messages.clear();b.run_entry_abilities();
+        assert_eq!(b.weather,2,"slower Drought overwrites faster Drizzle");
+        let rain=b.messages.iter().position(|m|m.contains("DRIZZLE")).unwrap();
+        let sun=b.messages.iter().position(|m|m.contains("DROUGHT")).unwrap();
+        let drop=b.messages.iter().position(|m|m.contains("INTIMIDATE")).unwrap();
+        let trace=b.messages.iter().position(|m|m.contains("TRACED")).unwrap();
+        assert!(rain<sun && sun<drop && drop<trace);
+        assert_eq!(b.rng.calls(),1,"unique speeds; only two-candidate Trace draws");
+        let mut b=shared(&dex,[(100,"TRACE"),(80,"INTIMIDATE"),(40,"NONE"),(10,"NONE")]);
+        b.run_entry_abilities();
+        assert_eq!(b.player[0].mon.ability.as_deref(),Some("INTIMIDATE"));
+        assert_eq!(b.enemy[0].stages.attack,0,"copied Intimidate is not immediately reactivated by Trace script");
+        assert_eq!(b.rng.calls(),0,"one eligible foe has no selection draw");
+        let mut b=shared(&dex,[(100,"TRACE"),(80,"INTIMIDATE"),(40,"NONE"),(10,"NONE")]);
+        b.entry_abilities(Side::Player,0);
+        assert_eq!(b.enemy[0].stages.attack,0,"switch-in Trace does not reactivate its copied ability");
+    }
+    #[test]
+    fn initial_equal_speed_sort_consumes_six_fresh_native_pair_coins() {
+        let dex=Pokedex::load();
+        let mut b=shared(&dex,[(100,"DRIZZLE"),(100,"DROUGHT"),(100,"SAND_STREAM"),(100,"NONE")]);
+        let mut rng=EncounterRng::from_native_state(1);let mut order=[0,1,2,3];
+        for i in 0..3 {for j in i+1..4 {if rng.next(2)==1 {order.swap(i,j);}}}
+        b.messages.clear();b.run_entry_abilities();
+        let expected:Vec<_>=order.iter().filter_map(|id|match *id {0=>Some("DRIZZLE"),1=>Some("DROUGHT"),2=>Some("SAND STREAM"),_=>None}).collect();
+        assert_eq!(b.messages.len(),3);
+        for (msg,ability) in b.messages.iter().zip(expected) {assert!(msg.contains(ability),"{msg} vs {ability}");}
+        assert_eq!((b.rng.state(),b.rng.calls()),(rng.state(),6));
+    }
+    #[test]
+    fn initial_trace_zero_one_two_candidates_and_speed_modifier_order() {
+        let dex=Pokedex::load();
+        for (foes,calls,want) in [(["NONE","NONE"],0,"TRACE"),(["STURDY","NONE"],0,"STURDY"),(["NONE","KEEN_EYE"],0,"KEEN_EYE"),(["STURDY","KEEN_EYE"],1,"STURDY")] {
+            let mut b=shared(&dex,[(100,"TRACE"),(80,foes[0]),(40,"NONE"),(10,foes[1])]);
+            b.entry_trace(Side::Player,0);
+            assert_eq!(b.rng.calls(),calls);
+            assert_eq!(b.player[0].mon.ability.as_deref(),Some(want));
+        }
+        let mut dead=shared(&dex,[(100,"TRACE"),(80,"STURDY"),(40,"NONE"),(10,"KEEN_EYE")]);
+        dead.enemy[0].mon.hp=0;dead.entry_trace(Side::Player,0);
+        assert_eq!(dead.rng.calls(),0,"one living candidate does not draw");
+        assert_eq!(dead.player[0].mon.ability.as_deref(),Some("KEEN_EYE"));
+        let mut b=shared(&dex,[(101,"SWIFT_SWIM"),(80,"NONE"),(40,"NONE"),(10,"NONE")]);
+        b.weather=1;b.speed_badge=true;
+        b.player[0].stages.speed=-1;b.player[0].mon.held_item=Some("MACHO_BRACE".into());b.player[0].status=StatusCondition::Paralysis;
+        assert_eq!(b.eff_speed(Side::Player,0),18,"202*10/15=134; badge147; brace73; paralysis18");
+        b.player[0].mon.held_item=Some("QUICK_CLAW".into());
+        assert_eq!(b.turn_order_speed(Side::Player,0),u32::MAX);
+    }
+    #[test]
+    fn live_initial_entry_pages_delay_weather_overwrite_and_block_actions() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=shared(&dex,[(100,"DRIZZLE"),(10,"DROUGHT"),(40,"NONE"),(80,"NONE")]);
+        b.messages.clear();b.begin_initial_entry();b.advance_initial_entry(&dex);
+        assert_eq!(b.phase,DPhase::Entry);assert_eq!(b.weather,1);
+        let mut input=InputState::new();let mut saw_sun=false;let mut saw_animation=false;
+        for _ in 0..3000 {
+            if b.phase!=DPhase::Entry {break;}
+            if b.weather==2 {saw_sun=true;}
+            saw_animation|=b.initial_entry_page.as_ref().is_some_and(|p|p.phase==InitialEntryPagePhase::AnimationAfter);
+            assert!(b.pending.iter().all(Option::is_none));assert!(b.bounce_t.is_none());
+            input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);
+        }
+        assert!(saw_sun && saw_animation);assert_eq!(b.phase,DPhase::Choose {slot:0});
+        assert!(b.messages.is_empty());assert_eq!(b.weather,2);assert_eq!(b.rng.calls(),0);
+    }
+    #[test]
+    fn live_initial_intimidate_targets_mutate_on_their_own_pages() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=shared(&dex,[(100,"INTIMIDATE"),(80,"NONE"),(40,"TRACE"),(10,"NONE")]);
+        b.messages.clear();b.begin_initial_entry();b.advance_initial_entry(&dex);
+        assert_eq!(b.enemy[0].stages.attack,-1);assert_eq!(b.enemy[1].stages.attack,0);
+        let mut input=InputState::new();let mut saw_second=false;
+        for _ in 0..3000 {
+            if b.phase!=DPhase::Entry {break;}
+            if b.enemy[1].stages.attack==-1 {saw_second=true;}
+            input.begin_frame();b.update_ui(&dex,&chart,&input);
+        }
+        assert!(saw_second);assert_eq!(b.phase,DPhase::Choose {slot:0});assert!(b.messages.is_empty());
+    }
+    #[test]
+    fn live_trace_pause_and_script_wait_cannot_be_skipped_by_menu_input() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=shared(&dex,[(100,"TRACE"),(80,"STURDY"),(40,"NONE"),(10,"NONE")]);
+        b.messages.clear();b.begin_initial_entry();b.advance_initial_entry(&dex);
+        let mut input=InputState::new();
+        for _ in 0..96 {
+            assert_eq!(b.phase,DPhase::Entry);assert!(b.pending.iter().all(Option::is_none));
+            input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);
+        }
+        for _ in 0..1000 {if b.phase!=DPhase::Entry {break;}input.begin_frame();b.update_ui(&dex,&chart,&input);}
+        assert_eq!(b.phase,DPhase::Choose {slot:0});assert_eq!(b.rng.calls(),0);assert!(b.messages.is_empty());
+    }
+
+    #[test]
+    fn live_double_actions_wait_for_pages_before_next_pp_and_residuals() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=shared(&dex,[(400,"NONE"),(300,"NONE"),(200,"NONE"),(100,"NONE")]);
+        for mon in b.player.iter_mut().chain(b.enemy.iter_mut()) {
+            mon.mon.moves=vec![("GROWL".into(),40)];mon.party_moves=mon.mon.moves.clone();
+        }
+        for mon in &mut b.player_party {mon.moves=vec![("GROWL".into(),40)];}
+        settle_intro(&mut b,&dex,&chart);b.reflect[0]=3;
+        b.choose_action(&dex,&chart,0,"GROWL",0);b.choose_action(&dex,&chart,1,"GROWL",1);
+        assert_eq!(b.player[0].mon.moves[0].1,39);
+        assert_eq!(b.player[1].mon.moves[0].1,40,"partner's action is still pending");
+        assert_eq!(b.enemy[0].mon.moves[0].1,40);assert_eq!(b.enemy[1].mon.moves[0].1,40);
+        assert!(b.pending_turn.is_some());assert_eq!(b.turn,0);assert_eq!(b.reflect[0],3);
+        let before=(b.rng.state(),b.rng.calls());
+        for _ in 0..20 {b.update_ui(&dex,&chart,&InputState::new());}
+        assert_eq!((b.rng.state(),b.rng.calls()),before,"no later action RNG during this message wait");
+        let mut pages=0;
+        while b.phase==DPhase::Resolve && pages<200 {b.page();pages+=1;}
+        assert_eq!(b.phase,DPhase::Choose {slot:0});assert_eq!(b.turn,1);assert_eq!(b.reflect[0],2);
+        for mon in b.player.iter().chain(b.enemy.iter()) {assert_eq!(mon.mon.moves[0].1,39);}
+        assert!(b.messages.is_empty());assert!(b.pending_turn.is_none());
+    }
+    #[test]
+    fn live_double_switch_weather_runs_before_later_selected_action() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=shared(&dex,[(400,"NONE"),(300,"NONE"),(200,"NONE"),(100,"NONE")]);
+        let mut reserve=Mon::new(&dex,"POLIWAG",30,&["GROWL"]);reserve.ability=Some("DRIZZLE".into());
+        b.player_party.push(reserve);settle_intro(&mut b,&dex,&chart);
+        let pp=b.player[1].mon.moves[0].1;
+        b.choose_switch(&dex,&chart,0,2);b.choose_action(&dex,&chart,1,"TACKLE",1);
+        assert_eq!(b.weather,1);assert!(b.messages.iter().any(|m|m.contains("DRIZZLE")));
+        assert_eq!(b.player[1].mon.moves[0].1,pp);assert!(b.pending_turn.is_some());
+    }
+
+    #[test]
+    fn live_double_strike_waits_for_animation_healthbar_and_datahp_before_contact() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=shared(&dex,[(400,"NONE"),(300,"STATIC"),(200,"NONE"),(100,"NONE")]);
+        settle_intro(&mut b,&dex,&chart);
+        b.player[0].mon.moves=vec![("FLAIL".into(),15)];b.player[0].stages.accuracy=6;
+        b.player[1].mon.moves=vec![("GROWL".into(),40)];
+        b.enemy[0].mon.hp=80;b.enemy[0].mon.max_hp=80;
+        let old_hp=b.enemy[0].mon.hp;
+        b.choose_action_at(&dex,&chart,0,"FLAIL",Side::Enemy,0);
+        b.choose_action_at(&dex,&chart,1,"GROWL",Side::Enemy,0);
+        assert_eq!(b.player[0].mon.moves[0].1,14);
+        assert_eq!(b.player[1].mon.moves[0].1,40);
+        assert_eq!(b.enemy[0].mon.hp,old_hp);assert!(b.live_strike.is_some());
+        let before=b.rng.calls();let mut input=InputState::new();
+        let mut saw_animation=false;let mut saw_bar=false;let mut animated_calls=0;
+        for _ in 0..2500 {
+            let page=b.live_strike.as_ref().unwrap();
+            if page.phase==DoubleStrikePhase::DataHp {break;}
+            assert_eq!(b.enemy[0].mon.hp,old_hp,"true HP waits for datahpupdate");
+            assert_eq!(b.player[1].mon.moves[0].1,40,"later action cannot spend PP");
+            assert_eq!(b.player[0].status,StatusCondition::None,"contact has not run");
+            if page.phase==DoubleStrikePhase::Animation {saw_animation=true;}
+            if page.phase==DoubleStrikePhase::Healthbar {
+                saw_bar |= page.hp_bar.as_ref().unwrap().shown<old_hp;
+                animated_calls=b.rng.calls()-before;
+            }
+            let was_text=page.phase==DoubleStrikePhase::Text;let rng_before=b.rng.calls();
+            input.begin_frame();b.update_ui(&dex,&chart,&input);
+            if was_text && b.live_strike.as_ref().is_some_and(|p|p.phase==DoubleStrikePhase::Text) {
+                assert_eq!(b.rng.calls(),rng_before,"critical/spread rolls wait for attackstring controller");
+            }
+        }
+        assert!(saw_animation && saw_bar);
+        assert_eq!(animated_calls,4,"crit/spread after text, then FLAIL splat two draws before contact");
+        assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::DataHp);
+        input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert!(b.enemy[0].mon.hp<old_hp);assert_eq!(b.player[1].mon.moves[0].1,40);
+        assert_eq!(b.rng.calls(),before+4,"datahpupdate does not run contact rolls");
+        assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::CriticalRegister);
+        for _ in 0..2000 {
+            if b.live_strike.as_ref().is_some_and(|p|p.phase==DoubleStrikePhase::Effects) {break;}
+            assert_eq!(b.rng.calls(),before+4,"result messages still precede contact");
+            input.begin_frame();b.update_ui(&dex,&chart,&input);
+        }
+        assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::Effects);
+        input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert_eq!(b.rng.calls(),before+4,"the rider phase has not reached STATIC");
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::Contact);
+        input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert!(b.rng.calls()>before+4,"STATIC rolls at its own contact phase");
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::AfterHit);
+    }
+
+    fn result_wait_fixture(dex:&Pokedex,seed:u32,name:&str)->DoubleBattle {
+        let mut b=shared(dex,[(400,"NONE"),(300,"NONE"),(200,"NONE"),(100,"NONE")]);
+        b.messages.clear();b.phase=DPhase::Resolve;b.text_speed=2;
+        b.player[0].mon.moves=vec![(name.into(),20)];b.player[0].stages.accuracy=6;
+        let mut target=Mon::new(dex,"POLIWAG",30,&["TACKLE"]);
+        target.max_hp=500;target.hp=500;target.ability=Some("STATIC".into());
+        b.enemy[0]=DoubleBattler::switch_in(target);b.rng=EncounterRng::from_native_state(seed);
+        b
+    }
+    fn advance_to_strike_phase(b:&mut DoubleBattle,dex:&Pokedex,chart:&TypeChart,phase:DoubleStrikePhase) {
+        let mut input=InputState::new();
+        for _ in 0..3000 {
+            if b.live_strike.as_ref().is_some_and(|p|p.phase==phase) {return;}
+            input.begin_frame();
+            if b.live_strike.as_ref().is_some_and(|p|matches!(p.phase,DoubleStrikePhase::SubstituteDamageCaption|DoubleStrikePhase::SubstituteFadeCaption|DoubleStrikePhase::FaintCaption|DoubleStrikePhase::PostMessageWait) && p.printer.waiting()) {input.press(GbButton::A);}
+            else {input.release(GbButton::A);}
+            b.update_ui(dex,chart,&input);
+        }
+        panic!("strike did not reach {phase:?}");
+    }
+    #[test]
+    fn live_double_multi_boost_movie_then_serial_stats_and_native_waits_all_roles() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for (name,first,second) in [("COSMIC_POWER",StatKind::Defense,StatKind::SpDef),("BULK_UP",StatKind::Attack,StatKind::Defense),("CALM_MIND",StatKind::SpAtk,StatKind::SpDef),("DRAGON_DANCE",StatKind::Attack,StatKind::Speed)] {
+          for actor in 0..4 {for caps in 0..3 {
+            let mut b=result_wait_fixture(&dex,1,name);b.live_action_callbacks=true;let (side,slot)=battler_at(actor);
+            let set=|stages:&mut StatStages,stat:StatKind,value:i8|match stat {StatKind::Attack=>stages.attack=value,StatKind::Defense=>stages.defense=value,StatKind::Speed=>stages.speed=value,StatKind::SpAtk=>stages.sp_atk=value,StatKind::SpDef=>stages.sp_def=value,_=>unreachable!()};
+            b.battler_mut(side,slot).mon.moves=vec![(name.into(),20)];
+            if caps>0 {set(&mut b.battler_mut(side,slot).stages,first,6);}
+            if caps==2 {set(&mut b.battler_mut(side,slot).stages,second,6);}
+            let initial=b.battler(side,slot).stages;let hp:Vec<_>=(0..4).map(|id|{let (s,i)=battler_at(id);b.battler(s,i).mon.hp}).collect();
+            let action=Action {side,slot,move_name:name.into(),target_side:side,target:slot,is_switch:false,is_item:false,item:None};b.execute_action(&dex,&chart,&action);
+            assert!(b.live_strike.as_ref().unwrap().stat_boost.is_some());assert_eq!(b.battler(side,slot).stages,initial);assert_eq!(b.battler(side,slot).mon.moves[0].1,19);
+            let mut input=InputState::new();let mut movie=false;let mut graphical=false;let mut waits=vec![0usize;2];let mut failures=0;let mut applied=0;
+            for _ in 0..4000 {
+                let page=b.live_strike.as_ref().unwrap();let boost=page.stat_boost.as_ref().unwrap();
+                if page.phase==DoubleStrikePhase::ImmunityScan {break;}
+                if matches!(page.phase,DoubleStrikePhase::Text|DoubleStrikePhase::UtilityAnimation|DoubleStrikePhase::UtilityAnimationController|DoubleStrikePhase::BoostGraphical|DoubleStrikePhase::BoostGraphicalController) {assert_eq!(b.battler(side,slot).stages,initial);}
+                movie|=page.phase==DoubleStrikePhase::UtilityAnimation;graphical|=page.phase==DoubleStrikePhase::BoostGraphical;failures+=usize::from(page.phase==DoubleStrikePhase::UtilityFailurePause);
+                if page.phase==DoubleStrikePhase::BoostCaptionWait && page.printer.typed() {waits[boost.cursor.saturating_sub(1)]+=1;}
+                assert_eq!(hp,(0..4).map(|id|{let (s,i)=battler_at(id);b.battler(s,i).mon.hp}).collect::<Vec<_>>());
+                assert_eq!(b.battler(side,slot).mon.moves[0].1,19);
+                let before=b.battler(side,slot).stages;input.begin_frame();b.update_live_strike(&dex,&input);
+                if b.battler(side,slot).stages!=before {applied+=1;}
+            }
+            assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::ImmunityScan);
+            assert_eq!((movie,graphical),(caps!=2,caps!=2));assert_eq!(applied,2-caps);
+            assert_eq!(failures,if caps==2 {32}else{0});assert_eq!(waits,match caps {0=>vec![65,65],1=>vec![0,65],_=>vec![65,0]});
+            assert_eq!(stage_of(&b.battler(side,slot).stages,first),if caps>0 {6}else{1});assert_eq!(stage_of(&b.battler(side,slot).stages,second),if caps==2 {6}else{1});
+          }}
+        }
+    }
+
+    #[test]
+    fn live_double_multi_boost_substitute_out_and_back_precede_stats() {
+        let dex=Pokedex::load();let chart=TypeChart::load();let mut b=result_wait_fixture(&dex,1,"COSMIC_POWER");b.live_action_callbacks=true;b.player[0].sub_hp=12;
+        execute_fixture_hit(&mut b,&dex,&chart,"COSMIC_POWER");advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::AttackSubstituteOut);
+        assert!(b.live_strike.as_ref().unwrap().swap_anim.is_some());assert_eq!(b.player[0].stages.defense,0);
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::AttackSubstituteBack);assert_eq!(b.player[0].sub_hp,12);assert_eq!(b.player[0].stages.defense,0);
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::BoostGraphical);assert_eq!(b.player[0].stages.defense,0);assert_eq!(b.player[0].sub_hp,12);
+    }
+
+    #[test]
+    fn live_double_single_boost_commits_before_movie_all_roles_caps_and_sharp_masks() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for (name,stat,delta) in [("HARDEN",StatKind::Defense,1),("WITHDRAW",StatKind::Defense,1),("HOWL",StatKind::Attack,1),("MEDITATE",StatKind::Attack,1),("SWORDS_DANCE",StatKind::Attack,2),("AGILITY",StatKind::Speed,2),("AMNESIA",StatKind::SpDef,2),("BARRIER",StatKind::Defense,2),("IRON_DEFENSE",StatKind::Defense,2),("TAIL_GLOW",StatKind::SpAtk,2),("DOUBLE_TEAM",StatKind::Evasion,1),("DEFENSE_CURL",StatKind::Defense,1)] {
+          for actor in 0..4 {for old in [-6,0,5,6] {
+            let mut b=result_wait_fixture(&dex,1,name);b.live_action_callbacks=true;let (side,slot)=battler_at(actor);b.battler_mut(side,slot).mon.moves=vec![(name.into(),20)];
+            let stages=&mut b.battler_mut(side,slot).stages;match stat {StatKind::Attack=>stages.attack=old,StatKind::Defense=>stages.defense=old,StatKind::Speed=>stages.speed=old,StatKind::SpAtk=>stages.sp_atk=old,StatKind::SpDef=>stages.sp_def=old,StatKind::Evasion=>stages.evasion=old,_=>unreachable!()}
+            let hp:Vec<_>=(0..4).map(|id|{let (s,i)=battler_at(id);b.battler(s,i).mon.hp}).collect();let action=Action {side,slot,move_name:name.into(),target_side:side,target:slot,is_switch:false,is_item:false,item:None};b.execute_action(&dex,&chart,&action);
+            assert_eq!(stage_of(&b.battler(side,slot).stages,stat),old);assert!(b.live_strike.as_ref().unwrap().stat_boost.as_ref().unwrap().precommit);
+            let mut input=InputState::new();let mut movie=false;let mut graphical=false;let mut failure_pause=0;let mut typed_wait=0;let mut reached=false;
+            for _ in 0..4000 {
+                let page=b.live_strike.as_ref().unwrap();if page.phase==DoubleStrikePhase::ImmunityScan {reached=true;break;}
+                if page.phase==DoubleStrikePhase::Text {assert_eq!(stage_of(&b.battler(side,slot).stages,stat),old);}
+                else {assert_eq!(stage_of(&b.battler(side,slot).stages,stat),(old+delta).min(6));}
+                movie|=page.phase==DoubleStrikePhase::UtilityAnimation;graphical|=page.phase==DoubleStrikePhase::BoostGraphical;failure_pause+=usize::from(page.phase==DoubleStrikePhase::UtilityFailurePause);
+                if page.phase==DoubleStrikePhase::BoostCaptionWait && page.printer.typed() {typed_wait+=1;}
+                if page.phase==DoubleStrikePhase::BoostGraphical {
+                    if let Some(mask)=page.anim.as_ref().unwrap().drawn_stat_change() {assert_eq!(mask.actor,actor);assert_eq!(mask.sharp,delta==2);assert!(!mask.down);}
+                }
+                assert_eq!(b.battler(side,slot).mon.moves[0].1,19);assert_eq!(hp,(0..4).map(|id|{let (s,i)=battler_at(id);b.battler(s,i).mon.hp}).collect::<Vec<_>>());
+                input.begin_frame();b.update_live_strike(&dex,&input);
+            }
+            assert!(reached,"{name} actor{actor} old{old}");assert_eq!((movie,graphical),(old!=6,old!=6));assert_eq!(typed_wait,65);assert_eq!(failure_pause,if old==6 && name!="DEFENSE_CURL" {32}else{0});
+            if name=="DEFENSE_CURL" {assert!(b.battler(side,slot).defense_curl);}
+          }}
+        }
+    }
+
+    #[test]
+    fn minimize_marker_obeys_gate_caps_and_live_stat_controller_all_roles() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for actor in 0..4 {for cap in [false,true] {
+            let mut b=result_wait_fixture(&dex,1,"MINIMIZE");b.live_action_callbacks=true;let (side,slot)=battler_at(actor);
+            b.battler_mut(side,slot).mon.moves=vec![("MINIMIZE".into(),20)];b.battler_mut(side,slot).stages.evasion=if cap {6}else{0};
+            let a=Action {side,slot,move_name:"MINIMIZE".into(),target_side:side,target:slot,is_switch:false,is_item:false,item:None};b.execute_action(&dex,&chart,&a);
+            assert!(b.battler(side,slot).minimized);assert_eq!(b.battler(side,slot).stages.evasion,if cap {6}else{0});
+            advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::BoostCaptionWait);assert_eq!(b.battler(side,slot).stages.evasion,if cap {6}else{1});assert!(b.battler(side,slot).minimized);
+        }}
+        let mut b=result_wait_fixture(&dex,1,"MINIMIZE");b.live_action_callbacks=false;b.current_move_obeyed=false;
+        let a=Action {side:Side::Player,slot:0,move_name:"MINIMIZE".into(),target_side:Side::Player,target:0,is_switch:false,is_item:false,item:None};
+        b.execute_action_checked(&dex,&chart,&a,true,true);assert!(!b.player[0].minimized);assert_eq!(b.player[0].stages.evasion,1,"called non-obeying move still changes evasion");
+        b.execute_action(&dex,&chart,&a);assert!(b.player[0].minimized,"normal new action resets obeyed context");
+    }
+
+    #[test]
+    fn minimize_marker_survives_haze_but_not_switch_baton_or_faint() {
+        let dex=Pokedex::load();let chart=TypeChart::load();let mut b=result_wait_fixture(&dex,1,"MINIMIZE");b.live_action_callbacks=false;
+        execute_fixture_hit(&mut b,&dex,&chart,"MINIMIZE");assert!(b.player[0].minimized);
+        b.enemy[0].mon.moves=vec![("HAZE".into(),20)];let a=Action {side:Side::Enemy,slot:0,move_name:"HAZE".into(),target_side:Side::Enemy,target:0,is_switch:false,is_item:false,item:None};b.execute_action(&dex,&chart,&a);assert!(b.player[0].minimized);assert_eq!(b.player[0].stages.evasion,0);
+        let fresh=DoubleBattler::switch_in(Mon::new(&dex,"POLIWAG",30,&["TACKLE"]));b.install_battler(Side::Player,0,fresh,true);assert!(!b.player[0].minimized,"original Baton status3 mask excludes MINIMIZED");
+        b.player[0].minimized=true;b.clear_fainted_battler(&dex,Side::Player,0);assert!(!b.player[0].minimized);
+        assert!(!DoubleBattler::switch_in(Mon::new(&dex,"POLIWAG",30,&["TACKLE"])).minimized);
+    }
+
+    #[test]
+    fn minimize_stomp_multiplier_matches_double_base_damage_without_extra_rng() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for name in ["STOMP","BODY_SLAM"] {for actor in 0..4 {for seed in 0..32 {
+            let (side,slot)=battler_at(actor);let target=actor^1;let (ts,ti)=battler_at(target);
+            let action=Action {side,slot,move_name:name.into(),target_side:ts,target:ti,is_switch:false,is_item:false,item:None};let mv=dex.move_(name).unwrap();let mut values=Vec::new();
+            for minimized in [false,true] {
+                let mut b=result_wait_fixture(&dex,seed,name);b.battler_mut(ts,ti).minimized=minimized;b.battler_mut(ts,ti).mon.ability=Some("SHELL_ARMOR".into());
+                let mut matched=b.match_strike(&dex,&chart,&action,ts,ti,mv,false,None,true,None,&mut 0).unwrap();
+                matched.dmg=if !minimized && name=="STOMP" {200}else{100};
+                let hit=b.calculate_strike(&dex,&chart,matched).unwrap();values.push((hit.dmg,b.rng.state(),b.rng.calls()));
+            }
+            assert_eq!(values[0],values[1],"{name} actor{actor} seed{seed}");
+        }}}
+    }
+
+    fn execute_fixture_hit(b:&mut DoubleBattle,dex:&Pokedex,chart:&TypeChart,name:&str) {
+        let action=Action {side:Side::Player,slot:0,move_name:name.into(),target_side:Side::Enemy,target:0,is_switch:false,is_item:false,item:None};
+        b.execute_action(dex,chart,&action);
+    }
+
+    #[test]
+    fn live_double_critical_and_result_waits_hold_secondary_contact_rng_and_later_pp() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=result_wait_fixture(&dex,7,"THUNDER_PUNCH");
+        execute_fixture_hit(&mut b,&dex,&chart,"THUNDER_PUNCH");
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::DataHp);
+        assert!(b.live_strike.as_ref().unwrap().prepared.as_ref().unwrap().critical);
+        assert_eq!(b.live_strike.as_ref().unwrap().prepared.as_ref().unwrap().eff,20);
+        let mut input=InputState::new();input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert!(b.enemy[0].mon.hp<500);let hp=b.enemy[0].mon.hp;let rng=(b.rng.state(),b.rng.calls());
+        let mut critical=0;let mut result=0;
+        for _ in 0..2000 {
+            let page=b.live_strike.as_ref().unwrap();
+            if page.phase==DoubleStrikePhase::Effects {break;}
+            if page.phase==DoubleStrikePhase::CriticalWait && page.printer.typed() {critical+=1;}
+            if page.phase==DoubleStrikePhase::ResultWait && page.printer.typed() {result+=1;}
+            assert_eq!((b.rng.state(),b.rng.calls()),rng);
+            assert_eq!(b.player[0].status,StatusCondition::None);assert_eq!(b.enemy[0].status,StatusCondition::None);
+            assert_eq!(b.player[1].mon.moves[0].1,35);assert_eq!(b.enemy[0].mon.hp,hp);
+            assert!(!b.page(),"input cannot pop the active script controller");
+            input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);
+        }
+        assert_eq!((critical,result),(65,65),"controller return + waitmessage64 for each caption");
+        assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::Effects);
+        input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert!(b.rng.calls()>rng.1,"secondary status only runs after both waits");
+        assert_eq!(b.player[0].status,StatusCondition::None,"STATIC still waits for contact");
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::Contact);
+        input.begin_frame();b.update_ui(&dex,&chart,&input);
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::AfterHit);
+    }
+
+    fn finish_post_caption(b:&mut DoubleBattle,dex:&Pokedex,chart:&TypeChart,check:impl Fn(&DoubleBattle))->u32 {
+        let mut input=InputState::new();let mut typed=0;
+        for _ in 0..2000 {
+            let phase=b.live_strike.as_ref().unwrap().phase;
+            if phase==DoubleStrikePhase::ImmunityScan && b.next_immunity_cure().is_none() {
+                input.begin_frame();b.update_ui(dex,chart,&input);continue;
+            }
+            if !matches!(phase,DoubleStrikePhase::PostMessageRegister|DoubleStrikePhase::PostMessageWait|DoubleStrikePhase::StatusAnimation|DoubleStrikePhase::StatusAnimationController|DoubleStrikePhase::StatusIcon|DoubleStrikePhase::StatusIconController) {return typed;}
+            check(b);
+            if phase==DoubleStrikePhase::PostMessageWait && b.live_strike.as_ref().unwrap().printer.typed() {typed+=1;}
+            assert!(!b.page());
+            input.begin_frame();input.press(GbButton::A);b.update_ui(dex,chart,&input);
+        }
+        panic!("post-hit caption did not finish");
+    }
+
+    fn queue_status_fixture(b:&mut DoubleBattle,id:usize,label:&'static str,major:bool) {
+        let mut page=b.live_strike.take().unwrap();let before=b.begin_live_post_stage();
+        let (side,slot)=battler_at(id);
+        if major {b.battler_mut(side,slot).status=StatusCondition::Burn;}
+        b.messages.push("Synthetic status caption!".into());
+        b.record_status_visual(side,slot,label,major);
+        b.finish_live_post_stage(&mut page,before,DoubleStrikePhase::UserHp);b.live_strike=Some(page);
+    }
+
+    #[test]
+    fn live_double_all_major_status_animations_bind_four_roles_and_publish_icon_after_wait() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for (status,label) in [(StatusCondition::Poison,"Status_Poison"),(StatusCondition::Burn,"Status_Burn"),
+            (StatusCondition::Paralysis,"Status_Paralysis"),(StatusCondition::Freeze,"Status_Freeze"),(StatusCondition::Sleep(3),"Status_Sleep")] {
+            for id in 0..4 {
+                let mut b=result_wait_fixture(&dex,1,"SCRATCH");b.enemy[0].mon.ability=Some("NONE".into());
+                execute_fixture_hit(&mut b,&dex,&chart,"SCRATCH");
+                advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::Effects);
+                let mut page=b.live_strike.take().unwrap();let before=b.begin_live_post_stage();let (side,slot)=battler_at(id);
+                b.battler_mut(side,slot).status=status;b.messages.push("Synthetic status caption!".into());
+                b.record_major_status_visual(side,slot,status);b.finish_live_post_stage(&mut page,before,DoubleStrikePhase::UserHp);b.live_strike=Some(page);
+                assert_eq!(b.shown_box_status(side,slot),None);
+                let mut input=InputState::new();input.begin_frame();b.update_ui(&dex,&chart,&input);
+                let page=b.live_strike.as_ref().unwrap();assert_eq!(page.phase,DoubleStrikePhase::StatusAnimation);
+                assert_eq!(page.status_visual.unwrap().label,label);
+                let anim=page.status_anim.as_ref().unwrap();let center=[(32,80),(200,40),(90,88),(152,32)][id];
+                assert_eq!((anim.anchor(0).x,anim.anchor(0).y),center);assert_eq!((anim.anchor(1).x,anim.anchor(1).y),center);
+                let mut typed=0;let mut saw_animation=false;
+                for _ in 0..3000 {
+                    let page=b.live_strike.as_ref().unwrap();if page.phase==DoubleStrikePhase::StatusIcon {break;}
+                    saw_animation|=page.phase==DoubleStrikePhase::StatusAnimation;
+                    assert_eq!(b.shown_box_status(side,slot),None,"logical status is not the shown badge");
+                    assert_eq!(b.battler(side,slot).status,status);assert_eq!(b.player[1].mon.moves[0].1,35);
+                    if page.phase==DoubleStrikePhase::PostMessageWait && page.printer.typed() {typed+=1;}
+                    assert!(!b.page());input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);
+                }
+                assert!(saw_animation);assert_eq!(typed,65);assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::StatusIcon);
+                input.begin_frame();b.update_ui(&dex,&chart,&input);
+                assert_eq!(b.shown_box_status(side,slot),Some(status));assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::StatusIconController);
+                input.begin_frame();b.update_ui(&dex,&chart,&input);assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::UserHp);
+                assert!(b.status_visual_capture.is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn live_double_status_animation_skips_substitute_and_semi_invulnerability_but_updates_badge() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for semi in [false,true] {
+            let mut b=result_wait_fixture(&dex,1,"SCRATCH");
+            execute_fixture_hit(&mut b,&dex,&chart,"SCRATCH");advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::Effects);
+            if semi {
+                b.player[0].charging=true;b.player[0].locked_action=Some(Action {side:Side::Player,slot:0,move_name:"FLY".into(),target_side:Side::Enemy,target:0,is_switch:false,is_item:false,item:None});
+            } else {b.player[0].sub_hp=10;}
+            queue_status_fixture(&mut b,0,"Status_Burn",true);
+            assert_eq!(b.shown_box_status(Side::Player,0),None);
+            assert_eq!(finish_post_caption(&mut b,&dex,&chart,|b|assert!(b.live_strike.as_ref().unwrap().status_anim.is_none())),65);
+            assert_eq!(b.shown_box_status(Side::Player,0),Some(StatusCondition::Burn));
+        }
+    }
+
+    #[test]
+    fn live_double_volatile_status_animation_preserves_existing_major_badge() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for label in ["Status_Confusion","Status_Infatuation"] {
+            let mut b=result_wait_fixture(&dex,1,"SCRATCH");execute_fixture_hit(&mut b,&dex,&chart,"SCRATCH");
+            advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::Effects);
+            b.player[1].status=StatusCondition::Burn;
+            if label=="Status_Confusion" {b.player[1].confusion=3;} else {b.player[1].infatuated=true;}
+            queue_status_fixture(&mut b,2,label,false);
+            assert_eq!(finish_post_caption(&mut b,&dex,&chart,|b|assert_eq!(b.shown_box_status(Side::Player,1),Some(StatusCondition::Burn))),65);
+            assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::UserHp);
+        }
+    }
+
+    #[test]
+    fn live_double_immune_status_caption_has_no_status_animation_event() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=result_wait_fixture(&dex,1,"ZAP_CANNON");b.enemy[0].mon.ability=Some("LIMBER".into());
+        execute_fixture_hit(&mut b,&dex,&chart,"ZAP_CANNON");advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::Effects);
+        let mut input=InputState::new();input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert_eq!(b.enemy[0].status,StatusCondition::None);assert!(b.live_strike.as_ref().unwrap().post_visuals.iter().all(Option::is_none));
+        assert_eq!(finish_post_caption(&mut b,&dex,&chart,|b|assert!(b.live_strike.as_ref().unwrap().status_anim.is_none())),65);
+    }
+
+    #[test]
+    fn live_double_rider_caption_precedes_target_synchronize_reflection() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=result_wait_fixture(&dex,1,"POISON_FANG");
+        b.player[0].mon.ability=Some("SERENE_GRACE".into());b.enemy[0].mon.ability=Some("SYNCHRONIZE".into());
+        execute_fixture_hit(&mut b,&dex,&chart,"POISON_FANG");
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::Effects);
+        let mut input=InputState::new();input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert_eq!(b.enemy[0].status,StatusCondition::Poison);assert_eq!(b.enemy[0].toxic,1);
+        assert_eq!(b.player[0].status,StatusCondition::None);assert_eq!(b.live_strike.as_ref().unwrap().synchronize_target.len(),1);
+        assert!(b.synchronize_capture.is_none());let rng=(b.rng.state(),b.rng.calls());
+        assert_eq!(finish_post_caption(&mut b,&dex,&chart,|b| {
+            assert_eq!(b.player[0].status,StatusCondition::None);
+            assert_eq!((b.rng.state(),b.rng.calls()),rng);assert_eq!(b.player[1].mon.moves[0].1,35);
+        }),65);
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::SynchronizeTarget);
+        assert_eq!(b.player[0].status,StatusCondition::None);
+        input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert_eq!(b.player[0].status,StatusCondition::Poison);assert_eq!(b.player[0].toxic,0);
+        assert_eq!(finish_post_caption(&mut b,&dex,&chart,|b|assert_eq!((b.rng.state(),b.rng.calls()),rng)),65);
+        assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::Contact);
+    }
+
+    #[test]
+    fn live_double_contact_caption_precedes_attacker_synchronize_and_shell_bell() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=result_wait_fixture(&dex,0,"SCRATCH");
+        b.player[0].mon.ability=Some("SYNCHRONIZE".into());b.enemy[0].mon.ability=Some("FLAME_BODY".into());
+        b.player[0].mon.held_item=Some("SHELL_BELL".into());b.player[0].mon.hp-=20;let hp=b.player[0].mon.hp;
+        execute_fixture_hit(&mut b,&dex,&chart,"SCRATCH");
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::Contact);
+        let before=b.rng.calls();let mut input=InputState::new();input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert_eq!(b.player[0].status,StatusCondition::Burn);assert_eq!(b.enemy[0].status,StatusCondition::None);
+        assert_eq!(b.rng.calls(),before+1);assert_eq!(b.live_strike.as_ref().unwrap().synchronize_attacker.len(),1);
+        let rng=(b.rng.state(),b.rng.calls());
+        assert_eq!(finish_post_caption(&mut b,&dex,&chart,|b| {
+            assert_eq!(b.player[0].mon.hp,hp);assert_eq!(b.enemy[0].status,StatusCondition::None);
+            assert_eq!((b.rng.state(),b.rng.calls()),rng);assert_eq!(b.player[1].mon.moves[0].1,35);
+        }),65);
+        assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::SynchronizeAttacker);
+        input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert_eq!(b.enemy[0].status,StatusCondition::Burn);assert_eq!(b.player[0].mon.hp,hp);
+        assert_eq!(finish_post_caption(&mut b,&dex,&chart,|b|assert_eq!(b.player[0].mon.hp,hp)),65);
+        assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::AttackerItem);
+        input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert_eq!(b.player[0].mon.hp,hp,"held-item animation/caption still precede healing");
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::PostHpData);
+        assert_eq!(b.player[0].mon.hp,hp);input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert!(b.player[0].mon.hp>hp,"Shell Bell commits after its healthbar");
+    }
+
+    #[test]
+    fn live_double_rough_skin_caption_blocks_shell_bell_healing() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=result_wait_fixture(&dex,1,"SCRATCH");
+        b.enemy[0].mon.ability=Some("ROUGH_SKIN".into());b.player[0].mon.held_item=Some("SHELL_BELL".into());
+        b.player[0].mon.hp-=20;let hp=b.player[0].mon.hp;
+        execute_fixture_hit(&mut b,&dex,&chart,"SCRATCH");
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::Contact);
+        let mut input=InputState::new();input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert_eq!(b.player[0].mon.hp,hp,"Rough Skin is held before its healthbar");
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::PostHpData);
+        input.begin_frame();b.update_ui(&dex,&chart,&input);
+        let hurt=b.player[0].mon.hp;assert!(hurt<hp);let rng=(b.rng.state(),b.rng.calls());
+        assert_eq!(finish_post_caption(&mut b,&dex,&chart,|b| {
+            assert_eq!(b.player[0].mon.hp,hurt);assert_eq!((b.rng.state(),b.rng.calls()),rng);
+        }),65);
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::AttackerItem);
+        assert_eq!(b.player[0].mon.hp,hurt);
+        input.begin_frame();b.update_ui(&dex,&chart,&input);assert_eq!(b.player[0].mon.hp,hurt);
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::PostHpData);
+        input.begin_frame();b.update_ui(&dex,&chart,&input);assert!(b.player[0].mon.hp>hurt);
+    }
+
+    #[test]
+    fn live_double_recoil_drain_and_ooze_scroll_before_hp_tracking_commits() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for (name,ability,harmful) in [("TAKE_DOWN","NONE",true),("DOUBLE_EDGE","NONE",true),
+            ("ABSORB","NONE",false),("ABSORB","LIQUID_OOZE",true),("DREAM_EATER","LIQUID_OOZE",false)] {
+            let mut b=result_wait_fixture(&dex,1,name);b.enemy[0].mon.ability=Some(ability.into());
+            if name=="DREAM_EATER" {b.enemy[0].status=StatusCondition::Sleep(3);}
+            b.player[0].mon.hp-=30;let hp=b.player[0].mon.hp;
+            execute_fixture_hit(&mut b,&dex,&chart,name);advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::UserHp);
+            b.player[0].bide_phase=1;let mut input=InputState::new();input.begin_frame();b.update_ui(&dex,&chart,&input);
+            assert_eq!(b.player[0].mon.hp,hp);assert_eq!(b.player[0].bide_stored,0);
+            let target=b.live_strike.as_ref().unwrap().hp_effect.as_ref().unwrap().target;
+            assert_eq!(target<hp,harmful);let mut moved=false;
+            for _ in 0..1000 {
+                let page=b.live_strike.as_ref().unwrap();if page.phase==DoubleStrikePhase::PostHpData {break;}
+                moved|=page.post_hp_bar.as_ref().unwrap().shown!=hp;
+                assert_eq!(b.player[0].mon.hp,hp);assert_eq!(b.player[0].bide_stored,0);assert_eq!(b.player[1].mon.moves[0].1,35);
+                input.begin_frame();b.update_ui(&dex,&chart,&input);
+            }
+            assert!(moved);assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::PostHpData);
+            input.begin_frame();b.update_ui(&dex,&chart,&input);assert_eq!(b.player[0].mon.hp,target);
+            if harmful {assert!(b.player[0].bide_stored>0);} else {assert_eq!(b.player[0].bide_stored,0);}
+            if ability=="LIQUID_OOZE" && name!="DREAM_EATER" {assert!(b.player[0].took_spec>0);}
+            else {assert_eq!((b.player[0].took_phys,b.player[0].took_spec),(0,0));}
+        }
+    }
+
+    #[test]
+    fn live_double_shell_bell_waits_for_item_movie_caption_and_healthbar() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=result_wait_fixture(&dex,1,"SCRATCH");b.enemy[0].mon.ability=Some("NONE".into());
+        b.player[0].mon.held_item=Some("SHELL_BELL".into());b.player[0].mon.hp-=30;let hp=b.player[0].mon.hp;
+        execute_fixture_hit(&mut b,&dex,&chart,"SCRATCH");advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::AttackerItem);
+        let mut input=InputState::new();input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::PostHpAnimation);
+        assert_eq!(b.live_strike.as_ref().unwrap().hp_anim.as_ref().unwrap().script_label(),"General_HeldItemEffect");
+        let target=b.live_strike.as_ref().unwrap().hp_effect.as_ref().unwrap().target;let mut typed=0;let mut movie=false;let mut bar=false;
+        for _ in 0..3000 {
+            let page=b.live_strike.as_ref().unwrap();if page.phase==DoubleStrikePhase::PostHpData {break;}
+            movie|=page.phase==DoubleStrikePhase::PostHpAnimation;bar|=page.phase==DoubleStrikePhase::PostHpBar;
+            if page.phase==DoubleStrikePhase::PostHpCaptionWait && page.printer.typed() {typed+=1;}
+            assert_eq!(b.player[0].mon.hp,hp);assert_eq!(b.player[1].mon.moves[0].1,35);
+            input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);
+        }
+        assert!(movie && bar);assert_eq!(typed,65);assert_eq!(b.player[0].mon.hp,hp);
+        input.begin_frame();b.update_ui(&dex,&chart,&input);assert_eq!(b.player[0].mon.hp,target);
+        assert_eq!(b.live_strike.as_ref().unwrap().bell_record,0);assert!(b.messages.is_empty(),"no duplicate heal caption after datahpupdate");
+        assert_eq!(b.player[0].mon.held_item.as_deref(),Some("SHELL_BELL"));
+    }
+
+    #[test]
+    fn live_double_rough_skin_overkill_is_tracked_once_and_shell_bell_cannot_revive() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=result_wait_fixture(&dex,1,"SCRATCH");b.enemy[0].mon.ability=Some("ROUGH_SKIN".into());
+        b.player[0].mon.hp=1;b.player[0].mon.held_item=Some("SHELL_BELL".into());
+        execute_fixture_hit(&mut b,&dex,&chart,"SCRATCH");advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::Contact);
+        b.player[0].bide_phase=1;b.player[0].took_phys=7;b.player[0].took_spec=9;
+        let chip=abilities::rough_skin_damage(b.player[0].mon.max_hp);let mut input=InputState::new();input.begin_frame();b.update_ui(&dex,&chart,&input);
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::PostHpData);
+        assert_eq!(b.player[0].mon.hp,1);assert_eq!(b.player[0].bide_stored,0);assert!(!b.player[0].faint_announced);
+        input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert_eq!(b.player[0].mon.hp,0);assert_eq!(b.player[0].bide_stored,u32::from(chip));
+        assert_eq!((b.player[0].took_phys,b.player[0].took_spec),(7,9));
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::AttackerItem);
+        assert_eq!(b.player[0].bide_stored,0,"faint cleanup cancels Bide after the damage was recorded");input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert_eq!(b.player[0].mon.hp,0);assert!(b.live_strike.as_ref().unwrap().hp_effect.is_none());
+    }
+
+    #[test]
+    fn native_double_faint_clear_removes_field_effects_and_locks_but_keeps_damage_and_party_data() {
+        let dex=Pokedex::load();
+        for id in 0..4 {
+            let mut b=result_wait_fixture(&dex,1,"SCRATCH");let (side,slot)=battler_at(id);
+            let mon=b.battler(side,slot).mon.clone();let original_types=mon.type_ids.clone();
+            {
+                let v=b.battler_mut(side,slot);v.mon.hp=0;v.mon.type_ids=vec![dex.type_id("TYPE_GHOST").unwrap()];
+                v.status=StatusCondition::Poison;v.toxic=9;v.stages.attack=6;v.stages.evasion=-6;
+                v.confusion=3;v.bound=4;v.wrap_move=Some("WRAP".into());v.bound_by=Some((side.other(),0));
+                v.trapped=true;v.trapped_by=Some((side.other(),0));v.charge=2;v.flinched=true;
+                v.recharging=true;v.charging=true;v.rampage_left=3;v.uproar=2;v.rollout_count=3;
+                v.bide_phase=2;v.bide_stored=99;v.defense_curl=true;v.fury_count=3;
+                v.encored=Some(("SCRATCH".into(),3));v.disabled=Some(("SCRATCH".into(),4));v.taunted=2;v.tormented=true;
+                v.imprison=true;v.snatch=true;v.magic_coat=true;v.protected=true;v.endured=true;v.helping_hand=true;
+                v.sub_hp=22;v.protect_uses=3;v.stockpile=3;v.focus_energy=true;v.mud_sport=true;v.water_sport=true;
+                v.rooted=true;v.seeded=true;v.seeded_by=Some((side.other(),0));v.perish=2;v.nightmare=true;v.cursed=true;
+                v.grudge=true;v.destiny_bond=true;v.always_hit=2;v.sure_hit_by=Some((side.other(),0));
+                v.truant_slack=true;v.truant_late_entry=true;v.foresight=true;v.yawn=2;v.flash_fire=true;
+                v.choiced=Some("SCRATCH".into());v.last_move=Some("SCRATCH".into());v.last_printed_move=v.last_move.clone();
+                v.last_hit_move=Some("TACKLE".into());v.last_hit_type=Some(0);v.last_hit_by=Some((side.other(),0));
+                v.took_phys=7;v.took_spec=9;v.physical_source=Some((side.other(),0));v.special_source=Some((side.other(),1));
+            }
+            b.clear_fainted_battler(&dex,side,slot);let v=b.battler(side,slot);
+            assert_eq!(v.status,StatusCondition::None);assert_eq!((v.stages.attack,v.stages.evasion),(0,0));
+            assert_eq!(v.mon.type_ids,original_types);assert_eq!(v.mon.hp,0);assert_eq!(v.mon.moves,mon.moves);
+            assert_eq!((v.took_phys,v.took_spec),(7,9));assert_eq!(v.physical_source,Some((side.other(),0)));
+            assert_eq!(v.special_source,Some((side.other(),1)));
+            assert!(!v.mud_sport && !v.water_sport && !v.rooted && !v.imprison && !v.flash_fire);
+            assert_eq!((v.confusion,v.bound,v.charge,v.toxic,v.yawn,v.perish,v.stockpile,v.protect_uses),(0,0,0,0,0,0,0,0));
+            assert!(v.encored.is_none() && v.disabled.is_none() && v.choiced.is_none() && v.forced_action().is_none());
+            assert!(!v.protected && !v.endured && !v.helping_hand && !v.focus_energy && !v.foresight && !v.tormented);
+            assert!(!v.seeded && !v.nightmare && !v.cursed && !v.grudge && !v.destiny_bond && !v.recharging);
+            assert_eq!((v.sub_hp,v.bide_stored,v.rollout_count,v.fury_count),(0,0,0,0));
+            assert!(v.last_move.is_none() && v.last_hit_move.is_none() && v.last_hit_type.is_none() && v.last_hit_by.is_none());
+            assert_eq!(v.first_turn,2);assert!(!v.truant_slack && !v.truant_late_entry);
+        }
+    }
+
+    #[test]
+    fn native_double_faint_clear_only_unlinks_marks_owned_by_the_departing_battler() {
+        let dex=Pokedex::load();let mut b=result_wait_fixture(&dex,1,"SCRATCH");
+        for slot in 0..2 {
+            let v=&mut b.enemy[slot];v.trapped=true;v.trapped_by=Some((Side::Player,slot));
+            v.bound=3;v.bound_by=Some((Side::Player,slot));v.infatuated=true;v.infatuated_by=Some((Side::Player,slot));
+            v.seeded=true;v.seeded_by=Some((Side::Player,0));v.last_hit_move=Some("TACKLE".into());
+        }
+        b.player[0].mon.hp=0;b.clear_fainted_battler(&dex,Side::Player,0);
+        assert!(!b.enemy[0].trapped && !b.enemy[0].infatuated);assert_eq!(b.enemy[0].bound,0);
+        assert!(b.enemy[1].trapped && b.enemy[1].infatuated);assert_eq!(b.enemy[1].bound,3);
+        assert!(b.enemy.iter().all(|v|v.seeded && v.seeded_by==Some((Side::Player,0))));
+        assert!(b.enemy.iter().all(|v|v.last_hit_move.as_deref()==Some("TACKLE")));
+    }
+
+    #[test]
+    fn native_double_faint_clear_transform_flag_does_not_persist_temporary_moves_or_pp() {
+        let dex=Pokedex::load();let mut b=shared(&dex,[(400,"NONE"),(300,"NONE"),(200,"NONE"),(100,"NONE")]);
+        let original=b.player[0].mon.clone();b.player[0].pre_transform=Some(original.clone());
+        b.player[0].transformed=true;b.player[0].picture_personality=Some(42);
+        b.player[0].mon.moves=vec![(original.moves[0].0.clone(),1)];b.player[0].mon.hp=0;
+        b.clear_fainted_battler(&dex,Side::Player,0);assert!(!b.player[0].transformed);
+        assert_eq!(b.player[0].persistent_moves(),original.moves);
+        b.store_battler(0);assert_eq!(b.player_party[0].moves,original.moves);
+        assert_eq!(b.player_party[0].hp,0);assert_eq!(b.player_party[0].status,Some(StatusCondition::None));
+    }
+
+    #[test]
+    fn native_double_synchronize_paralysis_text_uses_original_party_names_after_transform() {
+        let dex=Pokedex::load();let mut b=result_wait_fixture(&dex,1,"SCRATCH");
+        b.player[0].pre_transform=Some(Mon::new(&dex,"DITTO",30,&["TRANSFORM"]));
+        b.player[0].transformed=true;b.player[0].mon.ability=Some("SYNCHRONIZE".into());
+        b.enemy[0].pre_transform=Some(Mon::new(&dex,"POLIWAG",30,&["TACKLE"]));
+        b.enemy[0].transformed=true;b.enemy[0].mon.species="PIKACHU".into();
+        b.synchronize_reflect(&dex,false,Side::Player,0,Side::Enemy,0,&StatusCondition::Paralysis);
+        assert_eq!(b.messages,vec!["DITTO's SYNCHRONIZE\nparalyzed Foe POLIWAG!\\lIt may be unable to move!"]);
+    }
+
+    #[test]
+    fn live_double_skill_swap_acquires_immunity_and_cures_before_next_action_and_icon() {
+        let dex=Pokedex::load();let chart=TypeChart::load();let mut b=result_wait_fixture(&dex,1,"SKILL_SWAP");
+        b.player[0].mon.ability=Some("BLAZE".into());b.player[0].status=StatusCondition::Burn;b.player[0].mon.status=Some(StatusCondition::Burn);
+        b.player_party[0].status=Some(StatusCondition::Burn);let original_party_hp=b.player_party[0].hp;let original_party_moves=b.player_party[0].moves.clone();
+        b.player[1].mon.ability=Some("WATER_VEIL".into());let partner=b.player[1].mon.moves.clone();let hp=b.player[0].mon.hp;
+        let action=Action {side:Side::Player,slot:0,move_name:"SKILL_SWAP".into(),target_side:Side::Player,target:1,is_switch:false,is_item:false,item:None};
+        b.execute_action(&dex,&chart,&action);assert_eq!(b.player[0].mon.ability.as_deref(),Some("BLAZE"));
+        assert_eq!(b.live_strike.as_ref().unwrap().printer.lines().len(),2);
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::UtilityAnimation);
+        assert_eq!(b.player[0].mon.ability.as_deref(),Some("WATER_VEIL"));assert_eq!(b.player[1].mon.ability.as_deref(),Some("BLAZE"));
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::ImmunityScan);
+        assert_eq!(b.player[0].status,StatusCondition::Burn);let mut input=InputState::new();input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert_eq!(b.player[0].status,StatusCondition::None);assert_eq!(b.player_party[0].status,Some(StatusCondition::Burn));
+        assert_eq!(b.shown_box_status(Side::Player,0),Some(StatusCondition::Burn));
+        input.begin_frame();b.update_ui(&dex,&chart,&input);assert_eq!(b.player_party[0].status,Some(StatusCondition::None));
+        assert_eq!(b.player_party[0].hp,original_party_hp);assert_eq!(b.player_party[0].moves,original_party_moves);
+        assert_eq!(b.shown_box_status(Side::Player,0),Some(StatusCondition::Burn));
+        let mut typed=0;
+        for _ in 0..1000 {
+            let p=b.live_strike.as_ref().unwrap();if p.phase==DoubleStrikePhase::ImmunityIcon {break;}
+            if p.phase==DoubleStrikePhase::ImmunityCaptionWait && p.printer.typed() {typed+=1;}
+            assert_eq!(b.shown_box_status(Side::Player,0),Some(StatusCondition::Burn));assert_eq!(b.player[1].mon.moves,partner);assert_eq!(b.player[0].mon.hp,hp);
+            input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);input.release(GbButton::A);
+        }
+        assert_eq!(typed,65);input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert!(matches!(b.shown_box_status(Side::Player,0),None|Some(StatusCondition::None)));
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::AfterHit);assert_eq!(b.player[1].mon.moves,partner);
+    }
+
+    #[test]
+    fn native_double_immunity_scan_clears_seven_ability_states_in_all_four_roles_without_rng_or_hp() {
+        let dex=Pokedex::load();
+        for id in 0..4 {for (ability,status,reason) in [
+            ("IMMUNITY",StatusCondition::Poison,"poison"),("LIMBER",StatusCondition::Paralysis,"paralysis"),
+            ("INSOMNIA",StatusCondition::Sleep(3),"sleep"),("VITAL_SPIRIT",StatusCondition::Sleep(2),"sleep"),
+            ("WATER_VEIL",StatusCondition::Burn,"burn"),("MAGMA_ARMOR",StatusCondition::Freeze,"ice"),
+            ("OWN_TEMPO",StatusCondition::Burn,"confusion"),("OBLIVIOUS",StatusCondition::Paralysis,"love")] {
+            let mut b=result_wait_fixture(&dex,1,"SCRATCH");let (side,slot)=battler_at(id);
+            {let mon=b.battler_mut(side,slot);mon.mon.ability=Some(ability.into());mon.status=status;mon.mon.status=Some(status);
+                mon.toxic=if ability=="IMMUNITY" {5} else {0};mon.nightmare=matches!(status,StatusCondition::Sleep(_));
+                mon.confusion=if ability=="OWN_TEMPO" {3} else {0};mon.infatuated=ability=="OBLIVIOUS";mon.infatuated_by=Some((side.other(),0));}
+            let hp=b.battler(side,slot).mon.hp;let moves=b.battler(side,slot).mon.moves.clone();let rng=(b.rng.state(),b.rng.calls());
+            let cure=b.next_immunity_cure().unwrap();assert_eq!(cure.battler,id);assert_eq!(cure.reason,reason);
+            b.apply_immunity_cure(cure);b.write_immunity_status(cure);let mon=b.battler(side,slot);
+            assert_eq!(mon.status,if matches!(ability,"OWN_TEMPO"|"OBLIVIOUS") {status} else {StatusCondition::None});
+            assert_eq!(mon.toxic,0);assert!(!mon.nightmare);assert_eq!(mon.confusion,0);assert!(!mon.infatuated);
+            assert_eq!(mon.mon.hp,hp);assert_eq!(mon.mon.moves,moves);assert_eq!((b.rng.state(),b.rng.calls()),rng);assert!(b.next_immunity_cure().is_none());
+        }}
+        let mut b=result_wait_fixture(&dex,1,"SCRATCH");b.player[0].mon.ability=Some("IMMUNITY".into());b.player[0].status=StatusCondition::None;b.player[0].toxic=4;b.player[0].mon.hp=0;
+        assert_eq!(b.next_immunity_cure().unwrap().battler,0,"native scan has no alive/absent gate and sees toxic counter bits");
+        b.apply_immunity_cure(b.next_immunity_cure().unwrap());assert_eq!(b.player[0].mon.hp,0);assert_eq!(b.player[0].toxic,0);
+        b.player[0].mon.ability=Some("INSOMNIA".into());b.player[0].status=StatusCondition::Sleep(0);assert!(b.next_immunity_cure().is_none());
+    }
+
+    #[test]
+    fn live_double_immunity_scan_serializes_native_ids_and_restarts_at_zero_after_each_cure() {
+        let dex=Pokedex::load();let chart=TypeChart::load();let mut b=result_wait_fixture(&dex,1,"SCRATCH");
+        b.player[0].mon.ability=Some("IMMUNITY".into());b.player[0].status=StatusCondition::Poison;
+        b.enemy[0].mon.ability=Some("OWN_TEMPO".into());b.enemy[0].confusion=3;b.enemy[0].status=StatusCondition::Burn;
+        b.player[1].mon.ability=Some("INSOMNIA".into());b.player[1].status=StatusCondition::Sleep(3);b.player[1].nightmare=true;
+        b.enemy[1].mon.ability=Some("OBLIVIOUS".into());b.enemy[1].infatuated=true;b.enemy[1].status=StatusCondition::Paralysis;
+        execute_fixture_hit(&mut b,&dex,&chart,"SCRATCH");advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::ImmunityScan);
+        let mut input=InputState::new();let mut order=Vec::new();let mut waits=Vec::new();let mut typed=0;let mut injected=false;
+        for _ in 0..5000 {
+            let p=b.live_strike.as_ref().unwrap();if p.phase==DoubleStrikePhase::SynchronizeAttacker {break;}
+            if p.phase==DoubleStrikePhase::ImmunityDataController {
+                order.push(p.immunity.unwrap().battler);
+                if order.len()==2 && !injected {b.player[0].status=StatusCondition::Poison;injected=true;}
+            }
+            if b.live_strike.as_ref().unwrap().phase==DoubleStrikePhase::ImmunityCaptionWait && b.live_strike.as_ref().unwrap().printer.typed() {typed+=1;}
+            if b.live_strike.as_ref().unwrap().phase==DoubleStrikePhase::ImmunityIcon {waits.push(typed);typed=0;}
+            input.begin_frame();b.update_ui(&dex,&chart,&input);
+        }
+        assert_eq!(order,vec![0,1,0,2,3]);assert_eq!(waits,vec![65;5]);
+        assert_eq!(b.enemy[0].status,StatusCondition::Burn);assert_eq!(b.enemy[1].status,StatusCondition::Paralysis);
+        assert_eq!(b.player[1].status,StatusCondition::None);assert!(!b.player[1].nightmare);
+        assert_eq!(b.player[1].mon.moves[0].1,35);assert!(!b.enemy[1].infatuated);
+    }
+
+    #[test]
+    fn live_double_skill_swap_substitute_wrappers_bind_all_four_actual_users() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for id in 0..4 {
+            let mut b=result_wait_fixture(&dex,1,"SKILL_SWAP");let (side,slot)=battler_at(id);
+            {let actor=b.battler_mut(side,slot);actor.mon.moves=vec![("SKILL_SWAP".into(),20)];actor.mon.ability=Some("BLAZE".into());actor.sub_hp=20;}
+            b.battler_mut(side.other(),0).mon.ability=Some("STATIC".into());
+            let action=Action {side,slot,move_name:"SKILL_SWAP".into(),target_side:side.other(),target:0,is_switch:false,is_item:false,item:None};
+            b.execute_action(&dex,&chart,&action);advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::AttackSubstituteOut);
+            assert_eq!(b.live_strike.as_ref().unwrap().swap_anim.as_ref().unwrap().battlers[id].x,[32,200,90,152][id]);
+            advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::UtilityAnimation);
+            assert_eq!(b.live_strike.as_ref().unwrap().anim.as_ref().unwrap().drawn_substitute_picture(id),Some(false));
+            advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::AttackSubstituteBack);
+            advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::UtilityCaptionRegister);
+            assert!(b.shown_substitute(side,slot,None));assert_eq!(b.battler(side,slot).sub_hp,20);
+            assert_eq!(b.battler(side,slot).mon.ability.as_deref(),Some("STATIC"));
+        }
+    }
+
+    #[test]
+    fn live_double_skill_swap_no_accuracy_check_honors_native_sure_hit_before_airborne_gate() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for marked in [false,true] {
+            let mut b=result_wait_fixture(&dex,1,"SKILL_SWAP");b.player[0].mon.ability=Some("BLAZE".into());
+            b.enemy[0].charging=true;b.enemy[0].locked_action=Some(Action {side:Side::Enemy,slot:0,move_name:"FLY".into(),target_side:Side::Player,target:0,is_switch:false,is_item:false,item:None});
+            if marked {b.enemy[0].always_hit=2;b.enemy[0].sure_hit_by=Some((Side::Player,0));}
+            let rng=(b.rng.state(),b.rng.calls());execute_fixture_hit(&mut b,&dex,&chart,"SKILL_SWAP");
+            advance_to_strike_phase(&mut b,&dex,&chart,if marked {DoubleStrikePhase::UtilityAnimation} else {DoubleStrikePhase::UtilityFailurePause});
+            assert_eq!(b.player[0].mon.ability.as_deref(),Some(if marked {"STATIC"} else {"BLAZE"}));
+            assert_eq!((b.rng.state(),b.rng.calls()),rng);
+        }
+    }
+
+    #[test]
+    fn live_double_role_play_allows_trace_and_none_wonder_guard_fail_without_accuracy_draw_or_skip_pause() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for ability in [Some("TRACE"),None,Some("NONE"),Some("WONDER_GUARD")] {
+            let mut b=result_wait_fixture(&dex,1,"ROLE_PLAY");b.player[0].mon.ability=Some("BLAZE".into());b.enemy[0].mon.ability=ability.map(str::to_string);
+            let rng=(b.rng.state(),b.rng.calls());execute_fixture_hit(&mut b,&dex,&chart,"ROLE_PLAY");
+            if ability==Some("TRACE") {advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::UtilityAnimation);assert_eq!(b.player[0].mon.ability.as_deref(),Some("TRACE"));}
+            else {
+                advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::UtilityFailurePause);
+                let mut input=InputState::new();for remaining in (1..=32).rev() {assert_eq!(b.live_strike.as_ref().unwrap().utility_failed_wait,remaining);input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);input.release(GbButton::A);}
+                assert_eq!(b.player[0].mon.ability.as_deref(),Some("BLAZE"));assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::UtilityCaptionRegister);
+            }
+            assert_eq!((b.rng.state(),b.rng.calls()),rng);
+        }
+    }
+
+    #[test]
+    fn native_double_post_hp_strings_use_original_subject_lines_and_party_identity() {
+        let dex=Pokedex::load();
+        for id in 0..4 {for (mv_name,ooze,expected_hp) in [
+            ("TAKE_DOWN",false,75),("DOUBLE_EDGE",false,74),("ABSORB",false,90),("ABSORB",true,70),("DREAM_EATER",true,90)] {
+            let mut b=result_wait_fixture(&dex,1,mv_name);let (side,slot)=battler_at(id);let target_side=side.other();
+            let mut original=Mon::new(&dex,"DITTO",30,&["TRANSFORM"]);original.nickname="ACTOR".into();
+            {let actor=b.battler_mut(side,slot);actor.pre_transform=Some(original);actor.mon.nickname="COPY".into();actor.mon.hp=80;actor.mon.max_hp=160;}
+            {let target=b.battler_mut(target_side,0);target.mon.nickname="VICTIM".into();target.mon.ability=Some(if ooze {"LIQUID_OOZE"} else {"NONE"}.into());}
+            let action=Action {side,slot,move_name:mv_name.into(),target_side,target:0,is_switch:false,is_item:false,item:None};
+            let rng=(b.rng.state(),b.rng.calls());b.user_hp_before_target_faint(&action,target_side,0,dex.move_(mv_name).unwrap(),20);
+            let actor=if side==Side::Enemy {"Foe ACTOR"} else {"ACTOR"};let target=if target_side==Side::Enemy {"Foe VICTIM"} else {"VICTIM"};
+            let expected=if mv_name=="TAKE_DOWN" || mv_name=="DOUBLE_EDGE" {format!("{actor} is hit\nwith recoil!")}
+                else if ooze && mv_name!="DREAM_EATER" {"It sucked up the\nLIQUID OOZE!".into()} else {format!("{target} had its\nenergy drained!")};
+            assert_eq!(b.messages,vec![expected]);assert_eq!(b.battler(side,slot).mon.hp,expected_hp);
+            assert_eq!((b.rng.state(),b.rng.calls()),rng);
+        }}
+    }
+
+    #[test]
+    fn native_double_rough_skin_and_cute_charm_original_lines_name_actual_battlers() {
+        let dex=Pokedex::load();let mut b=result_wait_fixture(&dex,1,"SCRATCH");
+        b.player[0].mon.nickname="ACTOR".into();b.player[0].mon.hp=80;b.player[0].mon.max_hp=160;
+        b.enemy[0].mon.nickname="VICTIM".into();
+        let action=Action {side:Side::Player,slot:0,move_name:"SCRATCH".into(),target_side:Side::Enemy,target:0,is_switch:false,is_item:false,item:None};
+        b.commit_rough_skin_hp(&action,Side::Enemy,0,"stale actor","stale defender");
+        assert_eq!(b.messages,vec!["Foe VICTIM's ROUGH SKIN\nhurt ACTOR!"]);assert_eq!(b.player[0].mon.hp,70);
+        b.messages.clear();b.player[0].mon.female=Some(false);b.enemy[0].mon.female=Some(true);b.enemy[0].mon.ability=Some("CUTE_CHARM".into());
+        let seed=(0..10000).find(|seed|EncounterRng::new(*seed).next(3)==0).unwrap();b.rng=EncounterRng::new(seed);
+        b.move_end_other_hook(&dex,&action,Side::Enemy,0,dex.move_("SCRATCH").unwrap(),20,"stale actor","stale defender");
+        assert_eq!(b.messages,vec!["Foe VICTIM's CUTE CHARM\ninfatuated ACTOR!"]);assert!(b.player[0].infatuated);
+    }
+
+    #[test]
+    fn live_double_static_scroll_blocks_synchronize_and_icon_until_third_line_and_wait64() {
+        let dex=Pokedex::load();let chart=TypeChart::load();let mut b=result_wait_fixture(&dex,0,"SCRATCH");
+        b.player[0].mon.ability=Some("SYNCHRONIZE".into());
+        execute_fixture_hit(&mut b,&dex,&chart,"SCRATCH");advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::PostMessageWait);
+        let mut input=InputState::new();input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);
+        for _ in 0..300 {input.begin_frame();b.update_ui(&dex,&chart,&input);}
+        let page=b.live_strike.as_ref().unwrap();assert_eq!(page.phase,DoubleStrikePhase::PostMessageWait);assert!(page.printer.waiting());
+        assert_eq!(page.printer.scroll_view(),(0,0,false));assert!(page.printer.visible_lines()[0].contains("STATIC"));
+        assert_eq!(b.player[0].status,StatusCondition::Paralysis);assert_eq!(b.enemy[0].status,StatusCondition::None);
+        assert!(matches!(b.shown_box_status(Side::Player,0),None|Some(StatusCondition::None)));assert_eq!(b.player[1].mon.moves[0].1,35);
+        let rng=b.rng.calls();input.release(GbButton::A);input.begin_frame();b.update_ui(&dex,&chart,&input);
+        input.begin_frame();input.press(GbButton::B);b.update_ui(&dex,&chart,&input);input.release(GbButton::B);
+        let mut shifted=false;let mut typed=0;
+        for _ in 0..2000 {
+            let p=b.live_strike.as_ref().unwrap();if p.phase==DoubleStrikePhase::SynchronizeAttacker {break;}
+            if p.phase==DoubleStrikePhase::PostMessageWait {
+                shifted|=p.printer.scroll_view().0==1;
+                if p.printer.typed() {typed+=1;assert_eq!(p.printer.visible_lines()[1],"It may be unable to move!");}
+                assert!(matches!(b.shown_box_status(Side::Player,0),None|Some(StatusCondition::None)));
+            }
+            assert_eq!(b.enemy[0].status,StatusCondition::None);assert_eq!(b.player[1].mon.moves[0].1,35);assert_eq!(b.rng.calls(),rng);
+            input.begin_frame();b.update_ui(&dex,&chart,&input);
+        }
+        assert!(shifted);assert_eq!(typed,65);assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::SynchronizeAttacker);
+        assert_eq!(b.shown_box_status(Side::Player,0),Some(StatusCondition::Paralysis));
+        input.begin_frame();b.update_ui(&dex,&chart,&input);assert_eq!(b.enemy[0].status,StatusCondition::Paralysis);
+    }
+
+    #[test]
+    fn live_double_faint_paragraph_waits_for_fresh_confirmation_and_no_extra_wait64() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for id in 0..4 {
+            let mut b=result_wait_fixture(&dex,1,"TAKE_DOWN");let (side,slot)=battler_at(id);let target_side=side.other();
+            {let target=b.battler_mut(target_side,0);target.mon.hp=500;target.mon.max_hp=500;target.mon.ability=Some("NONE".into());}
+            {let actor=b.battler_mut(side,slot);actor.mon.hp=1;actor.mon.moves=vec![("TAKE_DOWN".into(),20)];actor.stages.accuracy=6;}
+            let partner=b.battler(side,slot^1).mon.moves.clone();let experience=b.player_party.iter().map(|m|m.exp).collect::<Vec<_>>();
+            let action=Action {side,slot,move_name:"TAKE_DOWN".into(),target_side,target:0,is_switch:false,is_item:false,item:None};
+            b.execute_action(&dex,&chart,&action);advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::FaintCaption);
+            let mut input=InputState::new();input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);
+            for _ in 0..300 {
+                input.begin_frame();b.update_ui(&dex,&chart,&input);
+                assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::FaintCaption);
+                assert!(b.faint_hidden[id]);assert!(b.fainted_foes.is_empty());
+                assert_eq!(b.battler(side,slot^1).mon.moves,partner);
+                assert_eq!(b.player_party.iter().map(|m|m.exp).collect::<Vec<_>>(),experience);
+            }
+            let page=&b.live_strike.as_ref().unwrap().printer;
+            assert!(page.waiting());assert_eq!(page.lines().len(),2);assert_eq!(page.lines()[1],"fainted!");
+            input.release(GbButton::A);input.begin_frame();b.update_ui(&dex,&chart,&input);
+            assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::FaintCaption);
+            input.begin_frame();input.press(GbButton::B);b.update_ui(&dex,&chart,&input);input.release(GbButton::B);
+            let mut empty=false;
+            for _ in 0..24 {
+                let phase=b.live_strike.as_ref().unwrap().phase;empty|=phase==DoubleStrikePhase::FaintEmpty;
+                if phase==DoubleStrikePhase::FaintReturn {break;}
+                input.begin_frame();b.update_ui(&dex,&chart,&input);
+            }
+            assert!(empty);assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::FaintReturn,"no wait64 after paragraph acknowledgement");
+            assert_eq!(b.battler(side,slot^1).mon.moves,partner);
+        }
+    }
+
+    #[test]
+    fn native_double_faint_caption_reads_party_identity_after_transform_cleanup() {
+        let dex=Pokedex::load();let mut b=result_wait_fixture(&dex,1,"SCRATCH");
+        for id in 0..4 {
+            let (side,slot)=battler_at(id);b.battler_mut(side,slot).pre_transform=Some(Mon::new(&dex,"DITTO",30,&["TRANSFORM"]));
+            b.battler_mut(side,slot).transformed=false;
+            let expected=if side==Side::Enemy {r"Foe DITTO\nfainted!\p"} else {r"DITTO\nfainted!\p"};
+            assert_eq!(b.faint_caption(side,slot),expected);
+        }
+    }
+
+    #[test]
+    fn live_double_substitute_damage_caption_precedes_data_and_fade_precedes_critical_for_four_targets() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for id in 0..4 {for broken in [false,true] {
+            let mut b=result_wait_fixture(&dex,1,"SCRATCH");let (side,slot)=battler_at(id);let actor_side=side.other();
+            {let target=b.battler_mut(side,slot);target.mon.hp=500;target.mon.max_hp=500;target.sub_hp=if broken {1} else {500};target.mon.ability=Some("STATIC".into());}
+            {let actor=b.battler_mut(actor_side,0);actor.mon.moves=vec![("SCRATCH".into(),20)];actor.stages.accuracy=6;}
+            let action=Action {side:actor_side,slot:0,move_name:"SCRATCH".into(),target_side:side,target:slot,is_switch:false,is_item:false,item:None};
+            b.execute_action(&dex,&chart,&action);advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::SubstituteDamageCaption);
+            let sub=b.battler(side,slot).sub_hp;let partner=b.battler(actor_side,1).mon.moves.clone();
+            let mut input=InputState::new();
+            for _ in 0..300 {input.begin_frame();b.update_ui(&dex,&chart,&input);}
+            assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::SubstituteDamageCaption);
+            assert_eq!(b.battler(side,slot).sub_hp,sub,r"\p waits for confirmation before sub HP commit");
+            advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::DataHp);
+            assert_eq!(b.battler(side,slot).sub_hp,sub);assert_eq!(b.battler(side,slot).mon.hp,500);
+            input.begin_frame();b.update_ui(&dex,&chart,&input);
+            if !broken {assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::CriticalRegister);assert!(b.battler(side,slot).sub_hp>0);continue;}
+            assert_eq!(b.battler(side,slot).sub_hp,0);assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::SubstituteFadeAnimation);
+            let rng=b.rng.calls();let mut partial=false;let mut empty=false;let mut returned=false;
+            for _ in 0..500 {
+                let p=b.live_strike.as_ref().unwrap();if p.phase!=DoubleStrikePhase::SubstituteFadeAnimation {break;}
+                let a=p.swap_anim.as_ref().unwrap();let alpha=a.drawn_picture_alpha(id);
+                partial|=alpha>0 && alpha<16;empty|=alpha==0;returned|=a.drawn_substitute_picture(id)==Some(false);
+                assert_eq!(b.battler(side,slot).mon.hp,500);assert_eq!(b.battler(actor_side,1).mon.moves,partner);assert_eq!(b.rng.calls(),rng);
+                assert_eq!(b.battler(actor_side,0).status,StatusCondition::None,"contact not yet run");
+                input.begin_frame();b.update_ui(&dex,&chart,&input);
+            }
+            assert!(partial && empty && returned);assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::SubstituteFadeController);
+            input.begin_frame();b.update_ui(&dex,&chart,&input);assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::SubstituteFadeCaption);
+            for _ in 0..300 {input.begin_frame();b.update_ui(&dex,&chart,&input);}
+            assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::SubstituteFadeCaption,r"\p does not advance to crit without confirmation");
+            advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::CriticalRegister);
+            assert_eq!(b.battler(side,slot).mon.hp,500);assert_eq!(b.battler(actor_side,1).mon.moves,partner);
+        }}
+    }
+
+    #[test]
+    fn live_double_attacker_substitute_returns_before_healthbar_and_damage_commit_for_four_roles() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for id in 0..4 {
+            let mut b=result_wait_fixture(&dex,1,"SCRATCH");let (side,slot)=battler_at(id);let target_side=side.other();
+            {let target=b.battler_mut(target_side,0);target.mon.hp=500;target.mon.max_hp=500;target.mon.ability=Some("NONE".into());}
+            {let actor=b.battler_mut(side,slot);actor.sub_hp=20;actor.mon.moves=vec![("SCRATCH".into(),20)];actor.stages.accuracy=6;}
+            let target_hp=b.battler(target_side,0).mon.hp;let actor_hp=b.battler(side,slot).mon.hp;
+            let partner_moves=b.battler(side,slot^1).mon.moves.clone();
+            let action=Action {side,slot,move_name:"SCRATCH".into(),target_side,target:0,is_switch:false,is_item:false,item:None};
+            b.execute_action(&dex,&chart,&action);
+            advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::AttackSubstituteOut);
+            let mut input=InputState::new();let mut out=false;let mut attack=false;let mut back=false;
+            for _ in 0..3000 {
+                let page=b.live_strike.as_ref().unwrap();if page.phase==DoubleStrikePhase::AnimationController {break;}
+                assert_eq!(b.battler(target_side,0).mon.hp,target_hp);assert_eq!(b.battler(side,slot).mon.hp,actor_hp);
+                assert_eq!(b.battler(side,slot).sub_hp,20);assert_eq!(b.battler(side,slot^1).mon.moves,partner_moves);
+                match page.phase {
+                    DoubleStrikePhase::AttackSubstituteOut=>{out=true;assert_eq!(page.swap_anim.as_ref().unwrap().script_label(),"Special_SubstituteToMon");}
+                    DoubleStrikePhase::Animation=>{attack=true;assert_eq!(page.anim.as_ref().unwrap().drawn_substitute_picture(id),Some(false));}
+                    DoubleStrikePhase::AttackSubstituteBack=>{back=true;assert_eq!(page.swap_anim.as_ref().unwrap().script_label(),"Special_MonToSubstitute");}
+                    _=>{}
+                }
+                input.begin_frame();b.update_ui(&dex,&chart,&input);
+            }
+            assert!(out && attack && back);assert!(b.shown_substitute(side,slot,None));
+            assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::AnimationController);
+            advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::DataHp);
+            assert_eq!(b.battler(target_side,0).mon.hp,target_hp);
+            input.begin_frame();b.update_ui(&dex,&chart,&input);assert!(b.battler(target_side,0).mon.hp<target_hp);
+            assert_eq!(b.battler(side,slot^1).mon.moves,partner_moves);
+        }
+    }
+
+    #[test]
+    fn live_double_substitute_recoil_faint_waits_for_native_swap_before_slide_and_cleanup() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for id in 0..4 {
+            let mut b=result_wait_fixture(&dex,1,"TAKE_DOWN");let (side,slot)=battler_at(id);
+            let target_side=side.other();b.battler_mut(target_side,0).mon.hp=500;b.battler_mut(target_side,0).mon.ability=Some("NONE".into());
+            {let a=b.battler_mut(side,slot);a.mon.hp=1;a.sub_hp=20;a.mon.moves=vec![("TAKE_DOWN".into(),20)];a.stages.accuracy=6;}
+            let partner_pp=b.battler(side,slot^1).mon.moves.clone();
+            let action=Action {side,slot,move_name:"TAKE_DOWN".into(),target_side,target:0,is_switch:false,is_item:false,item:None};
+            b.execute_action(&dex,&chart,&action);
+            advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::FaintSwap);
+            assert_eq!(b.battler(side,slot).mon.hp,0);assert_eq!(b.battler(side,slot).sub_hp,20);
+            let mut input=InputState::new();let mut doll=false;let mut mon=false;let mut moved=false;
+            for _ in 0..200 {
+                if b.live_strike.as_ref().unwrap().phase!=DoubleStrikePhase::FaintSwap {break;}
+                let anim=b.live_strike.as_ref().unwrap().faint_anim.as_ref().unwrap();
+                assert_eq!(anim.script_label(),"Special_SubstituteToMon");
+                assert_eq!(anim.battlers[id].x,[32,200,90,152][id]);
+                doll|=anim.drawn_substitute_picture(id)==Some(true);mon|=anim.drawn_substitute_picture(id)==Some(false);
+                moved|=anim.battlers[id].x2!=0;
+                assert!(!b.faint_hidden[id]);assert_eq!(b.battler(side,slot).sub_hp,20);
+                assert_eq!(b.battler(side,slot^1).mon.moves,partner_pp);
+                assert_eq!(b.live_strike.as_ref().unwrap().faint_visual.as_ref().unwrap().offset,0);
+                input.begin_frame();b.update_ui(&dex,&chart,&input);
+            }
+            assert!(doll && mon && moved);assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::FaintSwapController);
+            input.begin_frame();b.update_ui(&dex,&chart,&input);
+            assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::FaintSlide);
+            assert!(!b.shown_substitute(side,slot,None));assert_eq!(b.battler(side,slot).sub_hp,20);
+            advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::FaintCaption);
+            assert!(b.faint_hidden[id]);assert_eq!(b.battler(side,slot).sub_hp,0);
+        }
+    }
+
+    #[test]
+    fn native_double_faint_sprite_callbacks_use_enemy_tile_rows_and_player_five_pixel_slide() {
+        let mut enemy=FaintVisual {converted:false,battler:1,player:false,center_y:40,offset:0,rows:6,delay:1,initialized:false};
+        assert!(!enemy.tick());assert_eq!((enemy.offset,enemy.rows),(0,6));
+        for row in (0..6).rev() {
+            assert!(!enemy.tick());assert_eq!(enemy.rows,row);assert_eq!(enemy.offset,(6-row)*8);
+            assert!(!enemy.tick());
+        }
+        assert!(enemy.tick());assert_eq!((enemy.offset,enemy.rows),(56,-1));
+        let mut player=FaintVisual {converted:false,battler:0,player:true,center_y:80,offset:0,rows:8,delay:1,initialized:false};
+        for step in 1..=16 {assert!(!player.tick());assert_eq!(player.offset,step*5);}
+        assert!(player.tick());assert_eq!(player.offset,85);
+    }
+
+    #[test]
+    fn live_double_target_faint_movie_precedes_contact_but_exp_waits_for_moveend() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=result_wait_fixture(&dex,1,"SCRATCH");b.enemy[0].mon.hp=1;b.enemy[0].mon.ability=Some("ROUGH_SKIN".into());
+        b.player[0].mon.hp-=20;let hp=b.player[0].mon.hp;let exp=b.player_party[0].exp;
+        execute_fixture_hit(&mut b,&dex,&chart,"SCRATCH");advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::FaintCry);
+        assert!(!b.faint_hidden[1]);assert!(b.fainted_foes.is_empty());assert_eq!(b.player_party[0].exp,exp);
+        let mut input=InputState::new();input.begin_frame();b.update_ui(&dex,&chart,&input);
+        for remaining in (1..=64).rev() {
+            assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::FaintPause);
+            assert_eq!(b.live_strike.as_ref().unwrap().faint_pause,remaining);
+            assert_eq!(b.player[0].mon.hp,hp);assert_eq!(b.player[1].mon.moves[0].1,35);
+            input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);
+        }
+        assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::FaintStart);
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::Contact);
+        assert!(b.faint_hidden[1]);assert!(b.fainted_foes.is_empty());assert_eq!(b.player_party[0].exp,exp);
+        assert_eq!(b.player[1].mon.moves[0].1,35);
+        let current=b.player[0].mon.hp;input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert_eq!(b.player[0].mon.hp,current);assert!(b.live_strike.as_ref().unwrap().hp_effect.is_some());
+        assert!(b.fainted_foes.is_empty());assert_eq!(b.player_party[0].exp,exp);
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::FaintRegistration);
+        assert!(b.fainted_foes.is_empty());assert_eq!(b.player_party[0].exp,exp);
+        input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert_eq!(b.fainted_foes.len(),1);assert!(!b.learn_events.is_empty());
+        assert_eq!(b.player_party[0].exp,exp,"award remains in the existing EXP controller");
+        assert_eq!(b.player[1].mon.moves[0].1,35);
+    }
+
+    #[test]
+    fn live_double_player_recoil_faint_hides_picture_and_healthbox_then_replacement_restores_them() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=result_wait_fixture(&dex,1,"TAKE_DOWN");b.enemy[0].mon.ability=Some("NONE".into());b.player[0].mon.hp=1;b.player[0].status=StatusCondition::Poison;
+        execute_fixture_hit(&mut b,&dex,&chart,"TAKE_DOWN");advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::FaintSlide);
+        let mut input=InputState::new();let mut offsets=Vec::new();
+        for _ in 0..60 {
+            if b.live_strike.as_ref().unwrap().phase!=DoubleStrikePhase::FaintSlide {break;}
+            let visual=b.live_strike.as_ref().unwrap().faint_visual.as_ref().unwrap();offsets.push(visual.offset);
+            input.begin_frame();b.update_ui(&dex,&chart,&input);
+        }
+        assert!(offsets.len()>5);assert!(offsets.windows(2).all(|pair|pair[1]-pair[0]==5));
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::FaintReturn);
+        assert!(b.faint_hidden[0]);assert_eq!(b.player_party[0].hp,0);assert!(!b.faint_hidden[2]);
+        assert_eq!(b.player[0].status,StatusCondition::None);assert_eq!(b.player_party[0].status,Some(StatusCondition::None));
+        let incoming=DoubleBattler::switch_in(Mon::new(&dex,"PORYGON",30,&["TACKLE"]));
+        b.install_battler(Side::Player,0,incoming,false);assert!(!b.faint_hidden[0]);
+    }
+
+    #[test]
+    fn live_double_neutral_noncritical_hit_skips_both_message_waits() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=result_wait_fixture(&dex,1,"SCRATCH");
+        b.enemy[0].mon.ability=Some("NONE".into());
+        execute_fixture_hit(&mut b,&dex,&chart,"SCRATCH");
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::CriticalRegister);
+        let committed=b.live_strike.as_ref().unwrap().committed.as_ref().unwrap();
+        assert!(!committed.prepared.critical && committed.results.is_empty());
+        let rng=(b.rng.state(),b.rng.calls());let mut input=InputState::new();
+        for phase in [DoubleStrikePhase::CriticalRegister,DoubleStrikePhase::CriticalWait,DoubleStrikePhase::ResultRegister,DoubleStrikePhase::ResultWait] {
+            assert_eq!(b.live_strike.as_ref().unwrap().phase,phase);
+            input.begin_frame();b.update_ui(&dex,&chart,&input);assert_eq!((b.rng.state(),b.rng.calls()),rng);
+        }
+        assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::Effects);
+    }
+
+    #[test]
+    fn live_double_broken_substitute_preserves_post_hit_guard_after_result_waits() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=result_wait_fixture(&dex,7,"THUNDER_PUNCH");b.enemy[0].sub_hp=1;
+        execute_fixture_hit(&mut b,&dex,&chart,"THUNDER_PUNCH");
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::CriticalRegister);
+        assert_eq!((b.enemy[0].mon.hp,b.enemy[0].sub_hp),(500,0));
+        let committed=b.live_strike.as_ref().unwrap().committed.as_ref().unwrap();
+        assert_eq!(committed.sub_hp,Some(1));assert!(committed.results.is_empty(),"sub damage and fade captions already ran before critmessage");
+        let rng=(b.rng.state(),b.rng.calls());
+        advance_to_strike_phase(&mut b,&dex,&chart,DoubleStrikePhase::Effects);
+        assert_eq!((b.rng.state(),b.rng.calls()),rng);
+        let mut input=InputState::new();input.begin_frame();b.update_ui(&dex,&chart,&input);
+        assert_eq!(b.player[0].status,StatusCondition::None,"no STATIC on the doll");
+        assert_eq!(b.enemy[0].status,StatusCondition::None,"the broken doll still guards this hit's rider");
+        assert_eq!(b.enemy[0].mon.hp,500);
+    }
+
+    #[test]
+    fn live_double_damage_actions_resume_in_order_and_residual_runs_once() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=shared(&dex,[(400,"NONE"),(300,"NONE"),(200,"NONE"),(100,"NONE")]);
+        settle_intro(&mut b,&dex,&chart);
+        for mon in b.player.iter_mut().chain(b.enemy.iter_mut()) {mon.mon.max_hp=500;mon.mon.hp=500;mon.stages.accuracy=6;}
+        b.reflect[0]=3;
+        b.choose_action_at(&dex,&chart,0,"TACKLE",Side::Enemy,0);
+        b.choose_action_at(&dex,&chart,1,"TACKLE",Side::Enemy,1);
+        let mut seen=Vec::new();let mut input=InputState::new();
+        for _ in 0..5000 {
+            if b.phase!=DPhase::Resolve {break;}
+            if let Some(page)=&b.live_strike {if page.phase==DoubleStrikePhase::DataHp {
+                let hit=page.prepared.as_ref().unwrap();let id=battler_index(hit.action.side,hit.action.slot);seen.push(id);
+                for later in (id+1)..4 {let (side,slot)=battler_at(later);assert_eq!(b.battler(side,slot).mon.moves[0].1,35);}
+                assert_eq!(b.turn,0);assert_eq!(b.reflect[0],3);
+            }}
+            input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);input.release(GbButton::A);
+        }
+        assert_eq!(seen,vec![0,1,2,3]);assert_eq!(b.turn,1);assert_eq!(b.reflect[0],2);
+        assert_eq!(b.phase,DPhase::Choose {slot:0});assert!(b.live_strike.is_none() && b.pending_turn.is_none());
+        for mon in b.player.iter().chain(b.enemy.iter()) {assert_eq!(mon.mon.moves[0].1,34);}
+    }
+
+    #[test]
+    fn absent_selected_target_matches_original_position_fallback() {
+        let dex=Pokedex::load();let mv=dex.move_("SCRATCH").unwrap();let electric=dex.move_("THUNDER_SHOCK").unwrap();
+        let csv=include_str!("../tests/fixtures/double_absent_target_original.csv");let mut rows=0;
+        for line in csv.lines().skip(1) {
+            let v:Vec<usize>=line.split(',').map(|x|x.parse().unwrap()).collect();
+            let (side,slot)=battler_at(v[0]);let (target_side,target)=battler_at(v[1]);
+            let mut b=shared(&dex,[(400,"NONE"),(300,"NONE"),(200,"NONE"),(100,"NONE")]);
+            for id in 0..4 {let (ss,sl)=battler_at(id);let mon=b.battler_mut(ss,sl);let dead=v[2]&(1<<id)!=0;mon.fainted=dead;mon.mon.hp=if dead {0}else{100};}
+            let action=Action {side,slot,move_name:"SCRATCH".into(),target_side,target,is_switch:false,is_item:false,item:None};
+            let calls=b.rng.calls();assert_eq!(b.pick_target(&action,mv),Some(battler_at(v[3])),"original row {line}");assert_eq!(b.rng.calls(),calls);
+            // Replacement is after redirect checks in the original function.
+            if target_side==side && v[2]&(1<<v[1])!=0 {
+                let opposite=side.other();b.followme[side_index(opposite)]=Some(slot^1);
+                b.battler_mut(opposite,slot^1).mon.ability=Some("LIGHTNING_ROD".into());
+                assert_eq!(b.pick_target(&action,electric),Some(battler_at(v[3])),"no new redirection for {line}");assert_eq!(b.rng.calls(),calls);
+            }
+            rows+=1;
+        }
+        assert_eq!(rows,72);
+    }
+
+    #[test]
+    fn live_double_absent_ally_retargets_and_writes_damage_on_opposite_flank() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for actor in 0..4 {for opposite_absent in [false,true] {
+            let (side,slot)=battler_at(actor);let foe=side.other();let target=if opposite_absent {slot^1}else{slot};
+            let mut b=shared(&dex,[(400,"NONE"),(300,"NONE"),(200,"NONE"),(100,"NONE")]);
+            b.messages.clear();b.phase=DPhase::Resolve;
+            for mon in b.player.iter_mut().chain(b.enemy.iter_mut()) {mon.mon.max_hp=500;mon.mon.hp=500;}
+            {let ally=b.battler_mut(side,slot^1);ally.mon.hp=0;ally.fainted=true;}
+            if opposite_absent {let mon=b.battler_mut(foe,slot);mon.mon.hp=0;mon.fainted=true;}
+            b.battler_mut(side,slot).mon.moves=vec![("SCRATCH".into(),35)];b.battler_mut(side,slot).stages.accuracy=6;
+            let action=Action {side,slot,move_name:"SCRATCH".into(),target_side:side,target:slot^1,is_switch:false,is_item:false,item:None};
+            b.execute_action(&dex,&chart,&action);
+            let page=b.live_strike.as_ref().expect("absent ally does not cancel the attack");
+            let hit=page.matched.as_ref().unwrap();assert_eq!((hit.foe_side,hit.target_slot),(foe,target));
+            assert_eq!(b.battler(foe,target).mon.hp,500,"prepare must not write HP early");
+            let mut input=InputState::new();let mut saw_data=false;
+            for _ in 0..2000 {
+                if b.live_strike.as_ref().is_some_and(|p|p.phase==DoubleStrikePhase::DataHp) {saw_data=true;assert_eq!(b.battler(foe,target).mon.hp,500);}
+                if b.live_strike.as_ref().is_some_and(|p|p.phase==DoubleStrikePhase::AfterHit) {break;}
+                input.begin_frame();b.update_ui(&dex,&chart,&input);
+            }
+            assert!(saw_data);assert!(b.battler(foe,target).mon.hp<500);assert_eq!(b.battler(side,slot).mon.hp,500);assert_eq!(b.battler(side,slot^1).mon.hp,0);
+            if !opposite_absent {assert_eq!(b.battler(foe,target^1).mon.hp,500);}
+        }}
+    }
+
+    #[test]
+    fn queued_ally_attack_survives_an_earlier_enemy_knockout_in_the_full_turn() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for actor in 0..2 {for right_absent in [false,true] {
+            let mut b=shared(&dex,[(if actor==0 {300}else{100},"NONE"),(400,"NONE"),(if actor==1 {300}else{100},"NONE"),(200,"NONE")]);
+            settle_intro(&mut b,&dex,&chart);
+            for mon in b.player.iter_mut().chain(b.enemy.iter_mut()) {mon.mon.max_hp=500;mon.mon.hp=500;}
+            let ally=actor^1;b.player[ally].mon.hp=1;
+            b.player[actor].mon.moves=vec![("SCRATCH".into(),35)];b.player[actor].stages.accuracy=6;
+            b.player[ally].mon.moves=vec![("SPLASH".into(),40)];
+            b.enemy[0].mon.moves=vec![("SEISMIC_TOSS".into(),20)];b.enemy[0].stages.accuracy=6;
+            b.enemy[1].mon.moves=vec![("SPLASH".into(),40)];
+            if right_absent {b.enemy[1].mon.hp=0;b.enemy[1].fainted=true;}
+            // A valid native seed whose first AI target draw selects the
+            // partner; the turn-start draw comes before that AI draw.
+            let seed=(0..65536).find(|&seed| {let mut rng=EncounterRng::from_native_state(seed);rng.next(65536);rng.next(2) as usize==ally}).unwrap();
+            b.rng=EncounterRng::from_native_state(seed);
+            let mut input=InputState::new();
+            for slot in 0..2 {
+                assert_eq!(b.phase,DPhase::Choose {slot});assert!(b.action_list);
+                for _ in 0..2 {input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);input.release(GbButton::A);}
+                if slot==actor {
+                    assert!(b.picking_target);
+                    input.begin_frame();input.press(GbButton::Right);b.update_ui(&dex,&chart,&input);input.release(GbButton::Right);
+                    assert_eq!(b.target_pick(),(Side::Player,ally));assert_eq!(b.player[ally].mon.hp,1,"partner is still alive when selected");
+                    input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);input.release(GbButton::A);
+                }
+            }
+            assert_eq!(b.phase,DPhase::Resolve);
+            let expected=if actor==1 && !right_absent {1}else{0};let mut knockout=false;let mut retarget=false;let mut write=false;
+            for _ in 0..8000 {
+                if b.turn==1 && b.pending_turn.is_none() {break;}
+                if let Some(page)=&b.live_strike {
+                    if let Some(hit)=&page.prepared {
+                        if hit.action.side==Side::Enemy && hit.action.slot==0 && page.phase==DoubleStrikePhase::DataHp {
+                            assert_eq!((hit.foe_side,hit.target_slot),(Side::Player,ally));assert_eq!(b.player[ally].mon.hp,1);knockout=true;
+                        }
+                        if hit.action.side==Side::Player && hit.action.slot==actor {
+                            assert!(knockout);assert_eq!(b.player[ally].mon.hp,0);assert!(b.player[ally].fainted);
+                            assert_eq!((hit.foe_side,hit.target_slot),(Side::Enemy,expected));retarget=true;
+                            if page.phase==DoubleStrikePhase::DataHp {assert_eq!(b.enemy[expected].mon.hp,500);write=true;}
+                        }
+                    }
+                }
+                input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);input.release(GbButton::A);
+            }
+            assert_eq!(b.turn,1);assert!(b.pending_turn.is_none());assert!(knockout && retarget && write);
+            assert_eq!(b.player[ally].mon.hp,0);assert_eq!(b.player[actor].mon.hp,500);assert!(b.enemy[expected].mon.hp<500);
+            assert_eq!(b.player[actor].mon.moves[0].1,34,"retargeted move spends PP once");assert_eq!(b.enemy[0].mon.moves[0].1,19);
+            if !right_absent {assert_eq!(b.enemy[expected^1].mon.hp,500);}
+        }}
+    }
+
+    fn required_summary_wait(b:&mut DoubleBattle,dex:&Pokedex,chart:&TypeChart) {
+        for _ in 0..1000 {if b.required_summary_flow.is_none() {return;}b.update_ui(dex,chart,&InputState::new());}
+        panic!("summary callback flow did not finish");
+    }
+
+    fn required_tap(b:&mut DoubleBattle,dex:&Pokedex,chart:&TypeChart,button:GbButton) {
+        let mut input=InputState::new();input.begin_frame();input.press(button);b.update_ui(dex,chart,&input);
+    }
+
+    fn required_summary_tasks_wait(b:&mut DoubleBattle,dex:&Pokedex,chart:&TypeChart) {
+        for _ in 0..1000 {
+            let tasks_busy=b.required_summary.as_ref().is_some_and(|menu|
+                menu.summary_flip.is_some() || menu.summary_details_transition.is_some()
+                || menu.summary_move_refresh != 0);
+            if b.required_summary_flow.is_none() && !tasks_busy {return;}
+            b.update_ui(dex,chart,&InputState::new());
+        }
+        panic!("summary page tasks did not finish");
+    }
+
+    #[test]
+    fn required_double_party_cannot_cancel_or_select_invalid_rows_and_uses_chosen_bench() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=shared(&dex,[(400,"NONE"),(300,"NONE"),(200,"NONE"),(100,"NONE")]);
+        settle_intro(&mut b,&dex,&chart);
+        for name in ["RATTATA","PIDGEY","MAGIKARP"] {b.player_party.push(Mon::new(&dex,name,20,&["TACKLE"]));}
+        b.player_party[2].is_egg=true;b.player[0].mon.hp=0;b.player[0].fainted=true;b.store_battler(0);
+        b.player[1].mon.hp=17;
+        b.messages.clear();b.phase=DPhase::Resolve;b.replace_fainted(&dex);
+        assert_eq!(b.slot_party_index[0],0,"never automatically takes the first bench");b.continue_messages();
+        assert_eq!(b.forced_replacement_slot,Some(0));assert!(b.bench_picking);
+        assert_eq!(b.player_party[1].hp,17,"required screen synchronizes committed live HP");
+        let turn=b.turn;let rng=b.rng.calls();let mut input=InputState::new();
+        for button in [GbButton::B,GbButton::A] {
+            b.cursor=BENCH_CANCEL;input.begin_frame();input.press(button);b.update_ui(&dex,&chart,&input);input.release(button);
+            assert!(b.bench_picking);assert_eq!(b.forced_replacement_slot,Some(0));
+        }
+        for (cursor,msg) in [(0,"no energy"),(1,"already")] {
+            b.cursor=cursor;input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);input.release(GbButton::A);
+            assert!(b.required_action_cursor.is_some());required_tap(&mut b,&dex,&chart,GbButton::A);
+            assert!(b.bench_msg.as_ref().unwrap().contains(msg));assert_eq!(b.slot_party_index[0],0);required_tap(&mut b,&dex,&chart,GbButton::B);
+        }
+        b.cursor=2;required_tap(&mut b,&dex,&chart,GbButton::A);assert_eq!(b.required_action_rows(),&["SUMMARY","CANCEL"]);required_tap(&mut b,&dex,&chart,GbButton::B);
+        b.cursor=4;let chosen=b.bench_order()[4];assert_eq!(chosen,4);
+        input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);
+        required_tap(&mut b,&dex,&chart,GbButton::A);
+        assert_eq!(b.slot_party_index[0],4);assert_eq!(b.player[0].mon.species,"MAGIKARP");assert!(b.forced_replacement_slot.is_none());
+        assert!(!b.bench_picking);assert_eq!(b.turn,turn);assert_eq!(b.rng.calls(),rng);
+        assert!(b.pending.iter().all(Option::is_none));assert!(b.player[0].truant_late_entry);
+    }
+
+    #[test]
+    fn required_double_party_orders_two_slots_and_reopens_after_spikes_faint() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=shared(&dex,[(400,"NONE"),(300,"NONE"),(200,"NONE"),(100,"NONE")]);settle_intro(&mut b,&dex,&chart);
+        for hp in [1,100,100] {let mut mon=Mon::new(&dex,"RATTATA",20,&["TACKLE"]);mon.max_hp=100;mon.hp=hp;b.player_party.push(mon);}
+        b.spikes[0]=3;
+        for slot in 0..2 {b.player[slot].mon.hp=0;b.player[slot].fainted=true;b.store_battler(slot);}
+        b.messages.clear();b.phase=DPhase::Resolve;b.replace_fainted(&dex);b.continue_messages();assert_eq!(b.forced_replacement_slot,Some(0));
+        let mut input=InputState::new();
+        b.cursor=2;input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);input.release(GbButton::A);required_tap(&mut b,&dex,&chart,GbButton::A);
+        assert_eq!(b.slot_party_index[0],2);assert_eq!(b.player_party[2].hp,0);assert!(b.player[0].fainted);assert!(b.forced_replacement_slot.is_none());
+        for _ in 0..100 {if b.forced_replacement_slot.is_some(){break;}b.page();}
+        assert_eq!(b.forced_replacement_slot,Some(0),"entry death asks again instead of walking the bench automatically");
+        b.cursor=b.bench_order().iter().position(|&i|i==4).unwrap();input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);input.release(GbButton::A);required_tap(&mut b,&dex,&chart,GbButton::A);
+        assert_eq!(b.slot_party_index[0],4);assert_eq!(b.player[0].mon.hp,75);
+        for _ in 0..100 {if b.forced_replacement_slot.is_some(){break;}b.page();}
+        assert_eq!(b.forced_replacement_slot,Some(1));
+        b.cursor=0;input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);input.release(GbButton::A);required_tap(&mut b,&dex,&chart,GbButton::A);assert!(b.bench_msg.as_ref().unwrap().contains("already"));required_tap(&mut b,&dex,&chart,GbButton::B);
+        b.cursor=b.bench_order().iter().position(|&i|i==3).unwrap();input.begin_frame();input.press(GbButton::A);b.update_ui(&dex,&chart,&input);input.release(GbButton::A);required_tap(&mut b,&dex,&chart,GbButton::A);
+        assert_eq!(b.slot_party_index,[4,3]);assert_eq!(b.player[1].mon.hp,75);
+        for _ in 0..100 {if b.phase==(DPhase::Choose {slot:0}){break;}b.page();}
+        assert_eq!(b.phase,DPhase::Choose {slot:0});assert!(b.pending_replacements.iter().all(|p|!*p));
+    }
+
+    #[test]
+    fn required_double_party_summary_returns_to_last_viewed_actions_and_never_swaps_moves() {
+        let dex=Pokedex::load();let chart=TypeChart::load();let mut b=shared(&dex,[(400,"NONE"),(300,"NONE"),(200,"NONE"),(100,"NONE")]);settle_intro(&mut b,&dex,&chart);
+        for name in ["RATTATA","PIDGEY"] {b.player_party.push(Mon::new(&dex,name,20,&["TACKLE","GROWL"]));}
+        b.player[0].mon.hp=0;b.player[0].fainted=true;b.store_battler(0);b.messages.clear();b.phase=DPhase::Resolve;b.replace_fainted(&dex);b.continue_messages();b.take_sfx_requests();
+        required_tap(&mut b,&dex,&chart,GbButton::B);assert_eq!(b.take_sfx_requests(),vec![crate::sfx::SfxRequest::se(firered_data::sfx::SE_FAILURE)]);
+        b.cursor=2;required_tap(&mut b,&dex,&chart,GbButton::A);assert_eq!(b.slot_party_index[0],0);assert_eq!(b.required_action_cursor,Some(0));
+        if let Ok(path)=std::env::var("FRLG_DOUBLE_PARTY_ACTION_SHOTS") {let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);b.draw(&mut fb);fb.save_png(&std::path::Path::new(&path).join("send-out-popup.png")).unwrap();}
+        required_tap(&mut b,&dex,&chart,GbButton::Down);required_tap(&mut b,&dex,&chart,GbButton::A);assert!(b.required_summary.is_some());required_summary_wait(&mut b,&dex,&chart);
+        required_tap(&mut b,&dex,&chart,GbButton::Down);required_summary_wait(&mut b,&dex,&chart);assert_eq!(b.required_summary.as_ref().unwrap().party_cursor,3);
+        for _ in 0..2 {required_tap(&mut b,&dex,&chart,GbButton::Right);required_summary_tasks_wait(&mut b,&dex,&chart);}
+        assert_eq!(b.required_summary.as_ref().unwrap().summary_page,crate::summary::Page::Moves);
+        required_tap(&mut b,&dex,&chart,GbButton::A);assert_eq!(b.required_summary.as_ref().unwrap().summary_page,crate::summary::Page::MovesInfo);
+        required_summary_tasks_wait(&mut b,&dex,&chart);
+        let moves=b.player_party[3].moves.clone();let rng=b.rng.calls();let turn=b.turn;b.take_sfx_requests();
+        required_tap(&mut b,&dex,&chart,GbButton::A);assert_eq!(b.take_sfx_requests(),vec![crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT)]);
+        required_tap(&mut b,&dex,&chart,GbButton::Down);assert_eq!(b.take_sfx_requests(),vec![crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT)]);
+        required_summary_tasks_wait(&mut b,&dex,&chart);assert_eq!(b.required_summary.as_ref().unwrap().summary_cursor_row,1);
+        required_tap(&mut b,&dex,&chart,GbButton::A);assert_eq!(b.take_sfx_requests(),vec![crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT)]);
+        assert_eq!(b.player_party[3].moves,moves);assert!(b.required_summary.as_ref().unwrap().summary_swap.is_none());assert_eq!(b.rng.calls(),rng);assert_eq!(b.turn,turn);
+        if let Ok(path)=std::env::var("FRLG_DOUBLE_PARTY_ACTION_SHOTS") {let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);b.draw(&mut fb);fb.save_png(&std::path::Path::new(&path).join("battle-move-detail.png")).unwrap();}
+        b.take_sfx_requests();required_tap(&mut b,&dex,&chart,GbButton::B);assert!(b.take_sfx_requests().is_empty());assert_eq!(b.required_summary.as_ref().unwrap().summary_page,crate::summary::Page::Moves);
+        required_summary_tasks_wait(&mut b,&dex,&chart);
+        required_tap(&mut b,&dex,&chart,GbButton::B);assert!(b.take_sfx_requests().is_empty());required_summary_wait(&mut b,&dex,&chart);assert!(b.required_summary.is_none());assert_eq!(b.cursor,3);assert_eq!(b.required_action_cursor,Some(0));
+        required_tap(&mut b,&dex,&chart,GbButton::B);assert_eq!(b.required_action_cursor,None);assert_eq!(b.forced_replacement_slot,Some(0));
+    }
+
+    #[test]
+    fn required_summary_fades_gate_inputs_and_cry_after_completion_for_normal_weak_and_egg() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        for (hp,status,egg,mode) in [(53,StatusCondition::None,false,Some(firered_data::cries::CryMode::Normal)),(52,StatusCondition::None,false,Some(firered_data::cries::CryMode::Weak)),(100,StatusCondition::Poison,false,Some(firered_data::cries::CryMode::Weak)),(100,StatusCondition::None,true,None)] {
+            let mut b=shared(&dex,[(400,"NONE"),(300,"NONE"),(200,"NONE"),(100,"NONE")]);settle_intro(&mut b,&dex,&chart);
+            let mut mon=Mon::new(&dex,"RATTATA",20,&["TACKLE"]);mon.hp=hp;mon.max_hp=100;mon.status=Some(status);mon.is_egg=egg;b.player_party.push(mon);
+            if egg {b.player_party.push(Mon::new(&dex,"PIDGEY",20,&["TACKLE"]));}
+            b.player[0].mon.hp=0;b.player[0].fainted=true;b.store_battler(0);b.messages.clear();b.phase=DPhase::Resolve;b.replace_fainted(&dex);b.continue_messages();b.cursor=2;
+            required_tap(&mut b,&dex,&chart,GbButton::A);if !egg {required_tap(&mut b,&dex,&chart,GbButton::Down);}b.take_sfx_requests();
+            required_tap(&mut b,&dex,&chart,GbButton::A);b.take_sfx_requests();
+            let mut setup=0;let mut cry=Vec::new();let mut mixed_party=false;let mut mixed_summary=false;
+            for frame in 0..500 {
+                if b.required_summary_flow.is_none() {break;}
+                if matches!(b.required_summary_flow,Some(RequiredSummaryFlow::Setup(_))) {setup+=1;}
+                if let Some(fade)=&b.required_summary_fade {
+                    if fade.bg_coeff()!=fade.obj_coeff() {match b.required_summary_flow {Some(RequiredSummaryFlow::PartyOut)=>mixed_party=true,Some(RequiredSummaryFlow::WaitCry)=>mixed_summary=true,_=>{}}}
+                }
+                if hp==53 && !egg {
+                    let name=match (b.required_summary_flow,b.required_summary_fade.as_ref().map(|f|(f.bg_coeff(),f.obj_coeff()))) {
+                        (Some(RequiredSummaryFlow::PartyOut),Some((8,4)))=>Some("party-out-mixed.png"),
+                        (Some(RequiredSummaryFlow::Setup(crate::summary_transition::SummarySetup {step:3,..})),_)=>Some("summary-loader-black.png"),
+                        (Some(RequiredSummaryFlow::WaitCry),Some((8,10)))=>Some("summary-in-mixed.png"),_=>None,
+                    };
+                    if let (Some(name),Ok(path))=(name,std::env::var("FRLG_DOUBLE_PARTY_ACTION_SHOTS")) {let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);b.draw(&mut fb);fb.save_png(&std::path::Path::new(&path).join(name)).unwrap();}
+                }
+                let mut input=InputState::new();input.begin_frame();input.press(GbButton::A);input.press(GbButton::Right);b.update_ui(&dex,&chart,&input);
+                assert_eq!(b.required_summary.as_ref().unwrap().summary_page,crate::summary::Page::Info,"locked frame {frame}");assert_eq!(b.required_summary.as_ref().unwrap().party_cursor,2);
+                let sounds=b.take_sfx_requests();if !sounds.is_empty() {assert!(b.required_summary_flow.is_none(),"cry occurs after inactive palette callback");cry.extend(sounds);}
+            }
+            assert!(b.required_summary_flow.is_none());assert_eq!(setup,if egg {33}else{36});assert!(mixed_party && mixed_summary);
+            let expected:Vec<_>=mode.into_iter().map(|mode|crate::sfx::SfxRequest::cry(cry_id("RATTATA"),mode,0)).collect();assert_eq!(cry,expected);
+            required_tap(&mut b,&dex,&chart,GbButton::B);assert!(matches!(b.required_summary_flow,Some(RequiredSummaryFlow::ExitStart)));assert!(b.required_summary.is_some());
+            for _ in 0..500 {
+                if b.required_summary_flow.is_none() {break;}
+                if hp==53 && !egg {
+                    let name=match (b.required_summary_flow,b.required_summary_fade.as_ref().map(|f|(f.bg_coeff(),f.obj_coeff()))) {
+                        (Some(RequiredSummaryFlow::ExitFade),Some((8,6)))=>Some("summary-out-mixed.png"),
+                        (Some(RequiredSummaryFlow::PartyIn),Some((8,12)))=>Some("party-in-mixed.png"),_=>None,
+                    };
+                    if let (Some(name),Ok(path))=(name,std::env::var("FRLG_DOUBLE_PARTY_ACTION_SHOTS")) {let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);b.draw(&mut fb);fb.save_png(&std::path::Path::new(&path).join(name)).unwrap();}
+                }
+                let creating_party=matches!(b.required_summary_flow,Some(RequiredSummaryFlow::PartyLoad));
+                b.update_ui(&dex,&chart,&InputState::new());
+                if creating_party {assert_eq!(b.bench_t,0,"InitPartyMenu recreated icon counters");}
+            }
+            assert!(b.required_summary.is_none());assert_eq!(b.required_action_cursor,Some(0));assert_eq!(b.forced_replacement_slot,Some(0));assert_eq!(b.slot_party_index[0],0);assert_eq!(b.take_sfx_requests(),vec![crate::sfx::SfxRequest::stop_cry_and_clear(true)]);
+        }
+    }
+
+    #[test]
+    fn required_summary_exit_queues_cry_cleanup_only_at_destroy_resources_callback() {
+        let dex=Pokedex::load();let chart=TypeChart::load();let mut b=shared(&dex,[(400,"NONE"),(300,"NONE"),(200,"NONE"),(100,"NONE")]);settle_intro(&mut b,&dex,&chart);
+        b.player_party.push(Mon::new(&dex,"CHARIZARD",20,&["SCRATCH"]));b.player[0].mon.hp=0;b.player[0].fainted=true;b.store_battler(0);b.messages.clear();b.phase=DPhase::Resolve;b.replace_fainted(&dex);b.continue_messages();b.cursor=2;
+        required_tap(&mut b,&dex,&chart,GbButton::A);required_tap(&mut b,&dex,&chart,GbButton::Down);required_tap(&mut b,&dex,&chart,GbButton::A);required_summary_wait(&mut b,&dex,&chart);b.take_sfx_requests();
+        required_tap(&mut b,&dex,&chart,GbButton::B);assert!(b.take_sfx_requests().is_empty());let mut cleanup=0;
+        for _ in 0..500 {
+            if b.required_summary_flow.is_none() {break;}
+            let destroy=matches!(b.required_summary_flow,Some(RequiredSummaryFlow::ExitFade)) && b.required_summary_fade.as_ref().is_some_and(|f|!f.active());
+            b.update_ui(&dex,&chart,&InputState::new());let requests=b.take_sfx_requests();
+            if destroy {assert_eq!(requests,vec![crate::sfx::SfxRequest::stop_cry_and_clear(true)]);cleanup+=1;}else{assert!(requests.is_empty());}
+        }
+        assert_eq!(cleanup,1);assert!(b.required_summary.is_none());assert_eq!(b.required_action_cursor,Some(0));assert_eq!(b.slot_party_index[0],0);
+    }
+
+    #[test]
+    fn required_summary_member_switch_stops_then_buffers_then_cries_without_accepting_input() {
+        let dex=Pokedex::load();let chart=TypeChart::load();let mut b=shared(&dex,[(400,"NONE"),(300,"NONE"),(200,"NONE"),(100,"NONE")]);settle_intro(&mut b,&dex,&chart);
+        for (name,hp,egg) in [("RATTATA",50,false),("PIDGEY",1,false),("TOGEPI",50,true)] {let mut m=Mon::new(&dex,name,20,&["TACKLE"]);m.hp=hp;m.is_egg=egg;b.player_party.push(m);}
+        b.player[0].mon.hp=0;b.player[0].fainted=true;b.store_battler(0);b.messages.clear();b.phase=DPhase::Resolve;b.replace_fainted(&dex);b.continue_messages();b.cursor=2;
+        required_tap(&mut b,&dex,&chart,GbButton::A);required_tap(&mut b,&dex,&chart,GbButton::Down);required_tap(&mut b,&dex,&chart,GbButton::A);required_summary_wait(&mut b,&dex,&chart);b.take_sfx_requests();let rng=b.rng.calls();let turn=b.turn;
+        for (target,name,cry) in [(3,"PIDGEY",Some(firered_data::cries::CryMode::Weak)),(4,"TOGEPI",None)] {
+            let old=b.required_summary.as_ref().unwrap().party_cursor;required_tap(&mut b,&dex,&chart,GbButton::Down);
+            assert_eq!(b.take_sfx_requests(),vec![crate::sfx::SfxRequest::stop_cry_and_clear(false)],"case0 runs in newly inserted task this frame, no SE_SELECT");
+            assert_eq!(b.required_summary.as_ref().unwrap().party_cursor,old);let mut recreate=0;let mut done=false;
+            for _ in 0..20 {
+                let Some(RequiredSummaryFlow::Member {task,..})=b.required_summary_flow else {done=true;break;};let before=task.step;
+                if target==3 {if let Ok(path)=std::env::var("FRLG_DOUBLE_PARTY_ACTION_SHOTS") {let shot=match before {2=>Some("member-old-text.png"),4=>Some("member-buffered-old-text.png"),11=>Some("member-new-text.png"),12=>Some("member-new-picture.png"),_=>None};if let Some(shot)=shot {let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);b.draw(&mut fb);fb.save_png(&std::path::Path::new(&path).join(shot)).unwrap();}}}
+                let mut input=InputState::new();input.begin_frame();input.press(GbButton::B);input.press(GbButton::Down);b.update_ui(&dex,&chart,&input);
+                assert_eq!(b.required_summary.as_ref().unwrap().summary_page,crate::summary::Page::Info);
+                let requests=b.take_sfx_requests();if before==11 {let expected:Vec<_>=cry.into_iter().map(|mode|crate::sfx::SfxRequest::cry(cry_id(name),mode,0)).collect();assert_eq!(requests,expected);recreate+=1;} else {assert!(requests.is_empty());}
+                assert_eq!(b.required_summary.as_ref().unwrap().party_cursor,if before<2 {old}else{target});
+            }
+            assert!(done);assert_eq!(recreate,1);assert_eq!(b.rng.calls(),rng);assert_eq!(b.turn,turn);assert_eq!(b.forced_replacement_slot,Some(0));
+        }
+        required_tap(&mut b,&dex,&chart,GbButton::Right);assert_eq!(b.required_summary.as_ref().unwrap().summary_page,crate::summary::Page::Info,"egg only Info");
+        required_tap(&mut b,&dex,&chart,GbButton::B);required_summary_wait(&mut b,&dex,&chart);assert_eq!(b.cursor,4);assert_eq!(b.required_action_rows(),&["SUMMARY","CANCEL"]);
+    }
+
+    #[test]
+    fn live_double_strike_same_side_target_keeps_the_actual_native_role() {
+        let dex=Pokedex::load();let chart=TypeChart::load();
+        let mut b=shared(&dex,[(400,"NONE"),(300,"NONE"),(200,"NONE"),(100,"NONE")]);
+        b.messages.clear();b.phase=DPhase::Resolve;
+        let action=Action {side:Side::Player,slot:0,move_name:"SCRATCH".into(),target_side:Side::Player,target:1,is_switch:false,is_item:false,item:None};
+        b.player[0].mon.moves=vec![("SCRATCH".into(),35)];b.player[0].stages.accuracy=6;
+        let hp=b.player[1].mon.hp;
+        b.execute_action(&dex,&chart,&action);
+        let page=b.live_strike.as_ref().unwrap();let anim=page.anim.as_ref().unwrap();
+        assert_eq!(b.player[1].mon.hp,hp);
+        assert_eq!((anim.anchor(0).x,anim.anchor(0).y),(32,80));
+        assert_eq!((anim.anchor(1).x,anim.anchor(1).y),(90,88));
+        assert_eq!(page.matched.as_ref().unwrap().foe_side,Side::Player);
+        let mut input=InputState::new();
+        for _ in 0..2000 {if b.live_strike.as_ref().is_some_and(|p|p.phase==DoubleStrikePhase::AfterHit) {break;}input.begin_frame();b.update_ui(&dex,&chart,&input);}
+        assert!(b.player[1].mon.hp<hp);
+    }
+
+    #[test]
+    fn double_healthbar_uses_native_integer_and_q8_steps_before_terminal_callback() {
+        let mut bar=DoubleHpBar::new(24,20,10);
+        for frame in 1..=20 {assert!(!bar.tick());assert_eq!(bar.shown,20-frame/2);assert_eq!(bar.pixels(),40-frame);}
+        assert!(bar.tick());
+        let mut bar=DoubleHpBar::new(100,90,85);
+        for hp in (85..90).rev() {assert!(!bar.tick());assert_eq!(bar.shown,hp);assert_eq!(bar.pixels(),hp*48/100);}
+        assert!(bar.tick());
+        let mut growing=DoubleHpBar::new(24,10,20);
+        for frame in 1..=20 {assert!(!growing.tick());assert_eq!(growing.shown,10+frame/2);}
+        assert!(growing.tick());
+        let bar=DoubleHpBar::new(1000,1,1);assert_eq!(bar.pixels(),1,"nonzero endpoint has a one-pixel floor");
+    }
+
+    #[test]
+    fn double_focus_and_second_intimidate_target_bind_actual_flank_anchors() {
+        let dex=Pokedex::load();
+        for side in [Side::Player,Side::Enemy] {for slot in 0..2 {
+            let mut b=shared(&dex,[(400,"NONE"),(300,"NONE"),(200,"NONE"),(100,"NONE")]);
+            b.phase=DPhase::Resolve;b.messages=vec!["Focus setup".into()];b.focus_events=vec![(0,side,slot)];
+            assert!(b.start_front_focus_event());
+            let anim=&b.focus_page.as_ref().unwrap().anim;
+            let player=if slot==0 {(32,80)} else {(90,88)};
+            let enemy=if slot==0 {(200,40)} else {(152,32)};
+            assert_eq!((anim.battlers[slot*2].x,anim.battlers[slot*2].y),player);
+            assert_eq!((anim.battlers[slot*2+1].x,anim.battlers[slot*2+1].y),enemy);
+        }}
+        let mut b=shared(&dex,[(400,"INTIMIDATE"),(300,"NONE"),(200,"NONE"),(100,"NONE")]);
+        b.messages.clear();b.entry_abilities_pending=false;b.phase=DPhase::Entry;
+        b.initial_entry_events=vec![InitialEntryEvent::Intimidate(0,1)];b.advance_initial_entry(&dex);
+        let page=b.initial_entry_page.as_ref().unwrap();assert_eq!(page.slot,1);assert_eq!(page.side,Side::Enemy);
+        let anim=page.anim.as_ref().unwrap();assert_eq!((anim.battlers[3].x,anim.battlers[3].y),(152,32));
+    }
+
+}
+
+#[cfg(test)]
+mod status_hp_label_tests {
+    use super::*;
+    #[test]
+    fn doubles_all_four_status_labels_replace_hp_and_cure_restores_frame() {
+        let d=Pokedex::load();let mons:Vec<_>=["CHARIZARD","ODDISH","PIDGEY","RATTATA"].into_iter().map(|s|Mon::new(&d,s,30,&["SPLASH"])).collect();
+        let mut b=DoubleBattle::new_trainer(&d,&mons[..2],"YOUNG_COUPLE_GIA_JES","GIA & JES",20,mons[2..].to_vec(),7);
+        let chart=TypeChart::load();for _ in 0..3000 {if matches!(b.phase,DPhase::Choose {..}) {break;}let mut i=InputState::new();i.press(GbButton::A);b.update_ui(&d,&chart,&i);}
+        assert!(matches!(b.phase,DPhase::Choose {..}));
+        fn render(b:&DoubleBattle,name:&str)->FrameBuffer {
+            let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);b.draw(&mut fb);
+            if let Ok(dir)=std::env::var("FIRERED_STATUS_LABEL_FRAMES") {let path=std::path::Path::new(&dir);std::fs::create_dir_all(path).unwrap();fb.save_png(&path.join(format!("{name}.png"))).unwrap();}fb
+        }
+        let clear=render(&b,"double-clear");for s in 0..2 {b.player[s].status=StatusCondition::Poison;b.enemy[s].status=StatusCondition::Poison;}let poisoned=render(&b,"double-poisoned");
+        let border=firered_data::battle_bg::element("hp_bar_left_border").unwrap();let tile=border.tile(0);
+        for (side,slot) in [(Side::Player,0),(Side::Player,1),(Side::Enemy,0),(Side::Enemy,1)] {
+            let center=firered_data::battle_bg::HEALTHBOX_CENTERS_DOUBLES[slot*2+usize::from(side==Side::Enemy)];
+            let (ox,oy)=firered_data::battle_bg::healthbox_origin(center);let x=ox+b.box_slide_dx(battler_index(side,slot),side==Side::Enemy)+if side==Side::Player {40}else {32};let y=oy+16+if side==Side::Player && b.bouncing_slot()==Some(slot) {b.bounce_off(false)}else {0};
+            for py in 0..8 {for px in 0..8 {let k=(py*8+px)*4;if tile[k+3]!=0 {assert_eq!(poisoned.get_pixel((x+px as i32) as u32,(y+py as i32) as u32),Some(Rgba::new(tile[k],tile[k+1],tile[k+2],tile[k+3])),"four-battler left border {side:?} slot{slot}");}}}
+        }
+        b.player[0].status=StatusCondition::Sleep(3);b.player[1].status=StatusCondition::Freeze;b.enemy[0].status=StatusCondition::Burn;b.enemy[1].status=StatusCondition::Paralysis;render(&b,"double-mixed");
+        for s in 0..2 {b.player[s].status=StatusCondition::None;b.enemy[s].status=StatusCondition::None;}let restored=render(&b,"double-restored");
+        for y in 0..160 {for x in 0..240 {assert_eq!(restored.get_pixel(x,y),clear.get_pixel(x,y),"double cure restores frame pixel{x},{y}");}}
+    }
+}
+
+#[cfg(test)]
+mod double_hp_text_tests {
+    use super::*;
+    fn board()->(Pokedex,TypeChart,DoubleBattle) {
+        let d=Pokedex::load();let c=TypeChart::load();let mons:Vec<_>=["CHARIZARD","ODDISH","PIDGEY","RATTATA"].into_iter().map(|s|Mon::new(&d,s,30,&["SPLASH"])).collect();
+        let mut b=DoubleBattle::new_trainer(&d,&mons[..2],"YOUNG_COUPLE_GIA_JES","GIA & JES",20,mons[2..].to_vec(),7);
+        for _ in 0..3000 {if matches!(b.phase,DPhase::Choose {..}) {break;}let mut i=InputState::new();i.press(GbButton::A);b.update_ui(&d,&c,&i);}
+        assert!(matches!(b.phase,DPhase::Choose {..}));(d,c,b)
+    }
+    fn start(b:&mut DoubleBattle,d:&Pokedex,c:&TypeChart) {let mut i=InputState::new();i.press(GbButton::Start);b.update_ui(d,c,&i);}
+    #[test]
+    fn start_action_menu_toggle_matches_original_and_does_not_spend_a_turn() {
+        let (d,c,mut b)=board();let hp=[b.player[0].mon.hp,b.player[1].mon.hp,b.enemy[0].mon.hp,b.enemy[1].mon.hp];
+        for line in include_str!("../tests/fixtures/double_hp_toggle_original.csv").lines().skip(1) {
+            let v:Vec<u8>=line.split(',').map(|n|n.parse().unwrap()).collect();if v[0]==0 || v[1]==2 {continue;}
+            b.hp_numbers_no_bars=[v[2]&1!=0,v[2]&2!=0];b.box_entry_t=match v[1] {1=>22,3=>BOX_ENTRY_FRAMES,_=>0};b.action_list=true;b.pending_sfx.clear();let rng=(b.rng.state(),b.rng.calls());start(&mut b,&d,&c);
+            assert_eq!(u8::from(b.hp_numbers_no_bars[0])|(u8::from(b.hp_numbers_no_bars[1])<<1),v[3]);
+            assert!(matches!(b.phase,DPhase::Choose {slot:0}));assert!(b.pending.iter().all(Option::is_none));assert!(b.pending_sfx.is_empty());assert_eq!((b.rng.state(),b.rng.calls()),rng);
+            assert_eq!([b.player[0].mon.hp,b.player[1].mon.hp,b.enemy[0].mon.hp,b.enemy[1].mon.hp],hp);
+        }
+        b.box_entry_t=BOX_ENTRY_FRAMES;b.hp_numbers_no_bars=[false;2];b.action_list=false;start(&mut b,&d,&c);assert_eq!(b.hp_numbers_no_bars,[false;2],"move menu START does not toggle");
+        b.action_list=true;let mut i=InputState::new();i.press(GbButton::A);i.press(GbButton::Start);b.update_ui(&d,&c,&i);assert!(!b.action_list);assert_eq!(b.hp_numbers_no_bars,[false;2],"A precedes START");
+    }
+    #[test]
+    fn numeric_mode_uses_original_bold_digits_preserves_status_and_restores_whole_frame() {
+        let (_,_,mut b)=board();b.player[0].status=StatusCondition::Poison;b.player[1].status=StatusCondition::Freeze;
+        fn render(b:&DoubleBattle,name:&str)->FrameBuffer {
+            let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);b.draw(&mut fb);
+            if let Ok(dir)=std::env::var("FIRERED_DOUBLE_HP_FRAMES") {let p=std::path::Path::new(&dir);std::fs::create_dir_all(p).unwrap();fb.save_png(&p.join(format!("{name}.png"))).unwrap();}fb
+        }
+        let bars=render(&b,"bars-with-status");b.hp_numbers_no_bars=[true;2];assert_eq!(b.hp_numbers_no_bars,[true;2]);let numbers=render(&b,"numbers-with-status");
+        // Enemy panels are excluded by the native swap's side guard.
+        for y in 0..60 {for x in 0..128 {assert_eq!(numbers.get_pixel(x,y),bars.get_pixel(x,y),"enemy boxes retain bars");}}
+        // Status tile rows stay to the left of numeric tiles 1..7.
+        for center in [firered_data::battle_bg::HEALTHBOX_CENTERS_DOUBLES[0],firered_data::battle_bg::HEALTHBOX_CENTERS_DOUBLES[2]] {
+            let (x,y)=firered_data::battle_bg::healthbox_origin(center);
+            for py in 0..8 {for px in 0..24 {assert_eq!(numbers.get_pixel((x+16+px) as u32,(y+16+py) as u32),bars.get_pixel((x+16+px) as u32,(y+16+py) as u32));}}
+        }
+        b.hp_numbers_no_bars=[false;2];assert_eq!(b.hp_numbers_no_bars,[false;2]);let restored=render(&b,"bars-restored");
+        for y in 0..160 {for x in 0..240 {assert_eq!(restored.get_pixel(x,y),bars.get_pixel(x,y),"original frame restored after toggle");}}
+    }
+}
+
+#[cfg(test)]
+mod double_hp_numeric_live_tests {
+    use super::*;
+    fn tick(b:&mut DoubleBattle,d:&Pokedex,c:&TypeChart) {let mut i=InputState::new();i.press(GbButton::A);b.update_ui(d,c,&i);}
+    fn until(b:&mut DoubleBattle,d:&Pokedex,c:&TypeChart,phase:DoubleStrikePhase) {
+        for _ in 0..3000 {if b.live_strike.as_ref().is_some_and(|p|p.phase==phase) {return;}tick(b,d,c);}
+        panic!("numeric live phase {phase:?} not reached");
+    }
+    fn board(d:&Pokedex,c:&TypeChart)->DoubleBattle {
+        let mut mons:Vec<_>=[400,200,300,100].into_iter().map(|speed|{let mut m=Mon::new(d,"PORYGON",30,&["SPLASH"]);m.speed=speed;m.ability=None;m}).collect();mons[0].moves=vec![("SEISMIC_TOSS".into(),20)];
+        let mut rng=EncounterRng::from_native_state(1);let mut b=DoubleBattle::new_trainer_shared(d,&mons[..2],"TEST","TEST",0,mons[2..].to_vec(),&mut rng);
+        for _ in 0..3000 {if matches!(b.phase,DPhase::Choose {..}) {break;}tick(&mut b,d,c);}
+        assert!(matches!(b.phase,DPhase::Choose {..}));let mut input=InputState::new();input.press(GbButton::Start);b.update_ui(d,c,&input);assert_eq!(b.hp_numbers_no_bars,[true;2]);b
+    }
+    fn render(b:&DoubleBattle)->FrameBuffer {let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::BLACK);b.draw(&mut fb);fb}
+    fn check_numbers(b:&mut DoubleBattle,slot:usize,shown:u16,name:Option<&str>) {
+        let actual=render(b);let hp=b.player[slot].mon.hp;let page=b.live_strike.take();b.player[slot].mon.hp=shown;let expected=render(b);b.player[slot].mon.hp=hp;b.live_strike=page;
+        let (x,y)=firered_data::battle_bg::healthbox_origin(firered_data::battle_bg::HEALTHBOX_CENTERS_DOUBLES[slot*2]);
+        for py in 0..8 {for px in 0..56 {assert_eq!(actual.get_pixel((x+40+px) as u32,(y+16+py) as u32),expected.get_pixel((x+40+px) as u32,(y+16+py) as u32),"actual numeric controller x{px} y{py} shown{shown}");}}
+        if let (Some(name),Ok(dir))=(name,std::env::var("FIRERED_NUMERIC_LIVE_FRAMES")) {let p=std::path::Path::new(&dir);std::fs::create_dir_all(p).unwrap();actual.save_png(&p.join(format!("{name}.png"))).unwrap();}
+    }
+    fn oracle(case:i32)->Vec<Vec<i32>> {include_str!("../tests/fixtures/double_hp_numeric_live_original.csv").lines().map(|l|l.split(',').map(|n|n.parse().unwrap()).collect::<Vec<_>>()).filter(|v|v[0]==case).collect()}
+    #[test]
+    fn player_numeric_damage_tracks_original_callbacks_while_true_hp_waits_for_datahp() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for (case,max) in [(0,47),(1,180)] {
+            let mut b=board(&d,&c);b.player[1].mon.max_hp=max;b.player[1].mon.hp=max;
+            b.choose_action_at(&d,&c,0,"SEISMIC_TOSS",Side::Player,1);b.choose_action_at(&d,&c,1,"SPLASH",Side::Enemy,0);
+            until(&mut b,&d,&c,DoubleStrikePhase::Healthbar);assert_eq!(b.player[1].mon.hp,max);
+            for v in oracle(case) {
+                tick(&mut b,&d,&c);let bar=b.live_strike.as_ref().unwrap().hp_bar.as_ref().unwrap();
+                assert_eq!(bar.current,v[6]);assert_eq!(i32::from(bar.shown),v[7]);assert_eq!(bar.pixels(),v[8] as u16);assert_eq!(b.player[1].mon.hp,max,"datahp is not early");
+                let capture=if case==1 && v[4]==15 {Some("damage-mid-old-model")}else if case==1 && v[5]==-1 {Some("damage-terminal-before-write")}else {None};check_numbers(&mut b,1,v[7] as u16,capture);
+            }
+            assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::DataHp);tick(&mut b,&d,&c);assert_eq!(b.player[1].mon.hp,max-30);
+            check_numbers(&mut b,1,max-30,if case==1 {Some("damage-after-datahp")}else {None});
+        }
+    }
+    #[test]
+    fn player_numeric_shell_bell_heal_tracks_original_callbacks_and_held_model_endpoint() {
+        let d=Pokedex::load();let c=TypeChart::load();
+        for (case,max,hp) in [(2,47,20),(3,180,100)] {
+            let mut b=board(&d,&c);b.player[0].mon.max_hp=max;b.player[0].mon.hp=hp;b.player[0].mon.held_item=Some("SHELL_BELL".into());b.enemy[0].mon.hp=500;b.enemy[0].mon.max_hp=500;
+            b.choose_action_at(&d,&c,0,"SEISMIC_TOSS",Side::Enemy,0);b.choose_action_at(&d,&c,1,"SPLASH",Side::Enemy,1);
+            until(&mut b,&d,&c,DoubleStrikePhase::PostHpBar);let plan=b.live_strike.as_ref().unwrap().hp_effect.as_ref().unwrap();assert_eq!(plan.actor,0);assert_eq!((plan.start,plan.target),(hp,hp+3));
+            for v in oracle(case) {
+                tick(&mut b,&d,&c);let bar=b.live_strike.as_ref().unwrap().post_hp_bar.as_ref().unwrap();
+                assert_eq!(bar.current,v[6]);assert_eq!(i32::from(bar.shown),v[7]);assert_eq!(b.player[0].mon.hp,hp);
+                let capture=if case==3 && v[4]==1 {Some("heal-mid-old-model")}else if case==3 && v[5]==-1 {Some("heal-terminal-before-write")}else {None};check_numbers(&mut b,0,v[7] as u16,capture);
+            }
+            assert_eq!(b.live_strike.as_ref().unwrap().phase,DoubleStrikePhase::PostHpData);tick(&mut b,&d,&c);assert_eq!(b.player[0].mon.hp,hp+3);
+            check_numbers(&mut b,0,hp+3,if case==3 {Some("heal-after-datahp")}else {None});
+        }
     }
 }

@@ -523,6 +523,7 @@ pub struct Silhouette {
     /// Whether the task sits in `EvoTask_ShrinkOrExpandEvoSprites` (the other
     /// state is `ChooseNext`).
     expanding: bool,
+    cancel_cleanup: bool,
 }
 
 impl Silhouette {
@@ -540,6 +541,7 @@ impl Silhouette {
             post_visible: true,
             first: true,
             expanding: false,
+            cancel_cleanup: false,
         }
     }
 
@@ -562,6 +564,15 @@ impl Silhouette {
             return;
         }
         if self.done {
+            return;
+        }
+        if self.cancel_cleanup || (self.stopped && !self.expanding) {
+            self.done=true;self.pre_visible=true;self.post_visible=false;
+            return;
+        }
+        if self.stopped {
+            // Shrink/expand changes its task function; cleanup runs next frame.
+            self.cancel_cleanup=true;
             return;
         }
         if !self.expanding {
@@ -1066,6 +1077,17 @@ mod tests {
     /// with the old form hidden once the speed reaches 128
     /// (`EvoTask_ChooseNextEvoSpriteAnim` → `PreEvoInvisible_PostEvoVisible_KillTask`).
     #[test]
+    fn cancelled_silhouette_cleanup_respects_the_task_function() {
+        let mut choose=Silhouette::new();choose.update();choose.stopped=true;choose.update();
+        assert!(choose.done && choose.pre_visible && !choose.post_visible);
+        let mut shrink=Silhouette::new();shrink.update();shrink.update();shrink.update();
+        let scales=(shrink.pre_scale,shrink.post_scale);shrink.stopped=true;shrink.update();
+        assert!(!shrink.done,"shrink/expand only schedules the cleanup callback");
+        assert_eq!((shrink.pre_scale,shrink.post_scale),scales);
+        shrink.update();assert!(shrink.done && shrink.pre_visible && !shrink.post_visible);
+    }
+
+    #[test]
     fn silhouette_cycle_ends_on_the_new_form() {
         let mut c = Silhouette::new();
         let mut frames = 0;
@@ -1098,7 +1120,7 @@ mod silhouette_probe {
         let art = icons.front_for("CHARMANDER", 0).expect("charmander front");
         let opaque = art.chunks(4).filter(|p| p[3] != 0).count();
         let mut fb = FrameBuffer::new(RenderConfig::new(240, 160), Rgba::new(0, 0, 0, 255));
-        draw_silhouette(&mut fb, art, 88, 32, 0x100);
+        draw_silhouette(&mut fb, &art, 88, 32, 0x100);
         let white = fb
             .data
             .chunks(4)

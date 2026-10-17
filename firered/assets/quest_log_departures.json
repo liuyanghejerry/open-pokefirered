@@ -1,0 +1,308 @@
+[
+  {
+    "id": 0,
+    "name": "QL_LOCATION_HOME",
+    "inside": "PalletTown_PlayersHouse_1F",
+    "outside": "PalletTown"
+  },
+  {
+    "id": 1,
+    "name": "QL_LOCATION_OAKS_LAB",
+    "inside": "PalletTown_ProfessorOaksLab",
+    "outside": "PalletTown"
+  },
+  {
+    "id": 2,
+    "name": "QL_LOCATION_VIRIDIAN_GYM",
+    "inside": "ViridianCity_Gym",
+    "outside": "ViridianCity"
+  },
+  {
+    "id": 3,
+    "name": "QL_LOCATION_LEAGUE_GATE_1",
+    "inside": "Route22_NorthEntrance",
+    "outside": "Route22"
+  },
+  {
+    "id": 4,
+    "name": "QL_LOCATION_LEAGUE_GATE_2",
+    "inside": "Route22_NorthEntrance",
+    "outside": "Route23"
+  },
+  {
+    "id": 5,
+    "name": "QL_LOCATION_VIRIDIAN_FOREST_1",
+    "inside": "ViridianForest",
+    "outside": "Route2_ViridianForest_SouthEntrance"
+  },
+  {
+    "id": 6,
+    "name": "QL_LOCATION_VIRIDIAN_FOREST_2",
+    "inside": "ViridianForest",
+    "outside": "Route2_ViridianForest_NorthEntrance"
+  },
+  {
+    "id": 7,
+    "name": "QL_LOCATION_PEWTER_MUSEUM",
+    "inside": "PewterCity_Museum_1F",
+    "outside": "PewterCity"
+  },
+  {
+    "id": 8,
+    "name": "QL_LOCATION_PEWTER_GYM",
+    "inside": "PewterCity_Gym",
+    "outside": "PewterCity"
+  },
+  {
+    "id": 9,
+    "name": "QL_LOCATION_MT_MOON_1",
+    "inside": "MtMoon_1F",
+    "outside": "Route4"
+  },
+  {
+    "id": 10,
+    "name": "QL_LOCATION_MT_MOON_2",
+    "inside": "MtMoon_B1F",
+    "outside": "Route4"
+  },
+  {
+    "id": 11,
+    "name": "QL_LOCATION_CERULEAN_GYM",
+    "inside": "CeruleanCity_Gym",
+    "outside": "CeruleanCity"
+  },
+  {
+    "id": 12,
+    "name": "QL_LOCATION_BIKE_SHOP",
+    "inside": "CeruleanCity_BikeShop",
+    "outside": "CeruleanCity"
+  },
+  {
+    "id": 13,
+    "name": "QL_LOCATION_BILLS_HOUSE",
+    "inside": "Route25_SeaCottage",
+    "outside": "Route25"
+  },
+  {
+    "id": 14,
+    "name": "QL_LOCATION_DAY_CARE",
+    "inside": "Route5_PokemonDayCare",
+    "outside": "Route5"
+  },
+  {
+    "id": 15,
+    "name": "QL_LOCATION_UNDERGROUND_PATH_1",
+    "inside": "UndergroundPath_NorthEntrance",
+    "outside": "Route5"
+  },
+  {
+    "id": 16,
+    "name": "QL_LOCATION_UNDERGROUND_PATH_2",
+    "inside": "UndergroundPath_SouthEntrance",
+    "outside": "Route6"
+  },
+  {
+    "id": 17,
+    "name": "QL_LOCATION_PKMN_FAN_CLUB",
+    "inside": "VermilionCity_PokemonFanClub",
+    "outside": "VermilionCity"
+  },
+  {
+    "id": 18,
+    "name": "QL_LOCATION_VERMILION_GYM",
+    "inside": "VermilionCity_Gym",
+    "outside": "VermilionCity"
+  },
+  {
+    "id": 19,
+    "name": "QL_LOCATION_SS_ANNE",
+    "inside": "SSAnne_1F_Corridor",
+    "outside": "VermilionCity"
+  },
+  {
+    "id": 20,
+    "name": "QL_LOCATION_DIGLETTS_CAVE_1",
+    "inside": "DiglettsCave_NorthEntrance",
+    "outside": "Route2"
+  },
+  {
+    "id": 21,
+    "name": "QL_LOCATION_DIGLETTS_CAVE_2",
+    "inside": "DiglettsCave_SouthEntrance",
+    "outside": "Route11"
+  },
+  {
+    "id": 22,
+    "name": "QL_LOCATION_ROCK_TUNNEL_1",
+    "inside": "RockTunnel_1F",
+    "outside": "Route10"
+  },
+  {
+    "id": 23,
+    "name": "QL_LOCATION_ROCK_TUNNEL_2",
+    "inside": "RockTunnel_1F",
+    "outside": "Route10"
+  },
+  {
+    "id": 24,
+    "name": "QL_LOCATION_POWER_PLANT",
+    "inside": "PowerPlant",
+    "outside": "Route10"
+  },
+  {
+    "id": 25,
+    "name": "QL_LOCATION_PKMN_TOWER",
+    "inside": "PokemonTower_1F",
+    "outside": "LavenderTown"
+  },
+  {
+    "id": 26,
+    "name": "QL_LOCATION_VOLUNTEER_HOUSE",
+    "inside": "LavenderTown_VolunteerPokemonHouse",
+    "outside": "LavenderTown"
+  },
+  {
+    "id": 27,
+    "name": "QL_LOCATION_NAME_RATERS_HOUSE",
+    "inside": "LavenderTown_House2",
+    "outside": "LavenderTown"
+  },
+  {
+    "id": 28,
+    "name": "QL_LOCATION_UNDERGROUND_PATH_3",
+    "inside": "UndergroundPath_EastEntrance",
+    "outside": "Route8"
+  },
+  {
+    "id": 29,
+    "name": "QL_LOCATION_UNDERGROUND_PATH_4",
+    "inside": "UndergroundPath_WestEntrance",
+    "outside": "Route7"
+  },
+  {
+    "id": 30,
+    "name": "QL_LOCATION_CELADON_DEPT_STORE",
+    "inside": "CeladonCity_DepartmentStore_1F",
+    "outside": "CeladonCity"
+  },
+  {
+    "id": 31,
+    "name": "QL_LOCATION_CELADON_MANSION",
+    "inside": "CeladonCity_Condominiums_1F",
+    "outside": "CeladonCity"
+  },
+  {
+    "id": 32,
+    "name": "QL_LOCATION_GAME_CORNER",
+    "inside": "CeladonCity_GameCorner",
+    "outside": "CeladonCity"
+  },
+  {
+    "id": 33,
+    "name": "QL_LOCATION_CELADON_GYM",
+    "inside": "CeladonCity_Gym",
+    "outside": "CeladonCity"
+  },
+  {
+    "id": 34,
+    "name": "QL_LOCATION_CELADON_RESTAURANT",
+    "inside": "CeladonCity_Restaurant",
+    "outside": "CeladonCity"
+  },
+  {
+    "id": 35,
+    "name": "QL_LOCATION_ROCKET_HIDEOUT",
+    "inside": "RocketHideout_B1F",
+    "outside": "CeladonCity_GameCorner"
+  },
+  {
+    "id": 36,
+    "name": "QL_LOCATION_SAFARI_ZONE",
+    "inside": "SafariZone_Center",
+    "outside": "FuchsiaCity_SafariZone_Entrance"
+  },
+  {
+    "id": 37,
+    "name": "QL_LOCATION_FUCHSIA_GYM",
+    "inside": "FuchsiaCity_Gym",
+    "outside": "FuchsiaCity"
+  },
+  {
+    "id": 38,
+    "name": "QL_LOCATION_WARDENS_HOME",
+    "inside": "FuchsiaCity_WardensHouse",
+    "outside": "FuchsiaCity"
+  },
+  {
+    "id": 39,
+    "name": "QL_LOCATION_FIGHTING_DOJO",
+    "inside": "SaffronCity_Dojo",
+    "outside": "SaffronCity"
+  },
+  {
+    "id": 40,
+    "name": "QL_LOCATION_SAFFRON_GYM",
+    "inside": "SaffronCity_Gym",
+    "outside": "SaffronCity"
+  },
+  {
+    "id": 41,
+    "name": "QL_LOCATION_SILPH_CO",
+    "inside": "SilphCo_1F",
+    "outside": "SaffronCity"
+  },
+  {
+    "id": 42,
+    "name": "QL_LOCATION_SEAFOAM_ISLANDS_1",
+    "inside": "SeafoamIslands_1F",
+    "outside": "Route20"
+  },
+  {
+    "id": 43,
+    "name": "QL_LOCATION_SEAFOAM_ISLANDS_2",
+    "inside": "SeafoamIslands_1F",
+    "outside": "Route20"
+  },
+  {
+    "id": 44,
+    "name": "QL_LOCATION_PKMN_MANSION",
+    "inside": "PokemonMansion_1F",
+    "outside": "CinnabarIsland"
+  },
+  {
+    "id": 45,
+    "name": "QL_LOCATION_CINNABAR_GYM",
+    "inside": "CinnabarIsland_Gym",
+    "outside": "CinnabarIsland"
+  },
+  {
+    "id": 46,
+    "name": "QL_LOCATION_CINNABAR_LAB",
+    "inside": "CinnabarIsland_PokemonLab_Entrance",
+    "outside": "CinnabarIsland"
+  },
+  {
+    "id": 47,
+    "name": "QL_LOCATION_VICTORY_ROAD_1",
+    "inside": "VictoryRoad_1F",
+    "outside": "Route23"
+  },
+  {
+    "id": 48,
+    "name": "QL_LOCATION_VICTORY_ROAD_2",
+    "inside": "VictoryRoad_2F",
+    "outside": "Route23"
+  },
+  {
+    "id": 49,
+    "name": "QL_LOCATION_PKMN_LEAGUE",
+    "inside": "IndigoPlateau_PokemonCenter_1F",
+    "outside": "IndigoPlateau_Exterior"
+  },
+  {
+    "id": 50,
+    "name": "QL_LOCATION_CERULEAN_CAVE",
+    "inside": "CeruleanCave_1F",
+    "outside": "CeruleanCity"
+  }
+]

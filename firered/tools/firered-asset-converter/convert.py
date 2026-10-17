@@ -280,7 +280,9 @@ def convert_map(ref: Path, out_root: Path, map_name: str, layouts: dict, map_ids
         "battle_scene": map_json.get("battle_scene"),
         "allow_running": map_json.get("allow_running"),
         "allow_cycling": map_json.get("allow_cycling"),
+        "allow_escaping": map_json.get("allow_escaping"),
         "show_map_name": map_json.get("show_map_name"),
+        "floor_number": map_json["floor_number"],
     }
     (dest / "meta.json").write_text(json.dumps(meta, indent=1) + "\n")
 
@@ -328,6 +330,14 @@ def extract_npc_sprites(ref: Path, out_root: Path, metas: list[dict], map_ids: d
         ev = json.loads((out_root / "maps" / meta["map_name"] / "events.json").read_text())
         for o in ev["objects"]:
             gfx_ids.add(o["graphics_id"])
+    # Tower maps use variable graphics, so their facility-class sprites never
+    # appear as static graphics IDs in map events. Include both native tables.
+    tower_source = (ref / "src/trainer_tower.c").read_text()
+    for symbol in ("sSingleBattleTrainerInfo", "sDoubleBattleTrainerInfo"):
+        body = re.search(r"\b" + symbol + r"\[\]\s*=\s*\{(.*?)\n\};", tower_source, re.S)
+        if body is None:
+            raise ValueError(f"native tower graphics table missing: {symbol}")
+        gfx_ids.update(re.findall(r"OBJ_EVENT_GFX_\w+", body[1]))
     index = {}
     for gid in sorted(gfx_ids):
         if gid in ("0", "", "NONE"):
@@ -335,8 +345,8 @@ def extract_npc_sprites(ref: Path, out_root: Path, metas: list[dict], map_ids: d
             continue
         name = gid.removeprefix("OBJ_EVENT_GFX_").lower()
         if gid.startswith("OBJ_EVENT_GFX_VAR_"):
-            # Variable-resolved sprite (runtime Var lookup) — not extractable
-            # statically; the game hides these NPCs.
+            # Variable placeholders have no PNG. Actual tower class sheets
+            # are collected above; runtime resolves the variable's value.
             index[name] = {"skipped": True}
             continue
         try:
@@ -432,6 +442,27 @@ def extract_door_anims(ref: Path, out_root: Path) -> None:
     (anim_dir / "index.json").write_text(json.dumps({"doors": index}, indent=1) + "\n")
 
 
+def extract_deoxys(ref: Path, out: Path):
+    """Original indexed meteorite/fragments and all eleven puzzle palettes."""
+    dest = out / "deoxys"
+    dest.mkdir(parents=True, exist_ok=True)
+    rock = Image.open(ref / "graphics/object_events/pics/misc/birth_island_stone.png")
+    assert rock.mode == "P" and rock.size == (32, 32)
+    (dest / "rock.bin").write_bytes(bytes(rock.getdata()))
+    parts = []
+    for name in ("top_left", "top_right", "bottom_left", "bottom_right"):
+        pic = Image.open(ref / f"graphics/field_effects/pics/deoxys_rock_fragment_{name}.png")
+        assert pic.mode == "P" and pic.size == (8, 8)
+        parts.extend(pic.getdata())
+    (dest / "fragments.bin").write_bytes(bytes(parts))
+    pals = bytearray()
+    for stage in range(11):
+        for index, rgb in enumerate(read_jasc_pal_all(ref / f"graphics/field_specials/deoxys_rock_{stage}.pal")):
+            pals.extend((*(((c >> 3) << 3) | ((c >> 3) >> 2) for c in rgb), 0 if index == 0 else 255))
+    assert len(pals) == 704
+    (dest / "palettes.bin").write_bytes(pals)
+
+
 def extract_font(ref: Path, out_root: Path) -> None:
     """latin_normal font -> 2bpp glyphs + widths + charmap.
 
@@ -464,6 +495,20 @@ def extract_font(ref: Path, out_root: Path) -> None:
                     out += bytes((b0, b1))
     assert len(out) == num_rows * 16 * 64, len(out)
     (fdir / "latin_normal.bin").write_bytes(out)
+
+    # FONT_BRAILLE: all 64 dot patterns, normalized to the same row-major
+    # 16x16 / 2bpp cells as the Latin font. The ROM uses fwjpnfont tile
+    # interleaving, but the pixels are directly available in its source PNG.
+    braille = Image.open(ref / "graphics" / "fonts" / "braille.png")
+    dots = bytearray()
+    for row in range(braille.height // 16):
+        for col in range(braille.width // 16):
+            for y in range(16):
+                for x in range(0, 16, 4):
+                    dots.append(sum((braille.getpixel((col * 16 + x + i, row * 16 + y)) & 3)
+                                    << (6 - 2 * i) for i in range(4)))
+    assert len(dots) == 64 * 64
+    (fdir / "braille.bin").write_bytes(dots)
 
     # The keypad icons (`gKeypadIconTiles`, graphics/fonts/keypad_icons.png,
     # 128x32 = 64 8x8 4bpp tiles). `DrawKeypadIcon` (src/text.c:1334) blits a
@@ -1327,23 +1372,32 @@ MOVE_RE = None
 def extract_wild_encounters(ref: Path, out_root: Path, metas: list[dict], map_ids: dict) -> None:
     """src/data/wild_encounters.json -> assets/encounters.json keyed by asset
     map name. Land slots keep the game's weights (fields metadata: 20,20,10,
-    10,10,10,5,5,4,4,1,1 of 100). FireRed variant preferred over LeafGreen.
+    10,10,10,5,5,4,4,1,1 of 100). Water and Rock Smash also keep their
+    weights (60,30,5,4,1). FireRed variant preferred over LeafGreen.
     Fishing: each map's table is 10 slots; the fields metadata also carries
     the per-rod slot groups + slot weights (decomp ChooseWildMonIndex_Fishing:
     old 0-1, good 2-4, super 5-9 with their weights)."""
     src = json.loads((ref / "src" / "data" / "wild_encounters.json").read_text())
     weights = None
+    water_weights = None
+    rock_weights = None
     fishing_rates = None
     fishing_groups = None
     for g in src["wild_encounter_groups"]:
         for f in g.get("fields", []):
             if f["type"] == "land_mons":
                 weights = f["encounter_rates"]
+            if f["type"] == "water_mons":
+                water_weights = f["encounter_rates"]
+            if f["type"] == "rock_smash_mons":
+                rock_weights = f["encounter_rates"]
             if f["type"] == "fishing_mons":
                 fishing_rates = f["encounter_rates"]
                 fishing_groups = f.get("groups")
     out = {
         "land_slot_weights": weights,
+        "water_slot_weights": water_weights,
+        "rock_smash_slot_weights": rock_weights,
         "fishing_slot_rates": fishing_rates,
         "fishing_groups": fishing_groups,
         "maps": {},
@@ -1687,6 +1741,51 @@ def extract_items(ref: Path, out_root: Path) -> None:
     (out_root / "items.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
+def _firered_c_branches(blob: str) -> str:
+    """Resolve the C learnset header's version branches before parsing tables.
+
+    Keep macro calls intact. Unknown conditions must fail rather than silently
+    combine both versions or let the last duplicate table win.
+    """
+    import re as _re
+
+    out = []
+    stack = []  # (parent active, any branch taken, else already seen)
+    active = True
+    for number, line in enumerate(blob.splitlines(), 1):
+        directive = _re.fullmatch(r"\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)", line)
+        if directive is None:
+            if active:
+                out.append(line)
+            continue
+        kind, argument = directive.group(1), directive.group(2).strip()
+        if kind in ("if", "elif"):
+            condition = _re.fullmatch(r"defined\s*\(\s*(FIRERED|LEAFGREEN)\s*\)", argument)
+            if condition is None:
+                raise ValueError(f"Unsupported learnset condition at line {number}: {line}")
+            take = condition.group(1) == "FIRERED"
+            if kind == "if":
+                stack.append((active, take, False))
+                active = active and take
+                continue
+            if not stack or stack[-1][2]:
+                raise ValueError(f"Unexpected #elif at line {number}")
+            parent, taken, _ = stack[-1]
+            active = parent and not taken and take
+            stack[-1] = (parent, taken or take, False)
+        elif kind == "else" and not argument and stack and not stack[-1][2]:
+            parent, taken, _ = stack[-1]
+            active = parent and not taken
+            stack[-1] = (parent, True, True)
+        elif kind == "endif" and not argument and stack:
+            active = stack.pop()[0]
+        else:
+            raise ValueError(f"Unsupported learnset directive at line {number}: {line}")
+    if stack:
+        raise ValueError("Unclosed learnset version branch")
+    return "\n".join(out)
+
+
 def extract_growth(ref: Path, out_root: Path) -> None:
     """Learnsets (level_up_learnsets.h, LEVEL_UP_MOVE = (lvl<<9)|move),
     evolutions (evolution.h, EVO_LEVEL/EVO_ITEM), and growth rates
@@ -1707,7 +1806,9 @@ def extract_growth(ref: Path, out_root: Path) -> None:
             continue
         growth_rate[m.group(1).removeprefix("SPECIES_")] = gr.group(1)
 
-    learn_src = (ref / "src" / "data" / "pokemon" / "level_up_learnsets.h").read_text()
+    learn_src = _firered_c_branches(
+        (ref / "src" / "data" / "pokemon" / "level_up_learnsets.h").read_text()
+    )
     moves = {}
     for m in _re.finditer(r"s(\w+)LevelUpLearnset\[\]\s*=\s*\{(.*?)\};", learn_src, _re.S):
         entries = []
@@ -1864,14 +1965,14 @@ def extract_move_anim_bgs(ref: Path, out_root: Path) -> None:
     src/data/battle_anim.h) -> assets/move_anim_bgs.{bin,json}.
 
     Each row is {image, palette, tilemap}; LoadMoveBg (src/battle_anim.c:1102)
-    decompresses the tilemap into BG2's screen block, the image into its char
+    decompresses the tilemap into BG3's screen block, the image into its char
     block and the palette into its bank. The sources are the same
     `graphics/battle_anims/backgrounds/*` the build compiles (the INCBIN lines
     in src/graphics.c name them), so this composes them directly: the tiles
     PNG (`*.png`), the 32x32 screen entries (`*.bin`) and the palette
     (`*.pal` when the checkout has one, otherwise the PNG's own).
 
-    The battle shows BG2 through the same scroll as the field, which is the
+    The battle shows BG3 through the same scroll as the field, which is the
     screen's own top-left 240x112 — the rows the message box does not cover.
     """
     import re as _re
@@ -1924,6 +2025,7 @@ def extract_move_anim_bgs(ref: Path, out_root: Path) -> None:
             pal = [(raw[i * 3], raw[i * 3 + 1], raw[i * 3 + 2]) for i in range(16)]
         tilemap = binf.read_bytes()
         out = bytearray(BATTLE_SCREEN_W * 112 * 4)
+        indices = bytearray(BATTLE_SCREEN_W * 112)
         for ty in range(112 // TILE):
             for tx in range(BATTLE_SCREEN_W // TILE):
                 off = (ty * 32 + tx) * 2
@@ -1936,21 +2038,51 @@ def extract_move_anim_bgs(ref: Path, out_root: Path) -> None:
                         gx = TILE - 1 - x if hf else x
                         gy = TILE - 1 - y if vf else y
                         pi = tiles[idx * 64 + gy * TILE + gx] & 15
+                        indices[(ty*TILE+y)*BATTLE_SCREEN_W+tx*TILE+x]=pi
                         if pi == 0:
                             continue
                         o = ((ty * TILE + y) * BATTLE_SCREEN_W + tx * TILE + x) * 4
+                        # LoadMoveBg loads exactly BG palette 2; all visible
+                        # opaque pixels in these 27 native maps use bank 2.
+                        if bank != 2:
+                            raise ValueError(f"{name}: opaque pixel uses unexpected palette bank {bank}")
                         r, g, b = pal[pi]
                         out[o : o + 4] = bytes((r, g, b, 255))
-        return bytes(out)
+        palette555 = [(r>>3)|((g>>3)<<5)|((b>>3)<<10) for r,g,b in pal]
+        # BG3 screen-size 0 uses the entire first 32x32 screen block.
+        # Short maps are retained as short maps; their unuploaded VRAM tail
+        # must not be invented by padding or repeating the visible crop.
+        screen = bytearray()
+        if len(tilemap)>=2048:
+            screen=bytearray(256*256)
+            for ty in range(32):
+                for tx in range(32):
+                    e=int.from_bytes(tilemap[(ty*32+tx)*2:(ty*32+tx)*2+2],"little")
+                    idx,hf,vf,bank=e&0x3FF,e&0x400,e&0x800,(e>>12)&15
+                    if idx*64>=len(tiles):
+                        raise ValueError(f"{name}: full screen references unavailable tile {idx}")
+                    for y in range(8):
+                        for x in range(8):
+                            pi=tiles[idx*64+(7-y if vf else y)*8+(7-x if hf else x)]&15
+                            screen[(ty*8+y)*256+tx*8+x]=(bank<<4)|pi
+        return bytes(out),bytes(indices),palette555,bytes(screen)
 
     blob = bytearray()
+    indexed_blob = bytearray()
+    screen_blob = bytearray()
     index = []
     for i, bg in enumerate(order):
         entry = rows[bg]
-        data = compose(bg, entry)
-        index.append({"id": i, "name": bg, "offset": len(blob), "len": len(data)})
+        data,indices,palette,screen = compose(bg, entry)
+        index.append({"id": i, "name": bg, "offset": len(blob), "len": len(data), "palette_bank": 2,
+                      "indexed_offset":len(indexed_blob),"palette":palette,
+                      "screen_offset":len(screen_blob),"screen_len":len(screen)})
         blob += data
+        indexed_blob += indices
+        screen_blob += screen
     (out_root / "move_anim_bgs.bin").write_bytes(bytes(blob))
+    (out_root / "move_anim_bgs_indexed.bin").write_bytes(bytes(indexed_blob))
+    (out_root / "move_anim_bgs_screen.bin").write_bytes(bytes(screen_blob))
     (out_root / "move_anim_bgs.json").write_text(json.dumps(index, indent=1) + "\n")
     print(f"move_anim_bgs: {len(index)} backgrounds, {len(blob)} bytes")
 
@@ -2007,6 +2139,8 @@ def extract_bag_screen(ref: Path, out_root: Path) -> None:
     tiles = png_tiles(ref / "graphics" / "item_menu" / "bg.png", tiles_w * (img.height // TILE))
     tilemap = (ref / "graphics" / "item_menu" / "bg.bin").read_bytes()
     out = bytearray(BATTLE_SCREEN_W * BATTLE_SCREEN_H * 4)
+    out_female = bytearray(len(out))
+    female_pal = female + bank1 + [(0, 0, 0)] * 16
     for ty in range(BATTLE_SCREEN_H // TILE):
         for tx in range(BATTLE_SCREEN_W // TILE):
             e = int.from_bytes(tilemap[(ty * 32 + tx) * 2 : (ty * 32 + tx) * 2 + 2], "little")
@@ -2022,7 +2156,10 @@ def extract_bag_screen(ref: Path, out_root: Path) -> None:
                     if pi:
                         r, g, b = pal[bank * 16 + pi]
                         out[o : o + 4] = bytes((r, g, b, 255))
+                        fr, fg, fb = female_pal[bank * 16 + pi]
+                        out_female[o : o + 4] = bytes((fr, fg, fb, 255))
     (dest / "bg.bin").write_bytes(bytes(out))
+    (dest / "bg_female.bin").write_bytes(bytes(out_female))
 
     # The backpack artwork (`bag_male.png`, 64x256 = four 64x64 frames). The
     # ITEMS pocket draws frame 2 at (8, 36) — matched against the ROM's frame
@@ -2042,6 +2179,19 @@ def extract_bag_screen(ref: Path, out_root: Path) -> None:
                 r, g, b = bag_pal[pi]
                 sprite[o : o + 4] = bytes((r, g, b, 255))
     (dest / "bag_male.bin").write_bytes(bytes(sprite))
+
+
+    female_art = Image.open(ref / "graphics" / "interface" / "bag_female.png")
+    if female_art.mode != "P":
+        raise ValueError("bag_female.png: expected indexed PNG")
+    sprite = bytearray(64 * 64 * 4)
+    for y in range(64):
+        for x in range(64):
+            pi = female_art.getpixel((x, frame * 64 + y)) & 15
+            if pi:
+                o = (y * 64 + x) * 4
+                sprite[o:o+4] = bytes((*bag_pal[pi], 255))
+    (dest / "bag_female.bin").write_bytes(sprite)
 
 
 def extract_item_pc_screen(ref: Path, out_root: Path) -> None:
@@ -2842,7 +2992,7 @@ def extract_trainer_back_pics(ref: Path, out_root: Path) -> None:
     src = ref / "graphics" / "trainers" / "back_pics"
     dest = out_root / "trainer_back_pics"
     dest.mkdir(parents=True, exist_ok=True)
-    for name, png in (("red", "red_back_pic.png"), ("leaf", "leaf_back_pic.png")):
+    for name, png in (("red", "red_back_pic.png"), ("leaf", "leaf_back_pic.png"), ("old_man", "old_man_back_pic.png")):
         img = Image.open(src / png)
         if img.mode != "P":
             raise ValueError(f"{png}: expected indexed PNG")
@@ -3406,6 +3556,18 @@ def extract_field_effects(ref: Path, out_root: Path) -> None:
     # the ROM's own file, as with the dust's general_0.
     grass = _png_4bpp(Image.open(ref / "graphics" / "field_effects" / "pics" / "tall_grass.png"))
     (dest / "tall_grass.bin").write_bytes(grass)
+    jump_grass = _png_4bpp(Image.open(ref / "graphics" / "field_effects" / "pics" / "jump_tall_grass.png"))
+    (dest / "jump_tall_grass.bin").write_bytes(jump_grass)
+    for name in ("jump_big_splash", "jump_small_splash", "jump_long_grass"):
+        raw = _png_4bpp(Image.open(ref / "graphics" / "field_effects" / "pics" / (name + ".png")))
+        if name == "jump_long_grass":
+            # BPRE's pic table skips picture 5 and addresses picture 6 past
+            # this six-picture array. The linked ROM puts unused_grass next;
+            # retain its first picture, as verified against address 0x08399788.
+            adjacent = _png_4bpp(Image.open(ref / "graphics" / "field_effects" / "pics" / "unused_grass.png"))
+            assert len(raw) == 6 * 128 and len(adjacent) >= 128
+            raw = raw[:5 * 128] + adjacent[:128]
+        (dest / (name + ".bin")).write_bytes(raw)
     grass_pal = bytearray()
     for r, g, b in jasc_pal_all(
         ref / "graphics" / "field_effects" / "palettes" / "general_1.pal"
@@ -3582,9 +3744,9 @@ def write_trainer_card_gen(gen_dir: Path, out_root: Path) -> None:
         "/// `sKantoTrainerCardBg_Tilemap` — the screen background's 30x20 entries.",
         f'pub const CARD_BG: &[u8] = include_bytes!("{rel}/bg.bin");',
         "",
-        "/// `sKantoTrainerCardPals` + the female background: six cards' worth of",
+        "/// `sKantoTrainerCardPals` + the female background: five cards of",
         "/// three palette banks (blue = 0 stars, green, bronze, silver, gold,",
-        "/// female_bg).",
+        "/// plus one 16-color female_bg bank).",
         "///",
         "/// The badge face and the star ride their own banks (BG_PLTT_ID(3) and",
         "/// (4)), so they are separate constants below.",
@@ -3944,6 +4106,10 @@ def write_field_effects_gen(gen_dir: Path, out_root: Path) -> None:
         "/// 2x2-tile pictures (16x16 px, 0x80 bytes each), the animation",
         "/// `FRAME(1,10) FRAME(2,10) FRAME(3,10) FRAME(4,10) FRAME(0,10) END`.",
         f"pub const TALL_GRASS_GFX: &[u8] = include_bytes!(\"{rel}/tall_grass.bin\");",
+        f"pub const JUMP_TALL_GRASS_GFX: &[u8] = include_bytes!(\"{rel}/jump_tall_grass.bin\");",
+        f"pub const JUMP_BIG_SPLASH_GFX: &[u8] = include_bytes!(\"{rel}/jump_big_splash.bin\");",
+        f"pub const JUMP_SMALL_SPLASH_GFX: &[u8] = include_bytes!(\"{rel}/jump_small_splash.bin\");",
+        f"pub const JUMP_LONG_GRASS_GFX: &[u8] = include_bytes!(\"{rel}/jump_long_grass.bin\");",
         "",
         "/// Its palette (`gFieldEffectObjectPalette1`,",
         "/// graphics/field_effects/palettes/general_1.pal — the shared tag 4101).",
@@ -4177,6 +4343,7 @@ def extract_intro(ref: Path, out_root: Path) -> None:
         # OBJ_EVENT_GFX_LEAF, 0)`).
         ("red_pic", "red/pic.png"),
         ("leaf_pic", "leaf/pic.png"),
+        ("rival_pic", "rival/pic.png"),
         ("platform", "platform.png"),
     ):
         img = Image.open(base / src)
@@ -4772,6 +4939,8 @@ def extract_naming_screen(ref: Path, out_root: Path) -> None:
         # The box's own icons: the player's face (`pc_icon_on.png`, the
         # gender-matched head) and the `input_arrow` marker.
         ("pc_icon", "pc_icon_on.png", "menu.pal", False),
+        # Rival uses a dedicated sheet/palette, not the field BLUE sprite.
+        ("rival", "rival.png", "rival.pal", False),
         # The entry line's marker and its empty slots. Both templates use
         # PALTAG_PAGE_SWAP_OTHERS (`sSpriteTemplate_InputArrow`/`_Underscore`,
         # src/naming_screen.c:2432/2442) = page_swap_others.pal.
@@ -4907,6 +5076,7 @@ def write_naming_gen(gen_dir: Path, out_root: Path) -> None:
         f"pub const CURSOR: &[u8] = include_bytes!(\"{rel}/cursor.bin\");",
         f"pub const CURSOR_SQUISHED: &[u8] = include_bytes!(\"{rel}/cursor_squished.bin\");",
         f"pub const CURSOR_FILLED: &[u8] = include_bytes!(\"{rel}/cursor_filled.bin\");",
+        f"pub const RIVAL: &[u8] = include_bytes!(\"{rel}/rival.bin\");",
         "",
     ])
     (gen_dir / "naming_gen.rs").write_text(src)
@@ -4932,6 +5102,7 @@ def write_intro_gen(gen_dir: Path, out_root: Path) -> None:
         "/// gender question: `red/pic.png` and `leaf/pic.png`.",
         f"pub const RED_PIC: &[u8] = include_bytes!(\"{rel}/red_pic.bin\");",
         f"pub const LEAF_PIC: &[u8] = include_bytes!(\"{rel}/leaf_pic.bin\");",
+        f"pub const RIVAL_PIC: &[u8] = include_bytes!(\"{rel}/rival_pic.bin\");",
         "",
         "/// The platform under Oak (`platform.png` = three 32x32 pieces stacked",
         "/// in the sheet, drawn side by side, OBJ-blend).",
@@ -5738,6 +5909,40 @@ TYPE_ICON_OFFSETS = [
 KEYPAD_ICON_OFFSETS = [0x0, 0x1, 0xE, 0xF, 0x20, 0x21]  # A, B, LEFT, RIGHT, UPDOWN, LEFTRIGHT
 
 
+def extract_summary_indicators(ref: Path, out_root: Path) -> None:
+    """The Summary's own status, marking-combo and cured-Pokerus OBJ sheets."""
+    dest = out_root / "summary"
+    dest.mkdir(parents=True, exist_ok=True)
+
+    def indexed_obj(png: Path, width: int, height: int, palette=None) -> bytes:
+        image = Image.open(png)
+        if image.mode != "P" or image.size != (width, height):
+            raise ValueError(f"{png}: unexpected indicator sheet")
+        if palette is None:
+            embedded = image.getpalette() or []
+            palette = [tuple(embedded[i:i + 3]) for i in range(0, 48, 3)]
+        # Original gbagfx WriteGbaPalette/ReadGbaPalette use x/8 and
+        # integer x*255/31. Index0 is OBJ-transparent regardless of its RGB.
+        colors = [tuple(channel // 8 * 255 // 31 for channel in color)
+                  for color in palette]
+        pixels = image.load()
+        result = bytearray()
+        for y in range(height):
+            for x in range(width):
+                index = pixels[x, y] & 15
+                result += bytes((*colors[index], 255)) if index else bytes(4)
+        return bytes(result)
+
+    (dest / "status_icons.bin").write_bytes(indexed_obj(
+        ref / "graphics/summary_screen/status_ailment_icons.png", 32, 64))
+    # Shared glyphs, Summary palette: storage's gray marking RGBA is different.
+    (dest / "markings.bin").write_bytes(indexed_obj(
+        ref / "graphics/misc/mon_markings.png", 32, 128,
+        read_jasc_pal_all(ref / "graphics/summary_screen/marking.pal")))
+    (dest / "pokerus_cured.bin").write_bytes(indexed_obj(
+        ref / "graphics/summary_screen/pokerus_cured.png", 8, 8))
+
+
 def extract_summary(ref: Path, out_root: Path) -> None:
     """The summary screen -> assets/summary/.
 
@@ -5783,9 +5988,15 @@ def extract_summary(ref: Path, out_root: Path) -> None:
             out += bytes((0, 0, 0, 255))
     (dest / "bg_pal.bin").write_bytes(bytes(out))
     shutil.copyfile(src / "page_info.bin", dest / "page_info_map.bin")
+    shutil.copyfile(src / "page_egg.bin", dest / "page_egg_map.bin")
     shutil.copyfile(src / "page_skills.bin", dest / "page_skills_map.bin")
     shutil.copyfile(src / "page_moves.bin", dest / "page_moves_map.bin")
     shutil.copyfile(src / "page_moves_info.bin", dest / "page_moves_info_map.bin")
+    # BG3's fixed left pane/strip. The original symbols are named for the
+    # outgoing page: MovesInfoPage is the large portrait pane, MovesPage the
+    # short pane used while viewing move details.
+    shutil.copyfile(src / "moves_info_page.bin", dest / "moves_base_map.bin")
+    shutil.copyfile(src / "moves_page.bin", dest / "moves_details_base_map.bin")
 
     # The move-selection cursor (`sMoveSelectionCursorTiles_Left/Right`): each
     # sheet is 64x64 = two 64x32 frames (red, then blue — `ANIMCMD_FRAME(0)` /
@@ -5799,7 +6010,7 @@ def extract_summary(ref: Path, out_root: Path) -> None:
         cpal = cur.getpalette() or []
         cpx = cur.load()
         out = bytearray()
-        for y in range(32):
+        for y in range(64):
             for x in range(64):
                 pi = cpx[x, y]
                 if pi:
@@ -5849,6 +6060,8 @@ def extract_summary(ref: Path, out_root: Path) -> None:
 
     (dest / "page_progress.bin").write_bytes(
         progress([17, 16, 18, 20, 18, 21], [33, 32, 34, 36, 34, 37]))
+    (dest / "page_progress_egg.bin").write_bytes(
+        progress([17, 48, 2, 2, 2, 2], [33, 64, 2, 2, 2, 2]))
     (dest / "page_progress_skills.bin").write_bytes(
         progress([49, 1, 17, 16, 18, 21], [65, 19, 33, 32, 34, 37]))
     (dest / "page_progress_moves.bin").write_bytes(
@@ -5857,6 +6070,8 @@ def extract_summary(ref: Path, out_root: Path) -> None:
     # mode): only the last two columns' tiles differ.
     (dest / "page_progress_moves_info.bin").write_bytes(
         progress([49, 1, 49, 1, 50, 48], [65, 19, 65, 19, 66, 64]))
+    (dest / "page_progress_select_move.bin").write_bytes(
+        progress([1, 1, 1, 1, 50, 48], [19, 19, 19, 19, 66, 64]))
 
     # The two bar strips ship their *pixel indices* as an 8x8-tile sheet (the
     # HP bar is drawn in one of three palettes, so no colour can be baked in).
@@ -5975,6 +6190,7 @@ def extract_summary(ref: Path, out_root: Path) -> None:
     (dest / "ability_text.json").write_text(
         json.dumps({k: descr[v] for k, v in table.items() if v in descr},
                    indent=1, ensure_ascii=False) + "\n")
+    extract_summary_indicators(ref, out_root)
 
 
 def extract_mon_coords(ref: Path, out_root: Path) -> None:
@@ -6019,6 +6235,9 @@ def extract_shiny_palettes(ref: Path, out_root: Path) -> None:
     out = {}
     for d in sorted(p for p in poke.iterdir() if p.is_dir()):
         front, pal, shiny = d / "front.png", d / "normal.pal", d / "shiny.pal"
+        # Unown's 28 forms share these palettes; its fronts live under a/..z/.
+        if d.name == "unown" and not front.exists():
+            front = d / "a" / "front.png"
         if not (front.exists() and shiny.exists()):
             continue
         img = Image.open(front)
@@ -6363,12 +6582,15 @@ def write_index(out_root: Path, metas: list[dict]) -> None:
                 "height": m["map_height"],
                 "music": m["music"],
                 "map_type": m["map_type"],
+                "weather": m["weather"],
                 "battle_scene": m["battle_scene"],
                 "show_map_name": m["show_map_name"],
-                # The two header permissions the runtime reads (M819:
+                "floor_number": m["floor_number"],
+                # Header permissions used by running, cycling and escape (M819:
                 # `IsRunningDisallowed` / `Overworld_IsBikingAllowed`).
                 "allow_running": m["allow_running"],
                 "allow_cycling": m["allow_cycling"],
+                "allow_escaping": m["allow_escaping"],
             }
             for m in metas
         ]
@@ -8262,6 +8484,7 @@ def main() -> None:
     extract_mail(args.ref, args.out)
     extract_easy_chat(args.ref, args.out)
     extract_font(args.ref, args.out)
+    extract_deoxys(args.ref, args.out)
     extract_song_names(args.ref, args.out)
     extract_sfx_wavs(args.ref, args.out)
     extract_bgm_wavs(args.ref, args.out)

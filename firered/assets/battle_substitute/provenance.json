@@ -1,0 +1,14 @@
+{
+  "source": "/tmp/open-pokefirered-audit-reference/graphics/battle_anims/sprites/substitute[_back].png",
+  "dimensions": [
+    64,
+    64
+  ],
+  "format": "RGBA8; original indexed OBJ palette entry0 transparent; no rescale/repaint",
+  "sha256": {
+    "back.png": "52df6795b0e09adbd36d0367dc0638e89516dc4e41249510793b892e5299b8c3",
+    "front.png": "37cd465eb9cb552cc4ed3c5870c3ddd320217afb43228acdea5ec4625624eef5",
+    "front.rgba": "908542299ea086d6ea469b304eb6467561dc02e3dd97e7387a233e5490134357",
+    "back.rgba": "aeb9e5823fb5270260119fb9b2092d39e17a597c4419dcbc03b5f5d370b853cc"
+  }
+}

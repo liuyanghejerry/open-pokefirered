@@ -6,8 +6,10 @@
 //! this crate defines full 16-color palettes for backgrounds,
 //! sprites, and UI elements.
 
+pub mod map_music;
 pub mod abilities;
 pub mod battle;
+pub mod battle_seen;
 pub mod battle_bg;
 pub mod berry_pouch;
 pub mod battle_balls;
@@ -19,9 +21,33 @@ pub mod cries;
 pub mod credits;
 pub use credits::credits_image;
 pub mod daycare;
+pub mod deoxys;
+pub mod obedience;
 pub mod emotes;
 pub mod dex_area;
 pub mod pokedex_orders;
+pub mod pokedex_screen;
+pub mod pokedex_area;
+pub mod quest_log;
+pub mod object_templates;
+pub mod object_events;
+pub mod object_visibility;
+pub mod object_ground;
+pub mod field_objects;
+pub mod field_camera;
+pub mod field_animation;
+pub mod jump_landing;
+pub mod field_shadows;
+pub mod map_view;
+pub mod map_layouts;
+pub mod quest_log_objects;
+pub mod object_graphics;
+pub mod object_animation;
+pub mod object_pictures;
+pub mod object_palettes;
+pub mod object_subsprites;
+pub mod trainer_tower_graphics;
+pub mod trainer_tower_layouts;
 pub mod encounters;
 pub mod fan_club;
 pub mod easy_chat;
@@ -42,8 +68,11 @@ pub mod learn_move;
 pub mod list_menu;
 pub mod local_ids;
 pub mod mail;
+pub mod native_mail;
+pub mod native_easy_chat;
 pub mod movement;
 pub mod maps;
+pub mod field_tileset_palettes;
 pub mod metatile_texts;
 pub mod move_anims;
 pub mod move_anim_gfx;
@@ -55,6 +84,7 @@ pub mod footprints;
 pub mod icons;
 pub mod prizes;
 pub mod region_map;
+pub mod map_preview;
 pub mod rematches;
 pub mod roamer;
 pub mod rom_maps;
@@ -68,6 +98,11 @@ pub mod sprite_anims;
 /// The decomp's `FLAG_*` table and the flag store (M567).
 pub mod flags;
 pub mod heal_locations;
+pub mod hall_of_fame;
+#[cfg(test)]
+mod hof_pc_original_record_tests {
+    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/recreation-hof-viewer/oracle/hof_native_original_tests.rs"));
+}
 /// The decomp's `GAME_STAT_*` counters (M574).
 pub mod game_stats;
 /// The decomp's `multichoice` lists (M575).
@@ -94,6 +129,7 @@ pub mod pokedex_orders_gen;
 pub mod pokedex_gen;
 pub mod trainer_card_gen;
 pub mod summary;
+pub mod summary_egg;
 pub mod tileset_anims;
 pub mod vars;
 pub mod trainers;
@@ -101,7 +137,7 @@ pub mod wallpapers;
 pub mod trainer_tower;
 pub mod unown;
 
-pub use items::{try_capture, Bag, CatchOutcome, ItemData, ItemDb};
+pub use items::{try_capture, try_capture_with_rng, Bag, CatchOutcome, ItemData, ItemDb};
 pub use save::{BoulderMove, DaycareSlot};
 pub use battle::{
     calc_damage, calc_damage_ctx, damage_spread, move_effect, move_hits, residual_damage,
@@ -122,7 +158,6 @@ pub use text_codes::{
     npc_text_color, CodeInfo, Control, SpeakerColor, Status, CODE_TABLE,
 };
 pub use growth::{roll_ivs, stat_hp_iv, stat_other_iv, EvolutionEntry, Growth};
-pub use hidden_items::renewable_chances;
 pub use growth::stat_hp;
 pub use pokedex::{gender_of, gender_ratio, Gender, Mon, MoveData, Pokedex, SpeciesData};
 pub use prizes::{PrizeEntry, PrizeMon, PrizeTables};
@@ -148,7 +183,7 @@ mod doors_gen;
 pub use maps_gen::MAP_ASSETS;
 pub use sprites_gen::NPC_SPRITES;
 pub use doors_gen::DoorAnim;
-pub use maps::door_anim;
+pub use maps::{door_anim, door_sound_effect};
 
 use dotzuki_engine::palette::PaletteTrait;
 
@@ -271,3 +306,29 @@ pub const GBA_SCREEN_HEIGHT: u32 = 160;
 pub const GBA_TILE_SIZE: u32 = 8;
 pub const GBA_SCREEN_TILES_X: u32 = GBA_SCREEN_WIDTH / GBA_TILE_SIZE; // 30
 pub const GBA_SCREEN_TILES_Y: u32 = GBA_SCREEN_HEIGHT / GBA_TILE_SIZE; // 20
+
+pub mod trainer_idle;
+
+pub mod object_animation_control;
+
+pub mod object_coordinates;
+
+pub mod teleport_phase;
+pub mod rope_motion;
+pub mod rope_spin;
+pub mod escape_warp;
+pub mod fall_phase;
+
+pub mod startup;
+
+#[cfg(test)]
+mod egg_getter_tests;
+
+pub mod mon_markings;
+
+pub mod movement_native;
+pub mod field_text_native;
+
+#[cfg(test)]
+#[path="../../../../assets/recreation-navel-rock/drafts/raw-slow-run-entry-next-001/data_raw_slow_run_entry_original_001.rs"]
+mod data_raw_slow_run_entry_original_001;

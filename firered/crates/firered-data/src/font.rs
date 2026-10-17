@@ -983,3 +983,54 @@ mod small_font_tests {
         );
     }
 }
+
+/// Original FONT_BRAILLE: 64 dot patterns, each a fixed 16px advance.
+/// Codes follow include/characters.h and tools/preproc/asm_file.cpp.
+pub struct BrailleFont;
+
+impl BrailleFont {
+    pub fn code(ch: char) -> Option<u16> {
+        const LETTERS: [u16; 26] = [1, 5, 3, 11, 9, 7, 15, 13, 6, 14,
+            17, 21, 19, 27, 25, 23, 31, 29, 22, 30, 49, 53, 46, 51, 59, 57];
+        let ch = ch.to_ascii_uppercase();
+        if ch.is_ascii_uppercase() {
+            return Some(LETTERS[ch as usize - 'A' as usize]);
+        }
+        if ch.is_ascii_digit() {
+            return Some(LETTERS[if ch == '0' { 9 } else { ch as usize - '1' as usize }]);
+        }
+        Some(match ch {
+            ' ' => 0, ',' => 4, '.' => 44, '?' => 52, '!' => 28,
+            ':' => 12, ';' => 20, '-' => 48, '/' => 18, '(' | ')' => 60,
+            '\'' => 16, '#' => 58, _ => return None,
+        })
+    }
+
+    /// The .braille directive inserts a number indicator before each number.
+    pub fn expand(text: &str) -> String {
+        let mut result = String::new();
+        let mut number = false;
+        for ch in text.chars() {
+            if ch.is_ascii_digit() && !number {
+                result.push('#');
+                number = true;
+            } else if ch == ' ' {
+                number = false;
+            }
+            result.push(ch);
+        }
+        result
+    }
+
+    pub fn width(text: &str) -> usize {
+        Self::expand(text).replace("\\n", "\n").lines()
+            .map(|line| line.chars().count() * 16).max().unwrap_or(0)
+    }
+
+    pub fn shade(code: u16, x: usize, y: usize) -> u8 {
+        const GLYPHS: &[u8] = include_bytes!("../../../assets/font/braille.bin");
+        if code >= 64 || x >= 16 || y >= 16 { return 0; }
+        let byte = GLYPHS[code as usize * 64 + y * 4 + x / 4];
+        (byte >> (6 - (x % 4) * 2)) & 3
+    }
+}

@@ -521,8 +521,7 @@ mod tests {
     /// `setvar VAR_0x8004` + `special CallTrainerTowerFunc`; M1079 wired the
     /// Cable Club's `hideobjectat` family (the Joyful Game Corner's Daddy
     /// reaches the minigame tree through `VAR_MAP_SCENE_TWO_ISLAND_JOYFUL_GAME_CORNER
-    /// == 4`), so the standing example is now `seteventmon` — Birth Island's
-    /// triangle and Navel Rock's Lugia are the two scripts still short of one.
+    /// == 4`). The distribution man's Wonder Card command remains unsupported.
     #[test]
     fn an_unsupported_command_removes_the_script_from_the_runnable_set() {
         let mut found = false;
@@ -531,14 +530,17 @@ mod tests {
                 continue;
             }
             for stmts in script.stmts.values() {
-                if stmts.iter().any(|s| s.cmd == "seteventmon") {
+                if stmts.iter().any(|s| s.cmd == "trywondercardscript") {
                     found = true;
                     assert!(!is_runnable(label), "{label}");
                 }
             }
         }
-        assert!(found, "the event-island scripts are in the table");
-        assert!(!supported().contains(&"seteventmon"));
+        assert!(found, "the distribution script is in the table");
+        assert!(!supported().contains(&"trywondercardscript"));
+        assert!(is_runnable("BirthIsland_Exterior_EventScript_Triangle"));
+        assert!(is_runnable("NavelRock_Base_EventScript_Lugia"));
+        assert!(!supported().contains(&"seteventmon"), "expanded macro, not an engine command");
         assert!(supported().contains(&"hideobjectat"), "the link club's own come in");
         assert!(!supported().contains(&"ttower_getspeech"), "expanded, not a command");
         // M579: the tower's own scripts *are* runnable now — every trainer,

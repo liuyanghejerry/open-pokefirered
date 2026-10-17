@@ -52,6 +52,13 @@ impl Emote {
         }
     }
 
+    /// SpriteCB_TrainerIcons integrates velocity -5, increasing it until
+    /// the displacement returns to zero. `t` counts completed callbacks.
+    pub fn bounce_y_at(t: u32) -> i32 {
+        let t = t.min(11) as i32;
+        t * (t - 11) / 2
+    }
+
     /// Which of the three frames is showing `t` frames into the bubble.
     pub fn frame_at(self, t: u32) -> usize {
         let f = self.frames();
@@ -134,6 +141,16 @@ mod tests {
         assert_eq!(e.frame_at(7), 1);
         assert_eq!(e.frame_at(8), 2);
         assert_eq!(e.frame_at(59), 2);
+    }
+
+    #[test]
+    fn icon_bounce_matches_native_callback_integration() {
+        let (mut displacement, mut velocity) = (0, -5);
+        for callbacks in 0..60 {
+            assert_eq!(Emote::bounce_y_at(callbacks), displacement);
+            displacement += velocity;
+            if displacement != 0 { velocity += 1; } else { velocity = 0; }
+        }
     }
 
     /// `FLDEFF_*_ICON` ids map to the emotes in the table's own order.

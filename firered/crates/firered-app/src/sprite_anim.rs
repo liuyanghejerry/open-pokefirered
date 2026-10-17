@@ -88,6 +88,19 @@ impl SpriteAnim {
         self.cmd_index
     }
 
+    /// Native StartSpriteAnim leaves cmd/delay until BeginAnim runs.
+    pub(crate) fn native_start(&mut self) {
+        self.begun = false;
+        self.ended = false;
+    }
+    pub(crate) fn native_beginning(&self) -> bool { !self.begun }
+    /// BeginAnim ignores pause; ContinueAnim and its Decrement helper both
+    /// preserve the current frame when animPaused is set.
+    pub(crate) fn native_tick(&mut self, cmds: &[AnimCmd], paused: bool) {
+        if !self.begun || !paused { self.tick(cmds); }
+    }
+    pub(crate) fn native_delay(&self) -> u8 { self.delay }
+
     /// `animEnded`: the table reached `ANIMCMD_END` and holds its last frame.
     pub fn ended(&self) -> bool {
         self.ended

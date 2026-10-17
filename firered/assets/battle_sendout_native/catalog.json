@@ -1,0 +1,4480 @@
+{
+  "back/abra": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 0,
+    "width": 64
+  },
+  "back/absol": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 2048,
+    "width": 64
+  },
+  "back/aerodactyl": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 4096,
+    "width": 64
+  },
+  "back/aggron": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 6144,
+    "width": 64
+  },
+  "back/aipom": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 8192,
+    "width": 64
+  },
+  "back/alakazam": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 10240,
+    "width": 64
+  },
+  "back/altaria": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 12288,
+    "width": 64
+  },
+  "back/ampharos": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 14336,
+    "width": 64
+  },
+  "back/anorith": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 16384,
+    "width": 64
+  },
+  "back/arbok": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 18432,
+    "width": 64
+  },
+  "back/arcanine": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 20480,
+    "width": 64
+  },
+  "back/ariados": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 22528,
+    "width": 64
+  },
+  "back/armaldo": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 24576,
+    "width": 64
+  },
+  "back/aron": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 26624,
+    "width": 64
+  },
+  "back/articuno": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 28672,
+    "width": 64
+  },
+  "back/azumarill": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 30720,
+    "width": 64
+  },
+  "back/azurill": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 32768,
+    "width": 64
+  },
+  "back/bagon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 34816,
+    "width": 64
+  },
+  "back/baltoy": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 36864,
+    "width": 64
+  },
+  "back/banette": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 38912,
+    "width": 64
+  },
+  "back/barboach": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 40960,
+    "width": 64
+  },
+  "back/bayleef": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 43008,
+    "width": 64
+  },
+  "back/beautifly": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 45056,
+    "width": 64
+  },
+  "back/beedrill": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 47104,
+    "width": 64
+  },
+  "back/beldum": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 49152,
+    "width": 64
+  },
+  "back/bellossom": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 51200,
+    "width": 64
+  },
+  "back/bellsprout": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 53248,
+    "width": 64
+  },
+  "back/blastoise": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 55296,
+    "width": 64
+  },
+  "back/blaziken": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 57344,
+    "width": 64
+  },
+  "back/blissey": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 59392,
+    "width": 64
+  },
+  "back/breloom": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 61440,
+    "width": 64
+  },
+  "back/bulbasaur": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 63488,
+    "width": 64
+  },
+  "back/butterfree": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 65536,
+    "width": 64
+  },
+  "back/cacnea": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 67584,
+    "width": 64
+  },
+  "back/cacturne": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 69632,
+    "width": 64
+  },
+  "back/camerupt": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 71680,
+    "width": 64
+  },
+  "back/carvanha": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 73728,
+    "width": 64
+  },
+  "back/cascoon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 75776,
+    "width": 64
+  },
+  "back/castform/normal": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 77824,
+    "width": 64
+  },
+  "back/castform/rainy": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 79872,
+    "width": 64
+  },
+  "back/castform/snowy": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 81920,
+    "width": 64
+  },
+  "back/castform/sunny": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 83968,
+    "width": 64
+  },
+  "back/caterpie": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 86016,
+    "width": 64
+  },
+  "back/celebi": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 88064,
+    "width": 64
+  },
+  "back/chansey": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 90112,
+    "width": 64
+  },
+  "back/charizard": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 92160,
+    "width": 64
+  },
+  "back/charmander": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 94208,
+    "width": 64
+  },
+  "back/charmeleon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 96256,
+    "width": 64
+  },
+  "back/chikorita": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 98304,
+    "width": 64
+  },
+  "back/chimecho": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 100352,
+    "width": 64
+  },
+  "back/chinchou": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 102400,
+    "width": 64
+  },
+  "back/clamperl": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 104448,
+    "width": 64
+  },
+  "back/claydol": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 106496,
+    "width": 64
+  },
+  "back/clefable": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 108544,
+    "width": 64
+  },
+  "back/clefairy": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 110592,
+    "width": 64
+  },
+  "back/cleffa": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 112640,
+    "width": 64
+  },
+  "back/cloyster": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 114688,
+    "width": 64
+  },
+  "back/combusken": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 116736,
+    "width": 64
+  },
+  "back/corphish": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 118784,
+    "width": 64
+  },
+  "back/corsola": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 120832,
+    "width": 64
+  },
+  "back/cradily": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 122880,
+    "width": 64
+  },
+  "back/crawdaunt": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 124928,
+    "width": 64
+  },
+  "back/crobat": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 126976,
+    "width": 64
+  },
+  "back/croconaw": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 129024,
+    "width": 64
+  },
+  "back/cubone": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 131072,
+    "width": 64
+  },
+  "back/cyndaquil": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 133120,
+    "width": 64
+  },
+  "back/delcatty": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 135168,
+    "width": 64
+  },
+  "back/delibird": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 137216,
+    "width": 64
+  },
+  "back/deoxys": {
+    "bytes": 4096,
+    "height": 128,
+    "offset": 139264,
+    "width": 64
+  },
+  "back/dewgong": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 143360,
+    "width": 64
+  },
+  "back/diglett": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 145408,
+    "width": 64
+  },
+  "back/ditto": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 147456,
+    "width": 64
+  },
+  "back/dodrio": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 149504,
+    "width": 64
+  },
+  "back/doduo": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 151552,
+    "width": 64
+  },
+  "back/donphan": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 153600,
+    "width": 64
+  },
+  "back/dragonair": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 155648,
+    "width": 64
+  },
+  "back/dragonite": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 157696,
+    "width": 64
+  },
+  "back/dratini": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 159744,
+    "width": 64
+  },
+  "back/drowzee": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 161792,
+    "width": 64
+  },
+  "back/dugtrio": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 163840,
+    "width": 64
+  },
+  "back/dunsparce": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 165888,
+    "width": 64
+  },
+  "back/dusclops": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 167936,
+    "width": 64
+  },
+  "back/duskull": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 169984,
+    "width": 64
+  },
+  "back/dustox": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 172032,
+    "width": 64
+  },
+  "back/eevee": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 174080,
+    "width": 64
+  },
+  "back/ekans": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 176128,
+    "width": 64
+  },
+  "back/electabuzz": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 178176,
+    "width": 64
+  },
+  "back/electrike": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 180224,
+    "width": 64
+  },
+  "back/electrode": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 182272,
+    "width": 64
+  },
+  "back/elekid": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 184320,
+    "width": 64
+  },
+  "back/entei": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 186368,
+    "width": 64
+  },
+  "back/espeon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 188416,
+    "width": 64
+  },
+  "back/exeggcute": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 190464,
+    "width": 64
+  },
+  "back/exeggutor": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 192512,
+    "width": 64
+  },
+  "back/exploud": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 194560,
+    "width": 64
+  },
+  "back/farfetchd": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 196608,
+    "width": 64
+  },
+  "back/fearow": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 198656,
+    "width": 64
+  },
+  "back/feebas": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 200704,
+    "width": 64
+  },
+  "back/feraligatr": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 202752,
+    "width": 64
+  },
+  "back/flaaffy": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 204800,
+    "width": 64
+  },
+  "back/flareon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 206848,
+    "width": 64
+  },
+  "back/flygon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 208896,
+    "width": 64
+  },
+  "back/forretress": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 210944,
+    "width": 64
+  },
+  "back/furret": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 212992,
+    "width": 64
+  },
+  "back/gardevoir": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 215040,
+    "width": 64
+  },
+  "back/gastly": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 217088,
+    "width": 64
+  },
+  "back/gengar": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 219136,
+    "width": 64
+  },
+  "back/geodude": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 221184,
+    "width": 64
+  },
+  "back/girafarig": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 223232,
+    "width": 64
+  },
+  "back/glalie": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 225280,
+    "width": 64
+  },
+  "back/gligar": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 227328,
+    "width": 64
+  },
+  "back/gloom": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 229376,
+    "width": 64
+  },
+  "back/golbat": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 231424,
+    "width": 64
+  },
+  "back/goldeen": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 233472,
+    "width": 64
+  },
+  "back/golduck": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 235520,
+    "width": 64
+  },
+  "back/golem": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 237568,
+    "width": 64
+  },
+  "back/gorebyss": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 239616,
+    "width": 64
+  },
+  "back/granbull": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 241664,
+    "width": 64
+  },
+  "back/graveler": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 243712,
+    "width": 64
+  },
+  "back/grimer": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 245760,
+    "width": 64
+  },
+  "back/groudon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 247808,
+    "width": 64
+  },
+  "back/grovyle": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 249856,
+    "width": 64
+  },
+  "back/growlithe": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 251904,
+    "width": 64
+  },
+  "back/grumpig": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 253952,
+    "width": 64
+  },
+  "back/gulpin": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 256000,
+    "width": 64
+  },
+  "back/gyarados": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 258048,
+    "width": 64
+  },
+  "back/hariyama": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 260096,
+    "width": 64
+  },
+  "back/haunter": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 262144,
+    "width": 64
+  },
+  "back/heracross": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 264192,
+    "width": 64
+  },
+  "back/hitmonchan": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 266240,
+    "width": 64
+  },
+  "back/hitmonlee": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 268288,
+    "width": 64
+  },
+  "back/hitmontop": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 270336,
+    "width": 64
+  },
+  "back/ho_oh": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 272384,
+    "width": 64
+  },
+  "back/hoothoot": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 274432,
+    "width": 64
+  },
+  "back/hoppip": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 276480,
+    "width": 64
+  },
+  "back/horsea": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 278528,
+    "width": 64
+  },
+  "back/houndoom": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 280576,
+    "width": 64
+  },
+  "back/houndour": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 282624,
+    "width": 64
+  },
+  "back/huntail": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 284672,
+    "width": 64
+  },
+  "back/hypno": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 286720,
+    "width": 64
+  },
+  "back/igglybuff": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 288768,
+    "width": 64
+  },
+  "back/illumise": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 290816,
+    "width": 64
+  },
+  "back/ivysaur": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 292864,
+    "width": 64
+  },
+  "back/jigglypuff": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 294912,
+    "width": 64
+  },
+  "back/jirachi": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 296960,
+    "width": 64
+  },
+  "back/jolteon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 299008,
+    "width": 64
+  },
+  "back/jumpluff": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 301056,
+    "width": 64
+  },
+  "back/jynx": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 303104,
+    "width": 64
+  },
+  "back/kabuto": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 305152,
+    "width": 64
+  },
+  "back/kabutops": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 307200,
+    "width": 64
+  },
+  "back/kadabra": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 309248,
+    "width": 64
+  },
+  "back/kakuna": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 311296,
+    "width": 64
+  },
+  "back/kangaskhan": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 313344,
+    "width": 64
+  },
+  "back/kecleon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 315392,
+    "width": 64
+  },
+  "back/kingdra": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 317440,
+    "width": 64
+  },
+  "back/kingler": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 319488,
+    "width": 64
+  },
+  "back/kirlia": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 321536,
+    "width": 64
+  },
+  "back/koffing": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 323584,
+    "width": 64
+  },
+  "back/krabby": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 325632,
+    "width": 64
+  },
+  "back/kyogre": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 327680,
+    "width": 64
+  },
+  "back/lairon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 329728,
+    "width": 64
+  },
+  "back/lanturn": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 331776,
+    "width": 64
+  },
+  "back/lapras": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 333824,
+    "width": 64
+  },
+  "back/larvitar": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 335872,
+    "width": 64
+  },
+  "back/latias": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 337920,
+    "width": 64
+  },
+  "back/latios": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 339968,
+    "width": 64
+  },
+  "back/ledian": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 342016,
+    "width": 64
+  },
+  "back/ledyba": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 344064,
+    "width": 64
+  },
+  "back/lickitung": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 346112,
+    "width": 64
+  },
+  "back/lileep": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 348160,
+    "width": 64
+  },
+  "back/linoone": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 350208,
+    "width": 64
+  },
+  "back/lombre": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 352256,
+    "width": 64
+  },
+  "back/lotad": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 354304,
+    "width": 64
+  },
+  "back/loudred": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 356352,
+    "width": 64
+  },
+  "back/ludicolo": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 358400,
+    "width": 64
+  },
+  "back/lugia": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 360448,
+    "width": 64
+  },
+  "back/lunatone": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 362496,
+    "width": 64
+  },
+  "back/luvdisc": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 364544,
+    "width": 64
+  },
+  "back/machamp": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 366592,
+    "width": 64
+  },
+  "back/machoke": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 368640,
+    "width": 64
+  },
+  "back/machop": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 370688,
+    "width": 64
+  },
+  "back/magby": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 372736,
+    "width": 64
+  },
+  "back/magcargo": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 374784,
+    "width": 64
+  },
+  "back/magikarp": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 376832,
+    "width": 64
+  },
+  "back/magmar": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 378880,
+    "width": 64
+  },
+  "back/magnemite": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 380928,
+    "width": 64
+  },
+  "back/magneton": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 382976,
+    "width": 64
+  },
+  "back/makuhita": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 385024,
+    "width": 64
+  },
+  "back/manectric": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 387072,
+    "width": 64
+  },
+  "back/mankey": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 389120,
+    "width": 64
+  },
+  "back/mantine": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 391168,
+    "width": 64
+  },
+  "back/mareep": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 393216,
+    "width": 64
+  },
+  "back/marill": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 395264,
+    "width": 64
+  },
+  "back/marowak": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 397312,
+    "width": 64
+  },
+  "back/marshtomp": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 399360,
+    "width": 64
+  },
+  "back/masquerain": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 401408,
+    "width": 64
+  },
+  "back/mawile": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 403456,
+    "width": 64
+  },
+  "back/medicham": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 405504,
+    "width": 64
+  },
+  "back/meditite": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 407552,
+    "width": 64
+  },
+  "back/meganium": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 409600,
+    "width": 64
+  },
+  "back/meowth": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 411648,
+    "width": 64
+  },
+  "back/metagross": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 413696,
+    "width": 64
+  },
+  "back/metang": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 415744,
+    "width": 64
+  },
+  "back/metapod": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 417792,
+    "width": 64
+  },
+  "back/mew": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 419840,
+    "width": 64
+  },
+  "back/mewtwo": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 421888,
+    "width": 64
+  },
+  "back/mightyena": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 423936,
+    "width": 64
+  },
+  "back/milotic": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 425984,
+    "width": 64
+  },
+  "back/miltank": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 428032,
+    "width": 64
+  },
+  "back/minun": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 430080,
+    "width": 64
+  },
+  "back/misdreavus": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 432128,
+    "width": 64
+  },
+  "back/moltres": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 434176,
+    "width": 64
+  },
+  "back/mr_mime": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 436224,
+    "width": 64
+  },
+  "back/mudkip": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 438272,
+    "width": 64
+  },
+  "back/muk": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 440320,
+    "width": 64
+  },
+  "back/murkrow": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 442368,
+    "width": 64
+  },
+  "back/natu": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 444416,
+    "width": 64
+  },
+  "back/nidoking": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 446464,
+    "width": 64
+  },
+  "back/nidoqueen": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 448512,
+    "width": 64
+  },
+  "back/nidoran_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 450560,
+    "width": 64
+  },
+  "back/nidoran_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 452608,
+    "width": 64
+  },
+  "back/nidorina": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 454656,
+    "width": 64
+  },
+  "back/nidorino": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 456704,
+    "width": 64
+  },
+  "back/nincada": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 458752,
+    "width": 64
+  },
+  "back/ninetales": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 460800,
+    "width": 64
+  },
+  "back/ninjask": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 462848,
+    "width": 64
+  },
+  "back/noctowl": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 464896,
+    "width": 64
+  },
+  "back/nosepass": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 466944,
+    "width": 64
+  },
+  "back/numel": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 468992,
+    "width": 64
+  },
+  "back/nuzleaf": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 471040,
+    "width": 64
+  },
+  "back/octillery": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 473088,
+    "width": 64
+  },
+  "back/oddish": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 475136,
+    "width": 64
+  },
+  "back/omanyte": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 477184,
+    "width": 64
+  },
+  "back/omastar": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 479232,
+    "width": 64
+  },
+  "back/onix": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 481280,
+    "width": 64
+  },
+  "back/paras": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 483328,
+    "width": 64
+  },
+  "back/parasect": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 485376,
+    "width": 64
+  },
+  "back/pelipper": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 487424,
+    "width": 64
+  },
+  "back/persian": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 489472,
+    "width": 64
+  },
+  "back/phanpy": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 491520,
+    "width": 64
+  },
+  "back/pichu": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 493568,
+    "width": 64
+  },
+  "back/pidgeot": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 495616,
+    "width": 64
+  },
+  "back/pidgeotto": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 497664,
+    "width": 64
+  },
+  "back/pidgey": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 499712,
+    "width": 64
+  },
+  "back/pikachu": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 501760,
+    "width": 64
+  },
+  "back/piloswine": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 503808,
+    "width": 64
+  },
+  "back/pineco": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 505856,
+    "width": 64
+  },
+  "back/pinsir": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 507904,
+    "width": 64
+  },
+  "back/plusle": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 509952,
+    "width": 64
+  },
+  "back/politoed": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 512000,
+    "width": 64
+  },
+  "back/poliwag": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 514048,
+    "width": 64
+  },
+  "back/poliwhirl": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 516096,
+    "width": 64
+  },
+  "back/poliwrath": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 518144,
+    "width": 64
+  },
+  "back/ponyta": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 520192,
+    "width": 64
+  },
+  "back/poochyena": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 522240,
+    "width": 64
+  },
+  "back/porygon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 524288,
+    "width": 64
+  },
+  "back/porygon2": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 526336,
+    "width": 64
+  },
+  "back/primeape": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 528384,
+    "width": 64
+  },
+  "back/psyduck": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 530432,
+    "width": 64
+  },
+  "back/pupitar": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 532480,
+    "width": 64
+  },
+  "back/quagsire": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 534528,
+    "width": 64
+  },
+  "back/question_mark/circled": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 536576,
+    "width": 64
+  },
+  "back/question_mark/double": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 538624,
+    "width": 64
+  },
+  "back/quilava": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 540672,
+    "width": 64
+  },
+  "back/qwilfish": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 542720,
+    "width": 64
+  },
+  "back/raichu": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 544768,
+    "width": 64
+  },
+  "back/raikou": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 546816,
+    "width": 64
+  },
+  "back/ralts": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 548864,
+    "width": 64
+  },
+  "back/rapidash": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 550912,
+    "width": 64
+  },
+  "back/raticate": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 552960,
+    "width": 64
+  },
+  "back/rattata": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 555008,
+    "width": 64
+  },
+  "back/rayquaza": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 557056,
+    "width": 64
+  },
+  "back/regice": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 559104,
+    "width": 64
+  },
+  "back/regirock": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 561152,
+    "width": 64
+  },
+  "back/registeel": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 563200,
+    "width": 64
+  },
+  "back/relicanth": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 565248,
+    "width": 64
+  },
+  "back/remoraid": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 567296,
+    "width": 64
+  },
+  "back/rhydon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 569344,
+    "width": 64
+  },
+  "back/rhyhorn": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 571392,
+    "width": 64
+  },
+  "back/roselia": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 573440,
+    "width": 64
+  },
+  "back/sableye": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 575488,
+    "width": 64
+  },
+  "back/salamence": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 577536,
+    "width": 64
+  },
+  "back/sandshrew": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 579584,
+    "width": 64
+  },
+  "back/sandslash": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 581632,
+    "width": 64
+  },
+  "back/sceptile": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 583680,
+    "width": 64
+  },
+  "back/scizor": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 585728,
+    "width": 64
+  },
+  "back/scyther": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 587776,
+    "width": 64
+  },
+  "back/seadra": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 589824,
+    "width": 64
+  },
+  "back/seaking": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 591872,
+    "width": 64
+  },
+  "back/sealeo": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 593920,
+    "width": 64
+  },
+  "back/seedot": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 595968,
+    "width": 64
+  },
+  "back/seel": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 598016,
+    "width": 64
+  },
+  "back/sentret": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 600064,
+    "width": 64
+  },
+  "back/seviper": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 602112,
+    "width": 64
+  },
+  "back/sharpedo": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 604160,
+    "width": 64
+  },
+  "back/shedinja": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 606208,
+    "width": 64
+  },
+  "back/shelgon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 608256,
+    "width": 64
+  },
+  "back/shellder": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 610304,
+    "width": 64
+  },
+  "back/shiftry": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 612352,
+    "width": 64
+  },
+  "back/shroomish": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 614400,
+    "width": 64
+  },
+  "back/shuckle": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 616448,
+    "width": 64
+  },
+  "back/shuppet": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 618496,
+    "width": 64
+  },
+  "back/silcoon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 620544,
+    "width": 64
+  },
+  "back/skarmory": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 622592,
+    "width": 64
+  },
+  "back/skiploom": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 624640,
+    "width": 64
+  },
+  "back/skitty": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 626688,
+    "width": 64
+  },
+  "back/slaking": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 628736,
+    "width": 64
+  },
+  "back/slakoth": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 630784,
+    "width": 64
+  },
+  "back/slowbro": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 632832,
+    "width": 64
+  },
+  "back/slowking": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 634880,
+    "width": 64
+  },
+  "back/slowpoke": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 636928,
+    "width": 64
+  },
+  "back/slugma": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 638976,
+    "width": 64
+  },
+  "back/smeargle": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 641024,
+    "width": 64
+  },
+  "back/smoochum": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 643072,
+    "width": 64
+  },
+  "back/sneasel": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 645120,
+    "width": 64
+  },
+  "back/snorlax": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 647168,
+    "width": 64
+  },
+  "back/snorunt": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 649216,
+    "width": 64
+  },
+  "back/snubbull": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 651264,
+    "width": 64
+  },
+  "back/solrock": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 653312,
+    "width": 64
+  },
+  "back/spearow": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 655360,
+    "width": 64
+  },
+  "back/spheal": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 657408,
+    "width": 64
+  },
+  "back/spinarak": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 659456,
+    "width": 64
+  },
+  "back/spinda": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 661504,
+    "width": 64
+  },
+  "back/spoink": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 663552,
+    "width": 64
+  },
+  "back/squirtle": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 665600,
+    "width": 64
+  },
+  "back/stantler": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 667648,
+    "width": 64
+  },
+  "back/starmie": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 669696,
+    "width": 64
+  },
+  "back/staryu": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 671744,
+    "width": 64
+  },
+  "back/steelix": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 673792,
+    "width": 64
+  },
+  "back/sudowoodo": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 675840,
+    "width": 64
+  },
+  "back/suicune": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 677888,
+    "width": 64
+  },
+  "back/sunflora": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 679936,
+    "width": 64
+  },
+  "back/sunkern": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 681984,
+    "width": 64
+  },
+  "back/surskit": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 684032,
+    "width": 64
+  },
+  "back/swablu": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 686080,
+    "width": 64
+  },
+  "back/swalot": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 688128,
+    "width": 64
+  },
+  "back/swampert": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 690176,
+    "width": 64
+  },
+  "back/swellow": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 692224,
+    "width": 64
+  },
+  "back/swinub": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 694272,
+    "width": 64
+  },
+  "back/taillow": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 696320,
+    "width": 64
+  },
+  "back/tangela": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 698368,
+    "width": 64
+  },
+  "back/tauros": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 700416,
+    "width": 64
+  },
+  "back/teddiursa": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 702464,
+    "width": 64
+  },
+  "back/tentacool": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 704512,
+    "width": 64
+  },
+  "back/tentacruel": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 706560,
+    "width": 64
+  },
+  "back/togepi": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 708608,
+    "width": 64
+  },
+  "back/togetic": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 710656,
+    "width": 64
+  },
+  "back/torchic": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 712704,
+    "width": 64
+  },
+  "back/torkoal": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 714752,
+    "width": 64
+  },
+  "back/totodile": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 716800,
+    "width": 64
+  },
+  "back/trapinch": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 718848,
+    "width": 64
+  },
+  "back/treecko": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 720896,
+    "width": 64
+  },
+  "back/tropius": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 722944,
+    "width": 64
+  },
+  "back/typhlosion": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 724992,
+    "width": 64
+  },
+  "back/tyranitar": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 727040,
+    "width": 64
+  },
+  "back/tyrogue": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 729088,
+    "width": 64
+  },
+  "back/umbreon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 731136,
+    "width": 64
+  },
+  "back/unown/a": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 733184,
+    "width": 64
+  },
+  "back/unown/b": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 735232,
+    "width": 64
+  },
+  "back/unown/c": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 737280,
+    "width": 64
+  },
+  "back/unown/d": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 739328,
+    "width": 64
+  },
+  "back/unown/e": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 741376,
+    "width": 64
+  },
+  "back/unown/exclamation_mark": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 743424,
+    "width": 64
+  },
+  "back/unown/f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 745472,
+    "width": 64
+  },
+  "back/unown/g": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 747520,
+    "width": 64
+  },
+  "back/unown/h": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 749568,
+    "width": 64
+  },
+  "back/unown/i": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 751616,
+    "width": 64
+  },
+  "back/unown/j": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 753664,
+    "width": 64
+  },
+  "back/unown/k": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 755712,
+    "width": 64
+  },
+  "back/unown/l": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 757760,
+    "width": 64
+  },
+  "back/unown/m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 759808,
+    "width": 64
+  },
+  "back/unown/n": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 761856,
+    "width": 64
+  },
+  "back/unown/o": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 763904,
+    "width": 64
+  },
+  "back/unown/p": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 765952,
+    "width": 64
+  },
+  "back/unown/q": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 768000,
+    "width": 64
+  },
+  "back/unown/question_mark": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 770048,
+    "width": 64
+  },
+  "back/unown/r": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 772096,
+    "width": 64
+  },
+  "back/unown/s": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 774144,
+    "width": 64
+  },
+  "back/unown/t": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 776192,
+    "width": 64
+  },
+  "back/unown/u": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 778240,
+    "width": 64
+  },
+  "back/unown/v": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 780288,
+    "width": 64
+  },
+  "back/unown/w": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 782336,
+    "width": 64
+  },
+  "back/unown/x": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 784384,
+    "width": 64
+  },
+  "back/unown/y": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 786432,
+    "width": 64
+  },
+  "back/unown/z": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 788480,
+    "width": 64
+  },
+  "back/ursaring": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 790528,
+    "width": 64
+  },
+  "back/vaporeon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 792576,
+    "width": 64
+  },
+  "back/venomoth": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 794624,
+    "width": 64
+  },
+  "back/venonat": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 796672,
+    "width": 64
+  },
+  "back/venusaur": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 798720,
+    "width": 64
+  },
+  "back/vibrava": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 800768,
+    "width": 64
+  },
+  "back/victreebel": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 802816,
+    "width": 64
+  },
+  "back/vigoroth": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 804864,
+    "width": 64
+  },
+  "back/vileplume": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 806912,
+    "width": 64
+  },
+  "back/volbeat": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 808960,
+    "width": 64
+  },
+  "back/voltorb": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 811008,
+    "width": 64
+  },
+  "back/vulpix": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 813056,
+    "width": 64
+  },
+  "back/wailmer": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 815104,
+    "width": 64
+  },
+  "back/wailord": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 817152,
+    "width": 64
+  },
+  "back/walrein": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 819200,
+    "width": 64
+  },
+  "back/wartortle": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 821248,
+    "width": 64
+  },
+  "back/weedle": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 823296,
+    "width": 64
+  },
+  "back/weepinbell": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 825344,
+    "width": 64
+  },
+  "back/weezing": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 827392,
+    "width": 64
+  },
+  "back/whiscash": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 829440,
+    "width": 64
+  },
+  "back/whismur": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 831488,
+    "width": 64
+  },
+  "back/wigglytuff": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 833536,
+    "width": 64
+  },
+  "back/wingull": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 835584,
+    "width": 64
+  },
+  "back/wobbuffet": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 837632,
+    "width": 64
+  },
+  "back/wooper": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 839680,
+    "width": 64
+  },
+  "back/wurmple": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 841728,
+    "width": 64
+  },
+  "back/wynaut": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 843776,
+    "width": 64
+  },
+  "back/xatu": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 845824,
+    "width": 64
+  },
+  "back/yanma": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 847872,
+    "width": 64
+  },
+  "back/zangoose": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 849920,
+    "width": 64
+  },
+  "back/zapdos": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 851968,
+    "width": 64
+  },
+  "back/zigzagoon": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 854016,
+    "width": 64
+  },
+  "back/zubat": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 856064,
+    "width": 64
+  },
+  "ball/dive": {
+    "bytes": 384,
+    "height": 48,
+    "offset": 1198656,
+    "width": 16
+  },
+  "ball/great": {
+    "bytes": 384,
+    "height": 48,
+    "offset": 1196736,
+    "width": 16
+  },
+  "ball/luxury": {
+    "bytes": 384,
+    "height": 48,
+    "offset": 1200192,
+    "width": 16
+  },
+  "ball/master": {
+    "bytes": 384,
+    "height": 48,
+    "offset": 1197888,
+    "width": 16
+  },
+  "ball/nest": {
+    "bytes": 384,
+    "height": 48,
+    "offset": 1199040,
+    "width": 16
+  },
+  "ball/net": {
+    "bytes": 384,
+    "height": 48,
+    "offset": 1198272,
+    "width": 16
+  },
+  "ball/poke": {
+    "bytes": 384,
+    "height": 48,
+    "offset": 1196352,
+    "width": 16
+  },
+  "ball/premier": {
+    "bytes": 384,
+    "height": 48,
+    "offset": 1200576,
+    "width": 16
+  },
+  "ball/repeat": {
+    "bytes": 384,
+    "height": 48,
+    "offset": 1199424,
+    "width": 16
+  },
+  "ball/safari": {
+    "bytes": 384,
+    "height": 48,
+    "offset": 1197120,
+    "width": 16
+  },
+  "ball/timer": {
+    "bytes": 384,
+    "height": 48,
+    "offset": 1199808,
+    "width": 16
+  },
+  "ball/ultra": {
+    "bytes": 384,
+    "height": 48,
+    "offset": 1197504,
+    "width": 16
+  },
+  "ball_open": {
+    "bytes": 128,
+    "height": 16,
+    "offset": 1200960,
+    "width": 16
+  },
+  "ghost": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1201088,
+    "width": 64
+  },
+  "gold_stars": {
+    "bytes": 192,
+    "height": 24,
+    "offset": 1195904,
+    "width": 16
+  },
+  "interface/enemy_mon_shadow": {
+    "bytes": 128,
+    "height": 8,
+    "offset": 1195776,
+    "width": 32
+  },
+  "interface/healthbox_doubles_opponent": {
+    "bytes": 2048,
+    "height": 32,
+    "offset": 1185792,
+    "width": 128
+  },
+  "interface/healthbox_doubles_player": {
+    "bytes": 2048,
+    "height": 32,
+    "offset": 1183744,
+    "width": 128
+  },
+  "interface/healthbox_elements": {
+    "bytes": 3840,
+    "height": 24,
+    "offset": 1191936,
+    "width": 320
+  },
+  "interface/healthbox_safari": {
+    "bytes": 4096,
+    "height": 128,
+    "offset": 1187840,
+    "width": 64
+  },
+  "interface/healthbox_singles_opponent": {
+    "bytes": 2048,
+    "height": 32,
+    "offset": 1181696,
+    "width": 128
+  },
+  "interface/healthbox_singles_player": {
+    "bytes": 4096,
+    "height": 64,
+    "offset": 1177600,
+    "width": 128
+  },
+  "palette/ball/dive": {
+    "bytes": 32,
+    "offset": 5088
+  },
+  "palette/ball/great": {
+    "bytes": 32,
+    "offset": 4928
+  },
+  "palette/ball/luxury": {
+    "bytes": 32,
+    "offset": 5216
+  },
+  "palette/ball/master": {
+    "bytes": 32,
+    "offset": 5024
+  },
+  "palette/ball/nest": {
+    "bytes": 32,
+    "offset": 5120
+  },
+  "palette/ball/net": {
+    "bytes": 32,
+    "offset": 5056
+  },
+  "palette/ball/poke": {
+    "bytes": 32,
+    "offset": 4896
+  },
+  "palette/ball/premier": {
+    "bytes": 32,
+    "offset": 5248
+  },
+  "palette/ball/repeat": {
+    "bytes": 32,
+    "offset": 5152
+  },
+  "palette/ball/safari": {
+    "bytes": 32,
+    "offset": 4960
+  },
+  "palette/ball/timer": {
+    "bytes": 32,
+    "offset": 5184
+  },
+  "palette/ball/ultra": {
+    "bytes": 32,
+    "offset": 4992
+  },
+  "palette/ghost": {
+    "bytes": 32,
+    "offset": 5280
+  },
+  "palette/gold_stars": {
+    "bytes": 32,
+    "offset": 4832
+  },
+  "palette/interface/healthbar": {
+    "bytes": 32,
+    "offset": 4768
+  },
+  "palette/interface/healthbox": {
+    "bytes": 32,
+    "offset": 4736
+  },
+  "palette/interface/textbox": {
+    "bytes": 32,
+    "offset": 4800
+  },
+  "palette/particles": {
+    "bytes": 32,
+    "offset": 4864
+  },
+  "palette/terrain/agatha": {
+    "bytes": 96,
+    "offset": 6944
+  },
+  "palette/terrain/bruno": {
+    "bytes": 96,
+    "offset": 6848
+  },
+  "palette/terrain/building": {
+    "bytes": 96,
+    "offset": 6080
+  },
+  "palette/terrain/cave": {
+    "bytes": 96,
+    "offset": 5984
+  },
+  "palette/terrain/champion": {
+    "bytes": 96,
+    "offset": 7136
+  },
+  "palette/terrain/grass": {
+    "bytes": 96,
+    "offset": 5312
+  },
+  "palette/terrain/gym": {
+    "bytes": 96,
+    "offset": 6368
+  },
+  "palette/terrain/indoor_1": {
+    "bytes": 96,
+    "offset": 6656
+  },
+  "palette/terrain/indoor_2": {
+    "bytes": 96,
+    "offset": 6560
+  },
+  "palette/terrain/lance": {
+    "bytes": 96,
+    "offset": 7040
+  },
+  "palette/terrain/leader": {
+    "bytes": 96,
+    "offset": 6464
+  },
+  "palette/terrain/link": {
+    "bytes": 96,
+    "offset": 6272
+  },
+  "palette/terrain/long_grass": {
+    "bytes": 96,
+    "offset": 5408
+  },
+  "palette/terrain/lorelei": {
+    "bytes": 96,
+    "offset": 6752
+  },
+  "palette/terrain/mountain": {
+    "bytes": 96,
+    "offset": 5888
+  },
+  "palette/terrain/plain": {
+    "bytes": 96,
+    "offset": 6176
+  },
+  "palette/terrain/pond": {
+    "bytes": 96,
+    "offset": 5792
+  },
+  "palette/terrain/sand": {
+    "bytes": 96,
+    "offset": 5504
+  },
+  "palette/terrain/underwater": {
+    "bytes": 96,
+    "offset": 5600
+  },
+  "palette/terrain/water": {
+    "bytes": 96,
+    "offset": 5696
+  },
+  "palette/trainer_back/leaf": {
+    "bytes": 32,
+    "offset": 32
+  },
+  "palette/trainer_back/red": {
+    "bytes": 32,
+    "offset": 0
+  },
+  "palette/trainer_front/aqua_admin_f": {
+    "bytes": 32,
+    "offset": 64
+  },
+  "palette/trainer_front/aqua_admin_m": {
+    "bytes": 32,
+    "offset": 96
+  },
+  "palette/trainer_front/aqua_grunt_f": {
+    "bytes": 32,
+    "offset": 128
+  },
+  "palette/trainer_front/aqua_grunt_m": {
+    "bytes": 32,
+    "offset": 160
+  },
+  "palette/trainer_front/aqua_leader_archie": {
+    "bytes": 32,
+    "offset": 192
+  },
+  "palette/trainer_front/aroma_lady": {
+    "bytes": 32,
+    "offset": 224
+  },
+  "palette/trainer_front/battle_girl": {
+    "bytes": 32,
+    "offset": 256
+  },
+  "palette/trainer_front/beauty": {
+    "bytes": 32,
+    "offset": 288
+  },
+  "palette/trainer_front/biker": {
+    "bytes": 32,
+    "offset": 320
+  },
+  "palette/trainer_front/bird_keeper": {
+    "bytes": 32,
+    "offset": 352
+  },
+  "palette/trainer_front/black_belt": {
+    "bytes": 32,
+    "offset": 384
+  },
+  "palette/trainer_front/bug_catcher": {
+    "bytes": 32,
+    "offset": 416
+  },
+  "palette/trainer_front/bug_maniac": {
+    "bytes": 32,
+    "offset": 448
+  },
+  "palette/trainer_front/burglar": {
+    "bytes": 32,
+    "offset": 480
+  },
+  "palette/trainer_front/camper": {
+    "bytes": 32,
+    "offset": 512
+  },
+  "palette/trainer_front/champion_rival": {
+    "bytes": 32,
+    "offset": 544
+  },
+  "palette/trainer_front/champion_steven": {
+    "bytes": 32,
+    "offset": 576
+  },
+  "palette/trainer_front/channeler": {
+    "bytes": 32,
+    "offset": 608
+  },
+  "palette/trainer_front/collector": {
+    "bytes": 32,
+    "offset": 640
+  },
+  "palette/trainer_front/cool_couple": {
+    "bytes": 32,
+    "offset": 672
+  },
+  "palette/trainer_front/cool_trainer_f": {
+    "bytes": 32,
+    "offset": 704
+  },
+  "palette/trainer_front/cool_trainer_m": {
+    "bytes": 32,
+    "offset": 736
+  },
+  "palette/trainer_front/crush_girl": {
+    "bytes": 32,
+    "offset": 768
+  },
+  "palette/trainer_front/crush_kin": {
+    "bytes": 32,
+    "offset": 800
+  },
+  "palette/trainer_front/cue_ball": {
+    "bytes": 32,
+    "offset": 832
+  },
+  "palette/trainer_front/cycling_triathlete_f": {
+    "bytes": 32,
+    "offset": 864
+  },
+  "palette/trainer_front/cycling_triathlete_m": {
+    "bytes": 32,
+    "offset": 896
+  },
+  "palette/trainer_front/dragon_tamer": {
+    "bytes": 32,
+    "offset": 928
+  },
+  "palette/trainer_front/elite_four_agatha": {
+    "bytes": 32,
+    "offset": 960
+  },
+  "palette/trainer_front/elite_four_bruno": {
+    "bytes": 32,
+    "offset": 992
+  },
+  "palette/trainer_front/elite_four_drake": {
+    "bytes": 32,
+    "offset": 1024
+  },
+  "palette/trainer_front/elite_four_glacia": {
+    "bytes": 32,
+    "offset": 1056
+  },
+  "palette/trainer_front/elite_four_lance": {
+    "bytes": 32,
+    "offset": 1088
+  },
+  "palette/trainer_front/elite_four_lorelei": {
+    "bytes": 32,
+    "offset": 1120
+  },
+  "palette/trainer_front/elite_four_phoebe": {
+    "bytes": 32,
+    "offset": 1152
+  },
+  "palette/trainer_front/elite_four_sidney": {
+    "bytes": 32,
+    "offset": 1184
+  },
+  "palette/trainer_front/engineer": {
+    "bytes": 32,
+    "offset": 1216
+  },
+  "palette/trainer_front/expert_f": {
+    "bytes": 32,
+    "offset": 1248
+  },
+  "palette/trainer_front/expert_m": {
+    "bytes": 32,
+    "offset": 1280
+  },
+  "palette/trainer_front/fisherman": {
+    "bytes": 32,
+    "offset": 1312
+  },
+  "palette/trainer_front/gamer": {
+    "bytes": 32,
+    "offset": 1344
+  },
+  "palette/trainer_front/gentleman": {
+    "bytes": 32,
+    "offset": 1376
+  },
+  "palette/trainer_front/guitarist": {
+    "bytes": 32,
+    "offset": 1408
+  },
+  "palette/trainer_front/hex_maniac": {
+    "bytes": 32,
+    "offset": 1440
+  },
+  "palette/trainer_front/hiker": {
+    "bytes": 32,
+    "offset": 1472
+  },
+  "palette/trainer_front/interviewer": {
+    "bytes": 32,
+    "offset": 1504
+  },
+  "palette/trainer_front/juggler": {
+    "bytes": 32,
+    "offset": 1536
+  },
+  "palette/trainer_front/kindler": {
+    "bytes": 32,
+    "offset": 1568
+  },
+  "palette/trainer_front/lady": {
+    "bytes": 32,
+    "offset": 1600
+  },
+  "palette/trainer_front/lass": {
+    "bytes": 32,
+    "offset": 1632
+  },
+  "palette/trainer_front/leader_blaine": {
+    "bytes": 32,
+    "offset": 1664
+  },
+  "palette/trainer_front/leader_brawly": {
+    "bytes": 32,
+    "offset": 1696
+  },
+  "palette/trainer_front/leader_brock": {
+    "bytes": 32,
+    "offset": 1728
+  },
+  "palette/trainer_front/leader_erika": {
+    "bytes": 32,
+    "offset": 1760
+  },
+  "palette/trainer_front/leader_flannery": {
+    "bytes": 32,
+    "offset": 1792
+  },
+  "palette/trainer_front/leader_giovanni": {
+    "bytes": 32,
+    "offset": 1824
+  },
+  "palette/trainer_front/leader_koga": {
+    "bytes": 32,
+    "offset": 1856
+  },
+  "palette/trainer_front/leader_lt_surge": {
+    "bytes": 32,
+    "offset": 1888
+  },
+  "palette/trainer_front/leader_misty": {
+    "bytes": 32,
+    "offset": 1920
+  },
+  "palette/trainer_front/leader_norman": {
+    "bytes": 32,
+    "offset": 1952
+  },
+  "palette/trainer_front/leader_roxanne": {
+    "bytes": 32,
+    "offset": 1984
+  },
+  "palette/trainer_front/leader_sabrina": {
+    "bytes": 32,
+    "offset": 2016
+  },
+  "palette/trainer_front/leader_tate_and_liza": {
+    "bytes": 32,
+    "offset": 2048
+  },
+  "palette/trainer_front/leader_wallace": {
+    "bytes": 32,
+    "offset": 2080
+  },
+  "palette/trainer_front/leader_wattson": {
+    "bytes": 32,
+    "offset": 2112
+  },
+  "palette/trainer_front/leader_winona": {
+    "bytes": 32,
+    "offset": 2144
+  },
+  "palette/trainer_front/leaf": {
+    "bytes": 32,
+    "offset": 2176
+  },
+  "palette/trainer_front/magma_admin_f": {
+    "bytes": 32,
+    "offset": 2208
+  },
+  "palette/trainer_front/magma_admin_m": {
+    "bytes": 32,
+    "offset": 2240
+  },
+  "palette/trainer_front/magma_grunt_f": {
+    "bytes": 32,
+    "offset": 2272
+  },
+  "palette/trainer_front/magma_grunt_m": {
+    "bytes": 32,
+    "offset": 2304
+  },
+  "palette/trainer_front/magma_leader_maxie": {
+    "bytes": 32,
+    "offset": 2336
+  },
+  "palette/trainer_front/ninja_boy": {
+    "bytes": 32,
+    "offset": 2368
+  },
+  "palette/trainer_front/old_couple": {
+    "bytes": 32,
+    "offset": 2400
+  },
+  "palette/trainer_front/painter": {
+    "bytes": 32,
+    "offset": 2432
+  },
+  "palette/trainer_front/parasol_lady": {
+    "bytes": 32,
+    "offset": 2464
+  },
+  "palette/trainer_front/picnicker": {
+    "bytes": 32,
+    "offset": 2496
+  },
+  "palette/trainer_front/pokefan_f": {
+    "bytes": 32,
+    "offset": 2528
+  },
+  "palette/trainer_front/pokefan_m": {
+    "bytes": 32,
+    "offset": 2560
+  },
+  "palette/trainer_front/pokemaniac": {
+    "bytes": 32,
+    "offset": 2592
+  },
+  "palette/trainer_front/pokemon_breeder": {
+    "bytes": 32,
+    "offset": 2624
+  },
+  "palette/trainer_front/pokemon_ranger_f": {
+    "bytes": 32,
+    "offset": 2656
+  },
+  "palette/trainer_front/pokemon_ranger_m": {
+    "bytes": 32,
+    "offset": 2688
+  },
+  "palette/trainer_front/professor_oak": {
+    "bytes": 32,
+    "offset": 2720
+  },
+  "palette/trainer_front/psychic_f": {
+    "bytes": 32,
+    "offset": 2752
+  },
+  "palette/trainer_front/psychic_m": {
+    "bytes": 32,
+    "offset": 2784
+  },
+  "palette/trainer_front/red": {
+    "bytes": 32,
+    "offset": 2816
+  },
+  "palette/trainer_front/rich_boy": {
+    "bytes": 32,
+    "offset": 2848
+  },
+  "palette/trainer_front/rival_early": {
+    "bytes": 32,
+    "offset": 2880
+  },
+  "palette/trainer_front/rival_late": {
+    "bytes": 32,
+    "offset": 2912
+  },
+  "palette/trainer_front/rocker": {
+    "bytes": 32,
+    "offset": 2944
+  },
+  "palette/trainer_front/rocket_grunt_f": {
+    "bytes": 32,
+    "offset": 2976
+  },
+  "palette/trainer_front/rocket_grunt_m": {
+    "bytes": 32,
+    "offset": 3008
+  },
+  "palette/trainer_front/rs_aroma_lady": {
+    "bytes": 32,
+    "offset": 3040
+  },
+  "palette/trainer_front/rs_beauty": {
+    "bytes": 32,
+    "offset": 3072
+  },
+  "palette/trainer_front/rs_bird_keeper": {
+    "bytes": 32,
+    "offset": 3104
+  },
+  "palette/trainer_front/rs_black_belt": {
+    "bytes": 32,
+    "offset": 3136
+  },
+  "palette/trainer_front/rs_bug_catcher": {
+    "bytes": 32,
+    "offset": 3168
+  },
+  "palette/trainer_front/rs_camper": {
+    "bytes": 32,
+    "offset": 3200
+  },
+  "palette/trainer_front/rs_cool_trainer_f": {
+    "bytes": 32,
+    "offset": 3232
+  },
+  "palette/trainer_front/rs_cool_trainer_m": {
+    "bytes": 32,
+    "offset": 3264
+  },
+  "palette/trainer_front/rs_fisherman": {
+    "bytes": 32,
+    "offset": 3296
+  },
+  "palette/trainer_front/rs_gentleman": {
+    "bytes": 32,
+    "offset": 3328
+  },
+  "palette/trainer_front/rs_hiker": {
+    "bytes": 32,
+    "offset": 3360
+  },
+  "palette/trainer_front/rs_lady": {
+    "bytes": 32,
+    "offset": 3392
+  },
+  "palette/trainer_front/rs_lass": {
+    "bytes": 32,
+    "offset": 3424
+  },
+  "palette/trainer_front/rs_picnicker": {
+    "bytes": 32,
+    "offset": 3456
+  },
+  "palette/trainer_front/rs_pokemaniac": {
+    "bytes": 32,
+    "offset": 3488
+  },
+  "palette/trainer_front/rs_pokemon_breeder_f": {
+    "bytes": 32,
+    "offset": 3520
+  },
+  "palette/trainer_front/rs_pokemon_breeder_m": {
+    "bytes": 32,
+    "offset": 3552
+  },
+  "palette/trainer_front/rs_pokemon_ranger_f": {
+    "bytes": 32,
+    "offset": 3584
+  },
+  "palette/trainer_front/rs_pokemon_ranger_m": {
+    "bytes": 32,
+    "offset": 3616
+  },
+  "palette/trainer_front/rs_psychic_f": {
+    "bytes": 32,
+    "offset": 3648
+  },
+  "palette/trainer_front/rs_psychic_m": {
+    "bytes": 32,
+    "offset": 3680
+  },
+  "palette/trainer_front/rs_ruin_maniac": {
+    "bytes": 32,
+    "offset": 3712
+  },
+  "palette/trainer_front/rs_sailor": {
+    "bytes": 32,
+    "offset": 3744
+  },
+  "palette/trainer_front/rs_sis_and_bro": {
+    "bytes": 32,
+    "offset": 3776
+  },
+  "palette/trainer_front/rs_swimmer_f": {
+    "bytes": 32,
+    "offset": 3808
+  },
+  "palette/trainer_front/rs_swimmer_m": {
+    "bytes": 32,
+    "offset": 3840
+  },
+  "palette/trainer_front/rs_tuber_f": {
+    "bytes": 32,
+    "offset": 3872
+  },
+  "palette/trainer_front/rs_twins": {
+    "bytes": 32,
+    "offset": 3904
+  },
+  "palette/trainer_front/rs_young_couple": {
+    "bytes": 32,
+    "offset": 3936
+  },
+  "palette/trainer_front/rs_youngster": {
+    "bytes": 32,
+    "offset": 3968
+  },
+  "palette/trainer_front/ruby_sapphire_brendan": {
+    "bytes": 32,
+    "offset": 4000
+  },
+  "palette/trainer_front/ruby_sapphire_may": {
+    "bytes": 32,
+    "offset": 4032
+  },
+  "palette/trainer_front/ruin_maniac": {
+    "bytes": 32,
+    "offset": 4064
+  },
+  "palette/trainer_front/running_triathlete_f": {
+    "bytes": 32,
+    "offset": 4096
+  },
+  "palette/trainer_front/running_triathlete_m": {
+    "bytes": 32,
+    "offset": 4128
+  },
+  "palette/trainer_front/sailor": {
+    "bytes": 32,
+    "offset": 4160
+  },
+  "palette/trainer_front/school_kid_f": {
+    "bytes": 32,
+    "offset": 4192
+  },
+  "palette/trainer_front/school_kid_m": {
+    "bytes": 32,
+    "offset": 4224
+  },
+  "palette/trainer_front/scientist": {
+    "bytes": 32,
+    "offset": 4256
+  },
+  "palette/trainer_front/sis_and_bro": {
+    "bytes": 32,
+    "offset": 4288
+  },
+  "palette/trainer_front/sr_and_jr": {
+    "bytes": 32,
+    "offset": 4320
+  },
+  "palette/trainer_front/super_nerd": {
+    "bytes": 32,
+    "offset": 4352
+  },
+  "palette/trainer_front/swimmer_f": {
+    "bytes": 32,
+    "offset": 4384
+  },
+  "palette/trainer_front/swimmer_m": {
+    "bytes": 32,
+    "offset": 4416
+  },
+  "palette/trainer_front/swimming_triathlete_f": {
+    "bytes": 32,
+    "offset": 4448
+  },
+  "palette/trainer_front/swimming_triathlete_m": {
+    "bytes": 32,
+    "offset": 4480
+  },
+  "palette/trainer_front/tamer": {
+    "bytes": 32,
+    "offset": 4512
+  },
+  "palette/trainer_front/tuber_f": {
+    "bytes": 32,
+    "offset": 4544
+  },
+  "palette/trainer_front/tuber_m": {
+    "bytes": 32,
+    "offset": 4576
+  },
+  "palette/trainer_front/twins": {
+    "bytes": 32,
+    "offset": 4608
+  },
+  "palette/trainer_front/wally": {
+    "bytes": 32,
+    "offset": 4640
+  },
+  "palette/trainer_front/young_couple": {
+    "bytes": 32,
+    "offset": 4672
+  },
+  "palette/trainer_front/youngster": {
+    "bytes": 32,
+    "offset": 4704
+  },
+  "particles": {
+    "bytes": 256,
+    "height": 64,
+    "offset": 1196096,
+    "width": 8
+  },
+  "terrain/agatha/map": {
+    "bytes": 4096,
+    "offset": 1321408
+  },
+  "terrain/agatha/tiles": {
+    "bytes": 2560,
+    "height": 80,
+    "offset": 1318848,
+    "width": 64
+  },
+  "terrain/bruno/map": {
+    "bytes": 4096,
+    "offset": 1314752
+  },
+  "terrain/bruno/tiles": {
+    "bytes": 2560,
+    "height": 80,
+    "offset": 1312192,
+    "width": 64
+  },
+  "terrain/building/map": {
+    "bytes": 4096,
+    "offset": 1261504
+  },
+  "terrain/building/tiles": {
+    "bytes": 2560,
+    "height": 80,
+    "offset": 1258944,
+    "width": 64
+  },
+  "terrain/cave/map": {
+    "bytes": 4096,
+    "offset": 1254848
+  },
+  "terrain/cave/tiles": {
+    "bytes": 2816,
+    "height": 88,
+    "offset": 1252032,
+    "width": 64
+  },
+  "terrain/champion/map": {
+    "bytes": 4096,
+    "offset": 1334720
+  },
+  "terrain/champion/tiles": {
+    "bytes": 2560,
+    "height": 80,
+    "offset": 1332160,
+    "width": 64
+  },
+  "terrain/grass/map": {
+    "bytes": 4096,
+    "offset": 1206464
+  },
+  "terrain/grass/tiles": {
+    "bytes": 3328,
+    "height": 104,
+    "offset": 1203136,
+    "width": 64
+  },
+  "terrain/gym/map": {
+    "bytes": 4096,
+    "offset": 1281472
+  },
+  "terrain/gym/tiles": {
+    "bytes": 2560,
+    "height": 80,
+    "offset": 1278912,
+    "width": 64
+  },
+  "terrain/indoor_1/map": {
+    "bytes": 4096,
+    "offset": 1301440
+  },
+  "terrain/indoor_1/tiles": {
+    "bytes": 2560,
+    "height": 80,
+    "offset": 1298880,
+    "width": 64
+  },
+  "terrain/indoor_2/map": {
+    "bytes": 4096,
+    "offset": 1294784
+  },
+  "terrain/indoor_2/tiles": {
+    "bytes": 2560,
+    "height": 80,
+    "offset": 1292224,
+    "width": 64
+  },
+  "terrain/lance/map": {
+    "bytes": 4096,
+    "offset": 1328064
+  },
+  "terrain/lance/tiles": {
+    "bytes": 2560,
+    "height": 80,
+    "offset": 1325504,
+    "width": 64
+  },
+  "terrain/leader/map": {
+    "bytes": 4096,
+    "offset": 1288128
+  },
+  "terrain/leader/tiles": {
+    "bytes": 2560,
+    "height": 80,
+    "offset": 1285568,
+    "width": 64
+  },
+  "terrain/link/map": {
+    "bytes": 4096,
+    "offset": 1274816
+  },
+  "terrain/link/tiles": {
+    "bytes": 2560,
+    "height": 80,
+    "offset": 1272256,
+    "width": 64
+  },
+  "terrain/long_grass/map": {
+    "bytes": 4096,
+    "offset": 1213888
+  },
+  "terrain/long_grass/tiles": {
+    "bytes": 3328,
+    "height": 104,
+    "offset": 1210560,
+    "width": 64
+  },
+  "terrain/lorelei/map": {
+    "bytes": 4096,
+    "offset": 1308096
+  },
+  "terrain/lorelei/tiles": {
+    "bytes": 2560,
+    "height": 80,
+    "offset": 1305536,
+    "width": 64
+  },
+  "terrain/mountain/map": {
+    "bytes": 4096,
+    "offset": 1247936
+  },
+  "terrain/mountain/tiles": {
+    "bytes": 2560,
+    "height": 80,
+    "offset": 1245376,
+    "width": 64
+  },
+  "terrain/plain/map": {
+    "bytes": 4096,
+    "offset": 1268160
+  },
+  "terrain/plain/tiles": {
+    "bytes": 2560,
+    "height": 80,
+    "offset": 1265600,
+    "width": 64
+  },
+  "terrain/pond/map": {
+    "bytes": 4096,
+    "offset": 1241280
+  },
+  "terrain/pond/tiles": {
+    "bytes": 2560,
+    "height": 80,
+    "offset": 1238720,
+    "width": 64
+  },
+  "terrain/sand/map": {
+    "bytes": 4096,
+    "offset": 1220800
+  },
+  "terrain/sand/tiles": {
+    "bytes": 2816,
+    "height": 88,
+    "offset": 1217984,
+    "width": 64
+  },
+  "terrain/underwater/map": {
+    "bytes": 4096,
+    "offset": 1227712
+  },
+  "terrain/underwater/tiles": {
+    "bytes": 2816,
+    "height": 88,
+    "offset": 1224896,
+    "width": 64
+  },
+  "terrain/water/map": {
+    "bytes": 4096,
+    "offset": 1234624
+  },
+  "terrain/water/tiles": {
+    "bytes": 2816,
+    "height": 88,
+    "offset": 1231808,
+    "width": 64
+  },
+  "trainer_back/leaf": {
+    "bytes": 10240,
+    "height": 320,
+    "offset": 868352,
+    "width": 64
+  },
+  "trainer_back/red": {
+    "bytes": 10240,
+    "height": 320,
+    "offset": 858112,
+    "width": 64
+  },
+  "trainer_front/aqua_admin_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 878592,
+    "width": 64
+  },
+  "trainer_front/aqua_admin_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 880640,
+    "width": 64
+  },
+  "trainer_front/aqua_grunt_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 882688,
+    "width": 64
+  },
+  "trainer_front/aqua_grunt_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 884736,
+    "width": 64
+  },
+  "trainer_front/aqua_leader_archie": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 886784,
+    "width": 64
+  },
+  "trainer_front/aroma_lady": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 888832,
+    "width": 64
+  },
+  "trainer_front/battle_girl": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 890880,
+    "width": 64
+  },
+  "trainer_front/beauty": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 892928,
+    "width": 64
+  },
+  "trainer_front/biker": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 894976,
+    "width": 64
+  },
+  "trainer_front/bird_keeper": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 897024,
+    "width": 64
+  },
+  "trainer_front/black_belt": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 899072,
+    "width": 64
+  },
+  "trainer_front/bug_catcher": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 901120,
+    "width": 64
+  },
+  "trainer_front/bug_maniac": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 903168,
+    "width": 64
+  },
+  "trainer_front/burglar": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 905216,
+    "width": 64
+  },
+  "trainer_front/camper": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 907264,
+    "width": 64
+  },
+  "trainer_front/champion_rival": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 909312,
+    "width": 64
+  },
+  "trainer_front/champion_steven": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 911360,
+    "width": 64
+  },
+  "trainer_front/channeler": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 913408,
+    "width": 64
+  },
+  "trainer_front/collector": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 915456,
+    "width": 64
+  },
+  "trainer_front/cool_couple": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 917504,
+    "width": 64
+  },
+  "trainer_front/cool_trainer_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 919552,
+    "width": 64
+  },
+  "trainer_front/cool_trainer_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 921600,
+    "width": 64
+  },
+  "trainer_front/crush_girl": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 923648,
+    "width": 64
+  },
+  "trainer_front/crush_kin": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 925696,
+    "width": 64
+  },
+  "trainer_front/cue_ball": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 927744,
+    "width": 64
+  },
+  "trainer_front/cycling_triathlete_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 929792,
+    "width": 64
+  },
+  "trainer_front/cycling_triathlete_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 931840,
+    "width": 64
+  },
+  "trainer_front/dragon_tamer": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 933888,
+    "width": 64
+  },
+  "trainer_front/elite_four_agatha": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 935936,
+    "width": 64
+  },
+  "trainer_front/elite_four_bruno": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 937984,
+    "width": 64
+  },
+  "trainer_front/elite_four_drake": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 940032,
+    "width": 64
+  },
+  "trainer_front/elite_four_glacia": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 942080,
+    "width": 64
+  },
+  "trainer_front/elite_four_lance": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 944128,
+    "width": 64
+  },
+  "trainer_front/elite_four_lorelei": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 946176,
+    "width": 64
+  },
+  "trainer_front/elite_four_phoebe": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 948224,
+    "width": 64
+  },
+  "trainer_front/elite_four_sidney": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 950272,
+    "width": 64
+  },
+  "trainer_front/engineer": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 952320,
+    "width": 64
+  },
+  "trainer_front/expert_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 954368,
+    "width": 64
+  },
+  "trainer_front/expert_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 956416,
+    "width": 64
+  },
+  "trainer_front/fisherman": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 958464,
+    "width": 64
+  },
+  "trainer_front/gamer": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 960512,
+    "width": 64
+  },
+  "trainer_front/gentleman": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 962560,
+    "width": 64
+  },
+  "trainer_front/guitarist": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 964608,
+    "width": 64
+  },
+  "trainer_front/hex_maniac": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 966656,
+    "width": 64
+  },
+  "trainer_front/hiker": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 968704,
+    "width": 64
+  },
+  "trainer_front/interviewer": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 970752,
+    "width": 64
+  },
+  "trainer_front/juggler": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 972800,
+    "width": 64
+  },
+  "trainer_front/kindler": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 974848,
+    "width": 64
+  },
+  "trainer_front/lady": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 976896,
+    "width": 64
+  },
+  "trainer_front/lass": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 978944,
+    "width": 64
+  },
+  "trainer_front/leader_blaine": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 980992,
+    "width": 64
+  },
+  "trainer_front/leader_brawly": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 983040,
+    "width": 64
+  },
+  "trainer_front/leader_brock": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 985088,
+    "width": 64
+  },
+  "trainer_front/leader_erika": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 987136,
+    "width": 64
+  },
+  "trainer_front/leader_flannery": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 989184,
+    "width": 64
+  },
+  "trainer_front/leader_giovanni": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 991232,
+    "width": 64
+  },
+  "trainer_front/leader_koga": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 993280,
+    "width": 64
+  },
+  "trainer_front/leader_lt_surge": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 995328,
+    "width": 64
+  },
+  "trainer_front/leader_misty": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 997376,
+    "width": 64
+  },
+  "trainer_front/leader_norman": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 999424,
+    "width": 64
+  },
+  "trainer_front/leader_roxanne": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1001472,
+    "width": 64
+  },
+  "trainer_front/leader_sabrina": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1003520,
+    "width": 64
+  },
+  "trainer_front/leader_tate_and_liza": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1005568,
+    "width": 64
+  },
+  "trainer_front/leader_wallace": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1007616,
+    "width": 64
+  },
+  "trainer_front/leader_wattson": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1009664,
+    "width": 64
+  },
+  "trainer_front/leader_winona": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1011712,
+    "width": 64
+  },
+  "trainer_front/leaf": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1013760,
+    "width": 64
+  },
+  "trainer_front/magma_admin_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1015808,
+    "width": 64
+  },
+  "trainer_front/magma_admin_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1017856,
+    "width": 64
+  },
+  "trainer_front/magma_grunt_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1019904,
+    "width": 64
+  },
+  "trainer_front/magma_grunt_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1021952,
+    "width": 64
+  },
+  "trainer_front/magma_leader_maxie": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1024000,
+    "width": 64
+  },
+  "trainer_front/ninja_boy": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1026048,
+    "width": 64
+  },
+  "trainer_front/old_couple": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1028096,
+    "width": 64
+  },
+  "trainer_front/painter": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1030144,
+    "width": 64
+  },
+  "trainer_front/parasol_lady": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1032192,
+    "width": 64
+  },
+  "trainer_front/picnicker": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1034240,
+    "width": 64
+  },
+  "trainer_front/pokefan_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1036288,
+    "width": 64
+  },
+  "trainer_front/pokefan_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1038336,
+    "width": 64
+  },
+  "trainer_front/pokemaniac": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1040384,
+    "width": 64
+  },
+  "trainer_front/pokemon_breeder": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1042432,
+    "width": 64
+  },
+  "trainer_front/pokemon_ranger_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1044480,
+    "width": 64
+  },
+  "trainer_front/pokemon_ranger_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1046528,
+    "width": 64
+  },
+  "trainer_front/professor_oak": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1048576,
+    "width": 64
+  },
+  "trainer_front/psychic_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1050624,
+    "width": 64
+  },
+  "trainer_front/psychic_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1052672,
+    "width": 64
+  },
+  "trainer_front/red": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1054720,
+    "width": 64
+  },
+  "trainer_front/rich_boy": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1056768,
+    "width": 64
+  },
+  "trainer_front/rival_early": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1058816,
+    "width": 64
+  },
+  "trainer_front/rival_late": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1060864,
+    "width": 64
+  },
+  "trainer_front/rocker": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1062912,
+    "width": 64
+  },
+  "trainer_front/rocket_grunt_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1064960,
+    "width": 64
+  },
+  "trainer_front/rocket_grunt_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1067008,
+    "width": 64
+  },
+  "trainer_front/rs_aroma_lady": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1069056,
+    "width": 64
+  },
+  "trainer_front/rs_beauty": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1071104,
+    "width": 64
+  },
+  "trainer_front/rs_bird_keeper": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1073152,
+    "width": 64
+  },
+  "trainer_front/rs_black_belt": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1075200,
+    "width": 64
+  },
+  "trainer_front/rs_bug_catcher": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1077248,
+    "width": 64
+  },
+  "trainer_front/rs_camper": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1079296,
+    "width": 64
+  },
+  "trainer_front/rs_cool_trainer_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1081344,
+    "width": 64
+  },
+  "trainer_front/rs_cool_trainer_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1083392,
+    "width": 64
+  },
+  "trainer_front/rs_fisherman": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1085440,
+    "width": 64
+  },
+  "trainer_front/rs_gentleman": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1087488,
+    "width": 64
+  },
+  "trainer_front/rs_hiker": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1089536,
+    "width": 64
+  },
+  "trainer_front/rs_lady": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1091584,
+    "width": 64
+  },
+  "trainer_front/rs_lass": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1093632,
+    "width": 64
+  },
+  "trainer_front/rs_picnicker": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1095680,
+    "width": 64
+  },
+  "trainer_front/rs_pokemaniac": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1097728,
+    "width": 64
+  },
+  "trainer_front/rs_pokemon_breeder_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1099776,
+    "width": 64
+  },
+  "trainer_front/rs_pokemon_breeder_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1101824,
+    "width": 64
+  },
+  "trainer_front/rs_pokemon_ranger_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1103872,
+    "width": 64
+  },
+  "trainer_front/rs_pokemon_ranger_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1105920,
+    "width": 64
+  },
+  "trainer_front/rs_psychic_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1107968,
+    "width": 64
+  },
+  "trainer_front/rs_psychic_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1110016,
+    "width": 64
+  },
+  "trainer_front/rs_ruin_maniac": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1112064,
+    "width": 64
+  },
+  "trainer_front/rs_sailor": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1114112,
+    "width": 64
+  },
+  "trainer_front/rs_sis_and_bro": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1116160,
+    "width": 64
+  },
+  "trainer_front/rs_swimmer_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1118208,
+    "width": 64
+  },
+  "trainer_front/rs_swimmer_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1120256,
+    "width": 64
+  },
+  "trainer_front/rs_tuber_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1122304,
+    "width": 64
+  },
+  "trainer_front/rs_twins": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1124352,
+    "width": 64
+  },
+  "trainer_front/rs_young_couple": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1126400,
+    "width": 64
+  },
+  "trainer_front/rs_youngster": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1128448,
+    "width": 64
+  },
+  "trainer_front/ruby_sapphire_brendan": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1130496,
+    "width": 64
+  },
+  "trainer_front/ruby_sapphire_may": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1132544,
+    "width": 64
+  },
+  "trainer_front/ruin_maniac": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1134592,
+    "width": 64
+  },
+  "trainer_front/running_triathlete_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1136640,
+    "width": 64
+  },
+  "trainer_front/running_triathlete_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1138688,
+    "width": 64
+  },
+  "trainer_front/sailor": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1140736,
+    "width": 64
+  },
+  "trainer_front/school_kid_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1142784,
+    "width": 64
+  },
+  "trainer_front/school_kid_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1144832,
+    "width": 64
+  },
+  "trainer_front/scientist": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1146880,
+    "width": 64
+  },
+  "trainer_front/sis_and_bro": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1148928,
+    "width": 64
+  },
+  "trainer_front/sr_and_jr": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1150976,
+    "width": 64
+  },
+  "trainer_front/super_nerd": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1153024,
+    "width": 64
+  },
+  "trainer_front/swimmer_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1155072,
+    "width": 64
+  },
+  "trainer_front/swimmer_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1157120,
+    "width": 64
+  },
+  "trainer_front/swimming_triathlete_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1159168,
+    "width": 64
+  },
+  "trainer_front/swimming_triathlete_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1161216,
+    "width": 64
+  },
+  "trainer_front/tamer": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1163264,
+    "width": 64
+  },
+  "trainer_front/tuber_f": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1165312,
+    "width": 64
+  },
+  "trainer_front/tuber_m": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1167360,
+    "width": 64
+  },
+  "trainer_front/twins": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1169408,
+    "width": 64
+  },
+  "trainer_front/wally": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1171456,
+    "width": 64
+  },
+  "trainer_front/young_couple": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1173504,
+    "width": 64
+  },
+  "trainer_front/youngster": {
+    "bytes": 2048,
+    "height": 64,
+    "offset": 1175552,
+    "width": 64
+  }
+}
