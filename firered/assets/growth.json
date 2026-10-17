@@ -2029,14 +2029,6 @@
    ],
    [
     1,
-    "SAND_ATTACK"
-   ],
-   [
-    1,
-    "SCRATCH"
-   ],
-   [
-    1,
     "GROWL"
    ],
    [
@@ -16939,11 +16931,11 @@
    ],
    [
     15,
-    "KNOCK_OFF"
+    "TAUNT"
    ],
    [
     20,
-    "SPIKES"
+    "PURSUIT"
    ],
    [
     25,
@@ -16951,19 +16943,15 @@
    ],
    [
     30,
-    "SNATCH"
+    "SUPERPOWER"
    ],
    [
     35,
-    "IRON_DEFENSE"
-   ],
-   [
-    35,
-    "AMNESIA"
+    "COSMIC_POWER"
    ],
    [
     40,
-    "RECOVER"
+    "ZAP_CANNON"
    ],
    [
     45,
@@ -16971,11 +16959,7 @@
    ],
    [
     50,
-    "COUNTER"
-   ],
-   [
-    50,
-    "MIRROR_COAT"
+    "HYPER_BEAM"
    ]
   ],
   "CHIMECHO": [

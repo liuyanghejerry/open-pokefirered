@@ -14,10 +14,13 @@ Web 服务器。与 open-pokered 的 `pokered-web` 同构:thin shell + 共享游
   CONTINUE 与 START 菜单的 SAVE/LOAD 都经过这一抽象。
 - **资产**:全部由 `firered-data` 的 `include_bytes!` 编译期嵌入,无
   运行时文件请求。
-- **音频**:网页通过 `web-audio` 后端播放声音总线批准的音效、背景音乐和叫声。
-  首次点击或按键后启用；右下角可静音，设置保存在 localStorage，后台标签页暂停输出。
-  背景音乐保留素材循环点，叫声支持变调、倒放、合唱及包络；原生构建仍需 `audio` 特性。
-  城都地图默认音乐为 `MUS_NONE`；可在 Studio「地图属性 / 音乐」绑定原生或自制 BGM，构建后生效。
+- **音频**:FireRed 和城都网页通过 Web Audio 输出 `firered-app` 共用的 PCM 混音器，
+  保留音效优先级、原版叫声播放器、演奏和音乐淡入淡出；Studio 独立预览保留其 Web Audio 素材缓存。
+  点击或按键后启用；右下角可静音，设置保存在 localStorage，后台标签页暂停输出。
+  自制声音与背景音乐保留独立 PCM 所有权，背景音乐保留素材循环点。
+  浏览器混音器目前使用 ScriptProcessorNode；Linux 原生窗口声音使用 `cargo run -p firered-app --features audio`，
+  构建依赖 `pkg-config` 和 ALSA 开发文件（Ubuntu 的 `libasound2-dev`）。
+  城都地图默认音乐为 `MUS_NONE`，可在 Studio「地图属性 / 音乐」绑定原生或自制 BGM。
 
 ## 前置要求
 
@@ -153,7 +156,9 @@ cargo run -p firered-web
 
 本项目统一使用 dotzuki 0.10.0，Git 依赖固定在
 `c68c501ed8100b660ca40ce0ececa648897a36dc`；不需要同级 dotzuki checkout 或
-workspace 路径 patch。构建要求 Rust 1.88 或更新版本。
+外部 workspace 路径 patch。仓库内 `third_party/dotzuki-renderer` 以该 0.10.0 源码为底，
+仅迁入 FireRed 的十键输入（Q/E 对应 L/R）、独立按下通道和窗口输入缓存改动；
+Git source patch 使应用、Web 和移动端共用同一 renderer。构建要求 Rust 1.88 或更新版本。
 
 FireRed 显式设置行走/跑步速度为 1/2 像素每帧，使用引擎的速度覆盖与
 剧情位移接口。Web shell 统一缓存帧间短按并在失焦时清空输入，城都入口

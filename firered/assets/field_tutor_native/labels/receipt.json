@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "status": "actual_source_ROM_extract_and_check_both0_old8_assets_unchanged",
+  "script_sha256": "1aec50516353dca2945bca4d36df589ff7d32d1de0094c6cf6eec37bbd93af2b",
+  "runs": [
+    {
+      "mode": "extract",
+      "command": [
+        "python3",
+        "/home/jerry/develop/open-pokefirered-main/firered/scripts/extract_field_tutor_native_labels.py",
+        "--reference",
+        "/tmp/open-pokefirered-audit-reference",
+        "--rom",
+        "/home/jerry/develop/open-pokefirered-main/assets/Pokemon - Fire Red.GBA"
+      ],
+      "pid": 483783,
+      "actual_exit_code": 0,
+      "actual_child_wait": true,
+      "start_ns": 1792112812399582158,
+      "end_ns": 1792112812537855238,
+      "stdout": "{\"mode\": \"extract\", \"entries\": 3, \"manifest_sha256\": \"14a16d306a3319f995a1f4c7541ce920fd17deefe372bdca074ec88239b59106\"}\n",
+      "stderr": ""
+    },
+    {
+      "mode": "check",
+      "command": [
+        "python3",
+        "/home/jerry/develop/open-pokefirered-main/firered/scripts/extract_field_tutor_native_labels.py",
+        "--reference",
+        "/tmp/open-pokefirered-audit-reference",
+        "--rom",
+        "/home/jerry/develop/open-pokefirered-main/assets/Pokemon - Fire Red.GBA",
+        "--check"
+      ],
+      "pid": 483785,
+      "actual_exit_code": 0,
+      "actual_child_wait": true,
+      "start_ns": 1792112812537883557,
+      "end_ns": 1792112812670043787,
+      "stdout": "{\"mode\": \"check\", \"entries\": 3, \"manifest_sha256\": \"14a16d306a3319f995a1f4c7541ce920fd17deefe372bdca074ec88239b59106\"}\n",
+      "stderr": ""
+    }
+  ],
+  "old8_directory_files_unchanged": {
+    "receipt.json": "f1a3ee19167e8eb3515e605529ad94d9f94648a423bc1dc48d854c2e05ec99c2",
+    "already_knows.bin": "1c62eef96edfe2395446ab84c76a5851577c6e2543e71ffdc9383f7586b078c9",
+    "needs_replace.bin": "72ecfb85d92276ac6f43c9b9c73a5083674ce596d360198b735ba841a490c597",
+    "cant_learn.bin": "05329221ba356a908e66ceaeca616ac5038b001437ec1853f0211ae27886a6c0",
+    "manifest.json": "20832f04a0a5eaaa022cb7dd95f7db1c4adefceeec06e8109f72d8dcd46ec860",
+    "not_learned.bin": "8c9984abca7c52ea92ca37b6dbb5afdab75545708950b3e8505a22bf28486be1",
+    "poof_forgot.bin": "d304cc0ce2a658e7fe342e3bb4e716886d6cfcb0c6df2161b38213a46e306611",
+    "stop_learning.bin": "b6d80242fd2d97cd01988661a928ba51fe03cfa6ec6b39d618b1fd00cb723017",
+    "which_move.bin": "037ec39cd76960dc25ad33daa052700f09f99427163c74cd0982c122bc6a9961",
+    "learned_move.bin": "020b5a7bb6366fd55ad41ff9d8954b2a4796bd172ef0e0a642970e960d826c4a"
+  },
+  "files": {
+    "able.bin": {
+      "bytes": 6,
+      "sha256": "02ff536392d1b34b3de1e4edbbf25c94376fd9a10fca54a3dabec3cda47b10bb"
+    },
+    "manifest.json": {
+      "bytes": 2312,
+      "sha256": "14a16d306a3319f995a1f4c7541ce920fd17deefe372bdca074ec88239b59106"
+    },
+    "learned_label.bin": {
+      "bytes": 8,
+      "sha256": "b51d2e48edb64538331ffae570cb672e32125088205fb9e31289591dc126fcb3"
+    },
+    "not_able.bin": {
+      "bytes": 10,
+      "sha256": "4481f5ead7cc1eb1d38a89c40a6c4b1da279ae40279831ae8f4932c44f579ece"
+    }
+  }
+}

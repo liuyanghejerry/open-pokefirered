@@ -83,6 +83,10 @@ pub const DUST_PALETTE: [[u8; 3]; 16] = [
 /// 2x2-tile pictures (16x16 px, 0x80 bytes each), the animation
 /// `FRAME(1,10) FRAME(2,10) FRAME(3,10) FRAME(4,10) FRAME(0,10) END`.
 pub const TALL_GRASS_GFX: &[u8] = include_bytes!("../../../assets/field_effects/tall_grass.bin");
+pub const JUMP_TALL_GRASS_GFX: &[u8] = include_bytes!("../../../assets/field_effects/jump_tall_grass.bin");
+pub const JUMP_BIG_SPLASH_GFX: &[u8] = include_bytes!("../../../assets/field_effects/jump_big_splash.bin");
+pub const JUMP_SMALL_SPLASH_GFX: &[u8] = include_bytes!("../../../assets/field_effects/jump_small_splash.bin");
+pub const JUMP_LONG_GRASS_GFX: &[u8] = include_bytes!("../../../assets/field_effects/jump_long_grass.bin");
 
 /// Its palette (`gFieldEffectObjectPalette1`,
 /// graphics/field_effects/palettes/general_1.pal — the shared tag 4101).

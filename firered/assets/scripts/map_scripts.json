@@ -654,7 +654,7 @@
   }
  },
  "maps_seen": 163,
- "runnable": 196,
+ "runnable": 199,
  "scripts": {
   "BirthIsland_Exterior_OnResume": {
    "gap": null,
@@ -7235,6 +7235,160 @@
    "gap": null,
    "runnable": true,
    "stmts": {
+    "EventScript_BufferPutAwayPocketBerryPouch": [
+     [
+      "bufferstdstring",
+      [
+       "STR_VAR_3",
+       "STDSTRING_BERRY_POUCH"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_BufferPutAwayPocketItems": [
+     [
+      "bufferstdstring",
+      [
+       "STR_VAR_3",
+       "STDSTRING_ITEMS_POCKET"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_BufferPutAwayPocketKeyItems": [
+     [
+      "bufferstdstring",
+      [
+       "STR_VAR_3",
+       "STDSTRING_KEY_ITEMS_POCKET"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_BufferPutAwayPocketName": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8000",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_0x8000",
+       "POCKET_ITEMS",
+       "EventScript_BufferPutAwayPocketItems"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_0x8000",
+       "POCKET_KEY_ITEMS",
+       "EventScript_BufferPutAwayPocketKeyItems"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_0x8000",
+       "POCKET_POKE_BALLS",
+       "EventScript_BufferPutAwayPocketPokeBalls"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_0x8000",
+       "POCKET_TM_CASE",
+       "EventScript_BufferPutAwayPocketTMCase"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_0x8000",
+       "POCKET_BERRY_POUCH",
+       "EventScript_BufferPutAwayPocketBerryPouch"
+      ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_BufferPutAwayPocketPokeBalls": [
+     [
+      "bufferstdstring",
+      [
+       "STR_VAR_3",
+       "STDSTRING_POKEBALLS_POCKET"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_BufferPutAwayPocketTMCase": [
+     [
+      "bufferstdstring",
+      [
+       "STR_VAR_3",
+       "STDSTRING_TM_CASE"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_ReceivedItemFanfare1": [
+     [
+      "playfanfare",
+      [
+       "MUS_LEVEL_UP"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_ReceivedItemFanfare2": [
+     [
+      "playfanfare",
+      [
+       "MUS_OBTAIN_KEY_ITEM"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_ReceivedItemWaitFanfare": [
+     [
+      "delay",
+      [
+       "50"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "EventScript_RestorePrevTextColor": [
      [
       "copyvar",
@@ -8145,6 +8299,101 @@
      ],
      [
       "end",
+      []
+     ]
+    ],
+    "Std_PutItemAway": [
+     [
+      "bufferitemnameplural",
+      [
+       "STR_VAR_2",
+       "VAR_0x8000",
+       "VAR_0x8001"
+      ]
+     ],
+     [
+      "checkitemtype",
+      [
+       "VAR_0x8000"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BufferPutAwayPocketName"
+      ]
+     ],
+     [
+      "msgbox",
+      [
+       "Text_PutItemAway"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "Std_ReceivedItem": [
+     [
+      "textcolor",
+      [
+       "NPC_TEXT_COLOR_NEUTRAL"
+      ]
+     ],
+     [
+      "call_if_eq",
+      [
+       "VAR_0x8002",
+       "MUS_LEVEL_UP",
+       "EventScript_ReceivedItemFanfare1"
+      ]
+     ],
+     [
+      "call_if_eq",
+      [
+       "VAR_0x8002",
+       "MUS_OBTAIN_KEY_ITEM",
+       "EventScript_ReceivedItemFanfare2"
+      ]
+     ],
+     [
+      "message",
+      [
+       "0x0"
+      ]
+     ],
+     [
+      "waitmessage",
+      []
+     ],
+     [
+      "waitfanfare",
+      []
+     ],
+     [
+      "call_if_eq",
+      [
+       "VAR_0x8002",
+       "MUS_LEVEL_UP",
+       "EventScript_ReceivedItemWaitFanfare"
+      ]
+     ],
+     [
+      "putitemaway",
+      [
+       "VAR_0x8000",
+       "VAR_0x8001"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_RestorePrevTextColor"
+      ]
+     ],
+     [
+      "return",
       []
      ]
     ]
@@ -16764,8 +17013,8 @@
    }
   },
   "SeafoamIslands_B4F_OnFrame": {
-   "gap": "special SeafoamIslandsB4F_CurrentDumpsPlayerOnLand",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "SeafoamIslands_B4F_EventScript_AddBoulderPresent": [
      [
@@ -17248,8 +17497,8 @@
    }
   },
   "SeafoamIslands_B4F_OnWarp": {
-   "gap": "special ForcePlayerToStartSurfing",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "SeafoamIslands_B4F_EventScript_WarpInOnCurrent": [
      [
@@ -21111,8 +21360,8 @@
    }
   },
   "TrainerTower_Lobby_OnResume": {
-   "gap": "command setobjectxy",
-   "runnable": false,
+   "gap": null,
+   "runnable": true,
    "stmts": {
     "TrainerTower_Lobby_OnResume": [
      [
@@ -25158,6 +25407,268 @@
    "gap": null,
    "runnable": true,
    "stmts": {
+    "EventScript_BufferPutAwayPocketBerryPouch": [
+     [
+      "bufferstdstring",
+      [
+       "STR_VAR_3",
+       "STDSTRING_BERRY_POUCH"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_BufferPutAwayPocketItems": [
+     [
+      "bufferstdstring",
+      [
+       "STR_VAR_3",
+       "STDSTRING_ITEMS_POCKET"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_BufferPutAwayPocketKeyItems": [
+     [
+      "bufferstdstring",
+      [
+       "STR_VAR_3",
+       "STDSTRING_KEY_ITEMS_POCKET"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_BufferPutAwayPocketName": [
+     [
+      "copyvar",
+      [
+       "VAR_0x8000",
+       "VAR_RESULT"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_0x8000",
+       "POCKET_ITEMS",
+       "EventScript_BufferPutAwayPocketItems"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_0x8000",
+       "POCKET_KEY_ITEMS",
+       "EventScript_BufferPutAwayPocketKeyItems"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_0x8000",
+       "POCKET_POKE_BALLS",
+       "EventScript_BufferPutAwayPocketPokeBalls"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_0x8000",
+       "POCKET_TM_CASE",
+       "EventScript_BufferPutAwayPocketTMCase"
+      ]
+     ],
+     [
+      "goto_if_eq",
+      [
+       "VAR_0x8000",
+       "POCKET_BERRY_POUCH",
+       "EventScript_BufferPutAwayPocketBerryPouch"
+      ]
+     ],
+     [
+      "end",
+      []
+     ]
+    ],
+    "EventScript_BufferPutAwayPocketPokeBalls": [
+     [
+      "bufferstdstring",
+      [
+       "STR_VAR_3",
+       "STDSTRING_POKEBALLS_POCKET"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_BufferPutAwayPocketTMCase": [
+     [
+      "bufferstdstring",
+      [
+       "STR_VAR_3",
+       "STDSTRING_TM_CASE"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_ReceivedItemFanfare1": [
+     [
+      "playfanfare",
+      [
+       "MUS_LEVEL_UP"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_ReceivedItemFanfare2": [
+     [
+      "playfanfare",
+      [
+       "MUS_OBTAIN_KEY_ITEM"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_ReceivedItemWaitFanfare": [
+     [
+      "delay",
+      [
+       "50"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "EventScript_RestorePrevTextColor": [
+     [
+      "copyvar",
+      [
+       "VAR_TEXT_COLOR",
+       "VAR_PREV_TEXT_COLOR"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "Std_PutItemAway": [
+     [
+      "bufferitemnameplural",
+      [
+       "STR_VAR_2",
+       "VAR_0x8000",
+       "VAR_0x8001"
+      ]
+     ],
+     [
+      "checkitemtype",
+      [
+       "VAR_0x8000"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_BufferPutAwayPocketName"
+      ]
+     ],
+     [
+      "msgbox",
+      [
+       "Text_PutItemAway"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
+    "Std_ReceivedItem": [
+     [
+      "textcolor",
+      [
+       "NPC_TEXT_COLOR_NEUTRAL"
+      ]
+     ],
+     [
+      "call_if_eq",
+      [
+       "VAR_0x8002",
+       "MUS_LEVEL_UP",
+       "EventScript_ReceivedItemFanfare1"
+      ]
+     ],
+     [
+      "call_if_eq",
+      [
+       "VAR_0x8002",
+       "MUS_OBTAIN_KEY_ITEM",
+       "EventScript_ReceivedItemFanfare2"
+      ]
+     ],
+     [
+      "message",
+      [
+       "0x0"
+      ]
+     ],
+     [
+      "waitmessage",
+      []
+     ],
+     [
+      "waitfanfare",
+      []
+     ],
+     [
+      "call_if_eq",
+      [
+       "VAR_0x8002",
+       "MUS_LEVEL_UP",
+       "EventScript_ReceivedItemWaitFanfare"
+      ]
+     ],
+     [
+      "putitemaway",
+      [
+       "VAR_0x8000",
+       "VAR_0x8001"
+      ]
+     ],
+     [
+      "call",
+      [
+       "EventScript_RestorePrevTextColor"
+      ]
+     ],
+     [
+      "return",
+      []
+     ]
+    ],
     "ViridianCity_Mart_EventScript_ParcelScene": [
      [
       "lockall",

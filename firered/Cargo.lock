@@ -811,7 +811,6 @@ dependencies = [
 [[package]]
 name = "dotzuki-renderer"
 version = "0.10.0"
-source = "git+https://github.com/liuyanghejerry/dotzuki.git?rev=c68c501ed8100b660ca40ce0ececa648897a36dc#c68c501ed8100b660ca40ce0ececa648897a36dc"
 dependencies = [
  "dotzuki-engine",
  "error-iter",
@@ -955,6 +954,7 @@ dependencies = [
  "dotzuki-renderer",
  "env_logger",
  "firered-data",
+ "flate2",
  "log",
  "serde",
  "serde_json",
@@ -970,6 +970,7 @@ version = "0.1.0"
 dependencies = [
  "dotzuki-engine",
  "dotzuki-renderer",
+ "flate2",
  "serde",
  "serde_json",
 ]

@@ -1,0 +1,79 @@
+[
+  {
+    "species": "CHARMANDER",
+    "nickname": "",
+    "level": 5,
+    "female": false,
+    "held_item": "MACHO_BRACE",
+    "item_text": "MACHO BRACE",
+    "is_egg": false,
+    "is_bad_egg": false,
+    "sha256": "9d9dc6da268a484f3868935d2ea560fdc721d8ddfb5f61576cbb45648ff6b30c"
+  },
+  {
+    "species": "PIKACHU",
+    "nickname": "SPARKY",
+    "level": 25,
+    "female": true,
+    "held_item": null,
+    "item_text": "",
+    "is_egg": false,
+    "is_bad_egg": false,
+    "sha256": "be9c4e843023cac4819316a082cdc8470b66f9fce58e012f92b391f3f7cdf8d9"
+  },
+  {
+    "species": "NIDORAN_M",
+    "nickname": "",
+    "level": 5,
+    "female": false,
+    "held_item": "ORAN_BERRY",
+    "item_text": "ORAN BERRY",
+    "is_egg": false,
+    "is_bad_egg": false,
+    "sha256": "a408e689614056ad2ce2097042d96d88d36bc26562bd6e8cc80520d54481a2fe"
+  },
+  {
+    "species": "MAGNEMITE",
+    "nickname": "",
+    "level": 7,
+    "female": null,
+    "held_item": null,
+    "item_text": "",
+    "is_egg": false,
+    "is_bad_egg": false,
+    "sha256": "8596a277f1e2fe68e20cb57feeb1977f458d02b0a5893fb84b80b4081b1e6ec6"
+  },
+  {
+    "species": "CHARMANDER",
+    "nickname": "",
+    "level": 5,
+    "female": false,
+    "held_item": "MACHO_BRACE",
+    "item_text": "MACHO BRACE",
+    "is_egg": true,
+    "is_bad_egg": false,
+    "sha256": "271d273d264ab0bea244107ab212e5582108ee0a14cabcb740abb03f98ae1ec3"
+  },
+  {
+    "species": "CHARMANDER",
+    "nickname": "IGNORED",
+    "level": 5,
+    "female": false,
+    "held_item": "MACHO_BRACE",
+    "item_text": "MACHO BRACE",
+    "is_egg": false,
+    "is_bad_egg": true,
+    "sha256": "22d7c5ad49807aa4db77444cdb96d8d9201796a76dd9486c8414f368fbe33cc1"
+  },
+  {
+    "species": "PIKACHU",
+    "nickname": "ABCDEFGHIJ",
+    "level": 100,
+    "female": true,
+    "held_item": "ORAN_BERRY",
+    "item_text": "ORAN BERRY",
+    "is_egg": false,
+    "is_bad_egg": false,
+    "sha256": "34fd03cd683d3c38c97cbdb28bee1b847c4566792a0c751498e30e1b89610840"
+  }
+]

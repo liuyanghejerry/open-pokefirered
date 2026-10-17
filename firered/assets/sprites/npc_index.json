@@ -63,6 +63,10 @@
   "width": 144,
   "height": 32
  },
+ "celebi": {
+  "width": 16,
+  "height": 16
+ },
  "celio": {
   "width": 144,
   "height": 32
@@ -115,8 +119,24 @@
   "width": 144,
   "height": 32
  },
+ "deoxys_a": {
+  "width": 64,
+  "height": 32
+ },
+ "deoxys_d": {
+  "width": 64,
+  "height": 32
+ },
+ "deoxys_n": {
+  "width": 64,
+  "height": 32
+ },
  "doduo": {
   "width": 48,
+  "height": 16
+ },
+ "entei": {
+  "width": 16,
   "height": 16
  },
  "erika": {
@@ -151,8 +171,32 @@
   "width": 144,
   "height": 32
  },
+ "green_bike": {
+  "width": 288,
+  "height": 32
+ },
+ "green_fish": {
+  "width": 384,
+  "height": 32
+ },
+ "green_normal": {
+  "width": 144,
+  "height": 32
+ },
+ "green_surf": {
+  "width": 288,
+  "height": 32
+ },
+ "green_vs_seeker_bike": {
+  "width": 192,
+  "height": 32
+ },
  "gym_guy": {
   "width": 144,
+  "height": 32
+ },
+ "gym_sign": {
+  "width": 16,
   "height": 32
  },
  "hiker": {
@@ -168,6 +212,10 @@
   "height": 16
  },
  "jigglypuff": {
+  "width": 48,
+  "height": 16
+ },
+ "kabuto": {
   "width": 48,
   "height": 16
  },
@@ -235,6 +283,10 @@
   "width": 32,
   "height": 32
  },
+ "mew": {
+  "width": 16,
+  "height": 16
+ },
  "mewtwo": {
   "width": 16,
   "height": 16
@@ -287,9 +339,17 @@
   "width": 144,
   "height": 32
  },
+ "old_man_lying_down": {
+  "width": 32,
+  "height": 32
+ },
  "old_woman": {
   "width": 144,
   "height": 32
+ },
+ "omanyte": {
+  "width": 48,
+  "height": 16
  },
  "picnicker": {
   "width": 160,
@@ -307,13 +367,13 @@
   "width": 48,
   "height": 16
  },
- "pokedex": {
-  "width": 16,
-  "height": 16
- },
  "poke_maniac": {
   "width": 160,
   "height": 32
+ },
+ "pokedex": {
+  "width": 16,
+  "height": 16
  },
  "policeman": {
   "width": 144,
@@ -335,6 +395,34 @@
   "width": 16,
   "height": 16
  },
+ "raikou": {
+  "width": 16,
+  "height": 16
+ },
+ "red_bike": {
+  "width": 288,
+  "height": 32
+ },
+ "red_fish": {
+  "width": 384,
+  "height": 32
+ },
+ "red_normal": {
+  "width": 144,
+  "height": 32
+ },
+ "red_surf": {
+  "width": 288,
+  "height": 32
+ },
+ "red_vs_seeker_bike": {
+  "width": 192,
+  "height": 32
+ },
+ "rock_smash_rock": {
+  "width": 64,
+  "height": 16
+ },
  "rocker": {
   "width": 160,
   "height": 32
@@ -347,9 +435,13 @@
   "width": 144,
   "height": 32
  },
- "rock_smash_rock": {
-  "width": 64,
-  "height": 16
+ "rs_brendan": {
+  "width": 144,
+  "height": 32
+ },
+ "rs_may": {
+  "width": 144,
+  "height": 32
  },
  "ruby": {
   "width": 16,
@@ -379,6 +471,14 @@
   "width": 48,
   "height": 16
  },
+ "sign": {
+  "width": 16,
+  "height": 16
+ },
+ "sitting_boy": {
+  "width": 48,
+  "height": 32
+ },
  "slowbro": {
   "width": 48,
   "height": 16
@@ -399,6 +499,10 @@
   "width": 128,
   "height": 64
  },
+ "suicune": {
+  "width": 16,
+  "height": 16
+ },
  "swimmer_f_land": {
   "width": 160,
   "height": 32
@@ -415,6 +519,10 @@
   "width": 160,
   "height": 32
  },
+ "teachy_tv_host": {
+  "width": 144,
+  "height": 32
+ },
  "town_map": {
   "width": 32,
   "height": 16
@@ -427,11 +535,19 @@
   "width": 160,
   "height": 16
  },
+ "tuber_m_land": {
+  "width": 160,
+  "height": 16
+ },
  "tuber_m_water": {
   "width": 160,
   "height": 16
  },
  "union_room_receptionist": {
+  "width": 48,
+  "height": 32
+ },
+ "unused_male_receptionist": {
   "width": 48,
   "height": 32
  },
@@ -493,122 +609,6 @@
  },
  "zapdos": {
   "width": 32,
-  "height": 32
- },
- "red_normal": {
-  "width": 144,
-  "height": 32
- },
- "red_bike": {
-  "width": 288,
-  "height": 32
- },
- "red_surf": {
-  "width": 288,
-  "height": 32
- },
- "red_fish": {
-  "width": 384,
-  "height": 32
- },
- "red_vs_seeker_bike": {
-  "width": 192,
-  "height": 32
- },
- "green_normal": {
-  "width": 144,
-  "height": 32
- },
- "green_bike": {
-  "width": 288,
-  "height": 32
- },
- "green_surf": {
-  "width": 288,
-  "height": 32
- },
- "green_fish": {
-  "width": 384,
-  "height": 32
- },
- "green_vs_seeker_bike": {
-  "width": 192,
-  "height": 32
- },
- "rs_brendan": {
-  "width": 144,
-  "height": 32
- },
- "rs_may": {
-  "width": 144,
-  "height": 32
- },
- "sitting_boy": {
-  "width": 48,
-  "height": 32
- },
- "old_man_lying_down": {
-  "width": 32,
-  "height": 32
- },
- "tuber_m_land": {
-  "width": 160,
-  "height": 16
- },
- "unused_male_receptionist": {
-  "width": 48,
-  "height": 32
- },
- "teachy_tv_host": {
-  "width": 144,
-  "height": 32
- },
- "gym_sign": {
-  "width": 16,
-  "height": 32
- },
- "sign": {
-  "width": 16,
-  "height": 16
- },
- "omanyte": {
-  "width": 48,
-  "height": 16
- },
- "mew": {
-  "width": 16,
-  "height": 16
- },
- "entei": {
-  "width": 16,
-  "height": 16
- },
- "suicune": {
-  "width": 16,
-  "height": 16
- },
- "raikou": {
-  "width": 16,
-  "height": 16
- },
- "celebi": {
-  "width": 16,
-  "height": 16
- },
- "kabuto": {
-  "width": 48,
-  "height": 16
- },
- "deoxys_d": {
-  "width": 64,
-  "height": 32
- },
- "deoxys_a": {
-  "width": 64,
-  "height": 32
- },
- "deoxys_n": {
-  "width": 64,
   "height": 32
  }
 }

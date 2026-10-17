@@ -1,0 +1,8030 @@
+[
+  {
+    "transition": 0,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 0,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 1,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 3,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 4,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 5,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 6,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 7,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 8,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 9,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 0,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 2,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 2,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 3,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 3,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 4,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 33,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 1,
+    "movement_direction": 4,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 2,
+    "movement_direction": 3,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 3,
+    "movement_direction": 2,
+    "kind": "single"
+  },
+  {
+    "transition": 255,
+    "playback_state": 4,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 1,
+    "kind": "single"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 0,
+    "movement_direction": 1,
+    "kind": "direction"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 0,
+    "movement_direction": 1,
+    "kind": "direction"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 5,
+    "movement_direction": 1,
+    "kind": "direction"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 5,
+    "movement_direction": 1,
+    "kind": "direction"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 6,
+    "movement_direction": 1,
+    "kind": "direction"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 6,
+    "movement_direction": 1,
+    "kind": "direction"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 7,
+    "movement_direction": 1,
+    "kind": "direction"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 7,
+    "movement_direction": 1,
+    "kind": "direction"
+  },
+  {
+    "transition": 2,
+    "playback_state": 0,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 8,
+    "movement_direction": 1,
+    "kind": "direction"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 33,
+    "facing_direction": 8,
+    "movement_direction": 1,
+    "kind": "direction"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 0,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 2,
+    "kind": "mixed"
+  },
+  {
+    "transition": 2,
+    "playback_state": 1,
+    "gender": 1,
+    "avatar_flags": 40,
+    "facing_direction": 4,
+    "movement_direction": 2,
+    "kind": "mixed"
+  }
+]

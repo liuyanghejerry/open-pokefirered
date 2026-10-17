@@ -60,6 +60,11 @@ pub enum BagUseKind {
 /// POUCH / ... still trigger field flows from the bag, while
 /// OakStopsYou / NULL rows are refusals.
 pub fn classify_bag_use(item: &firered_data::items::ItemData) -> BagUseKind {
+    // The original rows carry PARTY_MENU, but this fieldUseFunc runs its
+    // own bag task directly and never opens a Pokémon target chooser.
+    if item.field_use_func.as_deref() == Some("FieldUseFunc_BlackWhiteFlute") {
+        return BagUseKind::Field;
+    }
     match item.item_type.as_deref() {
         Some("PARTY_MENU") => return BagUseKind::OnPokemon,
         Some("MAIL") => return BagUseKind::Mail,
@@ -82,6 +87,8 @@ pub fn classify_bag_use(item: &firered_data::items::ItemData) -> BagUseKind {
 pub enum ItemUseSfx {
     /// SE_USE_ITEM (song id 1, "recovery" chime).
     UseItem,
+    /// SE_GLASS_FLUTE (song id 110).
+    GlassFlute,
     /// SE_FAILURE (song id 26).
     Failure,
 }
@@ -213,7 +220,7 @@ pub(crate) fn cure_spec_with_effect(name: &str, effect:Option<&AuthoredEffect>) 
         "ANTIDOTE" => Some(CureSpec::Single("POISON")),
         "BURN_HEAL" => Some(CureSpec::Single("BURN")),
         "ICE_HEAL" => Some(CureSpec::Single("FREEZE")),
-        "AWAKENING" => Some(CureSpec::Single("SLEEP")),
+        "AWAKENING" | "BLUE_FLUTE" => Some(CureSpec::Single("SLEEP")),
         "PARALYZE_HEAL" => Some(CureSpec::Single("PARALYSIS")),
         "FULL_HEAL" | "LUM_BERRY" | "FULL_RESTORE" => Some(CureSpec::All),
         "CHERI_BERRY" => Some(CureSpec::Single("PARALYSIS")),
@@ -221,6 +228,7 @@ pub(crate) fn cure_spec_with_effect(name: &str, effect:Option<&AuthoredEffect>) 
         "RAWST_BERRY" => Some(CureSpec::Single("BURN")),
         "ASPEAR_BERRY" => Some(CureSpec::Single("FREEZE")),
         "CHESTO_BERRY" => Some(CureSpec::Single("SLEEP")),
+        "PERSIM_BERRY" | "YELLOW_FLUTE" => Some(CureSpec::Single("CONFUSION")),
         _ => None,
     }
 }
@@ -339,8 +347,19 @@ pub fn is_hm_move_name(move_name: &str) -> bool {
     )
 }
 
+/// Summary's IsMoveHm scans only the seven FRLG machines (no DIVE).
+pub fn is_summary_hm_move_name(name:&str)->bool {
+    name!="DIVE" && is_hm_move_name(name)
+}
+
 fn used(message: String, consume: bool) -> ItemApplyOutcome {
     ItemApplyOutcome::Used { message, consume, sfx: Some(ItemUseSfx::UseItem) }
+}
+
+fn medicine_used(item: &str, message: String) -> ItemApplyOutcome {
+    if matches!(item, "BLUE_FLUTE" | "YELLOW_FLUTE" | "RED_FLUTE") {
+        ItemApplyOutcome::Used { message, consume: false, sfx: Some(ItemUseSfx::GlassFlute) }
+    } else { used(message, true) }
 }
 
 fn no_effect() -> ItemApplyOutcome {
@@ -354,6 +373,7 @@ fn status_matches(cure: &str, status: &Option<StatusCondition>) -> bool {
         ("PARALYSIS", Some(StatusCondition::Paralysis)) => true,
         ("SLEEP", Some(StatusCondition::Sleep(_))) => true,
         ("FREEZE", Some(StatusCondition::Freeze)) => true,
+        ("CONFUSION", Some(StatusCondition::Confusion(_))) => true,
         _ => false,
     }
 }
@@ -384,6 +404,47 @@ fn teaching_consumed(name:&str,dex:&Pokedex)->bool {
     match dex.item_effect(name) {Some(AuthoredEffect::Teach{consume,..})=>*consume,_=>!name.starts_with("HM")}
 }
 
+/// Poke Flute's party mask uses the permanent species/ability slot, not
+/// Skill Swap / Transform's live ability (VARIOUS_CHECK_POKEFLUTE).
+pub(crate) fn wake_flute_party_mon(mon: &mut Mon, dex: &Pokedex) -> bool {
+    if mon.is_egg || !matches!(mon.status, Some(StatusCondition::Sleep(_))) { return false; }
+    let soundproof = dex.species(&mon.species).is_some_and(|species| {
+        let abilities: Vec<_> = species.abilities.iter().filter(|a| a.as_str() != "NONE").collect();
+        let slot = if abilities.len() > 1 { (mon.personality & 1) as usize } else { 0 };
+        abilities.get(slot).is_some_and(|a| a.as_str() == "SOUNDPROOF")
+    });
+    if soundproof { return false; }
+    mon.status = None;
+    true
+}
+
+/// Active-battle medicine also reads STATUS2_CONFUSION. Keep it separate
+/// from the permanent Mon status, including when only confusion makes an
+/// otherwise full-HP Full Restore / Full Heal usable.
+pub(crate) fn apply_item_to_battler(
+    item: &str, mon: &mut Mon, confusion: &mut u8, infatuated: bool, growth: &Growth, dex: &Pokedex,
+) -> ItemApplyOutcome {
+    // ITEM0_INFATUATION is active-only; trainer AI does not recognize it.
+    if item == "RED_FLUTE" {
+        return if infatuated {
+            medicine_used(item, format!("{} got over its\ninfatuation.", mon.display_name()))
+        } else { no_effect() };
+    }
+    let cures_confusion = mon.hp > 0 && *confusion > 0
+        && matches!(cure_spec_with_effect(item,dex.item_effect(item)), Some(CureSpec::All | CureSpec::Single("CONFUSION")));
+    let result = apply_item_to_pokemon(item, mon, growth, dex);
+    if cures_confusion {
+        *confusion = 0;
+        if matches!(result, ItemApplyOutcome::NoEffect { .. }) {
+            let message = if item == "YELLOW_FLUTE" {
+                format!("{} snapped out of its\nconfusion.", mon.display_name())
+            } else { format!("{} became healthy.", mon.display_name()) };
+            return medicine_used(item, message);
+        }
+    }
+    result
+}
+
 /// Apply a party-targeted bag item to `mon`. The dispatch order mirrors the
 /// ROM's GetItemEffectType switch (item_use.c:855-879): medicine → level
 /// (Rare Candy) → PP-Up → Ether → evolution stones / TMs (their own
@@ -396,6 +457,8 @@ pub fn apply_item_to_pokemon(
     dex: &Pokedex,
 ) -> ItemApplyOutcome {
     if matches!(dex.item_effect(item_name),Some(AuthoredEffect::None)) {return no_effect();}
+    // Confusion/infatuation are volatile battle flags, never party ailments.
+    if dex.item_effect(item_name).is_none() && matches!(item_name, "YELLOW_FLUTE" | "RED_FLUTE") { return no_effect(); }
     // Shedinja guard: HP EV items refuse (NotUsingHPEVItemOnShedinja,
     // party_menu.c) — an HP EV would give it HP beyond its fixed 1.
     if let Some(0) = vitamin_stat_with_effect(item_name,dex.item_effect(item_name)) {
@@ -405,34 +468,35 @@ pub fn apply_item_to_pokemon(
     }
     // HP recovery (ItemUseCB_Medicine → ITEM4_HEAL_HP).
     if let Some(spec) = hp_heal_with_effect(item_name,dex.item_effect(item_name)) {
-        if mon.hp == 0 || (mon.hp == mon.max_hp && !(dex.item_effect(item_name).is_some() && matches!(cure_spec_with_effect(item_name,dex.item_effect(item_name)),Some(CureSpec::All)) && mon.status.is_some())) {
-            return no_effect();
+        if mon.hp == 0 { return no_effect(); }
+        if mon.hp < mon.max_hp {
+            let before = mon.hp;
+            mon.hp = match spec {
+                HealSpec::Fixed(n) => mon.hp.saturating_add(n).min(mon.max_hp),
+                HealSpec::Full => mon.max_hp,
+            };
+            // Also cures status when the item says so (FULL_RESTORE's
+            // ITEM3_STATUS_ALL; the berry LUM does the same via cure_spec).
+            if let Some(CureSpec::All) = cure_spec_with_effect(item_name,dex.item_effect(item_name)) {
+                mon.status = None;
+            }
+            let restored = mon.hp - before;
+            // gText_PkmnHPRestoredByVar2 (src/strings.c:287).
+            return used(
+                format!(
+                    "{}'s HP was restored\nby {} point(s).",
+                    mon.display_name(), restored
+                ),
+                true,
+            );
         }
-        let before = mon.hp;
-        mon.hp = match spec {
-            HealSpec::Fixed(n) => mon.hp.saturating_add(n).min(mon.max_hp),
-            HealSpec::Full => mon.max_hp,
-        };
-        // Also cures status when the item says so (FULL_RESTORE's
-        // ITEM3_STATUS_ALL; the berry LUM does the same via cure_spec).
-        if let Some(CureSpec::All) = cure_spec_with_effect(item_name,dex.item_effect(item_name)) {
-            mon.status = None;
-        }
-        let restored = mon.hp - before;
-        // gText_PkmnHPRestoredByVar2 (src/strings.c:287).
-        return used(
-            format!(
-                "{}'s HP was restored\nby {} point(s).",
-                mon.display_name(), restored
-            ),
-            true,
-        );
+        if !matches!(cure_spec_with_effect(item_name,dex.item_effect(item_name)), Some(CureSpec::All)) { return no_effect(); }
     }
     // Status-only cures (GetMedicineItemEffectMessage wording).
     if let Some(cure) = cure_spec_with_effect(item_name,dex.item_effect(item_name)) {
         let has = match cure {
             CureSpec::Single(kind) => status_matches(kind, &mon.status),
-            CureSpec::All => mon.status.is_some(),
+            CureSpec::All => mon.status.is_some_and(|status| !status.is_none()),
         };
         if !has {
             return no_effect();
@@ -446,7 +510,7 @@ pub fn apply_item_to_pokemon(
             CureSpec::Single("FREEZE") => format!("{} was thawed out.", mon.display_name()),
             _ => format!("{} became healthy.", mon.display_name()),
         };
-        return used(message, true);
+        return medicine_used(item_name, message);
     }
     // Revive (ITEM4_REVIVE): fainted → up with half/full max HP.
     if let Some(full) = revive_spec_with_effect(item_name,dex.item_effect(item_name)) {
@@ -481,8 +545,9 @@ pub fn apply_item_to_pokemon(
     // PP restorers that need a move choice (FieldUseFunc_Ether).
     if let Some(spec) = pp_restore_with_effect(item_name,dex.item_effect(item_name)) {
         let dex_moves = |mon: &Mon| -> bool {
-            mon.moves.iter().any(|(name, pp)| {
-                dex.move_(name).map(|m| m.pp as u16).unwrap_or(10) > *pp as u16
+            mon.moves.iter().enumerate().any(|(index, (name, pp))| {
+                let base = dex.move_(name).map(|m| m.pp).unwrap_or(10);
+                max_pp_with_bonus(base, *mon.pp_ups.get(index).unwrap_or(&0)) > *pp
             })
         };
         let any_missing = match spec {
@@ -494,9 +559,9 @@ pub fn apply_item_to_pokemon(
         }
         return match spec {
             PpRestoreSpec::All(_) | PpRestoreSpec::AllFull => {
-                for (name, pp) in mon.moves.iter_mut() {
+                for (index, (name, pp)) in mon.moves.iter_mut().enumerate() {
                     let base = dex.move_(name).map(|m| m.pp).unwrap_or(10);
-                    let max = base as u16;
+                    let max = max_pp_with_bonus(base, *mon.pp_ups.get(index).unwrap_or(&0)) as u16;
                     *pp = match spec {
                         PpRestoreSpec::All(n) => (*pp as u16).saturating_add(n).min(max) as u8,
                         _ => max as u8,
@@ -509,14 +574,14 @@ pub fn apply_item_to_pokemon(
         };
     }
     // PP Up / PP Max (FieldUseFunc_PpUp): also opens the move chooser.
-    if pp_up_kind_with_effect(item_name,dex.item_effect(item_name)).is_some() {
+    if let Some(max_out) = pp_up_kind_with_effect(item_name,dex.item_effect(item_name)) {
         let any = mon
             .moves
             .iter()
             .enumerate()
             .any(|(i, (name, _))| {
-                mon.pp_ups.get(i).copied().unwrap_or(0) < 3
-                    && dex.move_(name).is_some()
+                let ups = mon.pp_ups.get(i).copied().unwrap_or(0);
+                ups < 3 && dex.move_(name).is_some_and(|m| max_out || max_pp_with_bonus(m.pp, ups) > 4)
             });
         if !any {
             return no_effect();
@@ -663,9 +728,10 @@ pub fn finish_move_choice(
     if let Some(spec) = pp_restore_with_effect(item_name,dex.item_effect(item_name)) {
         let (name, pp) = &mut mon.moves[slot];
         let base = dex.move_(name).map(|m| m.pp).unwrap_or(10);
+        let max = max_pp_with_bonus(base, *mon.pp_ups.get(slot).unwrap_or(&0));
         let new_pp = match spec {
-            PpRestoreSpec::One(n) => (*pp as u16).saturating_add(n).min(base as u16) as u8,
-            PpRestoreSpec::OneFull => base,
+            PpRestoreSpec::One(n) => (*pp as u16).saturating_add(n).min(max as u16) as u8,
+            PpRestoreSpec::OneFull => max,
             _ => return no_effect(),
         };
         if new_pp == *pp {
@@ -677,17 +743,16 @@ pub fn finish_move_choice(
     // PP Up / PP Max on the chosen slot.
     if let Some(max_out) = pp_up_kind_with_effect(item_name,dex.item_effect(item_name)) {
         let ups = &mut mon.pp_ups[slot];
-        if *ups >= 3 {
+        let (name, pp) = &mut mon.moves[slot];
+        let Some(mv) = dex.move_(name) else { return no_effect(); };
+        let old_max = max_pp_with_bonus(mv.pp, *ups);
+        if *ups >= 3 || (!max_out && old_max <= 4) {
             return no_effect();
         }
         *ups = if max_out { 3 } else { *ups + 1 };
-        let (name, pp) = &mut mon.moves[slot];
-        let base = dex.move_(name).map(|m| m.pp).unwrap_or(10);
-        let max = max_pp_with_bonus(base, *ups);
-        *pp = (*pp).max((*pp).min(max));
-        if *pp > max {
-            *pp = max;
-        }
+        let new_max = max_pp_with_bonus(mv.pp, *ups);
+        // The original adds the capacity delta, preserving already spent PP.
+        *pp = pp.saturating_add(new_max.saturating_sub(old_max));
         // gText_MovesPPIncreased (src/strings.c:296).
         return used(format!("{}'s PP increased.", name), true);
     }
@@ -697,7 +762,7 @@ pub fn finish_move_choice(
         return no_effect();
     };
     if mon.moves.iter().any(|(name,_)|name==&mv) {return no_effect();}
-    if mon.moves[slot].0.starts_with("HM_") || is_hm_move_name(&mon.moves[slot].0) {
+    if mon.moves[slot].0.starts_with("HM_") || is_summary_hm_move_name(&mon.moves[slot].0) {
         // gText_HMMovesCantBeDeleted (party_menu.c teach flow: an HM move
         // cannot be the one forgotten).
         return ItemApplyOutcome::NoEffect {
@@ -959,6 +1024,22 @@ mod tests {
     }
 
     #[test]
+    fn machine_move_replacement_uses_the_seven_hm_summary_rule() {
+        let dex=Pokedex::load();
+        for name in ["CUT","FLY","SURF","STRENGTH","FLASH","ROCK_SMASH","WATERFALL","DIVE"] {
+            let mut m=mon("CHARIZARD",40);m.moves=vec![(name.into(),1)];m.pp_ups=[3,0,0,0];
+            let result=finish_move_choice("TM01",&mut m,0,&dex);
+            if name=="DIVE" {
+                assert!(matches!(result,ItemApplyOutcome::Used {consume:true,..}));
+                assert_eq!(m.moves[0].0,"FOCUS_PUNCH");assert_eq!(m.pp_ups[0],0);
+            } else {
+                assert!(matches!(result,ItemApplyOutcome::NoEffect {..}));
+                assert_eq!(m.moves[0],(name.into(),1));assert_eq!(m.pp_ups[0],3);
+            }
+        }
+    }
+
+    #[test]
     fn revive_only_works_on_fainted() {
         let mut m = mon("PIDGEY", 20);
         let growth = Growth::load();
@@ -1069,8 +1150,7 @@ mod tests {
                 assert!(matches!(result, ItemApplyOutcome::Used { .. }), "ups {ups}");
                 assert_eq!(m.pp_ups[0], ups);
                 let expected = max_pp_with_bonus(base, ups);
-                assert_eq!(m.moves[0].1.min(expected), m.moves[0].1);
-                assert!(m.moves[0].1 <= expected);
+                assert_eq!(m.moves[0].1, expected, "a full slot stays full after increasing capacity");
             } else {
                 // 4th PP_UP: no slot can take it → refusal.
                 assert!(matches!(result, ItemApplyOutcome::NoEffect { .. }));
@@ -1185,6 +1265,7 @@ mod tests {
         while m.moves.len() < 4 {
             m.moves.push(("TACKLE".into(), 35));
         }
+        m.pp_ups = [3, 1, 2, 3];
         let growth = Growth::load();
         let dex = Pokedex::load();
         match apply_item_to_pokemon("TM01", &mut m, &growth, &dex) {
@@ -1208,6 +1289,8 @@ mod tests {
             other => panic!("expected Used, got {other:?}"),
         }
         assert_eq!(m.moves[0].0, "FOCUS_PUNCH");
+        assert_eq!(m.pp_ups, [0, 1, 2, 3]);
+        assert_eq!(m.moves[0].1, 20);
         assert!(m.known_moves.contains(&"TELEPORT".to_string()), "the forgotten move is preserved");
     }
 
@@ -1247,5 +1330,68 @@ mod tests {
         assert_eq!(max_pp_with_bonus(35, 3), 56);
         // Ups beyond 3 clamp (2-bit field).
         assert_eq!(max_pp_with_bonus(35, 7), 56);
+    }
+}
+
+#[cfg(test)]
+mod pp_restore_bonus_tests {
+    use super::*;
+    #[test]
+    fn ether_can_restore_above_base_pp_and_never_reduces_the_existing_pp() {
+        let d = Pokedex::load(); let g = Growth::load();
+        let mut m = Mon::new(&d, "SQUIRTLE", 40, &["TACKLE"]); m.pp_ups[0] = 3; m.moves[0].1 = 45;
+        assert!(matches!(apply_item_to_pokemon("ETHER", &mut m, &g, &d), ItemApplyOutcome::OpenMoveChoice { .. }));
+        finish_move_choice("ETHER", &mut m, 0, &d); assert_eq!(m.moves[0].1, 55);
+        finish_move_choice("MAX_ETHER", &mut m, 0, &d); assert_eq!(m.moves[0].1, 56);
+        assert!(matches!(finish_move_choice("ETHER", &mut m, 0, &d), ItemApplyOutcome::NoEffect { .. }));
+        assert_eq!(m.moves[0].1, 56);
+    }
+    #[test]
+    fn all_pp_restorers_use_each_slots_bonus_cap() {
+        let d = Pokedex::load(); let g = Growth::load();
+        let mut m = Mon::new(&d, "SQUIRTLE", 40, &["TACKLE", "GROWL"]);
+        m.pp_ups[0] = 3; m.pp_ups[1] = 3; m.moves[0].1 = 45; m.moves[1].1 = 60;
+        apply_item_to_pokemon("ELIXIR", &mut m, &g, &d);
+        assert_eq!((m.moves[0].1, m.moves[1].1), (55, 64));
+        apply_item_to_pokemon("MAX_ELIXIR", &mut m, &g, &d);
+        assert_eq!((m.moves[0].1, m.moves[1].1), (56, 64));
+        assert!(matches!(apply_item_to_pokemon("MAX_ELIXIR", &mut m, &g, &d), ItemApplyOutcome::NoEffect { .. }));
+    }
+}
+
+#[cfg(test)]
+mod pp_boost_delta_tests {
+    use super::*;
+    #[test]
+    fn pp_boost_keeps_the_missing_amount_and_max_applies_only_remaining_capacity() {
+        let d = Pokedex::load(); let mut m = Mon::new(&d, "SQUIRTLE", 40, &["TACKLE"]);
+        m.moves[0].1 = 5;
+        assert!(matches!(finish_move_choice("PP_UP", &mut m, 0, &d), ItemApplyOutcome::Used { .. }));
+        assert_eq!((m.pp_ups[0], m.moves[0].1), (1, 12));
+        finish_move_choice("PP_MAX", &mut m, 0, &d);
+        assert_eq!((m.pp_ups[0], m.moves[0].1), (3, 26), "30 PP remain missing from the new 56 cap");
+        assert!(matches!(finish_move_choice("PP_MAX", &mut m, 0, &d), ItemApplyOutcome::NoEffect { .. }));
+        assert_eq!(m.moves[0].1, 26);
+    }
+    #[test]
+    fn pp_boost_up_rejects_sketch_but_max_keeps_the_original_distinct_gate() {
+        let d = Pokedex::load(); let g = Growth::load();
+        let mut m = Mon::new(&d, "SMEARGLE", 40, &["SKETCH"]);
+        assert!(matches!(apply_item_to_pokemon("PP_UP", &mut m, &g, &d), ItemApplyOutcome::NoEffect { .. }));
+        assert!(matches!(finish_move_choice("PP_UP", &mut m, 0, &d), ItemApplyOutcome::NoEffect { .. }));
+        assert_eq!((m.pp_ups[0], m.moves[0].1), (0, 1));
+        assert!(matches!(apply_item_to_pokemon("PP_MAX", &mut m, &g, &d), ItemApplyOutcome::OpenMoveChoice { .. }));
+        assert!(matches!(finish_move_choice("PP_MAX", &mut m, 0, &d), ItemApplyOutcome::Used { .. }));
+        assert_eq!((m.pp_ups[0], m.moves[0].1), (3, 1));
+    }
+    #[test]
+    fn pp_boost_selected_slot_does_not_change_other_moves_or_bonus_bits() {
+        let d = Pokedex::load(); let mut m = Mon::new(&d, "SQUIRTLE", 40, &["TACKLE", "GROWL"]);
+        m.pp_ups[0] = 2; m.moves[0].1 = 10; m.moves[1].1 = 0;
+        let untouched = m.moves[0].clone();
+        finish_move_choice("PP_UP", &mut m, 1, &d);
+        assert_eq!(m.moves[0], untouched);
+        assert_eq!((m.pp_ups[0], m.pp_ups[1]), (2, 1));
+        assert_eq!(m.moves[1].1, 8);
     }
 }

@@ -279,6 +279,38 @@ pub fn resolve_connection(
     None
 }
 
+/// Neighbor cells copied by Fill*Connection into the padded virtual grid.
+/// This is the drawing/SaveMapView span, which includes corner cells outside
+/// the walking seam. Native VMap is (width + 15) by (height + 14), offset 7.
+pub fn resolve_connection_view(
+    ev: &MapEvents, w: i32, h: i32, x: i32, y: i32,
+    dest_dims: &dyn Fn(&str) -> Option<(i32, i32)>,
+) -> Option<(String, i32, i32)> {
+    if x < -7 || x >= w + 8 || y < -7 || y >= h + 7
+        || (x >= 0 && x < w && y >= 0 && y < h) {
+        return None;
+    }
+    // InitMap iterates connections in order; later rectangles overwrite
+    // earlier ones when their padded corners overlap.
+    for conn in ev.connections.iter().rev() {
+        let Some(name) = conn.map_name.as_deref() else { continue };
+        let Some((dw, dh)) = dest_dims(name) else { continue };
+        let coords = match conn.direction {
+            ConnectDir::Up if y < 0 => Some((x - conn.offset, dh + y)),
+            ConnectDir::Down if y >= h => Some((x - conn.offset, y - h)),
+            ConnectDir::Left if x < 0 => Some((dw + x, y - conn.offset)),
+            ConnectDir::Right if x >= w => Some((x - w, y - conn.offset)),
+            _ => None,
+        };
+        if let Some((nx, ny)) = coords {
+            if nx >= 0 && ny >= 0 && nx < dw && ny < dh {
+                return Some((name.to_string(), nx, ny));
+            }
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -373,6 +405,16 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn connection_view_includes_native_corners_without_extending_walk_seams() {
+        let (m, ev) = events("Route24");
+        assert!(resolve(&ev, &m, -3, 42).is_none(), "walking remains bounded");
+        assert_eq!(resolve_connection_view(&ev, 24, 40, -3, 42, &dims),
+                   Some(("CeruleanCity".into(), 9, 2)));
+        assert!(resolve_connection_view(&ev, 24, 40, -8, 42, &dims).is_none());
+        assert!(resolve_connection_view(&ev, 24, 40, -3, 47, &dims).is_none());
     }
 
     #[test]

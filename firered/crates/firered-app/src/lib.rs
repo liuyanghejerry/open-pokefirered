@@ -10,8 +10,18 @@
 #![recursion_limit = "256"]
 
 pub mod bag_use;
+mod bag_quantity;
+mod party_bag_parent;
+mod party_bag_tm;
+mod poke_flute;
+mod sweet_scent;
 pub mod ball_anim;
 pub mod battle;
+mod battle_text;
+mod hp_bar;
+mod faint_visual;
+mod field_actor;
+mod single_effect_meta;
 pub mod berry_pouch;
 pub mod boot;
 pub mod debug_proto;
@@ -22,21 +32,65 @@ pub mod deoxys_puzzle;
 pub mod easy_chat;
 pub mod evolution;
 pub mod fade;
-pub mod game;
 pub mod field_weather;
+mod field_tasks;
+mod native_tasks;
+mod battle_sendout;
+mod battle_reshow;
+pub mod game;
 pub mod johto;
+pub mod hall_of_fame;
+mod hall_of_fame_pc;
+mod hall_of_fame_pc_render;
+mod hall_of_fame_pc_bank;
+mod trainer_card;
+mod trainer_card_data;
+mod trainer_card_render;
+mod photo_flash;
+mod money_box;
+mod script_yes_no;
+mod script_menu_render;
+mod credits_end;
+mod credits_roll;
+mod credits_roll_map;
+mod credits_roll_visuals;
 pub mod learn_move;
 pub mod mail_view;
+mod mail_read;
+mod mail_read_render;
+mod mailbox;
+mod mailbox_render;
+mod mail_message;
+mod native_field_text;
+mod mailbox_party_input;
+mod party_mail_take;
+mod party_mail_give_text;
+mod map_preview;
 pub mod main_menu;
 pub mod move_anim;
 pub mod party_menu;
+pub mod quest_log;
+mod teachy_tv;
+mod teachy_tv_render;
+mod teachy_battle;
+mod teachy_demo;
+mod teachy_transition;
+mod teachy_camera;
+mod quest_log_playback;
+mod quest_log_avatar;
+mod quest_log_playback_render;
 pub mod sfx;
+pub mod pokedex_screen;
+mod pokedex_registration_gate;
+mod pokedex_screen_render;
 pub mod slot_machine;
+mod slot_machine_render;
 pub mod sprite_anim;
 pub mod storage;
 pub mod summary;
 pub mod title;
-#[cfg(feature = "audio")]
+pub mod trainer_tower_records;
+#[cfg(feature = "audio-mixer")]
 pub mod audio;
 
 #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
@@ -45,3 +99,34 @@ pub mod web_audio;
 mod studio_ui;
 
 pub mod studio_animation_preview;
+mod summary_transition;
+pub mod summary_move_details;
+mod summary_selection;
+
+#[cfg(test)]
+mod summary_move_details_tests;
+
+#[cfg(test)]
+mod summary_indicators_oracle_tests;
+
+mod mon_markings;
+mod storage_action_menu;
+mod storage_box_chooser;
+mod storage_box_scroll;
+mod storage_scroll_render;
+mod storage_wallpaper_menu;
+mod storage_group_move;
+mod input_keys;
+mod help_content;
+mod help_render;
+mod help_system;
+mod storage_cursor;
+mod storage_core;
+mod storage_summary;
+mod storage_release;
+mod storage_release_render;
+mod storage_item_tasks;
+mod storage_item_icons;
+mod storage_item_bag;
+mod storage_item_bag_render;
+mod storage_item_palette;

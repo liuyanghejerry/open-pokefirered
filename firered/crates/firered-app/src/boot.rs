@@ -3079,7 +3079,14 @@ pub struct BootScreens {
 }
 
 impl BootScreens {
-    pub fn new(game: FireRedGame) -> Self {
+    /// The external output device drains accepted sound commands each frame.
+    pub fn sound_bus_mut(&mut self) -> &mut crate::sfx::SfxBus { &mut self.game.sfx }
+
+    pub fn new(mut game: FireRedGame) -> Self {
+        crate::game::init_keys();
+        game.load_cold_help_save_globals_once();
+        game.help.disable();
+        game.help.set_context_dont_check_battle(0);
         Self { game, phase: BootPhase::Bootup { t: 0 }, inherited_frame: false }
     }
 
@@ -3090,7 +3097,8 @@ impl BootScreens {
     /// `Sav2_ClearSetDefault` / `SetPokemonCryStereo`（那些在
     /// `CB2_InitCopyrightScreenAfterBootup` 里，:1002-1010），也没有开机初始化
     /// 那 11 帧 —— 版权页自己的钟从第 1 帧起。
-    pub fn after_title(game: FireRedGame) -> Self {
+    pub fn after_title(mut game: FireRedGame) -> Self {
+        game.help.disable();
         Self {
             game,
             phase: BootPhase::Copyright { t: BOOTUP_FRAMES },
@@ -3102,7 +3110,18 @@ impl BootScreens {
     /// should take the field — the fight scene's own last beat
     /// (`IntroCB_ExitToTitleScreen`'s hand-over) is the frame the ROM's title
     /// screen is set up on.
-    pub fn update(&mut self, _input: &InputState) -> Option<FireRedGame> {
+    pub fn update(&mut self, input: &InputState) -> Option<FireRedGame> {
+        crate::game::set_input_button_mode(self.game.button_mode);
+        let _processed = crate::game::read_keys(input);
+        self.game.advance_vblank_rng();
+        if self.game.process_help_callback_with_play_time(&_processed, false) { return None; }
+        let mut result = self.update_boot_callback();
+        if let Some(game) = &mut result { game.finish_outer_sound_frame_if_unconsumed(); }
+        else { self.game.finish_outer_sound_frame_if_unconsumed(); }
+        result
+    }
+
+    fn update_boot_callback(&mut self) -> Option<FireRedGame> {
         self.inherited_frame = false;
         if let BootPhase::Bootup { t } = &mut self.phase {
             *t += 1;
@@ -3287,6 +3306,10 @@ impl dotzuki_renderer::window::GameLoop for Root {
         }
         if let Root::Title(t) = self {
             t.update(input);
+            if let Some(game) = t.take_soft_reset() {
+                *self = Root::Boot(BootScreens::new(game));
+                return;
+            }
             // `SetTitleScreenScene_Restart` 的 case 4：`SetMainCallback2(
             // CB2_InitCopyrightScreenAfterTitleScreen)` —— 屏幕从下一帧起从版权页
             // 重来一遍（`SetUpCopyrightScreen`，不做开机那次的存档手续）。

@@ -1,0 +1,2242 @@
+[
+  {
+    "label": "empty",
+    "events": [],
+    "index": 0,
+    "offset": 0
+  },
+  {
+    "label": "header-0",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 0
+      }
+    ],
+    "index": 1,
+    "offset": 38400
+  },
+  {
+    "label": "header-1",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      }
+    ],
+    "index": 2,
+    "offset": 76800
+  },
+  {
+    "label": "header-2",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 2
+      }
+    ],
+    "index": 3,
+    "offset": 115200
+  },
+  {
+    "label": "header-3",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 3
+      }
+    ],
+    "index": 4,
+    "offset": 153600
+  },
+  {
+    "label": "header-4",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 4
+      }
+    ],
+    "index": 5,
+    "offset": 192000
+  },
+  {
+    "label": "description-1-lines",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 4
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          202,
+          201,
+          197,
+          27,
+          199,
+          201,
+          200,
+          0,
+          235,
+          217,
+          230,
+          217,
+          0,
+          218,
+          233,
+          224,
+          224,
+          237,
+          0,
+          230,
+          217,
+          231,
+          232,
+          227,
+          230,
+          217,
+          216,
+          173,
+          255
+        ]
+      }
+    ],
+    "index": 6,
+    "offset": 230400
+  },
+  {
+    "label": "description-2-lines",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 4
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          207,
+          231,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          221,
+          232,
+          217,
+          225,
+          0,
+          202,
+          201,
+          206,
+          195,
+          201,
+          200,
+          0,
+          227,
+          226,
+          0,
+          204,
+          187,
+          206,
+          206,
+          187,
+          206,
+          187,
+          254,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          0,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          173,
+          255
+        ]
+      }
+    ],
+    "index": 7,
+    "offset": 268800
+  },
+  {
+    "label": "description-3-lines",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 4
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          206,
+          227,
+          227,
+          223,
+          0,
+          232,
+          220,
+          217,
+          0,
+          221,
+          232,
+          217,
+          225,
+          0,
+          187,
+          200,
+          206,
+          195,
+          190,
+          201,
+          206,
+          191,
+          0,
+          218,
+          230,
+          227,
+          225,
+          254,
+          204,
+          187,
+          206,
+          206,
+          187,
+          206,
+          187,
+          0,
+          213,
+          226,
+          216,
+          0,
+          219,
+          213,
+          234,
+          217,
+          0,
+          221,
+          232,
+          0,
+          232,
+          220,
+          217,
+          0,
+          221,
+          232,
+          217,
+          225,
+          254,
+          202,
+          201,
+          206,
+          195,
+          201,
+          200,
+          0,
+          232,
+          227,
+          0,
+          220,
+          227,
+          224,
+          216,
+          173,
+          255
+        ]
+      }
+    ],
+    "index": 8,
+    "offset": 307200
+  },
+  {
+    "label": "closed-and-top-filled",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      }
+    ],
+    "index": 9,
+    "offset": 345600
+  },
+  {
+    "label": "restore-row-0",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      }
+    ],
+    "index": 10,
+    "offset": 384000
+  },
+  {
+    "label": "restore-row-1",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 1
+      }
+    ],
+    "index": 11,
+    "offset": 422400
+  },
+  {
+    "label": "restore-row-2",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 1
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 2
+      }
+    ],
+    "index": 12,
+    "offset": 460800
+  },
+  {
+    "label": "restore-row-3",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 1
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 2
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 3
+      }
+    ],
+    "index": 13,
+    "offset": 499200
+  },
+  {
+    "label": "restore-row-4",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 1
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 2
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 3
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 4
+      }
+    ],
+    "index": 14,
+    "offset": 537600
+  },
+  {
+    "label": "restore-row-5",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 1
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 2
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 3
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 4
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 5
+      }
+    ],
+    "index": 15,
+    "offset": 576000
+  },
+  {
+    "label": "restore-row-6",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 1
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 2
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 3
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 4
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 5
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 6
+      }
+    ],
+    "index": 16,
+    "offset": 614400
+  },
+  {
+    "label": "restore-row-7",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 1
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 2
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 3
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 4
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 5
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 6
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 7
+      }
+    ],
+    "index": 17,
+    "offset": 652800
+  },
+  {
+    "label": "restore-row-8",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 1
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 2
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 3
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 4
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 5
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 6
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 7
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 8
+      }
+    ],
+    "index": 18,
+    "offset": 691200
+  },
+  {
+    "label": "restore-row-9",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 1
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 2
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 3
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 4
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 5
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 6
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 7
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 8
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 9
+      }
+    ],
+    "index": 19,
+    "offset": 729600
+  },
+  {
+    "label": "restore-row-10",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 1
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 2
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 3
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 4
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 5
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 6
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 7
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 8
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 9
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 10
+      }
+    ],
+    "index": 20,
+    "offset": 768000
+  },
+  {
+    "label": "restore-row-11",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 1
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 2
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 3
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 4
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 5
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 6
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 7
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 8
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 9
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 10
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 11
+      }
+    ],
+    "index": 21,
+    "offset": 806400
+  },
+  {
+    "label": "restore-row-12",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 1
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 2
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 3
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 4
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 5
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 6
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 7
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 8
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 9
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 10
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 11
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 12
+      }
+    ],
+    "index": 22,
+    "offset": 844800
+  },
+  {
+    "label": "restore-row-13",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 1
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 2
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 3
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 4
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 5
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 6
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 7
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 8
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 9
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 10
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 11
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 12
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 13
+      }
+    ],
+    "index": 23,
+    "offset": 883200
+  },
+  {
+    "label": "restore-row-14",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 1
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 2
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 3
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 4
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 5
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 6
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 7
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 8
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 9
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 10
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 11
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 12
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 13
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 14
+      }
+    ],
+    "index": 24,
+    "offset": 921600
+  },
+  {
+    "label": "restore-row-15",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 1
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 2
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 3
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 4
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 5
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 6
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 7
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 8
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 9
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 10
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 11
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 12
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 13
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 14
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 15
+      }
+    ],
+    "index": 25,
+    "offset": 960000
+  },
+  {
+    "label": "removed",
+    "events": [
+      {
+        "kind": "Header",
+        "scene_num": 1
+      },
+      {
+        "kind": "Description",
+        "native_bytes": [
+          187,
+          226,
+          216,
+          0,
+          204,
+          191,
+          190,
+          0,
+          231,
+          213,
+          234,
+          217,
+          216,
+          0,
+          232,
+          220,
+          217,
+          0,
+          219,
+          213,
+          225,
+          217,
+          0,
+          213,
+          232,
+          0,
+          232,
+          220,
+          221,
+          231,
+          254,
+          224,
+          227,
+          215,
+          213,
+          232,
+          221,
+          227,
+          226,
+          240,
+          0,
+          202,
+          187,
+          198,
+          198,
+          191,
+          206,
+          0,
+          206,
+          201,
+          209,
+          200,
+          173,
+          255
+        ]
+      },
+      {
+        "kind": "CloseDescription"
+      },
+      {
+        "kind": "FillTopBar"
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 0
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 1
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 2
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 3
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 4
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 5
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 6
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 7
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 8
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 9
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 10
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 11
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 12
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 13
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 14
+      },
+      {
+        "kind": "RestoreRow",
+        "row": 15
+      },
+      {
+        "kind": "RemoveWindows"
+      }
+    ],
+    "index": 26,
+    "offset": 998400
+  }
+]

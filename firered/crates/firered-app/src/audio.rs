@@ -1,5 +1,4 @@
-//! The optional audio output backend (M512) — compiled only with the `audio`
-//! feature, so the default build links no audio crate at all.
+//! Portable PCM mixing (`audio-mixer`) and optional cpal output (`audio`).
 //!
 //! The port's sound events are already logged by [`crate::sfx::SfxBus`]; this
 //! module is the other end of that funnel: the SEs M511/M512 rendered offline
@@ -49,6 +48,8 @@ struct Voice {
     /// player, so starting a new SE on the same slot cuts the previous one
     /// (a dropped request never gets here at all — the bus gated it).
     player: u8,
+    /// Cry track 0 is the primary channel that IsPokemonCryPlaying checks.
+    cry_track: u8,
     /// Stereo sources interleave two samples a frame (the BGM renders do).
     channels: u16,
     /// A music loop rewinds instead of ending.
@@ -65,17 +66,54 @@ struct Voice {
     /// A reversed sample (`PlayCryInternal`'s `reverse`, CRY_MODE_ECHO_START
     /// / CRY_MODE_GROWL_1): the read cursor walks backwards from the end.
     reverse: bool,
-    /// A cry's `length`/`release` (frames of output): the voice is held for
-    /// `hold` frames, then fades at `release`/256 a frame — the ROM's held
-    /// `TIE` note then its `xRELE` (src/m4a_tables.c:259-287).
-    hold: u32,
-    release: u32,
-    age: u32,
+    /// Cry note release follows m4a's 8-bit multiplicative envelope at 60Hz.
+    cry_envelope: Option<CryEnvelope>,
+    /// Script-created channels start at the following SoundMain tick.
+    start_at: u64,
+    /// Primary/chorus link lifetime is independent of an audible release tail.
+    cry_link_until: Option<u64>,
     /// A running fade, in output frames: the ROM's `FadeOutBody`
     /// (src/m4a.c:692-762) moves the volume 4 every `speed` game frames, so
     /// the 64-unit scale walks 64 → 60 → … → 0 in **16** steps and a speed-4
     /// fade-out runs `64` frames.
     fade: Option<Fade>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct CryEnvelope {
+    length: u16,
+    release: u8,
+    volume: u8,
+    clock: u64,
+    ticks: u64,
+    rate: u32,
+}
+impl CryEnvelope {
+    fn linked(&self) -> bool { self.ticks < u64::from(self.length) }
+    fn release_now(&mut self) {
+        if self.linked() {
+            self.length = 0;
+            self.volume = ((u16::from(self.volume) * u16::from(self.release)) >> 8) as u8;
+        }
+    }
+    fn new(length: u16, release: u8, rate: u32) -> Self {
+        Self { length, release, volume: if length == 0 { 0 } else { 255 }, clock: 0, ticks: 0, rate: rate.max(1) }
+    }
+    fn next_gain(&mut self) -> Option<f32> {
+        if self.volume == 0 { return None; }
+        let gain = f32::from(self.volume) / 255.0;
+        self.clock += 60;
+        while self.clock >= u64::from(self.rate) {
+            self.clock -= u64::from(self.rate);
+            self.ticks += 1;
+            if self.ticks >= u64::from(self.length) {
+                // SoundMain's STOP branch: r5 = (r5 * release) >> 8.
+                // Cry tracks have no pseudo echo, so zero frees the channel.
+                self.volume = ((u16::from(self.volume) * u16::from(self.release)) >> 8) as u8;
+            }
+        }
+        Some(gain)
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -91,6 +129,12 @@ struct Fade {
 
 
 impl Voice {
+    fn cry_linked(&self, now: u64) -> bool {
+        self.cry_link_until.map_or_else(
+            || self.cry_envelope.as_ref().is_some_and(CryEnvelope::linked),
+            |end| now < end,
+        )
+    }
     /// Linear-interpolated stereo frame `(left, right)`.
     fn frame(&self) -> (f32, f32) {
         let ch = self.channels.max(1) as usize;
@@ -98,13 +142,13 @@ impl Voice {
         let read = |i: usize| -> f32 {
             if i + ch < self.samples.len() {
                 let t = self.pos - self.pos.floor();
-                (self.samples[i] as f32 * (1.0 - t) + self.samples[i + ch] as f32 * t) / 32768.0
+                self.samples[i] as f32 * (1.0 - t) + self.samples[i + ch] as f32 * t
             } else {
-                self.samples.get(i).copied().unwrap_or(0) as f32 / 32768.0
+                self.samples.get(i).copied().unwrap_or(0) as f32
             }
         };
-        let l = read(base);
-        let r = if ch > 1 { read(base + 1) } else { l };
+        let l = read(base) / 32768.0;
+        let r = if ch > 1 { read(base + 1) / 32768.0 } else { l };
         (l * self.gain_l, r * self.gain_r)
     }
 
@@ -119,6 +163,7 @@ impl Voice {
     /// take exactly `16 * step` frames.
     fn tick_fade(&mut self) {
         let Some(f) = &mut self.fade else { return };
+        if f.step == 0 { return; }
         f.left = f.left.saturating_sub(1);
         if f.left > 0 {
             return;
@@ -155,18 +200,51 @@ pub struct Mixer {
     /// TRACKS_ALL, 85)` (85 of 256 ≈ a third) and restore it to 256 when the
     /// cry ends (`Task_DuckBGMForPokemonCry`, src/sound.c:311-345, 547-562).
     bgm_duck: f32,
+    /// Volume control may be overwritten by HELP/Pokédex without creating or
+    /// destroying Task_DuckBGMForPokemonCry.
+    duck_task_active: bool,
+    tasks_suspended: bool,
     /// The ROM's `gPokemonCryBGMDuckingCounter`: two frames pass before the
     /// restore is allowed to check the cry again.
     duck_hold: u32,
+    /// Device samples accumulated toward the next 60 Hz ducking task tick.
+    duck_clock: u64,
+    duck_rate: u32,
+    parked_music: Vec<Voice>,
+    music_paused: bool,
+    fanfare_left: Option<u64>,
+    cry_players: [CryClock; MAX_CRY_PLAYERS],
+    latest_cry_player: Option<u8>,
+    cry_clear_at: [Option<u64>; MAX_CRY_PLAYERS],
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct CryClock {
+    started: u64,
+    length: u16,
+    rate: u32,
+    primary_until: Option<u64>,
+}
+impl CryClock {
+    fn ticks(&self, now: u64) -> u64 {
+        let rate = u64::from(self.rate.max(1));
+        (now * 60 / rate).saturating_sub(self.started * 60 / rate)
+    }
 }
 
 impl Default for Mixer {
     fn default() -> Self {
-        Mixer { voices: Vec::new(), frames: 0, bgm_duck: 1.0, duck_hold: 0 }
+        Mixer { voices: Vec::new(), frames: 0, bgm_duck: 1.0, duck_task_active: false, tasks_suspended: false, duck_hold: 0, duck_clock: 0, duck_rate: 1, parked_music: Vec::new(), music_paused: false, fanfare_left: None, cry_players: [CryClock::default(); MAX_CRY_PLAYERS], latest_cry_player: None, cry_clear_at: [None; MAX_CRY_PLAYERS] }
     }
 }
 
 impl Mixer {
+    /// One shared SoundMain grid. Rounding a fresh interval at each command
+    /// loses the fractional device sample carried by earlier game ticks.
+    fn next_sound_tick(&self, device_rate: u32) -> u64 {
+        let rate = u64::from(device_rate.max(1));
+        ((self.frames * 60 / rate + 1) * rate).div_ceil(60)
+    }
     /// Start one SE. `volume` is the song's own 0..127 `VOL` scale, `pan` the
     /// `PlaySE*WithPanning` value (−64 attacker … 63 target, 0 centred), and
     /// `player` the `gMPlayTable` slot whose previous voice this replaces.
@@ -180,12 +258,12 @@ impl Mixer {
         source_rate: u32,
         channels: u16,
     ) {
-        self.play_voice(pcm, volume, pan, player, device_rate, source_rate, channels, 1.0, false, 0, 0);
+        self.play_voice(pcm, volume, pan, player, device_rate, source_rate, channels, 1.0, false, None);
     }
 
     /// The full voice push: `pitch_rate` is an extra playback-rate factor
     /// (cries use it for `SetPokemonCryPitch`), `reverse` plays the sample
-    /// backwards, and `hold`/`release` (frames) are the cry's own envelope.
+    /// backwards, and `cry_envelope` controls the cry note's release.
     #[allow(clippy::too_many_arguments)]
     fn play_voice(
         &mut self,
@@ -198,17 +276,18 @@ impl Mixer {
         channels: u16,
         pitch_rate: f32,
         reverse: bool,
-        hold: u32,
-        release: u32,
+        cry_envelope: Option<CryEnvelope>,
     ) {
         let Some(samples) = decode(pcm) else { return };
-        self.play_voice_samples(VoiceSamples::Static(samples),volume,pan,player,device_rate,source_rate,channels,pitch_rate,reverse,hold,release);
+        self.play_voice_samples(VoiceSamples::Static(samples),volume,pan,player,device_rate,source_rate,channels,pitch_rate,reverse,cry_envelope);
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn play_voice_samples(&mut self,samples:VoiceSamples,volume:u8,pan:i8,player:u8,device_rate:u32,source_rate:u32,channels:u16,pitch_rate:f32,reverse:bool,hold:u32,release:u32){
+    fn play_voice_samples(&mut self,samples:VoiceSamples,volume:u8,pan:i8,player:u8,device_rate:u32,source_rate:u32,channels:u16,pitch_rate:f32,reverse:bool,cry_envelope:Option<CryEnvelope>){
         let (gain_l, gain_r) = gains(volume, pan);
-        self.voices.retain(|v| v.player != player);
+        // Cry tracks share a player; their caller replaces that player once
+        // before pushing both tracks. Song-table players still replace here.
+        if !is_cry_player(player) { self.voices.retain(|v| v.player != player); }
         let channels = channels.max(1);
         let frames = samples.len() / channels as usize;
         self.voices.push(Voice {
@@ -218,14 +297,15 @@ impl Mixer {
             gain_l,
             gain_r,
             player,
+            cry_track: 0,
             channels,
             looping: false,
             loop_start: 0,
             song: 0,
             reverse,
-            hold,
-            release,
-            age: 0,
+            cry_envelope,
+            start_at: self.frames,
+            cry_link_until: None,
             fade: None,
         });
     }
@@ -248,6 +328,10 @@ impl Mixer {
         channels: u16,
         loop_start: u32,
     ) {
+        // A new map/song replaces the parked background too; a pending
+        // fanfare must never restore the previous map's music afterwards.
+        self.parked_music.clear();
+        self.music_paused = false;
         self.play(pcm, volume, 0, BGM_PLAYER, device_rate, source_rate, channels);
         if let Some(v) = self.voices.last_mut() {
             v.looping = true;
@@ -299,43 +383,65 @@ impl Mixer {
         device_rate: u32,
         source_rate: u32,
     ) {
-        let Some(samples)=decode(pcm) else{return};
-        self.play_cry_samples(VoiceSamples::Static(samples),channels_of(pcm),params,pan,semis,device_rate,source_rate);
-    }
-
-    fn play_cry_view(&mut self,clip:firered_data::cries::CryView<'_>,mode:firered_data::cries::CryMode,pan:i8,device_rate:u32)->bool{
-        let Some(wav)=firered_data::sfx::parse_wav(clip.wav) else{return false};
-        if wav.bits!=16||wav.channels!=1||wav.pcm.len()%2!=0{return false;}
-        let samples:Arc<[i16]>=wav.pcm.chunks_exact(2).map(|b|i16::from_le_bytes([b[0],b[1]])).collect();
-        let params=mode.params();
-        self.play_cry_samples(VoiceSamples::Owned(samples),1,params,pan,params.pitch_semitones(),device_rate,clip.rate);true
+        self.play_cry_with_ducking(pcm, params, pan, semis, device_rate, source_rate, true);
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn play_cry_samples(&mut self,samples:VoiceSamples,channels:u16,params:firered_data::cries::CryParams,pan:i8,semis:f32,device_rate:u32,source_rate:u32){
-        // The cry players are a two-voice pool: the oldest is the one
-        // `SetPokemonCryTone` steals.
-        let cries = self.voices.iter().filter(|v| v.player == CRY_PLAYER).count();
-        if cries >= MAX_CRY_VOICES {
-            if let Some(pos) = self.voices.iter().position(|v| v.player == CRY_PLAYER) {
-                self.voices.remove(pos);
-            }
-        }
+    fn play_cry_with_ducking(
+        &mut self,
+        pcm: &'static [u8],
+        params: firered_data::cries::CryParams,
+        pan: i8,
+        semis: f32,
+        device_rate: u32,
+        source_rate: u32,
+        duck: bool,
+    ) {
+        let Some(samples) = decode(pcm) else { return; };
+        self.play_cry_samples(VoiceSamples::Static(samples), channels_of(pcm), params, pan, semis, device_rate, source_rate, duck);
+    }
+
+    fn play_cry_view(&mut self, clip: firered_data::cries::CryView<'_>, mode: firered_data::cries::CryMode, pan: i8, device_rate: u32) -> bool {
+        let Some(wav) = firered_data::sfx::parse_wav(clip.wav) else { return false; };
+        if wav.bits != 16 || wav.channels != 1 || wav.pcm.len() % 2 != 0 { return false; }
+        let samples: Arc<[i16]> = wav.pcm.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
+        let params = mode.params();
+        self.play_cry_samples(VoiceSamples::Owned(samples), 1, params, pan, params.pitch_semitones(), device_rate, clip.rate, mode != firered_data::cries::CryMode::Doubles);
+        true
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn play_cry_samples(&mut self, samples: VoiceSamples, channels: u16, params: firered_data::cries::CryParams, pan: i8, semis: f32, device_rate: u32, source_rate: u32, duck: bool) {
+        // SetPokemonCryTone scans the first track of each of two players.
+        // A finished sample does not free a still-running sequence. A free
+        // primary track frees its player; detached release channels survive.
+        let free = (0..MAX_CRY_PLAYERS).find(|&slot| {
+            (self.cry_players[slot].rate == 0 || self.cry_players[slot].ticks(self.frames) > u64::from(self.cry_players[slot].length))
+                && !self.cry_primary_playing(CRY_PLAYER + slot as u8)
+        });
+        let slot = free.unwrap_or_else(|| {
+            let clock = |slot: usize| self.cry_players[slot].ticks(self.frames)
+                .min(u64::from(self.cry_players[slot].length) + 2);
+            // Native uses a strict greater-than comparison; tied clocks take 0.
+            if clock(1) > clock(0) { 1 } else { 0 }
+        });
+        let player = CRY_PLAYER + slot as u8;
+        let now = self.frames;
+        self.voices.retain(|v| v.player != player || !v.cry_linked(now));
+        self.cry_clear_at[slot] = None;
+        self.cry_players[slot] = CryClock { started: self.frames, length: params.length, rate: device_rate, primary_until: None };
+        self.latest_cry_player = Some(player);
         // The cry ducks the BGM (`PlayCry_Normal`'s volume control call).
-        self.bgm_duck = BGM_DUCK;
-        self.duck_hold = 2;
-        let frames_per_game_frame = device_rate as f32 / 60.0;
-        let hold = (params.length as f32 * frames_per_game_frame).round() as u32;
-        // `xRELE` is a *rate*: the note's volume falls by `release/256` a
-        // frame once the held length runs out, so a big value (225 on the
-        // doubles/faint modes) is an almost instant cut and 0 holds until the
-        // sample ends (the `CRY_MODE_NORMAL` case: its 140-frame hold is
-        // longer than the sample, so the sample itself decides).
-        let release = if params.release > 0 {
-            (256.0 / params.release as f32).round().max(1.0) as u32
-        } else {
-            0
-        };
+        // PlayCry_ByMode exempts only CRY_MODE_DOUBLES (not WEAK_DOUBLES).
+        // An existing task keeps its tick phase when another cry resets the
+        // counter; creating a new task starts a fresh game-frame interval.
+        if duck {
+            if !self.duck_task_active { self.duck_clock = 0; }
+            self.duck_task_active = true;
+            self.bgm_duck = BGM_DUCK;
+            self.duck_hold = 2;
+            self.duck_rate = device_rate.max(1);
+        }
         let pitch = 2.0f32.powf(semis / 12.0);
         for chorus in 0..if params.chorus > 0 { 2 } else { 1 } {
             let extra = if chorus == 1 { 2.0f32.powf(params.chorus_semitones() / 12.0) } else { 1.0 };
@@ -343,15 +449,15 @@ impl Mixer {
                 samples.clone(),
                 params.volume,
                 pan,
-                CRY_PLAYER,
+                player,
                 device_rate,
                 source_rate,
                 channels,
                 pitch * extra,
                 params.reverse,
-                hold,
-                release,
+                Some(CryEnvelope::new(params.length, params.release, device_rate)),
             );
+            if let Some(voice) = self.voices.last_mut() { voice.cry_track = chorus; }
         }
     }
 
@@ -362,41 +468,181 @@ impl Mixer {
     /// the device's frames here; a fade-out drops the voice once it reaches
     /// zero (the ROM stops the tracks and pauses the player).
     pub fn fade_music(&mut self, speed: u8, up: bool, device_rate: u32) {
-        let step = ((speed.max(1) as f32) * device_rate as f32 / 60.0).round().max(1.0) as u32;
-        for v in self.voices.iter_mut().filter(|v| v.player == BGM_PLAYER) {
+        // Native fadeOI=0 disables FadeOutBody. Track volX retains the
+        // previous applied gain; resetting fadeOV does not rewrite volX.
+        if speed == 0 && !up {
+            for v in self.voices.iter_mut().chain(self.parked_music.iter_mut()).filter(|v| v.player == BGM_PLAYER) {
+                if let Some(f) = &mut v.fade { f.step = 0; f.left = 0; }
+            }
+            return;
+        }
+        let step = if speed==0 {0}else{((speed as f32) * device_rate as f32 / 60.0).round().max(1.0) as u32};
+        for v in self.voices.iter_mut().chain(self.parked_music.iter_mut()).filter(|v| v.player == BGM_PLAYER) {
             v.fade = Some(Fade { step, left: step, vol: if up { 0 } else { 64 }, up });
         }
     }
 
+    fn park_music(&mut self) {
+        let mut keep = Vec::new();
+        for voice in self.voices.drain(..) {
+            if voice.player == BGM_PLAYER { self.parked_music.push(voice); }
+            else { keep.push(voice); }
+        }
+        self.voices = keep;
+    }
+    fn restore_music(&mut self) {
+        if !self.music_paused {
+            self.voices.append(&mut self.parked_music);
+        }
+    }
+
+    /// Receive only requests which the sound bus's m4a priority gate accepted.
+    /// Both cpal and Web Audio use this same asset/PCM dispatch.
+    pub fn command(&mut self, command: crate::sfx::AudioCommand, device_rate: u32) -> bool {
+        use crate::sfx::{AudioCommand, SfxSource};
+        let req = match command {
+            AudioCommand::PreviewMusic { samples, rate, channels, volume, loop_start, id } => {
+                self.parked_music.clear(); self.music_paused = false;
+                self.play_voice_samples(VoiceSamples::Owned(samples), volume, 0, BGM_PLAYER, device_rate, rate, channels, 1.0, false, None);
+                if let Some(voice) = self.voices.last_mut() { voice.looping = true; voice.loop_start = loop_start; voice.song = id; }
+                return true;
+            }
+            AudioCommand::PreviewSound { samples, rate, volume, pan, id } => {
+                self.play_voice_samples(VoiceSamples::Owned(samples), volume, pan, 1, device_rate, rate, 1, 1.0, false, None);
+                if let Some(voice) = self.voices.last_mut() { voice.song = id; }
+                return true;
+            }
+            AudioCommand::PreviewCry { samples, rate, params, pan, duck } => {
+                self.play_cry_samples(VoiceSamples::Owned(samples), 1, params, pan, params.pitch_semitones(), device_rate, rate, duck);
+                return true;
+            }
+            AudioCommand::StopPlayer(player) => {
+                if player == BGM_PLAYER { self.music_paused = true; self.park_music(); }
+                else { self.voices.retain(|voice| voice.player != player); }
+                return true;
+            }
+            AudioCommand::BgmVolume(volume) => { self.bgm_duck = f32::from(volume) / 256.0; return true; }
+            AudioCommand::SuspendTasks(suspended) => { self.tasks_suspended = suspended; return true; }
+            AudioCommand::Fade { speed, up } => { self.fade_music(speed, up, device_rate); return true; }
+            AudioCommand::Pause => { self.music_paused = true; self.park_music(); return true; }
+            AudioCommand::Resume => { self.music_paused = false; self.restore_music(); return true; }
+            AudioCommand::StopAll => {
+                self.music_paused = true; self.park_music(); self.voices.clear(); self.fanfare_left = None;
+                self.cry_clear_at = [None; MAX_CRY_PLAYERS]; return true;
+            }
+            AudioCommand::StopCryAndClearSongs => {
+                // m4aMPlayStop/TrackStop kills channels linked to the latest
+                // player's tracks now. Detached release tails survive.
+                if let Some(player)=self.latest_cry_player {
+                    let now=self.frames;self.voices.retain(|v|v.player!=player || !v.cry_linked(now));
+                    self.cry_players[(player-CRY_PLAYER) as usize]=CryClock::default();
+                }
+                return self.command(AudioCommand::ClearCrySongs,device_rate);
+            }
+            AudioCommand::ClearCrySongs => {
+                // Zeroing the two templates is observed by their sequence
+                // interpreters at the next SoundMain, not by detached tails.
+                let at = self.next_sound_tick(device_rate);
+                for pending in &mut self.cry_clear_at { pending.get_or_insert(at); }
+                return true;
+            }
+            AudioCommand::Request(req) => req,
+        };
+        if req.source == SfxSource::LoopSeStop { self.stop_song(req.id); return true; }
+        if matches!(req.source, SfxSource::Cry | SfxSource::ScriptCry | SfxSource::CryNoDuckingRs | SfxSource::CryReleaseDouble) {
+            let Some(cry) = firered_data::cries::cry_of_id(req.id) else { return false; };
+            let params = req.cry_params();
+            self.play_cry_with_ducking(cry.wav, params, req.pan.unwrap_or(0), params.pitch_semitones(), device_rate, cry.rate, req.cry_ducks_bgm());
+            // The retail note handler uses MidiKeyToFreq's integer table
+            // interpolation on each track, not an equal-tempered exponent.
+            let player = self.latest_cry_player.unwrap();
+            for voice in self.voices.iter_mut().filter(|v| v.player == player && v.start_at == self.frames) {
+                let hz = if voice.cry_track == 0 { params.native_frequency(cry.rate) }
+                    else { params.native_chorus_frequency(cry.rate) };
+                voice.step = hz as f32 / device_rate.max(1) as f32;
+            }
+            if req.source == SfxSource::ScriptCry {
+                let rate = u64::from(device_rate.max(1));
+                let tick = self.frames * 60 / rate;
+                let start = self.next_sound_tick(device_rate);
+                let end = ((tick + u64::from(params.primary_link_frames(cry))) * rate).div_ceil(60);
+                self.cry_players[(player - CRY_PLAYER) as usize].primary_until = Some(end);
+                for voice in self.voices.iter_mut().filter(|v| v.player == player && v.start_at == self.frames) {
+                    voice.start_at = start;
+                    if let Some(envelope) = &mut voice.cry_envelope {
+                        envelope.clock = start * 60 % rate;
+                    }
+                    // Both tracks share the held-note endpoint; primary's
+                    // natural sample end is the endpoint used by the task.
+                    voice.cry_link_until = Some(if voice.cry_track == 0 { end } else {
+                        ((tick + u64::from(params.length + 1)) * rate).div_ceil(60)
+                    });
+                }
+                self.duck_hold = if self.tasks_suspended { 2 } else { 1 }; // same-frame RunTasks only when callbacks run
+                self.duck_clock = self.frames * 60 % rate;
+            }
+            return true;
+        }
+        if req.source == SfxSource::PlayBgm && req.id == 0 {
+            self.voices.retain(|voice| voice.player != BGM_PLAYER);
+            self.parked_music.clear(); self.music_paused = false; return true;
+        }
+        let Some(song) = sfx::lookup(req.id) else { return false; };
+        if req.source == SfxSource::PlayBgm || req.source == SfxSource::PlayFanfare {
+            let Some(music) = sfx::music_for(req.id) else { return false; };
+            let Some(pcm) = sfx::music_wav(&music.label) else { return false; };
+            if req.source == SfxSource::PlayBgm {
+                self.play_music(pcm, music.volume, device_rate, music.rate, music.channels, music.loop_start_frame);
+            } else {
+                // PlayFanfare stops BGM where it stands, plays the tune once
+                // on its own gSongTable player, then Task_Fanfare resumes BGM.
+                self.park_music();
+                let frames = sfx::fanfares().iter().find(|f| f.song_id == req.id).map_or(0, |f| f.frames);
+                self.fanfare_left = Some((u64::from(device_rate) * u64::from(frames) + 59) / 60);
+                self.play(pcm, music.volume, req.pan.unwrap_or(0), song.player, device_rate, music.rate, music.channels);
+            }
+        } else {
+            // The native API accepts any song id: IntroCB_GF_Star uses
+            // PlaySE(MUS_GAME_FREAK), though its stereo WAV is in MUSIC_FILES.
+            let (pcm, rate, channels) = if let Some(pcm) = sfx::wav(song.label) {
+                (pcm, firered_data::studio_audio::sound_rate(req.id).unwrap_or(sfx::WAV_RATE), channels_of(pcm))
+            } else if let Some(music) = sfx::music_for(req.id) {
+                let Some(pcm) = sfx::music_wav(&music.label) else { return false; };
+                (pcm, music.rate, music.channels)
+            } else { return false; };
+            if req.source == SfxSource::LoopSe {
+                self.play_loop(pcm, song.volume, req.pan.unwrap_or(0), song.player, device_rate, rate, channels, req.id);
+            } else {
+                self.play(pcm, song.volume, req.pan.unwrap_or(0), song.player, device_rate, rate, channels);
+            }
+        }
+        if let Some(voice) = self.voices.last_mut() { voice.song = req.id; }
+        true
+    }
+
     /// One output frame, mixed and clipped to ±1.
     pub fn next_frame(&mut self) -> (f32, f32) {
+        if !self.tasks_suspended && self.fanfare_left == Some(0) {
+            self.fanfare_left = None;
+            // Task_Fanfare calls m4aMPlayContinue even when the BGM was
+            // explicitly stopped before or during the tune (sound.c:257-266).
+            self.music_paused = false;
+            self.restore_music();
+        }
+        if !self.tasks_suspended {
+            if let Some(left) = &mut self.fanfare_left { *left = left.saturating_sub(1); }
+        }
         let mut l = 0.0;
         let mut r = 0.0;
         let duck = self.bgm_duck;
-        let mut cries = 0usize;
         self.voices.retain_mut(|v| {
+            if self.frames < v.start_at { return true; }
             v.tick_fade();
-            if v.player == CRY_PLAYER {
-                cries += 1;
-            }
-            // The cry's own length/release (frames of output): after `hold`
-            // the voice fades over `release` and then ends (the ROM's tie +
-            // xRELE, src/m4a_tables.c:259-287).
             let mut g = v.fade_gain();
-            if v.player == BGM_PLAYER {
-                g *= duck;
-            }
-            if v.hold > 0 || v.release > 0 {
-                v.age += 1;
-                if v.age > v.hold {
-                    let over = v.age - v.hold;
-                    if over > v.release {
-                        return false;
-                    }
-                    if v.release > 0 {
-                        g *= 1.0 - over as f32 / v.release as f32;
-                    }
-                }
+            if v.player == BGM_PLAYER { g *= duck; }
+            if let Some(envelope) = &mut v.cry_envelope {
+                let Some(gain) = envelope.next_gain() else { return false; };
+                g *= gain;
             }
             let (a, b) = v.frame();
             l += a * g;
@@ -426,19 +672,45 @@ impl Mixer {
                 }
             }
             // A finished fade-out drops the voice (the player is paused).
-            !v.faded_out()
+            !v.faded_out() && v.cry_envelope.as_ref().map_or(true, |envelope| envelope.volume > 0)
         });
         self.frames += 1;
+        for slot in 0..MAX_CRY_PLAYERS {
+            if self.cry_clear_at[slot].is_some_and(|at| self.frames >= at) {
+                self.cry_clear_at[slot] = None;
+                let player = CRY_PLAYER + slot as u8;
+                for voice in self.voices.iter_mut().filter(|v| v.player == player) {
+                    if voice.cry_linked(self.frames) {
+                        if let Some(envelope) = &mut voice.cry_envelope { envelope.release_now(); }
+                        voice.cry_link_until = Some(self.frames);
+                    }
+                }
+                self.cry_players[slot] = CryClock::default();
+            }
+        }
         // `Task_DuckBGMForPokemonCry`: two frames, then restore once the cry
         // is no longer playing.
-        if self.bgm_duck < 1.0 {
-            if self.duck_hold > 0 {
-                self.duck_hold -= 1;
-            } else if cries == 0 {
-                self.bgm_duck = 1.0;
+        if self.duck_task_active && !self.tasks_suspended {
+            self.duck_clock += 60;
+            while self.duck_clock >= u64::from(self.duck_rate) {
+                self.duck_clock -= u64::from(self.duck_rate);
+                if self.duck_hold > 0 {
+                    self.duck_hold -= 1;
+                } else if !self.latest_cry_player.is_some_and(|player| self.cry_primary_playing(player)) {
+                    self.bgm_duck = 1.0;
+                    self.duck_task_active = false;
+                    break;
+                }
             }
         }
         (l.clamp(-1.0, 1.0), r.clamp(-1.0, 1.0))
+    }
+
+    fn cry_primary_playing(&self, player: u8) -> bool {
+        if let Some(end) = self.cry_players[(player - CRY_PLAYER) as usize].primary_until {
+            return self.frames < end;
+        }
+        self.voices.iter().any(|v| v.player == player && v.cry_track == 0 && v.cry_linked(self.frames))
     }
 
     /// The BGM's current duck multiplier (1.0 = untouched); the tests and the
@@ -473,8 +745,11 @@ const BGM_PLAYER: u8 = 0;
 /// players (`gPokemonCryMusicPlayers`) — they never cut the BGM or an SE.
 const CRY_PLAYER: u8 = 4;
 
-/// `MAX_POKEMON_CRIES` (`include/gba/m4a_internal.h:377`): two cry voices.
-const MAX_CRY_VOICES: usize = 2;
+/// `MAX_POKEMON_CRIES`: two players, each with a primary and chorus track.
+const MAX_CRY_PLAYERS: usize = 2;
+fn is_cry_player(player: u8) -> bool {
+    (CRY_PLAYER..CRY_PLAYER + MAX_CRY_PLAYERS as u8).contains(&player)
+}
 
 /// `m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, 85)` while a cry plays
 /// (src/sound.c:319-345): 85 of the 256 scale.
@@ -553,6 +828,7 @@ pub fn decode(pcm: &'static [u8]) -> Option<&'static [i16]> {
 }
 
 /// The open device and its mixer, or the reason there is none.
+#[cfg(feature = "audio")]
 pub struct AudioOut {
     mixer: Arc<Mutex<Mixer>>,
     device_rate: u32,
@@ -561,13 +837,19 @@ pub struct AudioOut {
     _stream: Option<cpal::Stream>,
 }
 
+#[cfg(feature = "audio")]
 impl std::fmt::Debug for AudioOut {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "AudioOut({})", self.status)
     }
 }
 
+#[cfg(feature = "audio")]
 impl AudioOut {
+    pub fn command(&self, command: crate::sfx::AudioCommand) -> bool {
+        self.mixer.lock().unwrap_or_else(|e| e.into_inner()).command(command, self.device_rate)
+    }
+
     /// Open the default output device. Never fails hard: on a headless box
     /// (or an unsupported format) the returned backend is silent and
     /// [`Self::status`] says why.
@@ -668,12 +950,12 @@ impl AudioOut {
     /// embedded asset (no allocation, no I/O).
     pub fn play_preview_music(&self,music:&firered_data::studio_audio::PreviewMusic){
         let mut mixer=self.mixer.lock().unwrap_or_else(|e|e.into_inner());
-        mixer.play_voice_samples(VoiceSamples::Owned(music.samples.clone()),music.volume,0,BGM_PLAYER,self.device_rate,music.rate,music.channels,1.0,false,0,0);
+        mixer.play_voice_samples(VoiceSamples::Owned(music.samples.clone()),music.volume,0,BGM_PLAYER,self.device_rate,music.rate,music.channels,1.0,false,None);
         if let Some(voice)=mixer.voices.last_mut(){voice.looping=true;voice.loop_start=music.loop_start;}
     }
 
     pub fn play_preview_sound(&self,sound:&firered_data::studio_audio::PreviewSound,volume:u8,pan:i8){
-        self.mixer.lock().unwrap_or_else(|e|e.into_inner()).play_voice_samples(VoiceSamples::Owned(sound.samples.clone()),volume,pan,1,self.device_rate,sound.rate,1,1.0,false,0,0);
+        self.mixer.lock().unwrap_or_else(|e|e.into_inner()).play_voice_samples(VoiceSamples::Owned(sound.samples.clone()),volume,pan,1,self.device_rate,sound.rate,1,1.0,false,None);
     }
 
     pub fn play_id(&self, id: u16, volume: u8, pan: i8) -> bool {
@@ -734,18 +1016,7 @@ impl AudioOut {
 
     pub fn play_cry_id(&self, cry_id: u16, mode: firered_data::cries::CryMode, pan: i8) -> bool {
         let Some(cry) = firered_data::cries::cry_of_id(cry_id) else { return false };
-        let params = mode.params();
-        let semis = params.pitch_semitones();
-        let mut m = self.mixer.lock().unwrap_or_else(|e| e.into_inner());
-        m.play_cry(
-            cry.wav,
-            params,
-            pan,
-            semis,
-            self.device_rate,
-            cry.rate,
-        );
-        true
+        self.command(crate::sfx::AudioCommand::Request(crate::sfx::SfxRequest::cry(cry.cry_id, mode, pan)))
     }
 
     /// `FadeOutBGM(speed)` / `FadeInBGM(speed)` (src/sound.c:301-309): the
@@ -775,7 +1046,7 @@ impl AudioOut {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "audio"))]
 mod tests {
     #[test]
     fn owned_stereo_music_loops_at_frame_boundary_after_catalog_drop(){
@@ -1072,7 +1343,7 @@ mod tests {
 
     /// M529: a cry plays the species' own sample with the mode's pitch (the
     /// sample lasts longer when the pitch is lower), and `CRY_MODE_DOUBLES`'
-    /// short `length` cuts it (`PlayCryInternal`'s length = held frames,
+    /// short `length` releases it (`PlayCryInternal`'s length = held frames,
     /// src/sound.c:396-402).
     #[test]
     fn a_cry_plays_with_its_modes_pitch_and_length() {
@@ -1112,11 +1383,14 @@ mod tests {
         );
         // DOUBLES holds for 20 game frames = 20 * rate/60 samples.
         let doubles = frames(CryMode::Doubles);
-        let expect = 20 * cry.rate as u64 / 60;
-        assert!(
-            (doubles as i64 - expect as i64).abs() < 200,
-            "doubles {doubles} vs {expect}"
-        );
+        // Release 225 decays gradually; this sample ends before the integer
+        // envelope reaches zero. It is attenuated, not cut at 20 frames.
+        assert!((doubles as i64 - normal as i64).abs() < 8,
+            "doubles {doubles} vs sample duration {normal}");
+        let roar = frames(CryMode::Roar1);
+        let expected_roar = 15 * cry.rate as u64 / 60;
+        assert!((roar as i64 - expected_roar as i64).abs() < 5,
+            "release 100: roar {roar} vs {expected_roar}");
         // FAINT is ~3.19 semitones down: the same sample lasts longer.
         let faint = frames(CryMode::Faint);
         assert!(faint > normal, "faint {faint} vs normal {normal}");
@@ -1170,11 +1444,11 @@ mod tests {
             m.next_frame();
         }
         drop(m);
-        for _ in 0..4 {
+        for _ in 0..(out.device_rate + 59) / 60 {
             let mut m = out.mixer.lock().unwrap();
             m.next_frame();
         }
-        assert_eq!(out.bgm_duck(), 1.0, "restored once the cry finished");
+        assert_eq!(out.bgm_duck(), 1.0, "restored on the next task tick after the cry finished");
 
         // …and the duck is really applied to the mix: the same song, one
         // mixer ducked, the other not — every sample of the first frame comes
@@ -1296,5 +1570,435 @@ mod tests {
             loudest = loudest.max(l.abs());
         }
         assert!(loudest > 0.01, "the fade-in played: {loudest}");
+    }
+
+    #[test]
+    fn zero_speed_fade_in_keeps_the_loaded_loop_at_zero_gain() {
+        let out=AudioOut {mixer:Arc::new(Mutex::new(Mixer::default())),device_rate:48_000,status:"silent: test".into(),_stream:None};
+        assert!(out.play_music_id(firered_data::sfx::MUS_PALLET));out.fade_music(0,true);
+        let mut m=out.mixer.lock().unwrap();
+        for _ in 0..100_000 {assert_eq!(m.next_frame(),(0.0,0.0));}
+        assert_eq!(m.voices[0].fade_gain(),0.0);assert!(!m.voices.is_empty());
+    }
+
+    #[test]
+    fn zero_speed_music_fade_cancels_an_existing_fade_without_stopping_tracks() {
+        let out = AudioOut { mixer: Arc::new(Mutex::new(Mixer::default())),
+            device_rate: 48_000, status: "silent: test".into(), _stream: None };
+        assert!(out.play_music_id(firered_data::sfx::MUS_PALLET));
+        out.fade_music(4, false);
+        { let mut m = out.mixer.lock().unwrap(); for _ in 0..25_600 {m.next_frame();} }
+        assert_eq!(out.mixer.lock().unwrap().voices[0].fade_gain(), 0.5);
+        out.fade_music(0, false);
+        { let mut m = out.mixer.lock().unwrap(); for _ in 0..100_000 {m.next_frame();} }
+        assert!(out.music_playing());
+        assert_eq!(out.mixer.lock().unwrap().voices[0].fade_gain(), 0.5);
+    }
+}
+
+#[cfg(test)]
+#[path = "../../../../assets/recreation-help-system/effects/audio_tests.rs"]
+mod help_effects_audio_tests;
+
+#[cfg(test)]
+mod tests_portable_output {
+    use super::*;
+    use crate::sfx::{AudioCommand, SfxRequest};
+    fn bgm(id: u16) -> AudioCommand { AudioCommand::Request(SfxRequest::bgm(id)) }
+    #[test]
+    fn script_tail_and_clear_follow_global_ticks_at_fractional_device_rates() {
+        use firered_data::cries::{cry,CryMode};
+        for rate in [13379,44117,48001] {
+            let boundary=|tick:u64| (tick*u64::from(rate)).div_ceil(60);
+            let mut m=Mixer::default();
+            m.command(AudioCommand::Request(SfxRequest::script_cry(
+                cry("BULBASAUR").unwrap().cry_id,CryMode::Normal)),rate);
+            while m.frames<boundary(6) {m.next_frame();}
+            m.command(AudioCommand::Request(SfxRequest::script_cry(
+                cry("CHARIZARD").unwrap().cry_id,CryMode::Roar1)),rate);
+            while m.frames<boundary(18) {m.next_frame();}
+            let tail=|m:&Mixer| m.voices.iter().find(|v|v.player==CRY_PLAYER+1 && v.cry_track==0)
+                .unwrap().cry_envelope.unwrap().volume;
+            assert_eq!(tail(&m),38,"ROM relative frame 12 at rate {rate}");
+            m.command(AudioCommand::ClearCrySongs,rate);
+            while m.frames<boundary(19)-1 {m.next_frame();}
+            assert!(m.cry_primary_playing(CRY_PLAYER));
+            m.next_frame();
+            assert!(!m.cry_primary_playing(CRY_PLAYER),"ROM relative frame 13 at rate {rate}");
+            assert_eq!(tail(&m),14,"ROM tail at rate {rate}");
+        }
+    }
+    #[test]
+    fn cry_output_tracks_use_retail_integer_pitch_at_each_device_rate() {
+        use firered_data::cries::{cry,CryMode};
+        let observed=[(10512,0),(10512,0),(11058,11261),(11426,11633),
+            (11058,11716),(8746,0),(10834,11478),(9365,0),(11137,0),
+            (10364,0),(10364,0),(9469,0),(9469,0)];
+        for rate in [12000,13379,44100,48000] {
+            for (mode,(primary,chorus)) in observed.into_iter().enumerate() {
+                for script in [false,true] {
+                    let mut m=Mixer::default();
+                    let id=cry("BULBASAUR").unwrap().cry_id;
+                    let mode=CryMode::from_id(mode as u8);
+                    let req=if script {SfxRequest::script_cry(id,mode)} else {SfxRequest::cry(id,mode,0)};
+                    assert!(m.command(AudioCommand::Request(req),rate));
+                    assert_eq!(m.voices.len(),if chorus==0 {1} else {2});
+                    for voice in &m.voices {
+                        let native=if voice.cry_track==0 {primary} else {chorus};
+                        assert!((f64::from(voice.step)*f64::from(rate)-f64::from(native)).abs()<0.001,
+                            "{mode:?} track {} rate {rate}",voice.cry_track);
+                    }
+                }
+            }
+        }
+    }
+    #[test]
+    fn script_duck_restores_at_retail_link_end_across_device_rates() {
+        use firered_data::cries::{cry,CryMode};
+        for rate in [12000,13379,44100,48000] {
+            for (species, ends) in [
+                ("BULBASAUR",[48,21,46,44,26,57,47,11,45,16,49,53,21]),
+                ("CHARIZARD",[56,21,53,51,26,67,54,11,53,16,56,62,21]),
+            ] {
+                for (mode, end) in ends.into_iter().enumerate() {
+                    let mut m=Mixer::default();
+                    m.command(AudioCommand::Request(SfxRequest::script_cry(
+                        cry(species).unwrap().cry_id,CryMode::from_id(mode as u8))),rate);
+                    let samples=(u64::from(rate)*end).div_ceil(60);
+                    for _ in 0..samples-1 {m.next_frame();}
+                    assert_eq!(m.bgm_duck(),BGM_DUCK,"{species}/{mode}/{rate}");
+                    m.next_frame();
+                    assert_eq!(m.bgm_duck(),1.0,"{species}/{mode}/{rate}");
+                }
+            }
+        }
+    }
+    #[test]
+    fn clearing_overlapping_script_sequences_defers_one_tick_and_keeps_tail() {
+        use firered_data::cries::{cry,CryMode};
+        let rate=12000; let tick=200; let mut m=Mixer::default();
+        m.command(AudioCommand::Request(SfxRequest::script_cry(
+            cry("BULBASAUR").unwrap().cry_id,CryMode::Normal)),rate);
+        // Probe plays older Normal and advances five normal frames before
+        // the next callback plays CHARIZARD Roar1 on the second player.
+        for _ in 0..tick*6 {m.next_frame();}
+        m.command(AudioCommand::Request(SfxRequest::script_cry(
+            cry("CHARIZARD").unwrap().cry_id,CryMode::Roar1)),rate);
+        for _ in 0..tick*12 {m.next_frame();}
+        let tail=|m:&Mixer| m.voices.iter().find(|v|v.player==CRY_PLAYER+1 && v.cry_track==0)
+            .unwrap().cry_envelope.unwrap().volume;
+        assert_eq!(tail(&m),38,"retail frame 12 detached release envelope");
+        assert!(m.cry_primary_playing(CRY_PLAYER));
+        assert!(!m.cry_primary_playing(CRY_PLAYER+1));
+        m.command(AudioCommand::ClearCrySongs,rate);
+        assert!(m.cry_primary_playing(CRY_PLAYER),"clearing template does not immediately stop track");
+        for _ in 0..tick-1 {m.next_frame();}
+        assert!(m.cry_primary_playing(CRY_PLAYER));
+        m.next_frame();
+        assert!(!m.cry_primary_playing(CRY_PLAYER));
+        assert_eq!(tail(&m),14,"retail frame 13 tail survives old sequence stop");
+        let before=m.voices.iter().filter(|v|v.player==CRY_PLAYER+1).count();
+        // Reuse the newly free first slot, then second slot: detached Roar1
+        // remains a channel even when its player starts a fresh sequence.
+        for _ in 0..2 {m.command(AudioCommand::Request(SfxRequest::script_cry(
+            cry("CHARIZARD").unwrap().cry_id,CryMode::Normal)),rate);}
+        assert_eq!(m.latest_cry_player,Some(CRY_PLAYER+1));
+        assert_eq!(m.voices.iter().filter(|v|v.player==CRY_PLAYER+1).count(),before+1);
+        assert!(m.voices.iter().any(|v|v.player==CRY_PLAYER+1 && v.pos>0.0 && !v.cry_linked(m.frames)));
+    }
+    #[test]
+    fn portable_pcm_normalization_and_stereo_interpolation_keep_channels_independent() {
+        // Two stereo frames: half-scale left only, then half-scale right only.
+        static PCM: [u8;8] = [0,64,0,0,0,0,0,64];
+        let mut m = Mixer::default(); m.play(&PCM,127,0,0,2,1,2);
+        let first = m.next_frame(); let halfway = m.next_frame(); let second = m.next_frame();
+        assert!((first.0 - MASTER*0.5).abs()<0.00001); assert_eq!(first.1,0.0);
+        assert!((halfway.0 - MASTER*0.25).abs()<0.00001);
+        assert!((halfway.1 - MASTER*0.25).abs()<0.00001);
+        assert_eq!(second.0,0.0); assert!((second.1 - MASTER*0.5).abs()<0.00001);
+    }
+    #[test]
+    fn portable_game_freak_logo_music_reached_through_native_playse_api() {
+        let mut m = Mixer::default(); let song = sfx::MUS_GAME_FREAK;
+        assert!(sfx::wav(sfx::lookup(song).unwrap().label).is_none());
+        assert!(m.command(AudioCommand::Request(SfxRequest::se(song)),sfx::WAV_RATE));
+        assert_eq!(m.voices[0].player,sfx::lookup(song).unwrap().player);
+        assert!(!m.voices[0].looping); assert!(m.fanfare_left.is_none());
+        let mut energy = 0.0f64;
+        while m.active()>0 {let(l,r)=m.next_frame();energy+=f64::from(l*l+r*r);}
+        assert!(energy>1.0); assert_eq!(m.next_frame(),(0.0,0.0));
+    }
+    #[test]
+    fn portable_fanfare_plays_music_once_on_native_player_and_restores_exact_bgm_cursor() {
+        let rate = sfx::WAV_RATE; let mut m = Mixer::default();
+        assert!(m.command(bgm(sfx::MUS_PALLET),rate));
+        for _ in 0..500 { m.next_frame(); }
+        let before = m.voices[0].pos;
+        assert!(m.command(AudioCommand::Request(SfxRequest::fanfare(sfx::MUS_POKE_FLUTE)),rate));
+        assert_eq!(m.parked_music.len(),1); assert_eq!(m.parked_music[0].pos,before);
+        assert_eq!(m.voices[0].player,sfx::lookup(sfx::MUS_POKE_FLUTE).unwrap().player);
+        assert!(!m.voices[0].looping);
+        let duration = (u64::from(rate)*450+59)/60; let mut energy = 0.0f64;
+        for frame in 0..duration {
+            let (l,r) = m.next_frame(); energy += f64::from(l*l+r*r);
+            assert_eq!(m.parked_music[0].pos,before);
+            assert!(!m.voices.iter().any(|v| v.player == BGM_PLAYER));
+            if frame > 95000 { assert_eq!((l,r),(0.0,0.0),"the 6.75s tune ends; it must not loop through the remaining fanfare wait"); }
+        }
+        assert!(energy > 1.0,"actual decoded stereo music reaches output");
+        m.next_frame(); assert!(m.parked_music.is_empty());
+        assert_eq!(m.voices[0].song,sfx::MUS_PALLET); assert_eq!(m.voices[0].pos,before+1.0);
+    }
+    #[test]
+    fn portable_pause_resume_and_new_song_do_not_restart_or_restore_stale_background() {
+        let rate = sfx::WAV_RATE; let mut m = Mixer::default();
+        m.command(bgm(sfx::MUS_PALLET),rate); for _ in 0..250 {m.next_frame();}
+        let pos = m.voices[0].pos; m.command(AudioCommand::Pause,rate);
+        for _ in 0..250 {assert_eq!(m.next_frame(),(0.0,0.0));}
+        assert_eq!(m.parked_music[0].pos,pos);
+        m.command(AudioCommand::Resume,rate); m.next_frame(); assert_eq!(m.voices[0].pos,pos+1.0);
+        m.command(AudioCommand::Request(SfxRequest::fanfare(sfx::MUS_POKE_FLUTE)),rate);
+        m.command(bgm(sfx::MUS_TITLE),rate); assert!(m.parked_music.is_empty());
+        for _ in 0..100345 {m.next_frame();}
+        assert_eq!(m.voices.iter().filter(|v|v.player==BGM_PLAYER).count(),1);
+        assert!(m.voices.iter().any(|v|v.song==sfx::MUS_TITLE));
+        assert!(!m.voices.iter().any(|v|v.song==sfx::MUS_PALLET));
+        m.command(bgm(0),rate); assert!(!m.music_playing());
+    }
+    #[test]
+    fn script_doubles_ducks_and_primary_duration_model_matches_audio_output() {
+        use firered_data::cries::{CryMode,cry};
+        let rate=12000;
+        for species in ["BULBASAUR","CHARIZARD","DEOXYS","CHIMECHO"] {
+            let c=cry(species).unwrap();
+            for id in 0..=12 {
+                let mode=CryMode::from_id(id); let mut m=Mixer::default();
+                assert!(m.command(AudioCommand::Request(SfxRequest::script_cry(c.cry_id,mode)),rate));
+                assert_eq!(m.bgm_duck(),BGM_DUCK,"Script ducks mode {id}");
+                let player=m.latest_cry_player.unwrap(); let mut samples=0u32;
+                while m.voices.iter().any(|v|v.player==player && v.cry_track==0) {m.next_frame();samples+=1;assert!(samples<rate*5);}
+                let actual=(samples*60+rate-1)/rate;
+                let modeled=mode.params().primary_game_frames(c)+1; // next SoundMain start
+                assert!(actual.abs_diff(modeled)<=1,
+                    "{species} mode {id}: rendered primary {actual} vs logical {modeled}");
+            }
+        }
+    }
+    #[test]
+    fn cry_release_pcm_matches_integer_envelope_at_game_ticks_for_all_device_rates() {
+        // Oracle vectors follow the native SoundMain STOP instructions, not
+        // a linear fade. Read actual PCM at each device sample, including the
+        // fractional-rate tick boundaries and the zero-release hard stop.
+        static PCM: [u8;120000] = [16;120000];
+        for rate in [12000,13379,44100,48000] {
+            for (release, levels) in [
+                (225, vec![255,255,224,196,172,151,132,116]),
+                (100, vec![255,255,99,38,14,5,1,0]),
+                (255, vec![255,255,254,253,252,251,250,249]),
+                (0, vec![255,255,0,0,0,0,0,0]),
+            ] {
+                let mut m=Mixer::default();
+                let mut params=firered_data::cries::CryMode::Normal.params();
+                params.length=2; params.release=release;
+                m.play_cry(&PCM,params,0,0.0,rate,rate);
+                let full=m.next_frame().0; assert!(full>0.0);
+                for sample in 1..(rate*8/60) {
+                    let tick=sample as u64 * 60 / u64::from(rate);
+                    let (left,right)=m.next_frame();
+                    let expected=full * levels[tick as usize] as f32/255.0;
+                    assert!((left-expected).abs()<0.00001,
+                        "rate {rate}, release {release}, sample {sample}: {left} vs {expected}");
+                    assert_eq!(left,right);
+                }
+                if release==0 || release==100 {assert_eq!(m.active(),0);}
+                else {assert_eq!(m.active(),1,"large release values keep the tail alive");}
+            }
+        }
+    }
+    #[test]
+    fn overlapping_cries_keep_both_chorus_tracks_and_third_cry_steals_oldest_player() {
+        // Constant quiet PCM lets us check the sum without clipping, while
+        // different pans distinguish the two overlapping calls at the output.
+        static PCM: [u8;48000] = [16;48000];
+        let rate = 12000; let mut m = Mixer::default();
+        let mut params = firered_data::cries::CryMode::Normal.params();
+        params.chorus = 20;
+        m.play_cry(&PCM,params,-64,0.0,rate,rate);
+        assert_eq!(m.active(),2);
+        let first = m.next_frame(); assert!(first.0>0.0); assert_eq!(first.1,0.0);
+        for _ in 0..199 {m.next_frame();}
+        let before: Vec<_> = m.voices.iter().map(|v|(v.pos,v.cry_track)).collect();
+        m.play_cry(&PCM,params,63,0.0,rate,rate);
+        assert_eq!(m.active(),4); assert_eq!(m.latest_cry_player,Some(CRY_PLAYER+1));
+        assert_eq!(m.voices[..2].iter().map(|v|(v.pos,v.cry_track)).collect::<Vec<_>>(),before);
+        let together = m.next_frame();
+        assert!((together.0-first.0-together.1/64.0).abs()<0.00001);
+        assert!((together.1-first.0).abs()<0.00001);
+        for _ in 0..199 {m.next_frame();}
+        m.play_cry(&PCM,params,0,0.0,rate,rate);
+        assert_eq!(m.active(),4); assert_eq!(m.latest_cry_player,Some(CRY_PLAYER));
+        assert!(m.voices.iter().filter(|v|v.player==CRY_PLAYER).all(|v|v.pos==0.0));
+        assert!(m.voices.iter().filter(|v|v.player==CRY_PLAYER+1).all(|v|v.pos>0.0));
+    }
+    #[test]
+    fn cry_players_tie_on_game_clock_and_sample_end_does_not_free_running_sequence() {
+        static SHORT: [u8;2] = [0,16];
+        static LONG: [u8;48000] = [16;48000];
+        let rate=12000; let mut m=Mixer::default();
+        let params=firered_data::cries::CryMode::Normal.params();
+        m.play_cry(&SHORT,params,0,0.0,rate,rate); m.next_frame();
+        assert_eq!(m.active(),0);
+        m.play_cry(&LONG,params,0,0.0,rate,rate);
+        assert_eq!(m.latest_cry_player,Some(CRY_PLAYER+1),"first sequence is still waiting on xWAIT");
+        // Both clocks are still zero: strict > picks player 0 on a tie.
+        m.play_cry(&LONG,params,0,0.0,rate,rate);
+        assert_eq!(m.latest_cry_player,Some(CRY_PLAYER)); assert_eq!(m.active(),2);
+        for _ in 0..rate*3 {m.next_frame();}
+        m.play_cry(&SHORT,params,0,0.0,rate,rate);
+        assert_eq!(m.latest_cry_player,Some(CRY_PLAYER),"first free player is reused");
+    }
+    #[test]
+    fn ducking_watches_latest_primary_track_not_other_cry_or_its_chorus() {
+        static LONG: [u8;48000] = [16;48000];
+        let rate=12000; let mut m=Mixer::default();
+        let normal=firered_data::cries::CryMode::Normal.params();
+        m.play_cry(&LONG,normal,0,0.0,rate,rate);
+        for _ in 0..200 {m.next_frame();}
+        // With tune 64 and chorus 192 the second track is a semitone lower,
+        // so it outlasts the primary. The task only checks primary track 0.
+        static SHORT: [u8;600] = [16;600];
+        let mut chorus=normal; chorus.chorus=192;
+        m.play_cry(&SHORT,chorus,0,0.0,rate,rate);
+        for _ in 0..600 {m.next_frame();}
+        assert_eq!(m.bgm_duck(),1.0);
+        assert!(m.cry_primary_playing(CRY_PLAYER),"older cry still sounds");
+        // A fresh shorter call ends its primary before its chorus, between
+        // task ticks. Restore at the next tick despite the chorus tail.
+        static EDGE: [u8;1180] = [16;1180];
+        m.play_cry(&EDGE,chorus,0,0.0,rate,rate);
+        let selected=m.latest_cry_player.unwrap();
+        for _ in 0..600 {m.next_frame();}
+        assert_eq!(m.bgm_duck(),1.0);
+        assert!(!m.cry_primary_playing(selected));
+        assert!(m.voices.iter().any(|v|v.player==selected && v.cry_track==1));
+    }
+    #[test]
+    fn cry_ducking_waits_two_game_frames_then_checks_on_task_ticks_at_each_device_rate() {
+        // A one-sample cry ends immediately. The native task still decrements
+        // its counter on two game frames and restores on its third invocation.
+        static PCM: [u8;2] = [0,64];
+        for rate in [12000, 13379, 44100, 48000] {
+            let mut m = Mixer::default();
+            m.play_cry(&PCM, firered_data::cries::CryMode::Normal.params(), 0, 0.0, rate, rate);
+            let restore_at = (rate * 3 + 59) / 60;
+            for _ in 0..restore_at - 1 {
+                m.next_frame();
+                assert_eq!(m.bgm_duck(), BGM_DUCK, "early restore at device rate {rate}");
+            }
+            assert_eq!(m.active(), 0, "the cry has already ended");
+            m.next_frame(); assert_eq!(m.bgm_duck(), 1.0);
+        }
+    }
+    #[test]
+    fn by_mode_doubles_leaves_bgm_volume_alone_but_weak_doubles_ducks_it() {
+        use firered_data::cries::CryMode;
+        let rate = 48000; let mut m = Mixer::default();
+        let cry = firered_data::cries::cry("CHARIZARD").unwrap().cry_id;
+        m.command(bgm(sfx::MUS_PALLET), rate);
+        assert!(m.command(AudioCommand::Request(SfxRequest::cry(cry, CryMode::Doubles, 0)),rate));
+        assert_eq!(m.bgm_duck(), 1.0);
+        assert!(m.command(AudioCommand::Request(SfxRequest::cry(cry, CryMode::WeakDoubles, 0)),rate));
+        assert_eq!(m.bgm_duck(), BGM_DUCK);
+        // A second doubles cry must not clear or restart the existing task.
+        for _ in 0..800 {m.next_frame();}
+        let before = (m.duck_hold,m.duck_clock);
+        m.command(AudioCommand::Request(SfxRequest::cry(cry, CryMode::Doubles, 0)),rate);
+        assert_eq!(m.bgm_duck(), BGM_DUCK); assert_eq!((m.duck_hold,m.duck_clock), before);
+        for _ in 0..rate {m.next_frame();}
+        assert_eq!(m.bgm_duck(), 1.0);
+    }
+    #[test]
+    fn portable_output_plays_se_and_cry_and_stops_all_while_retaining_paused_music() {
+        let rate = sfx::WAV_RATE; let mut m = Mixer::default();
+        m.command(bgm(sfx::MUS_PALLET),rate);
+        assert!(m.command(AudioCommand::Request(SfxRequest::se(sfx::SE_GLASS_FLUTE)),rate));
+        let cry = firered_data::cries::cry("CHARIZARD").unwrap().cry_id;
+        assert!(m.command(AudioCommand::Request(SfxRequest::cry(cry,firered_data::cries::CryMode::Normal,0)),rate));
+        assert!(m.voices.iter().any(|v|v.player==CRY_PLAYER)); assert!(m.active()>=3);
+        m.command(AudioCommand::StopAll,rate); assert_eq!(m.active(),0); assert_eq!(m.parked_music.len(),1);
+        m.command(AudioCommand::Resume,rate); assert_eq!(m.active(),1);
+    }
+}
+
+#[cfg(test)]
+mod tests_cry_stop {
+    use super::*;
+    use crate::sfx::{AudioCommand,SfxRequest};
+    use firered_data::cries::{cry,CryMode};
+    #[test]
+    fn stop_latest_cry_kills_linked_tracks_preserves_other_player_and_detached_tails() {
+        let c=cry("BULBASAUR").unwrap();
+        for rate in [32000,44100,48000] {
+            let mut m=Mixer::default();
+            assert!(m.command(AudioCommand::Request(SfxRequest::bgm(firered_data::sfx::MUS_PALLET)),rate));
+            assert!(m.command(AudioCommand::Request(SfxRequest::se(firered_data::sfx::SE_SELECT)),rate));
+            m.command(AudioCommand::Request(SfxRequest::cry(c.cry_id,CryMode::Doubles,0)),rate);assert_eq!(m.latest_cry_player,Some(CRY_PLAYER));
+            m.command(AudioCommand::Request(SfxRequest::cry(c.cry_id,CryMode::Roar1,0)),rate);assert_eq!(m.latest_cry_player,Some(CRY_PLAYER+1));
+            for _ in 0..(rate*11/60+3) {m.next_frame();}
+            assert!(m.voices.iter().any(|v|v.player==CRY_PLAYER+1 && !v.cry_linked(m.frames)),"natural detached release tail");
+            m.command(AudioCommand::Request(SfxRequest::cry(c.cry_id,CryMode::Normal,0)),rate);assert_eq!(m.latest_cry_player,Some(CRY_PLAYER+1));
+            let other=m.voices.iter().filter(|v|v.player==CRY_PLAYER && v.cry_linked(m.frames)).count();assert!(other>0);
+            let tails:Vec<_>=m.voices.iter().filter(|v|v.player==CRY_PLAYER+1 && !v.cry_linked(m.frames)).map(|v|(v.pos,v.cry_track)).collect();assert!(!tails.is_empty());
+            let unrelated:Vec<_>=m.voices.iter().filter(|v|!is_cry_player(v.player)).map(|v|(v.player,v.pos)).collect();assert!(!unrelated.is_empty());let duck=m.duck_hold;
+            m.command(AudioCommand::StopCryAndClearSongs,rate);
+            assert!(!m.cry_primary_playing(CRY_PLAYER+1));assert_eq!(m.voices.iter().filter(|v|v.player==CRY_PLAYER && v.cry_linked(m.frames)).count(),other,"other player stops only through next SoundMain template clear");
+            assert_eq!(m.voices.iter().filter(|v|v.player==CRY_PLAYER+1 && !v.cry_linked(m.frames)).map(|v|(v.pos,v.cry_track)).collect::<Vec<_>>(),tails);
+            assert_eq!(m.voices.iter().filter(|v|!is_cry_player(v.player)).map(|v|(v.player,v.pos)).collect::<Vec<_>>(),unrelated);assert_eq!(m.duck_hold,duck);assert!(!m.music_paused);
+            for _ in 0..(rate/60+2) {m.next_frame();}
+            assert!(!m.cry_primary_playing(CRY_PLAYER));assert!(m.voices.iter().any(|v|is_cry_player(v.player)),"template clear releases tails instead of StopAll");
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "credits_cry_mixer_tests.rs"]
+mod credits_cry_mixer_tests;
+
+#[cfg(test)]
+mod tests_owned_portable_output {
+    use super::*;
+    use crate::sfx::AudioCommand;
+
+    #[test]
+    fn owned_stereo_music_command_retains_pcm_and_loops_at_source_frame() {
+        let samples: Arc<[i16]> = Arc::from([1000, -1000, 2000, -2000, 3000, -3000]);
+        let weak = Arc::downgrade(&samples);
+        let mut mixer = Mixer::default();
+        assert!(mixer.command(AudioCommand::PreviewMusic {
+            samples: samples.clone(), rate: 8000, channels: 2, volume: 127,
+            loop_start: 1, id: 0x6000,
+        }, 8000));
+        drop(samples);
+        assert!(weak.upgrade().is_some());
+        let frames: Vec<_> = (0..5).map(|_| mixer.next_frame()).collect();
+        assert!(frames[0].0 > 0.001 && frames[0].1 < -0.001);
+        assert_eq!(frames[3], frames[1]);
+        assert_eq!(frames[4], frames[2]);
+        drop(mixer);
+        assert!(weak.upgrade().is_none());
+    }
+
+    #[test]
+    fn owned_sound_command_normalizes_pcm_once_and_stops_by_its_id() {
+        let mut mixer = Mixer::default();
+        mixer.command(AudioCommand::PreviewSound {
+            samples: Arc::from([16000, 16000, 16000]), rate: 8000,
+            volume: 127, pan: 0, id: 0x7000,
+        }, 8000);
+        let (left, right) = mixer.next_frame();
+        assert!(left > 0.1 && left < 0.55);
+        assert_eq!(left, right);
+        assert_eq!(mixer.stop_song(0x7000), 1);
+        assert_eq!(mixer.active(), 0);
     }
 }

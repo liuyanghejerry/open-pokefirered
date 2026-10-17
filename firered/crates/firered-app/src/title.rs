@@ -886,6 +886,7 @@ impl Startup {
                 // `ResetGpuRegs` and the VRAM/OAM/PLTT clears: the port's
                 // screens each draw a whole frame, so what is left of them is
                 // the cleared palette the screen starts black from.
+                game.start_startup_timer(); // CB2_InitTitleScreen case 0
                 self.bgs = BgStates::black();
                 self.win = None;
                 self.init += 1;
@@ -1343,6 +1344,11 @@ impl CryScene {
             _ => {
                 if !self.fade.active {
                     if !self.loading {
+                        // ResetMenuAndMonGlobals precedes LoadGameSave in
+                        // SetTitleScreenScene_Cry case 2, after Timer1 reseeds
+                        // the shared stream and before reading the save.
+                        game.seed_rng_and_set_trainer_id_lower();
+                        game.seed_wild_encounter_rng();
                         // `LoadGameSave(SAVE_NORMAL)`：读存档 + `Sav2_ClearSetDefault()`
                         // （空存档时把 SaveBlock2 还原成默认值）。flash 那一段的
                         // 白屏用实测帧数补。
@@ -1351,6 +1357,7 @@ impl CryScene {
                                 SaveState::from_json(&raw).map_err(|e| e.to_string())
                             })
                         }));
+                        game.import_help_save_globals(self.save.as_ref().and_then(|save| save.as_ref()));
                         // 空 flash 上签名一读就挂，整份存档要读 + 校验，两者差几帧。
                         self.load_hold = if crate::storage::has_save() {
                             SAVE_LOAD_FRAMES_OK
@@ -1465,7 +1472,7 @@ impl RestartScene {
             _ => {
                 // case 4（:700-705）：`HelpSystem_Disable()`、销毁主任务、
                 // `SetMainCallback2(CB2_InitCopyrightScreenAfterTitleScreen)`。
-                // 端口的帮助系统没有可关的开关，主任务就是 `TitleScreen` 自己 ——
+                // 主任务就是 `TitleScreen` 自己 ——
                 // 交棒由调用方做（`TitleScreen::take_boot_restart`）。
                 return true;
             }
@@ -1516,7 +1523,19 @@ impl TitleScreen {
         self.game.studio_script_debug(request)
     }
 
-    pub fn new(game: FireRedGame) -> Self {
+    /// The external output device drains accepted sound commands each frame.
+    pub fn sound_bus_mut(&mut self) -> &mut crate::sfx::SfxBus { &mut self.game.sfx }
+
+    /// Credits use a full reset, unlike the title screen's idle restart.
+    /// The caller runs BootScreens::new so the save globals are reloaded.
+    pub fn take_soft_reset(&mut self) -> Option<FireRedGame> {
+        if self.started { self.game.take_soft_reset() } else { None }
+    }
+
+    pub fn new(mut game: FireRedGame) -> Self {
+        game.load_cold_help_save_globals_once();
+        game.help.disable();
+        game.help.set_context_dont_check_battle(0);
         // `MUS_TITLE` 是启动那一拍自己的曲子（`m4aSongNumStart(MUS_TITLE)`，
         // src/title_screen.c:389）。喷火龙的叫喊**不在这里**：原作是在
         // `TITLESCREENSCENE_CRY` 的 case 0（:710-716）才播的，见 [`CryScene`]。
@@ -1713,6 +1732,35 @@ impl TitleScreen {
     /// then ember particles + menu flow until a menu entry starts the game,
     /// then the overworld takes over.
     pub fn update(&mut self, input: &InputState) {
+        crate::game::set_input_button_mode(self.game.button_mode);
+        let processed = crate::game::read_keys(input);
+        self.update_processed(&processed);
+    }
+
+    /// Read-only observation for the opt-in web/native playtest harness.
+    /// Use the native protocol's full UI-owner state; the compact replay
+    /// snapshot deliberately omits active Mail/Easy Chat tasks and printers.
+    /// Input and callback ownership still use the ordinary platform loop.
+    pub fn runtime_debug_snapshot_json(&self)->String {
+        serde_json::json!({"scene":"title","frame":self.frame,"started":self.started,
+            "title_running":self.startup.run,"main_menu":self.menu.is_some(),"cry":self.cry.is_some(),
+            "game":self.game.debug_server_state()}).to_string()
+    }
+
+    fn update_processed(&mut self, input: &InputState) {
+        self.game.advance_vblank_rng();
+        if self.game.process_help_callback_with_play_time(input, self.started) { return; }
+        let was_running = self.startup.run;
+        self.update_title_callback(input);
+        if !was_running && self.startup.run {
+            self.game.help.set_context(1);
+            self.game.enable_help_for_current_playback();
+        }
+        if self.started { self.game.refresh_help_context(); }
+        self.game.finish_outer_sound_frame_if_unconsumed();
+    }
+
+    fn update_title_callback(&mut self, input: &InputState) {
         self.frame = self.frame.wrapping_add(1);
         // `VBlankCB` 的 `if (sTitleScreenTimerTaskId != TASK_NONE) data[0]++`
         // （src/title_screen.c:427-428）：VBlank 在每帧末尾跑，等于下一帧的帧首。
@@ -1735,7 +1783,7 @@ impl TitleScreen {
         // running; after the handover the only writer left is the blink task.
         self.startup.visible.copy_pal = self.startup.bgs.copy_pal;
         if self.started {
-            self.game.update(input);
+            self.game.update_game_callback(input);
             return;
         }
         let mut skipped = false;
@@ -1797,6 +1845,7 @@ impl TitleScreen {
                 // `SetMainCallback2(CB2_InitCopyrightScreenAfterTitleScreen)`
                 // （:703）：屏幕从下一帧起归开机链（版权页那一屏）。这一帧还是
                 // 标题屏自己的最后一帧（已经全黑）。
+                self.game.help.disable();
                 self.boot_restart = true;
             }
             if self.restart.as_ref().is_some_and(|r| r.signalled) {
@@ -1826,10 +1875,12 @@ impl TitleScreen {
             match exit {
                 None => {}
                 Some(crate::main_menu::MenuExit::Continue(state)) => {
-                    self.game.load_save(&state);
+                    self.game.leave_help_startup_owner();
+                    self.game.begin_quest_log_continue(&state);
                     self.started = true;
                 }
                 Some(crate::main_menu::MenuExit::NewGame) => {
+                    self.game.leave_help_startup_owner();
                     // `Task_ExecuteMainMenuSelection` 的 NEWGAME 那一支：
                     // `StartNewGameScene()`（src/oak_speech.c:686-692）——
                     // `CreateTask(Task_NewGameScene, 0)` + 换回调，屏幕从下一帧
@@ -1905,6 +1956,12 @@ impl TitleScreen {
     /// and, unchanged, the settled title), the embers over them, the main menu
     /// once the CRY beat has handed over, or the live game once started.
     pub fn draw(&mut self, fb: &mut FrameBuffer) {
+        if self.game.help.draw_if_owned(fb) { return; }
+        self.draw_title_frame(fb);
+        self.game.help.record_underlay(fb);
+    }
+
+    fn draw_title_frame(&mut self, fb: &mut FrameBuffer) {
         if self.started && self.frame > self.menu_draw_until {
             self.game.draw(fb);
             return;
@@ -1998,8 +2055,81 @@ impl GameLoop for TitleScreen {
 }
 
 #[cfg(test)]
+#[path = "../../../../assets/recreation-help-system/runtime/title-tests.rs"]
+mod help_title_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn vblank_rng_survives_boot_title_and_game_handoffs_once_per_frame() {
+        let game = FireRedGame::new("PalletTown").unwrap();
+        assert_eq!((game.rng.state(), game.rng.calls()), (0, 0));
+        let mut boot = crate::boot::BootScreens::new(game);
+        let input = InputState::new();
+        let mut expected = 0u32;
+        let mut frames = 0;
+        let game = loop {
+            frames += 1;
+            expected = expected.wrapping_mul(0x41c64e6d).wrapping_add(0x6073);
+            if let Some(game) = boot.update(&input) { break game; }
+            assert!(frames < 2000, "boot must hand over");
+        };
+        assert_eq!((game.rng.state(), game.rng.calls()), (expected, frames));
+        let mut title = TitleScreen::new(game);
+        // Title startup and its settled idle screen must share the same RNG,
+        // despite their separate ember PRNG and early callback returns.
+        for _ in 0..800 {
+            title.update(&input);
+            frames += 1;
+            expected = expected.wrapping_mul(0x41c64e6d).wrapping_add(0x6073);
+            assert_eq!((title.game.rng.state(), title.game.rng.calls()), (expected, frames));
+        }
+        title.game.start_intro();
+        title.started = true;
+        for _ in 0..200 {
+            title.update(&input);
+            frames += 1;
+            expected = expected.wrapping_mul(0x41c64e6d).wrapping_add(0x6073);
+            assert_eq!((title.game.rng.state(), title.game.rng.calls()), (expected, frames),
+                "title delegates; it must not advance again before game.update");
+        }
+        let game = std::mem::replace(&mut title.game, FireRedGame::new("PalletTown").unwrap());
+        let mut restarted = crate::boot::BootScreens::after_title(game);
+        let returned = loop {
+            frames += 1;
+            expected = expected.wrapping_mul(0x41c64e6d).wrapping_add(0x6073);
+            if let Some(game) = restarted.update(&input) { break game; }
+            assert!(frames < 5000);
+        };
+        assert_eq!((returned.rng.state(), returned.rng.calls()), (expected, frames));
+    }
+
+    #[test]
+    fn vblank_rng_game_updates_match_original_post_seed_idle_traces() {
+        // Real mGBA BPRE snapshots before runFrame. Replay only the segments
+        // AFTER player reseeding (or rival frame 0), with the sampled raw
+        // state supplied. This does not model Timer1 or native naming exit.
+        let trace = include_str!("../tests/fixtures/naming_rng_live.csv");
+        for name in ["boy", "girl", "rival"] {
+            let rows: Vec<Vec<u32>> = trace.lines().skip(1).filter_map(|line| {
+                let mut cells = line.split(',');
+                if cells.next()? != name { return None; }
+                let row: Vec<u32> = cells.map(|v| v.parse().unwrap()).collect();
+                (row[0] >= if name == "rival" { 0 } else { 40 }).then_some(row)
+            }).collect();
+            let mut game = FireRedGame::new("PalletTown").unwrap();
+            game.start_intro();
+            game.rng = firered_data::EncounterRng::from_native_state(rows[0][1]);
+            let input = InputState::new();
+            for (index, row) in rows.iter().enumerate() {
+                assert_eq!(game.rng.state(), row[1], "{name} original frame {}", row[0]);
+                assert_eq!(game.rng.calls(), index as u64);
+                if index + 1 < rows.len() { game.update(&input); }
+            }
+        }
+    }
 
     /// The centre of the flash's scanline band, or `None` when it is off the
     /// screen.
@@ -2341,6 +2471,40 @@ mod tests {
     /// 的那一拍：**叫喊发生在 case 0**（`PlayCry_Normal(TITLE_SPECIES, 0)`，
     /// `TITLE_SPECIES` 是 CHARIZARD）、斩击窗口先停用、`data[2]` 数满 90 帧才起
     /// 白淡出（淡到白、16 步），淡完才把屏幕交给 `CB2_InitMainMenu`。
+    #[test]
+    fn title_seeds_rate_stream_once_before_save_load_not_after_loading_hold() {
+        let mut t=TitleScreen::new(FireRedGame::new("PalletTown").unwrap());
+        t.startup.run=true;t.startup.init=3;
+        t.game.rng=firered_data::EncounterRng::from_native_state(1);
+        let mut expected=t.game.rng.clone();
+        let input=InputState::new();
+        // Each separate title exit seeds once, including returning from a
+        // cancelled main menu; waiting for flash never seeds again.
+        for _ in 0..2 {
+            t.menu=None;
+            t.cry=Some(CryScene::new());
+            t.cry.as_mut().unwrap().state=2;
+            t.cry.as_mut().unwrap().fade.active=true;
+            t.update(&input);
+            expected.next(65536); // VBlank only while fade is still active
+            assert_eq!((t.game.rng.state(),t.game.rng.calls()),(expected.state(),expected.calls()));
+            assert!(!t.cry.as_ref().unwrap().loading);
+            t.cry.as_mut().unwrap().fade.active=false;
+            t.update(&input);
+            expected.next(65536); // VBlank
+            expected.seed_native(0); // this fixture bypasses timer startup
+            expected.next(65536); // ResetMenuAndMonGlobals
+            assert!(t.cry.as_ref().unwrap().loading);
+            assert_eq!((t.game.rng.state(),t.game.rng.calls()),(expected.state(),expected.calls()));
+            for _ in 0..200 {
+                if t.menu.is_some() {break;}
+                t.update(&input);expected.next(65536);
+                assert_eq!((t.game.rng.state(),t.game.rng.calls()),(expected.state(),expected.calls()));
+            }
+            assert!(t.menu.is_some(),"main menu follows the flash hold");
+        }
+    }
+
     #[test]
     fn the_cry_beat_plays_between_the_title_and_the_menu() {
         let g = FireRedGame::new("PalletTown").unwrap();
@@ -2703,3 +2867,11 @@ mod tests {
         assert!(checked > 10, "错开四行之后该有重叠像素（{checked} 处）");
     }
 }
+
+#[cfg(test)]
+#[path = "input_runtime_integration_tests.rs"]
+mod input_runtime_integration_tests;
+
+#[cfg(test)]
+#[path = "../../../../assets/recreation-quest-log-playback/tests/title_continue.rs"]
+mod quest_log_continue_tests;

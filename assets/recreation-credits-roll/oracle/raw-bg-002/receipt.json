@@ -1,0 +1,1868 @@
+{
+  "schema": 1,
+  "qualified": true,
+  "maps": 13,
+  "scope": "Unmodified original BPRE0 renderer data under explicitly controlled DoCredits entry; standalone decoded BG1\u20133 only, no WINDOW/BLDY/BG0/OBJ. RGB555 and bank/layer planes retain original integer colors and occlusion. Captures at64 VIDEO frames after ready; exact logical callback counts vary due original ARM/DMA work crossing video frames.",
+  "timeline": {
+    "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/timeline.csv",
+    "sha256": "310b4e0948db5a08c85e3baf31349f575570c683ab764cc6126233e7c35c2416",
+    "rows": 14319
+  },
+  "script": {
+    "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/decode-rom-backgrounds.py",
+    "sha256": "0dde377265c5be092bf228c1b1c159feef2bac1025cb9e4fa59d0f80fe6cba9c"
+  },
+  "records": [
+    {
+      "map": 0,
+      "name": "Route23",
+      "native_animated_tiles": [
+        {
+          "name": "SandWatersEdge",
+          "tile_offset": 464,
+          "tiles": 18,
+          "matching_original_frame_indices": [
+            3
+          ],
+          "native_index_bytes_sha256": "ddc46423776d50c8d2a97fde7c74d3dcf3a6d333a24ea06198e7f26daac2b289"
+        },
+        {
+          "name": "Water_Current_LandWatersEdge",
+          "tile_offset": 416,
+          "tiles": 48,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "944b53a07dbddc3dcc7d87b2686b24855d1d31a2e8c3b30d832533429a0ebc80"
+        },
+        {
+          "name": "Flower",
+          "tile_offset": 508,
+          "tiles": 4,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "c80aefcd45211a004ecd0f922f026aff6df97d268b0454af114f887e6c1c64f6"
+        }
+      ],
+      "animated_pixels": 21024,
+      "ready_frame": 552,
+      "capture_frame": 616,
+      "video_frames_since_ready": 64,
+      "main_callbacks_return1_since_ready": 64,
+      "field_camera_tileset_callbacks_since_ready": 32,
+      "camera": {
+        "grid_x": 11,
+        "grid_y": 109,
+        "speed_x": 0,
+        "speed_y": 1,
+        "remainder_x": 0,
+        "remainder_y": 15,
+        "cmd": 2,
+        "cmdlen": 1249,
+        "bg1_x": 0,
+        "bg1_y": 70,
+        "bg2_x": 0,
+        "bg2_y": 70,
+        "bg3_x": 0,
+        "bg3_y": 70
+      },
+      "ready_parity": 0,
+      "capture_parity": 64,
+      "fade_active": 0,
+      "palette_source": "actual original hardware palette; active0. No weather adjustment guessed.",
+      "layers": [
+        {
+          "bg": 1,
+          "priority": 1,
+          "char_base": 0,
+          "screen_base": 59392,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 70,
+          "cnt": 7489
+        },
+        {
+          "bg": 2,
+          "priority": 2,
+          "char_base": 0,
+          "screen_base": 57344,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 70,
+          "cnt": 7234
+        },
+        {
+          "bg": 3,
+          "priority": 3,
+          "char_base": 0,
+          "screen_base": 61440,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 70,
+          "cnt": 7747
+        }
+      ],
+      "inputs": {
+        "vram": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-00-plus64-f00616-vram.bin",
+          "sha256": "3d7cd9ac07034c28763d7a973032ba35e39fe681633dd602a6f87bea1fec5985",
+          "bytes": 98304
+        },
+        "palette": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-00-plus64-f00616-palette.bin",
+          "sha256": "c45c247b1fb889a5dc360ac8582ffe2073a284fb2fd6ad84f08c521fd12f4905",
+          "bytes": 1024
+        },
+        "regs": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-00-plus64-f00616-regs.bin",
+          "sha256": "eb4c37f99cbe9419e718d51fa43a8013a9be4778c1d4cc7f380a5e722602b91e",
+          "bytes": 96
+        }
+      },
+      "outputs": {
+        "map-00-plus64-f00616.animated-mask.u8": {
+          "sha256": "cc56c0c7a183017655c920f56ab8ff18b64711fad34488f6365f1d4f8b214983",
+          "bytes": 38400
+        },
+        "map-00-plus64-f00616.layer.u8": {
+          "sha256": "3f2724741cfdad68194ea50b20e1d3f425e2c527db8e5965f6508f77a755a338",
+          "bytes": 38400
+        },
+        "map-00-plus64-f00616.palette-bank.u8": {
+          "sha256": "243209b20742694d3408fac8c0570c8a522b9e0fb0f873532118843e28d906b0",
+          "bytes": 38400
+        },
+        "map-00-plus64-f00616.palette-index.u8": {
+          "sha256": "89fa9dad06065ed201bace3db24f3e39d17a7b8aff37ab3bd47da17a4d71b243",
+          "bytes": 38400
+        },
+        "map-00-plus64-f00616.png": {
+          "sha256": "87e6f729ec35980d9d08cfb5d0e079b9152aed101e916cf4d36d670386ba966e",
+          "bytes": 4055
+        },
+        "map-00-plus64-f00616.rgb555le": {
+          "sha256": "ec7d9af9e17d73891c3cf15e0205a4c182d15e0df2b84960779d32934e300e3c",
+          "bytes": 76800
+        },
+        "map-00-plus64-f00616.tile.u16le": {
+          "sha256": "6c42adfb8dea2f666e70eef13e46c5bbeff1946fd89182a9b37f64b6a8a71b40",
+          "bytes": 76800
+        }
+      }
+    },
+    {
+      "map": 1,
+      "name": "ViridianCity",
+      "native_animated_tiles": [
+        {
+          "name": "SandWatersEdge",
+          "tile_offset": 464,
+          "tiles": 18,
+          "matching_original_frame_indices": [
+            3
+          ],
+          "native_index_bytes_sha256": "ddc46423776d50c8d2a97fde7c74d3dcf3a6d333a24ea06198e7f26daac2b289"
+        },
+        {
+          "name": "Water_Current_LandWatersEdge",
+          "tile_offset": 416,
+          "tiles": 48,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "944b53a07dbddc3dcc7d87b2686b24855d1d31a2e8c3b30d832533429a0ebc80"
+        },
+        {
+          "name": "Flower",
+          "tile_offset": 508,
+          "tiles": 4,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "c80aefcd45211a004ecd0f922f026aff6df97d268b0454af114f887e6c1c64f6"
+        }
+      ],
+      "animated_pixels": 1024,
+      "ready_frame": 1654,
+      "capture_frame": 1718,
+      "video_frames_since_ready": 64,
+      "main_callbacks_return1_since_ready": 61,
+      "field_camera_tileset_callbacks_since_ready": 31,
+      "camera": {
+        "grid_x": 30,
+        "grid_y": 32,
+        "speed_x": 0,
+        "speed_y": -1,
+        "remainder_x": 0,
+        "remainder_y": -14,
+        "cmd": 2,
+        "cmdlen": 1250,
+        "bg1_x": 0,
+        "bg1_y": 267,
+        "bg2_x": 0,
+        "bg2_y": 267,
+        "bg3_x": 0,
+        "bg3_y": 267
+      },
+      "ready_parity": 33,
+      "capture_parity": 94,
+      "fade_active": 0,
+      "palette_source": "actual original hardware palette; active0. No weather adjustment guessed.",
+      "layers": [
+        {
+          "bg": 1,
+          "priority": 1,
+          "char_base": 0,
+          "screen_base": 59392,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 267,
+          "cnt": 7489
+        },
+        {
+          "bg": 2,
+          "priority": 2,
+          "char_base": 0,
+          "screen_base": 57344,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 267,
+          "cnt": 7234
+        },
+        {
+          "bg": 3,
+          "priority": 3,
+          "char_base": 0,
+          "screen_base": 61440,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 267,
+          "cnt": 7747
+        }
+      ],
+      "inputs": {
+        "vram": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-01-plus64-f01718-vram.bin",
+          "sha256": "05bf3ae7c3592e38a4db19c569c75f495c5602aca92e3f9fd9094bbb8c38facf",
+          "bytes": 98304
+        },
+        "palette": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-01-plus64-f01718-palette.bin",
+          "sha256": "baef1f8b54c289a2910a04e926adad4c7511feadcfe9a1b1696444309cd06590",
+          "bytes": 1024
+        },
+        "regs": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-01-plus64-f01718-regs.bin",
+          "sha256": "4b8bbbc6fcf0504e789bdb6b2f086f19cfb90ca1f28f56051cb095b19500066b",
+          "bytes": 96
+        }
+      },
+      "outputs": {
+        "map-01-plus64-f01718.animated-mask.u8": {
+          "sha256": "2a856e767ef995fdd69ca36583374c60294448f7e6c25bfd169c5fbe89244673",
+          "bytes": 38400
+        },
+        "map-01-plus64-f01718.layer.u8": {
+          "sha256": "8a7dae0f10fd931ef54c76eaf73762ce0c3da592722575933cc6ea1e8ec8edc7",
+          "bytes": 38400
+        },
+        "map-01-plus64-f01718.palette-bank.u8": {
+          "sha256": "7a0531ff6645811304b0ce76aa8ddd9e8ec9413342cff4dad3420e731973980d",
+          "bytes": 38400
+        },
+        "map-01-plus64-f01718.palette-index.u8": {
+          "sha256": "e8d80bacae7ae614ab6f0f1487506fff7111b35294b2561818204661a368647a",
+          "bytes": 38400
+        },
+        "map-01-plus64-f01718.png": {
+          "sha256": "e5f99d968a9a8714d01cf57d014197c1dc0e8d825fc7736cbe1d2c2860e253a1",
+          "bytes": 3307
+        },
+        "map-01-plus64-f01718.rgb555le": {
+          "sha256": "7f4e8b09bd1be3631cc6d9d06b689d98019ff11780af814631478a533376bf06",
+          "bytes": 76800
+        },
+        "map-01-plus64-f01718.tile.u16le": {
+          "sha256": "874f2ee86852e60a4723a7e661aeebaec7fd9f87d68cfbe6de9bb4b35bcb839e",
+          "bytes": 76800
+        }
+      }
+    },
+    {
+      "map": 2,
+      "name": "PewterCity",
+      "native_animated_tiles": [
+        {
+          "name": "SandWatersEdge",
+          "tile_offset": 464,
+          "tiles": 18,
+          "matching_original_frame_indices": [
+            3
+          ],
+          "native_index_bytes_sha256": "ddc46423776d50c8d2a97fde7c74d3dcf3a6d333a24ea06198e7f26daac2b289"
+        },
+        {
+          "name": "Water_Current_LandWatersEdge",
+          "tile_offset": 416,
+          "tiles": 48,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "944b53a07dbddc3dcc7d87b2686b24855d1d31a2e8c3b30d832533429a0ebc80"
+        },
+        {
+          "name": "Flower",
+          "tile_offset": 508,
+          "tiles": 4,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "c80aefcd45211a004ecd0f922f026aff6df97d268b0454af114f887e6c1c64f6"
+        }
+      ],
+      "animated_pixels": 864,
+      "ready_frame": 2407,
+      "capture_frame": 2471,
+      "video_frames_since_ready": 64,
+      "main_callbacks_return1_since_ready": 62,
+      "field_camera_tileset_callbacks_since_ready": 31,
+      "camera": {
+        "grid_x": 20,
+        "grid_y": 24,
+        "speed_x": 0,
+        "speed_y": -1,
+        "remainder_x": 0,
+        "remainder_y": -14,
+        "cmd": 2,
+        "cmdlen": 1250,
+        "bg1_x": 0,
+        "bg1_y": 267,
+        "bg2_x": 0,
+        "bg2_y": 267,
+        "bg3_x": 0,
+        "bg3_y": 267
+      },
+      "ready_parity": 226,
+      "capture_parity": 32,
+      "fade_active": 0,
+      "palette_source": "actual original hardware palette; active0. No weather adjustment guessed.",
+      "layers": [
+        {
+          "bg": 1,
+          "priority": 1,
+          "char_base": 0,
+          "screen_base": 59392,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 267,
+          "cnt": 7489
+        },
+        {
+          "bg": 2,
+          "priority": 2,
+          "char_base": 0,
+          "screen_base": 57344,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 267,
+          "cnt": 7234
+        },
+        {
+          "bg": 3,
+          "priority": 3,
+          "char_base": 0,
+          "screen_base": 61440,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 267,
+          "cnt": 7747
+        }
+      ],
+      "inputs": {
+        "vram": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-02-plus64-f02471-vram.bin",
+          "sha256": "f444f475761072dd95bd6858cd9f028ea47f36476278cae468959f9b8f2d0664",
+          "bytes": 98304
+        },
+        "palette": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-02-plus64-f02471-palette.bin",
+          "sha256": "986ad6307ded102d6d9ceb7455303a3287ae0f7ddd54c5b663f95e786b406481",
+          "bytes": 1024
+        },
+        "regs": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-02-plus64-f02471-regs.bin",
+          "sha256": "4b8bbbc6fcf0504e789bdb6b2f086f19cfb90ca1f28f56051cb095b19500066b",
+          "bytes": 96
+        }
+      },
+      "outputs": {
+        "map-02-plus64-f02471.animated-mask.u8": {
+          "sha256": "5b406536d2dc0dc695f2fe92d32b427474f6fd0db986f62635eca6e1faab1e64",
+          "bytes": 38400
+        },
+        "map-02-plus64-f02471.layer.u8": {
+          "sha256": "2577c1247b9d27e773cf68a6b29a9c2115685f97cca14532d24546932edb6c5d",
+          "bytes": 38400
+        },
+        "map-02-plus64-f02471.palette-bank.u8": {
+          "sha256": "942318bcfc4bd80904faa16f3cfedec0d0f11169b575e841449ae4528eb3b0e2",
+          "bytes": 38400
+        },
+        "map-02-plus64-f02471.palette-index.u8": {
+          "sha256": "ee67ccdaba3bf8a35a1a61fb8f4a291596fcf474cf8609a2717cb02c5dd382bd",
+          "bytes": 38400
+        },
+        "map-02-plus64-f02471.png": {
+          "sha256": "287baf3699e71e49c66cc3ef099ea3b27e6f8715248c3eea90a2aeb1bffbb6cc",
+          "bytes": 8671
+        },
+        "map-02-plus64-f02471.rgb555le": {
+          "sha256": "3a9710a52154621749588a525709debcb8bfb492a1bcb9b8e0a1e0271f3753e6",
+          "bytes": 76800
+        },
+        "map-02-plus64-f02471.tile.u16le": {
+          "sha256": "145cb5ede91e9834e073f72e8911d8e5773d194af17a2e41cb6f37f8c1f75c43",
+          "bytes": 76800
+        }
+      }
+    },
+    {
+      "map": 3,
+      "name": "CeruleanCity",
+      "native_animated_tiles": [
+        {
+          "name": "SandWatersEdge",
+          "tile_offset": 464,
+          "tiles": 18,
+          "matching_original_frame_indices": [
+            3
+          ],
+          "native_index_bytes_sha256": "ddc46423776d50c8d2a97fde7c74d3dcf3a6d333a24ea06198e7f26daac2b289"
+        },
+        {
+          "name": "Water_Current_LandWatersEdge",
+          "tile_offset": 416,
+          "tiles": 48,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "944b53a07dbddc3dcc7d87b2686b24855d1d31a2e8c3b30d832533429a0ebc80"
+        },
+        {
+          "name": "Flower",
+          "tile_offset": 508,
+          "tiles": 4,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "c80aefcd45211a004ecd0f922f026aff6df97d268b0454af114f887e6c1c64f6"
+        }
+      ],
+      "animated_pixels": 11547,
+      "ready_frame": 3418,
+      "capture_frame": 3482,
+      "video_frames_since_ready": 64,
+      "main_callbacks_return1_since_ready": 62,
+      "field_camera_tileset_callbacks_since_ready": 31,
+      "camera": {
+        "grid_x": 10,
+        "grid_y": 8,
+        "speed_x": 1,
+        "speed_y": 1,
+        "remainder_x": 14,
+        "remainder_y": 14,
+        "cmd": 2,
+        "cmdlen": 1250,
+        "bg1_x": 30,
+        "bg1_y": 70,
+        "bg2_x": 30,
+        "bg2_y": 70,
+        "bg3_x": 30,
+        "bg3_y": 70
+      },
+      "ready_parity": 161,
+      "capture_parity": 223,
+      "fade_active": 0,
+      "palette_source": "actual original hardware palette; active0. No weather adjustment guessed.",
+      "layers": [
+        {
+          "bg": 1,
+          "priority": 1,
+          "char_base": 0,
+          "screen_base": 59392,
+          "width": 256,
+          "height": 256,
+          "x": 30,
+          "y": 70,
+          "cnt": 7489
+        },
+        {
+          "bg": 2,
+          "priority": 2,
+          "char_base": 0,
+          "screen_base": 57344,
+          "width": 256,
+          "height": 256,
+          "x": 30,
+          "y": 70,
+          "cnt": 7234
+        },
+        {
+          "bg": 3,
+          "priority": 3,
+          "char_base": 0,
+          "screen_base": 61440,
+          "width": 256,
+          "height": 256,
+          "x": 30,
+          "y": 70,
+          "cnt": 7747
+        }
+      ],
+      "inputs": {
+        "vram": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-03-plus64-f03482-vram.bin",
+          "sha256": "607dc10e3bb022475be46629e1885e3dfb305346688468ef6d0f53492ed4eac2",
+          "bytes": 98304
+        },
+        "palette": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-03-plus64-f03482-palette.bin",
+          "sha256": "223024495296c9ea0adafb7ba87668a464a3ae6ca95003e1415ff21487cded47",
+          "bytes": 1024
+        },
+        "regs": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-03-plus64-f03482-regs.bin",
+          "sha256": "c400af136251e89b867ced9238c89033665dddd41b56aec08c0ef6c689ab7b8d",
+          "bytes": 96
+        }
+      },
+      "outputs": {
+        "map-03-plus64-f03482.animated-mask.u8": {
+          "sha256": "28c508f69cf7c4ea96dce4b2e023f0a8a5c35a335db8b487eba4c666092574af",
+          "bytes": 38400
+        },
+        "map-03-plus64-f03482.layer.u8": {
+          "sha256": "67e201466508dc9260535941f55c9f8264b5fd05f8b2f6929ac9bb984a360770",
+          "bytes": 38400
+        },
+        "map-03-plus64-f03482.palette-bank.u8": {
+          "sha256": "14a7991f09ee8d9addc83b262f46fd003073bdf932b281a22378fedc52e9856a",
+          "bytes": 38400
+        },
+        "map-03-plus64-f03482.palette-index.u8": {
+          "sha256": "43b16845e7e5a9b46a75a3ce0bb3a6613e7fea51a162bf23241a337809fcbd5c",
+          "bytes": 38400
+        },
+        "map-03-plus64-f03482.png": {
+          "sha256": "e79afcb12f076587065af98624d8adab92ea981b71f6c9abf2ba02b557b8a6bd",
+          "bytes": 5675
+        },
+        "map-03-plus64-f03482.rgb555le": {
+          "sha256": "1021112ff1240c53c443da1eb0afae51f7b9c89a06782bf52709c6dcae4a7e34",
+          "bytes": 76800
+        },
+        "map-03-plus64-f03482.tile.u16le": {
+          "sha256": "77dd7f8e10518615edf3e6603a1273bd51a1df0bf704c4ccd0083aca480844c7",
+          "bytes": 76800
+        }
+      }
+    },
+    {
+      "map": 4,
+      "name": "Route25",
+      "native_animated_tiles": [
+        {
+          "name": "SandWatersEdge",
+          "tile_offset": 464,
+          "tiles": 18,
+          "matching_original_frame_indices": [
+            3
+          ],
+          "native_index_bytes_sha256": "ddc46423776d50c8d2a97fde7c74d3dcf3a6d333a24ea06198e7f26daac2b289"
+        },
+        {
+          "name": "Water_Current_LandWatersEdge",
+          "tile_offset": 416,
+          "tiles": 48,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "944b53a07dbddc3dcc7d87b2686b24855d1d31a2e8c3b30d832533429a0ebc80"
+        },
+        {
+          "name": "Flower",
+          "tile_offset": 508,
+          "tiles": 4,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "c80aefcd45211a004ecd0f922f026aff6df97d268b0454af114f887e6c1c64f6"
+        }
+      ],
+      "animated_pixels": 208,
+      "ready_frame": 4166,
+      "capture_frame": 4230,
+      "video_frames_since_ready": 64,
+      "main_callbacks_return1_since_ready": 62,
+      "field_camera_tileset_callbacks_since_ready": 31,
+      "camera": {
+        "grid_x": 27,
+        "grid_y": 6,
+        "speed_x": 1,
+        "speed_y": 0,
+        "remainder_x": 14,
+        "remainder_y": 0,
+        "cmd": 2,
+        "cmdlen": 1250,
+        "bg1_x": 29,
+        "bg1_y": 40,
+        "bg2_x": 29,
+        "bg2_y": 40,
+        "bg3_x": 29,
+        "bg3_y": 40
+      },
+      "ready_parity": 98,
+      "capture_parity": 160,
+      "fade_active": 0,
+      "palette_source": "actual original hardware palette; active0. No weather adjustment guessed.",
+      "layers": [
+        {
+          "bg": 1,
+          "priority": 1,
+          "char_base": 0,
+          "screen_base": 59392,
+          "width": 256,
+          "height": 256,
+          "x": 29,
+          "y": 40,
+          "cnt": 7489
+        },
+        {
+          "bg": 2,
+          "priority": 2,
+          "char_base": 0,
+          "screen_base": 57344,
+          "width": 256,
+          "height": 256,
+          "x": 29,
+          "y": 40,
+          "cnt": 7234
+        },
+        {
+          "bg": 3,
+          "priority": 3,
+          "char_base": 0,
+          "screen_base": 61440,
+          "width": 256,
+          "height": 256,
+          "x": 29,
+          "y": 40,
+          "cnt": 7747
+        }
+      ],
+      "inputs": {
+        "vram": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-04-plus64-f04230-vram.bin",
+          "sha256": "0eba401a37f4f99aea342eff490162af0e1b7425341b174c0b81a413f9dda2dc",
+          "bytes": 98304
+        },
+        "palette": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-04-plus64-f04230-palette.bin",
+          "sha256": "223024495296c9ea0adafb7ba87668a464a3ae6ca95003e1415ff21487cded47",
+          "bytes": 1024
+        },
+        "regs": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-04-plus64-f04230-regs.bin",
+          "sha256": "4064637fc5d64412460ba0ff50a3acfe0f6cfbdd7c12e4eedfdf7cae9c5707df",
+          "bytes": 96
+        }
+      },
+      "outputs": {
+        "map-04-plus64-f04230.animated-mask.u8": {
+          "sha256": "35c50693c0bc3db2dcdea80fb8784f385e8a7e62d7bdd6eb38711e3507def846",
+          "bytes": 38400
+        },
+        "map-04-plus64-f04230.layer.u8": {
+          "sha256": "d079a741f5d9d8508a4dabb69cd5ce34c9855faea6ca9e5fd7e23291bfab6ca4",
+          "bytes": 38400
+        },
+        "map-04-plus64-f04230.palette-bank.u8": {
+          "sha256": "2ba6370b81b2e23a868a719345e7a8ba849c83375b850e3b76a7ab564742661e",
+          "bytes": 38400
+        },
+        "map-04-plus64-f04230.palette-index.u8": {
+          "sha256": "4ff8680df530c1554dd42a1b6220ff9eb998cf9b08e74a9ee7029b79cce66c08",
+          "bytes": 38400
+        },
+        "map-04-plus64-f04230.png": {
+          "sha256": "f1c6c44703647797fccb08238a919570a212c7d37833bc2a032ebe88af32ca63",
+          "bytes": 3546
+        },
+        "map-04-plus64-f04230.rgb555le": {
+          "sha256": "0039287d1f9a99f9c6128e0e95527e3e61928db0070453b7d9de4e22f6a90310",
+          "bytes": 76800
+        },
+        "map-04-plus64-f04230.tile.u16le": {
+          "sha256": "927c6fe74bf857d2a223f94d19ecad62686a256d6c5e73db5c659b20e8a8dde5",
+          "bytes": 76800
+        }
+      }
+    },
+    {
+      "map": 5,
+      "name": "VermilionCity",
+      "native_animated_tiles": [
+        {
+          "name": "SandWatersEdge",
+          "tile_offset": 464,
+          "tiles": 18,
+          "matching_original_frame_indices": [
+            3
+          ],
+          "native_index_bytes_sha256": "ddc46423776d50c8d2a97fde7c74d3dcf3a6d333a24ea06198e7f26daac2b289"
+        },
+        {
+          "name": "Water_Current_LandWatersEdge",
+          "tile_offset": 416,
+          "tiles": 48,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "944b53a07dbddc3dcc7d87b2686b24855d1d31a2e8c3b30d832533429a0ebc80"
+        },
+        {
+          "name": "Flower",
+          "tile_offset": 508,
+          "tiles": 4,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "c80aefcd45211a004ecd0f922f026aff6df97d268b0454af114f887e6c1c64f6"
+        }
+      ],
+      "animated_pixels": 18500,
+      "ready_frame": 4913,
+      "capture_frame": 4977,
+      "video_frames_since_ready": 64,
+      "main_callbacks_return1_since_ready": 60,
+      "field_camera_tileset_callbacks_since_ready": 30,
+      "camera": {
+        "grid_x": 11,
+        "grid_y": 9,
+        "speed_x": 1,
+        "speed_y": 1,
+        "remainder_x": 13,
+        "remainder_y": 13,
+        "cmd": 2,
+        "cmdlen": 1251,
+        "bg1_x": 29,
+        "bg1_y": 69,
+        "bg2_x": 29,
+        "bg2_y": 69,
+        "bg3_x": 29,
+        "bg3_y": 69
+      },
+      "ready_parity": 33,
+      "capture_parity": 93,
+      "fade_active": 0,
+      "palette_source": "actual original hardware palette; active0. No weather adjustment guessed.",
+      "layers": [
+        {
+          "bg": 1,
+          "priority": 1,
+          "char_base": 0,
+          "screen_base": 59392,
+          "width": 256,
+          "height": 256,
+          "x": 29,
+          "y": 69,
+          "cnt": 7489
+        },
+        {
+          "bg": 2,
+          "priority": 2,
+          "char_base": 0,
+          "screen_base": 57344,
+          "width": 256,
+          "height": 256,
+          "x": 29,
+          "y": 69,
+          "cnt": 7234
+        },
+        {
+          "bg": 3,
+          "priority": 3,
+          "char_base": 0,
+          "screen_base": 61440,
+          "width": 256,
+          "height": 256,
+          "x": 29,
+          "y": 69,
+          "cnt": 7747
+        }
+      ],
+      "inputs": {
+        "vram": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-05-plus64-f04977-vram.bin",
+          "sha256": "de9ae71f9c3a3d4cc229efbd286942d9d9445a8cc05a2776d152cc324aefdb2d",
+          "bytes": 98304
+        },
+        "palette": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-05-plus64-f04977-palette.bin",
+          "sha256": "49bebf9b0d371d92917985c773c78385e8affa67a2f9182339e96ff345caf1a0",
+          "bytes": 1024
+        },
+        "regs": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-05-plus64-f04977-regs.bin",
+          "sha256": "1a0408da1e24231916381e436da661b7c4aa9ceae43d0465f7fe1e7ea522de17",
+          "bytes": 96
+        }
+      },
+      "outputs": {
+        "map-05-plus64-f04977.animated-mask.u8": {
+          "sha256": "0497dbcb8dc6fb65576dd52c324647f75c0864d4881547c1e7d7d38bff9c2594",
+          "bytes": 38400
+        },
+        "map-05-plus64-f04977.layer.u8": {
+          "sha256": "9a136c825e2d6609841737f1443e3fa35990e511d721bb80cb49fb666537bffd",
+          "bytes": 38400
+        },
+        "map-05-plus64-f04977.palette-bank.u8": {
+          "sha256": "e83ab341257059834369337990bff82c3c9b8cde5f4a173292b7712f364ff4c9",
+          "bytes": 38400
+        },
+        "map-05-plus64-f04977.palette-index.u8": {
+          "sha256": "3e089a6f334ed0cf632efdff88812672fe6b425edb9e665e5ba3f720fd5ab8ac",
+          "bytes": 38400
+        },
+        "map-05-plus64-f04977.png": {
+          "sha256": "2c68aa603f913704cfb1fdf177d866d03bdcc4280f5e30b63e910b58d9b07d4c",
+          "bytes": 5660
+        },
+        "map-05-plus64-f04977.rgb555le": {
+          "sha256": "f4bc4fa85bea14b97ad3854a24376aa427e8efdac760977e1c93a6a794442b4f",
+          "bytes": 76800
+        },
+        "map-05-plus64-f04977.tile.u16le": {
+          "sha256": "1b1d6e12a124bfc3953319af6cfad1956f5f104d67747535261412c12620877c",
+          "bytes": 76800
+        }
+      }
+    },
+    {
+      "map": 6,
+      "name": "Route10",
+      "native_animated_tiles": [
+        {
+          "name": "SandWatersEdge",
+          "tile_offset": 464,
+          "tiles": 18,
+          "matching_original_frame_indices": [
+            3
+          ],
+          "native_index_bytes_sha256": "ddc46423776d50c8d2a97fde7c74d3dcf3a6d333a24ea06198e7f26daac2b289"
+        },
+        {
+          "name": "Water_Current_LandWatersEdge",
+          "tile_offset": 416,
+          "tiles": 48,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "944b53a07dbddc3dcc7d87b2686b24855d1d31a2e8c3b30d832533429a0ebc80"
+        },
+        {
+          "name": "Flower",
+          "tile_offset": 508,
+          "tiles": 4,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "c80aefcd45211a004ecd0f922f026aff6df97d268b0454af114f887e6c1c64f6"
+        }
+      ],
+      "animated_pixels": 0,
+      "ready_frame": 5930,
+      "capture_frame": 5994,
+      "video_frames_since_ready": 64,
+      "main_callbacks_return1_since_ready": 60,
+      "field_camera_tileset_callbacks_since_ready": 30,
+      "camera": {
+        "grid_x": 11,
+        "grid_y": 70,
+        "speed_x": 0,
+        "speed_y": 1,
+        "remainder_x": 0,
+        "remainder_y": 13,
+        "cmd": 2,
+        "cmdlen": 1251,
+        "bg1_x": 0,
+        "bg1_y": 68,
+        "bg2_x": 0,
+        "bg2_y": 68,
+        "bg3_x": 0,
+        "bg3_y": 68
+      },
+      "ready_parity": 224,
+      "capture_parity": 28,
+      "fade_active": 0,
+      "palette_source": "actual original hardware palette; active0. No weather adjustment guessed.",
+      "layers": [
+        {
+          "bg": 1,
+          "priority": 1,
+          "char_base": 0,
+          "screen_base": 59392,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 68,
+          "cnt": 7489
+        },
+        {
+          "bg": 2,
+          "priority": 2,
+          "char_base": 0,
+          "screen_base": 57344,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 68,
+          "cnt": 7234
+        },
+        {
+          "bg": 3,
+          "priority": 3,
+          "char_base": 0,
+          "screen_base": 61440,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 68,
+          "cnt": 7747
+        }
+      ],
+      "inputs": {
+        "vram": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-06-plus64-f05994-vram.bin",
+          "sha256": "18b4acc6ec61510c4149ceb2c99b1da0c1295dad21728046cb2eb5f799448003",
+          "bytes": 98304
+        },
+        "palette": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-06-plus64-f05994-palette.bin",
+          "sha256": "9cc992506f7f67d2513522ab06fe3d7c4fac539ceffb12347c909f208ad44e13",
+          "bytes": 1024
+        },
+        "regs": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-06-plus64-f05994-regs.bin",
+          "sha256": "04a93f58a2d1431364d4da57ef69437b6df9cb247ebf339bc93e255e5843605a",
+          "bytes": 96
+        }
+      },
+      "outputs": {
+        "map-06-plus64-f05994.animated-mask.u8": {
+          "sha256": "5c9b37300155c1f3338bc88f17d69c51fb248b0de0155630962ca6504d789bba",
+          "bytes": 38400
+        },
+        "map-06-plus64-f05994.layer.u8": {
+          "sha256": "f1c518d43768bd69d1b25c2fa5790213516429cc1a6638d5f6c91035fe91d1fb",
+          "bytes": 38400
+        },
+        "map-06-plus64-f05994.palette-bank.u8": {
+          "sha256": "5427a8262c9a93b57fbc06115eebe12acbac313e755cd6daa9bdbc3da7904309",
+          "bytes": 38400
+        },
+        "map-06-plus64-f05994.palette-index.u8": {
+          "sha256": "faa1f40c2f1546f6110a3986d0e9a75d6a4aa96a59ac66848e026d81d827d84d",
+          "bytes": 38400
+        },
+        "map-06-plus64-f05994.png": {
+          "sha256": "bf62d44ee4a710004188829f8b1025dd19472d7f115e927c20d0f19dfc8e3434",
+          "bytes": 6839
+        },
+        "map-06-plus64-f05994.rgb555le": {
+          "sha256": "5f112c5813eb8e3bfcbeccffee729d1e4e75daf49a9bfda26879571c37f5f0db",
+          "bytes": 76800
+        },
+        "map-06-plus64-f05994.tile.u16le": {
+          "sha256": "a6b5de8eefb535b29c3351ef31cc5d00265c914f8a9e9200178c7495cbd4e0b8",
+          "bytes": 76800
+        }
+      }
+    },
+    {
+      "map": 7,
+      "name": "CeladonCity",
+      "native_animated_tiles": [
+        {
+          "name": "SandWatersEdge",
+          "tile_offset": 464,
+          "tiles": 18,
+          "matching_original_frame_indices": [
+            3
+          ],
+          "native_index_bytes_sha256": "ddc46423776d50c8d2a97fde7c74d3dcf3a6d333a24ea06198e7f26daac2b289"
+        },
+        {
+          "name": "Water_Current_LandWatersEdge",
+          "tile_offset": 416,
+          "tiles": 48,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "944b53a07dbddc3dcc7d87b2686b24855d1d31a2e8c3b30d832533429a0ebc80"
+        },
+        {
+          "name": "Flower",
+          "tile_offset": 508,
+          "tiles": 4,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "c80aefcd45211a004ecd0f922f026aff6df97d268b0454af114f887e6c1c64f6"
+        },
+        {
+          "name": "Fountain",
+          "tile_offset": 744,
+          "tiles": 8,
+          "matching_original_frame_indices": [
+            2
+          ],
+          "native_index_bytes_sha256": "40fb0e2f529d1d1bf698282b7dc528ef671ad410d6915f52390f6739a2d7a3e5"
+        }
+      ],
+      "animated_pixels": 464,
+      "ready_frame": 6684,
+      "capture_frame": 6748,
+      "video_frames_since_ready": 64,
+      "main_callbacks_return1_since_ready": 61,
+      "field_camera_tileset_callbacks_since_ready": 31,
+      "camera": {
+        "grid_x": 46,
+        "grid_y": 16,
+        "speed_x": -1,
+        "speed_y": 0,
+        "remainder_x": -14,
+        "remainder_y": 0,
+        "cmd": 2,
+        "cmdlen": 1250,
+        "bg1_x": 227,
+        "bg1_y": 40,
+        "bg2_x": 227,
+        "bg2_y": 40,
+        "bg3_x": 227,
+        "bg3_y": 40
+      },
+      "ready_parity": 161,
+      "capture_parity": 222,
+      "fade_active": 0,
+      "palette_source": "actual original hardware palette; active0. No weather adjustment guessed.",
+      "layers": [
+        {
+          "bg": 1,
+          "priority": 1,
+          "char_base": 0,
+          "screen_base": 59392,
+          "width": 256,
+          "height": 256,
+          "x": 227,
+          "y": 40,
+          "cnt": 7489
+        },
+        {
+          "bg": 2,
+          "priority": 2,
+          "char_base": 0,
+          "screen_base": 57344,
+          "width": 256,
+          "height": 256,
+          "x": 227,
+          "y": 40,
+          "cnt": 7234
+        },
+        {
+          "bg": 3,
+          "priority": 3,
+          "char_base": 0,
+          "screen_base": 61440,
+          "width": 256,
+          "height": 256,
+          "x": 227,
+          "y": 40,
+          "cnt": 7747
+        }
+      ],
+      "inputs": {
+        "vram": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-07-plus64-f06748-vram.bin",
+          "sha256": "61be4d79aa94b26c0e7b0b69ba11fa13f3b79c0ab8cfe4220388c7e504127f6c",
+          "bytes": 98304
+        },
+        "palette": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-07-plus64-f06748-palette.bin",
+          "sha256": "4317ee56c468f1e2572f32853eb509750eb8d2d5b79a170c83ead36f1a0816e4",
+          "bytes": 1024
+        },
+        "regs": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-07-plus64-f06748-regs.bin",
+          "sha256": "3ede9c7f8a1454f2ca1752c062a6d0c379bc4c2f3b8eb21165d05ed8045e8f85",
+          "bytes": 96
+        }
+      },
+      "outputs": {
+        "map-07-plus64-f06748.animated-mask.u8": {
+          "sha256": "65944e6189ab6568b9b455442a06864986dc1ba043e9d77f0595f01212f19d93",
+          "bytes": 38400
+        },
+        "map-07-plus64-f06748.layer.u8": {
+          "sha256": "40015cc5748c8922d7d7092bad5018ec5bac8b00168621315abe49694c6176e9",
+          "bytes": 38400
+        },
+        "map-07-plus64-f06748.palette-bank.u8": {
+          "sha256": "fd70fb349187b4087b69a73518b2824b16a62940069907db756df506a9058aa7",
+          "bytes": 38400
+        },
+        "map-07-plus64-f06748.palette-index.u8": {
+          "sha256": "fa4a1659c43932f6378b847580294147295bf54969ef83fa8c472dd45f20b7d6",
+          "bytes": 38400
+        },
+        "map-07-plus64-f06748.png": {
+          "sha256": "df69c27d912c014580c5659cb8777db17a12ef50d5f6c64cd0546bf6ea1db50a",
+          "bytes": 6623
+        },
+        "map-07-plus64-f06748.rgb555le": {
+          "sha256": "c88e272b27709b82d86f5954f67c84b65d089b9c73c49446019aa68a59a938bd",
+          "bytes": 76800
+        },
+        "map-07-plus64-f06748.tile.u16le": {
+          "sha256": "c02e080df0dd96d1ab234cb6698f05da70a2f6ef387e57a1a332c83dcc6f04c4",
+          "bytes": 76800
+        }
+      }
+    },
+    {
+      "map": 8,
+      "name": "SaffronCity",
+      "native_animated_tiles": [
+        {
+          "name": "SandWatersEdge",
+          "tile_offset": 464,
+          "tiles": 18,
+          "matching_original_frame_indices": [
+            3
+          ],
+          "native_index_bytes_sha256": "ddc46423776d50c8d2a97fde7c74d3dcf3a6d333a24ea06198e7f26daac2b289"
+        },
+        {
+          "name": "Water_Current_LandWatersEdge",
+          "tile_offset": 416,
+          "tiles": 48,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "944b53a07dbddc3dcc7d87b2686b24855d1d31a2e8c3b30d832533429a0ebc80"
+        },
+        {
+          "name": "Flower",
+          "tile_offset": 508,
+          "tiles": 4,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "c80aefcd45211a004ecd0f922f026aff6df97d268b0454af114f887e6c1c64f6"
+        }
+      ],
+      "animated_pixels": 0,
+      "ready_frame": 7792,
+      "capture_frame": 7856,
+      "video_frames_since_ready": 64,
+      "main_callbacks_return1_since_ready": 61,
+      "field_camera_tileset_callbacks_since_ready": 30,
+      "camera": {
+        "grid_x": 39,
+        "grid_y": 7,
+        "speed_x": 0,
+        "speed_y": 1,
+        "remainder_x": 0,
+        "remainder_y": 13,
+        "cmd": 2,
+        "cmdlen": 1251,
+        "bg1_x": 0,
+        "bg1_y": 69,
+        "bg2_x": 0,
+        "bg2_y": 69,
+        "bg3_x": 0,
+        "bg3_y": 69
+      },
+      "ready_parity": 194,
+      "capture_parity": 255,
+      "fade_active": 0,
+      "palette_source": "actual original hardware palette; active0. No weather adjustment guessed.",
+      "layers": [
+        {
+          "bg": 1,
+          "priority": 1,
+          "char_base": 0,
+          "screen_base": 59392,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 69,
+          "cnt": 7489
+        },
+        {
+          "bg": 2,
+          "priority": 2,
+          "char_base": 0,
+          "screen_base": 57344,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 69,
+          "cnt": 7234
+        },
+        {
+          "bg": 3,
+          "priority": 3,
+          "char_base": 0,
+          "screen_base": 61440,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 69,
+          "cnt": 7747
+        }
+      ],
+      "inputs": {
+        "vram": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-08-plus64-f07856-vram.bin",
+          "sha256": "836d5bdbf6181dcd0615c639f29ae22a462c79b7669a22ea4d922b6a8f4efa9d",
+          "bytes": 98304
+        },
+        "palette": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-08-plus64-f07856-palette.bin",
+          "sha256": "a8bf802cd378ff7c431553aaee0f5ca89ef448e1c339c368b3f906e6484b46ca",
+          "bytes": 1024
+        },
+        "regs": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-08-plus64-f07856-regs.bin",
+          "sha256": "c820d1cc186922cfe61ee5a6156a01c64825e7e9576da324a28de6a3ab7ba023",
+          "bytes": 96
+        }
+      },
+      "outputs": {
+        "map-08-plus64-f07856.animated-mask.u8": {
+          "sha256": "5c9b37300155c1f3338bc88f17d69c51fb248b0de0155630962ca6504d789bba",
+          "bytes": 38400
+        },
+        "map-08-plus64-f07856.layer.u8": {
+          "sha256": "c5558b4703a3e36a9a777f0b4c9c5c1dc0f9e7b7e9e73f6b559706fcaba0ab2d",
+          "bytes": 38400
+        },
+        "map-08-plus64-f07856.palette-bank.u8": {
+          "sha256": "997a381b99a54c4d84a09edac9ef3ad482044652caa5bb0d28f17166ee5d2836",
+          "bytes": 38400
+        },
+        "map-08-plus64-f07856.palette-index.u8": {
+          "sha256": "940aa48140b17380520567f4f6b647b4e4aed93c98658986141e3afb1ce12967",
+          "bytes": 38400
+        },
+        "map-08-plus64-f07856.png": {
+          "sha256": "18ff26bb45e1fff945173d9eb364764508eaa80e24672f56a653a386da9a2366",
+          "bytes": 7454
+        },
+        "map-08-plus64-f07856.rgb555le": {
+          "sha256": "6481da480a80d8f14e0a00db98c6cbaedfa7e5ffa9ac3a7664290e880934a75f",
+          "bytes": 76800
+        },
+        "map-08-plus64-f07856.tile.u16le": {
+          "sha256": "ee5307bfa0417303df95d0735b3ad8a77f333c3b89f72a289139ab08be9c1f20",
+          "bytes": 76800
+        }
+      }
+    },
+    {
+      "map": 9,
+      "name": "Route17",
+      "native_animated_tiles": [
+        {
+          "name": "SandWatersEdge",
+          "tile_offset": 464,
+          "tiles": 18,
+          "matching_original_frame_indices": [
+            3
+          ],
+          "native_index_bytes_sha256": "ddc46423776d50c8d2a97fde7c74d3dcf3a6d333a24ea06198e7f26daac2b289"
+        },
+        {
+          "name": "Water_Current_LandWatersEdge",
+          "tile_offset": 416,
+          "tiles": 48,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "944b53a07dbddc3dcc7d87b2686b24855d1d31a2e8c3b30d832533429a0ebc80"
+        },
+        {
+          "name": "Flower",
+          "tile_offset": 508,
+          "tiles": 4,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "c80aefcd45211a004ecd0f922f026aff6df97d268b0454af114f887e6c1c64f6"
+        },
+        {
+          "name": "Fountain",
+          "tile_offset": 744,
+          "tiles": 8,
+          "matching_original_frame_indices": [
+            2
+          ],
+          "native_index_bytes_sha256": "40fb0e2f529d1d1bf698282b7dc528ef671ad410d6915f52390f6739a2d7a3e5"
+        }
+      ],
+      "animated_pixels": 1940,
+      "ready_frame": 8804,
+      "capture_frame": 8868,
+      "video_frames_since_ready": 64,
+      "main_callbacks_return1_since_ready": 63,
+      "field_camera_tileset_callbacks_since_ready": 32,
+      "camera": {
+        "grid_x": 7,
+        "grid_y": 45,
+        "speed_x": 0,
+        "speed_y": 1,
+        "remainder_x": 0,
+        "remainder_y": 15,
+        "cmd": 2,
+        "cmdlen": 1249,
+        "bg1_x": 0,
+        "bg1_y": 70,
+        "bg2_x": 0,
+        "bg2_y": 70,
+        "bg3_x": 0,
+        "bg3_y": 70
+      },
+      "ready_parity": 129,
+      "capture_parity": 192,
+      "fade_active": 0,
+      "palette_source": "actual original hardware palette; active0. No weather adjustment guessed.",
+      "layers": [
+        {
+          "bg": 1,
+          "priority": 1,
+          "char_base": 0,
+          "screen_base": 59392,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 70,
+          "cnt": 7489
+        },
+        {
+          "bg": 2,
+          "priority": 2,
+          "char_base": 0,
+          "screen_base": 57344,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 70,
+          "cnt": 7234
+        },
+        {
+          "bg": 3,
+          "priority": 3,
+          "char_base": 0,
+          "screen_base": 61440,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 70,
+          "cnt": 7747
+        }
+      ],
+      "inputs": {
+        "vram": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-09-plus64-f08868-vram.bin",
+          "sha256": "ca2863f241f2b67724c443363e6d414116873773efc037810392741ce7d99c71",
+          "bytes": 98304
+        },
+        "palette": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-09-plus64-f08868-palette.bin",
+          "sha256": "d9a6b2a102d6d421c68dada03a3ccac951c6fadcba5c96a5a9377f4d7b3e507a",
+          "bytes": 1024
+        },
+        "regs": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-09-plus64-f08868-regs.bin",
+          "sha256": "cdbc8ff8a21d0f23cb2fcc70cb44e412c57c41e7f239249adbfd8562669c0a63",
+          "bytes": 96
+        }
+      },
+      "outputs": {
+        "map-09-plus64-f08868.animated-mask.u8": {
+          "sha256": "83306ae90042c5a79fd55770d0d0a378c144c48ee83bd16523cac78009b407e1",
+          "bytes": 38400
+        },
+        "map-09-plus64-f08868.layer.u8": {
+          "sha256": "263f82ca9ff7d27ea1faf1aae5ac1b282cedfd369d8d6af44ea746d0d6a20776",
+          "bytes": 38400
+        },
+        "map-09-plus64-f08868.palette-bank.u8": {
+          "sha256": "9c1b6209d54517c74b959f092cd4c4b80193b3125d015505418f796518d1ee9c",
+          "bytes": 38400
+        },
+        "map-09-plus64-f08868.palette-index.u8": {
+          "sha256": "79e9bba34af0ea84582c3335baf03856d69d68fcb177b3ae6c3ecec7c2219045",
+          "bytes": 38400
+        },
+        "map-09-plus64-f08868.png": {
+          "sha256": "7300a74336115990ff475fc4daa86898b15aac41fb16f91c7a88378aaecc3226",
+          "bytes": 4973
+        },
+        "map-09-plus64-f08868.rgb555le": {
+          "sha256": "6339d92a2b4ca03800881018088e9211d0af0837a0dd9612d07fb345a5ee7ffa",
+          "bytes": 76800
+        },
+        "map-09-plus64-f08868.tile.u16le": {
+          "sha256": "db8419059722a225bca03c6bd1dffc737793d91365af5cefbd216fcd3b67eb5c",
+          "bytes": 76800
+        }
+      }
+    },
+    {
+      "map": 10,
+      "name": "FuchsiaCity",
+      "native_animated_tiles": [
+        {
+          "name": "SandWatersEdge",
+          "tile_offset": 464,
+          "tiles": 18,
+          "matching_original_frame_indices": [
+            3
+          ],
+          "native_index_bytes_sha256": "ddc46423776d50c8d2a97fde7c74d3dcf3a6d333a24ea06198e7f26daac2b289"
+        },
+        {
+          "name": "Water_Current_LandWatersEdge",
+          "tile_offset": 416,
+          "tiles": 48,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "944b53a07dbddc3dcc7d87b2686b24855d1d31a2e8c3b30d832533429a0ebc80"
+        },
+        {
+          "name": "Flower",
+          "tile_offset": 508,
+          "tiles": 4,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "c80aefcd45211a004ecd0f922f026aff6df97d268b0454af114f887e6c1c64f6"
+        }
+      ],
+      "animated_pixels": 0,
+      "ready_frame": 9913,
+      "capture_frame": 9977,
+      "video_frames_since_ready": 64,
+      "main_callbacks_return1_since_ready": 62,
+      "field_camera_tileset_callbacks_since_ready": 31,
+      "camera": {
+        "grid_x": 28,
+        "grid_y": 7,
+        "speed_x": 0,
+        "speed_y": 1,
+        "remainder_x": 0,
+        "remainder_y": 14,
+        "cmd": 2,
+        "cmdlen": 1250,
+        "bg1_x": 0,
+        "bg1_y": 69,
+        "bg2_x": 0,
+        "bg2_y": 69,
+        "bg3_x": 0,
+        "bg3_y": 69
+      },
+      "ready_parity": 172,
+      "capture_parity": 234,
+      "fade_active": 0,
+      "palette_source": "actual original hardware palette; active0. No weather adjustment guessed.",
+      "layers": [
+        {
+          "bg": 1,
+          "priority": 1,
+          "char_base": 0,
+          "screen_base": 59392,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 69,
+          "cnt": 7489
+        },
+        {
+          "bg": 2,
+          "priority": 2,
+          "char_base": 0,
+          "screen_base": 57344,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 69,
+          "cnt": 7234
+        },
+        {
+          "bg": 3,
+          "priority": 3,
+          "char_base": 0,
+          "screen_base": 61440,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 69,
+          "cnt": 7747
+        }
+      ],
+      "inputs": {
+        "vram": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-10-plus64-f09977-vram.bin",
+          "sha256": "2e18bbab226a2638529fb82e40dcc8e40daf5a816a0b229bdbfad5c67f700087",
+          "bytes": 98304
+        },
+        "palette": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-10-plus64-f09977-palette.bin",
+          "sha256": "fc4dc52ba55a01d693b571b8b4dbb1843f63bb9c097a825c0e813a3e0419fb8d",
+          "bytes": 1024
+        },
+        "regs": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-10-plus64-f09977-regs.bin",
+          "sha256": "c820d1cc186922cfe61ee5a6156a01c64825e7e9576da324a28de6a3ab7ba023",
+          "bytes": 96
+        }
+      },
+      "outputs": {
+        "map-10-plus64-f09977.animated-mask.u8": {
+          "sha256": "5c9b37300155c1f3338bc88f17d69c51fb248b0de0155630962ca6504d789bba",
+          "bytes": 38400
+        },
+        "map-10-plus64-f09977.layer.u8": {
+          "sha256": "27d4a1fcde273446ef51998c6303e9443af4ac750c472101e70b882430254c3a",
+          "bytes": 38400
+        },
+        "map-10-plus64-f09977.palette-bank.u8": {
+          "sha256": "0f8f4d784dbd313894edd2f6819925479d6eeca8e98b6cbfc64d13ff7736ec84",
+          "bytes": 38400
+        },
+        "map-10-plus64-f09977.palette-index.u8": {
+          "sha256": "47bacfe920df0936fa961d257828243ee7cd8af6cdf9d49656ad1e0465002d80",
+          "bytes": 38400
+        },
+        "map-10-plus64-f09977.png": {
+          "sha256": "47b7e27b71b0c8436c548b04eeadedb1d5ae069351bc1bd8a72c83082f59ad7c",
+          "bytes": 5812
+        },
+        "map-10-plus64-f09977.rgb555le": {
+          "sha256": "4480472ff94bcd272c189de7b8c483baacc2be88e55f61d7d0ac9e59f6f7e00d",
+          "bytes": 76800
+        },
+        "map-10-plus64-f09977.tile.u16le": {
+          "sha256": "f0afc86ba7efb99baa5da9ae00bcf5b4398aee6cf49cf68278348618342702c7",
+          "bytes": 76800
+        }
+      }
+    },
+    {
+      "map": 11,
+      "name": "CinnabarIsland",
+      "native_animated_tiles": [
+        {
+          "name": "SandWatersEdge",
+          "tile_offset": 464,
+          "tiles": 18,
+          "matching_original_frame_indices": [
+            3
+          ],
+          "native_index_bytes_sha256": "ddc46423776d50c8d2a97fde7c74d3dcf3a6d333a24ea06198e7f26daac2b289"
+        },
+        {
+          "name": "Water_Current_LandWatersEdge",
+          "tile_offset": 416,
+          "tiles": 48,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "944b53a07dbddc3dcc7d87b2686b24855d1d31a2e8c3b30d832533429a0ebc80"
+        },
+        {
+          "name": "Flower",
+          "tile_offset": 508,
+          "tiles": 4,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "c80aefcd45211a004ecd0f922f026aff6df97d268b0454af114f887e6c1c64f6"
+        }
+      ],
+      "animated_pixels": 21131,
+      "ready_frame": 11019,
+      "capture_frame": 11083,
+      "video_frames_since_ready": 64,
+      "main_callbacks_return1_since_ready": 63,
+      "field_camera_tileset_callbacks_since_ready": 31,
+      "camera": {
+        "grid_x": 13,
+        "grid_y": 15,
+        "speed_x": 0,
+        "speed_y": -1,
+        "remainder_x": 0,
+        "remainder_y": -14,
+        "cmd": 2,
+        "cmdlen": 1250,
+        "bg1_x": 0,
+        "bg1_y": 266,
+        "bg2_x": 0,
+        "bg2_y": 266,
+        "bg3_x": 0,
+        "bg3_y": 266
+      },
+      "ready_parity": 206,
+      "capture_parity": 13,
+      "fade_active": 0,
+      "palette_source": "actual original hardware palette; active0. No weather adjustment guessed.",
+      "layers": [
+        {
+          "bg": 1,
+          "priority": 1,
+          "char_base": 0,
+          "screen_base": 59392,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 266,
+          "cnt": 7489
+        },
+        {
+          "bg": 2,
+          "priority": 2,
+          "char_base": 0,
+          "screen_base": 57344,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 266,
+          "cnt": 7234
+        },
+        {
+          "bg": 3,
+          "priority": 3,
+          "char_base": 0,
+          "screen_base": 61440,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 266,
+          "cnt": 7747
+        }
+      ],
+      "inputs": {
+        "vram": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-11-plus64-f11083-vram.bin",
+          "sha256": "3508caea1caf3d12bad138b706f11271965a6314dc67c3d2623211deab69b8a7",
+          "bytes": 98304
+        },
+        "palette": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-11-plus64-f11083-palette.bin",
+          "sha256": "a2db832b38f0c0dafcf6366e9f84785488b01e1006e60275467fbe3211b74fff",
+          "bytes": 1024
+        },
+        "regs": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-11-plus64-f11083-regs.bin",
+          "sha256": "cbd0cef6ad9ae233abf149fc9a2fd633bb305a9a9a25ec89865e625186c3963d",
+          "bytes": 96
+        }
+      },
+      "outputs": {
+        "map-11-plus64-f11083.animated-mask.u8": {
+          "sha256": "df2e7182e5dc0ae343c5d8744535c6fdd0f3318884f5bcc107c55b00b3b78bb9",
+          "bytes": 38400
+        },
+        "map-11-plus64-f11083.layer.u8": {
+          "sha256": "f53762181fe039c934b6e529a1bdb0d7024e22f6956ae334f30d47df62a9b37d",
+          "bytes": 38400
+        },
+        "map-11-plus64-f11083.palette-bank.u8": {
+          "sha256": "ed9b9fc153cecba01707b347f64044d5ab8e29cffd0c12ba084d1dae21b06698",
+          "bytes": 38400
+        },
+        "map-11-plus64-f11083.palette-index.u8": {
+          "sha256": "6e28266d715246fb45bc7069c2ee050111e7b11417f30366f08c3f23eb04d272",
+          "bytes": 38400
+        },
+        "map-11-plus64-f11083.png": {
+          "sha256": "19e30464f6fd8366924865bdbcef88d8061e19ae53813ed99d75ace3f2356fa3",
+          "bytes": 5619
+        },
+        "map-11-plus64-f11083.rgb555le": {
+          "sha256": "6bef5f53fd6ee751b48e616763a3b4460417d3397e4f8bc87b09e53878fd1968",
+          "bytes": 76800
+        },
+        "map-11-plus64-f11083.tile.u16le": {
+          "sha256": "2839ff981a3bfba4a70152846f5935893b8f10a32fc10312d6928f4d43458914",
+          "bytes": 76800
+        }
+      }
+    },
+    {
+      "map": 12,
+      "name": "Route21_North",
+      "native_animated_tiles": [
+        {
+          "name": "SandWatersEdge",
+          "tile_offset": 464,
+          "tiles": 18,
+          "matching_original_frame_indices": [
+            3
+          ],
+          "native_index_bytes_sha256": "ddc46423776d50c8d2a97fde7c74d3dcf3a6d333a24ea06198e7f26daac2b289"
+        },
+        {
+          "name": "Water_Current_LandWatersEdge",
+          "tile_offset": 416,
+          "tiles": 48,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "944b53a07dbddc3dcc7d87b2686b24855d1d31a2e8c3b30d832533429a0ebc80"
+        },
+        {
+          "name": "Flower",
+          "tile_offset": 508,
+          "tiles": 4,
+          "matching_original_frame_indices": [
+            1
+          ],
+          "native_index_bytes_sha256": "c80aefcd45211a004ecd0f922f026aff6df97d268b0454af114f887e6c1c64f6"
+        }
+      ],
+      "animated_pixels": 35292,
+      "ready_frame": 12035,
+      "capture_frame": 12099,
+      "video_frames_since_ready": 64,
+      "main_callbacks_return1_since_ready": 61,
+      "field_camera_tileset_callbacks_since_ready": 31,
+      "camera": {
+        "grid_x": 8,
+        "grid_y": 18,
+        "speed_x": 0,
+        "speed_y": -1,
+        "remainder_x": 0,
+        "remainder_y": -14,
+        "cmd": 2,
+        "cmdlen": 1250,
+        "bg1_x": 0,
+        "bg1_y": 267,
+        "bg2_x": 0,
+        "bg2_y": 267,
+        "bg3_x": 0,
+        "bg3_y": 267
+      },
+      "ready_parity": 141,
+      "capture_parity": 202,
+      "fade_active": 0,
+      "palette_source": "actual original hardware palette; active0. No weather adjustment guessed.",
+      "layers": [
+        {
+          "bg": 1,
+          "priority": 1,
+          "char_base": 0,
+          "screen_base": 59392,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 267,
+          "cnt": 7489
+        },
+        {
+          "bg": 2,
+          "priority": 2,
+          "char_base": 0,
+          "screen_base": 57344,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 267,
+          "cnt": 7234
+        },
+        {
+          "bg": 3,
+          "priority": 3,
+          "char_base": 0,
+          "screen_base": 61440,
+          "width": 256,
+          "height": 256,
+          "x": 0,
+          "y": 267,
+          "cnt": 7747
+        }
+      ],
+      "inputs": {
+        "vram": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-12-plus64-f12099-vram.bin",
+          "sha256": "5f180549faa7627149bef4515fa33f84a283d5e5734d06fe34f64f69b73bf6f8",
+          "bytes": 98304
+        },
+        "palette": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-12-plus64-f12099-palette.bin",
+          "sha256": "8fab5496d045b62383dda8367106a67ec9e72b44dec4d167f034870bb5e55384",
+          "bytes": 1024
+        },
+        "regs": {
+          "path": "/home/jerry/develop/open-pokefirered-main/assets/recreation-credits-roll/oracle/rom-controlled-002/map-12-plus64-f12099-regs.bin",
+          "sha256": "60f1b799d404269296fd1acb93778f2b0c7344ce6a2074de113b046e36a0f40c",
+          "bytes": 96
+        }
+      },
+      "outputs": {
+        "map-12-plus64-f12099.animated-mask.u8": {
+          "sha256": "fed48251cda12bc3e63116e7509b4d1ae6d7a10aef18879e8f71fa3ea3825229",
+          "bytes": 38400
+        },
+        "map-12-plus64-f12099.layer.u8": {
+          "sha256": "358776685c86e51fbdd7f3c8ba3854b45536f04b06eaff3845acccbcd5323d61",
+          "bytes": 38400
+        },
+        "map-12-plus64-f12099.palette-bank.u8": {
+          "sha256": "9b09a97b4adbf887f60f9912b08817cabfebd8f6907f3415fc0516ae9729edba",
+          "bytes": 38400
+        },
+        "map-12-plus64-f12099.palette-index.u8": {
+          "sha256": "83d2fe1d4ba064968842a3163be29752e5b4d84845d4b806b244332bb8fd195f",
+          "bytes": 38400
+        },
+        "map-12-plus64-f12099.png": {
+          "sha256": "5917e9cc9c54f197d19cefb199464029ca8c25d38d7f9c5d52eac8dabb11d569",
+          "bytes": 4982
+        },
+        "map-12-plus64-f12099.rgb555le": {
+          "sha256": "304e1d97061c133d8cc0eb915181311cba6a211f1e6bd1e73cf64dd9dcc04a5c",
+          "bytes": 76800
+        },
+        "map-12-plus64-f12099.tile.u16le": {
+          "sha256": "3e65474e16acb81297be06811c56c9d3d621aaa733c536131f9c635dcabe180a",
+          "bytes": 76800
+        }
+      }
+    }
+  ]
+}

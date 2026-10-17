@@ -1,0 +1,339 @@
+[
+  {
+    "nickname": "BULBASAUR",
+    "encoded_nickname": [
+      188,
+      207,
+      198,
+      188,
+      187,
+      205,
+      187,
+      207,
+      204,
+      255
+    ],
+    "expanded_original": [
+      193,
+      227,
+      171,
+      0,
+      188,
+      207,
+      198,
+      188,
+      187,
+      205,
+      187,
+      207,
+      204,
+      171,
+      255
+    ],
+    "native_len": 9
+  },
+  {
+    "nickname": "FARFETCH'D",
+    "encoded_nickname": [
+      192,
+      187,
+      204,
+      192,
+      191,
+      206,
+      189,
+      194,
+      180,
+      190,
+      255
+    ],
+    "expanded_original": [
+      193,
+      227,
+      171,
+      0,
+      192,
+      187,
+      204,
+      192,
+      191,
+      206,
+      189,
+      194,
+      180,
+      190,
+      171,
+      255
+    ],
+    "native_len": 10
+  },
+  {
+    "nickname": "MR. MIME",
+    "encoded_nickname": [
+      199,
+      204,
+      173,
+      0,
+      199,
+      195,
+      199,
+      191,
+      255
+    ],
+    "expanded_original": [
+      193,
+      227,
+      171,
+      0,
+      199,
+      204,
+      173,
+      0,
+      199,
+      195,
+      199,
+      191,
+      171,
+      255
+    ],
+    "native_len": 8
+  },
+  {
+    "nickname": "HO-OH",
+    "encoded_nickname": [
+      194,
+      201,
+      174,
+      201,
+      194,
+      255
+    ],
+    "expanded_original": [
+      193,
+      227,
+      171,
+      0,
+      194,
+      201,
+      174,
+      201,
+      194,
+      171,
+      255
+    ],
+    "native_len": 5
+  },
+  {
+    "nickname": "NIDORAN♀",
+    "encoded_nickname": [
+      200,
+      195,
+      190,
+      201,
+      204,
+      187,
+      200,
+      182,
+      255
+    ],
+    "expanded_original": [
+      193,
+      227,
+      171,
+      0,
+      200,
+      195,
+      190,
+      201,
+      204,
+      187,
+      200,
+      182,
+      171,
+      255
+    ],
+    "native_len": 8
+  },
+  {
+    "nickname": "Éé♀♂",
+    "encoded_nickname": [
+      6,
+      27,
+      182,
+      181,
+      255
+    ],
+    "expanded_original": [
+      193,
+      227,
+      171,
+      0,
+      6,
+      27,
+      182,
+      181,
+      171,
+      255
+    ],
+    "native_len": 4
+  },
+  {
+    "nickname": "ABCDEFGHIJ",
+    "encoded_nickname": [
+      187,
+      188,
+      189,
+      190,
+      191,
+      192,
+      193,
+      194,
+      195,
+      196,
+      255
+    ],
+    "expanded_original": [
+      193,
+      227,
+      171,
+      0,
+      187,
+      188,
+      189,
+      190,
+      191,
+      192,
+      193,
+      194,
+      195,
+      196,
+      171,
+      255
+    ],
+    "native_len": 10
+  },
+  {
+    "nickname": "ABCDEFGHIJK",
+    "encoded_nickname": [
+      187,
+      188,
+      189,
+      190,
+      191,
+      192,
+      193,
+      194,
+      195,
+      196,
+      197,
+      255
+    ],
+    "expanded_original": [
+      193,
+      227,
+      171,
+      0,
+      187,
+      188,
+      189,
+      190,
+      191,
+      192,
+      193,
+      194,
+      195,
+      196,
+      171,
+      255
+    ],
+    "native_len": 10
+  },
+  {
+    "nickname": "",
+    "encoded_nickname": [
+      255
+    ],
+    "expanded_original": [
+      193,
+      227,
+      171,
+      0,
+      171,
+      255
+    ],
+    "native_len": 0
+  },
+  {
+    "name": "early_EOS",
+    "encoded_nickname": [
+      187,
+      255,
+      188
+    ],
+    "expanded_original": [
+      193,
+      227,
+      171,
+      0,
+      187,
+      171,
+      255
+    ],
+    "scope": "raw native expansion only; not an allowed player naming-UI string"
+  },
+  {
+    "name": "byte10_before_late_EOS",
+    "encoded_nickname": [
+      187,
+      187,
+      187,
+      187,
+      187,
+      187,
+      187,
+      187,
+      187,
+      187,
+      188,
+      255
+    ],
+    "expanded_original": [
+      193,
+      227,
+      171,
+      0,
+      187,
+      187,
+      187,
+      187,
+      187,
+      187,
+      187,
+      187,
+      187,
+      187,
+      171,
+      255
+    ],
+    "scope": "raw native expansion only; not an allowed player naming-UI string"
+  },
+  {
+    "name": "native_placeholder_bytes_not_recursive",
+    "encoded_nickname": [
+      253,
+      5,
+      255
+    ],
+    "expanded_original": [
+      193,
+      227,
+      171,
+      0,
+      253,
+      5,
+      171,
+      255
+    ],
+    "scope": "raw native expansion only; not an allowed player naming-UI string"
+  }
+]

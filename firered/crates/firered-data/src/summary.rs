@@ -13,12 +13,39 @@ pub fn bg_pal() -> &'static [u8] {
     include_bytes!("../../../assets/summary/bg_pal.bin")
 }
 
+/// Summary's own eight32x8 OBJ frames, in source PSN/PRZ/SLP/FRZ/BRN/PKRS/FNT/blank order.
+pub fn status_icon_sheet() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/status_icons.bin")
+}
+
+/// Original AILMENT_* value, excluding NONE and out-of-range bytes.
+pub fn status_icon(ailment: u8) -> Option<&'static [u8]> {
+    if !(1..=7).contains(&ailment) { return None; }
+    let start=usize::from(ailment-1)*32*8*4;
+    Some(&status_icon_sheet()[start..start+32*8*4])
+}
+
+/// All16 combinations of circle/square/triangle/heart in the Summary palette.
+pub fn marking_sheet() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/markings.bin")
+}
+
+pub fn marking_combo(markings: u8) -> &'static [u8] {
+    let start=usize::from(markings&15)*32*8*4;
+    &marking_sheet()[start..start+32*8*4]
+}
+
+/// The separate8x8 cured-Pokerus OBJ; active Pokerus instead uses its status frame.
+pub fn pokerus_cured_icon() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/pokerus_cured.bin")
+}
+
 /// The INFO page's 32x20 u16 tilemap (`gSummaryScreen_PageInfo_Tilemap`).
 pub fn page_info_map() -> &'static [u8] {
     include_bytes!("../../../assets/summary/page_info_map.bin")
 }
 
-/// The egg's dedicated INFO background, without ordinary species/OT rows.
+/// An egg's INFO page, with its own field labels.
 pub fn page_egg_map() -> &'static [u8] {
     include_bytes!("../../../assets/summary/page_egg_map.bin")
 }
@@ -38,14 +65,32 @@ pub fn page_moves_info_map() -> &'static [u8] {
     include_bytes!("../../../assets/summary/page_moves_info_map.bin")
 }
 
-/// The move-selection cursor's 64x32 red frame (`sMoveSelectionCursorTiles_Left`
-/// / `_Right`, frame 0 of each sheet), drawn at (120, y) and (184, y).
+/// BG3's fixed pane: the short icon pane while viewing details and the large
+/// portrait pane on KNOWN MOVES. These are the original complete tilemaps.
+pub fn moves_backdrop_map(details: bool) -> &'static [u8] {
+    if details {
+        include_bytes!("../../../assets/summary/moves_details_base_map.bin")
+    } else {
+        include_bytes!("../../../assets/summary/moves_base_map.bin")
+    }
+}
+
+/// The move-selection cursor's red 64x32 frame. Preserve the original API for
+/// callers that only need the moving red cursor.
 pub fn move_cursor(left: bool) -> &'static [u8] {
-    if left {
+    move_cursor_frame(left, false)
+}
+
+/// Red (ANIMCMD_FRAME(0)) or blue (ANIMCMD_FRAME(0x20)) half of the original
+/// 64x64 sheet. The blue pair stays on the source row during a move swap.
+pub fn move_cursor_frame(left: bool, blue: bool) -> &'static [u8] {
+    let sheet: &'static [u8] = if left {
         include_bytes!("../../../assets/summary/move_cursor_left.bin")
     } else {
         include_bytes!("../../../assets/summary/move_cursor_right.bin")
-    }
+    };
+    let offset = usize::from(blue) * 64 * 32 * 4;
+    &sheet[offset..offset + 64 * 32 * 4]
 }
 
 /// A move's own description (`gMoveDescriptionPointers`, keyed by the MOVE_*
@@ -144,6 +189,11 @@ pub fn page_progress() -> &'static [u8] {
     include_bytes!("../../../assets/summary/page_progress.bin")
 }
 
+/// The one-page progress marker shown for an egg.
+pub fn page_progress_egg() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/page_progress_egg.bin")
+}
+
 pub const PAGE_PROGRESS_W: usize = 48;
 pub const PAGE_PROGRESS_H: usize = 16;
 
@@ -161,6 +211,11 @@ pub fn page_progress_moves() -> &'static [u8] {
 /// …and with a move picked (`PSS_PAGE_MOVES_INFO`).
 pub fn page_progress_moves_info() -> &'static [u8] {
     include_bytes!("../../../assets/summary/page_progress_moves_info.bin")
+}
+
+/// SELECT_MOVE has no other-page pills; the last two tiles mark details.
+pub fn page_progress_select_move() -> &'static [u8] {
+    include_bytes!("../../../assets/summary/page_progress_select_move.bin")
 }
 
 /// The screen's tilemap dimensions (30x20 tiles are on screen; the map is
@@ -187,6 +242,22 @@ pub fn entry(map: &[u8], tx: usize, ty: usize) -> (usize, bool, bool, usize) {
 mod tests {
     use super::*;
 
+    #[test]
+    fn both_cursor_colours_match_complete_original_indexed_sheets() {
+        // Independent expansion of the original P-mode 64x64 PNGs. Index0
+        // is transparent; the red/blue ANIMCMD offsets are 0 and0x20 tiles.
+        let original = include_bytes!("../tests/fixtures/summary_move_cursor_original_rgba.bin");
+        assert_eq!(original.len(), 4 * 64 * 32 * 4);
+        for (side, left) in [true, false].into_iter().enumerate() {
+            for blue in [false, true] {
+                let offset = (side * 2 + usize::from(blue)) * 64 * 32 * 4;
+                assert_eq!(move_cursor_frame(left, blue), &original[offset..offset + 64 * 32 * 4]);
+            }
+            assert_eq!(move_cursor(left), move_cursor_frame(left, false));
+            assert_ne!(move_cursor_frame(left, false), move_cursor_frame(left, true));
+        }
+    }
+
     /// The INFO page's map is a real screen's worth of entries, and its first
     /// cells carry tile/palette data rather than blanks.
     #[test]
@@ -197,6 +268,7 @@ mod tests {
         // lower-left box (the rest is the layer below).
         for (map, least) in [
             (page_info_map(), 350),
+            (page_egg_map(), 350),
             (page_skills_map(), 350),
             (page_moves_map(), 250),
             (page_moves_info_map(), 200),
@@ -232,3 +304,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "summary_indicators_asset_tests.rs"]
+mod indicator_asset_tests;

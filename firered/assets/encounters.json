@@ -13,6 +13,20 @@
   1,
   1
  ],
+ "water_slot_weights": [
+  60,
+  30,
+  5,
+  4,
+  1
+ ],
+ "rock_smash_slot_weights": [
+  60,
+  30,
+  5,
+  4,
+  1
+ ],
  "fishing_slot_rates": [
   70,
   30,

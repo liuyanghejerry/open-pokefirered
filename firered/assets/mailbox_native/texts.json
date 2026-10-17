@@ -1,0 +1,87 @@
+[
+  {
+    "symbol": "gText_ItemStorage",
+    "source_text": "ITEM STORAGE",
+    "encoded_hex": "c3cebfc700cdcec9ccbbc1bfff"
+  },
+  {
+    "symbol": "gText_Mailbox",
+    "source_text": "MAILBOX",
+    "encoded_hex": "c7bbc3c6bcc9d2ff"
+  },
+  {
+    "symbol": "gText_TurnOff",
+    "source_text": "TURN OFF",
+    "encoded_hex": "cecfccc800c9c0c0ff"
+  },
+  {
+    "symbol": "gOtherText_Read",
+    "source_text": "READ",
+    "encoded_hex": "ccbfbbbeff"
+  },
+  {
+    "symbol": "gOtherText_MoveToBag",
+    "source_text": "MOVE TO BAG",
+    "encoded_hex": "c7c9d0bf00cec900bcbbc1ff"
+  },
+  {
+    "symbol": "gOtherText_Give2",
+    "source_text": "GIVE",
+    "encoded_hex": "c1c3d0bfff"
+  },
+  {
+    "symbol": "gOtherText_Exit",
+    "source_text": "EXIT",
+    "encoded_hex": "bfd2c3ceff"
+  },
+  {
+    "symbol": "gText_WhatWouldYouLikeToDo",
+    "source_text": "What would you like to do?",
+    "encoded_hex": "d1dcd5e800ebe3e9e0d800ede3e900e0dddfd900e8e300d8e3acff"
+  },
+  {
+    "symbol": "gText_TheresNoMailHere",
+    "source_text": "There's no MAIL here.{PAUSE_UNTIL_PRESS}",
+    "encoded_hex": "cedcd9e6d9b4e700e2e300c7bbc3c600dcd9e6d9adfc09ff"
+  },
+  {
+    "symbol": "gText_WhatWouldYouLikeToDoWithPlayersMail",
+    "source_text": "What would you like to do with\n{STR_VAR_1}'s MAIL?",
+    "encoded_hex": "d1dcd5e800ebe3e9e0d800ede3e900e0dddfd900e8e300d8e300ebdde8dcfefd02b4e700c7bbc3c6acff"
+  },
+  {
+    "symbol": "gText_MessageWillBeLost",
+    "source_text": "The message will be lost.\nIs that okay?",
+    "encoded_hex": "cedcd900e1d9e7e7d5dbd900ebdde0e000d6d900e0e3e7e8adfec3e700e8dcd5e800e3dfd5edacff"
+  },
+  {
+    "symbol": "gText_BagIsFull",
+    "source_text": "The BAG is full.{PAUSE_UNTIL_PRESS}",
+    "encoded_hex": "cedcd900bcbbc100dde700dae9e0e0adfc09ff"
+  },
+  {
+    "symbol": "gText_MailReturnedToBagMessageErased",
+    "source_text": "The MAIL was returned to the BAG\nwith its message erased.{PAUSE_UNTIL_PRESS}",
+    "encoded_hex": "cedcd900c7bbc3c600ebd5e700e6d9e8e9e6e2d9d800e8e300e8dcd900bcbbc1feebdde8dc00dde8e700e1d9e7e7d5dbd900d9e6d5e7d9d8adfc09ff"
+  },
+  {
+    "symbol": "gText_ThereIsNoPokemon",
+    "source_text": "There is no\nPOKéMON.",
+    "encoded_hex": "cedcd9e6d900dde700e2e3fecac9c51bc7c9c8adff"
+  },
+  {
+    "symbol": "gFameCheckerText_Cancel",
+    "source_text": "CANCEL",
+    "encoded_hex": "bdbbc8bdbfc6ff"
+  },
+  {
+    "symbol": "gText_SelectorArrow2",
+    "source_text": "▶",
+    "encoded_hex": "efff"
+  },
+  {
+    "symbol": "gText_YesNo",
+    "source_text": "YES\nNO",
+    "encoded_hex": "d3bfcdfec8c9ff"
+  }
+]
