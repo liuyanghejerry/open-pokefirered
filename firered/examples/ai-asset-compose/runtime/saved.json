@@ -1,0 +1,17 @@
+{
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "4ef090aec1cf2183ff5f75d2596319cda048cccd42b9dc0dd4a62970df0b78ee"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "两项AI操作原样保留；前后地图、颜色和标记为人工测试设置"
+  ]
+}

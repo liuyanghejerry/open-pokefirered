@@ -119,6 +119,17 @@ impl EncounterTables {
         }
     }
 
+    /// Validate the entire preview batch before changing this instance.
+    pub fn apply_preview(&mut self, tables:&std::collections::BTreeMap<String,Option<MapTable>>, valid_species:impl Fn(&str)->bool)->Result<(),String> {
+        for (name,table) in tables {
+            let Some(t)=table else {continue;};
+            let valid=|rate:u16,mons:&[WildMon],count:usize,land:bool|rate<=100 && (mons.len()==count || (land&&rate==0&&mons.is_empty())) && mons.iter().all(|m|m.min_level>=1&&m.max_level<=100&&m.min_level<=m.max_level&&valid_species(&m.species));
+            if !valid(t.rate,&t.mons,12,true)||[(&t.water,5),(&t.fishing,10),(&t.rock_smash,5)].into_iter().any(|(group,n)|group.as_ref().is_some_and(|g|!valid(g.rate,&g.mons,n,false))) {return Err(format!("遭遇草稿槽位、等级、概率或物种无效：{name}"));}
+        }
+        for(name,table)in tables {if let Some(t)=table{self.maps.insert(name.clone(),t.clone());}else{self.maps.remove(name);}}
+        Ok(())
+    }
+
     /// Every map's table, in the file's own (alphabetical) order — the
     /// habitat page's marker walk (docs/regression-m669).
     pub fn maps(&self) -> impl Iterator<Item = (&str, &MapTable)> {

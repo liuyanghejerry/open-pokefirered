@@ -1,0 +1,13 @@
+{
+  "job": "a10c42d2b5ff42e89f5aa015c5f16e73",
+  "checks": [
+    "real model map proposal",
+    "shared preview passed",
+    "apply preserves pending creation",
+    "undo restores exact prior draft",
+    "reload retains prior draft"
+  ],
+  "saves": 0,
+  "starts": 0,
+  "errors": []
+}

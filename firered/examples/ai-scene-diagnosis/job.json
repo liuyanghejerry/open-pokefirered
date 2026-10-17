@@ -1,0 +1,166 @@
+{
+  "id": "3089c80daff142269a7d5246bcc185c4",
+  "kind": "codex",
+  "title": "当前演出已经没有可见动作，但人物一直不能移动；这里不需要额外等待。请根据 scene_preview 的实际状态与历史脚本查明原因，只修复当前 Studio_Context_Observation 脚本，保留原有标记和其他数据。不要把观测状",
+  "running": false,
+  "cancelled": false,
+  "phase": "方案已就绪，尚未应用到游戏内容",
+  "created": 1791888089,
+  "error": null,
+  "usage": {
+    "input_tokens": 137732,
+    "cached_input_tokens": 97408,
+    "cache_write_input_tokens": 0,
+    "output_tokens": 942,
+    "reasoning_output_tokens": 42
+  },
+  "exit_code": 0,
+  "plan": {
+    "summary": "只修复 Studio_Context_Observation：移除多余等待，在结束前释放人物锁，保留原有标记。",
+    "operations": [
+      {
+        "tool": "content.batch",
+        "target": "project",
+        "args_json": "{\"operations\":[{\"action\":\"put\",\"table\":\"scripts\",\"id\":\"Studio_Context_Observation\",\"value\":{\"runnable\":true,\"gap\":null,\"stmts\":{\"Studio_Context_Observation\":[[\"lockall\",[]],[\"setflag\",[\"FLAG_STUDIO_OBSERVED\"]],[\"releaseall\",[]],[\"end\",[]]]}}}]}"
+      }
+    ],
+    "notes": [
+      "观测与项目、表单均匹配。第60帧 moving=0，无对话、菜单或战斗，但 script_locked=true、delay=5940、finished=false；历史脚本的 delay 6000 正在持锁等待，且结束前缺少 releaseall。",
+      "保留 setflag FLAG_STUDIO_OBSERVED、runnable 和 gap；仅追加当前脚本的 put，不重复已有 create，不把观测状态写入存档。",
+      "已将现有草稿与本次修改合并进行只读共享 preview 校验，通过；未保存、构建或试玩修改后的脚本。"
+    ]
+  },
+  "proposal": {
+    "summary": "只修复 Studio_Context_Observation：移除多余等待，在结束前释放人物锁，保留原有标记。",
+    "drafts": [
+      {
+        "table": "project",
+        "id": "content",
+        "value": {
+          "operations": [
+            {
+              "action": "create",
+              "table": "scripts",
+              "id": "Studio_Context_Observation",
+              "value": {
+                "runnable": true,
+                "gap": null,
+                "stmts": {
+                  "Studio_Context_Observation": [
+                    [
+                      "lockall",
+                      []
+                    ],
+                    [
+                      "setflag",
+                      [
+                        "FLAG_STUDIO_OBSERVED"
+                      ]
+                    ],
+                    [
+                      "delay",
+                      [
+                        "6000"
+                      ]
+                    ],
+                    [
+                      "end",
+                      []
+                    ]
+                  ]
+                }
+              }
+            },
+            {
+              "action": "put",
+              "table": "scripts",
+              "id": "Studio_Context_Observation",
+              "value": {
+                "runnable": true,
+                "gap": null,
+                "stmts": {
+                  "Studio_Context_Observation": [
+                    [
+                      "lockall",
+                      []
+                    ],
+                    [
+                      "setflag",
+                      [
+                        "FLAG_STUDIO_OBSERVED"
+                      ]
+                    ],
+                    [
+                      "releaseall",
+                      []
+                    ],
+                    [
+                      "end",
+                      []
+                    ]
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "revision": "8481a742a66a9920d1dca7ec9a519a70d0992b1ad9a4ac5a468ad6339f7b6a3f",
+        "before": {
+          "operations": [
+            {
+              "action": "create",
+              "table": "scripts",
+              "id": "Studio_Context_Observation",
+              "value": {
+                "runnable": true,
+                "gap": null,
+                "stmts": {
+                  "Studio_Context_Observation": [
+                    [
+                      "lockall",
+                      []
+                    ],
+                    [
+                      "setflag",
+                      [
+                        "FLAG_STUDIO_OBSERVED"
+                      ]
+                    ],
+                    [
+                      "delay",
+                      [
+                        "6000"
+                      ]
+                    ],
+                    [
+                      "end",
+                      []
+                    ]
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "changes": [
+          {
+            "action": "create",
+            "table": "scripts",
+            "id": "Studio_Context_Observation"
+          },
+          {
+            "action": "put",
+            "table": "scripts",
+            "id": "Studio_Context_Observation"
+          }
+        ]
+      }
+    ],
+    "images": [],
+    "notes": [
+      "观测与项目、表单均匹配。第60帧 moving=0，无对话、菜单或战斗，但 script_locked=true、delay=5940、finished=false；历史脚本的 delay 6000 正在持锁等待，且结束前缺少 releaseall。",
+      "保留 setflag FLAG_STUDIO_OBSERVED、runnable 和 gap；仅追加当前脚本的 put，不重复已有 create，不把观测状态写入存档。",
+      "已将现有草稿与本次修改合并进行只读共享 preview 校验，通过；未保存、构建或试玩修改后的脚本。"
+    ]
+  }
+}

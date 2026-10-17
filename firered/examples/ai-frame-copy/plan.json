@@ -1,0 +1,14 @@
+{
+  "summary": "将精灵 subject 的帧 0 完整复制到帧 2，修复顶部裁切，不镜像。",
+  "operations": [
+    {
+      "tool": "assets.frame.copy",
+      "target": "studio-visual-review",
+      "args_json": "{\"item\":\"subject\",\"source_frame\":0,\"target_frame\":2,\"flip_x\":false,\"flip_y\":false}"
+    }
+  ],
+  "notes": [
+    "仅替换帧 2；帧 0、1、调色板、尺寸、FPS 和其他属性保持不变。",
+    "这是可审阅提案，未保存或构建；应用时使用当前未保存上下文和共享预览校验。"
+  ]
+}

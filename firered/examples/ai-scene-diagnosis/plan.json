@@ -1,0 +1,15 @@
+{
+  "summary": "只修复 Studio_Context_Observation：移除多余等待，在结束前释放人物锁，保留原有标记。",
+  "operations": [
+    {
+      "tool": "content.batch",
+      "target": "project",
+      "args_json": "{\"operations\":[{\"action\":\"put\",\"table\":\"scripts\",\"id\":\"Studio_Context_Observation\",\"value\":{\"runnable\":true,\"gap\":null,\"stmts\":{\"Studio_Context_Observation\":[[\"lockall\",[]],[\"setflag\",[\"FLAG_STUDIO_OBSERVED\"]],[\"releaseall\",[]],[\"end\",[]]]}}}]}"
+    }
+  ],
+  "notes": [
+    "观测与项目、表单均匹配。第60帧 moving=0，无对话、菜单或战斗，但 script_locked=true、delay=5940、finished=false；历史脚本的 delay 6000 正在持锁等待，且结束前缺少 releaseall。",
+    "保留 setflag FLAG_STUDIO_OBSERVED、runnable 和 gap；仅追加当前脚本的 put，不重复已有 create，不把观测状态写入存档。",
+    "已将现有草稿与本次修改合并进行只读共享 preview 校验，通过；未保存、构建或试玩修改后的脚本。"
+  ]
+}

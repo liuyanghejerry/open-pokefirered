@@ -1,0 +1,10 @@
+{
+  "id": "0b03530c66814ea3b21cd049761b6b18",
+  "kind": "codex",
+  "title": "创建可审阅的招式回忆师NPC样例，不保存。读取当前schema及服务契约和TwoIsland_House_EventScript_MoveManiac作为行为参考。在PalletTown(8,8)放置面向下的OBJ_EVENT_GFX_FA",
+  "running": true,
+  "cancelled": false,
+  "phase": "准备中",
+  "created": 1791923944,
+  "error": null
+}

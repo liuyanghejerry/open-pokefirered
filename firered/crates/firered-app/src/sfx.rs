@@ -176,14 +176,14 @@ impl SfxRequest {
 
 /// One sound event: which id fired, on which frame, and how the ROM's gates
 /// treated it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SfxEvent {
     /// The frame `update` was on when it fired (0 = before the first frame).
     pub frame: u32,
     /// The decomp id (include/constants/songs.h).
     pub id: u16,
     /// That id's constant name (`SE_SELECT`), from `firered_data::sfx`.
-    pub name: &'static str,
+    pub name: std::borrow::Cow<'static,str>,
     /// The pan the call passed (0 = centred; the plain `PlaySE` leaves it 0).
     pub pan: i8,
     /// The song's own `VOL` scale (`midi.cfg -V`, 0..127).
@@ -242,6 +242,16 @@ struct PlayerSlot {
 /// state, and the events fired so far.
 #[derive(Debug, Default)]
 pub struct SfxBus {
+    #[cfg(all(target_arch="wasm32",feature="web-audio"))]
+    preview_buffers:std::collections::HashSet<String>,
+    preview_cries:std::sync::Arc<firered_data::studio_audio::PreviewCries>,
+    preview_sounds:std::sync::Arc<firered_data::studio_audio::PreviewSounds>,
+    preview_music:std::sync::Arc<firered_data::studio_audio::PreviewMusicCatalog>,
+    #[cfg(all(target_arch="wasm32",feature="web-audio"))]
+    preview_sound_buffers:std::collections::HashSet<String>,
+    #[cfg(all(target_arch="wasm32",feature="web-audio"))]
+    preview_music_buffers:std::collections::HashSet<String>,
+    cry_sources:std::sync::Arc<std::collections::BTreeMap<String,String>>,
     frame: u32,
     total: u32,
     recent: VecDeque<SfxEvent>,
@@ -343,6 +353,24 @@ impl SfxBus {
             .max()
     }
 
+    pub fn set_preview_sounds(&mut self,sounds:std::sync::Arc<firered_data::studio_audio::PreviewSounds>){
+        if std::sync::Arc::ptr_eq(&self.preview_sounds,&sounds){return;}
+        #[cfg(all(target_arch="wasm32",feature="web-audio"))]
+        for key in self.preview_sound_buffers.drain(){crate::web_audio::release_buffer(&key);}
+        self.preview_sounds=sounds;
+    }
+    pub fn set_preview_music(&mut self,music:std::sync::Arc<firered_data::studio_audio::PreviewMusicCatalog>){
+        if std::sync::Arc::ptr_eq(&self.preview_music,&music){return;}
+        #[cfg(all(target_arch="wasm32",feature="web-audio"))]
+        for key in self.preview_music_buffers.drain(){crate::web_audio::release_buffer(&key);}
+        self.preview_music=music;
+    }
+    pub fn is_music(&self,name:&str)->bool{self.preview_music.get(name).is_some()||sfx::id_of(name).is_some_and(|id|id==sfx::MUS_NONE||id==sfx::MUS_DUMMY||sfx::music_for(id).is_some())}
+    pub fn music_id(&self,name:&str)->Option<u16>{self.preview_music.get(name).map(|m|m.id).or_else(||sfx::id_of(name))}
+
+    pub fn sound_id(&self,name:&str)->Option<u16>{self.preview_sounds.get(name).map(|s|s.id).or_else(||sfx::id_of(name))}
+    pub fn is_sound_effect(&self,name:&str)->bool{self.preview_sounds.get(name).is_some()||sfx::lookup_name(name).is_some_and(|s|sfx::is_se(s.id))}
+
     /// `PlaySE(id)`: record the request against the current frame.
     pub fn play(&mut self, id: u16) -> SfxEvent {
         self.request(SfxRequest::se(id))
@@ -365,6 +393,8 @@ impl SfxBus {
     /// its player is free again. Logged even when nothing was playing — the
     /// ROM's call happens either way (`started` says whether it cut a voice).
     pub fn stop_se(&mut self, id: u16) -> SfxEvent {
+        #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
+        crate::web_audio::stop(id);
         let song = sfx::lookup(id);
         let player = song.map(|s| s.player as usize).unwrap_or(1).min(NUM_PLAYERS - 1);
         let was_playing = self.players[player].current.map(|(cur, _)| cur) == Some(id);
@@ -381,7 +411,7 @@ impl SfxBus {
         let event = SfxEvent {
             frame: self.frame,
             id,
-            name: sfx::name_of(id),
+            name: sfx::name_of(id).into(),
             pan: 0,
             volume: song.map(|s| s.volume).unwrap_or(0),
             source: SfxSource::LoopSeStop,
@@ -389,7 +419,7 @@ impl SfxBus {
             cry_mode: None,
         };
         self.total = self.total.wrapping_add(1);
-        self.recent.push_back(event);
+        self.recent.push_back(event.clone());
         while self.recent.len() > RECENT_CAP {
             self.recent.pop_front();
         }
@@ -467,18 +497,20 @@ impl SfxBus {
     /// song keeps its slot either way (`m4aMPlayStop` stops the player, it
     /// does not clear what it was playing).
     fn log_bgm_control(&mut self, source: SfxSource, id: u16) -> SfxEvent {
+        #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
+        crate::web_audio::pause(source == SfxSource::BgmPause);
         let event = SfxEvent {
             frame: self.frame,
             id,
-            name: sfx::name_of(id),
+            name: self.preview_music.get_by_id(id).map(|m|std::borrow::Cow::Owned(m.name.clone())).unwrap_or_else(||sfx::name_of(id).into()),
             pan: 0,
-            volume: sfx::lookup(id).map(|s| s.volume).unwrap_or(0),
+            volume: self.preview_music.get_by_id(id).map(|m|m.volume).or_else(||sfx::lookup(id).map(|s|s.volume)).unwrap_or(0),
             source,
             started: source == SfxSource::BgmResume,
             cry_mode: None,
         };
         self.total = self.total.wrapping_add(1);
-        self.recent.push_back(event);
+        self.recent.push_back(event.clone());
         if self.recent.len() > RECENT_CAP {
             self.recent.pop_front();
         }
@@ -526,6 +558,8 @@ impl SfxBus {
     /// calls (M511's schema). The call site is the same in both builds (the
     /// default one just has no backend to forward to).
     pub fn fade_music(&mut self, speed: u8, up: bool) {
+        #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
+        crate::web_audio::fade(speed, up);
         #[cfg(feature = "audio")]
         if let Some(audio) = &self.audio {
             audio.fade_music(speed, up);
@@ -558,10 +592,14 @@ impl SfxBus {
         if req.source == SfxSource::LoopSeStop {
             return self.stop_se(req.id);
         }
+        let catalog=self.preview_sounds.clone();
+        let preview=catalog.get_by_id(req.id);
+        let music_catalog=self.preview_music.clone();
+        let music=music_catalog.get_by_id(req.id);
         let song = sfx::lookup(req.id);
-        let player = song.map(|s| s.player as usize).unwrap_or(1).min(NUM_PLAYERS - 1);
-        let priority = song.map(|s| s.priority).unwrap_or(0);
-        let volume = song.map(|s| s.volume).unwrap_or(0);
+        let player = music.map(|_|0).or_else(||song.map(|s|s.player as usize)).unwrap_or(1).min(NUM_PLAYERS - 1);
+        let priority = music.map(|_|5).or_else(||preview.map(|_|5)).or_else(||song.map(|s|s.priority)).unwrap_or(0);
+        let volume = music.map(|m|m.volume).or_else(||preview.map(|_|127)).or_else(||song.map(|s|s.volume)).unwrap_or(0);
         // A fanfare holds its player for `sFanfares`' own frame count
         // (src/sound.c:49-64); everything else for its sequence's length.
         let hold = if req.source == SfxSource::PlayFanfare {
@@ -569,13 +607,15 @@ impl SfxBus {
                 .iter()
                 .find(|f| f.song_id == req.id)
                 .map(|f| f.frames as u32)
-                .unwrap_or(song.map(|s| s.frames).unwrap_or(0))
+                .unwrap_or(music.map(|m|(u64::from(m.frames)*60).div_ceil(u64::from(m.rate)) as u32).or_else(||preview.map(|s|s.ticks)).or_else(||song.map(|s|s.frames)).unwrap_or(0))
         } else {
-            song.map(|s| s.frames).unwrap_or(0)
+            music.map(|m|(u64::from(m.frames)*60).div_ceil(u64::from(m.rate)) as u32).or_else(||preview.map(|s|s.ticks)).or_else(||song.map(|s|s.frames)).unwrap_or(0)
         };
         let pan = req.pan.unwrap_or(0);
         let started = self.gate(player, priority);
         if started {
+            #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
+            if let Some(track)=music {let retain=self.preview_music_buffers.insert(track.cache_key.clone());crate::web_audio::preview_music(track,retain);}else if let Some(sound)=preview {let retain=self.preview_sound_buffers.insert(sound.cache_key.clone());crate::web_audio::preview_sound(sound,volume,pan,retain);}else{crate::web_audio::play(req.id, req.source, volume, pan);}
             let slot = &mut self.players[player];
             slot.current = Some((req.id, priority));
             slot.free_at = self.frame.saturating_add(hold);
@@ -587,7 +627,7 @@ impl SfxBus {
             // replacing whatever was playing (`MPlayStart`).
             #[cfg(feature = "audio")]
             if let Some(audio) = &self.audio {
-                match req.source {
+                if let Some(track)=music{audio.play_preview_music(track);}else if let Some(sound)=preview{audio.play_preview_sound(sound,volume,pan);}else{match req.source {
                     SfxSource::PlayBgm if audio.play_music_id(req.id) => {}
                     // A looping cue rewinds on the device until it is stopped
                     // (`m4aSongNumStop`), the one-shot path ends on its own.
@@ -597,13 +637,13 @@ impl SfxBus {
                     _ => {
                         audio.play_id(req.id, volume, pan);
                     }
-                }
+                }}
             }
         }
         let event = SfxEvent {
             frame: self.frame,
             id: req.id,
-            name: sfx::name_of(req.id),
+            name: music.map(|m|std::borrow::Cow::Owned(m.name.clone())).or_else(||preview.map(|s|std::borrow::Cow::Owned(s.name.clone()))).unwrap_or_else(||sfx::name_of(req.id).into()),
             pan,
             volume,
             source: req.source,
@@ -611,7 +651,7 @@ impl SfxBus {
             cry_mode: None,
         };
         self.total = self.total.wrapping_add(1);
-        self.recent.push_back(event);
+        self.recent.push_back(event.clone());
         while self.recent.len() > RECENT_CAP {
             self.recent.pop_front();
         }
@@ -623,15 +663,20 @@ impl SfxBus {
     fn log_cry(&mut self, req: SfxRequest) -> SfxEvent {
         let mode = req.cry_mode.unwrap_or(firered_data::cries::CryMode::Normal);
         let params = mode.params();
+        #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
+        if let Some(clip)=self.preview_cries.clip_by_id(req.id){
+            let retain=clip.cache_key.is_some_and(|key|self.preview_buffers.insert(key.to_string()));
+            crate::web_audio::cry_view(clip,mode,req.pan.unwrap_or(0),retain);
+        }
         let pan = req.pan.unwrap_or(0);
         #[cfg(feature = "audio")]
         if let Some(audio) = &self.audio {
-            audio.play_cry_id(req.id, mode, pan);
+            if let Some(clip)=self.preview_cries.clip_by_id(req.id){audio.play_cry_view(clip,mode,pan);}
         }
         let event = SfxEvent {
             frame: self.frame,
             id: req.id,
-            name: firered_data::cries::species_of_id(req.id).unwrap_or("UNKNOWN_SPECIES"),
+            name: self.preview_cries.get_by_id(req.id).map(|c|std::borrow::Cow::Owned(c.view().species.to_string())).unwrap_or_else(||firered_data::cries::species_of_id(req.id).unwrap_or("UNKNOWN_SPECIES").into()),
             pan,
             volume: params.volume,
             source: SfxSource::Cry,
@@ -644,12 +689,12 @@ impl SfxBus {
         // `IsCryFinished` (src/scrcmd.c:2097-2101) reads the cry's own length:
         // the rendered cry's *seconds* (the asset's `frames` is its sample
         // count, not a 60 fps clock) at the GBA's 60 fps (M585).
-        let cry_frames = firered_data::cries::cry_of_id(req.id)
+        let cry_frames = self.preview_cries.clip_by_id(req.id)
             .map(|c| (c.seconds() * 60.0).round() as u32)
             .unwrap_or(DEFAULT_CRY_FRAMES);
         self.cry_free_at = self.frame.saturating_add(cry_frames);
         self.total = self.total.wrapping_add(1);
-        self.recent.push_back(event);
+        self.recent.push_back(event.clone());
         while self.recent.len() > RECENT_CAP {
             self.recent.pop_front();
         }
@@ -658,11 +703,20 @@ impl SfxBus {
 
     /// `PlayCry_Normal` / `PlayCry_ByMode` (src/sound.c:319-338): the call
     /// sites pass a species *name*, the bus wants `SpeciesToCryId`.
+    pub fn set_preview_cries(&mut self,cries:std::sync::Arc<firered_data::studio_audio::PreviewCries>){
+        if std::sync::Arc::ptr_eq(&self.preview_cries,&cries){return;}
+        #[cfg(all(target_arch="wasm32",feature="web-audio"))]
+        for key in self.preview_buffers.drain(){crate::web_audio::release_buffer(&key);}
+        self.preview_cries=cries;
+    }
+    pub fn set_cry_sources(&mut self,sources:std::sync::Arc<std::collections::BTreeMap<String,String>>){self.cry_sources=sources;}
+
     pub fn cry(&mut self, species: &str, mode: firered_data::cries::CryMode, pan: i8) -> SfxEvent {
+        let species=self.cry_sources.get(species).map(String::as_str).unwrap_or(species);
         // A species outside the rendered table has no cry slot at all: the
         // event still logs (the call happened) but with `NO_CRY` rather than
         // a real id, so nothing plays and nothing is mislabelled.
-        let id = firered_data::cries::cry(species)
+        let id = self.preview_cries.clip(species)
             .map(|c| c.cry_id)
             .unwrap_or(NO_CRY);
         self.request(SfxRequest::cry(id, mode, pan))
@@ -698,32 +752,28 @@ impl SfxBus {
 
     /// The most recent event, if the window is not empty.
     pub fn last(&self) -> Option<SfxEvent> {
-        self.recent.back().copied()
+        self.recent.back().cloned()
     }
 
     /// Every still-remembered event that fired on `frame` (oldest first).
     pub fn fired_on(&self, frame: u32) -> Vec<SfxEvent> {
-        self.recent.iter().copied().filter(|e| e.frame == frame).collect()
+        self.recent.iter().cloned().filter(|e| e.frame == frame).collect()
     }
 
     /// The names fired on `frame` — the test-facing form of [`Self::fired_on`]
     /// (dropped requests included; use [`Self::started_on`] to skip them).
-    pub fn names_on(&self, frame: u32) -> Vec<&'static str> {
-        self.fired_on(frame).into_iter().map(|e| e.name).collect()
+    pub fn names_on(&self, frame: u32) -> Vec<&str> {
+        self.recent.iter().filter(|e|e.frame==frame).map(|e|e.name.as_ref()).collect()
     }
 
     /// The names that actually started on `frame`.
-    pub fn started_on(&self, frame: u32) -> Vec<&'static str> {
-        self.fired_on(frame)
-            .into_iter()
-            .filter(|e| e.started)
-            .map(|e| e.name)
-            .collect()
+    pub fn started_on(&self, frame:u32)->Vec<&str>{
+        self.recent.iter().filter(|e|e.frame==frame&&e.started).map(|e|e.name.as_ref()).collect()
     }
 
     /// The most recent event from `source`, if the window still holds one.
     pub fn last_from(&self, source: SfxSource) -> Option<SfxEvent> {
-        self.recent.iter().rev().copied().find(|e| e.source == source)
+        self.recent.iter().rev().cloned().find(|e| e.source == source)
     }
 
     /// Forget the window (the counter, `total` and the players survive).
@@ -743,6 +793,54 @@ mod tests {
     use super::*;
 
     #[test]
+    fn owned_music_keeps_player_identity_pause_and_isolation(){
+        use std::sync::Arc;
+        let catalog=Arc::new(firered_data::studio_audio::PreviewMusicCatalog::from_json(&serde_json::json!({"AUDIO_BUS_THEME":{"name":"Theme","kind":"bgm","rate":8000,"channels":2,"volume":63,"loop_start":4000,"loop_end":8000,"samples":vec![100;16000]}}).to_string()).unwrap());
+        let weak=Arc::downgrade(&catalog);let mut bus=SfxBus::new();bus.set_preview_music(catalog);let id=bus.music_id("AUDIO_BUS_THEME").unwrap();let event=bus.bgm(id).unwrap();assert!(event.started);assert_eq!(event.name,"AUDIO_BUS_THEME");assert_eq!(event.volume,63);assert_eq!(bus.current_bgm(),Some(id));assert_eq!(bus.player_state(0).unwrap().0,id);assert!(bus.se_busy_until().is_none());
+        let pause=bus.pause_bgm().unwrap();assert_eq!(pause.name,event.name);assert_eq!(pause.volume,63);assert!(bus.music_paused());assert_eq!(bus.resume_bgm().unwrap().name,event.name);assert!(!bus.music_paused());
+        assert!(SfxBus::new().music_id("AUDIO_BUS_THEME").is_none());assert!(firered_data::sfx::lookup(id).is_none());bus.set_preview_music(Default::default());assert!(weak.upgrade().is_none());
+    }
+    #[test]
+    fn owned_sound_uses_se_player_duration_and_instance_directory(){
+        use std::sync::Arc;
+        let make=|frames|Arc::new(firered_data::studio_audio::PreviewSounds::from_json(&serde_json::json!({"AUDIO_BUS_EFFECT":{"name":"Effect","kind":"sfx","rate":8000,"samples":vec![100;frames]}}).to_string()).unwrap());
+        let sounds=make(4000);let weak=Arc::downgrade(&sounds);let mut bus=SfxBus::new();bus.set_preview_sounds(sounds);let id=bus.sound_id("AUDIO_BUS_EFFECT").unwrap();
+        bus.frame_tick();let e=bus.play(id);assert!(e.started);assert_eq!(e.name,"AUDIO_BUS_EFFECT");assert_eq!(e.volume,127);assert_eq!(bus.se_busy_until(),Some(31));assert_eq!(bus.cry_busy_until(),None);
+        let mut other=SfxBus::new();other.set_preview_sounds(make(8000));other.play(other.sound_id("AUDIO_BUS_EFFECT").unwrap());assert_eq!(other.se_busy_until(),Some(60));assert_eq!(bus.se_busy_until(),Some(31));
+        for _ in 0..30{bus.frame_tick();}assert_eq!(bus.se_busy_until(),None);
+        bus.set_preview_sounds(Default::default());assert!(weak.upgrade().is_none());assert!(bus.sound_id("AUDIO_BUS_EFFECT").is_none());assert_eq!(e.name,"AUDIO_BUS_EFFECT");assert!(firered_data::sfx::lookup(id).is_none());
+    }
+    #[test]
+    fn owned_pcm_cry_events_keep_names_timing_and_release_catalogs(){
+        use std::sync::Arc;use firered_data::cries::CryMode;
+        let make=|frames|Arc::new(firered_data::studio_audio::PreviewCries::from_json(&serde_json::json!({"AUDIO_BUS_DRAFT":{"name":"Draft","kind":"cry","rate":8000,"samples":vec![100;frames]}}).to_string()).unwrap());
+        let catalog=make(4000);let id=catalog.clip("AUDIO_BUS_DRAFT").unwrap().cry_id;let weak=Arc::downgrade(&catalog);
+        let mut a=SfxBus::new();a.set_preview_cries(catalog);a.set_cry_sources(Arc::new(std::collections::BTreeMap::from([("CHARMANDER".into(),"AUDIO_BUS_DRAFT".into())])));
+        a.frame_tick();let event=a.cry("CHARMANDER",CryMode::Weak,-25);
+        assert_eq!(event.id,id);assert_eq!(event.name,"AUDIO_BUS_DRAFT");assert_eq!(event.pan,-25);assert_eq!(event.cry_mode,Some("weak"));assert_eq!(a.cry_busy_until(),Some(31));
+        let mut b=SfxBus::new();b.set_preview_cries(make(8000));let other=b.cry("AUDIO_BUS_DRAFT",CryMode::Faint,25);
+        assert_eq!(event.id,other.id);assert_eq!(b.cry_busy_until(),Some(60));assert_eq!(a.cry_busy_until(),Some(31));
+        a.set_preview_cries(Default::default());assert!(weak.upgrade().is_none());
+        assert_eq!(a.last().unwrap().name,"AUDIO_BUS_DRAFT");assert_eq!(event.json()["name"],"AUDIO_BUS_DRAFT");
+        assert!(firered_data::cries::cry_of_id(id).is_none());
+    }
+    #[test]
+    fn owned_cry_sources_keep_modes_pan_and_independent_lifetimes() {
+        use std::sync::Arc;
+        use firered_data::cries::CryMode;
+        let sources=Arc::new(std::collections::BTreeMap::from([("STUDIO_CRY_ALIAS".into(),"WEEZING".into())]));
+        let weak=Arc::downgrade(&sources);
+        let mut draft=SfxBus::new();draft.set_cry_sources(sources);
+        for mode in [CryMode::Normal,CryMode::Weak,CryMode::Faint]{
+            let mut native=SfxBus::new();let a=draft.cry("STUDIO_CRY_ALIAS",mode,-25);let b=native.cry("WEEZING",mode,-25);
+            assert_eq!(a.id,b.id);assert_eq!(a.pan,b.pan);assert_eq!(a.cry_mode,b.cry_mode);assert_eq!(draft.cry_busy_until(),native.cry_busy_until());
+        }
+        let mut other=SfxBus::new();assert_eq!(other.cry("STUDIO_CRY_ALIAS",CryMode::Normal,0).id,NO_CRY);
+        draft.set_cry_sources(Default::default());assert!(weak.upgrade().is_none());
+        assert_eq!(draft.cry("STUDIO_CRY_ALIAS",CryMode::Normal,0).id,NO_CRY);
+    }
+
+    #[test]
     fn play_stamps_the_current_frame_and_names_the_id() {
         let mut bus = SfxBus::new();
         assert_eq!(bus.frame(), 0, "no frames played yet");
@@ -754,7 +852,7 @@ mod tests {
         bus.play(sfx::SE_BAG_CURSOR);
         assert_eq!(bus.frame(), 2);
         let e = bus.last().unwrap();
-        assert_eq!((e.frame, e.id, e.name), (2, 245, "SE_BAG_CURSOR"));
+        assert_eq!((e.frame, e.id, e.name.as_ref()), (2, 245, "SE_BAG_CURSOR"));
         assert!(e.started, "SE2 is free");
         assert_eq!(e.source, SfxSource::PlaySe);
         assert_eq!(e.pan, 0);
@@ -1177,4 +1275,9 @@ mod tests {
         bus.fade_music(4, true);
         assert_eq!(bus.total(), before, "a fade adds no events");
     }
+}
+
+#[cfg(all(target_arch="wasm32",feature="web-audio"))]
+impl Drop for SfxBus {
+    fn drop(&mut self){for key in self.preview_buffers.drain().chain(self.preview_sound_buffers.drain()).chain(self.preview_music_buffers.drain()){crate::web_audio::release_buffer(&key);}}
 }

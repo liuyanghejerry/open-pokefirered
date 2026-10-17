@@ -1,0 +1,20 @@
+{
+  "job_id": "f4c9d2796f0741848f66b291ada96013",
+  "original_status": "model exit 0; proposal rejected by premature saved-only reference validation",
+  "revalidation": "exact model proposal accepted after project patch reference validation was deferred to final projected transaction",
+  "composition": "playable plan contains the exact final 19 content operations from shared preview of original plan plus context; no model operations manually rewritten",
+  "sha256": {
+    "studio-spring-content-ai-plan.json": "c51072a8d93195bbc8868e2b384442bc3ed4444f8269896081fc66370b5980ec",
+    "studio-spring-content-ai-context.json": "7a0546da1f42c29544e3aa8e0438dec20701c55dbafefb67496f7b0b8c6f84e2",
+    "studio-spring-content-playable-plan.json": "03cbf682bc338c1e3a201ddccb955cadad94f450f5e1c0e63ea4f077267afd43",
+    "studio-spring-content-scenario.json": "22a12dc541a3135bc4ad26c1e0c0c91e295e8d8384c690a9d60797887343ee6f"
+  },
+  "draft_art_id": "4c649735560e41f99fa8e0398680f74d",
+  "limitations": [
+    "Species artwork and cry reuse PIDGEY; tonic icon reuses POTION.",
+    "Gardener three-direction ImageGen source is an unbound draft, not final pixel art.",
+    "Internal species identifier currently overflows battle healthbox; player-facing display name is next.",
+    "Scenario proves enemy species/moves loaded, reward persistence and task; does not prove tonic use or enemy move execution.",
+    "Original failed task remains failed; revalidation and browser replay do not change its historical state."
+  ]
+}

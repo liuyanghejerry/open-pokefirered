@@ -1,0 +1,326 @@
+{
+  "frame": 400,
+  "playing": false,
+  "state": {
+    "bag": {},
+    "battle": null,
+    "camera_locked": false,
+    "choices": null,
+    "dialogue": false,
+    "diploma_open": false,
+    "finished": true,
+    "frame": 400,
+    "interface": null,
+    "map": "FourIsland_IcefallCave_B1F",
+    "menu": null,
+    "money": 3000,
+    "moving": 0,
+    "notice": null,
+    "outcome": 0,
+    "party": [],
+    "player": [
+      128,
+      48
+    ],
+    "rematch_ready": [],
+    "script": null,
+    "script_locked": false,
+    "source": "draft",
+    "trainer_progress": {},
+    "watch": {
+      "FLAG_TEMP_1": false,
+      "VAR_TEMP_1": 0
+    }
+  },
+  "error": null,
+  "inputs": [
+    {
+      "frame": 20,
+      "button": "Up"
+    },
+    {
+      "frame": 21,
+      "button": "Up"
+    },
+    {
+      "frame": 22,
+      "button": "Up"
+    },
+    {
+      "frame": 23,
+      "button": "Up"
+    },
+    {
+      "frame": 24,
+      "button": "Up"
+    },
+    {
+      "frame": 25,
+      "button": "Up"
+    },
+    {
+      "frame": 26,
+      "button": "Up"
+    },
+    {
+      "frame": 27,
+      "button": "Up"
+    },
+    {
+      "frame": 28,
+      "button": "Up"
+    },
+    {
+      "frame": 29,
+      "button": "Up"
+    },
+    {
+      "frame": 30,
+      "button": "Up"
+    },
+    {
+      "frame": 31,
+      "button": "Up"
+    },
+    {
+      "frame": 32,
+      "button": "Up"
+    },
+    {
+      "frame": 33,
+      "button": "Up"
+    },
+    {
+      "frame": 34,
+      "button": "Up"
+    },
+    {
+      "frame": 35,
+      "button": "Up"
+    },
+    {
+      "frame": 36,
+      "button": "Up"
+    },
+    {
+      "frame": 37,
+      "button": "Up"
+    },
+    {
+      "frame": 38,
+      "button": "Up"
+    },
+    {
+      "frame": 39,
+      "button": "Up"
+    },
+    {
+      "frame": 40,
+      "button": "Up"
+    },
+    {
+      "frame": 41,
+      "button": "Up"
+    },
+    {
+      "frame": 42,
+      "button": "Up"
+    },
+    {
+      "frame": 43,
+      "button": "Up"
+    },
+    {
+      "frame": 80,
+      "button": "Down"
+    },
+    {
+      "frame": 81,
+      "button": "Down"
+    },
+    {
+      "frame": 82,
+      "button": "Down"
+    },
+    {
+      "frame": 83,
+      "button": "Down"
+    },
+    {
+      "frame": 84,
+      "button": "Down"
+    },
+    {
+      "frame": 85,
+      "button": "Down"
+    },
+    {
+      "frame": 86,
+      "button": "Down"
+    },
+    {
+      "frame": 87,
+      "button": "Down"
+    },
+    {
+      "frame": 88,
+      "button": "Down"
+    },
+    {
+      "frame": 89,
+      "button": "Down"
+    },
+    {
+      "frame": 90,
+      "button": "Down"
+    },
+    {
+      "frame": 91,
+      "button": "Down"
+    },
+    {
+      "frame": 92,
+      "button": "Down"
+    },
+    {
+      "frame": 93,
+      "button": "Down"
+    },
+    {
+      "frame": 94,
+      "button": "Down"
+    },
+    {
+      "frame": 95,
+      "button": "Down"
+    },
+    {
+      "frame": 96,
+      "button": "Down"
+    },
+    {
+      "frame": 97,
+      "button": "Down"
+    },
+    {
+      "frame": 98,
+      "button": "Down"
+    },
+    {
+      "frame": 99,
+      "button": "Down"
+    },
+    {
+      "frame": 100,
+      "button": "Down"
+    },
+    {
+      "frame": 101,
+      "button": "Down"
+    },
+    {
+      "frame": 102,
+      "button": "Down"
+    },
+    {
+      "frame": 103,
+      "button": "Down"
+    },
+    {
+      "frame": 140,
+      "button": "Up"
+    },
+    {
+      "frame": 141,
+      "button": "Up"
+    },
+    {
+      "frame": 142,
+      "button": "Up"
+    },
+    {
+      "frame": 143,
+      "button": "Up"
+    },
+    {
+      "frame": 144,
+      "button": "Up"
+    },
+    {
+      "frame": 145,
+      "button": "Up"
+    },
+    {
+      "frame": 146,
+      "button": "Up"
+    },
+    {
+      "frame": 147,
+      "button": "Up"
+    },
+    {
+      "frame": 148,
+      "button": "Up"
+    },
+    {
+      "frame": 149,
+      "button": "Up"
+    },
+    {
+      "frame": 150,
+      "button": "Up"
+    },
+    {
+      "frame": 151,
+      "button": "Up"
+    },
+    {
+      "frame": 152,
+      "button": "Up"
+    },
+    {
+      "frame": 153,
+      "button": "Up"
+    },
+    {
+      "frame": 154,
+      "button": "Up"
+    },
+    {
+      "frame": 155,
+      "button": "Up"
+    },
+    {
+      "frame": 156,
+      "button": "Up"
+    },
+    {
+      "frame": 157,
+      "button": "Up"
+    },
+    {
+      "frame": 158,
+      "button": "Up"
+    },
+    {
+      "frame": 159,
+      "button": "Up"
+    },
+    {
+      "frame": 160,
+      "button": "Up"
+    },
+    {
+      "frame": 161,
+      "button": "Up"
+    },
+    {
+      "frame": 162,
+      "button": "Up"
+    },
+    {
+      "frame": 163,
+      "button": "Up"
+    }
+  ]
+}

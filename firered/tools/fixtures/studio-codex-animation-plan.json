@@ -1,0 +1,13 @@
+{
+  "summary": "创建双色光点素材和目标变色火花招式",
+  "operations": [
+    {
+      "tool": "content.batch",
+      "target": "project",
+      "args_json": "{\"operations\":[{\"action\":\"create\",\"table\":\"assets\",\"id\":\"studio-ai-palette-art\",\"value\":{\"version\":1,\"id\":\"studio-ai-palette-art\",\"name\":\"双色小光点\",\"palette\":[\"#000000\",\"#FFFF80\",\"#80FFFF\",\"#FFFFFF\",\"#FF8080\",\"#80FF80\",\"#8080FF\",\"#FF80FF\",\"#FFB040\",\"#C0C0C0\",\"#808080\",\"#404040\",\"#802020\",\"#208020\",\"#202080\",\"#804080\"],\"tiles\":[],\"metatiles\":[],\"prefabs\":[],\"sprites\":[{\"id\":\"spark\",\"name\":\"小光点\",\"width\":8,\"height\":8,\"frames\":[[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,2,2,2,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]],\"fps\":15}]}},{\"action\":\"create\",\"table\":\"moves\",\"id\":\"STUDIO_AI_COLOR_SPARK\",\"value\":{\"name\":\"STUDIO_AI_COLOR_SPARK\",\"power\":40,\"move_type\":\"TYPE_FIRE\",\"type_id\":10,\"accuracy\":100,\"pp\":25,\"effect\":\"EFFECT_BURN_HIT\",\"secondary_effect_chance\":10,\"priority\":0,\"protect_affected\":true,\"makes_contact\":false,\"target_user\":false,\"magic_coat\":false,\"snatch\":false,\"mirror_move\":true,\"kings_rock\":false,\"target\":0,\"animation_source\":\"EMBER\",\"animation_steps\":[{\"kind\":\"palette\",\"scope\":\"target\",\"color\":\"#ff0000\",\"start\":0,\"end\":16,\"delay\":0},{\"kind\":\"custom_particle\",\"asset\":\"studio-ai-palette-art\",\"sprite\":\"spark\",\"side\":\"target\",\"x\":0,\"y\":0,\"duration\":24,\"frame_ticks\":4},{\"kind\":\"delay\",\"frames\":12}]}}]}"
+    }
+  ],
+  "notes": [
+    "已通过正式 preview 工具的完整跨资源只读校验；未保存、构建或联网。"
+  ]
+}

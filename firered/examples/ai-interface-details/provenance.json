@@ -1,0 +1,5 @@
+{
+  "job_id": "605f5651774140ea968a2b0b1ed94f2a",
+  "exit_code": 0,
+  "notes": "Raw model plan. Runtime adds only explicit test NPC binding; no ImageGen."
+}

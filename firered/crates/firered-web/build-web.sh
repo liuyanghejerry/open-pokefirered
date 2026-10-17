@@ -53,6 +53,19 @@ wasm-bindgen \
   --no-typescript \
   --out-dir "$PKG_DIR" \
   "$WASM_BIN"
+# Keep raw WASM for Studio's direct init(), and publish lossless gzip for Pages.
+# An empty filename and zero mtime make the gzip header reproducible.
+python3 - "$PKG_DIR/${CRATE_LIB}_bg.wasm" <<'PY'
+import gzip
+from pathlib import Path
+import shutil
+import sys
+
+source = Path(sys.argv[1])
+with source.open("rb") as raw, source.with_suffix(".wasm.gz").open("wb") as output:
+    with gzip.GzipFile(filename="", mode="wb", fileobj=output, compresslevel=9, mtime=0) as compressed:
+        shutil.copyfileobj(raw, compressed)
+PY
 cp "$WEB_DIR/index.html" "$PKG_DIR/"
 echo "✓ wasm-bindgen done → web/pkg/"
 echo ""

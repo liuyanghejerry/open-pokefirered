@@ -1,0 +1,186 @@
+{
+  "prompt": "当前演出已经没有可见动作，但人物一直不能移动；这里不需要额外等待。请根据 scene_preview 的实际状态与历史脚本查明原因，只修复当前 Studio_Context_Observation 脚本，保留原有标记和其他数据。不要把观测状态写成存档，不要重复创建已有草稿，不要保存或运行任何写入命令。返回可应用的修改方案，并说明观测依据。",
+  "context": {
+    "scene_preview": {
+      "scope": "runtime_observation_only",
+      "frame": 60,
+      "playing": false,
+      "state": {
+        "bag": {},
+        "battle": null,
+        "camera_locked": false,
+        "dialogue": false,
+        "finished": false,
+        "frame": 60,
+        "interface": null,
+        "map": "PalletTown",
+        "menu": null,
+        "moving": 0,
+        "outcome": 0,
+        "party": [],
+        "player": [
+          128,
+          128
+        ],
+        "script": {
+          "delay": 5940,
+          "entry": "__STUDIO_SCENE_DRAFT__",
+          "stack": [
+            [
+              "[\"Studio_Context_Observation\",\"Studio_Context_Observation\"]",
+              3
+            ]
+          ],
+          "waiting": false
+        },
+        "script_locked": true,
+        "source": "draft",
+        "watch": {
+          "FLAG_STUDIO_OBSERVED": true
+        }
+      },
+      "error": null,
+      "inputs": [],
+      "source": {
+        "kind": "draft",
+        "revision": "8481a742a66a9920d1dca7ec9a519a70d0992b1ad9a4ac5a468ad6339f7b6a3f",
+        "initial": {
+          "map": "PalletTown",
+          "script": "Studio_Context_Observation",
+          "x": 8,
+          "y": 8,
+          "owner": null,
+          "flags": {},
+          "variables": {}
+        },
+        "form": {
+          "id": "Studio_Context_Observation",
+          "value": {
+            "runnable": true,
+            "gap": null,
+            "stmts": {
+              "Studio_Context_Observation": [
+                [
+                  "lockall",
+                  []
+                ],
+                [
+                  "setflag",
+                  [
+                    "FLAG_STUDIO_OBSERVED"
+                  ]
+                ],
+                [
+                  "delay",
+                  [
+                    "6000"
+                  ]
+                ],
+                [
+                  "end",
+                  []
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "project_matches": true,
+      "form_matches": true
+    },
+    "editing": {
+      "scope": "selection_only",
+      "table": "scripts",
+      "id": "Studio_Context_Observation",
+      "action": "put",
+      "path": null,
+      "form_values_included": false
+    },
+    "table": "project",
+    "id": "content",
+    "value": {
+      "operations": [
+        {
+          "action": "create",
+          "table": "scripts",
+          "id": "Studio_Context_Observation",
+          "value": {
+            "runnable": true,
+            "gap": null,
+            "stmts": {
+              "Studio_Context_Observation": [
+                [
+                  "lockall",
+                  []
+                ],
+                [
+                  "setflag",
+                  [
+                    "FLAG_STUDIO_OBSERVED"
+                  ]
+                ],
+                [
+                  "delay",
+                  [
+                    "6000"
+                  ]
+                ],
+                [
+                  "end",
+                  []
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "revision": "8481a742a66a9920d1dca7ec9a519a70d0992b1ad9a4ac5a468ad6339f7b6a3f",
+    "drafts": [
+      {
+        "table": "project",
+        "id": "content",
+        "value": {
+          "operations": [
+            {
+              "action": "create",
+              "table": "scripts",
+              "id": "Studio_Context_Observation",
+              "value": {
+                "runnable": true,
+                "gap": null,
+                "stmts": {
+                  "Studio_Context_Observation": [
+                    [
+                      "lockall",
+                      []
+                    ],
+                    [
+                      "setflag",
+                      [
+                        "FLAG_STUDIO_OBSERVED"
+                      ]
+                    ],
+                    [
+                      "delay",
+                      [
+                        "6000"
+                      ]
+                    ],
+                    [
+                      "end",
+                      []
+                    ]
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "revision": "8481a742a66a9920d1dca7ec9a519a70d0992b1ad9a4ac5a468ad6339f7b6a3f"
+      }
+    ]
+  },
+  "history": [],
+  "request_id": "3089c80daff142269a7d5246bcc185c4"
+}

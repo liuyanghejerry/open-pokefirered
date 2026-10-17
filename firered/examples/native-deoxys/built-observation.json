@@ -1,0 +1,98 @@
+{
+  "frame": 1200,
+  "playing": false,
+  "state": {
+    "bag": {},
+    "battle": {
+      "enemy": "DEOXYS",
+      "enemy_ability": "PRESSURE",
+      "enemy_hp": 73,
+      "hp_display": {
+        "animation": false,
+        "animation_pending": false,
+        "attack": null,
+        "enemy_species": "DEOXYS",
+        "message": [
+          "Wild DEOXYS appeared!"
+        ],
+        "pending_strike": null,
+        "scroll": null,
+        "shown": [
+          78,
+          73
+        ],
+        "step": 0
+      },
+      "move_cursor": 0,
+      "moves": [
+        [
+          "THUNDER_SHOCK",
+          30
+        ]
+      ],
+      "phase": "intro",
+      "player": "PIKACHU",
+      "player_ability": "STATIC",
+      "player_hp": 78,
+      "trainer": "",
+      "trainer_id": null,
+      "weather": 0
+    },
+    "camera_locked": false,
+    "choices": null,
+    "dialogue": false,
+    "diploma_open": false,
+    "finished": false,
+    "frame": 1200,
+    "interface": null,
+    "map": "BirthIsland_Exterior",
+    "menu": null,
+    "money": 3000,
+    "moving": 0,
+    "notice": null,
+    "outcome": 0,
+    "party": [
+      {
+        "friendship": 70,
+        "held_item": null,
+        "hp": 78,
+        "is_egg": false,
+        "level": 40,
+        "max_hp": 78,
+        "modern_fateful_encounter": false,
+        "moves": [
+          [
+            "THUNDER_SHOCK",
+            30
+          ]
+        ],
+        "species": "PIKACHU"
+      }
+    ],
+    "player": [
+      240,
+      208
+    ],
+    "rematch_ready": [],
+    "script": {
+      "delay": 0,
+      "entry": "BirthIsland_Exterior_EventScript_Triangle",
+      "stack": [
+        [
+          "BirthIsland_Exterior_EventScript_Deoxys",
+          18
+        ]
+      ],
+      "waiting": true
+    },
+    "script_locked": true,
+    "source": "built",
+    "trainer_progress": {},
+    "watch": {
+      "VAR_DEOXYS_INTERACTION_NUM": 10,
+      "VAR_DEOXYS_INTERACTION_STEP_COUNTER": 0
+    }
+  },
+  "error": null,
+  "inputs": []
+}

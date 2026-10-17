@@ -1,0 +1,68 @@
+{
+  "operations": [
+    {
+      "action": "create",
+      "table": "scripts",
+      "id": "Studio_Context_Observation",
+      "value": {
+        "runnable": true,
+        "gap": null,
+        "stmts": {
+          "Studio_Context_Observation": [
+            [
+              "lockall",
+              []
+            ],
+            [
+              "setflag",
+              [
+                "FLAG_STUDIO_OBSERVED"
+              ]
+            ],
+            [
+              "delay",
+              [
+                "6000"
+              ]
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "action": "put",
+      "table": "scripts",
+      "id": "Studio_Context_Observation",
+      "value": {
+        "runnable": true,
+        "gap": null,
+        "stmts": {
+          "Studio_Context_Observation": [
+            [
+              "lockall",
+              []
+            ],
+            [
+              "setflag",
+              [
+                "FLAG_STUDIO_OBSERVED"
+              ]
+            ],
+            [
+              "releaseall",
+              []
+            ],
+            [
+              "end",
+              []
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

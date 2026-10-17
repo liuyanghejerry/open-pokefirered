@@ -1,0 +1,30 @@
+{
+  "aseprite": "Aseprite 1.3.18.6-dev",
+  "plugin_commit": "f51fe6908223ef9ac476de1568234c699594722d",
+  "runner": {
+    "asepriteVersion": "1.3.18.6-dev",
+    "features": [
+      "draw_batch",
+      "recolor",
+      "validate",
+      "tileset",
+      "reference",
+      "filmstrip"
+    ],
+    "protocol": 1,
+    "headless": true,
+    "extensionVersion": "0.8.0",
+    "type": "hello"
+  },
+  "source_pixel_match": true,
+  "roundtrip_pixel_match": true,
+  "nearest_neighbor_preview": true,
+  "layer_names": [
+    "Bottle silhouette and glass",
+    "Cork stopper",
+    "Paper label",
+    "Leaf emblem",
+    "Glass highlights"
+  ],
+  "visual_review": "Reviewed native 24x24 and 12x nearest-neighbor preview: bottle silhouette, leaf label and hard transparent edges."
+}

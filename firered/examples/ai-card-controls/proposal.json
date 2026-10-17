@@ -1,0 +1,1 @@
+{"summary": "正面姓名左移4像素，人物左移8像素并下移4像素，背面姓名右移4像素。", "operations": [{"tool": "ui.card.positions", "target": "trainer_card", "args_json": "{\"positions\":{\"front_name\":{\"x\":24,\"y\":37},\"front_portrait\":{\"x\":157,\"y\":48},\"back_name\":{\"x\":150,\"y\":19}}}"}], "notes": ["已通过当前未保存上下文的共享 preview 校验；未保存、未构建、未试玩。", "保留编号位置(148,18)、其余控件位置、图块布局和启用状态。"]}

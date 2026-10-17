@@ -1,0 +1,1752 @@
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/firered-data/src/studio_audio.rs:120:29
+    |
+120 | ...   let generation=NEXT.fetch_update(std::sync::atomic::Ordering::Relaxed,std::sync::atomic::Ordering::Relaxed,|n|n.checked_add(1...
+    |                           ^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+help: replace the use of the deprecated method
+    |
+120 -         let generation=NEXT.fetch_update(std::sync::atomic::Ordering::Relaxed,std::sync::atomic::Ordering::Relaxed,|n|n.checked_add(1)).map_err(|_|"叫声预览标识耗尽")?;
+120 +         let generation=NEXT.try_update(std::sync::atomic::Ordering::Relaxed,std::sync::atomic::Ordering::Relaxed,|n|n.checked_add(1)).map_err(|_|"叫声预览标识耗尽")?;
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/firered-data/src/studio_audio.rs:219:29
+    |
+219 | ...   let generation=NEXT.fetch_update(std::sync::atomic::Ordering::Relaxed,std::sync::atomic::Ordering::Relaxed,|n|n.checked_add(1...
+    |                           ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+219 -         let generation=NEXT.fetch_update(std::sync::atomic::Ordering::Relaxed,std::sync::atomic::Ordering::Relaxed,|n|n.checked_add(1)).map_err(|_|"音效预览标识耗尽")?;
+219 +         let generation=NEXT.try_update(std::sync::atomic::Ordering::Relaxed,std::sync::atomic::Ordering::Relaxed,|n|n.checked_add(1)).map_err(|_|"音效预览标识耗尽")?;
+    |
+
+warning: use of deprecated method `std::sync::atomic::Atomic::<u64>::fetch_update`: renamed to `try_update` for consistency
+   --> crates/firered-data/src/studio_audio.rs:279:29
+    |
+279 | ...   let generation=NEXT.fetch_update(std::sync::atomic::Ordering::Relaxed,std::sync::atomic::Ordering::Relaxed,|n|n.checked_add(1...
+    |                           ^^^^^^^^^^^^
+    |
+help: replace the use of the deprecated method
+    |
+279 -         let generation=NEXT.fetch_update(std::sync::atomic::Ordering::Relaxed,std::sync::atomic::Ordering::Relaxed,|n|n.checked_add(1)).map_err(|_|"音乐预览标识耗尽")?;
+279 +         let generation=NEXT.try_update(std::sync::atomic::Ordering::Relaxed,std::sync::atomic::Ordering::Relaxed,|n|n.checked_add(1)).map_err(|_|"音乐预览标识耗尽")?;
+    |
+
+warning: function `heal_rules` is never used
+   --> crates/firered-data/src/studio_abilities.rs:100:15
+    |
+100 | pub(crate) fn heal_rules(mon: &mut crate::Mon, rules: &[Rule], kind: &str) -> bool {
+    |               ^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `trainer`, `sys`, and `special` are never read
+  --> crates/firered-data/src/flags.rs:43:5
+   |
+41 | struct Ranges {
+   |        ------ fields in this struct
+42 |     temp: Option<[u16; 2]>,
+43 |     trainer: Option<[u16; 2]>,
+   |     ^^^^^^^
+44 |     sys: Option<[u16; 2]>,
+   |     ^^^
+45 |     special: Option<[u16; 2]>,
+   |     ^^^^^^^
+
+warning: fields `species`, `cry_id`, `rate`, `frames`, `bytes`, and `wav` are never read
+  --> crates/firered-data/src/cries_gen.rs:6:9
+   |
+ 5 | pub struct CryFile {
+   |            ------- fields in this struct
+ 6 |     pub species: &'static str,
+   |         ^^^^^^^
+ 7 |     /// `SpeciesToCryId` (src/pokemon.c:5234): the index `PlayCry` takes.
+ 8 |     pub cry_id: u16,
+   |         ^^^^^^
+ 9 |     pub rate: u32,
+   |         ^^^^
+10 |     pub frames: u32,
+   |         ^^^^^^
+11 |     pub bytes: u32,
+   |         ^^^^^
+12 |     pub wav: &'static [u8],
+   |         ^^^
+
+warning: constant `WIDTHS_COPY1` is never used
+   --> crates/firered-data/src/font_gen.rs:885:11
+    |
+885 | pub const WIDTHS_COPY1: &[u8] = include_bytes!("../../../assets/font/latin_widths_copy1.bin");
+    |           ^^^^^^^^^^^^
+
+warning: `firered-data` (lib) generated 7 warnings (run `cargo fix --lib -p firered-data` to apply 3 suggestions)
+   Compiling firered-app v0.1.0 (/home/jerry/develop/open-pokefirered/firered/crates/firered-app)
+warning: unused doc comment
+     --> crates/firered-app/src/battle.rs:23973:1
+      |
+23973 | / /// The player's own window frame (frame type 1, `gUserFrames[0]`): the
+23974 | | /// purple-grey box the ROM draws around the party page's action window and
+23975 | | /// every other user-framed window — a dark outline, a highlight along the
+23976 | | /// top/left and a shadow along the bottom/right, two dark rings, one light
+...     |
+23992 | | /// `option_frame_row_switches_the_user_window_art` flaky: any other test's
+23993 | | /// `load_save` resets the type to its save's own value mid-test).
+      | |_-----------------------------------------------------------------^
+      |   |
+      |   rustdoc does not generate documentation for macro invocations
+      |
+      = help: to document an item produced by a macro, the macro must produce the documentation as part of its expansion
+      = note: `#[warn(unused_doc_comments)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused doc comment
+     --> crates/firered-app/src/game.rs:79907:1
+      |
+79907 | / /// `gMain.heldKeysRaw`, `gMain.newAndRepeatedKeys` and
+79908 | | /// `gMain.keyRepeatCounter` — the three globals `ReadKeys` keeps. The game
+79909 | | /// itself is single-threaded, so they are thread-local: a test's own frames
+79910 | | /// can never disturb another's (the ROM has exactly one gMain).
+      | |_---------------------------------------------------------------^
+      |   |
+      |   rustdoc does not generate documentation for macro invocations
+      |
+      = help: to document an item produced by a macro, the macro must produce the documentation as part of its expansion
+
+warning: duplicated attribute
+     --> crates/firered-app/src/game.rs:54100:5
+      |
+54100 |     #[test]
+      |     ^^^^^^^
+      |
+      = note: `#[warn(duplicate_macro_attributes)]` on by default
+
+warning: duplicated attribute
+     --> crates/firered-app/src/game.rs:57069:5
+      |
+57069 |     #[test]
+      |     ^^^^^^^
+
+warning: duplicated attribute
+     --> crates/firered-app/src/game.rs:63752:5
+      |
+63752 |     #[test]
+      |     ^^^^^^^
+
+warning: duplicated attribute
+     --> crates/firered-app/src/game.rs:66347:5
+      |
+66347 |     #[test]
+      |     ^^^^^^^
+
+warning: duplicated attribute
+     --> crates/firered-app/src/game.rs:70272:5
+      |
+70272 |     #[test]
+      |     ^^^^^^^
+
+warning: duplicated attribute
+     --> crates/firered-app/src/game.rs:77544:5
+      |
+77544 |     #[test]
+      |     ^^^^^^^
+
+warning: unused import: `MenuState`
+     --> crates/firered-app/src/game.rs:41251:51
+      |
+41251 |         use crate::battle::{DexRegistration as R, MenuState};
+      |                                                   ^^^^^^^^^
+      |
+      = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused doc comment
+     --> crates/firered-app/src/game.rs:45464:9
+      |
+45464 | /         /// The box interior as `(x, y) -> colour` around the window's origin:
+45465 | |         /// window (0,0) is screen (16, 120), and the pen starts at (0, 1).
+      | |___________________________________________________________________________^
+45466 | /         let rows = |text: &str| -> Vec<(i32, i32, [u8; 3])> {
+45467 | |             let mut d = Dialogue::new(text);
+45468 | |             for _ in 0..200 {
+45469 | |                 d.tick(1);
+...     |
+45489 | |             out
+45490 | |         };
+      | |__________- rustdoc does not generate documentation for statements
+      |
+      = help: use `//` for a plain comment
+
+warning: unused variable: `growth`
+   --> crates/firered-app/src/bag_use.rs:980:13
+    |
+980 |         let growth = Growth::load();
+    |             ^^^^^^ help: if this is intentional, prefix it with an underscore: `_growth`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `dex`
+   --> crates/firered-app/src/bag_use.rs:981:13
+    |
+981 |         let dex = Pokedex::load();
+    |             ^^^ help: if this is intentional, prefix it with an underscore: `_dex`
+
+warning: unused variable: `caught`
+     --> crates/firered-app/src/battle.rs:17762:21
+      |
+17762 |         if let Some(caught) = self.caught.as_ref() {
+      |                     ^^^^^^ help: if this is intentional, prefix it with an underscore: `_caught`
+
+warning: unused variable: `ink`
+     --> crates/firered-app/src/battle.rs:18238:13
+      |
+18238 |         let ink = obj_mix(ink);
+      |             ^^^ help: if this is intentional, prefix it with an underscore: `_ink`
+
+warning: unused variable: `ink_shadow`
+     --> crates/firered-app/src/battle.rs:18239:13
+      |
+18239 |         let ink_shadow = obj_mix(ink_shadow);
+      |             ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_ink_shadow`
+
+warning: unused variable: `eff_tint`
+     --> crates/firered-app/src/battle.rs:19083:13
+      |
+19083 |         let eff_tint = |is_enemy_victim: bool| {
+      |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_eff_tint`
+
+warning: unused variable: `b`
+     --> crates/firered-app/src/battle.rs:21231:21
+      |
+21231 |                 let b = card::CARD_BADGES[143 % 32 * 32 + row * 4 + col / 2];
+      |                     ^ help: if this is intentional, prefix it with an underscore: `_b`
+
+warning: unused variable: `slots`
+     --> crates/firered-app/src/battle.rs:27134:34
+      |
+27134 | ...                   slots: &[(String, bool)],
+      |                       ^^^^^ help: if this is intentional, prefix it with an underscore: `_slots`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/battle.rs:27959:13
+      |
+27959 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:29089:13
+      |
+29089 |         let mut step = |b: &mut Battle, btn: GbButton| {
+      |             ----^^^^
+      |             |
+      |             help: remove this `mut`
+      |
+      = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:29164:13
+      |
+29164 |         let mut step4 = |b: &mut Battle, btn: GbButton| {
+      |             ----^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:29195:13
+      |
+29195 |         let mut step = |b: &mut Battle, btn: GbButton| {
+      |             ----^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:30835:13
+      |
+30835 |         let mut input = InputState::new();
+      |             ----^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `input`
+     --> crates/firered-app/src/battle.rs:30835:13
+      |
+30835 |         let mut input = InputState::new();
+      |             ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_input`
+
+warning: unused variable: `steps`
+     --> crates/firered-app/src/battle.rs:31961:13
+      |
+31961 |         let steps = b.plan_turn(&d, &c, "TACKLE");
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_steps`
+
+warning: unused variable: `steps`
+     --> crates/firered-app/src/battle.rs:35100:13
+      |
+35100 |         let steps = b.plan_turn(&d, &c, "TACKLE");
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_steps`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/battle.rs:35148:13
+      |
+35148 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `strike`
+     --> crates/firered-app/src/battle.rs:36057:13
+      |
+36057 |         let strike = |move_name: &str, seed: u32| {
+      |             ^^^^^^ help: if this is intentional, prefix it with an underscore: `_strike`
+
+warning: unused variable: `steps`
+     --> crates/firered-app/src/battle.rs:39255:13
+      |
+39255 |         let steps = b.plan_turn(&d, &c, "GROWL");
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_steps`
+
+warning: unused variable: `steps`
+     --> crates/firered-app/src/battle.rs:39296:13
+      |
+39296 |         let steps = b.plan_turn(&d, &c, "MEMENTO");
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_steps`
+
+warning: unused variable: `s2`
+     --> crates/firered-app/src/battle.rs:39365:13
+      |
+39365 |         let s2 = b.plan_turn(&d, &c, "TACKLE");
+      |             ^^ help: if this is intentional, prefix it with an underscore: `_s2`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:41273:13
+      |
+41273 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:41437:13
+      |
+41437 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:42554:13
+      |
+42554 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:42586:13
+      |
+42586 |         let mut draw = |b: &mut Battle| {
+      |             ----^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:42729:13
+      |
+42729 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:42750:13
+      |
+42750 |         let mut draw = |b: &mut Battle| {
+      |             ----^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:42853:13
+      |
+42853 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:43285:13
+      |
+43285 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:43380:13
+      |
+43380 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:43456:13
+      |
+43456 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/battle.rs:43599:13
+      |
+43599 |         let mut fb = || {
+      |             ----^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/battle.rs:44336:13
+      |
+44336 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/battle.rs:44358:13
+      |
+44358 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/battle.rs:44391:13
+      |
+44391 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/battle.rs:44406:13
+      |
+44406 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/battle.rs:44425:13
+      |
+44425 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/battle.rs:44448:17
+      |
+44448 |             let c = chart();
+      |                 ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `d`
+     --> crates/firered-app/src/battle.rs:45125:13
+      |
+45125 |         let d = dex();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_d`
+
+warning: unused variable: `d`
+     --> crates/firered-app/src/battle.rs:45163:13
+      |
+45163 |         let d = dex();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_d`
+
+warning: unused variable: `loops`
+   --> crates/firered-app/src/boot.rs:397:21
+    |
+397 |                     loops,
+    |                     ^^^^^ help: try ignoring the field: `loops: _`
+
+warning: unused variable: `anim`
+   --> crates/firered-app/src/boot.rs:742:45
+    |
+742 |                 Sprite::NameSparkle { x, y, anim, anim_t, .. } => {
+    |                                             ^^^^ help: try ignoring the field: `anim: _`
+
+warning: unused variable: `hp`
+    --> crates/firered-app/src/double_battle.rs:6474:36
+     |
+6474 |                     let (lvl, exp, hp, max_hp) = {
+     |                                    ^^ help: if this is intentional, prefix it with an underscore: `_hp`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/double_battle.rs:10857:13
+      |
+10857 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/double_battle.rs:12095:13
+      |
+12095 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/double_battle.rs:12337:13
+      |
+12337 |         let mut action = Action {
+      |             ----^^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/double_battle.rs:13311:13
+      |
+13311 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `before`
+     --> crates/firered-app/src/double_battle.rs:13368:17
+      |
+13368 |             let before = b.enemy[0].mon.hp;
+      |                 ^^^^^^ help: if this is intentional, prefix it with an underscore: `_before`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/double_battle.rs:17113:13
+      |
+17113 |         let mut step = |b: &mut DoubleBattle, bare: &mut DoubleBattle, n: u32| {
+      |             ----^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `d`
+     --> crates/firered-app/src/double_battle.rs:18190:13
+      |
+18190 |         let d = dex();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_d`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/double_battle.rs:18191:13
+      |
+18191 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `d`
+     --> crates/firered-app/src/double_battle.rs:18218:13
+      |
+18218 |         let d = dex();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_d`
+
+warning: unused variable: `c`
+     --> crates/firered-app/src/double_battle.rs:18219:13
+      |
+18219 |         let c = chart();
+      |             ^ help: if this is intentional, prefix it with an underscore: `_c`
+
+warning: unused variable: `n`
+    --> crates/firered-app/src/game.rs:7476:47
+     |
+7476 |         if self.nidoran.as_ref().is_some_and(|n| frame == Nidoran::OPEN) {
+     |                                               ^ help: if this is intentional, prefix it with an underscore: `_n`
+
+warning: unused variable: `ink`
+     --> crates/firered-app/src/game.rs:10395:13
+      |
+10395 |         let ink = Rgba::rgb(0x58, 0x58, 0x58);
+      |             ^^^ help: if this is intentional, prefix it with an underscore: `_ink`
+
+warning: unused variable: `d`
+     --> crates/firered-app/src/game.rs:11901:13
+      |
+11901 |         let d = match dir {
+      |             ^ help: if this is intentional, prefix it with an underscore: `_d`
+
+warning: unreachable pattern
+     --> crates/firered-app/src/game.rs:27610:13
+      |
+27582 |             "CountPartyNonEggMons" => self.party.iter().filter(|m| !m.is_egg).count() as u16,
+      |             ---------------------- matches all the relevant values
+...
+27610 |             "CountPartyNonEggMons" => self.party.iter().filter(|m| !m.is_egg).count() as u16,
+      |             ^^^^^^^^^^^^^^^^^^^^^^ no value can reach this
+      |
+      = note: `#[warn(unreachable_patterns)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `defeated`
+     --> crates/firered-app/src/game.rs:31583:13
+      |
+31583 |             defeated,
+      |             ^^^^^^^^ help: try ignoring the field: `defeated: _`
+
+warning: unused variable: `hof_clears`
+     --> crates/firered-app/src/game.rs:31588:13
+      |
+31588 |             hof_clears,
+      |             ^^^^^^^^^^ help: try ignoring the field: `hof_clears: _`
+
+warning: unused variable: `data_transition`
+     --> crates/firered-app/src/game.rs:32012:13
+      |
+32012 |         let data_transition = self.run_map_script_now(map_name, "on_transition");
+      |             ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_data_transition`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:33577:17
+      |
+33577 |             let mut add = |m: &firered_data::GameMap, keys: &mut Vec<String>| {
+      |                 ----^^^
+      |                 |
+      |                 help: remove this `mut`
+
+warning: unused variable: `dx`
+     --> crates/firered-app/src/game.rs:34161:18
+      |
+34161 |             let (dx, dy) = match dir {
+      |                  ^^ help: if this is intentional, prefix it with an underscore: `_dx`
+
+warning: unused variable: `dy`
+     --> crates/firered-app/src/game.rs:34161:22
+      |
+34161 |             let (dx, dy) = match dir {
+      |                      ^^ help: if this is intentional, prefix it with an underscore: `_dy`
+
+warning: value assigned to `pen_y` is never read
+     --> crates/firered-app/src/game.rs:35766:25
+      |
+35766 |         let mut pen_y = 1 - d.scroll_px;
+      |                         ^^^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+35787 |             pen_y = 1 - d.scroll_px + row as i32 * FIELD_LINE_PX;
+      |             ---------------------------------------------------- `pen_y` is overwritten here before the previous value is read
+      |
+      = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:40646:13
+      |
+40646 |         let mut done = InputState::new();
+      |             ----^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `done`
+     --> crates/firered-app/src/game.rs:40646:13
+      |
+40646 |         let mut done = InputState::new();
+      |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_done`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:43678:13
+      |
+43678 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:43680:13
+      |
+43680 |         let mut sfx = crate::sfx::SfxBus::new();
+      |             ----^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:43678:13
+      |
+43678 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `sfx`
+     --> crates/firered-app/src/game.rs:43680:13
+      |
+43680 |         let mut sfx = crate::sfx::SfxBus::new();
+      |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_sfx`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:43745:13
+      |
+43745 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:43747:13
+      |
+43747 |         let mut sfx = crate::sfx::SfxBus::new();
+      |             ----^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:43745:13
+      |
+43745 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `sfx`
+     --> crates/firered-app/src/game.rs:43747:13
+      |
+43747 |         let mut sfx = crate::sfx::SfxBus::new();
+      |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_sfx`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:43777:13
+      |
+43777 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:43779:13
+      |
+43779 |         let mut sfx = crate::sfx::SfxBus::new();
+      |             ----^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:43777:13
+      |
+43777 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `sfx`
+     --> crates/firered-app/src/game.rs:43779:13
+      |
+43779 |         let mut sfx = crate::sfx::SfxBus::new();
+      |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_sfx`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:43923:13
+      |
+43923 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:43923:13
+      |
+43923 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:44172:13
+      |
+44172 |         let mut sfx = crate::sfx::SfxBus::new();
+      |             ----^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `sfx`
+     --> crates/firered-app/src/game.rs:44172:13
+      |
+44172 |         let mut sfx = crate::sfx::SfxBus::new();
+      |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_sfx`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:44225:13
+      |
+44225 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:44225:13
+      |
+44225 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:44265:13
+      |
+44265 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:44265:13
+      |
+44265 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:44336:13
+      |
+44336 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:44336:13
+      |
+44336 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:44490:13
+      |
+44490 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:44490:13
+      |
+44490 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:44536:17
+      |
+44536 |             let mut sfx = crate::sfx::SfxBus::new();
+      |                 ----^^^
+      |                 |
+      |                 help: remove this `mut`
+
+warning: unused variable: `sfx`
+     --> crates/firered-app/src/game.rs:44536:17
+      |
+44536 |             let mut sfx = crate::sfx::SfxBus::new();
+      |                 ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_sfx`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:44824:13
+      |
+44824 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `g`
+     --> crates/firered-app/src/game.rs:44824:13
+      |
+44824 |         let mut g = FireRedGame::new("PalletTown").unwrap();
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:46750:13
+      |
+46750 |         let mut g = game_on("CinnabarIsland_Gym", 24, 23);
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `cam_y`
+     --> crates/firered-app/src/game.rs:48229:13
+      |
+48229 |         let cam_y = g.camera.position.y.round() as i32;
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_cam_y`
+
+warning: unused variable: `cam_y`
+     --> crates/firered-app/src/game.rs:48250:13
+      |
+48250 |         let cam_y = g.camera.position.y.round() as i32;
+      |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_cam_y`
+
+warning: unused variable: `parked`
+     --> crates/firered-app/src/game.rs:49555:20
+      |
+49555 |         let (tree, parked) = spawned((20, 10), true);
+      |                    ^^^^^^ help: if this is intentional, prefix it with an underscore: `_parked`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:50195:13
+      |
+50195 |         let mut run = ScriptRun {
+      |             ----^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `i`
+     --> crates/firered-app/src/game.rs:51350:13
+      |
+51350 |         for i in 0..40 {
+      |             ^ help: if this is intentional, prefix it with an underscore: `_i`
+
+warning: unused variable: `i`
+     --> crates/firered-app/src/game.rs:52613:13
+      |
+52613 |         for i in 0..3000 {
+      |             ^ help: if this is intentional, prefix it with an underscore: `_i`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:55341:13
+      |
+55341 |         let mut to_menu = |g: &mut FireRedGame| {
+      |             ----^^^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:57752:13
+      |
+57752 |         let mut advance = |g: &mut FireRedGame, input: &mut InputState, to: u32| {
+      |             ----^^^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:57847:13
+      |
+57847 |         let mut advance = |g: &mut FireRedGame, input: &mut InputState, to: u32| {
+      |             ----^^^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `party_len`
+     --> crates/firered-app/src/game.rs:58627:13
+      |
+58627 |         let party_len = g.party.len();
+      |             ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_party_len`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:59875:13
+      |
+59875 |         let mut type_key = |e: &mut NameEntry, row: i32, col: i32| {
+      |             ----^^^^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:63501:13
+      |
+63501 |         let mut g = game_on("PewterCity_PokemonCenter_1F", 13, 3);
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:63547:13
+      |
+63547 |         let mut g = talk_to_profile_woman(g);
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:63557:13
+      |
+63557 |         let mut g = game_on("PewterCity_PokemonCenter_1F", 13, 3);
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `i`
+     --> crates/firered-app/src/game.rs:67728:13
+      |
+67728 |         for i in 0..600 {
+      |             ^ help: if this is intentional, prefix it with an underscore: `_i`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:68581:13
+      |
+68581 |         let mut g = game_on("VictoryRoad_1F", 18, 16);
+      |             ----^
+      |             |
+      |             help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> crates/firered-app/src/game.rs:71234:13
+      |
+71234 |         let mut counter = 1 << (8 + 5);
+      |             ----^^^^^^^
+      |             |
+      |             help: remove this `mut`
+
+warning: unused variable: `i`
+     --> crates/firered-app/src/game.rs:72916:13
+      |
+72916 |         for i in 0..1200 {
+      |             ^ help: if this is intentional, prefix it with an underscore: `_i`
+
+warning: unused variable: `blocked`
+     --> crates/firered-app/src/game.rs:78429:27
+      |
+78429 |         let (dir, button, blocked) = [
+      |                           ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_blocked`
+
+warning: unreachable pattern
+     --> crates/firered-app/src/game.rs:81655:31
+      |
+81653 | ...                   | crate::battle::MenuAction::BagGive(_)
+      |                         ------------------------------------- matches all the relevant values
+81654 | ...                   | crate::battle::MenuAction::BagRegister(_, _)
+81655 | ...                   | crate::battle::MenuAction::BagGive(_)
+      |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no value can reach this
+
+warning: unused variable: `trainer_name`
+     --> crates/firered-app/src/game.rs:80789:21
+      |
+80789 |                 let trainer_name = b.trainer_name.clone();
+      |                     ^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_trainer_name`
+
+warning: unused variable: `trainer_last_level`
+     --> crates/firered-app/src/game.rs:80790:21
+      |
+80790 |                 let trainer_last_level = b.trainer_last_level;
+      |                     ^^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_trainer_last_level`
+
+warning: unused variable: `vars`
+     --> crates/firered-app/src/game.rs:86597:5
+      |
+86597 |     vars: &firered_data::vars::VarStore,
+      |     ^^^^ help: if this is intentional, prefix it with an underscore: `_vars`
+
+warning: unused variable: `y`
+    --> crates/firered-app/src/move_anim.rs:2029:17
+     |
+2029 |                 y,
+     |                 ^ help: try ignoring the field: `y: _`
+
+warning: unused variable: `personality`
+   --> crates/firered-app/src/party_menu.rs:490:19
+    |
+490 |     for (species, personality, x, y, frame) in sprite_layer {
+    |                   ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_personality`
+
+warning: unused variable: `reel`
+    --> crates/firered-app/src/slot_machine.rs:2262:13
+     |
+2262 |         for reel in 0..NUM_REELS {
+     |             ^^^^ help: if this is intentional, prefix it with an underscore: `_reel`
+
+warning: unused variable: `i`
+    --> crates/firered-app/src/title.rs:2190:13
+     |
+2190 |         for i in 0..400i32 {
+     |             ^ help: if this is intentional, prefix it with an underscore: `_i`
+
+warning: type `battle::DexRegistration` is more private than the item `battle::DexInfo::screen`
+     --> crates/firered-app/src/battle.rs:21676:5
+      |
+21676 |     pub screen: DexRegistration,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `battle::DexInfo::screen` is reachable at visibility `pub`
+      |
+note: but type `battle::DexRegistration` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/battle.rs:21546:1
+      |
+21546 | pub(crate) struct DexRegistration {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `PartyPick` is more private than the item `battle::MenuAction::PartyPickChosen::0`
+     --> crates/firered-app/src/battle.rs:24444:21
+      |
+24444 |     PartyPickChosen(PartyPick, usize),
+      |                     ^^^^^^^^^ field `battle::MenuAction::PartyPickChosen::0` is reachable at visibility `pub`
+      |
+note: but type `PartyPick` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/battle.rs:24459:1
+      |
+24459 | pub(crate) enum PartyPick {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `game::NameEntry` is more private than the item `EggHatchScene::name_entry`
+    --> crates/firered-app/src/game.rs:1000:5
+     |
+1000 |     pub name_entry: Option<NameEntry>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `EggHatchScene::name_entry` is reachable at visibility `pub`
+     |
+note: but type `game::NameEntry` is only usable at visibility `pub(crate)`
+    --> crates/firered-app/src/game.rs:8416:1
+     |
+8416 | pub(crate) struct NameEntry {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `ChoiceAction` is more private than the item `game::CutsceneStep::Ask::1`
+     --> crates/firered-app/src/game.rs:12406:17
+      |
+12406 |     Ask(String, ChoiceAction),
+      |                 ^^^^^^^^^^^^ field `game::CutsceneStep::Ask::1` is reachable at visibility `pub(crate)`
+      |
+note: but type `ChoiceAction` is only usable at visibility `pub(self)`
+     --> crates/firered-app/src/game.rs:12479:1
+      |
+12479 | enum ChoiceAction {
+      | ^^^^^^^^^^^^^^^^^
+
+warning: type `game::PcMenu` is more private than the item `game::FireRedGame::pc_menu`
+     --> crates/firered-app/src/game.rs:13683:5
+      |
+13683 |     pub pc_menu: Option<PcMenu>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::pc_menu` is reachable at visibility `pub`
+      |
+note: but type `game::PcMenu` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:3518:1
+      |
+ 3518 | pub(crate) struct PcMenu {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `PrizeMenu` is more private than the item `game::FireRedGame::prize_menu`
+     --> crates/firered-app/src/game.rs:13690:5
+      |
+13690 |     pub prize_menu: Option<PrizeMenu>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::prize_menu` is reachable at visibility `pub`
+      |
+note: but type `PrizeMenu` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:11276:1
+      |
+11276 | pub(crate) struct PrizeMenu {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `CoinCounter` is more private than the item `game::FireRedGame::coin_counter`
+     --> crates/firered-app/src/game.rs:13692:5
+      |
+13692 |     pub coin_counter: Option<CoinCounter>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::coin_counter` is reachable at visibility `pub`
+      |
+note: but type `CoinCounter` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:11729:1
+      |
+11729 | pub(crate) struct CoinCounter {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `VendingMachine` is more private than the item `game::FireRedGame::vending`
+     --> crates/firered-app/src/game.rs:13694:5
+      |
+13694 |     pub vending: Option<VendingMachine>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::vending` is reachable at visibility `pub`
+      |
+note: but type `VendingMachine` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:11464:1
+      |
+11464 | pub(crate) struct VendingMachine {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `game::MovementTask` is more private than the item `game::FireRedGame::movements`
+     --> crates/firered-app/src/game.rs:13699:5
+      |
+13699 |     pub movements: Vec<MovementTask>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::movements` is reachable at visibility `pub`
+      |
+note: but type `game::MovementTask` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:11841:1
+      |
+11841 | pub(crate) struct MovementTask {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `Cutscene` is more private than the item `game::FireRedGame::cutscene`
+     --> crates/firered-app/src/game.rs:13719:5
+      |
+13719 |     pub cutscene: Option<Cutscene>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::cutscene` is reachable at visibility `pub`
+      |
+note: but type `Cutscene` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:12445:1
+      |
+12445 | pub(crate) struct Cutscene {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `LedgeHop` is more private than the item `game::FireRedGame::ledge_hop`
+     --> crates/firered-app/src/game.rs:13731:5
+      |
+13731 |     pub ledge_hop: Option<LedgeHop>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::ledge_hop` is reachable at visibility `pub`
+      |
+note: but type `LedgeHop` is only usable at visibility `pub(self)`
+     --> crates/firered-app/src/game.rs:86473:1
+      |
+86473 | struct LedgeHop {
+      | ^^^^^^^^^^^^^^^
+
+warning: type `SceneDoor` is more private than the item `game::FireRedGame::scene_door`
+     --> crates/firered-app/src/game.rs:13733:5
+      |
+13733 |     pub scene_door: Option<SceneDoor>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::scene_door` is reachable at visibility `pub`
+      |
+note: but type `SceneDoor` is only usable at visibility `pub(self)`
+     --> crates/firered-app/src/game.rs:86434:1
+      |
+86434 | struct SceneDoor {
+      | ^^^^^^^^^^^^^^^^
+
+warning: type `game::ScriptMultichoice` is more private than the item `game::FireRedGame::multichoice`
+     --> crates/firered-app/src/game.rs:13782:5
+      |
+13782 |     pub multichoice: Option<ScriptMultichoice>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::multichoice` is reachable at visibility `pub`
+      |
+note: but type `game::ScriptMultichoice` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:10430:1
+      |
+10430 | pub(crate) struct ScriptMultichoice {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `ThirstyGirl` is more private than the item `game::FireRedGame::thirsty_girl`
+     --> crates/firered-app/src/game.rs:13843:5
+      |
+13843 |     pub thirsty_girl: Option<ThirstyGirl>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::thirsty_girl` is reachable at visibility `pub`
+      |
+note: but type `ThirstyGirl` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:11584:1
+      |
+11584 | pub(crate) struct ThirstyGirl {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `PouchMenu` is more private than the item `game::FireRedGame::pouch`
+     --> crates/firered-app/src/game.rs:13852:5
+      |
+13852 |     pub pouch: Option<PouchMenu>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::pouch` is reachable at visibility `pub`
+      |
+note: but type `PouchMenu` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:10827:1
+      |
+10827 | pub(crate) struct PouchMenu {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `MailView` is more private than the item `game::FireRedGame::mail_view`
+     --> crates/firered-app/src/game.rs:13854:5
+      |
+13854 |     pub mail_view: Option<MailView>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::mail_view` is reachable at visibility `pub`
+      |
+note: but type `MailView` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:10694:1
+      |
+10694 | pub(crate) struct MailView {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `MailWrite` is more private than the item `game::FireRedGame::easy_chat`
+     --> crates/firered-app/src/game.rs:13856:5
+      |
+13856 |     pub easy_chat: Option<MailWrite>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::easy_chat` is reachable at visibility `pub`
+      |
+note: but type `MailWrite` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:10813:1
+      |
+10813 | pub(crate) struct MailWrite {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `game::CreditsScreen` is more private than the item `game::FireRedGame::credits`
+     --> crates/firered-app/src/game.rs:13869:5
+      |
+13869 |     pub credits: Option<CreditsScreen>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::credits` is reachable at visibility `pub`
+      |
+note: but type `game::CreditsScreen` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:5361:1
+      |
+ 5361 | pub(crate) struct CreditsScreen {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `DiplomaScreen` is more private than the item `game::FireRedGame::diploma`
+     --> crates/firered-app/src/game.rs:13930:5
+      |
+13930 |     pub diploma: Option<DiplomaScreen>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::diploma` is reachable at visibility `pub`
+      |
+note: but type `DiplomaScreen` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:5558:1
+      |
+ 5558 | pub(crate) struct DiplomaScreen {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `ElevatorMenu` is more private than the item `game::FireRedGame::elevator_menu`
+     --> crates/firered-app/src/game.rs:13933:5
+      |
+13933 |     pub elevator_menu: Option<ElevatorMenu>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::elevator_menu` is reachable at visibility `pub`
+      |
+note: but type `ElevatorMenu` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:9502:1
+      |
+ 9502 | pub(crate) struct ElevatorMenu {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `game::NameEntry` is more private than the item `game::FireRedGame::name_entry`
+     --> crates/firered-app/src/game.rs:13975:5
+      |
+13975 |     pub name_entry: Option<NameEntry>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::name_entry` is reachable at visibility `pub`
+      |
+note: but type `game::NameEntry` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:8416:1
+      |
+ 8416 | pub(crate) struct NameEntry {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `game::IntroScene` is more private than the item `game::FireRedGame::intro`
+     --> crates/firered-app/src/game.rs:13986:5
+      |
+13986 |     pub intro: Option<IntroScene>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::intro` is reachable at visibility `pub`
+      |
+note: but type `game::IntroScene` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:5815:1
+      |
+ 5815 | pub(crate) struct IntroScene {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `game::ShopMenu` is more private than the item `game::FireRedGame::shop`
+     --> crates/firered-app/src/game.rs:14162:5
+      |
+14162 |     pub shop: Option<ShopMenu>,
+      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^ field `game::FireRedGame::shop` is reachable at visibility `pub`
+      |
+note: but type `game::ShopMenu` is only usable at visibility `pub(crate)`
+     --> crates/firered-app/src/game.rs:9595:1
+      |
+ 9595 | pub(crate) struct ShopMenu {
+      | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type `move_anim::HwFade` is more private than the item `move_anim::MoveAnim::hw_fade`
+    --> crates/firered-app/src/move_anim.rs:3786:5
+     |
+3786 |     pub hw_fade: Option<HwFade>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `move_anim::MoveAnim::hw_fade` is reachable at visibility `pub`
+     |
+note: but type `move_anim::HwFade` is only usable at visibility `pub(self)`
+    --> crates/firered-app/src/move_anim.rs:725:1
+     |
+ 725 | struct HwFade {
+     | ^^^^^^^^^^^^^
+
+warning: function `hp_heal` is never used
+   --> crates/firered-app/src/bag_use.rs:131:15
+    |
+131 | pub(crate) fn hp_heal(name: &str) -> Option<HealSpec> {
+    |               ^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `x_stat_kind` is never used
+   --> crates/firered-app/src/bag_use.rs:158:15
+    |
+158 | pub(crate) fn x_stat_kind(name: &str) -> Option<firered_data::battle::StatKind> {
+    |               ^^^^^^^^^^^
+
+warning: function `cure_spec` is never used
+   --> crates/firered-app/src/bag_use.rs:205:15
+    |
+205 | pub(crate) fn cure_spec(name: &str) -> Option<CureSpec> {
+    |               ^^^^^^^^^
+
+warning: function `revive_spec` is never used
+   --> crates/firered-app/src/bag_use.rs:235:15
+    |
+235 | pub(crate) fn revive_spec(name: &str) -> Option<bool> {
+    |               ^^^^^^^^^^^
+
+warning: function `vitamin_stat` is never used
+   --> crates/firered-app/src/bag_use.rs:250:15
+    |
+250 | pub(crate) fn vitamin_stat(name: &str) -> Option<usize> {
+    |               ^^^^^^^^^^^^
+
+warning: function `pp_restore` is never used
+   --> crates/firered-app/src/bag_use.rs:270:15
+    |
+270 | pub(crate) fn pp_restore(name: &str) -> Option<PpRestoreSpec> {
+    |               ^^^^^^^^^^
+
+warning: function `pp_up_kind` is never used
+   --> crates/firered-app/src/bag_use.rs:300:15
+    |
+300 | pub(crate) fn pp_up_kind(name: &str) -> Option<bool> {
+    |               ^^^^^^^^^^
+
+warning: field `pp_restored_note` is never read
+    --> crates/firered-app/src/battle.rs:3467:5
+     |
+2905 | pub struct Battle {
+     |            ------ field in this struct
+...
+3467 |     pp_restored_note: Option<String>,
+     |     ^^^^^^^^^^^^^^^^
+
+warning: methods `ai_should_use_item`, `ai_cure_flags`, `ai_x_stat_flags`, and `player_hp_shown` are never used
+     --> crates/firered-app/src/battle.rs:9774:8
+      |
+ 3607 | impl Battle {
+      | ----------- methods in this implementation
+...
+ 9774 |     fn ai_should_use_item(&mut self) -> Option<(usize,AiItemType)> {self.ai_should_use_item_for(Pokedex::shared())}
+      |        ^^^^^^^^^^^^^^^^^^
+...
+ 9783 |     fn ai_cure_flags(&self, name: &str) -> u8 {
+      |        ^^^^^^^^^^^^^
+...
+ 9789 |     fn ai_x_stat_flags(&self, name: &str) -> u8 {
+      |        ^^^^^^^^^^^^^^^
+...
+17122 |     fn player_hp_shown(&self) -> u16 {
+      |        ^^^^^^^^^^^^^^^
+
+warning: function `draw_pokedex_toc` is never used
+     --> crates/firered-app/src/battle.rs:20702:15
+      |
+20702 | pub(crate) fn draw_pokedex_toc(
+      |               ^^^^^^^^^^^^^^^^
+
+warning: function `draw_dex_numerical_list` is never used
+     --> crates/firered-app/src/battle.rs:21287:15
+      |
+21287 | pub(crate) fn draw_dex_numerical_list(
+      |               ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `blend_toward_white` is never used
+     --> crates/firered-app/src/battle.rs:21841:4
+      |
+21841 | fn blend_toward_white(fb: &mut FrameBuffer, y: u8) {
+      |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `blend_toward_black` is never used
+     --> crates/firered-app/src/battle.rs:21863:4
+      |
+21863 | fn blend_toward_black(fb: &mut FrameBuffer, y: u8) {
+      |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `draw_dex_registration` is never used
+     --> crates/firered-app/src/battle.rs:21924:4
+      |
+21924 | fn draw_dex_registration(
+      |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `draw_dex_category_page` is never used
+     --> crates/firered-app/src/battle.rs:22117:15
+      |
+22117 | pub(crate) fn draw_dex_category_page(
+      |               ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: field `types` is never read
+     --> crates/firered-app/src/battle.rs:22448:9
+      |
+22444 | pub(crate) struct DexAreaPage<'a> {
+      |                   ----------- field in this struct
+...
+22448 |     pub types: &'a [String],
+      |         ^^^^^
+
+warning: function `draw_dex_area_page` is never used
+     --> crates/firered-app/src/battle.rs:22456:15
+      |
+22456 | pub(crate) fn draw_dex_area_page(fb: &mut FrameBuffer, page: &DexAreaPage) {
+      |               ^^^^^^^^^^^^^^^^^^
+
+warning: function `draw_dex_mon_page` is never used
+     --> crates/firered-app/src/battle.rs:22880:15
+      |
+22880 | pub(crate) fn draw_dex_mon_page(
+      |               ^^^^^^^^^^^^^^^^^
+
+warning: constant `BERRY_POUCH_ICON` is never used
+     --> crates/firered-app/src/battle.rs:23197:18
+      |
+23197 | pub(crate) const BERRY_POUCH_ICON: (i32, i32) = (8, 131);
+      |                  ^^^^^^^^^^^^^^^^
+
+warning: function `draw_battle_menu_window` is never used
+     --> crates/firered-app/src/battle.rs:23704:15
+      |
+23704 | pub(crate) fn draw_battle_menu_window(fb: &mut FrameBuffer) {
+      |               ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `blit_element` is never used
+     --> crates/firered-app/src/battle.rs:24227:15
+      |
+24227 | pub(crate) fn blit_element(fb: &mut FrameBuffer, name: &str, x: i32, y: i32, flash: Option<u8>) {
+      |               ^^^^^^^^^^^^
+
+warning: function `draw_status_badge` is never used
+     --> crates/firered-app/src/battle.rs:24298:15
+      |
+24298 | pub(crate) fn draw_status_badge(
+      |               ^^^^^^^^^^^^^^^^^
+
+warning: constant `SCENE3_ENTRANCE_WHITE` is never used
+    --> crates/firered-app/src/boot.rs:1563:7
+     |
+1563 | const SCENE3_ENTRANCE_WHITE: u32 = 3;
+     |       ^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `SCENE3_RECOIL_SLIDE` is never used
+    --> crates/firered-app/src/boot.rs:1607:7
+     |
+1607 | const SCENE3_RECOIL_SLIDE: u32 = 13;
+     |       ^^^^^^^^^^^^^^^^^^^
+
+warning: function `cry_id` is never used
+    --> crates/firered-app/src/double_battle.rs:9408:4
+     |
+9408 | fn cry_id(species: &str) -> u16 {
+     |    ^^^^^^
+
+warning: function `blit_mon_blend` is never used
+    --> crates/firered-app/src/double_battle.rs:9469:4
+     |
+9469 | fn blit_mon_blend(fb: &mut FrameBuffer, art: &[u8], size: i32, ox: i32, oy: i32, blend: u32) {
+     |    ^^^^^^^^^^^^^^
+
+warning: method `next_random` is never used
+   --> crates/firered-app/src/evolution.rs:652:8
+    |
+650 | impl Anim {
+    | --------- method in this implementation
+651 |     /// `Random()` (src/random.c): the GBA LCG, its high half handed out.
+652 |     fn next_random(&mut self) -> u32 {
+    |        ^^^^^^^^^^^
+
+warning: method `fade_colour` is never used
+   --> crates/firered-app/src/game.rs:829:8
+    |
+751 | impl EvolutionScene {
+    | ------------------- method in this implementation
+...
+829 |     fn fade_colour(&self, c: Rgba, palette: u8, obj: bool) -> Rgba {
+    |        ^^^^^^^^^^^
+
+warning: function `blend_screen` is never used
+    --> crates/firered-app/src/game.rs:1599:4
+     |
+1599 | fn blend_screen(fb: &mut FrameBuffer, screen: &[u8], weight: u32) {
+     |    ^^^^^^^^^^^^
+
+warning: associated constants `FLY_FRAMES` and `RECALL` are never used
+    --> crates/firered-app/src/game.rs:6546:11
+     |
+6532 | impl Nidoran {
+     | ------------ associated constants in this implementation
+...
+6546 |     const FLY_FRAMES: u32 = 32;
+     |           ^^^^^^^^^^
+...
+6551 |     const RECALL: u32 = 0;
+     |           ^^^^^^
+
+warning: methods `debug_stage` and `debug_cursor` are never used
+     --> crates/firered-app/src/game.rs:11633:12
+      |
+11592 | impl ThirstyGirl {
+      | ---------------- methods in this implementation
+...
+11633 |     pub fn debug_stage(&self) -> &'static str {
+      |            ^^^^^^^^^^^
+...
+11638 |     pub fn debug_cursor(&self) -> usize {
+      |            ^^^^^^^^^^^^
+
+warning: methods `cursor` and `target` are never used
+     --> crates/firered-app/src/game.rs:11990:12
+      |
+11865 | impl MovementTask {
+      | ----------------- methods in this implementation
+...
+11990 |     pub fn cursor(&self) -> usize {
+      |            ^^^^^^
+...
+11995 |     pub fn target(&self) -> Option<usize> {
+      |            ^^^^^^
+
+warning: variant `Place` is never constructed
+     --> crates/firered-app/src/game.rs:12441:5
+      |
+12394 | pub(crate) enum CutsceneStep {
+      |                 ------------ variant in this enum
+...
+12441 |     Place { who: String, x: i32, y: i32, facing: Direction },
+      |     ^^^^^
+
+warning: method `remaining` is never used
+     --> crates/firered-app/src/game.rs:12452:12
+      |
+12450 | impl Cutscene {
+      | ------------- method in this implementation
+12451 |     #[cfg(test)]
+12452 |     pub fn remaining(&self) -> usize {
+      |            ^^^^^^^^^
+
+warning: variant `PlaySlots` is never constructed
+     --> crates/firered-app/src/game.rs:12509:5
+      |
+12479 | enum ChoiceAction {
+      |      ------------ variant in this enum
+...
+12509 |     PlaySlots,
+      |     ^^^^^^^^^
+
+warning: method `colors_at` is never used
+     --> crates/firered-app/src/game.rs:12843:8
+      |
+12742 | impl Dialogue {
+      | ------------- method in this implementation
+...
+12843 |     fn colors_at(&self, base: (u8, u8), at: usize) -> (u8, u8) {
+      |        ^^^^^^^^^
+
+warning: associated items `learn_cut` and `NEW_GAME_HIDDEN` are never used
+     --> crates/firered-app/src/game.rs:16092:8
+      |
+14200 | impl FireRedGame {
+      | ---------------- associated items in this implementation
+...
+16092 |     fn learn_cut(&mut self) {
+      |        ^^^^^^^^^
+...
+31383 |     const NEW_GAME_HIDDEN: &'static [&'static str] = &[
+      |           ^^^^^^^^^^^^^^^
+
+warning: variant `Cue` is never constructed
+     --> crates/firered-app/src/game.rs:86347:5
+      |
+86333 | enum ScriptWait {
+      |      ---------- variant in this enum
+...
+86347 |     Cue,
+      |     ^^^
+      |
+      = note: `ScriptWait` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: function `draw_latin_text` is never used
+     --> crates/firered-app/src/game.rs:86509:4
+      |
+86509 | fn draw_latin_text(fb: &mut FrameBuffer, text: &str, x: i32, y: i32) {
+      |    ^^^^^^^^^^^^^^^
+
+warning: function `dbg_miguel_press` is never used
+     --> crates/firered-app/src/game.rs:54502:8
+      |
+54502 |     fn dbg_miguel_press() {
+      |        ^^^^^^^^^^^^^^^^
+
+warning: function `elevator_dynamic_warp_roundtrip` is never used
+     --> crates/firered-app/src/game.rs:57154:8
+      |
+57154 |     fn elevator_dynamic_warp_roundtrip() {
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `finditem_runs_the_roms_own_pickup_scene` is never used
+     --> crates/firered-app/src/game.rs:63789:8
+      |
+63789 |     fn finditem_runs_the_roms_own_pickup_scene() {
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `brock_awards_tm39` is never used
+     --> crates/firered-app/src/game.rs:66390:8
+      |
+66390 |     fn brock_awards_tm39() {
+      |        ^^^^^^^^^^^^^^^^^
+
+warning: function `wild_mon_rolls_true_personality` is never used
+     --> crates/firered-app/src/game.rs:77563:8
+      |
+77563 |     fn wild_mon_rolls_true_personality() {
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `DOUBLE_CRY_ROAR` is never used
+   --> crates/firered-app/src/move_anim.rs:116:7
+    |
+116 | const DOUBLE_CRY_ROAR: i32 = 2;
+    |       ^^^^^^^^^^^^^^^
+
+warning: fields `lifetime`, `name`, and `default_lifetime` are never read
+    --> crates/firered-app/src/move_anim.rs:3696:5
+     |
+3693 | struct LiveTask {
+     |        -------- fields in this struct
+...
+3696 |     lifetime: u32,
+     |     ^^^^^^^^
+3697 |     /// The `createvisualtask` symbol this task came from.
+3698 |     name: String,
+     |     ^^^^
+3699 |     /// Its lifetime came from the declared fallback constant.
+3700 |     default_lifetime: bool,
+     |     ^^^^^^^^^^^^^^^^
+
+warning: field `kind` is never read
+  --> crates/firered-app/src/studio_ui.rs:39:5
+   |
+38 | struct InterfaceScene {
+   |        -------------- field in this struct
+39 |     kind:InterfaceKind,layout:TitleScene,buttons:Vec<InterfaceButton>,initial:usize,
+   |     ^^^^
+   |
+   = note: `InterfaceScene` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: `firered-app` (lib test) generated 203 warnings (run `cargo fix --lib -p firered-app --tests` to apply 120 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.43s
+     Running unittests src/lib.rs (firered/target/debug/deps/firered_app-47c5378ae98b7da1)
+
+running 78 tests
+test game::studio_scene_preview::tests::ai_medicine_uses_owned_species_stats_and_preserves_live_status ... ok
+test game::studio_scene_preview::tests::authored_egg_is_given_unhatched_without_dex_registration ... ok
+test game::studio_scene_preview::tests::delayed_map_callbacks_run_in_phase_order_before_preview_entry ... ok
+test game::studio_scene_preview::tests::authored_berry_sign_overrides_legacy_reward ... ok
+test game::studio_scene_preview::tests::authored_gift_capacity_branch_preserves_full_party ... ok
+test game::studio_scene_preview::tests::authored_service_npcs_use_current_script_instead_of_builtin_service ... ok
+test game::studio_scene_preview::tests::authored_sight_script_runs_once_until_contact_is_broken ... ok
+test game::studio_scene_preview::tests::custom_interface_conditions_use_script_state_on_each_open ... ok
+test game::studio_scene_preview::tests::authored_givemon_preserves_level_moves_item_and_storage_results ... ok
+test game::studio_scene_preview::tests::conditional_arrival_callback_preserves_dialogue_and_first_variable_match ... ok
+test game::studio_scene_preview::tests::connected_maps_keep_encounter_overrides_and_replay_is_deterministic ... ok
+test game::studio_scene_preview::tests::draft_callbacks_are_available_before_initial_map_entry ... ok
+test game::studio_scene_preview::tests::authored_diploma_checks_dex_and_resumes_after_dismissal ... ok
+test game::studio_scene_preview::tests::authored_rematch_script_wins_and_releases_wait_with_draft_text ... ok
+test game::studio_scene_preview::tests::deoxys_draft_rejects_invalid_field_effect_operands ... ok
+test game::studio_scene_preview::tests::ability_payload_runs_entry_rules_in_single_and_double_battles ... ok
+test game::studio_scene_preview::tests::draft_species_labels_cover_wild_safari_and_nicknames ... ok
+test game::studio_scene_preview::tests::draft_sound_waits_for_owned_pcm_and_keeps_native_catalog_unchanged ... ok
+test game::studio_scene_preview::tests::draft_rock_smash_table_follows_actual_npc_interaction ... ok
+test game::studio_scene_preview::tests::custom_interface_pauses_script_consumes_input_and_returns_choice ... ok
+test game::studio_scene_preview::tests::authored_original_trainer_query_distinguishes_eggs_and_full_ot_id ... ok
+test game::studio_scene_preview::tests::draft_items_drive_standard_rewards_names_and_owned_capacity ... ok
+test game::studio_scene_preview::tests::draft_water_encounter_after_actual_surf_interaction ... ok
+test game::studio_scene_preview::tests::draft_rewards_use_standard_messages_capacity_and_return_values ... ok
+test game::studio_scene_preview::tests::draft_boolean_branches_match_runtime_constants ... ok
+test game::studio_scene_preview::tests::draft_music_scripts_restore_owned_song_and_reject_non_music ... ok
+test game::studio_scene_preview::tests::draft_dialogue_branches_calls_and_initial_state_stay_instance_local ... ok
+test game::studio_scene_preview::tests::linked_scripts_keep_local_scopes_and_return_to_caller ... ok
+test game::studio_scene_preview::tests::encounters_are_owned_validated_and_trigger_by_walking ... ok
+test game::studio_scene_preview::tests::habitat_defaults_restore_native_category_and_use_template_for_new_species ... ok
+test game::studio_scene_preview::tests::event_draft_spawns_npc_and_actual_input_runs_owned_dialogue_and_triggers ... ok
+test game::studio_scene_preview::tests::event_warp_destination_and_map_reload_use_owned_catalog ... ok
+test game::studio_scene_preview::tests::menu_after_script_remains_playable_and_reports_state ... ok
+test game::studio_scene_preview::tests::field_cry_script_uses_owned_source_and_waits_for_it ... ok
+test game::studio_scene_preview::tests::grid_draft_changes_collision_dimensions_and_warp_bounds_in_instance ... ok
+test game::studio_scene_preview::tests::map_music_null_restores_template_and_invalid_bindings_reject ... ok
+test game::studio_scene_preview::tests::draft_variable_item_commands_reject_invalid_tokens ... ok
+test game::studio_scene_preview::tests::map_local_movement_drafts_follow_map_scope_and_mask_deleted_native_labels ... ok
+test game::studio_scene_preview::tests::draft_trainer_battle_plays_and_resumes_the_reward_branch ... ok
+test game::studio_scene_preview::tests::native_selphy_draft_runs_variable_reward_and_capacity_branches ... ok
+test game::studio_scene_preview::tests::native_cape_draft_preserves_moves_on_cancel_and_replaces_selected_slot ... ok
+test game::studio_scene_preview::tests::native_relearner_draft_rejects_eggs_and_exhausted_moves_without_payment ... ok
+test game::studio_scene_preview::tests::npc_assets_draw_owned_pixels_and_survive_real_map_round_trip ... ok
+test game::studio_scene_preview::tests::npc_interaction_obeys_unsaved_rematch_script_and_replacement ... ok
+test game::studio_scene_preview::tests::native_egg_gentleman_runs_as_editable_draft ... ok
+test game::studio_scene_preview::tests::new_map_instances_start_and_warp_without_global_registration ... ok
+test game::studio_scene_preview::tests::deoxys_original_script_can_be_rehearsed_as_editable_draft ... ok
+test game::studio_scene_preview::tests::draft_warps_continue_dialogue_and_return_across_built_maps ... ok
+test game::studio_scene_preview::tests::plain_dex_query_preserves_result_and_continues_script ... ok
+test game::studio_scene_preview::tests::owned_species_names_and_images_render_in_both_battles_and_party_menus ... ok
+test game::studio_scene_preview::tests::native_relearner_draft_replaces_only_selected_slot_and_charges_after_success ... ok
+test game::studio_scene_preview::tests::owned_pcm_cries_drive_script_wait_and_battle_requests ... ok
+test game::studio_scene_preview::tests::preview_party_friendship_and_owner_are_explicit_and_bounded ... ok
+test game::studio_scene_preview::tests::owned_item_effects_apply_real_field_medicine_and_remain_isolated ... ok
+test game::studio_scene_preview::tests::pokemon_payload_owns_bound_images_and_transparency ... ok
+test game::studio_scene_preview::tests::resort_gorgeous_sampler_runs_in_draft_without_granting_rewards ... ok
+test game::studio_scene_preview::tests::public_cry_payload_is_ready_before_the_first_script_command ... ok
+test game::studio_scene_preview::tests::trainer_only_override_reaches_unchanged_native_npc ... ok
+test game::studio_scene_preview::tests::scene_preview_rejects_missing_content_invalid_positions_and_inputs ... ok
+test game::studio_scene_preview::tests::scene_preview_uses_native_dialogue_and_deterministic_frames ... ok
+test game::studio_scene_preview::tests::selphy_preview_uses_interaction_facing_for_butler_approach ... ok
+test game::studio_scene_preview::tests::unchanged_native_grid_keeps_legacy_off_map_events ... ok
+test game::studio_scene_preview::tests::trainer_held_draft_reaches_real_battle_and_consumes_after_healing ... ok
+test game::studio_scene_preview::tests::draft_fishing_tables_follow_bag_cast_and_hook_inputs ... ok
+test game::studio_scene_preview::tests::unsaved_choreography_runs_native_movement_and_camera_without_registration ... ok
+test game::studio_scene_preview::tests::rematch_draft_overrides_and_deletions_are_instance_local ... ok
+test game::studio_scene_preview::tests::relearner_native_draft_and_multichoice_validation ... ok
+test game::studio_scene_preview::tests::owned_species_growth_drives_single_and_double_runtime ... ok
+test game::studio_scene_preview::tests::unsaved_trainer_roster_drives_party_portrait_prize_and_stays_local ... ok
+test game::studio_scene_preview::tests::pokemon_payload_creates_owned_party_and_runs_real_battle ... ok
+test game::studio_scene_preview::tests::native_sticker_draft_releases_without_achievements ... ok
+test game::studio_scene_preview::tests::wild_draft_species_held_item_and_outcome_follow_real_battle ... ok
+test game::studio_scene_preview::tests::native_photo_printer_draft_captures_and_charges_only_with_funds ... ok
+test game::studio_scene_preview::tests::draft_moves_use_owned_stats_animation_and_pp_through_battle_finish ... ok
+test game::studio_scene_preview::tests::double_scene_uses_unsaved_moves_animation_and_returns_to_script ... ok
+test game::studio_scene_preview::tests::wild_draft_run_capture_and_loss_use_actual_input_and_correct_continuations ... ok
+test game::studio_scene_preview::tests::draft_animation_draws_custom_frames_in_real_battle_and_releases_assets ... ok
+test game::studio_scene_preview::tests::native_lugia_draft_waits_for_intro_and_handles_player_loss ... ok
+
+test result: ok. 78 passed; 0 failed; 0 ignored; 0 measured; 1818 filtered out; finished in 28.57s
+

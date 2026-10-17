@@ -15,11 +15,12 @@ default = ["desktop"]
 desktop = ["dep:dotzuki-app", "dotzuki-renderer/gpu", "dep:winit"]
 # TCP debug server (M356): closed-loop out-of-process driving for the
 # Python regression harness (scripts/). Native only.
-debug-server = ["desktop", "dep:serde"]
+debug-server = ["desktop"]
 # Audio output (M512): plays the rendered SEs through cpal. Off by default —
 # the default build links no audio crate at all, and headless runs (tests,
 # the regression harness, screenshots) never open a device.
 audio = ["dep:cpal"]
+web-audio = ["dep:wasm-bindgen"]
 
 [dependencies]
 firered-data = { path = "../firered-data" }
@@ -33,7 +34,7 @@ log = "0.4"
 env_logger = "0.11"
 clap = { version = "4", features = ["derive"] }
 serde_json = { workspace = true }
-serde = { workspace = true, optional = true }
+serde = { workspace = true }
 cpal = { version = "0.15", optional = true }
 # std Instant panics on wasm32 ("time not implemented"); web_time is std's
 # type on native and performance.now() in the browser.
@@ -52,3 +53,5 @@ winit = { version = "0.30", optional = true, default-features = false, features 
 # forces a matching wasm-bindgen-cli on every machine that runs
 # build-web.sh.
 web-sys = { version = "=0.3.91", features = ["Window", "Storage"] }
+
+wasm-bindgen = { version = "=0.2.114", optional = true }

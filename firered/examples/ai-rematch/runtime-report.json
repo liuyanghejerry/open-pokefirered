@@ -1,0 +1,47 @@
+{
+  "status": "passed",
+  "proposal_sha256": "f67d3e184966127e25537bece9953cb42444bfe0723a99478aac46db58938a06",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "trusted AI rematch sample: three actual wins, stages and final repetition, independent progress, JSON save reload"
+  ],
+  "limitations": [
+    "Not chapter gameplay, visual-quality, browser or save-compatibility acceptance"
+  ],
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "2884fe72ecfe4e606bfbf1d5abc17b3c012b78ce9609430f003c57cd69100dce"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [
+    "game::tests::studio_proposal_rematch_stages_win_and_persist"
+  ],
+  "gameplay_scenario": false,
+  "proposal_notes": [
+    "已读取当前 describe、再战 guide s186–s189、authoring-schema 和 YOUNGSTER_BEN 完整模板。",
+    "原始提案通过正式共享 preview，并传入当前未保存上下文及 revision；七项创建、训练师字段与队伍、再战阶段链、地图引用、脚本格式及同批文本/训练师引用均通过校验，无警告。",
+    "未保存、构建、部署或试玩，未修改原生内容及玩家存档；尚未进行实际战斗、阶段递进与末阶段重复的运行验收。",
+    "可在独立脚本场景预览中使用初始状态 {\"trainer_progress\":{\"STUDIO_AI_REMATCH_BASE\":0},\"rematch_ready\":[\"STUDIO_AI_REMATCH_BASE\"]}，并提供存活的初始队伍；这些仅是预览实例种子。可调整再战计数验收后续阶段与末项重复。未就绪会跳过战斗并执行 end，不能据此证明获胜。"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--test-threads=1"
+  ],
+  "source_assets_unchanged": true
+}

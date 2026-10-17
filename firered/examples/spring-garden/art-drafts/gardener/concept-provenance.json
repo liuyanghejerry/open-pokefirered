@@ -1,0 +1,10 @@
+{
+  "provider": "built-in image_gen",
+  "source_draft": "5bec1368b2d2408a827821487703b80d",
+  "result_draft": "4c649735560e41f99fa8e0398680f74d",
+  "prompts": [
+    "Create a game sprite draft sheet derived from the reference gardener. Preserve identity: straw hat with dark green band, brown moustache, cream shirt, green overalls, brown boots. Three equal cells in ONE HORIZONTAL ROW in order: SOUTH facing viewer, NORTH facing away, WEST facing left. Exactly 3 full-body idle sprites, all same scale and bottom baseline. Strict tiny retro handheld top-down RPG overworld proportions as if each cell were only 16 pixels wide by 32 pixels high, with character body approximately 16x24 pixels bottom aligned. Large readable head and hat, short body. Hard square pixel clusters, consistent uniform pixel grid, very limited flat palette (at most 15 opaque colors plus transparent), no gradients, no antialiasing, no soft shading, no labels, no frame borders, no shadows outside sprite. Transparent background. This is a reference draft for subsequent pixel editor refinement. Keep feet and hat completely inside each cell, generously separate the three cells.",
+    "Edit this exact three-direction sprite sheet. Keep all three gardener poses, identity, positions, equal cell layout and colors. Remove ALL background glow, shadows, haze and semi-transparent pixels. Outside the character silhouettes must be completely transparent alpha 0; character pixels must be opaque alpha 255, including black outlines. Sharp binary alpha edges with no feathering. Remove gradient shading and use flat solid pixel clusters. Do not add a colored or black background. No other changes. This is a transparent game sprite source for manual pixel editing."
+  ],
+  "inspection": "Direction identities are readable. Generated source still has semi-transparent glow and nonuniform pixel clusters. Import produces distinct editable indexed 16x32 frames but needs face/detail and baseline refinement. Not registered or saved as final NPC graphics."
+}

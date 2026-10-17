@@ -119,6 +119,15 @@ pub struct WorldLocation {
     pub id: String, pub name: String,
     pub x: i32, pub y: i32, pub width: i32, pub height: i32,
     pub kind: String, pub maps: Vec<String>,
+    #[serde(default)] pub fly: Option<StudioFly>,
+}
+#[derive(serde::Deserialize)]
+pub struct StudioFly { pub enabled: bool, pub map: String, pub x: i32, pub y: i32, pub flag: Option<String> }
+pub fn authored_fly(id: &str) -> Option<&'static StudioFly> {
+    worlds().iter().flat_map(|w| &w.locations).find(|l| l.id==id).and_then(|l| l.fly.as_ref())
+}
+pub fn fly_unlocked(id: &str, has_flag: impl Fn(&str)->bool) -> bool {
+    authored_fly(id).map(|f| f.enabled && f.flag.as_deref().map(has_flag).unwrap_or(true)).unwrap_or(true)
 }
 #[derive(serde::Deserialize)]
 pub struct WorldMap {
@@ -144,13 +153,13 @@ pub fn region_of_map(name: &str) -> &'static str {
     section_of_map(name).map(|s| region_of_section(s.id)).unwrap_or(if name.starts_with("Johto_") { "johto" } else { "kanto" })
 }
 /// Stable section IDs preserve the existing fly destination and visitation rules.
-/// Newly drawn locations are visual locations; they do not grant flight.
+/// Newly drawn locations stay visual-only unless an explicit flight configuration is enabled.
 pub fn sections() -> &'static [MapSection] {
     static VALUE: std::sync::OnceLock<Vec<MapSection>> = std::sync::OnceLock::new();
     VALUE.get_or_init(|| worlds().iter().flat_map(|w| &w.locations).map(|l| MapSection {
         id: Box::leak(l.id.clone().into_boxed_str()), name: Box::leak(l.name.clone().into_boxed_str()),
         x: l.x, y: l.y, width: l.width, height: l.height,
-        fly: MAP_SECTIONS.iter().find(|s| s.id == l.id).and_then(|s| s.fly),
+        fly: match l.fly.as_ref() { Some(f) if f.enabled => Some((f.map.as_str(),f.x,f.y)), Some(_) => None, None => MAP_SECTIONS.iter().find(|s| s.id == l.id).and_then(|s| s.fly) },
     }).collect())
 }
 pub fn fly_sections_in(region: &str) -> impl Iterator<Item = &'static MapSection> + '_ {

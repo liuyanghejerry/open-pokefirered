@@ -1,0 +1,1716 @@
+[
+  {
+    "bag": [
+      [
+        "POTION",
+        3
+      ],
+      [
+        "ANTIDOTE",
+        2
+      ],
+      [
+        "PARALYZE_HEAL",
+        1
+      ],
+      [
+        "POKE_BALL",
+        5
+      ]
+    ],
+    "banner": null,
+    "battle": false,
+    "battle_enemy": null,
+    "battle_message": null,
+    "battle_phase": null,
+    "defeated": [],
+    "dialogue": null,
+    "flags": [
+      "oak_intro_seen",
+      "pika_intro_seen",
+      "starter_chosen"
+    ],
+    "interface_open": false,
+    "map": "PalletTown",
+    "map_label": "PALLET TOWN",
+    "menu": null,
+    "menu_item": null,
+    "menu_message": null,
+    "party": [
+      [
+        "CHARMANDER",
+        18
+      ]
+    ],
+    "party_abilities": [
+      "BLAZE"
+    ],
+    "party_moves": [
+      [
+        [
+          "SCRATCH",
+          35
+        ],
+        [
+          "GROWL",
+          40
+        ]
+      ]
+    ],
+    "result": 0,
+    "script": null,
+    "tile": [
+      8,
+      10
+    ]
+  },
+  {
+    "action": {
+      "direction": "up",
+      "kind": "face"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 0
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_Scroll",
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 1
+  },
+  {
+    "action": {
+      "frames": 5,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_Scroll",
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 2
+  },
+  {
+    "action": {
+      "expect": {
+        "flags": {
+          "FLAG_STUDIO_AI_SCROLL_ACCEPTED": false
+        },
+        "interface_open": true,
+        "tile": [
+          8,
+          10
+        ],
+        "vars": {
+          "VAR_RESULT": 65535
+        }
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_Scroll",
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 3
+  },
+  {
+    "action": {
+      "kind": "screenshot"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_Scroll",
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 4
+  },
+  {
+    "action": {
+      "button": "B",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 127,
+      "script": null,
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 5
+  },
+  {
+    "action": {
+      "frames": 5,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 127,
+      "script": null,
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 6
+  },
+  {
+    "action": {
+      "expect": {
+        "flags": {
+          "FLAG_STUDIO_AI_SCROLL_ACCEPTED": false
+        },
+        "interface_open": false,
+        "tile": [
+          8,
+          10
+        ],
+        "vars": {
+          "VAR_RESULT": 127
+        }
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 127,
+      "script": null,
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 7
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_Scroll",
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 8
+  },
+  {
+    "action": {
+      "frames": 5,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_Scroll",
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 9
+  },
+  {
+    "action": {
+      "button": "Down",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_Scroll",
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 10
+  },
+  {
+    "action": {
+      "frames": 5,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_Scroll",
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 11
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 12
+  },
+  {
+    "action": {
+      "frames": 5,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 13
+  },
+  {
+    "action": {
+      "expect": {
+        "flags": {
+          "FLAG_STUDIO_AI_SCROLL_ACCEPTED": false
+        },
+        "interface_open": false,
+        "tile": [
+          8,
+          10
+        ],
+        "vars": {
+          "VAR_RESULT": 0
+        }
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 0,
+      "script": null,
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 14
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_Scroll",
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 15
+  },
+  {
+    "action": {
+      "frames": 5,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen"
+      ],
+      "interface_open": true,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 65535,
+      "script": "Studio_AI_Scroll",
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 16
+  },
+  {
+    "action": {
+      "button": "A",
+      "kind": "tap"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_STUDIO_AI_SCROLL_ACCEPTED"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 18,
+      "script": null,
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 17
+  },
+  {
+    "action": {
+      "frames": 5,
+      "kind": "wait"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_STUDIO_AI_SCROLL_ACCEPTED"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 18,
+      "script": null,
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 18
+  },
+  {
+    "action": {
+      "expect": {
+        "flags": {
+          "FLAG_STUDIO_AI_SCROLL_ACCEPTED": true
+        },
+        "interface_open": false,
+        "tile": [
+          8,
+          10
+        ],
+        "vars": {
+          "VAR_RESULT": 18
+        }
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": null,
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "FLAG_STUDIO_AI_SCROLL_ACCEPTED"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 18,
+      "script": null,
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 19
+  },
+  {
+    "action": {
+      "kind": "reload"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "PALLET TOWN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_AI_SCROLL_ACCEPTED",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 18,
+      "script": null,
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 20
+  },
+  {
+    "action": {
+      "expect": {
+        "flags": {
+          "FLAG_STUDIO_AI_SCROLL_ACCEPTED": true
+        },
+        "tile": [
+          8,
+          10
+        ]
+      },
+      "kind": "assert"
+    },
+    "state": {
+      "bag": [
+        [
+          "POTION",
+          3
+        ],
+        [
+          "ANTIDOTE",
+          2
+        ],
+        [
+          "PARALYZE_HEAL",
+          1
+        ],
+        [
+          "POKE_BALL",
+          5
+        ]
+      ],
+      "banner": "PALLET TOWN",
+      "battle": false,
+      "battle_enemy": null,
+      "battle_message": null,
+      "battle_phase": null,
+      "defeated": [],
+      "dialogue": null,
+      "flags": [
+        "FLAG_STUDIO_AI_SCROLL_ACCEPTED",
+        "oak_intro_seen",
+        "pika_intro_seen",
+        "starter_chosen",
+        "seafoam_b3f_current_stopped",
+        "seafoam_b4f_current_stopped",
+        "FLAG_WORLD_MAP_PALLET_TOWN"
+      ],
+      "interface_open": false,
+      "map": "PalletTown",
+      "map_label": "PALLET TOWN",
+      "menu": null,
+      "menu_item": null,
+      "menu_message": null,
+      "party": [
+        [
+          "CHARMANDER",
+          18
+        ]
+      ],
+      "party_abilities": [
+        "BLAZE"
+      ],
+      "party_moves": [
+        [
+          [
+            "SCRATCH",
+            35
+          ],
+          [
+            "GROWL",
+            40
+          ]
+        ]
+      ],
+      "result": 18,
+      "script": null,
+      "tile": [
+        8,
+        10
+      ]
+    },
+    "step": 21
+  }
+]

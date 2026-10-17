@@ -105,6 +105,7 @@ impl DexEntryText {
     }
 }
 
+#[derive(Clone)]
 pub struct DexEntries {
     map: BTreeMap<String, DexEntryText>,
 }
@@ -115,6 +116,8 @@ impl DexEntries {
             serde_json::from_str(ENTRIES_JSON).expect("pokedex entries parse");
         Self { map }
     }
+
+    pub fn apply_overrides(&mut self,entries:impl IntoIterator<Item=(String,DexEntryText)>){self.map.extend(entries);}
 
     pub fn get(&self, species: &str) -> Option<&DexEntryText> {
         self.map.get(species)

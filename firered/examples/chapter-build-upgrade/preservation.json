@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "changed_fields": [
+    "party[1].species",
+    "dex_seen[0]",
+    "play_frames"
+  ],
+  "comparison": "Full serialized save equality after exactly these expected changes; frame counter only increases"
+}

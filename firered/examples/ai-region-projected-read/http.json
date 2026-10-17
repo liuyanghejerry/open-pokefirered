@@ -1,0 +1,12 @@
+{
+  "regions": {
+    "id": "layout",
+    "regions": 2,
+    "has_source_revision": true
+  },
+  "world_maps": {
+    "id": "atlas",
+    "regions": 2,
+    "has_source_revision": true
+  }
+}

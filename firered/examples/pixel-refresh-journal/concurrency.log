@@ -1,0 +1,1 @@
+Cross-page stale write/delete, simultaneous writers, large payload versions, failed marker atomicity reload, exported conflict recovery, whole-batch undo/redo overlapping reimport protection, failed batch rollback and concurrent edit preservation passed.

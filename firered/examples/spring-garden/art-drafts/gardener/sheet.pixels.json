@@ -1,0 +1,429 @@
+{
+  "width": 144,
+  "height": 32,
+  "palette": {
+    "O": "#303030",
+    "Y": "#E8C878",
+    "B": "#B89050",
+    "D": "#285848",
+    "M": "#488060",
+    "H": "#F0E8C8",
+    "S": "#E8B088",
+    "K": "#705038",
+    "L": "#F8D0A0",
+    "C": "#A07850"
+  },
+  "frames": [
+    {
+      "name": "nine poses",
+      "duration_ms": 125,
+      "layers": [
+        {
+          "name": "0 south / Hat",
+          "x": 1,
+          "y": 8,
+          "rows": [
+            "....OOOOOO....",
+            "...OYYYYYBO...",
+            "..OYYYYYBBBO..",
+            "..ODMMMMDDDO..",
+            ".OYYYYYYYBBBO.",
+            "OYYYYYYYYBBBBO",
+            ".OOOOOOOOOOOO."
+          ]
+        },
+        {
+          "name": "0 south / Face and hair",
+          "x": 3,
+          "y": 15,
+          "rows": [
+            "OKSSSSSSKO",
+            "OSOSSSSOSO",
+            "OSSSLLSSSO",
+            ".OKKSSKKO.",
+            ".OSKKKKSO.",
+            "..OSSSSO.."
+          ]
+        },
+        {
+          "name": "0 south / Overalls and boots",
+          "x": 3,
+          "y": 21,
+          "rows": [
+            ".OHDMMHDO.",
+            "OHHMYYMDHO",
+            "OSHMMMMHSO",
+            "OSDMMMMDSO",
+            ".ODMMMMDO.",
+            ".OMMMMMDO.",
+            "..OMDDMO..",
+            "..OM..MO..",
+            "..OM..MO..",
+            "..OK..KO..",
+            ".OKK..KKO."
+          ]
+        },
+        {
+          "name": "1 north / Hat",
+          "x": 17,
+          "y": 8,
+          "rows": [
+            "....OOOOOO....",
+            "...OYYYYYBO...",
+            "..OYYYYYBBBO..",
+            "..ODMMMMDDDO..",
+            ".OYYYYYYYBBBO.",
+            "OYYYYYYYYBBBBO",
+            ".OOOOOOOOOOOO."
+          ]
+        },
+        {
+          "name": "1 north / Face and hair",
+          "x": 19,
+          "y": 15,
+          "rows": [
+            "OKKKKKKKKO",
+            "OKCCCCKKKO",
+            "OKCCCCCKKO",
+            ".OKCCKKKO.",
+            ".OKKKKKKO.",
+            "..OKSSKO.."
+          ]
+        },
+        {
+          "name": "1 north / Overalls and boots",
+          "x": 19,
+          "y": 21,
+          "rows": [
+            ".OHHHHHDO.",
+            "OHHMHHMDHO",
+            "OSHMMMMHSO",
+            "OSDMMMMDSO",
+            ".ODMMMMDO.",
+            ".OMMMMMDO.",
+            "..OMDDMO..",
+            "..OM..MO..",
+            "..OM..MO..",
+            "..OK..KO..",
+            ".OKK..KKO."
+          ]
+        },
+        {
+          "name": "2 west / Hat",
+          "x": 33,
+          "y": 8,
+          "rows": [
+            "....OOOOOO....",
+            "...OYYYYYBO...",
+            "..OYYYYYBBBO..",
+            "..ODMMMMDDDO..",
+            "OYYYYYYYBBBO..",
+            "OYYYYYYYYBBBO.",
+            ".OOOOOOOOOOO.."
+          ]
+        },
+        {
+          "name": "2 west / Face and hair",
+          "x": 35,
+          "y": 15,
+          "rows": [
+            ".OKSSKKKKO",
+            "OSOSSKKKKO",
+            "OLSSSSKKKO",
+            "OKKSSSKKO.",
+            ".OSSSSKO..",
+            "..OSSKO..."
+          ]
+        },
+        {
+          "name": "2 west / Overalls and boots",
+          "x": 35,
+          "y": 21,
+          "rows": [
+            "..ODHHO...",
+            ".ODMHHO...",
+            "ODMMHHSO..",
+            "ODMMHSSO..",
+            ".ODMHSSO..",
+            ".ODMMDO...",
+            "..OMMDO...",
+            "..OMMDO...",
+            "..OMMDO...",
+            ".OKKKO....",
+            "OKKKKO...."
+          ]
+        },
+        {
+          "name": "3 south / Hat",
+          "x": 49,
+          "y": 8,
+          "rows": [
+            "....OOOOOO....",
+            "...OYYYYYBO...",
+            "..OYYYYYBBBO..",
+            "..ODMMMMDDDO..",
+            ".OYYYYYYYBBBO.",
+            "OYYYYYYYYBBBBO",
+            ".OOOOOOOOOOOO."
+          ]
+        },
+        {
+          "name": "3 south / Face and hair",
+          "x": 51,
+          "y": 15,
+          "rows": [
+            "OKSSSSSSKO",
+            "OSOSSSSOSO",
+            "OSSSLLSSSO",
+            ".OKKSSKKO.",
+            ".OSKKKKSO.",
+            "..OSSSSO.."
+          ]
+        },
+        {
+          "name": "3 south / Overalls and boots",
+          "x": 51,
+          "y": 21,
+          "rows": [
+            ".OHDMMHDO.",
+            "OHHMYYMDHO",
+            "OSHMMMMHSO",
+            "OSDMMMMDSO",
+            ".ODMMMMDO.",
+            ".OMMMMMDO.",
+            "..OMDDMO..",
+            ".OMM..MO..",
+            ".OM...MO..",
+            ".OK...KO..",
+            "OKKK..OO.."
+          ]
+        },
+        {
+          "name": "4 south / Hat",
+          "x": 65,
+          "y": 8,
+          "rows": [
+            "....OOOOOO....",
+            "...OYYYYYBO...",
+            "..OYYYYYBBBO..",
+            "..ODMMMMDDDO..",
+            ".OYYYYYYYBBBO.",
+            "OYYYYYYYYBBBBO",
+            ".OOOOOOOOOOOO."
+          ]
+        },
+        {
+          "name": "4 south / Face and hair",
+          "x": 67,
+          "y": 15,
+          "rows": [
+            "OKSSSSSSKO",
+            "OSOSSSSOSO",
+            "OSSSLLSSSO",
+            ".OKKSSKKO.",
+            ".OSKKKKSO.",
+            "..OSSSSO.."
+          ]
+        },
+        {
+          "name": "4 south / Overalls and boots",
+          "x": 67,
+          "y": 21,
+          "rows": [
+            ".OHDMMHDO.",
+            "OHHMYYMDHO",
+            "OSHMMMMHSO",
+            "OSDMMMMDSO",
+            ".ODMMMMDO.",
+            ".OMMMMMDO.",
+            "..OMDDMO..",
+            "..OM..MMO.",
+            "..OM...MO.",
+            "..OK...KO.",
+            "..OO..KKKO"
+          ]
+        },
+        {
+          "name": "5 north / Hat",
+          "x": 81,
+          "y": 8,
+          "rows": [
+            "....OOOOOO....",
+            "...OYYYYYBO...",
+            "..OYYYYYBBBO..",
+            "..ODMMMMDDDO..",
+            ".OYYYYYYYBBBO.",
+            "OYYYYYYYYBBBBO",
+            ".OOOOOOOOOOOO."
+          ]
+        },
+        {
+          "name": "5 north / Face and hair",
+          "x": 83,
+          "y": 15,
+          "rows": [
+            "OKKKKKKKKO",
+            "OKCCCCKKKO",
+            "OKCCCCCKKO",
+            ".OKCCKKKO.",
+            ".OKKKKKKO.",
+            "..OKSSKO.."
+          ]
+        },
+        {
+          "name": "5 north / Overalls and boots",
+          "x": 83,
+          "y": 21,
+          "rows": [
+            ".OHHHHHDO.",
+            "OHHMHHMDHO",
+            "OSHMMMMHSO",
+            "OSDMMMMDSO",
+            ".ODMMMMDO.",
+            ".OMMMMMDO.",
+            "..OMDDMO..",
+            ".OMM..MO..",
+            ".OM...MO..",
+            ".OK...KO..",
+            "OKKK..OO.."
+          ]
+        },
+        {
+          "name": "6 north / Hat",
+          "x": 97,
+          "y": 8,
+          "rows": [
+            "....OOOOOO....",
+            "...OYYYYYBO...",
+            "..OYYYYYBBBO..",
+            "..ODMMMMDDDO..",
+            ".OYYYYYYYBBBO.",
+            "OYYYYYYYYBBBBO",
+            ".OOOOOOOOOOOO."
+          ]
+        },
+        {
+          "name": "6 north / Face and hair",
+          "x": 99,
+          "y": 15,
+          "rows": [
+            "OKKKKKKKKO",
+            "OKCCCCKKKO",
+            "OKCCCCCKKO",
+            ".OKCCKKKO.",
+            ".OKKKKKKO.",
+            "..OKSSKO.."
+          ]
+        },
+        {
+          "name": "6 north / Overalls and boots",
+          "x": 99,
+          "y": 21,
+          "rows": [
+            ".OHHHHHDO.",
+            "OHHMHHMDHO",
+            "OSHMMMMHSO",
+            "OSDMMMMDSO",
+            ".ODMMMMDO.",
+            ".OMMMMMDO.",
+            "..OMDDMO..",
+            "..OM..MMO.",
+            "..OM...MO.",
+            "..OK...KO.",
+            "..OO..KKKO"
+          ]
+        },
+        {
+          "name": "7 west / Hat",
+          "x": 113,
+          "y": 8,
+          "rows": [
+            "....OOOOOO....",
+            "...OYYYYYBO...",
+            "..OYYYYYBBBO..",
+            "..ODMMMMDDDO..",
+            "OYYYYYYYBBBO..",
+            "OYYYYYYYYBBBO.",
+            ".OOOOOOOOOOO.."
+          ]
+        },
+        {
+          "name": "7 west / Face and hair",
+          "x": 115,
+          "y": 15,
+          "rows": [
+            ".OKSSKKKKO",
+            "OSOSSKKKKO",
+            "OLSSSSKKKO",
+            "OKKSSSKKO.",
+            ".OSSSSKO..",
+            "..OSSKO..."
+          ]
+        },
+        {
+          "name": "7 west / Overalls and boots",
+          "x": 115,
+          "y": 21,
+          "rows": [
+            "..ODHHO...",
+            ".ODMHHO...",
+            "ODMMHHSO..",
+            "ODMMHSSO..",
+            ".ODMHSSO..",
+            ".ODMMDO...",
+            "..OMMDO...",
+            ".OM..MDO..",
+            "OM...MDO..",
+            "OK...KO...",
+            "KKO..KKO.."
+          ]
+        },
+        {
+          "name": "8 west / Hat",
+          "x": 129,
+          "y": 8,
+          "rows": [
+            "....OOOOOO....",
+            "...OYYYYYBO...",
+            "..OYYYYYBBBO..",
+            "..ODMMMMDDDO..",
+            "OYYYYYYYBBBO..",
+            "OYYYYYYYYBBBO.",
+            ".OOOOOOOOOOO.."
+          ]
+        },
+        {
+          "name": "8 west / Face and hair",
+          "x": 131,
+          "y": 15,
+          "rows": [
+            ".OKSSKKKKO",
+            "OSOSSKKKKO",
+            "OLSSSSKKKO",
+            "OKKSSSKKO.",
+            ".OSSSSKO..",
+            "..OSSKO..."
+          ]
+        },
+        {
+          "name": "8 west / Overalls and boots",
+          "x": 131,
+          "y": 21,
+          "rows": [
+            "..ODHHO...",
+            ".ODMHHO...",
+            "ODMMHHSO..",
+            "ODMMHSSO..",
+            ".ODMHSSO..",
+            ".ODMMDO...",
+            "..OMMDO...",
+            "..OM.MDO..",
+            "..OM..MDO.",
+            ".OK...KO..",
+            "OKKO..KKO."
+          ]
+        }
+      ]
+    }
+  ]
+}

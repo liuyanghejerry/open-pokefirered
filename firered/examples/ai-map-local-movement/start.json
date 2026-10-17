@@ -1,0 +1,10 @@
+{
+  "id": "b20ca6b8ca2445eb8f9ccec4b9f2b02e",
+  "kind": "codex",
+  "title": "在当前未保存的春泉章节中，为 Studio_AI_SpringGarden 的守园人对话添加一个短动作：每次交互先面向左停顿8帧，再面向下停顿8帧，然后继续原有剧情。使用地图专用移动序列 map_movements，序列标识 Studio_",
+  "running": true,
+  "cancelled": false,
+  "phase": "准备中",
+  "created": 1791938002,
+  "error": null
+}

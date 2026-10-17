@@ -1,0 +1,30 @@
+{
+  "provider": "built-in image_gen",
+  "status": "draft",
+  "prompts": [
+    "Use case: stylized-concept. Asset type: editable sprite draft for a Generation 3 style monster-catching RPG, Spring Garden chapter. Create ONE original small spring finch creature, front battle sprite, three-quarter view facing left. Round warm cream chest, olive-green wings, tiny terracotta beak and feet, two leaf-like feathers atop its head, short fan tail, friendly alert dark eye. Clear readable silhouette and expressive pose, both feet visible. Retro handheld pixel art intended for a 64 by 64 logical pixel canvas: chunky uniform square pixels, crisp stepped outlines, compact connected color clusters, dark brown outline, at most 15 flat colors plus actual transparent background. Center the whole creature with a little transparent margin, no scenery, ground shadow, glow, gradients, text, labels, border, grid or extra creatures. This is an art draft for later user pixel refinement, not a painted illustration.",
+    "Edit this exact finch sprite draft. Preserve the character identity, leaf crest, facing left pose, full-body silhouette, colors and placement. Change only rendering: remove ALL gradients, haze, glow and semi-transparent background/edge pixels. Use at most 15 solid flat colors plus fully transparent background. Every character pixel fully opaque, every outside pixel fully transparent. Make a uniform chunky square pixel grid as a 64x64 logical sprite shown enlarged with nearest-neighbor blocks. Keep a few connected flat shading clusters, no subpixel shading, no antialiasing, no dithering texture. No text, border, background fill or additional objects. User will refine this in a pixel editor."
+  ],
+  "images": [
+    {
+      "file": "finch-front-v1.png",
+      "sha256": "0697898ecda41d72e6ac3db202f5f6491f30664076121493d89d2e626607b211",
+      "size": [
+        1254,
+        1254
+      ],
+      "partial_alpha_pixels": 367985
+    },
+    {
+      "file": "finch-front-v2.png",
+      "sha256": "72eec230347eadbfdbccf7bebd9778312d21bde3f2b4352f2d6f8ba7c4b11b25",
+      "size": [
+        1254,
+        1254
+      ],
+      "partial_alpha_pixels": 377978
+    }
+  ],
+  "inspection": "Original creature silhouette is readable. Revision simplifies clusters but still contains gradients and partial alpha. Must refine indexed 64x64 pixels before final registration; back view and icon remain missing.",
+  "studio_draft_id": "be4d4d13062248238f28228e1cd96cea"
+}

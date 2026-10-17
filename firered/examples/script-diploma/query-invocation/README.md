@@ -1,0 +1,7 @@
+# 图鉴查询的两种调用
+
+HasAllKantoMons和HasAllMons移入value_special共用查询处理。specialvar把返回值写入指定变量；plain special也执行查询并继续，但这两项原生函数不写gSpecialVar_Result，所以不能覆盖已有VAR_RESULT。此前只有specialvar的inline处理，plain special会提前停止脚本。
+
+新Rust测试分别执行两种plain查询，检查VAR_RESULT=73保持、后续flag执行和解锁。3项证书旧/新回归及服务能力检查通过。实际WASM浏览器在证书关闭后连续调用两种plain查询，再设置flag，检查VAR_RESULT仍为73，随后未知服务前端拒绝回归通过。0保存/页面异常，无模型调用。
+
+不表示所有服务都能随意混用special/specialvar；本轮只修复两种图鉴查询的合法调用。

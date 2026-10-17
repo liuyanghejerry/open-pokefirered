@@ -1,0 +1,50 @@
+{
+  "status": "passed",
+  "proposal_sha256": "ec51485b3688294d3d72d8b191aa1bd728f1833e444a8bb47010f61cc341aec3",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "saved custom animation execution and bitmap loading in single/double roles",
+    "data-driven actual-game input scenario; see scenario-trace.json for exact assertions"
+  ],
+  "limitations": [
+    "Only supplied scenario assertions; not full-game, visual-quality or browser acceptance",
+    "Post-starter test fixture; no actual player save is opened or modified"
+  ],
+  "scenario_sha256": "cf0dfb741609505c858cb33c733c47d4c9dddd293bf959da83fab9044f3ab54b",
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "350a51b61ff77438c0fdab637e2d7edce5e3082700ed40965ee9d653c5b341ec"
+      }
+    ]
+  },
+  "animation_probes": [
+    "STUDIO_SPRING_GUST"
+  ],
+  "gameplay_scenario": true,
+  "proposal_notes": [
+    "基于保留的真实 Codex 春泉提案，现以共享内容事务整理。",
+    "园丁 OW、鸟的战斗图片和药剂图标仍为原版占位；本包不是最终美术验收。",
+    "音乐和叫声为本样例原创合成草稿，可在音频编辑器试听和替换。",
+    "导入与校验不写游戏内容；应用进入草稿，保存构建后生效。"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--nocapture",
+    "--test-threads=1"
+  ],
+  "source_assets_unchanged": true
+}

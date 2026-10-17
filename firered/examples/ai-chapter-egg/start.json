@@ -1,0 +1,10 @@
+{
+  "id": "aaf9daf8dc914ea1a679c717581849f7",
+  "kind": "codex",
+  "title": "对当前未保存的春泉章节做一组关联修改，作为真实编辑器验收草稿，不保存文件：完成原有守园人战斗任务后，再次和守园人对话时赠送一枚 STUDIO_SPRING_FINCH 的蛋。成功入队或进入电脑时设置新的永久领取旗标，之后只显示已领取对话；没",
+  "running": true,
+  "cancelled": false,
+  "phase": "准备中",
+  "created": 1791930220,
+  "error": null
+}

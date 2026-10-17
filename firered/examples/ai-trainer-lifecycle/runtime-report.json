@@ -1,0 +1,47 @@
+{
+  "status": "passed",
+  "proposal_sha256": "4a22ccce86c9fbf328444d5b7b2205ed604270fb37ca525d91284f34b4c68f90",
+  "coverage": [
+    "shared proposal validation",
+    "isolated content save",
+    "native engine build",
+    "trusted trainer lifecycle example: clone roster, rename script battle, old-save victory/rematch migration, retired trainer removal"
+  ],
+  "limitations": [
+    "Not chapter gameplay, visual-quality, browser or save-compatibility acceptance"
+  ],
+  "saved": {
+    "saved": [
+      {
+        "table": "project",
+        "id": "content",
+        "revision": "73b2d68056264f83ac048012c6da629be1696865817b49a0970d4eed1ef14b19"
+      }
+    ]
+  },
+  "animation_probes": [],
+  "extra_probes": [
+    "game::tests::studio_proposal_trainer_lifecycle"
+  ],
+  "gameplay_scenario": false,
+  "proposal_notes": [
+    "保留脚本初始 OLD 引用；正式草稿引用查询确认其迁移到 FINAL。",
+    "删除保护反例验证：脚本引用 SPARE 时，preview 拒绝删除。",
+    "基于当前空操作草稿验证；未写文件、保存、构建、试玩或联网。"
+  ],
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "firered-app",
+    "--lib",
+    "--no-default-features",
+    "--features",
+    "audio",
+    "studio_proposal_",
+    "--",
+    "--nocapture",
+    "--test-threads=1"
+  ],
+  "source_assets_unchanged": true
+}

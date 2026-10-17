@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "start": {
+    "map": "Studio_AI_CallbackRoom",
+    "x": 3,
+    "y": 3
+  },
+  "steps": [
+    {
+      "kind": "wait",
+      "frames": 120
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "map": "Studio_AI_CallbackRoom",
+        "idle": true,
+        "vars": {
+          "VAR_STUDIO_CB_ENTER": 2,
+          "VAR_STUDIO_CB_LOAD": 3,
+          "VAR_STUDIO_CB_RESUME": 3,
+          "VAR_STUDIO_CB_DONE": 1,
+          "VAR_STUDIO_CB_FRAME": 1
+        }
+      }
+    },
+    {
+      "kind": "reload"
+    },
+    {
+      "kind": "wait",
+      "frames": 60
+    },
+    {
+      "kind": "assert",
+      "expect": {
+        "vars": {
+          "VAR_STUDIO_CB_ENTER": 3,
+          "VAR_STUDIO_CB_LOAD": 4,
+          "VAR_STUDIO_CB_RESUME": 4,
+          "VAR_STUDIO_CB_DONE": 1,
+          "VAR_STUDIO_CB_FRAME": 1
+        }
+      }
+    },
+    {
+      "kind": "screenshot"
+    }
+  ]
+}

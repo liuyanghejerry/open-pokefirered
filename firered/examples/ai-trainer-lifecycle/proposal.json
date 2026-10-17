@@ -1,0 +1,15 @@
+{
+  "summary": "按指定顺序提出恰好六项操作；正式 preview 校验通过。",
+  "operations": [
+    {
+      "tool": "content.batch",
+      "target": "project",
+      "args_json": "{\"operations\":[{\"action\":\"clone\",\"table\":\"trainers\",\"id\":\"TRAINER_STUDIO_AI_COACH_OLD\",\"template\":\"TRAINER_YOUNGSTER_BEN\"},{\"action\":\"clone\",\"table\":\"trainers\",\"id\":\"TRAINER_STUDIO_AI_COACH_SPARE\",\"template\":\"TRAINER_STUDIO_AI_COACH_OLD\"},{\"action\":\"create\",\"table\":\"texts\",\"id\":\"Studio_AI_Coach_Text\",\"value\":\"Ready for practice!$\"},{\"action\":\"create\",\"table\":\"scripts\",\"id\":\"Studio_AI_Coach_Battle\",\"value\":{\"runnable\":true,\"gap\":null,\"stmts\":{\"Studio_AI_Coach_Battle\":[[\"lock\",[]],[\"trainerbattle_single\",[\"TRAINER_STUDIO_AI_COACH_OLD\",\"Studio_AI_Coach_Text\",\"Studio_AI_Coach_Text\"]],[\"release\",[]],[\"end\",[]]]}}},{\"action\":\"rename\",\"table\":\"trainers\",\"id\":\"TRAINER_STUDIO_AI_COACH_OLD\",\"new_id\":\"TRAINER_STUDIO_AI_COACH_FINAL\"},{\"action\":\"delete\",\"table\":\"trainers\",\"id\":\"TRAINER_STUDIO_AI_COACH_SPARE\",\"save_policy\":\"forget\"}]}"
+    }
+  ],
+  "notes": [
+    "保留脚本初始 OLD 引用；正式草稿引用查询确认其迁移到 FINAL。",
+    "删除保护反例验证：脚本引用 SPARE 时，preview 拒绝删除。",
+    "基于当前空操作草稿验证；未写文件、保存、构建、试玩或联网。"
+  ]
+}
