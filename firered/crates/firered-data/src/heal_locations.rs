@@ -5,10 +5,63 @@
 //! every row carries the fly/heal point (map, x, y) and the *centre* the
 //! whiteout uses (`sWhiteoutRespawnHealCenterMapIdxs`).
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
 const TABLE: &str = include_str!("../../../assets/heal_locations.json");
+
+/// SaveBlock1.lastHealLocation, including the untouched alignment byte at 3.
+/// Coordinates are signed 16-bit; SetWarpData accepts signed 8-bit inputs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct LastHealWarp(pub [u8; 8]);
+
+impl LastHealWarp {
+    pub const DUMMY: Self = Self([255, 255, 255, 0, 255, 255, 255, 255]);
+
+    pub fn set_location(&mut self, row: &HealLocation) {
+        let map = crate::rom_maps::map_numeric_of(&row.map).expect("native heal map");
+        self.0[0] = (map >> 8) as u8;
+        self.0[1] = map as u8;
+        self.0[2] = 255;
+        self.0[4..6].copy_from_slice(&(row.x as i8 as i16).to_le_bytes());
+        self.0[6..8].copy_from_slice(&(row.y as i8 as i16).to_le_bytes());
+    }
+
+    pub fn map(&self) -> Option<&'static str> {
+        let numeric = (u16::from(self.0[0]) << 8) | u16::from(self.0[1]);
+        crate::rom_maps::ROM_MAPS.iter().find(|(_, _, id)| *id == numeric).map(|r| r.0)
+    }
+    pub fn warp_id(&self) -> i8 { self.0[2] as i8 }
+    pub fn coords(&self) -> (i16, i16) {
+        (i16::from_le_bytes([self.0[4], self.0[5]]),
+         i16::from_le_bytes([self.0[6], self.0[7]]))
+    }
+    pub fn row(&self) -> Option<&'static HealLocation> {
+        let map = self.map()?;
+        table().values().find(|r| r.map == map)
+    }
+    /// Upgrade only saves lacking the native field. Once present, all eight
+    /// bytes remain authoritative, even if the legacy centre disagrees.
+    pub fn from_legacy(legacy: Option<&(String, i32, i32)>) -> Self {
+        let mut warp = Self::DUMMY;
+        if let Some((map, _, _)) = legacy {
+            if let Some(row) = table().values().find(|r|
+                r.map == *map || r.center.as_deref() == Some(map.as_str())) {
+                warp.set_location(row);
+            }
+        }
+        warp
+    }
+}
+
+impl Default for LastHealWarp {
+    fn default() -> Self {
+        let mut warp = Self([0; 8]);
+        warp.set_location(&table()["PALLET_TOWN"]);
+        warp
+    }
+}
 
 /// One row of the heal table.
 #[derive(Debug, Clone, Deserialize)]
@@ -63,6 +116,33 @@ pub fn len() -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn last_heal_warp_matches_original_cpu_bytes_and_copy() {
+        let mut count = 0;
+        let native: Vec<Vec<i32>> = include_str!("../../../docs/regression-teleport-destination-rom/trace.csv")
+            .lines().skip(1).map(|line| line.split(',').map(|s|s.parse().unwrap()).collect()).collect();
+        let decode = |s: &str| -> [u8;8] {
+            s.as_bytes().chunks(2).map(|b|u8::from_str_radix(std::str::from_utf8(b).unwrap(),16).unwrap())
+                .collect::<Vec<_>>().try_into().unwrap()
+        };
+        for line in include_str!("../../../docs/regression-last-heal-warp-rom/trace.csv").lines().skip(1) {
+            let v: Vec<&str> = line.split(',').collect();
+            let id: usize = v[1].parse().unwrap();
+            let mut warp = LastHealWarp(decode(v[3]));
+            if v[0] == "0" && (1..=20).contains(&id) {
+                let n = &native[id-1];
+                let map = ((n[1]<<8)|n[2]) as u16;
+                let row = table().values().find(|r|crate::rom_maps::map_numeric_of(&r.map)==Some(map)).unwrap();
+                warp.set_location(row);
+            }
+            assert_eq!(warp.0, decode(v[4]), "{line}");
+            assert_eq!(warp.0, decode(v[5]), "native struct copy {line}");
+            assert_eq!(warp.0[3], decode(v[3])[3], "alignment byte retained");
+            count += 1;
+        }
+        assert_eq!(count,1088);
+    }
 
     #[test]
     fn the_table_has_the_towns_and_their_centres() {

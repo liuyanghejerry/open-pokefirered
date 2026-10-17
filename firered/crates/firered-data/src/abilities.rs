@@ -9,6 +9,24 @@
 
 use crate::battle::StatKind;
 
+/// Manual recall gate from `HandleTurnActionSelectionState` (battle_main.c).
+/// The caller selects eligible bearers: Shadow Tag / Arena Trap on the opposing
+/// side, Magnet Pull anywhere except the battler being recalled.
+/// Trainer AI has a different Arena Trap rule and must not use this predicate.
+pub fn prevents_switch(
+    ability: Option<&str>,
+    target_ability: Option<&str>,
+    flying: bool,
+    steel: bool,
+) -> bool {
+    match ability {
+        Some("SHADOW_TAG") => true,
+        Some("ARENA_TRAP") => !flying && target_ability != Some("LEVITATE"),
+        Some("MAGNET_PULL") => steel,
+        _ => false,
+    }
+}
+
 /// Pinch-family weather speed: `GetWhoStrikesFirst` doubles the effective
 /// speed of a SWIFT_SWIM bearer in rain and a CHLOROPHYLL bearer in sunlight
 /// (src/battle_main.c:3409-3421). Returns the multiplier as a percentage so
@@ -251,6 +269,44 @@ pub fn sleep_tick_ability(ability: Option<&str>, sleep: u8) -> Option<u8> {
     }
 }
 
+/// The sleep/freeze stages of AtkCanceller_UnableToUseMove. A thaw-hit
+/// move keeps FREEZE here and clears it only at the late CANCELLER_THAW.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrimaryNotice { None, Asleep, WokeUp, UproarWake, Frozen, Defrosted }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PrimaryGate {
+    pub status: crate::StatusCondition,
+    pub notice: PrimaryNotice,
+    pub blocked: bool,
+}
+
+pub fn primary_action_gate(status: crate::StatusCondition, ability: Option<&str>,
+    move_name: &str, thaw_hit: bool, uproar: bool,
+    mut random: impl FnMut(u32) -> u32) -> PrimaryGate {
+    use crate::StatusCondition::*;
+    use PrimaryNotice as N;
+    match status {
+        Sleep(n) => {
+            if uproar && ability != Some("SOUNDPROOF") {
+                return PrimaryGate { status: None, notice: N::UproarWake, blocked: false };
+            }
+            match sleep_tick_ability(ability, n) {
+                std::option::Option::None => PrimaryGate { status: None, notice: N::WokeUp, blocked: false },
+                Some(left) => {
+                    let allowed = matches!(move_name, "SNORE" | "SLEEP_TALK");
+                    PrimaryGate { status: Sleep(left), notice: if allowed { N::None } else { N::Asleep }, blocked: !allowed }
+                }
+            }
+        },
+        Freeze => {
+            if random(5) == 0 { PrimaryGate { status: None, notice: N::Defrosted, blocked: false } }
+            else { PrimaryGate { status: Freeze, notice: if thaw_hit { N::None } else { N::Frozen }, blocked: !thaw_hit } }
+        },
+        _ => PrimaryGate { status, notice: N::None, blocked: false },
+    }
+}
+
 /// CanEscapeWildMon (src/battle_main.c:3011-3013) and GetFleeType
 /// (:4246-4251): a RUN_AWAY bearer always escapes a wild battle.
 pub fn run_away(ability: Option<&str>) -> bool {
@@ -397,4 +453,45 @@ mod tests {
         assert_eq!(trace_pick(&[None, Some("DAMP")], 0), Some(1));
         assert_eq!(trace_pick(&[Some("DAMP"), Some("LEVITATE")], 3), Some(1));
     }
+    #[test]
+    fn primary_sleep_advances_allowed_moves_and_wakes_before_action() {
+        use crate::StatusCondition as S; use PrimaryNotice as N;
+        for name in ["SNORE", "SLEEP_TALK"] {
+            let gate = primary_action_gate(S::Sleep(2), None, name, false, false, |_| panic!("sleep uses no RNG"));
+            assert_eq!(gate, PrimaryGate { status: S::Sleep(1), notice: N::None, blocked: false });
+            let gate = primary_action_gate(S::Sleep(1), None, name, false, false, |_| panic!());
+            assert_eq!(gate, PrimaryGate { status: S::None, notice: N::WokeUp, blocked: false });
+        }
+        let gate = primary_action_gate(S::Sleep(2), Some("EARLY_BIRD"), "TACKLE", false, false, |_| panic!());
+        assert_eq!(gate.status, S::None); assert!(!gate.blocked);
+        let gate = primary_action_gate(S::Sleep(3), Some("EARLY_BIRD"), "TACKLE", false, false, |_| panic!());
+        assert_eq!(gate.status, S::Sleep(1)); assert!(gate.blocked);
+    }
+
+    #[test]
+    fn primary_uproar_wakes_except_soundproof() {
+        use crate::StatusCondition as S; use PrimaryNotice as N;
+        let gate = primary_action_gate(S::Sleep(3), None, "TACKLE", false, true, |_| panic!());
+        assert_eq!(gate, PrimaryGate { status: S::None, notice: N::UproarWake, blocked: false });
+        let gate = primary_action_gate(S::Sleep(3), Some("SOUNDPROOF"), "TACKLE", false, true, |_| panic!());
+        assert_eq!(gate, PrimaryGate { status: S::Sleep(2), notice: N::Asleep, blocked: true });
+    }
+
+    #[test]
+    fn primary_freeze_draws_even_for_thaw_hit_and_defers_self_thaw() {
+        use crate::StatusCondition as S; use PrimaryNotice as N;
+        for thaw in [false, true] {
+            for roll in 0..5 {
+                let mut calls = 0;
+                let gate = primary_action_gate(S::Freeze, None, "FLAME_WHEEL", thaw, false, |bound| {
+                    assert_eq!(bound, 5); calls += 1; roll
+                });
+                assert_eq!(calls, 1);
+                assert_eq!(gate.status, if roll == 0 { S::None } else { S::Freeze });
+                assert_eq!(gate.blocked, roll != 0 && !thaw);
+                assert_eq!(gate.notice, if roll == 0 { N::Defrosted } else if thaw { N::None } else { N::Frozen });
+            }
+        }
+    }
+
 }

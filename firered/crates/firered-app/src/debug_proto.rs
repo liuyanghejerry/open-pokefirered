@@ -18,6 +18,10 @@ use crate::game::{FireRedGame, FIELD_BOX_DRAW_FRAMES, INTRO_BLINK_FRAMES, INTRO_
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_engine::render_config::RenderConfig;
 use dotzuki_renderer::input::{GbButton, InputState};
+
+#[cfg(test)]
+#[path = "../../../../assets/recreation-input-platform/app-tests/debug_proto.rs"]
+mod input_platform_debug_proto_tests;
 use firered_data::{EncounterRng, GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
 use serde_json::{json, Value};
 
@@ -62,6 +66,8 @@ fn button(name: &str) -> Result<GbButton, String> {
         "DOWN" => GbButton::Down,
         "LEFT" => GbButton::Left,
         "RIGHT" => GbButton::Right,
+        "L" => GbButton::L,
+        "R" => GbButton::R,
         other => return Err(format!("unknown button '{other}'")),
     })
 }
@@ -352,6 +358,70 @@ mod tests {
         g
     }
 
+    /// Extend the old trace schema with explicit idle-owner defaults. These
+    /// values come from FireRedGame::new and the three debug projections, not
+    /// from the replay being compared. Both unchanged original scripts were
+    /// actually replayed with the qualified progress009 native binary; every
+    /// old state field and frame matched in all79/138 records. See the new
+    /// full-App029-golden-diagnostic-001 evidence. FB was already excluded by
+    /// this behavioral test and those image hashes are not claimed equal.
+    fn golden_schema_extensions(mut trace: Vec<Value>) -> Vec<Value> {
+        let idle = json!({
+            "continue_warp_status": false,
+            "credits_at_end": false,
+            "credits_closing": null,
+            "credits_page": null,
+            "credits_roll": null,
+            "hof_entries": 0,
+            "hof_pc": null,
+            "hof_pc_pending": false,
+            "hof_pc_resume_choice": null,
+            "hof_pc_return": null,
+            "hof_screen": null,
+            "money_box": null,
+            "photo_dialog": null,
+            "photo_flash": null,
+            "photo_flash_last": null,
+            "photo_flash_starts": 0,
+            "photo_icons": [0, 0, 0, 0, 0, 0],
+            "photo_tint": 0,
+            "pokedex_screen": {
+                "entry": null, "national_enabled": false, "national_magic": 0,
+                "return": null, "screen": null
+            },
+            "quest_log_playback": {
+                "avatar": {"fishing": [], "vs_tasks": 0}, "controller": null,
+                "error": null, "fade": 0, "loads": 0, "music_disabled": false,
+                "obj_fade": 0, "pending": null, "slot_reads": 0, "tint": 0,
+                "tone": 0, "wild_disabled": false
+            },
+            "script_delay": null,
+            "slot_machine": {
+                "callback_started": false, "callbacks": 0,
+                "machine": null, "return": null
+            },
+            "trainer_card": null,
+            "trainer_card_entry": null,
+            "trainer_card_return": null
+        });
+        for record in &mut trace {
+            let Some(state) = record.get_mut("st").and_then(Value::as_object_mut) else {
+                continue;
+            };
+            for (key, value) in idle.as_object().unwrap() {
+                assert!(state.insert(key.clone(), value.clone()).is_none(),
+                    "golden already defines schema extension {key}");
+            }
+            for mon in state.get_mut("party").unwrap().as_array_mut().unwrap() {
+                // Only sight has a lead: fresh_battler's CHARMANDER, whose
+                // native and national identifiers are both4.
+                assert_eq!(mon["sp"], json!("CHARMANDER"));
+                assert!(mon.as_object_mut().unwrap().insert("national".into(), json!(4)).is_none());
+            }
+        }
+        trace
+    }
+
     #[test]
     fn parse_roundtrip() {
         assert_eq!(parse_line(""), Ok(None));
@@ -491,7 +561,11 @@ tap B
             .map(|r| (r["f"].as_u64().unwrap(), r["st"]["dlg"]["shown"].clone()))
             .collect();
         assert!(states.len() >= 30, "dialogue records: {}", states.len());
-        let (f0, s0) = states[0].clone();
+        // Lock now yields to its native callback. Anchor the ROM-measured
+        // pixel/printing cadence to the interaction press, not the later
+        // creation of the dialogue object.
+        let f0 = recs.iter().find(|r| r["ev"] == "state").unwrap()["f"].as_u64().unwrap();
+        let s0 = states[0].1.clone();
         assert_eq!(s0.as_u64().unwrap(), 0, "the box's own frame");
         // …and it stays empty until the box has landed: the arrival window is
         // `FIELD_BOX_DRAW_FRAMES` frames wide, the last of which is the box's
@@ -537,9 +611,9 @@ tap B
     fn door_warp_cutscene_stages() {
         // Task_DoorWarp + Task_Teleport2Warp (M268): door opens 16f,
         // player walks up 16f, door closes 16f, fade-out 16f (map switch at
-        // its end), fade-in 16f. Entering the Pallet Town house door from
-        // (6,8) must follow that staircase exactly.
-        let script = "teleport 6,8\ntap UP\nstep 84\n";
+        // its end). Arrival dispatches FieldCB_DefaultWarpExit and waits
+        // for the actual palette fade and weather instead of a fixed 16f.
+        let script = "teleport 6,8\ntap UP\nstep 120\n";
         let recs = run_script(&mut fresh(), script).unwrap();
         let st = |f: u64| -> serde_json::Value {
             recs.iter()
@@ -557,10 +631,11 @@ tap B
         // The fade-out's 16th frame switches the map.
         assert_eq!(st(65)["mid"], "MAP_PALLET_TOWN_PLAYERS_HOUSE_1F");
         assert_eq!(st(65)["warp"]["stage"].as_u64().unwrap(), 4, "fade-in at f65");
+        assert_eq!(st(65)["warp"]["kind"], "default_exit");
         assert_eq!(st(65)["x"].as_i64().unwrap(), 4, "landed on the exit mat");
-        // Fade-in finishes at f=81; the overworld owns input again.
-        assert_eq!(st(83)["mode"], "overworld");
-        assert!(st(83).get("warp").is_none(), "cutscene closed");
+        assert!(st(81).get("warp").is_some(), "palette active tail keeps field locked");
+        assert_eq!(st(121)["mode"], "overworld");
+        assert!(st(121).get("warp").is_none(), "arrival finished");
     }
 
     #[test]
@@ -571,7 +646,7 @@ tap B
         // *order* shows up at the first divergence (M738).
         // The PalletTown SignLady (home 3,10), the same talk the typewriter
         // cadence test drives.
-        let script = "teleport 4,10\ntap LEFT\ntap A\nstep 24\n";
+        let script = "state\nteleport 4,10\ntap LEFT\ntap A\nstep 24\n";
         let recs = run_script(&mut fresh(), script).unwrap();
         let positions: Vec<String> = recs
             .iter()
@@ -592,6 +667,10 @@ tap B
             .collect();
         assert_eq!(calls.first(), Some(&0), "the run starts at zero draws");
         assert!(calls.windows(2).all(|w| w[1] >= w[0]), "…and only climbs");
+        for record in &recs {
+            assert!(record["st"]["rng_calls"].as_u64().unwrap() >= record["f"].as_u64().unwrap(),
+                "each simulated frame includes VBlank's shared draw");
+        }
     }
 
     #[test]
@@ -705,9 +784,9 @@ tap B
     #[test]
     fn arrow_mat_fade_warp_timing() {
         // DoWarp (TryArrowWarp): plain fade-out 16f, map switch on its
-        // 16th frame, fade-in 16f (M271). Standing on the PlayersHouse_1F
-        // exit mat holding Down fires the south arrow warp.
-        let script = "teleport 4,8\nhold DOWN 36\n";
+        // 16th frame. The destination is a door: Task_ExitDoor hides,
+        // opens after 25 callbacks, walks down, closes, then unlocks.
+        let script = "teleport 4,8\ntap DOWN\nstep 120\n";
         let recs = run_script(&mut fresh_on("PalletTown_PlayersHouse_1F"), script).unwrap();
         let st = |f: u64| -> Value {
             recs.iter().find(|r| r["f"].as_u64() == Some(f)).expect("record").clone()
@@ -718,10 +797,12 @@ tap B
         // 16 advances later (f17) the map switched and fade-in began.
         let r17 = st(17);
         assert_eq!(r17["st"]["mid"], "MAP_PALLET_TOWN");
-        assert_eq!(r17["st"]["warp"]["stage"].as_u64().unwrap(), 1, "fade-in stage");
-        // Done by f34; overworld again.
-        assert_eq!(st(35)["st"]["mode"], "overworld");
-        assert!(st(35)["st"].get("warp").is_none());
+        assert_eq!(r17["st"]["warp"]["kind"], "default_exit");
+        assert_eq!(r17["st"]["warp"]["stage"].as_u64().unwrap(), 4, "arrival owner");
+        assert!(st(35)["st"].get("warp").is_some(), "door still owns input");
+        assert_eq!(st(121)["st"]["mode"], "overworld");
+        assert!(st(121)["st"].get("warp").is_none());
+        assert_eq!(st(121)["st"]["y"], 8, "actual held walk leaves Pallet door at 6,8");
     }
 
     #[test]
@@ -776,7 +857,13 @@ tap B
         ];
         for (script, baseline, mut setup) in cases {
             let recs = run_script(&mut setup(), script).unwrap();
-            let golden = parse(baseline);
+            let golden = golden_schema_extensions(parse(baseline));
+            assert_eq!(recs.len(), golden.len(), "golden record count");
+            for (actual, expected) in recs.iter().zip(&golden) {
+                for key in ["i", "f", "ev"] {
+                    assert_eq!(actual.get(key), expected.get(key), "golden record metadata {key}");
+                }
+            }
             let report = diff_traces(&recs, &golden, false, &[]);
             assert!(
                 report.equal,
@@ -876,7 +963,7 @@ tap B
             location: "Route10".into(),
             history: Default::default(),
         });
-        g.escape_warp = Some(("Route4".into(), 12, 7));
+        g.set_escape_warp("Route4",-1,12,7);
         let st = g.debug_state();
         assert_eq!(st["tid"], 0x1234_5678u32);
         assert_eq!(st["flash"], true);

@@ -1,0 +1,13 @@
+# SUMMARY 退出鸣叫的停止与模板清空
+
+原Task_DestroyResourcesOnExit在fade inactive后的资源销毁callback调用IsCryPlayingOrClearCrySongs；primary仍playing时StopCryAndClearCrySongs，否则poll已清空templates。原停止只m4aMPlayStop(gMPlay_PokemonCry)，TrackStop遍历当前player关联channels并立刻清status/track指针，已脱离track的release tails不在链中；ClearPokemonCrySongs是独立模板操作。不能用StopAll，也不能用下一SoundMain模板清空代替立即停当前关联tracks。
+
+添加typed控制请求条件poll-stop-clear/无条件stop-clear。SfxBus按latest primary endpoint选StopCryAndClearSongs或ClearCrySongs，控制事件volume0与primary-active started标志区分，不当成新PlaySE。保留duck task/音乐与SE；原退出在destroy callback发poll控制，输入B和淡出过程中不提前发。无条件接口供后续member-switch case0，当前完整成员切换状态机尚未接入。
+
+共同Mixer同时供CPAL与Web：立即删除latest player仍linked的voices，保留detached tails和另一cry player、BGM/SE；清两templates仍通过原ClearCrySongs命令在next SoundMain处理，不立即清所有声音，duck恢复由既有任务继续。
+
+三个新增专项覆盖conditional active/ended/idle与unconditional idle、BGM/SE/duck不误改，32000/44100/48000Hz两cry players与detached Roar1 tail的实际PCM mixer停止/清空顺序，以及实际Summary退出直到destroy callback才发一次控制。原sound.c两个完整函数的host C生成4种原调用次数作为参考（leaf stop/playing/clear桩）；不是四行全部ARM或通道自动差分。TrackStop汇编原文已核对，Mixer测试不冒充ARM。
+
+原生脚本另查看0HP喷火龙weak cry后立即退出验证active stop，再完整浏览RATICATE直到原sample结束退出验证只clear；最终状态/日志以acceptance.json为准。成员切换callback及新cry、portrait bounce、原ARM调度/资源、其他剧情活动平台继续。
+
+最终完整2744 passed/0 failed/11 ignored，278.96s；Linux/Web实际exit0，初末/当前源码hash稳定。最终Linux同一二进制真实Route12私有v57：查看0HP CHARIZARD weak cry后立即B退，destroy控制frame1801/startedTrue；完整查看RATICATE后退，frame1993/startedFalse只clear，两事件volume0/control source，不是新PlaySE。实际return popup截图核验，训练家获胜返回overworld保存Charizard0/Oddish28/Raticate64，源存档SHA未变/native exit0。声音波形的latest linked/tails/other players隔离与32000/44100/48000rate由共享Mixer专项证明，不据事件声明扬声器听觉验证或ARM通道运行。成员切换case0的无条件接口已具备，完整任务尚待接入。

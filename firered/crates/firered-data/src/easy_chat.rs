@@ -11,7 +11,11 @@ const CURSOR_TRIANGLE: &[u8] = include_bytes!("../../../assets/easy_chat/cursor_
 const CURSOR_RECTANGLE: &[u8] = include_bytes!("../../../assets/easy_chat/cursor_rectangle.bin");
 const SCROLL: &[u8] = include_bytes!("../../../assets/easy_chat/scroll.bin");
 const BUTTONS: &[u8] = include_bytes!("../../../assets/easy_chat/buttons.bin");
-const WORDS: &str = include_str!("../../../assets/easy_chat/words.json");
+const WORDS: &str = include_str!("../../../assets/easy_chat_native/writer-groups.json");
+const ALPHABET: &str = include_str!("../../../assets/easy_chat_native/writer-alphabet.json");
+const KEYBOARD: &str = include_str!("../../../assets/easy_chat_native/writer-keyboard.json");
+const MODE_WINDOW: &[u8] = include_bytes!("../../../assets/easy_chat_native/mode.rgba");
+const BUTTON_WINDOW: &[u8] = include_bytes!("../../../assets/easy_chat_native/button_window.rgba");
 
 /// The screen's own size.
 pub const SCREEN_W: usize = 240;
@@ -24,51 +28,189 @@ pub const FRAME_H: usize = 24;
 /// in (`sText_Pal`): 0 black, 1 white, 2 dark grey, 3 light grey, 4 green —
 /// `TEXT_COLOR_RED` is index 4 (include/characters.h:254), the colour the
 /// empty fields' underscores take.
-pub const TEXT_PAL: [[u8; 3]; 5] =
-    [[0, 0, 0], [255, 255, 255], [98, 98, 98], [222, 213, 222], [65, 139, 74]];
+pub const TEXT_PAL: [[u8; 3]; 5] = [
+    [0, 0, 0],
+    [255, 255, 255],
+    [98, 98, 98],
+    [222, 213, 222],
+    [65, 139, 74],
+];
 
 /// `TEXT_COLOR_RED` (include/characters.h:254): the palette slot the empty
 /// fields' placeholder underscores print in.
 pub const TEXT_COLOR_RED: usize = 4;
 
-/// One `sEasyChatGroups` entry: the group's name and the words the mail's
-/// fields can take from it.
+/// One complete native `sEasyChatGroups` entry. `words` and `word_ids` retain
+/// source table positions, including disabled words; writer order is a separate
+/// permutation and selection never recovers identity from a display string.
 #[derive(Clone, Debug, serde::Deserialize)]
 pub struct Group {
-    /// The `EC_GROUP_*` name (`POKEMON`, `GREETINGS`, …).
+    pub native_id: u8,
     pub id: String,
-    /// `GetEasyChatWordGroupName`: the name the group list prints.
     pub name: String,
-    /// `numWords` / `numEnabledWords` of the table.
     pub num_words: usize,
     pub enabled_words: usize,
-    /// The selectable words, in the ROM's order (`EasyChat_GetNumWordsInGroup`
-    /// caps them at `enabled_words`).
     pub words: Vec<String>,
+    pub word_ids: Vec<u16>,
+    pub alphabetical_order: Vec<u16>,
+    pub enabled: Vec<bool>,
+    pub species_keys: Vec<Option<String>>,
 }
 
-/// The word DB: every group of `sEasyChatGroups`, in its own order.
+/// Full1813-ID vocabulary, independent of the current writer unlock state.
 pub struct WordDb {
     groups: Vec<Group>,
+    locations: std::collections::HashMap<u16, (usize, usize)>,
+    species: std::collections::HashMap<String, u16>,
+    alphabet: [Vec<u16>; 27],
+}
+
+/// Original keyboard text (including CLEAR controls) and selection geometry.
+#[derive(Debug, serde::Deserialize)]
+pub struct AlphabetKeyboard {
+    pub encoded_rows: [Vec<u8>; 4],
+    pub layout: [[u8; 7]; 4],
+    pub max_column_by_row: [i32; 4],
+    pub cursor_column_offsets: [i32; 7],
+    pub others_cursor_x: i32,
+    pub normal_cursor_x_base: i32,
+    pub cursor_y_base: i32,
+    pub row_height: i32,
+}
+pub fn alphabet_keyboard() -> &'static AlphabetKeyboard {
+    static KEY: std::sync::OnceLock<AlphabetKeyboard> = std::sync::OnceLock::new();
+    KEY.get_or_init(|| serde_json::from_str(KEYBOARD).expect("native Easy Chat keyboard"))
 }
 
 impl WordDb {
     pub fn load() -> Self {
-        Self { groups: serde_json::from_str(WORDS).expect("easy_chat words parse") }
+        let groups: Vec<Group> =
+            serde_json::from_str(WORDS).expect("native easy_chat groups parse");
+        let mut locations = std::collections::HashMap::new();
+        let mut species = std::collections::HashMap::new();
+        for (gi, group) in groups.iter().enumerate() {
+            assert_eq!(usize::from(group.native_id), gi);
+            assert_eq!(group.word_ids.len(), group.num_words);
+            for (wi, &id) in group.word_ids.iter().enumerate() {
+                assert!(locations.insert(id, (gi, wi)).is_none());
+                if let Some(key) = &group.species_keys[wi] {
+                    species.insert(key.clone(), id & 0x1ff);
+                }
+            }
+        }
+        assert_eq!(locations.len(), 1813);
+        Self {
+            groups,
+            locations,
+            species,
+            alphabet: serde_json::from_str(ALPHABET).expect("native Easy Chat alphabet"),
+        }
     }
 
-    /// Process-wide instance (the screen has no other source).
     pub fn shared() -> &'static WordDb {
         static SHARED: std::sync::OnceLock<WordDb> = std::sync::OnceLock::new();
         SHARED.get_or_init(WordDb::load)
     }
-
     pub fn groups(&self) -> &[Group] {
         &self.groups
     }
-
     pub fn group(&self, id: &str) -> Option<&Group> {
+        // Historical spelling was POKEMON2; numeric identity remains native0.
+        let id = if id == "POKEMON2" { "POKEMON_2" } else { id };
         self.groups.iter().find(|g| g.id == id)
+    }
+    /// Disabled and cross-group duplicate words remain distinct and readable.
+    pub fn word(&self, id: u16) -> Option<&str> {
+        let &(group, word) = self.locations.get(&id)?;
+        Some(self.groups[group].words[word].as_str())
+    }
+    pub fn species_id(&self, canonical_name: &str) -> Option<u16> {
+        self.species.get(canonical_name).copied()
+    }
+    /// Native PopulateECGroups order.0 is Hoenn POKEMON_2;21 is Kanto/Johto
+    /// POKEMON. Merely having a seen Hoenn mon still enables the21 group.
+    pub fn display_groups(&self, seen_any: bool, game_clear: bool, national: bool) -> Vec<usize> {
+        let mut groups = Vec::new();
+        if seen_any {
+            groups.push(21);
+        }
+        groups.extend(1..=16);
+        if game_clear {
+            groups.extend(17..=19);
+        }
+        if national {
+            groups.push(0);
+        }
+        groups
+    }
+    /// Native GetUnlockedWordsInECGroup. `seen` takes a native species number;
+    /// the host may bridge its canonical seen names with `species_id`.
+    pub fn unlocked_words(&self, group: usize, seen: impl Fn(u16) -> bool) -> Vec<u16> {
+        let Some(info) = self.groups.get(group) else {
+            return Vec::new();
+        };
+        info.alphabetical_order
+            .iter()
+            .copied()
+            .filter(|&id| {
+                let index = id & 0x1ff;
+                match group {
+                    21 => seen(index),
+                    0 => index != 410 || seen(index), // Original sDeoxysValue.
+                    18 | 19 => true,
+                    _ => self
+                        .locations
+                        .get(&id)
+                        .is_some_and(|&(gi, wi)| self.groups[gi].enabled[wi]),
+                }
+            })
+            .collect()
+    }
+
+    /// PopulateAlphabeticalGroups: preserve the original raw order. FFFF in
+    /// this table introduces a duplicate cluster, followed by its candidate
+    /// count. Only the first unlocked candidate contributes a word. This is
+    /// deliberately independent of display spelling, including PSYCHIC's two IDs.
+    pub fn alphabetical_words(
+        &self,
+        letter: usize,
+        selectable_groups: &[usize],
+        seen: impl Fn(u16) -> bool,
+    ) -> Vec<u16> {
+        let Some(raw) = self.alphabet.get(letter) else {
+            return Vec::new();
+        };
+        let unlocked = |id: u16| {
+            let group = usize::from(id >> 9);
+            if !selectable_groups.contains(&group) {
+                return false;
+            }
+            match group {
+                21 => seen(id & 0x1ff),
+                0 => id & 0x1ff != 410 || seen(410),
+                18 | 19 => true,
+                _ => self
+                    .locations
+                    .get(&id)
+                    .is_some_and(|&(g, w)| self.groups[g].enabled[w]),
+            }
+        };
+        let mut words = Vec::new();
+        let mut at = 0;
+        while at < raw.len() {
+            let count = if raw[at] == 0xffff {
+                let count = usize::from(raw[at + 1]);
+                at += 2;
+                count
+            } else {
+                1
+            };
+            if let Some(&id) = raw[at..at + count].iter().find(|&&id| unlocked(id)) {
+                words.push(id);
+            }
+            at += count;
+        }
+        words
     }
 }
 
@@ -101,14 +243,18 @@ pub fn move_display_name(identifier: &str) -> &str {
         }
         map
     });
-    map.get(&move_key(identifier)).map(String::as_str).unwrap_or(identifier)
+    map.get(&move_key(identifier))
+        .map(String::as_str)
+        .unwrap_or(identifier)
 }
 
 /// Both spellings minus their separators (`POISON_STING`/`POISON STING` ->
 /// `POISONSTING`) — the only difference between the identifier and the printed
 /// name is where the separators sit (`WILL-O-WISP` vs `WILL_O_WISP`).
 fn move_key(name: &str) -> String {
-    name.chars().filter(|c| !matches!(c, '_' | ' ' | '-')).collect()
+    name.chars()
+        .filter(|c| !matches!(c, '_' | ' ' | '-'))
+        .collect()
 }
 
 /// The phrase frame art (`sTextInputFrame_Gfx` in the orange palette), 32x24
@@ -137,9 +283,18 @@ pub fn scroll() -> &'static [u8] {
 pub fn buttons() -> &'static [u8] {
     BUTTONS
 }
+/// Native 64x128 mode animation (A–Z / Group / transition / hidden).
+pub fn mode_window() -> &'static [u8] {
+    MODE_WINDOW
+}
+/// Native 64x64 button/help sprite; color key0 remains transparent.
+pub fn button_window() -> &'static [u8] {
+    BUTTON_WINDOW
+}
 
 #[cfg(test)]
 mod tests {
+    include!("../../../../assets/recreation-mailbox/tests/easy-chat-alpha-data.rs");
     use super::*;
 
     #[test]
@@ -164,22 +319,30 @@ mod tests {
     fn the_word_table_follows_the_rom() {
         let db = WordDb::load();
         assert_eq!(db.groups().len(), 22);
-        let pokemon = db.group("POKEMON").expect("POKéMON group");
-        assert_eq!(pokemon.name, "POKéMON");
-        assert_eq!(pokemon.num_words, 202);
-        assert_eq!(pokemon.words.len(), 202);
-        assert_eq!(pokemon.words[0], "ABRA");
-        let greetings = db.group("GREETINGS").expect("GREETINGS group");
-        assert!(greetings.words.contains(&"THANKS".to_string()));
-        assert!(greetings.words.contains(&"GOOD-BYE".to_string()));
-        // TRAINER keeps 25 of its 26 words, EVENTS 19 of 28 (numEnabledWords).
-        assert_eq!(db.group("TRAINER").unwrap().words.len(), 25);
-        assert_eq!(db.group("EVENTS").unwrap().words.len(), 19);
-        // TRENDY SAYING is disabled until the player unlocks phrases.
-        assert!(db.group("TRENDY_SAYING").unwrap().words.is_empty());
-        // The MOVE groups resolve through `gMoveNames`.
-        assert!(db.group("MOVE_1").unwrap().words.contains(&"AEROBLAST".to_string()));
-        assert!(db.group("MOVE_2").unwrap().words.contains(&"AERIAL ACE".to_string()));
+        let pokemon = db.group("POKEMON").expect("native21 Kanto/Johto group");
+        assert_eq!(pokemon.native_id, 21);
+        assert_eq!(pokemon.num_words, 251);
+        let hoenn = db.group("POKEMON_2").unwrap();
+        assert_eq!(hoenn.native_id, 0);
+        assert_eq!(hoenn.num_words, 202);
+        assert_eq!(
+            db.groups()
+                .iter()
+                .map(|group| group.words.len())
+                .sum::<usize>(),
+            1813
+        );
+        // Full metadata includes disabled vocabulary. Selection is tested below
+        // against all44 originalC display outputs, not a truncated prefix.
+        assert_eq!(db.group("TRAINER").unwrap().words.len(), 26);
+        assert_eq!(
+            db.group("EVENTS").unwrap().words.len(),
+            db.group("EVENTS").unwrap().num_words
+        );
+        assert_eq!(
+            db.group("TRENDY_SAYING").unwrap().words.len(),
+            db.group("TRENDY_SAYING").unwrap().num_words
+        );
         assert_eq!(TEXT_PAL[TEXT_COLOR_RED], [65, 139, 74]);
     }
 
@@ -194,7 +357,11 @@ mod tests {
         assert_eq!(move_display_name("SAND_ATTACK"), "SAND-ATTACK");
         assert_eq!(move_display_name("WILL_O_WISP"), "WILL-O-WISP");
         assert_eq!(move_display_name("SCRATCH"), "SCRATCH", "unchanged");
-        assert_eq!(move_display_name("NOT_A_MOVE"), "NOT_A_MOVE", "pass-through");
+        assert_eq!(
+            move_display_name("NOT_A_MOVE"),
+            "NOT_A_MOVE",
+            "pass-through"
+        );
         // Every move the battle tables carry resolves to a printed name (a
         // pass-through would keep the identifier, whose own key matches).
         let dex = crate::pokedex::Pokedex::load();
@@ -204,5 +371,48 @@ mod tests {
             .filter(|n| *n != "NONE" && move_key(move_display_name(n)) != move_key(n))
             .collect();
         assert!(unresolved.is_empty(), "unresolved: {unresolved:?}");
+    }
+    #[test]
+    fn native_writer_all44_display_lists_and8_group_populations_match_original_c() {
+        let db = WordDb::load();
+        let expected = include_str!(
+            "../../../../assets/recreation-mailbox/oracle/easy-chat-original-001/run-1.jsonl"
+        );
+        let mut counts = [0, 0];
+        for line in expected.lines() {
+            let row: serde_json::Value = serde_json::from_str(line).unwrap();
+            match row["group"].as_str().unwrap() {
+                "display" => {
+                    let group = row["native_group"].as_u64().unwrap() as usize;
+                    let seen = row["seen_leaf"].as_u64().unwrap() != 0;
+                    let ids: Vec<u16> = serde_json::from_value(row["ids"].clone()).unwrap();
+                    assert_eq!(
+                        db.unlocked_words(group, |_| seen),
+                        ids,
+                        "group{group} seen{seen}"
+                    );
+                    counts[0] += 1;
+                }
+                "population" => {
+                    let bool_at = |key: &str| row[key].as_u64().unwrap() != 0;
+                    let groups: Vec<usize> = serde_json::from_value(row["ids"].clone()).unwrap();
+                    assert_eq!(
+                        db.display_groups(
+                            bool_at("seen_leaf"),
+                            bool_at("game_clear_leaf"),
+                            bool_at("national_leaf")
+                        ),
+                        groups
+                    );
+                    assert_eq!(
+                        groups.get(22).copied().unwrap_or(22),
+                        row["out_of_range_index22"].as_u64().unwrap() as usize
+                    );
+                    counts[1] += 1;
+                }
+                _ => {}
+            }
+        }
+        assert_eq!(counts, [44, 8]);
     }
 }

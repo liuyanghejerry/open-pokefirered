@@ -110,3 +110,8 @@ Brock 打倒（上一轮是赢的），进而走进了一条平时走不到的�
 - Elite Four / Champion 的 mugshot（`Transition::Mugshot`）。
 - 视觉对照：训练家战开场还没有 oracle 场景（现有 `battle_intro` 是野生 SLICE），
   这一轮依然是"按原作代码 + 帧数"的证据，没有像素对照。
+
+
+## 2026-10-12 后续修正
+
+上文play_frames奇偶替代为历史实现，现已移除。Live field/battle使用共享原LCG，PokeballsTrail在Main(Init之后)消耗原Random & 1，不能为保持旧battery结果而跳过原draw。260组原Main指令与1300spawn rows对照、Game完整transition与native save-copy证据见../regression-trail-random-rom/README.md及assets/recreation-trail-shared-rng。

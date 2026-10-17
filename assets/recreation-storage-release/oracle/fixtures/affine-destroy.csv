@@ -1,0 +1,7 @@
+owner,frame,phase,pointer_set,pointee_present,invisible,ended,scale_x,pa,pd,matrix,allocation_bitmap
+-1,122,before_destroy,1,1,1,1,16,4096,4096,0,1
+-1,122,after_destroy,1,0,1,1,16,256,256,0,0
+0,122,before_destroy,1,1,1,1,16,4096,4096,0,1
+0,122,after_destroy,1,0,1,1,16,256,256,0,0
+6,122,before_destroy,1,1,1,1,16,4096,4096,0,1
+6,122,after_destroy,1,0,1,1,16,256,256,0,0

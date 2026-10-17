@@ -1,0 +1,469 @@
+{
+  "status": "production_mail_assets_extracted_from_original_rom_and_source",
+  "rom_sha256": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+  "producer_sha256": "8c1ee94f31ed651f33d0a5b3735689dabcd2081ea6a0ce6e70595a445b16c8d7",
+  "pointer_table_sha256": "3da4b2c53074d8c2b2d9c479911895efb6be5ad8d4c4267dba12eb783d2962d4",
+  "native_graphics_reference_sha256": "9afc63b928d7bccfd7ba0420662c9b59e01d03c38cbf1edbd31825a3545d698d",
+  "font_reference_sha256": "c017fd156cd62c46fc3bb747adb4cce36baa6ae3a331966b4dd59d159e943c00",
+  "oracle_expected_pixels_read": false,
+  "unused_gfx_header_size_not_used_for_trimming": true,
+  "assets": [
+    {
+      "name": "orange-palette.gbapal",
+      "bytes": 32,
+      "sha256": "9f3232334651c74f052374fb0eac4dea277a76e66670a2a2be46122684290a90",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15285920,
+        "rom_pointer": 149503648,
+        "encoding": "raw"
+      }
+    },
+    {
+      "name": "orange-tiles.4bpp",
+      "bytes": 704,
+      "sha256": "ac6214c3c960a3c6baee52fbec3fa5f7bf14643196b24efd673c3f10d813c5f7",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15286304,
+        "rom_pointer": 149504032,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "orange-map.bin",
+      "bytes": 1280,
+      "sha256": "fa38791d6b14b8d5ac9fa959bc1e36f4f673ce1e5cddb623ed63645ff374bcdf",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15290924,
+        "rom_pointer": 149508652,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "harbor-palette.gbapal",
+      "bytes": 32,
+      "sha256": "ed5568cb5d74d002f19206e0adec8ab0d2e21d48240a8f23b623f86465f8d10f",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15285952,
+        "rom_pointer": 149503680,
+        "encoding": "raw"
+      }
+    },
+    {
+      "name": "harbor-tiles.4bpp",
+      "bytes": 736,
+      "sha256": "15c1eebbf21fc245c96a480af35f8e58e6c059d881540352420c37aa28015ad6",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15286720,
+        "rom_pointer": 149504448,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "harbor-map.bin",
+      "bytes": 1280,
+      "sha256": "57195eda236f00e3b8f7031a8b5e93f53b5fd1d4845f944c94536bb33e7e543a",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15291140,
+        "rom_pointer": 149508868,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "glitter-palette.gbapal",
+      "bytes": 32,
+      "sha256": "be69136f375e414d13f227e02a6000d082bff3bd34aa3f235d097e3f4ed2d6fa",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15285984,
+        "rom_pointer": 149503712,
+        "encoding": "raw"
+      }
+    },
+    {
+      "name": "glitter-tiles.4bpp",
+      "bytes": 1024,
+      "sha256": "d461c342ec2357fdae9022db5171b751524ddaf75592a073d43d86abf42143d3",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15287036,
+        "rom_pointer": 149504764,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "glitter-map.bin",
+      "bytes": 1280,
+      "sha256": "cdd19ebc089536240d710450e4ad46bef8b2d963ea8c00fc1e7a71ee0e033b0f",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15291364,
+        "rom_pointer": 149509092,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "mech-palette.gbapal",
+      "bytes": 32,
+      "sha256": "0dacfda4fd12677e5a00e7efef6c7bfb3947ab47ee45c25815b05508ec825f13",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15286016,
+        "rom_pointer": 149503744,
+        "encoding": "raw"
+      }
+    },
+    {
+      "name": "mech-tiles.4bpp",
+      "bytes": 480,
+      "sha256": "056d0807f48670155cb9adbd5a57b7da2cd2b15c456d34590b2288fcfefe1fce",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15287564,
+        "rom_pointer": 149505292,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "mech-map.bin",
+      "bytes": 1280,
+      "sha256": "bb19cb9bb932f094fa1efe23a8714ca91f1aec5d7942508443710f1993ef1528",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15291632,
+        "rom_pointer": 149509360,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "wood-palette.gbapal",
+      "bytes": 32,
+      "sha256": "feb518474be12ee4cac1cd42fdb5bd8d69f699c6d62bfd2bc6c72bac698bf64f",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15286048,
+        "rom_pointer": 149503776,
+        "encoding": "raw"
+      }
+    },
+    {
+      "name": "wood-tiles.4bpp",
+      "bytes": 928,
+      "sha256": "8921c0f8284a367fa67247224ac35e0e775baec1eb0397b12f84891a4ca3f394",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15287780,
+        "rom_pointer": 149505508,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "wood-map.bin",
+      "bytes": 1280,
+      "sha256": "c67de0dc4a9ba8b77981e0f53534b2fad8a926bad905050b6be906289cd7bbd8",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15291852,
+        "rom_pointer": 149509580,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "wave-palette.gbapal",
+      "bytes": 32,
+      "sha256": "70f47a6ecff3f1176e9e69a921ada489396e54c831004da042a8c34104362a60",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15286080,
+        "rom_pointer": 149503808,
+        "encoding": "raw"
+      }
+    },
+    {
+      "name": "wave-tiles.4bpp",
+      "bytes": 768,
+      "sha256": "795ab222cdc9aeb359ebdb3aad451e019993dbe41856c25ee795193cf388243b",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15288284,
+        "rom_pointer": 149506012,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "wave-map.bin",
+      "bytes": 1280,
+      "sha256": "c65049551eedf7dfc8567cc12e5e9887eba53e37f8e34c206344c52559063aa2",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15292092,
+        "rom_pointer": 149509820,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "bead-palette.gbapal",
+      "bytes": 32,
+      "sha256": "7900282ae292f7e7351a1efcd8746464cbe8a33812e8fbf99c59c909d89c9f83",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15286112,
+        "rom_pointer": 149503840,
+        "encoding": "raw"
+      }
+    },
+    {
+      "name": "bead-tiles.4bpp",
+      "bytes": 320,
+      "sha256": "303dee5189ae291c598ac5e074090c1c4881105f92d04bcef8cf7a6fa0c8fa77",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15288668,
+        "rom_pointer": 149506396,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "bead-map.bin",
+      "bytes": 1280,
+      "sha256": "c3bc7c559530b34ed114069221ed76fe48c5e968b09cd812054f709a2397d6a2",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15292316,
+        "rom_pointer": 149510044,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "shadow-palette.gbapal",
+      "bytes": 32,
+      "sha256": "9cf70353d0f38a545672e3f270f234ffa252b1bb62fd2b53ac4b48317d1ceb0c",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15286144,
+        "rom_pointer": 149503872,
+        "encoding": "raw"
+      }
+    },
+    {
+      "name": "shadow-tiles.4bpp",
+      "bytes": 768,
+      "sha256": "547c8adc6b61b0184a7488269665610a96465e094b0f2d767f93d95dbcaa4b47",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15288836,
+        "rom_pointer": 149506564,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "shadow-map.bin",
+      "bytes": 1280,
+      "sha256": "efaf51401aa520d513a9a60b578e8104a54f3c1bb13798cf6723ed12a06df335",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15292540,
+        "rom_pointer": 149510268,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "tropic-palette.gbapal",
+      "bytes": 32,
+      "sha256": "fcfb7850b2d61e84cee7280122f33ca3485e3e9a259e3f221f721b53ae0c36d7",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15286176,
+        "rom_pointer": 149503904,
+        "encoding": "raw"
+      }
+    },
+    {
+      "name": "tropic-tiles.4bpp",
+      "bytes": 544,
+      "sha256": "91f90348235476f094cf5218b9c182b2f81b0357fca838cf6e6490bdbadc4e76",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15289236,
+        "rom_pointer": 149506964,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "tropic-map.bin",
+      "bytes": 1280,
+      "sha256": "53ac8ed6d9ece4a4d38d8672825dd244371d8f2eb47ea51e9fea1b235f741fcc",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15292808,
+        "rom_pointer": 149510536,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "dream-palette.gbapal",
+      "bytes": 32,
+      "sha256": "ed963a3fdab01f653ec71a87f0e2f9bbd632dcdd4a393ae59ae66e6ef338383a",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15286208,
+        "rom_pointer": 149503936,
+        "encoding": "raw"
+      }
+    },
+    {
+      "name": "dream-tiles.4bpp",
+      "bytes": 832,
+      "sha256": "e6ef5eb0892a3397653ea00875514fc6de01b149e4ab8d6308687573609121f7",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15289556,
+        "rom_pointer": 149507284,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "dream-map.bin",
+      "bytes": 1280,
+      "sha256": "35c7b26819659d0350bef074cde7457381e563c5429e1b52f8dea83336d0fdae",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15293048,
+        "rom_pointer": 149510776,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "fab-palette.gbapal",
+      "bytes": 32,
+      "sha256": "46e95ee12a90aff99985a8d7679654274248b6f155fdc5e8b50f067007c6f344",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15286240,
+        "rom_pointer": 149503968,
+        "encoding": "raw"
+      }
+    },
+    {
+      "name": "fab-tiles.4bpp",
+      "bytes": 672,
+      "sha256": "eda435098f2ee6b8fc75926afb8b6751440d7f33092fc9d903fd6baa4eaecf89",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15289916,
+        "rom_pointer": 149507644,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "fab-map.bin",
+      "bytes": 1280,
+      "sha256": "c0ab1bd8315296872cdb4f49dc239e5f7f254ddcde5bff19d9a715577d9fc9a5",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15293296,
+        "rom_pointer": 149511024,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "retro-palette.gbapal",
+      "bytes": 32,
+      "sha256": "0e7491a627e0815fe03ad1ca047169d712b8cc55afa0637236e507a530991086",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15286272,
+        "rom_pointer": 149504000,
+        "encoding": "raw"
+      }
+    },
+    {
+      "name": "retro-tiles.4bpp",
+      "bytes": 1344,
+      "sha256": "8286e817c75fe6b4256cc362a9c8995de03d5a7f3bf5cc06c5678a7e88871e52",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15290252,
+        "rom_pointer": 149507980,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "retro-map.bin",
+      "bytes": 1280,
+      "sha256": "d716ffd30ef89c855326436a070c0a0eb6165fd2624211e63408eb76a51a1cbc",
+      "origin": {
+        "kind": "retail_rom",
+        "rom_offset": 15293576,
+        "rom_pointer": 149511304,
+        "encoding": "lz10"
+      }
+    },
+    {
+      "name": "latin-normal.2bpp",
+      "bytes": 32768,
+      "sha256": "1575dd18118133025bc2a70cdb7bdd15d65932e3e82fe49a03178290d68ec25f",
+      "origin": {
+        "kind": "retail_rom",
+        "byte_identical_rom_offsets": [
+          2044160,
+          2093824,
+          2160152,
+          2226480
+        ],
+        "no_unique_address_claim": true
+      }
+    },
+    {
+      "name": "japanese-tall.2bpp",
+      "bytes": 16384,
+      "sha256": "5cc76c4dfc194e3abff0e56d1b997b55f1c8ad344233a53a8a897384881d70ff",
+      "origin": {
+        "kind": "retail_rom",
+        "byte_identical_rom_offsets": [
+          2077440
+        ],
+        "no_unique_address_claim": true
+      }
+    },
+    {
+      "name": "normal-copy1-latin.widths",
+      "bytes": 512,
+      "sha256": "0bb98329c095a8cac9224155634263e9a58e31269d7f9040e5b5d590ffd78238",
+      "origin": {
+        "kind": "retail_rom",
+        "byte_identical_rom_offsets": [
+          2076928,
+          2126592,
+          2192920,
+          2259248
+        ],
+        "no_unique_address_claim": true
+      }
+    },
+    {
+      "name": "stdpal-0.gbapal",
+      "bytes": 32,
+      "sha256": "ace30fd1e5f049edb897e0d1d12a9817e4ea908ad3d15896b9eac41e7fd87684",
+      "origin": {
+        "kind": "original_source_gbagfx",
+        "source": "/tmp/open-pokefirered-audit-reference/graphics/text_window/stdpal_0.pal",
+        "source_sha256": "70ab69e7734b8af44e5acdea76b75dd9bf4fd861651d9df4c5409d753fc9dfcc",
+        "command": [
+          "/tmp/open-pokefirered-audit-reference/tools/gbagfx/gbagfx",
+          "/tmp/open-pokefirered-audit-reference/graphics/text_window/stdpal_0.pal",
+          "/home/jerry/develop/open-pokefirered-main/firered/assets/mail_native/stdpal-0.gbapal"
+        ],
+        "actual_exit_code": 0,
+        "byte_identical_rom_offsets": [
+          4660716
+        ]
+      }
+    }
+  ]
+}

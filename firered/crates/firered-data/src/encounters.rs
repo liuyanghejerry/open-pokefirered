@@ -12,6 +12,8 @@
 
 use serde::Deserialize;
 
+pub mod rate;
+
 const ENCOUNTERS_JSON: &str = include_str!("../../../assets/encounters.json");
 
 /// `MAX_ENCOUNTER_RATE` — rate*16 tested against this.
@@ -22,6 +24,15 @@ pub struct WildMon {
     pub species: String,
     pub min_level: u8,
     pub max_level: u8,
+}
+
+impl WildMon {
+    /// ChooseWildMonLevel always draws, including a one-level range.
+    fn roll_level(&self, rng: &mut EncounterRng) -> u8 {
+        let lo = self.min_level.min(self.max_level);
+        let hi = self.min_level.max(self.max_level);
+        lo + rng.next(u32::from(hi - lo) + 1) as u8
+    }
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -49,6 +60,8 @@ pub struct MapTable {
 #[derive(Deserialize)]
 struct EncountersFile {
     land_slot_weights: Option<Vec<u8>>,
+    water_slot_weights: Vec<u8>,
+    rock_smash_slot_weights: Vec<u8>,
     #[serde(default)]
     fishing_slot_rates: Option<Vec<u8>>,
     #[serde(default)]
@@ -70,6 +83,16 @@ pub struct EncounterRng {
 impl EncounterRng {
     pub fn new(seed: u32) -> Self {
         Self { state: seed.wrapping_mul(2654435761).wrapping_add(1), calls: 0 }
+    }
+
+    /// An exact `gRngValue`, without the fixture constructor's seed mixing.
+    pub fn from_native_state(state: u32) -> Self {
+        Self { state, calls: 0 }
+    }
+
+    /// Retail `SeedRng(u16)`. Reseeding does not erase the draw audit counter.
+    pub fn seed_native(&mut self, seed: u16) {
+        self.state = u32::from(seed);
     }
 
     /// Next value in `0..bound` (mod reduction, like the decomp's `Random() % n`).
@@ -100,6 +123,8 @@ impl EncounterRng {
 pub struct EncounterTables {
     maps: std::collections::BTreeMap<String, MapTable>,
     land_slot_weights: Vec<u8>,
+    water_slot_weights: Vec<u8>,
+    rock_smash_slot_weights: Vec<u8>,
     /// Fishing slot weights (decomp ChooseWildMonIndex_Fishing thresholds):
     /// the 10 per-slot weights are cumulative within each rod's group.
     fishing_slot_rates: Vec<u8>,
@@ -114,6 +139,8 @@ impl EncounterTables {
         Self {
             maps: f.maps,
             land_slot_weights,
+            water_slot_weights: f.water_slot_weights,
+            rock_smash_slot_weights: f.rock_smash_slot_weights,
             fishing_slot_rates: f.fishing_slot_rates.unwrap_or_default(),
             fishing_groups: f.fishing_groups.unwrap_or_default(),
         }
@@ -155,22 +182,22 @@ impl EncounterTables {
         self.land(map_name)?.rock_smash.as_ref()
     }
 
-    /// Rock Smash roll (`ChooseWildMonIndex_RockSmash`): the boulder's smasher
-    /// gets a uniform slot pick at the table's rate.
+    /// Rock Smash roll: ChooseWildMonIndex_WaterRock uses the imported
+    /// weighted five-slot table after the encounter-rate draw.
     pub fn roll_rock_smash(&self, map_name: &str, rng: &mut EncounterRng) -> Option<(String, u8)> {
         let table = self.rock_smash(map_name)?;
         if rng.next(MAX_ENCOUNTER_RATE) as u32 >= table.rate as u32 * 16 {
             return None;
         }
-        if table.mons.is_empty() {
-            return None;
-        }
-        let mon = &table.mons[(rng.next(table.mons.len() as u32)) as usize];
-        let level = if mon.min_level == mon.max_level {
-            mon.min_level
-        } else {
-            mon.min_level + rng.next(mon.max_level as u32 - mon.min_level as u32 + 1) as u8
-        };
+        self.generate_rock_smash(map_name, rng)
+    }
+
+    pub fn generate_rock_smash(&self, map_name: &str, rng: &mut EncounterRng) -> Option<(String, u8)> {
+        let table = self.rock_smash(map_name)?;
+        if table.mons.is_empty() { return None; }
+        let slot = Self::weighted_slot(&self.rock_smash_slot_weights, rng.next(100));
+        let mon = table.mons.get(slot)?;
+        let level = mon.roll_level(rng);
         Some((mon.species.clone(), level))
     }
 
@@ -240,67 +267,84 @@ impl EncounterTables {
         // to 100 (`ENCOUNTER_CHANCE_FISHING_MONS_*`), so the roll is `% 100`.
         let slot = self.fishing_slot(rod, table.mons.len(), rng.next(100));
         let mon = table.mons.get(slot)?;
-        let level = if mon.min_level == mon.max_level {
-            mon.min_level
-        } else {
-            mon.min_level + rng.next(mon.max_level as u32 - mon.min_level as u32 + 1) as u8
-        };
+        let level = mon.roll_level(rng);
         Some((mon.species.clone(), level))
     }
 
     /// Surf encounter roll: every completed step on water tests the water
-    /// rate; the slot is uniform over the water table.
+    /// rate; ChooseWildMonIndex_WaterRock uses the imported slot weights.
     pub fn roll_water(&self, map_name: &str, rng: &mut EncounterRng) -> Option<(String, u8)> {
+        if !self.test_step_rate(map_name, true, false, rng) { return None; }
+        self.generate_water(map_name, rng).map(|(species, level, _)| (species, level))
+    }
+
+    /// TryGenerateWildMon(WILD_AREA_WATER, flags=0): only slot and level,
+    /// with no rate or repel test (SweetScentWildEncounter's path).
+    pub fn generate_water(&self, map_name: &str, rng: &mut EncounterRng) -> Option<(String, u8, usize)> {
         let table = self.water(map_name)?;
-        if rng.next(MAX_ENCOUNTER_RATE) as u32 >= table.rate as u32 * 16 {
-            return None;
-        }
-        if table.mons.is_empty() {
-            return None;
-        }
-        let mon = &table.mons[(rng.next(table.mons.len() as u32)) as usize];
-        let level = if mon.min_level == mon.max_level {
-            mon.min_level
-        } else {
-            mon.min_level + rng.next(mon.max_level as u32 - mon.min_level as u32 + 1) as u8
-        };
-        Some((mon.species.clone(), level))
+        if table.mons.is_empty() { return None; }
+        let slot = Self::weighted_slot(&self.water_slot_weights, rng.next(100));
+        let mon = table.mons.get(slot)?;
+        let level = mon.roll_level(rng);
+        Some((mon.species.clone(), level, slot))
     }
 
     /// Weighted slot pick — mirrors `ChooseWildMonIndex_Land` with the weights
     /// from wild_encounters.json's fields metadata (sums to 100).
     pub fn pick_slot(&self, rand100: u32) -> usize {
+        Self::weighted_slot(&self.land_slot_weights, rand100)
+    }
+
+    fn weighted_slot(weights: &[u8], rand100: u32) -> usize {
         let mut acc = 0u32;
-        for (i, w) in self.land_slot_weights.iter().enumerate() {
+        for (i, w) in weights.iter().enumerate() {
             acc += *w as u32;
             if rand100 < acc {
                 return i;
             }
         }
-        self.land_slot_weights.len().saturating_sub(1)
+        weights.len().saturating_sub(1)
     }
 
     /// Full encounter roll for a completed step onto a land tile.
     /// `entering` = the previous tile had a different behavior (grass edge).
     /// Returns `(species, level)` when an encounter fires.
     pub fn roll(&self, map_name: &str, entering: bool, rng: &mut EncounterRng) -> Option<(String, u8)> {
+        self.roll_with_slot(map_name, entering, rng).map(|(species, level, _)| (species, level))
+    }
+
+    /// Preserve ChooseWildMonIndex_Land's result for GenerateWildMon:
+    /// Tanoby's letter is keyed by this slot, not by another random draw.
+    pub fn roll_with_slot(&self, map_name: &str, entering: bool, rng: &mut EncounterRng) -> Option<(String, u8, usize)> {
+        if !self.test_step_rate(map_name, false, entering, rng) { return None; }
+        self.generate_land(map_name, rng)
+    }
+
+    /// StandardWildEncounter's gates, before the caller tries the roamer
+    /// and only then generates an ordinary mon. A behavior change runs the
+    /// global dice on water as well as land. This helper is a base-table roll;
+    /// gameplay uses rate::WildEncounterState for the independent rate dice,
+    /// cooldown, modifiers and failure buff.
+    pub fn test_step_rate(&self, map_name: &str, water: bool, entering: bool, rng: &mut EncounterRng) -> bool {
+        let rate = if water {
+            self.water(map_name).filter(|t| !t.mons.is_empty()).map(|t| t.rate)
+        } else {
+            self.land(map_name).filter(|t| !t.mons.is_empty()).map(|t| t.rate)
+        };
+        let Some(rate) = rate else { return false; };
+        if entering && rng.next(100) >= 60 { return false; }
+        rng.next(MAX_ENCOUNTER_RATE) < u32::from(rate) * 16
+    }
+
+    /// TryGenerateWildMon(WILD_AREA_LAND, flags=0), retaining the slot for
+    /// Tanoby. Sweet Scent bypasses the walking rate and entering gates.
+    pub fn generate_land(&self, map_name: &str, rng: &mut EncounterRng) -> Option<(String, u8, usize)> {
         let table = self.land(map_name)?;
-        // Global dice: 60% pass, only when entering grass from a different tile.
-        if entering && rng.next(100) >= 60 {
-            return None;
-        }
-        // Rate test: rate * 16 against % 1600.
-        if rng.next(MAX_ENCOUNTER_RATE) >= table.rate as u32 * 16 {
-            return None;
-        }
+        if table.mons.is_empty() { return None; }
         let slot = self.pick_slot(rng.next(100));
         let mon = table.mons.get(slot)?;
-        let level = if mon.min_level == mon.max_level {
-            mon.min_level
-        } else {
-            mon.min_level + rng.next(mon.max_level as u32 - mon.min_level as u32 + 1) as u8
-        };
-        Some((mon.species.clone(), level))
+        let level = mon.roll_level(rng);
+        Some((mon.species.clone(), level, slot))
     }
 }
 
@@ -425,6 +469,50 @@ mod tests {
         let b1 = t.land("RockTunnel_B1F").expect("tunnel B1F");
         assert_eq!(b1.rate, 7);
         assert!(b1.mons.iter().any(|m| m.species == "MACHOP"));
+    }
+
+    #[test]
+    fn native_water_and_rock_weights_cover_all_one_hundred_rolls() {
+        let t = EncounterTables::load();
+        for weights in [&t.water_slot_weights, &t.rock_smash_slot_weights] {
+            let mut counts = [0usize; 5];
+            for roll in 0..100 {
+                counts[EncounterTables::weighted_slot(weights, roll)] += 1;
+            }
+            assert_eq!(counts, [60,30,5,4,1]);
+            for (roll, slot) in [(0,0),(59,0),(60,1),(89,1),(90,2),(94,2),
+                                 (95,3),(98,3),(99,4)] {
+                assert_eq!(EncounterTables::weighted_slot(weights, roll), slot);
+            }
+        }
+    }
+
+    #[test]
+    fn native_water_slot_vector_uses_weighted_not_uniform_slot() {
+        let t = EncounterTables::load();
+        let mut rng = EncounterRng::new(205);
+        // Independent Random replay: rate 23, slot roll 31 (slot 0), level 34.
+        assert_eq!(t.roll_water("CeruleanCave_1F", &mut rng), Some(("PSYDUCK".into(), 34)));
+        assert_eq!((rng.calls(), rng.state()), (3, 0x2427e0eb));
+    }
+
+    #[test]
+    fn native_rock_slot_vector_uses_weighted_not_uniform_slot() {
+        let t = EncounterTables::load();
+        let mut rng = EncounterRng::new(205);
+        assert_eq!(t.roll_rock_smash("CeruleanCave_1F", &mut rng), Some(("GEODUDE".into(), 34)));
+        assert_eq!((rng.calls(), rng.state()), (3, 0x2427e0eb));
+    }
+
+    #[test]
+    fn native_land_roll_keeps_rare_slot_and_spends_fixed_level_draw() {
+        let t = EncounterTables::load();
+        let mut rng = EncounterRng::new(2372);
+        assert_eq!(t.roll_with_slot("SevenIsland_TanobyRuins_MoneanChamber", false, &mut rng),
+            Some(("UNOWN".into(), 25, 11)));
+        assert_eq!(rng.calls(), 3, "rate, slot and level even when min==max");
+        assert_eq!((0..100).filter(|&roll| t.pick_slot(roll) == 11).count(), 1,
+            "Monean's question mark uses the one-percent land slot");
     }
 
     #[test]

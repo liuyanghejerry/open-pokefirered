@@ -1,0 +1,21 @@
+# 全局渐变与共享调色盘写入
+
+2026-10-12，证据 assets/recreation-shared-palette-fade/。原BattleMainCB1执行battle controllers中的gAnimScriptCallback（battle_main.c:2203、battle_controller_player.c:2355）；CB2（:1447）顺序AnimateSprites/BuildOamBuffer/RunTextPrinters/UpdatePaletteFade/RunTasks。旧port全局fade在sprites前推进，renderer又把task颜色叠加fade颜色，原作两个BlendPalette调用都是从unfaded源色重写同一faded buffer，不能复合二次混色。
+
+新增apply_fade_pass正常BG/OBJ bank独立写入共享BG/各battler palette数组；sprites后、priority tasks前更新Fade，delay/finishing/inactive不写；任务及monbg后写覆盖fade。mono、field、monbg复制图直接读取已传输共享buffer，移除额外fade叠加。保留ScriptFade walk/mask查询作为fade自身writer元数据，而不把它当作最后实际显示颜色。
+
+BeginNormalPaletteFade先UpdatePaletteFade、再立即CpuCopy32全部faded buffer到PLTT，故pending_initial记录最初pass，只写选中bank后立即复制全部drawn palette，其他尚未普通VBlank传输的颜色也一起上传。CB1 command创建fade后，CB2本帧还有一次常规pass；本解释器stream在callbacks后归一执行，像既有shake创建帧补调用一样补上command birth pass（只写logical，不再次立即上传）；sprite/task callback内启动fade则按原所在位置flush初次upload。
+
+4新tests：BG/OBJ初次只写其bank、upload其他pending颜色；fade后task写纯green不再叠白；fade从unfaded原颜色重写及后续正常BGcopy覆盖/静态copy不覆盖；sprite读active先于main fade清除。首新fixture用obj-first/start==target8，原init OBJ pass便结束、不会有BG pass，所以原预期BG8不成立；改为6→8以确实触发下一BG pass，未改生产。focused-final4通过0失败0.01s。
+
+原palette.c的TransferPlttBuffer/UpdatePaletteFade/BeginNormalPaletteFade/UpdateNormalPaletteFade/IsSoftwarePaletteFadeFinishing与blend_palette.c BlendPalette逐字提取、原palette.h与原PlttData定义，host scalar/RAM/DMA stub编译执行。9cases证明初次BG/OBJ只写该bank，command init-upload与随后main pass（RAM仍红31、logical已白21106）、fade取unfaded基色、sprite→fade→task最后green992、inactive后任务色不被旧fade覆盖、fade→BGcopy后红31/不copy则白21106、sprite先读active导致清active当帧仍活而下一帧才死（source driver边界frame6/death7）。保存每函数摘录hash、源文件hash、编译/CSV/acceptance。未执行ARM CPU/真实DMA或完整ROM framebuffer。
+
+首完整监督2216942（before-birth-frame-fix）2619通过/5失败/11忽略191.07s，exit101。差异是漏CB1 birth后的CB2 main pass后，原GrassWhistle220变221、DoomDesire224变226、SimpleFade SE16变17；220有既有ROM验证，不能直接放宽。核对CB1/CB2顺序补command birth main pass后，原220/224/SE16及全部声音/抖动不变，move_anim::tests 154通过/0失败/1忽略0.10s。M875 cadence测试改查真实drawn palette而非writer walk，原每4frame与landing9断言仍保留；旧三个动画时长/声音断言未改。
+
+尚未验收：effect-background图案BG8/9按pixel bank映射（其plate renderer还沿用writer metadata）；port stream归一调度与同帧其他callback写入/新fade拒绝的全组合；跨动画全局fade phase/存活owner；particle/exclude palette及任务槽、原CPU/OAM/逐frame完整ROM比对。完整剧情/活动/所有平台goal继续，未以本轮palette验收代替完整游戏。无提交、发布或原档修改。
+
+最终完整监督2497308/子2497309 exit0：2624通过/0失败/11忽略197.39s（监督197.64s），九源码hash一致；Linux-final10.63s/Web-final3.52s完成。
+
+Native两份独立v57正常Route14 Twins目标环选择己方Seaking：RolePlay705callbacks/144movie，SkillSwap788callbacks/191movie；两场success/cure各65typed，旧BRN到治愈等待结束后才清除，HP177/47/partnerPP40保持。全PNG与上一已目视验收阶段逐字节一致，又实际查看role alpha0/10/icon及swap两段orb/icon6PNG确认颜色恢复。原checkpoint hash9561a58ad406daa469795c39b7ed226a94b4b22184bce7fc0470a86ac87aa120未变，binary ee07098f77fcd076b32ceefb55f58b2387536afc99bba78bb2c9321482447dec，两driver/native结束。受控队伍/能力/状态/速度fixture非自然取得或全ROM逐frame证明。
+
+原函数摘录再次hash逐字核对，9host案例通过，包含command创建帧初始RAM上传红31与随后main logical白21106分离。旧220/224/SE16等时长声音断言保留；新buffer显示cadence与原4帧/landing9断言通过。仍需推进effect背景每pixel调色盘映射及归一stream的所有同帧组合、跨动画全局owner、原CPU/framebuffer、完整剧情/活动/平台；完整复刻goal继续。

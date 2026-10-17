@@ -1,0 +1,16 @@
+{
+  "rom_sha1": "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc",
+  "capture": "assets/recreation-field-weather-gamma/rom-lab, copied input, original UP entrance, read-only RAM at frame400",
+  "unfaded_address": "0x020371F8",
+  "faded_address": "0x020375F8",
+  "hardware_address": "0x05000000",
+  "scope": "RGB555 low15 bits, unused palette high bit ignored by display; 3 scenes x32 banks x16 colors",
+  "files": {
+    "pattern-unfaded.gbapal": "4367a9316494b280707a0e4070eba95588894171e60f681b1f6300435523f612",
+    "viridian-faded.gbapal": "eb1f63e49b5f38c124c5e6a859fad7cb864d1e91dbc6a3089adefb08d5316a73",
+    "pattern-faded.gbapal": "1a37195e5812d99acdee794cf71f642a08f4a7f3715d66f1c7ac42d23f524b80",
+    "berry-faded.gbapal": "d9bbada456dedefa6f540a7e92002405e9d5e56755da452132f511f4ad42a295",
+    "berry-unfaded.gbapal": "feac16fc20256bc93544a21cb74708bfc32ddb877de3c108d4cdbabc91538b2f",
+    "viridian-unfaded.gbapal": "9b927371f73415b8a944ff244d9767306e26552bbaeb07ef8d306f778a40cea3"
+  }
+}

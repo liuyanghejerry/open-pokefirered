@@ -1,0 +1,16 @@
+# MapMusic 停止等待与实际脚本入口
+
+原Script_FadeOutMapMusic调用Overworld_FadeOutMapMusic(speed4)，创建Task_EnableScriptAfterMusicFade轮询BGMusicStopped；旧Game直接fade(speed8)+固定128帧。现入口用ScriptWait::MapMusic和SfxBus的停止状态推进，普通播放且没有过渡任务时ready=true。FadeOutMapMusic重复调用不重启进行中的淡出；速度0的fadeOI=0不推进活动音乐。TELEPORT已另行接入此停止门控，见[任务运行范围](../regression-teleport-task/README.md)；本音乐fixture不证明全部传送scheduler。
+
+原ROM FadeOutMapMusic 0x08071ab4，MapMusicMain 0x0807194c，IsNotWaitingForBGMStop 0x08071ba0，FadeOutBody 0x081dd97c。状态字节0x03000fc4，BGM 0x03007300。受控probe从同一原state恢复，设trackCount=0以隔离fade算术、TRACK status模拟活动/非活动；每轮先MapMusicMain再FadeOutBody，记录速度0/1/2/4/8、逐调用状态与ready/interval/counter/volume/TRACK。总510条，先独立原源码算术核对再固定fixture，SHA256 3b1dfd08982e5b7e6c3d525276f372a93865fe48a3eda5346ca9ddb64bcc3182。速度4的FadeOutBody在64次调用后停止TRACK，第65次MapMusicMain才清状态5；非活动TRACK在第一次poll即可结束。
+
+验证器使用私有ROM复采，不改原ROM或source state；字节等于不可变fixture，同时独立算术核对。此证据是受控两个函数的调用序，不是自然SoundMain/VBlank/全field scheduler等价。逻辑时钟不依赖音频设备或PCM callback。Mixer另修speed0不强制转换speed1，取消旧fade与原fadeOI=0一致。
+
+本fixture仅证明FadeOutMapMusic的state5到0与活动BGM fade状态。后续[音乐过渡实现](../regression-map-music-transition-rom/README.md)接入state1/6/7控制与普通fanfare门控，并将Game音乐poll移到callbacks后；完整fanfare/script wait、临时淡出、原track interpreter细节及自然调度尚待；低层音频播放不等于完整MapMusic状态机。TELEPORT实际任务读取map_music_stopped，未拿music_playing=false作门控。
+
+
+## Linux视觉发现的复活黑屏遗漏
+
+实际中毒步行触发whiteout，旧恢复窗口结束后直接开始治疗，未执行原Task_RushInjuredPokemonToCenter states2/5的FadeInFromBlack，因此完成治疗后仍black。修复新增瞬态recovery-fade owner，清窗口后执行真实palette淡入，锁输入并等待，结束再启动护士/MOM脚本。删掉旧16帧假淡入hold；打印仍用既有字符计数模型，不声称原控制码/逐帧text printer等价。实际respawn室内clear-weather的原天气分支在gPaletteFade结束后清fade-in；实现当前门控用于这些室内heal maps，其他天气/forest preview/native全部scheduler仍待。旧测试改验证真实消息/淡入/脚本边界，保留原治疗剧情和位置预期。
+
+速度0 fade-out取消既有fade时，原FadeOutBody不再写track volX，所以Mixer保留当前gain，而非恢复满音量；专项验证半程gain0.5在取消及后续输出后仍0.5。速度0 fade-in未在本范围实现。

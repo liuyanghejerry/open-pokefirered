@@ -1,0 +1,8 @@
+symbol,glyph_hex,text_escaped
+gText_PokeSum_PageName_KnownMoves,c5c8c9d1c800c7c9d0bfcdff,KNOWN MOVES
+gText_PokeSum_NoData,c8e300d8d5e8d5ff,No data
+gText_PokeSum_Controls_PageDetail,f808cabbc1bf00f800bebfcebbc3c6ff,{DPAD_LEFT}PAGE {A_BUTTON}DETAIL
+gText_PokeSum_Controls_PickSwitch,f80acac3bdc500f800cdd1c3cebdc2ff,{DPAD_UPDOWN}PICK {A_BUTTON}SWITCH
+gText_PokeSum_Controls_Pick,f80acac3bdc5ff,{DPAD_UPDOWN}PICK
+gText_PokeSum_Controls_PickDelete,f80acac3bdc500f800bebfc6bfcebfff,{DPAD_UPDOWN}PICK {A_BUTTON}DELETE
+gText_PokeSum_HmMovesCantBeForgotten,c2c700e1e3ead9e700d7d5e2b4e800d6d9fedae3e6dbe3e8e8d9e200e2e3ebadff,HM moves can't be\nforgotten now.

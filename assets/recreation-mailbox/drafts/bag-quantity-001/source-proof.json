@@ -1,0 +1,410 @@
+{
+  "schema": 1,
+  "kind": "static_source_audit_not_runtime_or_pixel_proof",
+  "snippets": [
+    {
+      "kind": "original",
+      "path": "src/item_menu.c",
+      "start_line": 634,
+      "end_line": 675,
+      "sha256": "c93d0ec604e250fc95b5bd77040e60ac24560c775eaf972d1faf75753557e358",
+      "source": "static void Bag_BuildListMenuTemplate(u8 pocket)\n{\n    u16 i;\n    struct BagPocket * bagPocket = &gBagPockets[pocket];\n    for (i = 0; i < sBagMenuDisplay->nItems[pocket]; i++)\n    {\n        BagListMenuGetItemNameColored(sListMenuItemStrings[i], bagPocket->itemSlots[i].itemId);\n        sListMenuItems[i].label = sListMenuItemStrings[i];\n        sListMenuItems[i].index = i;\n    }\n    StringCopy(sListMenuItemStrings[i], sListItemTextColor_RegularItem);\n    StringAppend(sListMenuItemStrings[i], gFameCheckerText_Cancel);\n    sListMenuItems[i].label = sListMenuItemStrings[i];\n    sListMenuItems[i].index = i;\n    gMultiuseListMenuTemplate.items = sListMenuItems;\n    gMultiuseListMenuTemplate.totalItems = sBagMenuDisplay->nItems[pocket] + 1;\n    gMultiuseListMenuTemplate.windowId = 0;\n    gMultiuseListMenuTemplate.header_X = 0;\n    gMultiuseListMenuTemplate.item_X = 9;\n    gMultiuseListMenuTemplate.cursor_X = 1;\n    gMultiuseListMenuTemplate.lettersSpacing = 0;\n    gMultiuseListMenuTemplate.itemVerticalPadding = 2;\n    gMultiuseListMenuTemplate.upText_Y = 2;\n    gMultiuseListMenuTemplate.maxShowed = sBagMenuDisplay->maxShowed[pocket];\n    gMultiuseListMenuTemplate.fontId = FONT_NORMAL;\n    gMultiuseListMenuTemplate.cursorPal = 2;\n    gMultiuseListMenuTemplate.fillValue = 0;\n    gMultiuseListMenuTemplate.cursorShadowPal = 3;\n    gMultiuseListMenuTemplate.moveCursorFunc = BagListMenuMoveCursorFunc;\n    gMultiuseListMenuTemplate.itemPrintFunc = BagListMenuItemPrintFunc;\n    gMultiuseListMenuTemplate.cursorKind = 0;\n    gMultiuseListMenuTemplate.scrollMultiple = 0;\n}\n\nstatic void BagListMenuGetItemNameColored(u8 *dest, u16 itemId)\n{\n    if (itemId == ITEM_TM_CASE || itemId == ITEM_BERRY_POUCH)\n        StringCopy(dest, sListItemTextColor_TmCase_BerryPouch);\n    else\n        StringCopy(dest, sListItemTextColor_RegularItem);\n    StringAppend(dest, ItemId_GetName(itemId));\n}\n"
+    },
+    {
+      "kind": "original",
+      "path": "src/item_menu.c",
+      "start_line": 697,
+      "end_line": 723,
+      "sha256": "ae3f70e037de2135fe946b5db311e2ff9556dea54bf57fa205294567a1efeab2",
+      "source": "static void BagListMenuItemPrintFunc(u8 windowId, u32 itemId, u8 y)\n{\n    u16 bagItemId;\n    u16 bagItemQuantity;\n    if (sBagMenuDisplay->itemOriginalLocation != 0xFF)\n    {\n        if (sBagMenuDisplay->itemOriginalLocation == (u8)itemId)\n            bag_menu_print_cursor(y, 2);\n        else\n            bag_menu_print_cursor(y, 0xFF);\n    }\n    if (itemId != -2 && sBagMenuDisplay->nItems[gBagMenuState.pocket] != itemId)\n    {\n        bagItemId = BagGetItemIdByPocketPosition(gBagMenuState.pocket + 1, itemId);\n        bagItemQuantity = BagGetQuantityByPocketPosition(gBagMenuState.pocket + 1, itemId);\n        if (gBagMenuState.pocket != POCKET_KEY_ITEMS - 1 && ItemId_GetImportance(bagItemId) == 0)\n        {\n            ConvertIntToDecimalStringN(gStringVar1, bagItemQuantity, STR_CONV_MODE_RIGHT_ALIGN, 3);\n            StringExpandPlaceholders(gStringVar4, gText_TimesStrVar1);\n            BagPrintTextOnWindow(windowId, FONT_SMALL, gStringVar4, 0x6e, y, 0, 0, 0xFF, 1);\n        }\n        else if (gSaveBlock1Ptr->registeredItem != ITEM_NONE && gSaveBlock1Ptr->registeredItem == bagItemId)\n        {\n            BlitBitmapToWindow(windowId, sBlit_SelectButton, 0x70, y, 0x18, 0x10);\n        }\n    }\n}\n"
+    },
+    {
+      "kind": "original",
+      "path": "src/bag.c",
+      "start_line": 13,
+      "end_line": 46,
+      "sha256": "a010c87b1eb34fe641428b24bc152aee02232d3aa67c7ec7ea972abbba672c75",
+      "source": "static const u8 sTextColors[][3] = {\n    {0, 1, 2},\n    {0, 2, 3},\n    {0, 3, 2},\n    {0, 8, 9}\n};\n\nstatic const struct WindowTemplate sDefaultBagWindowsStd[] = {\n    {\n        .bg = 0,\n        .tilemapLeft = 11,\n        .tilemapTop = 1,\n        .width = 18,\n        .height = 12,\n        .paletteNum = 15,\n        .baseBlock = 0x008a\n    }, {\n        .bg = 0,\n        .tilemapLeft = 5,\n        .tilemapTop = 14,\n        .width = 25,\n        .height = 6,\n        .paletteNum = 15,\n        .baseBlock = 0x0162\n    }, {\n        .bg = 0,\n        .tilemapLeft = 1,\n        .tilemapTop = 1,\n        .width = 9,\n        .height = 2,\n        .paletteNum = 15,\n        .baseBlock = 0x01f8\n    }, DUMMY_WIN_TEMPLATE\n};\n"
+    },
+    {
+      "kind": "original",
+      "path": "src/bag.c",
+      "start_line": 196,
+      "end_line": 224,
+      "sha256": "fa697cbd5ed37301412ca4c9eabffa2f139452860967a81074ae29556384a844",
+      "source": "void InitBagWindows(void)\n{\n    u8 i;\n\n    if (gBagMenuState.location != 3)\n        InitWindows(sDefaultBagWindowsStd);\n    else\n        InitWindows(sDefaultBagWindowsDeposit);\n    DeactivateAllTextPrinters();\n    LoadUserWindowGfx(0, 0x64, BG_PLTT_ID(14));\n    LoadMenuMessageWindowGfx(0, 0x6D, BG_PLTT_ID(13));\n    LoadStdWindowGfx(0, 0x81, BG_PLTT_ID(12));\n    LoadPalette(sBagWindowPalF, BG_PLTT_ID(15), sizeof(sBagWindowPalF));\n    for (i = 0; i < 3; i++)\n    {\n        FillWindowPixelBuffer(i, 0x00);\n        PutWindowTilemap(i);\n    }\n    ScheduleBgCopyTilemapToVram(0);\n    for (i = 0; i < 11; i++)\n    {\n        sOpenWindows[i] = 0xFF;\n    }\n}\n\nvoid BagPrintTextOnWindow(u8 windowId, u8 fontId, const u8 * str, u8 x, u8 y, u8 letterSpacing, u8 lineSpacing, u8 speed, u8 colorIdx)\n{\n    AddTextPrinterParameterized4(windowId, fontId, x, y, letterSpacing, lineSpacing, sTextColors[colorIdx], speed, str);\n}\n"
+    },
+    {
+      "kind": "original",
+      "path": "src/list_menu.c",
+      "start_line": 341,
+      "end_line": 380,
+      "sha256": "86e5ef23f3ba07ade1933bb9c2f1f34d61f1946609823ba45495651cdcbbbc68",
+      "source": "static void ListMenuPrint(struct ListMenu *list, const u8 *str, u8 x, u8 y)\n{\n    u8 colors[3];\n    if (gListMenuOverride.enabled)\n    {\n        colors[0] = gListMenuOverride.fillValue;\n        colors[1] = gListMenuOverride.cursorPal;\n        colors[2] = gListMenuOverride.cursorShadowPal;\n        AddTextPrinterParameterized4(list->template.windowId, gListMenuOverride.fontId, x, y, gListMenuOverride.lettersSpacing, 0, colors, TEXT_SKIP_DRAW, str);\n        gListMenuOverride.enabled = FALSE;\n    }\n    else\n    {\n        colors[0] = list->template.fillValue;\n        colors[1] = list->template.cursorPal;\n        colors[2] = list->template.cursorShadowPal;\n        AddTextPrinterParameterized4(list->template.windowId, list->template.fontId, x, y, list->template.lettersSpacing, 0, colors, TEXT_SKIP_DRAW, str);\n    }\n}\n\nstatic void ListMenuPrintEntries(struct ListMenu *list, u16 startIndex, u16 yOffset, u16 count)\n{\n    s32 i;\n    u8 x, y;\n    u8 yMultiplier = GetFontAttribute(list->template.fontId, FONTATTR_MAX_LETTER_HEIGHT) + list->template.itemVerticalPadding;\n\n    for (i = 0; i < count; i++)\n    {\n        if (list->template.items[startIndex].index != LIST_HEADER)\n            x = list->template.item_X;\n        else\n            x = list->template.header_X;\n        y = (yOffset + i) * yMultiplier + list->template.upText_Y;\n        if (list->template.itemPrintFunc != NULL)\n            list->template.itemPrintFunc(list->template.windowId, list->template.items[startIndex].index, y);\n        ListMenuPrint(list, list->template.items[startIndex].label, x, y);\n        startIndex++;\n    }\n}\n\n"
+    },
+    {
+      "kind": "original",
+      "path": "src/string_util.c",
+      "start_line": 168,
+      "end_line": 227,
+      "sha256": "66b9f9d240040b777a2c90f2a63cdf3a698a6a311f19e488c9668473554d0d85",
+      "source": "u8 *ConvertIntToDecimalStringN(u8 *dest, s32 value, enum StringConvertMode mode, u8 n)\n{\n    enum { WAITING_FOR_NONZERO_DIGIT, WRITING_DIGITS, WRITING_SPACES } state;\n    s32 powerOfTen;\n    s32 largestPowerOfTen = sPowersOfTen[n - 1];\n\n    state = WAITING_FOR_NONZERO_DIGIT;\n\n    if (mode == STR_CONV_MODE_RIGHT_ALIGN)\n        state = WRITING_SPACES;\n\n    if (mode == STR_CONV_MODE_LEADING_ZEROS)\n        state = WRITING_DIGITS;\n\n    for (powerOfTen = largestPowerOfTen; powerOfTen > 0; powerOfTen /= 10)\n    {\n        u8 *out;\n        u8 c;\n        u16 digit = value / powerOfTen;\n        s32 temp = value - (powerOfTen * digit);\n\n        if (state == WRITING_DIGITS)\n        {\n            out = dest++;\n\n            if (digit <= 9)\n                c = sDigits[digit];\n            else\n                c = CHAR_QUESTION_MARK;\n\n            *out = c;\n        }\n        else if (digit != 0 || powerOfTen == 1)\n        {\n            state = WRITING_DIGITS;\n            out = dest++;\n\n            if (digit <= 9)\n                c = sDigits[digit];\n            else\n                c = CHAR_QUESTION_MARK;\n\n            *out = c;\n        }\n        else if (state == WRITING_SPACES)\n        {\n            *dest++ = CHAR_SPACE;\n        }\n\n        value = temp;\n    }\n\n    *dest = EOS;\n    return dest;\n}\n\nu8 *ConvertIntToHexStringN(u8 *dest, s32 value, enum StringConvertMode mode, u8 n)\n{\n    enum { WAITING_FOR_NONZERO_DIGIT, WRITING_DIGITS, WRITING_SPACES } state;\n    u8 i;\n"
+    },
+    {
+      "kind": "original",
+      "path": "src/strings.c",
+      "start_line": 168,
+      "end_line": 168,
+      "sha256": "01cedf822203633859d6d8f994e654644c7c0de9ef4c3a8f32ed56f116d97208",
+      "source": "const u8 gText_TimesStrVar1[] = _(\"×{STR_VAR_1}\");\n"
+    },
+    {
+      "kind": "original",
+      "path": "src/text.c",
+      "start_line": 100,
+      "end_line": 145,
+      "sha256": "3275343f11df33e8bac01d9fde4c22c8615f7665e99ad3530df28ab607af8254",
+      "source": "static const u16 sFontSmallLatinGlyphs[] = INCBIN_U16(\"graphics/fonts/latin_small.hwlatfont\");\nstatic const u8 sFontSmallLatinGlyphWidths[] = \n{\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  4,  5,  4,  4,  5, \n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  4,  5,  4,  4,  5,  5,  5,  6,  5,  5,  5,  5,\n     5,  5,  8,  7,  8,  5,  5,  5,  5,  5,  8,  8,  7,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  8,\n     8,  8,  8,  8,  8,  8,  4,  7,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  4,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  8,  8,  8,  8,  5,\n     5,  5,  5,  5,  5,  5,  5,  7,  7,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  5,  5,  8,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  4,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  8,  5,  8,  5,  5,  5,  5,  5,  5,  5,  5,  5,  4,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  4,  5,  5,  5,\n     5,  4,  5,  5,  5,  5,  5,  5,  5,  5,  5,  4,  5,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  8,  7,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,\n     8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,  5,\n     5,  5,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,\n     8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,\n     8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,  8,\n     8,  8,  8,  8,  8,  8,  8,  5\n};\nstatic const u16 sFontSmallJapaneseGlyphs[] = INCBIN_U16(\"graphics/fonts/japanese_small.fwjpnfont\");\n\nstatic const u16 sFontNormalCopy1LatinGlyphs[] = INCBIN_U16(\"graphics/fonts/latin_normal.fwlatfont\");\nstatic const u8 sFontNormalCopy1LatinGlyphWidths[] =\n{\n"
+    },
+    {
+      "kind": "original",
+      "path": "src/text.c",
+      "start_line": 1388,
+      "end_line": 1395,
+      "sha256": "5556a79c3ec2aaba123c53391b49878fbcdade77e14a93c9b1a2bb2ec40d79f7",
+      "source": "static s32 GetGlyphWidth_Small(u16 glyphId, bool32 isJapanese)\n{\n    if (isJapanese == TRUE)\n        return 8;\n    else\n        return sFontSmallLatinGlyphWidths[glyphId];\n}\n\n"
+    },
+    {
+      "kind": "original",
+      "path": "src/tm_case.c",
+      "start_line": 244,
+      "end_line": 255,
+      "sha256": "156f30fb999c17673357e4c39096167ca77a78c2380b629ce9553df52a225f10",
+      "source": "static const struct WindowTemplate sWindowTemplates[] = {\n    [WIN_LIST] = {\n        .bg = 0,\n        .tilemapLeft = 10,\n        .tilemapTop = 1,\n        .width = 19,\n        .height = 10,\n        .paletteNum = 15,\n        .baseBlock = 0x081\n    },\n    [WIN_DESCRIPTION] = {\n        .bg = 0,\n"
+    },
+    {
+      "kind": "original",
+      "path": "src/tm_case.c",
+      "start_line": 718,
+      "end_line": 734,
+      "sha256": "e5e03afe767b25751062f9ee01eacd97ce7507542a92f80a4a5fbcca0d434069",
+      "source": "static void List_ItemPrintFunc(u8 windowId, u32 itemIndex, u8 y)\n{\n    if (itemIndex != LIST_CANCEL)\n    {\n        if (!IS_HM(BagGetItemIdByPocketPosition(POCKET_TM_CASE, itemIndex)))\n        {\n            ConvertIntToDecimalStringN(gStringVar1, BagGetQuantityByPocketPosition(POCKET_TM_CASE, itemIndex), STR_CONV_MODE_RIGHT_ALIGN, 3);\n            StringExpandPlaceholders(gStringVar4, gText_TimesStrVar1);\n            TMCase_Print(windowId, FONT_SMALL, gStringVar4, 126, y, 0, 0, TEXT_SKIP_DRAW, COLOR_DARK);\n        }\n        else\n        {\n            PlaceHMTileInWindow(windowId, 8, y);\n        }\n    }\n}\n\n"
+    },
+    {
+      "kind": "original",
+      "path": "src/berry_pouch.c",
+      "start_line": 216,
+      "end_line": 235,
+      "sha256": "c4f3cd5d0659a8518e9855bfdf0ad930b780b922f6bae97db25da0e25c598aaf",
+      "source": "\nstatic const struct WindowTemplate sWindowTemplates_Main[] = {\n    {\n        .bg = 0,\n        .tilemapLeft = 11,\n        .tilemapTop = 1,\n        .width = 18,\n        .height = 14,\n        .paletteNum = 15,\n        .baseBlock = 0x027\n    }, {\n        .bg = 0,\n        .tilemapLeft = 5,\n        .tilemapTop = 16,\n        .width = 25,\n        .height = 4,\n        .paletteNum = 15,\n        .baseBlock = 0x123\n    }, {\n        .bg = 2,\n"
+    },
+    {
+      "kind": "original",
+      "path": "src/berry_pouch.c",
+      "start_line": 720,
+      "end_line": 733,
+      "sha256": "9b5bd56553079145d5be2518a2f9e4e24e362b875ea92dc77f4649f0d7f228de",
+      "source": "static void BerryPouchItemPrintFunc(u8 windowId, u32 itemId, u8 y)\n{\n    u16 unused;\n    u16 itemQuantity;\n    if (itemId != -2 && sResources->listMenuNumItems != itemId)\n    {\n        unused = BagGetItemIdByPocketPosition(POCKET_BERRY_POUCH, itemId);\n        itemQuantity = BagGetQuantityByPocketPosition(POCKET_BERRY_POUCH, itemId);\n        ConvertIntToDecimalStringN(gStringVar1, itemQuantity, STR_CONV_MODE_RIGHT_ALIGN, 3);\n        StringExpandPlaceholders(gStringVar4, gText_TimesStrVar1);\n        BerryPouchPrint(windowId, FONT_SMALL, gStringVar4, 110, y, 0, 0, 0xFF, 1);\n    }\n}\n\n"
+    },
+    {
+      "kind": "original",
+      "path": "include/item.h",
+      "start_line": 7,
+      "end_line": 24,
+      "sha256": "18388748687a0595f22d7a2d108cea0c0fd578b2fe9dca67060c587f4d31ac3f",
+      "source": "\nstruct Item\n{\n    u8 name[ITEM_NAME_LENGTH];\n    u16 itemId;\n    u16 price;\n    u8 holdEffect;\n    u8 holdEffectParam;\n    const u8 *description;\n    u8 importance;\n    u8 registrability;\n    u8 pocket;\n    u8 type; // unused for balls\n    ItemUseFunc fieldUseFunc;\n    u8 battleUsage;\n    ItemUseFunc battleUseFunc;\n    u8 secondaryId; // only used for fishing rods\n};\n"
+    },
+    {
+      "kind": "original",
+      "path": "src/item.c",
+      "start_line": 603,
+      "end_line": 608,
+      "sha256": "32e321fb0aa2d0f927ac7c32585e3793e7a631673de7ae9dd135f04b3d2f7d39",
+      "source": "u16 SanitizeItemId(u16 itemId)\n{\n    if (itemId >= ITEMS_COUNT)\n        return ITEM_NONE;\n    return itemId;\n}\n"
+    },
+    {
+      "kind": "original",
+      "path": "src/item.c",
+      "start_line": 641,
+      "end_line": 644,
+      "sha256": "1afc7efc5f45ecd0298bf99f9bdd5374e93b2117efe42ed46e7f5312e11a3dd2",
+      "source": "u8 ItemId_GetImportance(u16 itemId)\n{\n    return gItems[SanitizeItemId(itemId)].importance;\n}\n"
+    },
+    {
+      "kind": "product",
+      "path": "firered/crates/firered-app/src/battle.rs",
+      "start_line": 17641,
+      "end_line": 17676,
+      "sha256": "7743da97cb550e7405f9718b5db754c703e971b9bc4e4a325d6135712b4f70fb",
+      "source": "        }\n    }\n    // Text layout measured off the ROM frame (docs/regression-m397):\n    // the pocket name sits in the tab (FONT_SMALL, white on the 636363\n    // shadow), the rows use FONT_NORMAL in 636363 with the field menus'\n    // D6D6CE shadow, and the bottom bar prints CLOSE BAG in the small font.\n    let white = Rgba::new(255, 255, 255, 255);\n    let dark = Rgba::new(99, 99, 99, 255);\n    let row_ink = dark;\n    let row_shadow = Rgba::new(214, 214, 206, 255);\n    draw_text_shadow_ls(\n        fb,\n        29,\n        9,\n        StartMenu::POCKETS[pocket],\n        white,\n        dark,\n        0,\n    );\n    let list = StartMenu::pocket_items(bag, items, pocket);\n    // The last row is always CANCEL (PrintItemDescriptionOnMessage\n    // Window prints gText_CloseBag for the past-the-end index).\n    let rows = list.len() + 1;\n    for i in 0..rows.min(StartMenu::BAG_ROWS) {\n        let cy = 10 + i as i32 * 16;\n        let label = list\n            .get(i)\n            .map(|(name, _)| items.display_name(name))\n            .unwrap_or_else(|| \"CANCEL\".to_string());\n        draw_text_shadow_ls(fb, 97, cy, &label, row_ink, row_shadow, 0);\n        // Counts go in the small font at column 0x6e of the window.\n        if let Some((_, count)) = list.get(i) {\n            draw_text_small(fb, 150, cy, &format!(\"x{}\", count), row_ink, row_shadow);\n        }\n    }\n    // The row cursor is the field menus' ▶ (measured off the ROM\n"
+    },
+    {
+      "kind": "product",
+      "path": "firered/crates/firered-app/src/battle.rs",
+      "start_line": 20365,
+      "end_line": 20401,
+      "sha256": "f54dc1ff2fd39a08ebce9c063615a1c744e4bbc38cedebfb3b7928cc036b5255",
+      "source": "pub(crate) fn draw_text_small(\n    fb: &mut FrameBuffer,\n    x: i32,\n    y: i32,\n    s: &str,\n    ink: Rgba,\n    shadow: Rgba,\n) {\n    use firered_data::{SmallFont, SMALL_GLYPH_H, SMALL_GLYPH_W};\n    let mut pen_x = x;\n    for ch in s.chars() {\n        let Some(code) = SmallFont::code_char(ch) else {\n            pen_x += 6;\n            continue;\n        };\n        for gy in 0..SMALL_GLYPH_H {\n            for gx in 0..SMALL_GLYPH_W {\n                let c = match SmallFont::shade(code, gx, gy) {\n                    1 => ink,\n                    2 => shadow,\n                    _ => continue,\n                };\n                let px = pen_x + gx as i32;\n                let py = y + gy as i32;\n                if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {\n                    fb.set_pixel(px as u32, py as u32, c);\n                }\n            }\n        }\n        // The battle windows print with letterSpacing 0 (text_window.c\n        // AddTextPrinterParameterized4's letterSpacing argument), so the\n        // advance is the glyph's own width.\n        pen_x += SmallFont::width(code) as i32;\n    }\n}\n\n/// Same glyph pass, with the drop-shadow colour spelled out: the battle\n"
+    },
+    {
+      "kind": "product",
+      "path": "firered/crates/firered-app/src/battle.rs",
+      "start_line": 22600,
+      "end_line": 22617,
+      "sha256": "1cee32c040d9cc83f48992639ad5c0e0550254d9e4bb67f3dc6c3e9fa2adebc5",
+      "source": "        self.age\n    }\n\n    /// Bag pocket tabs in decomp POCKET_* order.\n    pub const POCKETS: [&'static str; 5] =\n        [\"ITEMS\", \"POKE_BALLS\", \"TM_CASE\", \"BERRY_POUCH\", \"KEY_ITEMS\"];\n\n    /// Pocket tab index of an item (unknown/missing pocket data -> ITEMS).\n    pub fn pocket_of(items: &firered_data::ItemDb, name: &str) -> usize {\n        match items.get(name).and_then(|d| d.pocket.as_deref()) {\n            Some(\"POKE_BALLS\") => 1,\n            Some(\"TM_CASE\") => 2,\n            Some(\"BERRY_POUCH\") => 3,\n            Some(\"KEY_ITEMS\") => 4,\n            _ => 0,\n        }\n    }\n\n"
+    },
+    {
+      "kind": "product",
+      "path": "firered/crates/firered-data/src/items.rs",
+      "start_line": 24,
+      "end_line": 74,
+      "sha256": "9c0064f8490c21d24bc016fa72ea22c2e739fcb53ad878d4190a8270c62f5cbc",
+      "source": "#[derive(Deserialize, Debug, Clone)]\npub struct ItemData {\n    /// The runtime's own item name (the decomp's ITEM_* constant minus the\n    /// prefix): what the bag, the map data and every lookup speaks.\n    pub name: String,\n    /// The ROM's own display string (`src/data/items.json`'s `english`), which\n    /// differs from the constant's spelling for twenty items (\"PARLYZ HEAL\",\n    /// \"OAK'S PARCEL\", \"THUNDERSTONE\", \"{POKEBLOCK} CASE\"): the screens print\n    /// this one (`CopyItemName`).\n    #[serde(default)]\n    pub display: String,\n    #[serde(default)]\n    pub price: u16,\n    /// 0 = unusable, 1 = usable on a party mon, 2 = usable in battle\n    /// (balls AND field escape dolls — decomp battleUsage feeds both\n    /// `BattleUseFunc_*` and Cmd_handleballthrow's run-item branch).\n    #[serde(default)]\n    pub battle_usage: u8,\n    /// ROM `struct Item.type` (include/item.h): the bag USE exit-callback\n    /// class — MAIL / PARTY_MENU / FIELD / UNUSED / BAG_MENU. Drives\n    /// `crate::bag_use::classify_bag_use` (generated by\n    /// scripts/gen_items_json.py from the decomp item table).\n    #[serde(default)]\n    pub item_type: Option<String>,\n    /// ROM `struct Item.fieldUseFunc` name (FieldUseFunc_Medicine,\n    /// FieldUseFunc_Repel, …) — the per-item route inside the party/field\n    /// paths.\n    #[serde(default)]\n    pub field_use_func: Option<String>,\n    /// Healing amount in HP (potions).\n    #[serde(default)]\n    pub heal: Option<u16>,\n    /// Ball catch multiplier ×10 (10/15/20).\n    #[serde(default)]\n    pub ball_bonus: Option<u8>,\n    /// Status this cures (\"POISON\", \"PARALYSIS\", ...).\n    #[serde(default)]\n    pub cures: Option<String>,\n    /// Move taught when used from the bag (HM/TM machines, e.g. \"CUT\").\n    #[serde(default)]\n    pub teach: Option<String>,\n    /// Bag pocket tab (ITEMS / POKE_BALLS / TM_CASE / BERRY_POUCH /\n    /// KEY_ITEMS).\n    #[serde(default)]\n    pub pocket: Option<String>,\n    /// The bag's message-window line (`ItemId_GetDescription`, the decomp's\n    /// own `gItemDescription_*` text) with the ROM's `\\n` line breaks as\n    /// real newlines — three lines at most.\n    #[serde(default)]\n    pub description: String,\n}\n"
+    },
+    {
+      "kind": "product",
+      "path": "firered/crates/firered-data/src/items.rs",
+      "start_line": 141,
+      "end_line": 154,
+      "sha256": "62946c9fc1639c5a862fe6b8dce737314865e688a29cc53b3ced0df2dfa9c4e1",
+      "source": "    /// An item by name. The engine's own tables spell a handful of items\n    /// differently from the constants they came from (\"THUNDERSTONE\" vs\n    /// THUNDER_STONE, the ROM's own \"PARLYZ HEAL\" vs PARALYZE_HEAL), so the\n    /// lookup falls back to an underscore/case-insensitive comparison\n    /// (docs/regression-m484).\n    pub fn get(&self, name: &str) -> Option<&ItemData> {\n        if let Some(hit) = self.items.iter().find(|i| i.name == name) {\n            return Some(hit);\n        }\n        let key = normalize_item_name(name);\n        self.items\n            .iter()\n            .find(|i| normalize_item_name(&i.name) == key || normalize_item_name(&i.display) == key)\n    }\n"
+    },
+    {
+      "kind": "product",
+      "path": "firered/scripts/gen_items_json.py",
+      "start_line": 127,
+      "end_line": 143,
+      "sha256": "d85c0dc13bcb6a1be842dc4b770fec4e37b83175645909c2f261ecab4ae9d953",
+      "source": "        entry = {\n            \"name\": name,\n            \"display\": item[\"english\"],\n            \"price\": item[\"price\"],\n            \"battle_usage\": item[\"battleUsage\"],\n            \"item_type\": type_name,\n            \"field_use_func\": (\n                None if item[\"fieldUseFunc\"] in (\"NULL\", None) else item[\"fieldUseFunc\"]\n            ),\n            \"pocket\": POCKET_NAMES.get(item[\"pocket\"], item[\"pocket\"]),\n            # The bag's message window prints this (`ItemId_GetDescription`,\n            # src/data/items.json's own `gItemDescription_*` text). The\n            # decomp JSON carries the C source's escape as a literal `\\n`;\n            # the runtime wants the line breaks themselves (the same\n            # convention as summary/move_text.json).\n            \"description\": (item.get(\"description_english\") or \"\").replace(\"\\\\n\", \"\\n\"),\n        }\n"
+    }
+  ],
+  "source_font_metrics": {
+    "ORANGE MAIL": {
+      "glyphs": [
+        {
+          "char": "O",
+          "code": 201,
+          "advance": 6
+        },
+        {
+          "char": "R",
+          "code": 204,
+          "advance": 6
+        },
+        {
+          "char": "A",
+          "code": 187,
+          "advance": 6
+        },
+        {
+          "char": "N",
+          "code": 200,
+          "advance": 6
+        },
+        {
+          "char": "G",
+          "code": 193,
+          "advance": 6
+        },
+        {
+          "char": "E",
+          "code": 191,
+          "advance": 6
+        },
+        {
+          "char": " ",
+          "code": 0,
+          "advance": 6
+        },
+        {
+          "char": "M",
+          "code": 199,
+          "advance": 6
+        },
+        {
+          "char": "A",
+          "code": 187,
+          "advance": 6
+        },
+        {
+          "char": "I",
+          "code": 195,
+          "advance": 6
+        },
+        {
+          "char": "L",
+          "code": 198,
+          "advance": 6
+        }
+      ],
+      "advance": 66
+    },
+    "ANTIDOTE": {
+      "glyphs": [
+        {
+          "char": "A",
+          "code": 187,
+          "advance": 6
+        },
+        {
+          "char": "N",
+          "code": 200,
+          "advance": 6
+        },
+        {
+          "char": "T",
+          "code": 206,
+          "advance": 6
+        },
+        {
+          "char": "I",
+          "code": 195,
+          "advance": 6
+        },
+        {
+          "char": "D",
+          "code": 190,
+          "advance": 6
+        },
+        {
+          "char": "O",
+          "code": 201,
+          "advance": 6
+        },
+        {
+          "char": "T",
+          "code": 206,
+          "advance": 6
+        },
+        {
+          "char": "E",
+          "code": 191,
+          "advance": 6
+        }
+      ],
+      "advance": 48
+    },
+    "POTION": {
+      "glyphs": [
+        {
+          "char": "P",
+          "code": 202,
+          "advance": 6
+        },
+        {
+          "char": "O",
+          "code": 201,
+          "advance": 6
+        },
+        {
+          "char": "T",
+          "code": 206,
+          "advance": 6
+        },
+        {
+          "char": "I",
+          "code": 195,
+          "advance": 6
+        },
+        {
+          "char": "O",
+          "code": 201,
+          "advance": 6
+        },
+        {
+          "char": "N",
+          "code": 200,
+          "advance": 6
+        }
+      ],
+      "advance": 36
+    },
+    "×  2": {
+      "glyphs": [
+        {
+          "char": "×",
+          "code": 185,
+          "advance": 8
+        },
+        {
+          "char": " ",
+          "code": 0,
+          "advance": 5
+        },
+        {
+          "char": " ",
+          "code": 0,
+          "advance": 5
+        },
+        {
+          "char": "2",
+          "code": 163,
+          "advance": 5
+        }
+      ],
+      "advance": 23
+    },
+    "× 12": {
+      "glyphs": [
+        {
+          "char": "×",
+          "code": 185,
+          "advance": 8
+        },
+        {
+          "char": " ",
+          "code": 0,
+          "advance": 5
+        },
+        {
+          "char": "1",
+          "code": 162,
+          "advance": 5
+        },
+        {
+          "char": "2",
+          "code": 163,
+          "advance": 5
+        }
+      ],
+      "advance": 23
+    },
+    "×123": {
+      "glyphs": [
+        {
+          "char": "×",
+          "code": 185,
+          "advance": 8
+        },
+        {
+          "char": "1",
+          "code": 162,
+          "advance": 5
+        },
+        {
+          "char": "2",
+          "code": 163,
+          "advance": 5
+        },
+        {
+          "char": "3",
+          "code": 164,
+          "advance": 5
+        }
+      ],
+      "advance": 23
+    }
+  },
+  "standard_bag_window_origin": [
+    88,
+    8
+  ],
+  "item_name_screen_x": 97,
+  "quantity_screen_x": 198,
+  "current_quantity_screen_x": 150,
+  "quantity_font": "FONT_SMALL",
+  "quantity_native_multiplication_code": 185,
+  "tm_case_quantity_screen_x": 206,
+  "pouch_quantity_screen_x": 198
+}

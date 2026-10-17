@@ -1,0 +1,2 @@
+tile_left,tile_top,width,height,palette,base_block,font,x,y,row_step,rows
+18,7,11,8,15,92,1,8,2,16,9|10|11|0

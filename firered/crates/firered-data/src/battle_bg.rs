@@ -397,6 +397,13 @@ pub fn bag_male() -> &'static [u8] {
     crate::battle_gen::BAG_MALE
 }
 
+pub fn bag_female() -> &'static [u8] {
+    include_bytes!("../../../assets/bag/bag_female.bin")
+}
+pub fn bag_bg_female() -> &'static [u8] {
+    include_bytes!("../../../assets/bag/bg_female.bin")
+}
+
 pub fn bag_bg() -> &'static [u8] {
     crate::battle_gen::BAG_BG
 }
@@ -609,6 +616,25 @@ pub fn trainer_back_pic_frame(name: &str, frame: usize) -> Option<&'static [u8]>
     let sheet = match name {
         "red" => crate::battle_gen::TRAINER_BACK_PIC_RED,
         "leaf" => crate::battle_gen::TRAINER_BACK_PIC_LEAF,
+        "old_man" => include_bytes!("../../../assets/trainer_back_pics/old_man_back_pic.bin"),
+        "pokedude" => {
+            static ART:std::sync::LazyLock<Vec<u8>>=std::sync::LazyLock::new(|| {
+                let tiles=include_bytes!("../../../assets/teachy_tv_native/pokedude_back.4bpp");
+                let pal=include_bytes!("../../../assets/teachy_tv_native/pokedude_back.gbapal");
+                let mut rgba=vec![0;4*64*64*4];
+                for frame in 0..4 {for y in 0..64 {for x in 0..64 {
+                    let offset=frame*2048+((y/8)*8+x/8)*32+(y%8)*4+(x%8)/2;
+                    let index=usize::from((tiles[offset]>>((x%2)*4))&15);
+                    if index==0 {continue;}
+                    let color=u16::from_le_bytes([pal[index*2],pal[index*2+1]]);
+                    let at=((frame*64+y)*64+x)*4;
+                    for channel in 0..3 {let c=((color>>(channel*5))&31) as u8;rgba[at+channel]=(c<<3)|(c>>2);}
+                    rgba[at+3]=255;
+                }}}
+                rgba
+            });
+            &ART
+        },
         _ => return None,
     };
     sheet.get(frame * 64 * 64 * 4..(frame + 1) * 64 * 64 * 4)
@@ -1171,6 +1197,23 @@ mod tests {
     /// M381: shiny sprites come from the per-species normal->shiny colour map
     /// (graphics/pokemon/<species>/{normal,shiny}.pal).
     #[test]
+    fn shiny_unown_palette_covers_all_front_and_back_forms() {
+        let icons = crate::icons::IconDb::shared();
+        assert_eq!(shiny_species_dir("UNOWN"), Some("unown"));
+        for letter in 0..28u32 {
+            let personality = (letter & 3) | ((letter & 12) << 6) | ((letter & 48) << 12);
+            assert_eq!(crate::unown::unown_letter(personality), letter as u8);
+            for art in [icons.front_for("UNOWN", personality), icons.back_for("UNOWN", personality).map(std::borrow::Cow::Borrowed)] {
+                let normal = art.expect("all Unown forms have battle art");
+                let shiny = tint_shiny("UNOWN", &normal).expect("shared shiny palette");
+                assert!(normal.chunks_exact(4).zip(shiny.chunks_exact(4)).any(|(n, s)| n != s),
+                    "letter {letter} recolours");
+                assert!(normal.chunks_exact(4).zip(shiny.chunks_exact(4)).all(|(n, s)| n[3] == s[3]));
+            }
+        }
+    }
+
+    #[test]
     fn shiny_recolour_uses_the_species_palette() {
         let base = crate::battle_bg::battle_terrain_image("grass").unwrap().pixels;
         // Charmander's shiny family shifts its reds to a paler tone; the map
@@ -1224,6 +1267,8 @@ mod tests {
 // ── move-animation effect backgrounds (gBattleAnimBackgroundTable) ──
 
 const MOVE_ANIM_BGS_BIN: &[u8] = include_bytes!("../../../assets/move_anim_bgs.bin");
+const MOVE_ANIM_BGS_INDEXED: &[u8] = include_bytes!("../../../assets/move_anim_bgs_indexed.bin");
+const MOVE_ANIM_BGS_SCREEN: &[u8] = include_bytes!("../../../assets/move_anim_bgs_screen.bin");
 const MOVE_ANIM_BGS_JSON: &str = include_str!("../../../assets/move_anim_bgs.json");
 
 #[derive(serde::Deserialize)]
@@ -1231,9 +1276,14 @@ struct MoveAnimBgEntry {
     id: u8,
     offset: usize,
     len: usize,
+    palette_bank: u8,
+    indexed_offset: usize,
+    screen_offset: usize,
+    screen_len: usize,
+    palette: [u16;16],
 }
 
-/// One effect background: 240x112 RGBA — BG2 shown through the field's own
+/// One effect background: 240x112 RGBA — BG3 shown through the field's own
 /// scroll, i.e. the rows the message box does not cover (the sources are
 /// `graphics/battle_anims/backgrounds/*`, composed by
 /// `extract_move_anim_bgs`).
@@ -1241,6 +1291,12 @@ pub struct MoveAnimBg {
     pub pixels: &'static [u8],
     pub width: usize,
     pub height: usize,
+    /// Native tilemap bank, verified when composing the indexed source.
+    pub palette_bank: u8,
+    pub indices: &'static [u8],
+    /// First native 256x256 screen, packed palette-bank/index; empty for short maps.
+    pub screen: &'static [u8],
+    pub palette: [u16;16],
 }
 
 /// The background `gBattleAnimBackgroundTable[id]` (LoadMoveBg, src/battle_anim.c:1102).
@@ -1254,5 +1310,21 @@ pub fn move_anim_bg(id: u8) -> Option<MoveAnimBg> {
         pixels: &MOVE_ANIM_BGS_BIN[e.offset..e.offset + e.len],
         width: 240,
         height: 112,
+        palette_bank: e.palette_bank,
+        indices: &MOVE_ANIM_BGS_INDEXED[e.indexed_offset..e.indexed_offset+240*112],
+        palette: e.palette,
+        screen: &MOVE_ANIM_BGS_SCREEN[e.screen_offset..e.screen_offset+e.screen_len],
     })
+}
+
+const STAT_MASK: &[u8] = include_bytes!("../../../assets/stat_change_mask.bin");
+#[derive(serde::Deserialize)]
+struct StatMaskPalettes {palettes:[[u16;16];8]}
+pub fn stat_change_mask_index(down:bool,x:usize,y:usize)->u8 {
+    STAT_MASK[usize::from(down)*65536+(y&255)*256+(x&255)]
+}
+pub fn stat_change_mask_palette(stat:u8)->[u16;16] {
+    static PAL:std::sync::OnceLock<StatMaskPalettes>=std::sync::OnceLock::new();
+    let p=PAL.get_or_init(||serde_json::from_str(include_str!("../../../assets/stat_change_mask.json")).expect("stat mask palettes"));
+    p.palettes[match stat {0=>1,1=>0,2=>2,3=>3,4=>5,5=>6,6=>7,_=>4}]
 }

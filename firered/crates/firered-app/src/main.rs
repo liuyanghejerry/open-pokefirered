@@ -10,6 +10,10 @@ use dotzuki_app::{run, GameWindowConfig};
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_engine::render_config::RenderConfig;
 use dotzuki_renderer::input::{GbButton, InputState};
+
+#[cfg(test)]
+#[path = "../../../../assets/recreation-input-platform/app-tests/main.rs"]
+mod input_platform_boot_input_tests;
 use firered_app::debug_proto;
 use firered_app::title::TitleScreen;
 use firered_app::game::FireRedGame;
@@ -727,7 +731,10 @@ fn main() {
                 }
                 // RESTART 的 case 4 把屏幕交回开机链（版权页起）—— 这一帧还是标题屏
                 // 自己的最后一帧，下一帧才是版权页。
-                if let Some(game) = title.as_mut().and_then(|ts| ts.take_boot_restart()) {
+                if let Some(game) = title.as_mut().and_then(|ts| ts.take_soft_reset()) {
+                    boot = firered_app::boot::BootScreens::new(game);
+                    title = None;
+                } else if let Some(game) = title.as_mut().and_then(|ts| ts.take_boot_restart()) {
                     boot = firered_app::boot::BootScreens::after_title(game);
                     title = None;
                 } else if title.is_none() {
@@ -779,7 +786,10 @@ fn main() {
                 }
                 // 交棒那一帧：换成开机链，由它画这一帧（`inherited_frame` ——
                 // 上一屏的最后一张，与 `--boot` 那条路一致）。
-                if let Some(game) = ts.as_mut().and_then(|t| t.take_boot_restart()) {
+                if let Some(game) = ts.as_mut().and_then(|t| t.take_soft_reset()) {
+                    boot = Some(firered_app::boot::BootScreens::new(game));
+                    ts = None;
+                } else if let Some(game) = ts.as_mut().and_then(|t| t.take_boot_restart()) {
                     boot = Some(firered_app::boot::BootScreens::after_title(game));
                     ts = None;
                 } else if let Some(b) = &mut boot {
@@ -1395,7 +1405,8 @@ fn screenshot(
             for award in awards {
                 let macho =
                     game.party[award.slot].held_item.as_deref() == Some("MACHO_BRACE");
-                firered_data::growth::gain_evs(&mut game.party[award.slot].evs, &yield_, macho);
+                let mon = &mut game.party[award.slot];
+                firered_data::growth::gain_evs_with_pokerus(&mut mon.evs, &yield_, macho, mon.pokerus);
                 let _ = growth.grant_exp(&mut game.party[award.slot], award.gained, &dex);
             }
         }
@@ -1426,11 +1437,11 @@ fn screenshot(
 /// `--boot-input` 的排班表：每个开机帧按住哪些键。
 struct BootInput {
     /// 长度 = 最后一个按键帧 + 1；`mask` 是 `GbButton::bit_mask` 的或。
-    frames: Vec<u8>,
+    frames: Vec<u16>,
 }
 
 impl BootInput {
-    fn at(&self, frame: u32) -> u8 {
+    fn at(&self, frame: u32) -> u16 {
         self.frames.get(frame as usize).copied().unwrap_or(0)
     }
 }
@@ -1439,7 +1450,7 @@ impl BootInput {
 /// （`"1750:A+START"`）。空串 = 什么都不按；任何一格读不出来就报错退出（和
 /// CLI 其它参数一个风格）。
 fn parse_boot_input(spec: &str) -> BootInput {
-    let mut frames: Vec<u8> = Vec::new();
+    let mut frames: Vec<u16> = Vec::new();
     for item in spec.split(',') {
         let item = item.trim();
         if item.is_empty() {
@@ -1457,7 +1468,7 @@ fn parse_boot_input(spec: &str) -> BootInput {
             eprintln!("--boot-input: frames are 1-based; '{item}' asks for frame 0.");
             std::process::exit(1);
         }
-        let mut mask = 0u8;
+        let mut mask = 0u16;
         for key in keys.split('+') {
             let key = key.trim().to_ascii_uppercase();
             let button = match key.as_str() {
@@ -1469,8 +1480,10 @@ fn parse_boot_input(spec: &str) -> BootInput {
                 "LEFT" => GbButton::Left,
                 "UP" => GbButton::Up,
                 "DOWN" => GbButton::Down,
+                "L" => GbButton::L,
+                "R" => GbButton::R,
                 other => {
-                    eprintln!("--boot-input: unknown button '{other}' (A/B/SELECT/START/UP/DOWN/LEFT/RIGHT).");
+                    eprintln!("--boot-input: unknown button '{other}' (A/B/SELECT/START/UP/DOWN/LEFT/RIGHT/L/R).");
                     std::process::exit(1);
                 }
             };

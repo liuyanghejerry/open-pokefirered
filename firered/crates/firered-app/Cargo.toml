@@ -19,7 +19,9 @@ debug-server = ["desktop"]
 # Audio output (M512): plays the rendered SEs through cpal. Off by default —
 # the default build links no audio crate at all, and headless runs (tests,
 # the regression harness, screenshots) never open a device.
-audio = ["dep:cpal"]
+audio = ["dep:cpal", "audio-mixer"]
+# Portable PCM mixer; web output supplies the device.
+audio-mixer = []
 web-audio = ["dep:wasm-bindgen"]
 
 [dependencies]
@@ -55,3 +57,6 @@ winit = { version = "0.30", optional = true, default-features = false, features 
 web-sys = { version = "=0.3.91", features = ["Window", "Storage"] }
 
 wasm-bindgen = { version = "=0.2.114", optional = true }
+
+[dev-dependencies]
+flate2 = "1"

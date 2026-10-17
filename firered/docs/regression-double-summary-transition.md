@@ -1,0 +1,17 @@
+# 双打 SUMMARY 打开关闭回调、调色板与首次鸣叫
+
+按原Task_ClosePartyMenu，选择Summary先在party上以delay-2从0至16淡出，完成后进入CB2_SetUpPSS；正常/蛋setup状态及BG/sprite/string子状态按原回调分步，step13初次BeginNormalPaletteFade0/16→0，setup期间不跑UpdatePaletteFade。FinishSetup后进入原Task_InputHandler_Info起始状态，保留已有active fade，RunTasks前读取active、随后tick；inactive callback发正常/虚弱Cry_ByMode(pan0)，蛋不发，输入从后续callback才允许。
+
+B/InfoA只请求退出，下一callback以delay0从0至16淡出，link等待状态后等active清除再释放Summary，回party loader；当前已转换资源常驻，party原初始化while循环在该callback完成，delay-2从16至0淡入后恢复最后成员操作窗，淡入期间不可发送新成员。party图标在关/开fade期间继续自身bounce。
+
+原CB2_SetUpPSS及BG加载/精灵创建/字符串缓冲四完整函数逐字提取、资源/GPU/打印leaf noop，以正常/蛋和0..2 busy回调构造213行host C差分；actual SummarySetup逐行step/substates/BeginFade/Done匹配。生产CPU资源已常驻且无DMA job，使用busy=false；这不证明ARM真实资源加载延迟或OAM内容。
+
+party新增对象层fade路径，图标、状态/道具/球使用OBJ系数，文字/框/BG使用BG；关闭操作窗后保留原小消息窗口。原Summary已有对象层fade复用。专项验证背景4/对象0的实际图标与BG像素、normal51HP/weak50HP/有状态weak/egg无cry四场输入锁与33/36setup callbacks、cry发生在inactive之后且不立即吃按钮、返party不自动上场。既有Summary浏览/返回只读测试加入真实callback等待。
+
+范围限制：party loader采用常驻资源完成路径，setup资源leaf仅host C桩；完整ARM DMA/OAM/global palette toggle对照、成员切换load/cry、portrait bounce、拒绝printer完成确认仍待验收，不声明完整复刻完成。
+
+对象归属最终改为明确记录绘制顺序：每个box的后绘BG文本/条与最后绘制的消息/操作窗把其覆盖处的OBJ mask清除，使用同一matte复用，不以最终RGB是否相等判断归属。8项party专项通过/1 ignored，包含实际操作窗遮挡6个中毒成员的status sprite、黑/白混色与owner alpha必须0；图标独立OBJ与BG4/OBJ0测试保留。最初假设存在非黑同RGB交叉的夹具没有满足条件，失败日志保留；不据此声称旧画面已有错色。先前误启动的完整回归按精确child PID SIGTERM，actual test exit-15保留overlap-fixture-assumption-failure，不算通过。初版2741/0/11/253.84s与native成功已留before-exact-foreground-mask，最终owner版再次全量与原生验收。
+
+返回party的InitPartyMenu会重建图标，本轮PartyLoad把bench_t归零并在四种cry场景的返回callback上断言，之后按party帧推进。发现此遗漏后上一轮完整test按精确child PID终止，actual exit-15保留before-return-icon-clock-reset，不计通过；最终再次回归与原生。原Task_DestroyResourcesOnExit仍播放时会StopCryAndClearCrySongs，目前未接入该可中断cry生命周期；与成员切换callback/cry及portrait bounce同列下一步，不能据首次正常cry派发证明完整声音生命周期。
+
+最终2742 passed /0 failed /11 ignored，247.93s，Linux build与Web wasm check实际exit0；所有初末源码/素材hash稳定且严格复核当前树。最终同一Linux二进制真实Route12私有v57存档：实际party关闭淡出/summary加载黑屏/summary淡入，首次RATICATE正常cry id19/pan0/startedTrue/frame1795，查看与返回淡出/party淡入/图标重建后明确SEND OUT正常；训练家胜利返回overworld保存Charizard0/Oddish27/Raticate64，原存档SHA未变/native exit0。五张shared合成transition与五张最终native fade/load及返回popup已目视核验；最终20张native与修前已阅run字节一致，returnfade/popup因新动画钟改变并核验。原生资源IO/ARM/OAM/成员cry/portrait bounce/退出仍在播放时stop-cry及refusal打印时序仍待对齐。证据acceptance.json，不宣称完整复刻完成。

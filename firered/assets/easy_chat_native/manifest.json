@@ -1,0 +1,57 @@
+{
+  "schema": 3,
+  "native_word_count_including_disabled": 1813,
+  "preserves_duplicate_spelling_ids": true,
+  "product_input_includes_original_C_expected": false,
+  "inputs": {
+    "assets/recreation-mailbox/reference/easy-chat-native-001/manifest.json": "a93bd1dc2f1abd685ff9c8b144920cd52e8609a7c904a146ec78ff5409f2fd0c",
+    "assets/recreation-mailbox/reference/easy-chat-native-001/words.json": "8d3024686234a196466a5b8f143875af6331ceb15395cc2e892c294cbabe7ed9",
+    "assets/recreation-mailbox/reference/easy-chat-native-001/groups.json": "5a0c166b3f24b6226b561d6d5bea8da9d2e8a5703d1d32e4c1a654e94f008a46",
+    "assets/recreation-mailbox/reference/easy-chat-native-001/valid-word-ids.bin": "170a4f68b567a98d183080f69245ac2b3ab14bff3724bf1b71bcdaefa273db61"
+  },
+  "outputs": {
+    "index.bin": {
+      "sha256": "e1d52fb5fd3ca3b148cc282c628f701d87ec1ada94a7e89a2681d3aff80f87d0",
+      "bytes": 14504
+    },
+    "words.bin": {
+      "sha256": "60c29fef774cf2c0c88a5f887d9885045f5d4473af9c008ab29f1f1b09dc71b1",
+      "bytes": 14272
+    },
+    "writer-groups.json": {
+      "sha256": "662d2c137c3073cf577d2808772f51710d222b72016414af7ff795d830faa13c",
+      "bytes": 125693
+    },
+    "writer-alphabet.json": {
+      "sha256": "7c60536835bfc5808ed68e0e7b019524ed954e6ac5af5736b413d07e0ae05f7f",
+      "bytes": 11692
+    },
+    "writer-keyboard.json": {
+      "sha256": "c1ab1b9818f4e2873d0f8ba89a5cd6f2cb303f800d229c491133e72d9e04bc77",
+      "bytes": 3203
+    },
+    "valid-word-ids.bin": {
+      "sha256": "170a4f68b567a98d183080f69245ac2b3ab14bff3724bf1b71bcdaefa273db61",
+      "bytes": 8192
+    },
+    "mode.rgba": {
+      "sha256": "c44353dca381035f83670eb793c5f4d73a861cd22f2577fa05ffb45672029687",
+      "bytes": 32768
+    },
+    "button_window.rgba": {
+      "sha256": "afd7bd8f646347536ad080a6d3d6c1899210ba129d2ec97081870e63bbe0d167",
+      "bytes": 16384
+    }
+  },
+  "producer_sha256": "a8c116d57f0e64b90f20a16cd4b7b17e1d11fd87a819f568b71d39c07d2a0402",
+  "alphabet_inputs": {
+    "assets/recreation-mailbox/reference/easy-chat-alpha-native-001/manifest.json": "59596ab09d8a7e55458385c568717ae020313d4aa39167ee9ef4eb59c0a7443d",
+    "assets/recreation-mailbox/reference/easy-chat-alpha-native-001/letter-tables.json": "aeb589845a0e6423d00fbf667acd021aefce0908cd201edbc44d620657cf8fd7",
+    "assets/recreation-mailbox/reference/easy-chat-alpha-native-001/keyboard.json": "de2dfe0db641cbda5ff8ff12dda0b0fd5ce8a10367834de5f98088d5419f42ab"
+  },
+  "art_inputs": {
+    "assets/recreation-mailbox/reference/easy-chat-alpha-art-001/manifest.json": "1d888d6de7fb01a20fe36a00795b19d7f8f89856d8ed1299ea1852c91abb59f4",
+    "assets/recreation-mailbox/reference/easy-chat-alpha-art-001/mode.rgba": "c44353dca381035f83670eb793c5f4d73a861cd22f2577fa05ffb45672029687",
+    "assets/recreation-mailbox/reference/easy-chat-alpha-art-001/button_window.rgba": "afd7bd8f646347536ad080a6d3d6c1899210ba129d2ec97081870e63bbe0d167"
+  }
+}

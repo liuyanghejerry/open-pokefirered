@@ -103,6 +103,60 @@ pub enum CryMode {
 }
 
 impl CryMode {
+    /// include/constants/sound.h; the native API takes an 8-bit mode.
+    pub fn from_id(id: u8) -> Self {
+        match id {
+            0 => Self::Normal,
+            1 => Self::Doubles,
+            2 => Self::Encounter,
+            3 => Self::HighPitch,
+            4 => Self::EchoStart,
+            5 => Self::Faint,
+            6 => Self::EchoEnd,
+            7 => Self::Roar1,
+            8 => Self::Roar2,
+            9 => Self::Growl1,
+            10 => Self::Growl2,
+            11 => Self::Weak,
+            12 => Self::WeakDoubles,
+            _ => Self::Normal,
+        }
+    }
+    pub fn id(self) -> u8 {
+        match self {
+            Self::Normal => 0,
+            Self::Doubles => 1,
+            Self::Encounter => 2,
+            Self::HighPitch => 3,
+            Self::EchoStart => 4,
+            Self::Faint => 5,
+            Self::EchoEnd => 6,
+            Self::Roar1 => 7,
+            Self::Roar2 => 8,
+            Self::Growl1 => 9,
+            Self::Growl2 => 10,
+            Self::Weak => 11,
+            Self::WeakDoubles => 12,
+        }
+    }
+    pub fn from_script_constant(token: &str) -> Option<Self> {
+        match token {
+            "CRY_MODE_NORMAL" => Some(Self::Normal),
+            "CRY_MODE_DOUBLES" => Some(Self::Doubles),
+            "CRY_MODE_ENCOUNTER" => Some(Self::Encounter),
+            "CRY_MODE_HIGH_PITCH" => Some(Self::HighPitch),
+            "CRY_MODE_ECHO_START" => Some(Self::EchoStart),
+            "CRY_MODE_FAINT" => Some(Self::Faint),
+            "CRY_MODE_ECHO_END" => Some(Self::EchoEnd),
+            "CRY_MODE_ROAR_1" => Some(Self::Roar1),
+            "CRY_MODE_ROAR_2" => Some(Self::Roar2),
+            "CRY_MODE_GROWL_1" => Some(Self::Growl1),
+            "CRY_MODE_GROWL_2" => Some(Self::Growl2),
+            "CRY_MODE_WEAK" => Some(Self::Weak),
+            "CRY_MODE_WEAK_DOUBLES" => Some(Self::WeakDoubles),
+            _ => None,
+        }
+    }
     pub fn name(self) -> &'static str {
         match self {
             CryMode::Normal => "normal",
@@ -214,7 +268,8 @@ pub struct CryParams {
     /// How many frames the note is held (`SetPokemonCryLength`) — the cry is
     /// cut there if the sample is longer.
     pub length: u16,
-    /// `SetPokemonCryRelease`: the fade-out after `length`, in frames.
+    /// `SetPokemonCryRelease`: 8-bit envelope multiplier per game frame
+    /// after `length` (volume * release >> 8); larger values decay slower.
     pub release: u8,
     /// The `SetPokemonCryPitch` value (15360 = the sample's own pitch).
     pub pitch: i16,
@@ -226,6 +281,46 @@ pub struct CryParams {
 }
 
 impl CryParams {
+    /// Native MidiKeyToFreq integer interpolation, including tune borrowing.
+    /// SoundMain consumes this frequency using its Q23 sample increment.
+    pub fn native_frequency(&self, rate: u32) -> u32 {
+        self.native_frequency_with_chorus(rate, 0)
+    }
+
+    /// The second track wraps its tune before MidiKeyToFreq, rather than
+    /// multiplying the primary frequency by an equal-tempered detune.
+    pub fn native_chorus_frequency(&self, rate: u32) -> u32 {
+        self.native_frequency_with_chorus(rate, self.chorus)
+    }
+
+    fn native_frequency_with_chorus(&self, rate: u32, chorus: u8) -> u32 {
+        const FREQ: [u64; 12] = [2147483648,2275179671,2410468894,2553802834,
+            2705659852,2866546760,3037000500,3217589947,3408917802,
+            3611622603,3826380858,4053909305];
+        let pitch = i32::from(self.pitch) + 128;
+        let key = (pitch >> 8) & 127;
+        let tune = (((pitch >> 1) & 127) + i32::from(chorus)) & 127;
+        let fixed = key * 256 + (tune - 64) * 4;
+        let key = fixed.div_euclid(256) as usize;
+        let fine = fixed.rem_euclid(256) as u64;
+        let coefficient = |key: usize| FREQ[key % 12] >> (14 - key / 12);
+        let base = coefficient(key);
+        let interpolated = base + ((coefficient(key + 1) - base) * fine >> 8);
+        ((u64::from(rate) * 1024 * interpolated) >> 32) as u32
+    }
+
+    /// Frame the primary channel unlinks, relative to a field-script play.
+    /// BPRE uses 224 samples/VBlank and divFreq=627. SoundMain prefetches
+    /// one sample; the following invocation cleans up an exhausted channel.
+    /// FINE also unlinks at held-note end even when a release tail survives.
+    /// Retail ROM probes cover all 13 modes and the static encounter roster.
+    pub fn primary_link_frames(&self, cry: &Cry) -> u32 {
+        let step = u64::from(self.native_frequency(cry.rate)) * 627 * 224;
+        let samples = u64::from(cry.frames.saturating_sub(1)) * (1 << 23);
+        let natural = samples.div_ceil(step) as u32;
+        natural.min(u32::from(self.length)) + 1
+    }
+
     /// The pitch as semitones away from the sample's own pitch.
     ///
     /// `SetPokemonCryPitch` (src/m4a.c:1711-1718) splits `val + 0x80` into a
@@ -240,10 +335,27 @@ impl CryParams {
         (key - 60) as f32 + (tune - 64) as f32 / 64.0
     }
 
+    /// Modeled primary-channel duration in 60Hz frames. Sample pitch and
+    /// SoundMain's integer release envelope can each end the channel first.
+    pub fn primary_game_frames(&self, cry: &Cry) -> u32 {
+        let sample_frames = (u64::from(cry.frames) * 60)
+            .div_ceil(u64::from(self.native_frequency(cry.rate))) as u32;
+        let mut volume = 255u16;
+        let mut release_ticks = 0u32;
+        while volume > 0 {
+            volume = volume * u16::from(self.release) >> 8;
+            release_ticks += 1;
+        }
+        sample_frames.min(u32::from(self.length) + release_ticks - 1)
+    }
+
     /// `SetPokemonCryChorus`: the second voice's own detune, in semitones
-    /// (the template's `tuneValue2 = tuneValue + chorus`, src/m4a.c:1745-1756).
+    /// (the template's `tuneValue2 = (tuneValue + chorus) & 0x7F`,
+    /// src/m4a.c:1745-1756). The wrap applies to the actual pitch's tune.
     pub fn chorus_semitones(&self) -> f32 {
-        self.chorus as f32 / 64.0
+        let tune = ((i32::from(self.pitch) + 0x80) >> 1) & 0x7F;
+        let second = (tune + i32::from(self.chorus)) & 0x7F;
+        (second - tune) as f32 / 64.0
     }
 }
 
@@ -254,8 +366,9 @@ pub fn should_play_normal(hp: u16, max_hp: u16, has_status: bool) -> bool {
     if has_status {
         return false;
     }
-    // `GetHPBarLevel`'s yellow band: hp * 2 <= maxHp is yellow or red.
-    max_hp > 0 && hp as u32 * 2 > max_hp as u32
+    // GetHPBarLevel quantizes the fraction to48 pixels: values24 and below
+    // are yellow/red. FULL is checked before scaling in the original.
+    hp == max_hp || (max_hp != 0 && u32::from(hp) * 48 / u32::from(max_hp) > 24)
 }
 
 /// The mode a mon's own cry uses (the two places the ROM asks:
@@ -269,9 +382,87 @@ pub fn mode_for(hp: u16, max_hp: u16, has_status: bool) -> CryMode {
     }
 }
 
+/// Only the original STATUS1 bits affect the cry. Legacy Confusion is
+/// volatile STATUS2, and a zero sleep counter carries no STATUS1 sleep bits.
+pub fn has_major_status(status: crate::battle::StatusCondition) -> bool {
+    use crate::battle::StatusCondition::*;
+    !matches!(status, None | Confusion(_) | Sleep(0))
+}
+
+pub fn mode_for_mon(mon: &crate::Mon) -> CryMode {
+    mode_for(mon.hp, mon.max_hp, mon.status.is_some_and(has_major_status))
+}
+
+/// PokeSum_TryPlayMonCry: the egg getter suppresses all cry modes. A raw
+/// bad-egg marker has the same effect as the original checksum getter.
+pub fn summary_mode(mon: &crate::Mon) -> Option<CryMode> {
+    if mon.is_egg || mon.is_bad_egg { None } else { Some(mode_for_mon(mon)) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn normal_cry_decision_matches_original_integer_hp_bar_and_status_mask() {
+        let mut count = 0;
+        for line in include_str!("../tests/fixtures/cry_normal_original.csv").lines().skip(1) {
+            let v: Vec<u32> = line.split(',').map(|s| s.parse().unwrap()).collect();
+            assert_eq!(should_play_normal(v[0] as u16, v[1] as u16, v[2] & 0xfff != 0), v[5] != 0, "{line}");
+            count += 1;
+        }
+        assert_eq!(count, 14210);
+    }
+
+    #[test]
+    fn summary_cry_silences_eggs_and_uses_only_major_status() {
+        use crate::battle::StatusCondition::*;
+        let mut mon = crate::Mon::new(&crate::Pokedex::load(), "CHARIZARD", 63, &[]);
+        mon.max_hp = 180;
+        for (hp, status, expected) in [(92, Some(None), CryMode::Weak), (93, Option::None, CryMode::Weak), (94, Some(None), CryMode::Normal), (180, Some(Poison), CryMode::Weak), (180, Some(Confusion(3)), CryMode::Normal), (180, Some(Sleep(0)), CryMode::Normal)] {
+            mon.hp = hp; mon.status = status;
+            assert_eq!(summary_mode(&mon), Some(expected));
+        }
+        mon.is_egg = true; assert_eq!(summary_mode(&mon), Option::None);
+        mon.is_egg = false; mon.is_bad_egg = true;
+        assert_eq!(summary_mode(&mon), Option::None);
+    }
+
+    #[test]
+    fn both_track_frequencies_match_retail_rom_all_modes() {
+        let observed=[(10512,0),(10512,0),(11058,11261),(11426,11633),
+            (11058,11716),(8746,0),(10834,11478),(9365,0),(11137,0),
+            (10364,0),(10364,0),(9469,0),(9469,0)];
+        for (mode,(primary,chorus)) in observed.into_iter().enumerate() {
+            let params=CryMode::from_id(mode as u8).params();
+            assert_eq!(params.native_frequency(10512),primary,"mode {mode}");
+            if chorus != 0 {assert_eq!(params.native_chorus_frequency(10512),chorus,"mode {mode} chorus");}
+        }
+    }
+
+    #[test]
+    fn primary_link_timing_matches_37_retail_rom_probes() {
+        // Observed Task_DuckBGMForPokemonCry removal frames, not calculated
+        // audible duration. IsCryFinished succeeds one field poll later.
+        for (species, observed) in [
+            ("BULBASAUR", [48,21,46,44,26,57,47,11,45,16,49,53,21]),
+            ("CHARIZARD", [56,21,53,51,26,67,54,11,53,16,56,62,21]),
+        ] {
+            for (mode, frames) in observed.into_iter().enumerate() {
+                assert_eq!(CryMode::from_id(mode as u8).params()
+                    .primary_link_frames(cry(species).unwrap()), frames,
+                    "{species} mode {mode}");
+            }
+        }
+        for (species, frames) in [("DEOXYS",57),("MEWTWO",83),("MOLTRES",65),
+            ("LUGIA",103),("ELECTRODE",69),("ZAPDOS",43),("SNORLAX",15),
+            ("ARTICUNO",65),("HYPNO",79),("LAPRAS",41),("HO_OH",62)] {
+            assert_eq!(CryMode::Encounter.params()
+                .primary_link_frames(cry(species).unwrap()), frames, "{species}");
+        }
+        assert_eq!(CryMode::Normal.params().native_frequency(10512),10512);
+        assert_eq!(CryMode::Encounter.params().native_frequency(10512),11058);
+        assert_eq!(CryMode::Faint.params().native_frequency(10512),8746);
+    }
 
     #[test]
     fn the_roster_is_rendered_and_the_full_table_is_not() {
@@ -335,6 +526,23 @@ mod tests {
     }
 
     #[test]
+    fn all_native_script_mode_constants_and_ids_are_resolved() {
+        let expected=[("CRY_MODE_NORMAL",CryMode::Normal),("CRY_MODE_DOUBLES",CryMode::Doubles),
+            ("CRY_MODE_ENCOUNTER",CryMode::Encounter),("CRY_MODE_HIGH_PITCH",CryMode::HighPitch),
+            ("CRY_MODE_ECHO_START",CryMode::EchoStart),("CRY_MODE_FAINT",CryMode::Faint),
+            ("CRY_MODE_ECHO_END",CryMode::EchoEnd),("CRY_MODE_ROAR_1",CryMode::Roar1),
+            ("CRY_MODE_ROAR_2",CryMode::Roar2),("CRY_MODE_GROWL_1",CryMode::Growl1),
+            ("CRY_MODE_GROWL_2",CryMode::Growl2),("CRY_MODE_WEAK",CryMode::Weak),
+            ("CRY_MODE_WEAK_DOUBLES",CryMode::WeakDoubles)];
+        for (id,(token,mode)) in expected.into_iter().enumerate() {
+            assert_eq!(CryMode::from_id(id as u8),mode);
+            assert_eq!(CryMode::from_script_constant(token),Some(mode));
+            assert_eq!(mode.id(),id as u8);
+        }
+        assert_eq!(CryMode::from_script_constant("VAR_0x8005"),None);
+        assert_eq!(CryMode::from_id(255),CryMode::Normal);
+    }
+    #[test]
     fn every_cry_is_a_real_sample_of_the_right_shape() {
         for c in cries() {
             assert_eq!(c.bytes as usize, c.wav.len(), "{}: index bytes", c.species);
@@ -390,14 +598,20 @@ mod tests {
         assert_eq!(CryMode::WeakDoubles.params().length, 20);
         assert_eq!(CryMode::Roar1.params().length, 10);
         assert_eq!(CryMode::EchoEnd.params().chorus, 192);
-        assert!((CryMode::EchoEnd.params().chorus_semitones() - 3.0).abs() < 1e-4);
+        assert!((CryMode::EchoEnd.params().chorus_semitones() - 1.0).abs() < 1e-4);
+        assert_eq!(CryMode::EchoStart.params().chorus_semitones(), 1.0);
+        let mut wrapped = CryMode::Normal.params(); wrapped.chorus = 192;
+        assert_eq!(wrapped.chorus_semitones(), -1.0);
+        assert_eq!(CryMode::Encounter.params().chorus_semitones(), 20.0 / 64.0);
     }
 
     #[test]
     fn a_hurt_or_statused_mon_cries_weak() {
         // ShouldPlayNormalMonCry: no status and above the bar's yellow band.
         assert!(should_play_normal(100, 100, false));
-        assert!(should_play_normal(51, 100, false));
+        assert!(!should_play_normal(51, 100, false));
+        assert!(!should_play_normal(52, 100, false));
+        assert!(should_play_normal(53, 100, false));
         assert!(!should_play_normal(50, 100, false), "half HP is yellow");
         assert!(!should_play_normal(10, 100, false));
         assert!(!should_play_normal(100, 100, true), "any status is weak");

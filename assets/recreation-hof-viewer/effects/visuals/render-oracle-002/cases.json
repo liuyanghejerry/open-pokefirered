@@ -1,0 +1,5126 @@
+[
+  {
+    "name": "team-1-selected-None",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "selected": null,
+      "top_bar": {
+        "kind": "team",
+        "number": 51,
+        "oldest": false
+      },
+      "mon_info": null,
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "48721065c2aa084b",
+    "rgba_sha256": "ca0e99c2c4ccf8b3956265e2d0328bd6783e7e075c561479189e02d524b9ee13"
+  },
+  {
+    "name": "team-1-selected-0",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 51,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "be5034b5c0f2d35d",
+    "rgba_sha256": "92c70f464fa513c646b9f6ced1b4e423cfb326591f0387ef6801278a854acb07"
+  },
+  {
+    "name": "team-3-selected-None",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "selected": null,
+      "top_bar": {
+        "kind": "team",
+        "number": 51,
+        "oldest": false
+      },
+      "mon_info": null,
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "10df6718856af51d",
+    "rgba_sha256": "94add2ce3123d889f1229a4d9feb337706b079204650355d072709c79aa26b85"
+  },
+  {
+    "name": "team-3-selected-0",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 51,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "6d8f4d0d24b7ff23",
+    "rgba_sha256": "4c2660c4acdbbf4399d6948b271378f9991b596a7df23cd487a179c21d4bc9ca"
+  },
+  {
+    "name": "team-3-selected-1",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "selected": 1,
+      "top_bar": {
+        "kind": "team",
+        "number": 51,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 43,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          201,
+          190,
+          190,
+          195,
+          205,
+          194,
+          255,
+          0,
+          0,
+          0
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "c11ab806e4283401",
+    "rgba_sha256": "cdf6cd46f63bc417a358b1abe834f83299e31a8e843775dda91e666f28279933"
+  },
+  {
+    "name": "team-3-selected-2",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "selected": 2,
+      "top_bar": {
+        "kind": "team",
+        "number": 51,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 20,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          204,
+          187,
+          206,
+          195,
+          189,
+          187,
+          206,
+          191,
+          255,
+          0
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "b78103d6a064de7f",
+    "rgba_sha256": "595c8cfa23cdc568312f61741a431ee30f49803538c12fb932550756d4f7a6c2"
+  },
+  {
+    "name": "team-6-selected-None",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": null,
+      "top_bar": {
+        "kind": "team",
+        "number": 51,
+        "oldest": false
+      },
+      "mon_info": null,
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "b318d24eb82bbbf1",
+    "rgba_sha256": "eedeb7dfe5f8a705854327191fb1d49b32314364f0ae87b7f74bed789db460b4"
+  },
+  {
+    "name": "team-6-selected-0",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 51,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "0027668d7a0f0481",
+    "rgba_sha256": "5a380676c860940d0eda4b55c17e30bf666845951d246c4851c7446aac906665"
+  },
+  {
+    "name": "team-6-selected-1",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 1,
+      "top_bar": {
+        "kind": "team",
+        "number": 51,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 43,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          201,
+          190,
+          190,
+          195,
+          205,
+          194,
+          255,
+          0,
+          0,
+          0
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "de7c0fa854fbfa05",
+    "rgba_sha256": "5b7a30549f21f4470060ae025c360a1a81f57e7d35894501756292a5c5818db4"
+  },
+  {
+    "name": "team-6-selected-2",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 2,
+      "top_bar": {
+        "kind": "team",
+        "number": 51,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 20,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          204,
+          187,
+          206,
+          195,
+          189,
+          187,
+          206,
+          191,
+          255,
+          0
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "1bbd790673e6a157",
+    "rgba_sha256": "8b8af05af677b59382d2984a44fffb1722586cafa45c8ddbea15754a0d87a085"
+  },
+  {
+    "name": "team-6-selected-3",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 3,
+      "top_bar": {
+        "kind": "team",
+        "number": 51,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 146,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          199,
+          201,
+          198,
+          206,
+          204,
+          191,
+          205,
+          255,
+          0,
+          0
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "7f3496e959c3143a",
+    "rgba_sha256": "925b69e23b1dc57b0349475c655d5b3a9dbda664ba5ac5f86b5318aeb44d4d5c"
+  },
+  {
+    "name": "team-6-selected-4",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 4,
+      "top_bar": {
+        "kind": "team",
+        "number": 51,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 99,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          197,
+          195,
+          200,
+          193,
+          198,
+          191,
+          204,
+          255,
+          0,
+          0
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "98a5c6a9a3997760",
+    "rgba_sha256": "1f64c58ce01e515a811a4180a1c5cfca215a3e24c563b92b1bebc2b03a833df3"
+  },
+  {
+    "name": "team-6-selected-5",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 5,
+      "top_bar": {
+        "kind": "team",
+        "number": 51,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 32,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          200,
+          195,
+          190,
+          201,
+          204,
+          187,
+          200,
+          181,
+          255,
+          0
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "298ffd350f8c957a",
+    "rgba_sha256": "4cdf1cf87df366153c3398c621baffb27ff6daed17b90980b8977fadbb632420"
+  },
+  {
+    "name": "egg",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 412,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            191,
+            193,
+            193,
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 1,
+        "oldest": true
+      },
+      "mon_info": {
+        "species": 412,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          191,
+          193,
+          193,
+          255,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "1659f4670c9a1156",
+    "rgba_sha256": "e7383c2fcbdd79cd9bdceb9fb8e059bd69db30a52b25085a270773f6e8353b77"
+  },
+  {
+    "name": "deoxys",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 410,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            190,
+            191,
+            201,
+            210,
+            211,
+            205,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 1,
+        "oldest": true
+      },
+      "mon_info": {
+        "species": 410,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          190,
+          191,
+          201,
+          210,
+          211,
+          205,
+          255,
+          0,
+          0,
+          0
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "10fcc52cb110ad0c",
+    "rgba_sha256": "79639f36c5de8be9b6ec3684e8badf406abddd0becc79eb5afd946ddba865f90"
+  },
+  {
+    "name": "shiny",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 305419896,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 1,
+        "oldest": true
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 305419896,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "27a79543c6d7bed9",
+    "rgba_sha256": "03a18997d90f44fdeecc1a70056e0d21bbba7cc3b30b12419e27113b2f061630"
+  },
+  {
+    "name": "female-nidoran",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 29,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            182,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 1,
+        "oldest": true
+      },
+      "mon_info": {
+        "species": 29,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          200,
+          195,
+          190,
+          201,
+          204,
+          187,
+          200,
+          182,
+          255,
+          0
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "12cc214778a595cc",
+    "rgba_sha256": "d337bc87dc1c4c5326e73e89b4c8a7af0b2004241249f7cba3e3bb27286ca29e"
+  },
+  {
+    "name": "male-nidoran",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 1,
+        "oldest": true
+      },
+      "mon_info": {
+        "species": 32,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          200,
+          195,
+          190,
+          201,
+          204,
+          187,
+          200,
+          181,
+          255,
+          0
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "0ee927fa1cbdaa81",
+    "rgba_sha256": "0a4b2764d7925b117aa79f910d0890620a43e072fd23e45a7ad363e00dad2c98"
+  },
+  {
+    "name": "max-id-name",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 3735945215,
+          "personality": 255,
+          "level": 127,
+          "nickname": [
+            187,
+            188,
+            189,
+            190,
+            191,
+            192,
+            193,
+            194,
+            195,
+            196
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 1,
+        "oldest": true
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 3735945215,
+        "personality": 255,
+        "level": 127,
+        "nickname": [
+          187,
+          188,
+          189,
+          190,
+          191,
+          192,
+          193,
+          194,
+          195,
+          196
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "8f4c63a771c7353b",
+    "rgba_sha256": "363ce593892be2e03335dbc1efc5fa7d266f23c17ba039c9b62bb6cb698e6aec"
+  },
+  {
+    "name": "accent-name",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 65536,
+          "personality": 0,
+          "level": 77,
+          "nickname": [
+            192,
+            198,
+            187,
+            199,
+            191,
+            27,
+            182,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 1,
+        "oldest": true
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 65536,
+        "personality": 0,
+        "level": 77,
+        "nickname": [
+          192,
+          198,
+          187,
+          199,
+          191,
+          27,
+          182,
+          255,
+          0,
+          0
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "c8296c3350d45201",
+    "rgba_sha256": "acdf1e32dac74f407b24ea3757317dff437fc8e9dbbc3ed362437b1c305eff3d"
+  },
+  {
+    "name": "new-team-old-committed-info",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 410,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            190,
+            191,
+            201,
+            210,
+            211,
+            205,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 0,
+          "ot_id": 0,
+          "personality": 0,
+          "level": 0,
+          "nickname": [
+            255,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "selected": null,
+      "top_bar": {
+        "kind": "team",
+        "number": 0,
+        "oldest": true
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "89e39b4afeea6992",
+    "rgba_sha256": "df48bfeac0b3acb4f3f703c60eeeb9a45658d42b8237690755c7c80a46b65150"
+  },
+  {
+    "name": "corrupted",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": null,
+      "selected": null,
+      "top_bar": {
+        "kind": "corrupt"
+      },
+      "mon_info": null,
+      "corrupt_dialog": true,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "4565232b6e9b1166",
+    "rgba_sha256": "f2bce4d63bb55ca6af4a74edb58b9c4dc7cd365654decdaf3e019b4554c5810c"
+  },
+  {
+    "name": "background-evb0",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 0,
+      "team": null,
+      "selected": null,
+      "top_bar": null,
+      "mon_info": null,
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "3adb0fa9d31bb925",
+    "rgba_sha256": "531f66d66053b340ed9fef321002fbcc1bf1fc7e00c3dbb1e4a413c85f48c8b5"
+  },
+  {
+    "name": "background-evb7",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": null,
+      "selected": null,
+      "top_bar": null,
+      "mon_info": null,
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "9123ebe311701125",
+    "rgba_sha256": "7905b5609fb82f86f7fd0814e182638fa411e8a4c10f5ed7f4e560f0932350fa"
+  },
+  {
+    "name": "crt-00",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 999,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "cbe6e738e187c76d",
+    "rgba_sha256": "a510e6ae07925deaa23da09a63dc72d4e42d74babd364c95ff14c5a0d30448de"
+  },
+  {
+    "name": "crt-01",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 999,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": [
+          120,
+          120,
+          80,
+          81
+        ],
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "c60d23db47e79325",
+    "rgba_sha256": "fa5e6fff4af3145d277787f070180f63ea3a43bebf04ce928e46ab28a05d2389"
+  },
+  {
+    "name": "crt-02",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 999,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": [
+          104,
+          136,
+          80,
+          81
+        ],
+        "lighten": 16,
+        "all_black": false
+      }
+    },
+    "fnv64": "0826a82b6fbfffa5",
+    "rgba_sha256": "a6cf6f45ef7c23cf5d34d5f369d236ee56bcf6fd30aab6a2e4b6b46ca8bdf19c"
+  },
+  {
+    "name": "crt-03",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 999,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": [
+          0,
+          240,
+          80,
+          81
+        ],
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "186c66127852d00f",
+    "rgba_sha256": "250b6293d2c6a877726c83c629c6b165666f0c7b52e852b330738f8004cad973"
+  },
+  {
+    "name": "crt-04",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 999,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": [
+          0,
+          240,
+          60,
+          101
+        ],
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "fcc7f301889e4dcb",
+    "rgba_sha256": "2d219f16d6c51809c46d1c48c00e06d5ab4c908753bea21c0b0fd1720a836f09"
+  },
+  {
+    "name": "crt-05",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 999,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": [
+          0,
+          240,
+          0,
+          160
+        ],
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "cbe6e738e187c76d",
+    "rgba_sha256": "a510e6ae07925deaa23da09a63dc72d4e42d74babd364c95ff14c5a0d30448de"
+  },
+  {
+    "name": "crt-06",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 999,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "cbe6e738e187c76d",
+    "rgba_sha256": "a510e6ae07925deaa23da09a63dc72d4e42d74babd364c95ff14c5a0d30448de"
+  },
+  {
+    "name": "crt-07",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 999,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": [
+          0,
+          240,
+          20,
+          140
+        ],
+        "lighten": 0,
+        "all_black": false
+      }
+    },
+    "fnv64": "2eedb5e5de745d06",
+    "rgba_sha256": "fb00c9cd000852afb8aa5b33a28c4e3345f1bb918bec367e2f73578f394de0dd"
+  },
+  {
+    "name": "crt-08",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 999,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": [
+          0,
+          240,
+          80,
+          81
+        ],
+        "lighten": 16,
+        "all_black": false
+      }
+    },
+    "fnv64": "152b2a871dbe8ae5",
+    "rgba_sha256": "09674a3c30aa7c80d50321bc11e096fcaddb4960e661247cce6dc976f3b9178a"
+  },
+  {
+    "name": "crt-09",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 999,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": [
+          16,
+          224,
+          80,
+          81
+        ],
+        "lighten": 16,
+        "all_black": false
+      }
+    },
+    "fnv64": "878d6689e148d865",
+    "rgba_sha256": "d1b9289573e95df035a68216375eaee9e3e32beb6d42ef06619142d869347058"
+  },
+  {
+    "name": "crt-10",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 999,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": [
+          112,
+          128,
+          80,
+          81
+        ],
+        "lighten": 16,
+        "all_black": false
+      }
+    },
+    "fnv64": "dfb705f0e02c1f65",
+    "rgba_sha256": "c65627a2678a6c4e9a503c6aa5e80003a1cefddc86fdee2a6fc2fc046170c2f5"
+  },
+  {
+    "name": "crt-11",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 999,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": [
+          120,
+          120,
+          80,
+          81
+        ],
+        "lighten": 16,
+        "all_black": true
+      }
+    },
+    "fnv64": "c60d23db47e79325",
+    "rgba_sha256": "fa5e6fff4af3145d277787f070180f63ea3a43bebf04ce928e46ab28a05d2389"
+  },
+  {
+    "name": "crt-12",
+    "state": {
+      "bg_visible": true,
+      "border_evb": 7,
+      "team": [
+        {
+          "species": 6,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            189,
+            194,
+            187,
+            204,
+            195,
+            212,
+            187,
+            204,
+            190,
+            255
+          ]
+        },
+        {
+          "species": 43,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            201,
+            190,
+            190,
+            195,
+            205,
+            194,
+            255,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 20,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            204,
+            187,
+            206,
+            195,
+            189,
+            187,
+            206,
+            191,
+            255,
+            0
+          ]
+        },
+        {
+          "species": 146,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            199,
+            201,
+            198,
+            206,
+            204,
+            191,
+            205,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 99,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            197,
+            195,
+            200,
+            193,
+            198,
+            191,
+            204,
+            255,
+            0,
+            0
+          ]
+        },
+        {
+          "species": 32,
+          "ot_id": 305419896,
+          "personality": 255,
+          "level": 77,
+          "nickname": [
+            200,
+            195,
+            190,
+            201,
+            204,
+            187,
+            200,
+            181,
+            255,
+            0
+          ]
+        }
+      ],
+      "selected": 0,
+      "top_bar": {
+        "kind": "team",
+        "number": 999,
+        "oldest": false
+      },
+      "mon_info": {
+        "species": 6,
+        "ot_id": 305419896,
+        "personality": 255,
+        "level": 77,
+        "nickname": [
+          189,
+          194,
+          187,
+          204,
+          195,
+          212,
+          187,
+          204,
+          190,
+          255
+        ]
+      },
+      "corrupt_dialog": false,
+      "crt": {
+        "window": null,
+        "lighten": 0,
+        "all_black": true
+      }
+    },
+    "fnv64": "c60d23db47e79325",
+    "rgba_sha256": "fa5e6fff4af3145d277787f070180f63ea3a43bebf04ce928e46ab28a05d2389"
+  }
+]

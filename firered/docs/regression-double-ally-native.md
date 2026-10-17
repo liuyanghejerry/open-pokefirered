@@ -1,0 +1,15 @@
+# Linux 实战队友倒下与目标改选检查
+
+在原v57存档私有副本上进入Route12 GIA & JES双打，保留CHARIZARD63和ODDISH18原统计；当前HP分别设置为1/180、40/47，招式为合法STRENGTH15PP/GROWL40PP及ABSORB20PP/SWEET_SCENT20PP。原始存档只读且哈希核对。
+
+通过实际菜单选择队友作为ABSORB目标，再走实际敌方攻击、濒死和后续攻击。第一轮敌人打走路草并造成畏缩，第二轮喷火龙倒下但走路草又被BITE畏缩；这些失败记录保留，不计作目标改选通过。第二轮的实际回合观察到RATICATE自动替换已倒下的CHARIZARD，无队伍选择界面。
+
+第三轮先用STRENGTH击倒会使用BITE的NIDORAN_F，避开其畏缩攻击，然后检查所选队友倒下后ABSORB改至剩余NIDORAN_M。是否通过以result.json与运行日志为准。
+
+确认待修：`DoubleBattle::replace_fainted`自动选择第一个可用备用成员。原`BattleScript_HandleFaintedMon`训练家路径进入`openpartyscreen BS_FAINTED`；双打跳过的是敌方换人的可选shift问答，而非玩家濒死必选界面。原脚本摘录及SHA保存在证据目录。不能把自动换入及下一回合可操作当作完整原作换人流程验收。
+
+证据目录 `assets/recreation-double-ally-native/`，截图来自实际Linux游戏进程framebuffer，不是原作ROM或OS/GPU窗口截图。改选专项取第一完整回合；最终另完成训练家战斗，返回地图后保存私有副本。本轮若无生产改动则复用同一源码2735/0/11、Linux/Web构建证据，并重新核对哈希。
+
+下一步需实现原作强制选人及不可取消语义、活动成员/蛋/濒死拒绝、双槽顺序与占位预留、换入撒菱再次濒死后的重选，并与实际回合/原生存档验证联动。完整复刻继续。
+
+最终native运行实际exit0：实际喷火龙HP0，ABSORB对剩余NIDORAN_M实伤4、走路草40→42；自动换入RATICATE的党菜单缺口未修。最终训练家胜利/overworld，私有保存CHARIZARD0、ODDISH28、RATICATE56，原存档SHA不变；同一源码全量2735/0/11与Linux/Web成功hash复用再核对。前一次战斗中调用debug保存的断言失败已保留，该调用不证明正常游戏战后保存故障；最终改为返回地图后保存并通过。结果中的泛称ChoosePokemonAfterFaint应按原脚本HandleFaintedMon/openpartyscreen证据解读。

@@ -41,3 +41,6 @@ pub const UNDERSCORE: &[u8] = include_bytes!("../../../assets/naming/underscore.
 pub const CURSOR: &[u8] = include_bytes!("../../../assets/naming/cursor.bin");
 pub const CURSOR_SQUISHED: &[u8] = include_bytes!("../../../assets/naming/cursor_squished.bin");
 pub const CURSOR_FILLED: &[u8] = include_bytes!("../../../assets/naming/cursor_filled.bin");
+
+/// Naming-screen rival sheet, 16x288 RGBA, in its dedicated palette.
+pub const RIVAL: &[u8] = include_bytes!("../../../assets/naming/rival.bin");

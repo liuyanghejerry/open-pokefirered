@@ -1,0 +1,371 @@
+{
+  "schema": 1,
+  "status": "explicit-delivered-input-list",
+  "source_root": "assets/recreation-cape-brink/oracle/tutor-stream-original-001",
+  "compile_inputs": [
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/stream.c",
+      "staged_relative": "stream.c",
+      "bytes": 13253,
+      "sha256": "2b15428d8cd829899ef73496339444368a5fe8bccf319fba7528d5e529417fd5"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/stream_protocol.inc",
+      "staged_relative": "stream_protocol.inc",
+      "bytes": 8681,
+      "sha256": "21ee78a3654ab7d9b1e893060802fd396d27261cf6c45f501bc42dee6122b088"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/CB2_ReturnToPartyMenuWhileLearningMove.c",
+      "staged_relative": "original/CB2_ReturnToPartyMenuWhileLearningMove.c",
+      "bytes": 754,
+      "sha256": "c865888b47a96fb67e7ac8db91c4b36ea7540484783b0b39c8efc2b56cc01da5"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/CB2_ShowSummaryScreenToForgetMove.c",
+      "staged_relative": "original/CB2_ShowSummaryScreenToForgetMove.c",
+      "bytes": 215,
+      "sha256": "757c83764dab0db9fe2f8a463594410887655c2046ed93599b2503a6880c85ba"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/CalculatePlayerPartyCount.c",
+      "staged_relative": "original/CalculatePlayerPartyCount.c",
+      "bytes": 278,
+      "sha256": "68bfada637be7bca8847d1abca07fb62f7530c0891e79e5556b887cf3d1160e4"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/CapeBrinkGetMoveToTeachLeadPokemon.c",
+      "staged_relative": "original/CapeBrinkGetMoveToTeachLeadPokemon.c",
+      "bytes": 1937,
+      "sha256": "e6cfc7687b144984dd259dabec29413aedcb35964ed1f50557ffe8b5a9318767"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/ChooseMonForMoveTutor.c",
+      "staged_relative": "original/ChooseMonForMoveTutor.c",
+      "bytes": 807,
+      "sha256": "9f684d04deca017b7d8a4ee64885ed0c3bb9d9d46010f97060afee51341e1837"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/CreateTask.c",
+      "staged_relative": "original/CreateTask.c",
+      "bytes": 402,
+      "sha256": "494a6a7c9c44255e0da27c073dcba40950301fc3a66cd42f7ef2ee2b092bdb21"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/DestroyTask.c",
+      "staged_relative": "original/DestroyTask.c",
+      "bytes": 779,
+      "sha256": "a1eee5fdea96469c8092708376607fe2c3dc1b2efed01c55979c5bf1faa7c5d1"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/DisplayLearnMoveMessage.c",
+      "staged_relative": "original/DisplayLearnMoveMessage.c",
+      "bytes": 187,
+      "sha256": "15e9eae2478898d5802516adedcb661c85bb3d064ffc5d06dac5a0c83aa00994"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/DisplayLearnMoveMessageAndClose.c",
+      "staged_relative": "original/DisplayLearnMoveMessageAndClose.c",
+      "bytes": 164,
+      "sha256": "5a51fc7ffd0969e5a964d5ee9e639494570a5ffde04c9e7296c5f5b996cdf533"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/DisplayPartyMenuForgotMoveMessage.c",
+      "staged_relative": "original/DisplayPartyMenuForgotMoveMessage.c",
+      "bytes": 385,
+      "sha256": "700fe2cd78e1f10c3399f1b66bd5857fefc8d1ef4c004a261b2a353a9431853f"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/DisplayPartyPokemonDataForMoveTutorOrEvolutionItem.c",
+      "staged_relative": "original/DisplayPartyPokemonDataForMoveTutorOrEvolutionItem.c",
+      "bytes": 1080,
+      "sha256": "c98d1a912eb154abc3991032764e50e4f42842a796429b2abb6bead0a9575c60"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/FindFirstActiveTask.c",
+      "staged_relative": "original/FindFirstActiveTask.c",
+      "bytes": 227,
+      "sha256": "b23ef8a8713bdd681afabfff3886a4d52dd428d9dda87a0e335defded413a6f9"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/GetLeadMonIndex.c",
+      "staged_relative": "original/GetLeadMonIndex.c",
+      "bytes": 387,
+      "sha256": "0d686ef63db1cc806b7c581f28af8a044a511c38e080645d519b749df4b3b189"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/GetMonMoveBySlotId.c",
+      "staged_relative": "original/GetMonMoveBySlotId.c",
+      "bytes": 422,
+      "sha256": "ebbb709f96eeaca0cde78f9ed158bce52da27c89a30800280a670303a0964169"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/GetMoveSlotToReplace.c",
+      "staged_relative": "original/GetMoveSlotToReplace.c",
+      "bytes": 65,
+      "sha256": "61f50d93d76c111465cfee11a8e26e5a838571e41dbd861080d77a942e03fb8d"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/GiveMoveToBoxMon.c",
+      "staged_relative": "original/GiveMoveToBoxMon.c",
+      "bytes": 526,
+      "sha256": "0bfdbd126c865cb864482cf9ba75257dc0d05d2e17f7049d412c7c8c151cd688"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/GiveMoveToMon.c",
+      "staged_relative": "original/GiveMoveToMon.c",
+      "bytes": 99,
+      "sha256": "961bb029113563dddc1e6b914cf6dc8a62e394d63202e00c52182695f0e4a996"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/HasLearnedAllMovesFromCapeBrinkTutor.c",
+      "staged_relative": "original/HasLearnedAllMovesFromCapeBrinkTutor.c",
+      "bytes": 627,
+      "sha256": "e86c8f3802a814a9ff55f7a3ecb5be2439c3ab4bb06c77978de75969e20f67e4"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/InsertTask.c",
+      "staged_relative": "original/InsertTask.c",
+      "bytes": 1103,
+      "sha256": "8de385f20997c0df6c883dc15884d356aa09c9899399da41123d5a6bd21b812a"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/IsMoveHm.c",
+      "staged_relative": "original/IsMoveHm.c",
+      "bytes": 204,
+      "sha256": "9455da74fe970d8adc2fb8919de516286e720b264c4acbfc135a212d9e00072a"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Menu_MoveCursorNoWrapAround.c",
+      "staged_relative": "original/Menu_MoveCursorNoWrapAround.c",
+      "bytes": 429,
+      "sha256": "b711a5e8c739d85787486012146ee75c9a9badac089f425a96ea258e37a902db"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Menu_ProcessInputNoWrapAround.c",
+      "staged_relative": "original/Menu_ProcessInputNoWrapAround.c",
+      "bytes": 633,
+      "sha256": "e4352be4faad3640e43cc11c31f887e7bcf99c055dee527ab6b7c10a5f08e883"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Menu_ProcessInputNoWrapClearOnChoose.c",
+      "staged_relative": "original/Menu_ProcessInputNoWrapClearOnChoose.c",
+      "bytes": 184,
+      "sha256": "c64ed0bfab096e9c8d9df291f158972993c3f7f1ae9de54bd7f5eda661f8177a"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/PokeSum_CanForgetSelectedMove.c",
+      "staged_relative": "original/PokeSum_CanForgetSelectedMove.c",
+      "bytes": 277,
+      "sha256": "b1ab8b1142ecc10b99345a973d69a1c40339dd0b295cc65b8979a8564c1baaaa"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/RemoveMonPPBonus.c",
+      "staged_relative": "original/RemoveMonPPBonus.c",
+      "bytes": 222,
+      "sha256": "520cbfb12992f936c53f6b450899ef2e4ec0ba66b19bf74ccaee288513e58ad8"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/ResetTasks.c",
+      "staged_relative": "original/ResetTasks.c",
+      "bytes": 394,
+      "sha256": "d88c53e5400520dc8c8ab01439c9ad48806f14b0bae6e5efbad5c95442f0944b"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/RunTasks.c",
+      "staged_relative": "original/RunTasks.c",
+      "bytes": 252,
+      "sha256": "b00fafa8ed26d534251e188b0df277dad3eb34321a3a6975788909ea05190746"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/SetMonMoveSlot.c",
+      "staged_relative": "original/SetMonMoveSlot.c",
+      "bytes": 181,
+      "sha256": "a3a0ea3626700f4e9db98092b6988a8cc960b85e38feca581f16181e93d4876b"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/StopLearningMovePrompt.c",
+      "staged_relative": "original/StopLearningMovePrompt.c",
+      "bytes": 320,
+      "sha256": "758025a043fb2923294c64e0ab2c031064f0e6ccf735ba1ce29332cda1819c5e"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/TaskDummy.c",
+      "staged_relative": "original/TaskDummy.c",
+      "bytes": 30,
+      "sha256": "ef1c919b0c95ef965576bf3b98102420ef9a9ed32592a756c89383d16e802b5a"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Task_ClosePartyMenu.c",
+      "staged_relative": "original/Task_ClosePartyMenu.c",
+      "bytes": 167,
+      "sha256": "ce42a9004da232088c5a42abfb8aa0d1f83728d638c0129be5f9a2631de21c14"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Task_ClosePartyMenuAfterText.c",
+      "staged_relative": "original/Task_ClosePartyMenuAfterText.c",
+      "bytes": 253,
+      "sha256": "86cb45203dba1a30ac9f9a5b0db3f817e20f4a687cfeb9d298f32b2e6026ac64"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Task_ClosePartyMenuAndSetCB2.c",
+      "staged_relative": "original/Task_ClosePartyMenuAndSetCB2.c",
+      "bytes": 443,
+      "sha256": "40bc868a468f48e9ff55049fdd87d3715b01fa9b26e87d451b40b707feedd3ea"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Task_DoLearnedMoveFanfareAfterText.c",
+      "staged_relative": "original/Task_DoLearnedMoveFanfareAfterText.c",
+      "bytes": 222,
+      "sha256": "b4dbe229a5fcc5517edeb3881c4b9a71775d1669b617db40eaa1f5b35f328804"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Task_HandleReplaceMoveYesNoInput.c",
+      "staged_relative": "original/Task_HandleReplaceMoveYesNoInput.c",
+      "bytes": 435,
+      "sha256": "f91ebab9d575de07f04c47eedfe491e84c0e984fa3b7e6b258556c6998f05fd1"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Task_HandleStopLearningMoveYesNoInput.c",
+      "staged_relative": "original/Task_HandleStopLearningMoveYesNoInput.c",
+      "bytes": 1145,
+      "sha256": "286491c0cac4c952cc81b7f361f6b6cf50961ca1e98c7f4ad55a57c508e2c9e8"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Task_InputHandler_SelectOrForgetMove.c",
+      "staged_relative": "original/Task_InputHandler_SelectOrForgetMove.c",
+      "bytes": 4799,
+      "sha256": "bc383c451fd8ce7dc7aaa7bcf781e5ec6115a93704b6711a34522e523532b9df"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Task_LearnNextMoveOrClosePartyMenu.c",
+      "staged_relative": "original/Task_LearnNextMoveOrClosePartyMenu.c",
+      "bytes": 456,
+      "sha256": "e0acb612fc54114a89a33404052e3b416a9bd4a604435bf3855824695779d872"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Task_LearnedMove.c",
+      "staged_relative": "original/Task_LearnedMove.c",
+      "bytes": 658,
+      "sha256": "d34b9f84a19f1bf8c1edca3b89b75cbb98fb4e57a5ee197c7236d1fbc58c3253"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Task_PartyMenuReplaceMove.c",
+      "staged_relative": "original/Task_PartyMenuReplaceMove.c",
+      "bytes": 387,
+      "sha256": "d63a46ffbdd3ec380739383e086ad716256af17c120f6a0d42a0dbedd53aff5c"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Task_ReplaceMoveYesNo.c",
+      "staged_relative": "original/Task_ReplaceMoveYesNo.c",
+      "bytes": 210,
+      "sha256": "1fa2cbf066150fa8d87b0a5912d4cc01e2031079ecd0eb0fe7983a234eefb097"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Task_ReturnToPartyMenuWhileLearningMove.c",
+      "staged_relative": "original/Task_ReturnToPartyMenuWhileLearningMove.c",
+      "bytes": 273,
+      "sha256": "3e495990fc182161cb55e7265a59dce987ebc516a086f11523a6851e97f1bfec"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Task_ShowSummaryScreenToForgetMove.c",
+      "staged_relative": "original/Task_ShowSummaryScreenToForgetMove.c",
+      "bytes": 236,
+      "sha256": "7ec9476d4b279282d2c30f7fd90208639097310300981e2d9848408cd2a0627a"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/Task_StopLearningMoveYesNo.c",
+      "staged_relative": "original/Task_StopLearningMoveYesNo.c",
+      "bytes": 220,
+      "sha256": "62b6300c9ebd779261372d8e8e9ff7c7b1663dcf7649098c8512386769585c35"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/TryTutorSelectedMon.c",
+      "staged_relative": "original/TryTutorSelectedMon.c",
+      "bytes": 1101,
+      "sha256": "83b4d8101941cfd81c9e3bef8b4a8e96eb9238f6e454d8c8089f7d6a385e1f2a"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/constants.inc",
+      "staged_relative": "original/constants.inc",
+      "bytes": 3795,
+      "sha256": "a9c8a8dd3d9c820229848f0d2dbc08f4f6e66eb6ab8777a285ffcec7ac11aaae"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/functions.inc",
+      "staged_relative": "original/functions.inc",
+      "bytes": 1966,
+      "sha256": "3dbfce2994bc47bdfceae8afaf7027cf054f642e771cf29773ae5d6c94a6edfc"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/manifest.json",
+      "staged_relative": "original/manifest.json",
+      "bytes": 11626,
+      "sha256": "47b26ce1646c197890cb50dfb97e678529bc749cb7bacaa98a2cfa793ec32b8d"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/moves.inc",
+      "staged_relative": "original/moves.inc",
+      "bytes": 3572,
+      "sha256": "3c7c37bde7c0aa54a32f27061417786630010d4252165c01de1cc59ae5d6c926"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/pp-mask.inc",
+      "staged_relative": "original/pp-mask.inc",
+      "bytes": 162,
+      "sha256": "5ba8b292927d87c561e042b98b551ef14e39562ebec8ef45b48c01560ca0cdbf"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/prototypes.inc",
+      "staged_relative": "original/prototypes.inc",
+      "bytes": 2029,
+      "sha256": "cffbbd0ab77e7f73cb26063d18edb2f0ec911540cbe02eddf09bfcd092e30833"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/species.inc",
+      "staged_relative": "original/species.inc",
+      "bytes": 120,
+      "sha256": "a2acefec8b8762699b8cf8517f0ca8be8cf2b3f9fa3f588113f05c971e0c4fab"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/summary-modes.inc",
+      "staged_relative": "original/summary-modes.inc",
+      "bytes": 165,
+      "sha256": "e2cd98f9149fdb1c2d32bc0d5647866379d8c73d4108664dacd34b998a88c1d4"
+    },
+    {
+      "path": "assets/recreation-cape-brink/oracle/tutor-stream-original-001/original/tmhm.inc",
+      "staged_relative": "original/tmhm.inc",
+      "bytes": 1154,
+      "sha256": "ae7e53844f880f185024ca54ebb47b0816ed588c0404ec6caa7297a298bf4e45"
+    }
+  ],
+  "test_support_inputs": [
+    "assets/recreation-cape-brink/drafts/game-task-compare-next-004/task_compare_candidate.rs",
+    "assets/recreation-cape-brink/drafts/game-task-compare-next-004/runner_support.rs",
+    "assets/recreation-cape-brink/drafts/game-task-compare-next-004/embedded_sources.rs",
+    "assets/recreation-cape-brink/drafts/game-task-compare-next-004/source-closure.json",
+    "assets/recreation-cape-brink/drafts/game-task-compare-next-004/observation-schema.json"
+  ],
+  "parent_test_source": "assets/recreation-cape-brink/tests/field_flow.rs",
+  "compiler": [
+    "cc",
+    "-std=c11",
+    "-I.",
+    "-O1",
+    "-g",
+    "-Wall",
+    "-Wextra",
+    "-Wno-unused-function",
+    "-Wno-unused-variable",
+    "-Wno-unused-parameter",
+    "stream.c",
+    "-o",
+    "<private>/stream-plain"
+  ],
+  "notes": [
+    "Original manifest is staged for provenance though not included by C.",
+    "No file from attempts/, /tmp reference tree, generated existing binary, HOME or environment is required for default test.",
+    "C source bytes are embedded using include_bytes! and copied into exclusive private temp work before one cc invocation shared by OnceLock."
+  ]
+}

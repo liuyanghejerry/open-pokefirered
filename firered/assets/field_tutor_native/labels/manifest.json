@@ -1,0 +1,60 @@
+{
+  "status": "original_tutor_description_labels_source_and_complete_ROM_bytes_verified",
+  "producer_sha256": "1aec50516353dca2945bca4d36df589ff7d32d1de0094c6cf6eec37bbd93af2b",
+  "rom_sha256": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+  "source_hashes": {
+    "src/strings.c": "08e3799f20dd90ae937808be25721d28c3465b4f2ebaba2e71321e52f72465c1",
+    "charmap.txt": "4da662317b3b5109a52064f9012d85b644d1dbf0f3f24243374aeef4cf25f061",
+    "src/data/party_menu.h": "cfd30a7b5fdc0026da999a62d3ff72159cad88d9a921730c179d804ee026a9f7",
+    "include/constants/party_menu.h": "6986cb5b65efaab2a0f16e5cd88952153a5aaf295ed8f9ace903693dbe170cf7",
+    "src/party_menu.c": "8290dfd5b6444e743029ab76543ed5e4b5b32c1c2f475c686946545f934d5f9b"
+  },
+  "entries": [
+    {
+      "symbol": "gText_Able3",
+      "file": "able.bin",
+      "source_text": "ABLE!",
+      "source_line": 342,
+      "description_constant": "PARTYBOX_DESC_ABLE_2",
+      "description_id": 7,
+      "bytes": 6,
+      "sha256": "02ff536392d1b34b3de1e4edbbf25c94376fd9a10fca54a3dabec3cda47b10bb",
+      "encoded_hex": "bbbcc6bfabff",
+      "rom_offsets": [
+        4289599,
+        4289609
+      ]
+    },
+    {
+      "symbol": "gText_NotAble2",
+      "file": "not_able.bin",
+      "source_text": "NOT ABLE!",
+      "source_line": 343,
+      "description_constant": "PARTYBOX_DESC_NOT_ABLE_2",
+      "description_id": 8,
+      "bytes": 10,
+      "sha256": "4481f5ead7cc1eb1d38a89c40a6c4b1da279ae40279831ae8f4932c44f579ece",
+      "encoded_hex": "c8c9ce00bbbcc6bfabff",
+      "rom_offsets": [
+        4289605
+      ]
+    },
+    {
+      "symbol": "gText_Learned",
+      "file": "learned_label.bin",
+      "source_text": "LEARNED",
+      "source_line": 344,
+      "description_constant": "PARTYBOX_DESC_LEARNED",
+      "description_id": 9,
+      "bytes": 8,
+      "sha256": "b51d2e48edb64538331ffae570cb672e32125088205fb9e31289591dc126fcb3",
+      "encoded_hex": "c6bfbbccc8bfbeff",
+      "rom_offsets": [
+        4289615
+      ]
+    }
+  ],
+  "font": "FONT_NORMAL_COPY_1",
+  "caller": "DisplayPartyPokemonDescriptionText -> sDescriptionStringTable[stringId]",
+  "scope": "Exact original text/description-ID/font selection source proof only; no renderer or product output inputs, pixel/timing execution or unique symbol-address claim."
+}

@@ -1,0 +1,11 @@
+{
+  "rom_sha1": "41cb23d8dccc8ebd7c649cd8fbb58eeace6e2fdc",
+  "source": "private actual original TanobyRuins door UP into locked Liptoo Chamber; only pending destination preparation outside the chamber",
+  "saved_weather": 11,
+  "unfaded_address": "0x020371F8",
+  "faded_address": "0x020375F8",
+  "files": {
+    "liptoo-unfaded.gbapal": "ae89ec23cfeb612a9c44d289c714a7bb3e049aec35cc2dacb718c03ffad79c91",
+    "liptoo-faded.gbapal": "e968940218a9c191ec33e75f1b88cbf7984462822191b7853be0eb7df6cefa86"
+  }
+}
